@@ -57,6 +57,7 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
         "lighting",
         "environment",
         "post",
+        "textures",
         "materials",
         "timeline",
         "clips",
@@ -84,7 +85,7 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
                 }
             }
             (
-                "materials" | "clips" | "exports" | "prefabs" | "paths" | "signals",
+                "materials" | "textures" | "clips" | "exports" | "prefabs" | "paths" | "signals",
                 Value::Object(entries),
             ) => {
                 for (id, entry) in entries {
