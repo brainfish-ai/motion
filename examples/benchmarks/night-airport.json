@@ -1,0 +1,174 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Benchmark: night airport (@pr0mptcat, Claude Opus 5.6 Three.js artifact)",
+    "description": "Recreation of x.com/pr0mptcat/status/2126790233543123361: an airliner rolls down a lit runway past the terminal, lifts off and climbs out over a moonlit sea toward a coastal city. Five shots with hard cuts: cockpit, ground chase, side fly-by, wide over the sea, tail cam (26 s at 30 fps)."
+  },
+  "seed": 11,
+  "canvas": {"width": 1920, "height": 1080, "fps": 30},
+  "camera": {"fov": 50, "near": 0.05, "far": 4000},
+  "shots": [
+    {"name": "cockpit", "duration": 6, "follow": "airliner",
+     "camera": {"position": [-0.55, 1.05, 14.5], "target": [-0.55, 0.1, 80], "fov": 60}},
+    {"name": "ground chase", "duration": 7, "follow": "airliner",
+     "camera": {"position": [17, -1.6, 44], "target": [0, 0.5, 0], "fov": 38},
+     "to": {"position": [11, -0.4, 31]}},
+    {"name": "side flyby", "duration": 5, "follow": "airliner", "easing": "ease_in_out_sine",
+     "camera": {"position": [-105, -6, 70], "target": [0, 0, 6], "fov": 30},
+     "to": {"position": [-105, -16, -75], "target": [0, 0, -4]}},
+    {"name": "wide over the sea", "duration": 5, "follow": "airliner",
+     "camera": {"position": [-150, 10, -205], "target": [0, -2, 0], "fov": 15},
+     "to": {"position": [-138, 12, -165]}},
+    {"name": "tail cam", "duration": 3, "follow": "airliner",
+     "camera": {"position": [5, 9.5, -36], "target": [0, -14, 60], "fov": 52},
+     "to": {"position": [3, 10, -33]}}
+  ],
+  "lighting": {"rig": "moonlight", "shadows": {"softness": 2.5, "strength": 0.35}},
+  "environment": {
+    "background": {"linear_gradient": {"from": "#010309", "to": "#132440", "angle": 0}},
+    "fog": {"color": "#0d1a30", "density": 0.0006},
+    "reflections": "night"
+  },
+  "post": {
+    "bloom": 0.9, "bloom_radius": 0.72, "mist": 0.22, "vignette": 0.32, "grain": 0.04,
+    "tone_mapping": "agx", "msaa": 4,
+    "grade": {"contrast": 1.08, "saturation": 1.1, "temperature": -0.12, "shadows": "#0a1830", "highlights": "#ffd9a8", "split": 0.35}
+  },
+  "signals": {
+    "strobe": {"phases": [{"state": "go", "duration": 0.07}, {"state": "stop", "duration": 0.12}, {"state": "go", "duration": 0.07}, {"state": "stop", "duration": 0.94}]},
+    "beacon": {"phases": [{"state": "go", "duration": 0.18}, {"state": "stop", "duration": 0.82}], "offset": 0.45}
+  },
+  "materials": {
+    "asphalt": {"color": "#0f1013", "roughness": 0.95},
+    "taxi": {"color": "#16171b", "roughness": 0.95},
+    "grass": {"color": "#030504", "roughness": 1},
+    "marking": {"color": "#5d5f63", "roughness": 0.9},
+    "facade": {"color": "#232834", "roughness": 0.8},
+    "dark": {"color": "#121318", "roughness": 0.6},
+    "metal": {"color": "#8d939c", "metalness": 0.6, "roughness": 0.35},
+    "fuselage": {"color": "#e6e9ee", "metalness": 0.2, "roughness": 0.38},
+    "livery": {"color": "#1d58b8", "roughness": 0.5},
+    "intake": {"color": "#050608", "roughness": 0.9},
+        "dash": {"color": "#020203", "unlit": true},
+    "screen": {"color": "#3fae6e", "unlit": true, "emissive": "#3fae6e", "emissive_intensity": 0.7},
+    "screen_amber": {"color": "#ffb347", "unlit": true, "emissive": "#ffb347", "emissive_intensity": 0.9},
+    "sea": {"color": "#050f1c", "roughness": 0.9},
+    "moon": {"color": "#f3efe3", "unlit": true, "emissive": "#f6f1e2", "emissive_intensity": 3.2},
+    "glint": {"color": "#e8edf5", "unlit": true, "emissive": "#dfe8f5", "emissive_intensity": 2.4},
+    "centreline": {"color": "#fff1d0", "unlit": true, "emissive": "#fff1d0", "emissive_intensity": 1.6},
+    "edge": {"color": "#fff6df", "unlit": true, "emissive": "#fff6df", "emissive_intensity": 4},
+    "glow_amber": {"color": "#ffcf6b", "unlit": true, "emissive": "#ffcf6b", "emissive_intensity": 2.6},
+    "glow_blue": {"color": "#3d8bff", "unlit": true, "emissive": "#3d8bff", "emissive_intensity": 4},
+    "glow_red": {"color": "#ff2a20", "unlit": true, "emissive": "#ff2a20", "emissive_intensity": 6},
+    "glow_green": {"color": "#22e07a", "unlit": true, "emissive": "#22e07a", "emissive_intensity": 6},
+    "strobe": {"color": "#ffffff", "unlit": true, "emissive": "#ffffff", "emissive_intensity": 18},
+    "landing": {"color": "#ffffff", "unlit": true, "emissive": "#fff8e8", "emissive_intensity": 10},
+    "cabin_glow": {"color": "#ffe2a0", "unlit": true, "emissive": "#ffe2a0", "emissive_intensity": 2.2},
+    "tail_wash": {"color": "#2d6fe0", "emissive": "#3a7cff", "emissive_intensity": 0.9},
+    "exhaust": {"color": "#ff9a4a", "unlit": true, "emissive": "#ff8a3a", "emissive_intensity": 2.5},
+    "tower_glass": {"color": "#7fd6c9", "unlit": true, "emissive": "#7fd6c9", "emissive_intensity": 2},
+    "city": {"color": "#ffc77a", "unlit": true, "emissive": "#ffc77a", "emissive_intensity": 3},
+    "city_white": {"color": "#e9f1ff", "unlit": true, "emissive": "#e9f1ff", "emissive_intensity": 3}
+  },
+  "paths": {
+    "flight": {"polyline": {"points": [[0, 3.2, -100], [0, 3.2, 200], [0, 6, 250], [0, 26, 400], [8, 80, 620], [30, 160, 880], [70, 250, 1160], [120, 330, 1420]], "corner_radius": 40}}
+  },
+  "prefabs": {
+    "edge_light": {"nodes": {"bulb": {"mesh": {"geometry": {"sphere": {"radius": 0.25, "segments": 8}}, "material": "edge", "cast_shadows": false}}}},
+    "taxi_light": {"nodes": {"bulb": {"mesh": {"geometry": {"sphere": {"radius": 0.2, "segments": 8}}, "material": "glow_blue", "cast_shadows": false}}}},
+    "floodlight": {
+      "nodes": {
+        "pole": {"transform": {"position": [0, 9, 0]}, "mesh": {"geometry": {"cylinder": {"radius": 0.25, "height": 18, "segments": 6}}, "material": "metal"}},
+        "head": {"transform": {"position": [0, 18.2, 0]}, "mesh": {"geometry": {"box": {"size": [2.4, 0.5, 1.2]}}, "material": "glow_amber", "cast_shadows": false}}
+      }
+    },
+    "parked_plane": {
+      "params": {"x": -100, "z": 0, "ry": 90},
+      "root": {"transform": {"position": "=[x, 2.4, z]", "rotation": "=[0, ry, 0]"}},
+      "nodes": {
+        "body": {"transform": {"rotation": [90, 0, 0]}, "mesh": {"geometry": {"capsule": {"radius": 1.6, "length": 22}}, "material": "fuselage"}},
+        "band": {"transform": {"position": [0, 0.4, 0]}, "mesh": {"geometry": {"box": {"size": [3.25, 0.18, 20]}}, "material": "cabin_glow", "cast_shadows": false}},
+        "wing": {"transform": {"position": [0, -0.6, 0.5]}, "mesh": {"geometry": {"box": {"size": [24, 0.3, 3.6]}}, "material": "metal"}},
+        "fin": {"transform": {"position": [0, 3.6, 11], "rotation": [35, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.3, 5, 3.6]}}, "material": "livery"}},
+        "tailplane": {"transform": {"position": [0, 1, 11.5]}, "mesh": {"geometry": {"box": {"size": [9, 0.22, 2.2]}}, "material": "metal"}},
+        "beacon": {"transform": {"position": [0, 1.75, 0]}, "mesh": {"geometry": {"sphere": {"radius": 0.22, "segments": 8}}, "material": "glow_red", "cast_shadows": false}, "show_when": {"signal": "beacon", "states": ["go"]}}
+      }
+    },
+    "wing": {
+      "params": {"side": 1},
+      "nodes": {
+        "panel": {"transform": {"position": "=[side * 9, -1.05, 0.6]", "rotation": "=[0, side * -24, side * 5]"}, "mesh": {"geometry": {"box": {"size": [16.5, 0.38, 4.6]}}, "material": "metal"}},
+        "engine": {"transform": {"position": "=[side * 6.4, -2.4, -2.6]", "rotation": [90, 0, 0]}, "mesh": {"geometry": {"cylinder": {"radius": 1.25, "height": 4.6, "segments": 24}}, "material": "fuselage"}},
+        "intake": {"transform": {"position": "=[side * 6.4, -2.4, -4.93]", "rotation": [90, 0, 0]}, "mesh": {"geometry": {"cylinder": {"radius": 1.05, "height": 0.08, "segments": 24}}, "material": "intake"}},
+        "exhaust": {"transform": {"position": "=[side * 6.4, -2.4, -0.2]", "rotation": [90, 0, 0]}, "mesh": {"geometry": {"cylinder": {"radius": 0.7, "height": 0.6, "segments": 16}}, "material": "exhaust", "cast_shadows": false}},
+        "pylon": {"transform": {"position": "=[side * 6.4, -1.5, -1.6]"}, "mesh": {"geometry": {"box": {"size": [0.35, 1.2, 3]}}, "material": "metal"}},
+        "stab": {"transform": {"position": "=[side * 3.6, 1.0, 14.6]", "rotation": "=[0, side * -28, 0]"}, "mesh": {"geometry": {"box": {"size": [6, 0.24, 2.4]}}, "material": "metal"}},
+        "strobe": {"transform": {"position": "=[side * 16.6, -0.35, 4.3]"}, "mesh": {"geometry": {"sphere": {"radius": 0.3, "segments": 8}}, "material": "strobe", "cast_shadows": false}, "show_when": {"signal": "strobe", "states": ["go"]}},
+        "landing": {"transform": {"position": "=[side * 2.6, -1.2, -1.7]"}, "mesh": {"geometry": {"sphere": {"radius": 0.3, "segments": 8}}, "material": "landing", "cast_shadows": false}}
+      }
+    },
+    "terminal_windows": {
+      "params": {"span": 160, "h": 12},
+      "nodes": {"grid": {"mesh": {"geometry": {"box": {"size": [2.2, 1.6, 0.12]}}, "material": "glow_amber", "cast_shadows": false, "instances": {"grid": {"count": "=[floor(span / 3.2), floor(h / 3), 1]", "spacing": [3.2, 3, 1]}}}}}
+    }
+  },
+  "nodes": {
+    "sea": {"transform": {"position": [0, -1.5, 800], "rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [6000, 6000]}}, "material": "sea", "cast_shadows": false}},
+    "island": {"transform": {"position": [-40, -0.6, 150]}, "mesh": {"geometry": {"box": {"size": [640, 1, 900]}}, "material": "grass"}},
+    "runway": {"transform": {"position": [0, -0.05, 100]}, "mesh": {"geometry": {"box": {"size": [46, 0.2, 440]}}, "material": "asphalt"}},
+    "runway_marks": {"transform": {"position": [0, 0.06, -104]}, "mesh": {"geometry": {"box": {"size": [0.6, 0.02, 12]}}, "material": "marking", "cast_shadows": false, "instances": {"array": {"count": 18, "step": [0, 0, 24]}}}},
+    "threshold_marks": {"transform": {"position": [-17, 0.06, -100]}, "mesh": {"geometry": {"box": {"size": [1.4, 0.02, 16]}}, "material": "marking", "cast_shadows": false, "instances": {"array": {"count": 12, "step": [3.1, 0, 0]}}}},
+    "centreline": {"transform": {"position": [0, 0.08, -108]}, "mesh": {"geometry": {"box": {"size": [0.35, 0.06, 0.8]}}, "material": "centreline", "cast_shadows": false, "instances": {"array": {"count": 86, "step": [0, 0, 5]}}}},
+    "edge_l": {"use": "edge_light", "transform": {"position": [-23.5, 0.3, -110]}, "repeat": {"count": 45, "step": [0, 0, 10]}},
+    "edge_r": {"use": "edge_light", "transform": {"position": [23.5, 0.3, -110]}, "repeat": {"count": 45, "step": [0, 0, 10]}},
+    "threshold": {"transform": {"position": [-22, 0.3, -118]}, "mesh": {"geometry": {"sphere": {"radius": 0.3, "segments": 8}}, "material": "glow_green", "cast_shadows": false, "instances": {"array": {"count": 12, "step": [4, 0, 0]}}}},
+    "runway_end": {"transform": {"position": [-22, 0.3, 322]}, "mesh": {"geometry": {"sphere": {"radius": 0.3, "segments": 8}}, "material": "glow_red", "cast_shadows": false, "instances": {"array": {"count": 12, "step": [4, 0, 0]}}}},
+    "approach": {"transform": {"position": [0, 0.4, -130]}, "mesh": {"geometry": {"box": {"size": [9, 0.3, 0.4]}}, "material": "edge", "cast_shadows": false, "instances": {"array": {"count": 8, "step": [0, 0, -14]}}}},
+    "taxiway": {"transform": {"position": [-62, -0.04, 70]}, "mesh": {"geometry": {"box": {"size": [20, 0.2, 360]}}, "material": "taxi"}},
+    "link_a": {"transform": {"position": [-36, -0.03, -80]}, "mesh": {"geometry": {"box": {"size": [36, 0.2, 18]}}, "material": "taxi"}},
+    "link_b": {"transform": {"position": [-36, -0.03, 120]}, "mesh": {"geometry": {"box": {"size": [36, 0.2, 18]}}, "material": "taxi"}},
+    "taxi_l": {"use": "taxi_light", "transform": {"position": [-72.5, 0.25, -105]}, "repeat": {"count": 60, "step": [0, 0, 6]}},
+    "taxi_r": {"use": "taxi_light", "transform": {"position": [-51.5, 0.25, -105]}, "repeat": {"count": 60, "step": [0, 0, 6]}},
+    "taxi_centre": {"transform": {"position": [-62, 0.1, -108]}, "mesh": {"geometry": {"box": {"size": [0.3, 0.05, 1]}}, "material": "glow_green", "cast_shadows": false, "instances": {"array": {"count": 72, "step": [0, 0, 5]}}}},
+    "apron": {"transform": {"position": [-112, -0.03, 40]}, "mesh": {"geometry": {"box": {"size": [80, 0.2, 230]}}, "material": "taxi"}},
+    "terminal": {"transform": {"position": [-160, 7, 40]}, "mesh": {"geometry": {"box": {"size": [18, 14, 180]}}, "material": "facade"}},
+    "terminal_roof": {"transform": {"position": [-158, 14.4, 40]}, "mesh": {"geometry": {"box": {"size": [24, 0.8, 186]}}, "material": "dark"}},
+    "terminal_face": {"use": "terminal_windows", "params": {"span": 170, "h": 12}, "transform": {"position": [-150.9, 7, 40], "rotation": [0, 90, 0]}},
+    "tower": {"transform": {"position": [-140, 18, -70]}, "mesh": {"geometry": {"cylinder": {"radius": 2.4, "height": 36, "segments": 16}}, "material": "facade"}},
+    "tower_cab": {"transform": {"position": [-140, 38, -70]}, "mesh": {"geometry": {"cylinder": {"radius": 5, "height": 4, "segments": 12}}, "material": "tower_glass", "cast_shadows": false}},
+    "tower_top": {"transform": {"position": [-140, 40.6, -70]}, "mesh": {"geometry": {"cylinder": {"radius": 5.6, "height": 1.2, "segments": 12}}, "material": "dark"}},
+    "tower_beacon": {"transform": {"position": [-140, 42, -70]}, "mesh": {"geometry": {"sphere": {"radius": 0.5, "segments": 8}}, "material": "glow_red", "cast_shadows": false}, "show_when": {"signal": "beacon", "states": ["go"]}},
+    "floods": {"use": "floodlight", "transform": {"position": [-80, 0, -60]}, "repeat": {"count": 6, "step": [0, 0, 40]}},
+    "parked": {"use": "parked_plane", "repeat": {"each": [{"z": -40}, {"z": 0}, {"z": 40}, {"z": 80}, {"z": 120}]}},
+    "glints": {"transform": {"position": [360, -1.4, 1420], "rotation": [0, 31.6, 0], "scale": [0.05, 0.002, 1]}, "mesh": {"geometry": {"box": {"size": [70, 1, 1.4]}}, "material": "glint", "cast_shadows": false, "instances": {"scatter": {"count": 760, "radius": 820, "scale_jitter": 0.8, "random_rotation": false, "seed": 5}}}},
+    "moon": {"transform": {"position": [760, 210, 2050]}, "mesh": {"geometry": {"sphere": {"radius": 46, "segments": 32}}, "material": "moon", "cast_shadows": false}},
+    "stars": {"transform": {"position": [0, 600, 1200]}, "particles": {"preset": "starfield", "count": 1600, "emitter": {"sphere": {"radius": 1800}}, "size": 2.4, "lifetime": 60}},
+    "far_coast": {"transform": {"position": [80, -0.8, 2550]}, "mesh": {"geometry": {"box": {"size": [2400, 1, 900]}}, "material": "grass"}},
+    "city_lights": {"transform": {"position": [80, 0.2, 2450], "scale": [1, 0.004, 0.42]}, "mesh": {"geometry": {"box": {"size": [3, 3, 3]}}, "material": "city", "cast_shadows": false, "instances": {"scatter": {"count": 1400, "radius": 900, "scale_jitter": 0.7, "random_rotation": false, "seed": 21}}}},
+    "city_white": {"transform": {"position": [160, 0.25, 2380], "scale": [1, 0.004, 0.35]}, "mesh": {"geometry": {"box": {"size": [3, 3, 3]}}, "material": "city_white", "cast_shadows": false, "instances": {"scatter": {"count": 700, "radius": 700, "scale_jitter": 0.6, "random_rotation": false, "seed": 22}}}},
+    "towers": {"transform": {"position": [120, 0, 2300], "scale": [1, 0.02, 0.3]}, "mesh": {"geometry": {"box": {"size": [14, 1800, 14]}}, "material": "facade", "instances": {"scatter": {"count": 90, "radius": 420, "scale_jitter": 0.7, "random_rotation": false, "seed": 23}}}},
+    "airliner": {"follow": {"path": "flight", "duration": 26, "easing": "ease_in_quad"}},
+    "al_body": {"parent": "airliner", "transform": {"rotation": [90, 0, 0]}, "mesh": {"geometry": {"capsule": {"radius": 1.95, "length": 30}}, "material": "fuselage"}},
+    "al_belly": {"parent": "airliner", "transform": {"position": [0, -1.05, 0.5]}, "mesh": {"geometry": {"box": {"size": [3.3, 1.6, 9]}}, "material": "fuselage"}},
+    "al_stripe": {"parent": "airliner", "transform": {"position": [0, -0.25, 0.4]}, "mesh": {"geometry": {"box": {"size": [3.96, 0.3, 28]}}, "material": "livery"}},
+    "al_windows": {"parent": "airliner", "transform": {"position": [0, 0.55, 0.6]}, "mesh": {"geometry": {"box": {"size": [0.08, 0.32, 0.42]}}, "material": "cabin_glow", "cast_shadows": false, "instances": {"grid": {"count": [2, 1, 30], "spacing": [3.86, 1, 0.9]}}}},
+    "al_fin": {"parent": "airliner", "transform": {"position": [0, 4.6, 13.6], "rotation": [36, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.4, 7, 4.8]}}, "material": "tail_wash"}},
+    "al_fin_logo": {"parent": "airliner", "transform": {"position": [0, 4.9, 13.9], "rotation": [36, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.46, 2, 2]}}, "material": "cabin_glow", "cast_shadows": false}},
+    "al_wing_l": {"parent": "airliner", "use": "wing", "params": {"side": -1}},
+    "al_wing_r": {"parent": "airliner", "use": "wing", "params": {"side": 1}},
+    "al_nav_l": {"parent": "airliner", "transform": {"position": [-16.7, -0.3, 3.9]}, "mesh": {"geometry": {"sphere": {"radius": 0.34, "segments": 8}}, "material": "glow_red", "cast_shadows": false}},
+    "al_nav_r": {"parent": "airliner", "transform": {"position": [16.7, -0.3, 3.9]}, "mesh": {"geometry": {"sphere": {"radius": 0.34, "segments": 8}}, "material": "glow_green", "cast_shadows": false}},
+    "al_beacon": {"parent": "airliner", "transform": {"position": [0, 2.05, 2]}, "mesh": {"geometry": {"sphere": {"radius": 0.26, "segments": 8}}, "material": "glow_red", "cast_shadows": false}, "show_when": {"signal": "beacon", "states": ["go"]}},
+    "al_tail_strobe": {"parent": "airliner", "transform": {"position": [0, 0.4, 17.1]}, "mesh": {"geometry": {"sphere": {"radius": 0.26, "segments": 8}}, "material": "strobe", "cast_shadows": false}, "show_when": {"signal": "strobe", "states": ["go"]}},
+    "al_dash": {"parent": "airliner", "transform": {"position": [0, 0.3, -15.95]}, "mesh": {"geometry": {"box": {"size": [3.2, 0.7, 0.9]}}, "material": "dash", "cast_shadows": false}},
+    "al_screens": {"parent": "airliner", "transform": {"position": [-1.05, 0.4, -15.49], "rotation": [-15, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.22, 0.15, 0.02]}}, "material": "screen", "cast_shadows": false, "instances": {"array": {"count": 4, "step": [0.7, 0, 0]}}}},
+    "al_annunciators": {"parent": "airliner", "transform": {"position": [-0.75, 0.62, -15.49]}, "mesh": {"geometry": {"box": {"size": [0.035, 0.018, 0.02]}}, "material": "screen_amber", "cast_shadows": false, "instances": {"array": {"count": 6, "step": [0.06, 0, 0]}}}},
+    "al_frame": {"parent": "airliner", "transform": {"position": [-1.3, 1.35, -16.1], "rotation": [-30, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.07, 1.6, 0.07]}}, "material": "dash", "cast_shadows": false, "instances": {"array": {"count": 3, "step": [1.3, 0, 0]}}}},
+    "al_frame_top": {"parent": "airliner", "transform": {"position": [0, 2.05, -15.55]}, "mesh": {"geometry": {"box": {"size": [3.2, 0.32, 0.9]}}, "material": "dash", "cast_shadows": false}}
+  },
+  "timeline": {"duration": 26, "loop": "once"},
+  "exports": {
+    "x": {"preset": "x_16x9", "fps": 30, "duration": 26, "seamless_loop": false},
+    "poster": {"preset": "x_image", "frame_time": 21}
+  }
+}
