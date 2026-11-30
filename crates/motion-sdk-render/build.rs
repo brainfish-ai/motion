@@ -4,15 +4,53 @@
 use std::path::Path;
 use std::{env, fs};
 
-/// Strip `//` comments, indentation and blank lines (WGSL has no string
-/// literals, so `//` always starts a comment). One statement stays per line.
+/// Strip `//` comments, indentation, blank lines and the spaces beside
+/// punctuation (WGSL has no string literals, so `//` always starts a
+/// comment). One statement stays per line. Runtime hooks that splice the
+/// source match these minified lines.
 fn minify(src: &str) -> String {
     let mut out = String::with_capacity(src.len() / 2);
     for line in src.lines() {
-        let code = line.split("//").next().unwrap_or("").trim();
+        let code = compact(line.split("//").next().unwrap_or("").trim());
         if !code.is_empty() {
-            out.push_str(code);
+            out.push_str(&code);
             out.push('\n');
+        }
+    }
+    out
+}
+
+/// Drop runs of spaces next to punctuation. A space between two operator
+/// characters stays, so `a - -b` and `vec4<f32> = x` keep their tokens.
+fn compact(line: &str) -> String {
+    const PUNCT: &str = ",;:(){}[]=+-*/<>&|!%^";
+    const OPS: &str = "+-*/<>=!&|%^";
+    let chars: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == ' ' || c == '\t' {
+            let mut j = i;
+            while j < chars.len() && (chars[j] == ' ' || chars[j] == '\t') {
+                j += 1;
+            }
+            let prev = out.chars().last();
+            let next = chars.get(j).copied();
+            let drop = match (prev, next) {
+                (Some(a), Some(b)) => {
+                    (PUNCT.contains(a) || PUNCT.contains(b))
+                        && !(OPS.contains(a) && OPS.contains(b))
+                }
+                _ => true,
+            };
+            if !drop {
+                out.push(' ');
+            }
+            i = j;
+        } else {
+            out.push(c);
+            i += 1;
         }
     }
     out
