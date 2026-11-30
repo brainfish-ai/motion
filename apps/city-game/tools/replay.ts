@@ -78,21 +78,94 @@ function simplify(keys: Key[], eps = 0.004): Key[] {
   return out;
 }
 
+/** The HUD as ASS subtitles, burned in with ffmpeg after the native render. */
+class HudTrack {
+  private lines: string[] = [];
+  private last = new Map<string, { text: string; from: number }>();
+  /** Show `text` in `style` from now until it changes. */
+  hold(style: string, text: string, t: number) {
+    const cur = this.last.get(style);
+    if (cur && cur.text === text) return;
+    if (cur && cur.text) this.lines.push(this.line(style, cur.from, t, cur.text));
+    this.last.set(style, { text, from: t });
+  }
+  flash(style: string, text: string, from: number, seconds: number) {
+    this.lines.push(this.line(style, from, from + seconds, text));
+  }
+  private line(style: string, a: number, b: number, text: string) {
+    const ts = (x: number) => {
+      const h = Math.floor(x / 3600);
+      const m = Math.floor((x % 3600) / 60);
+      const s = (x % 60).toFixed(2).padStart(5, "0");
+      return `${h}:${String(m).padStart(2, "0")}:${s}`;
+    };
+    return `Dialogue: 0,${ts(a)},${ts(b)},${style},,0,0,0,,${text}`;
+  }
+  write(end: number): string {
+    for (const [style, cur] of this.last) if (cur.text) this.lines.push(this.line(style, cur.from, end, cur.text));
+    const fmt = "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding";
+    const st = (name: string, size: number, color: string, align: number, mv: number, extra = "1,3,2") =>
+      `Style: ${name},Inter,${size},${color},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1,0,${extra},${align},28,28,${mv},1`;
+    return [
+      "[Script Info]",
+      "ScriptType: v4.00+",
+      "PlayResX: 1280",
+      "PlayResY: 720",
+      "",
+      "[V4+ Styles]",
+      fmt,
+      st("Cash", 40, "&H004AFF7D", 9, 18),
+      st("Stars", 34, "&H001FD2FF", 9, 66),
+      st("Speed", 46, "&H00FFFFFF", 3, 22),
+      st("Toast", 84, "&H001FD2FF", 5, 0, "1,5,3"),
+      st("Busted", 84, "&H00FFA34A", 5, 0, "1,5,3"),
+      st("Wasted", 84, "&H005533FF", 5, 0, "1,5,3"),
+      st("Radio", 34, "&H00FFFFFF", 8, 150, "3,6,0").replace("&H80000000,-1", "&H40D62BFF,-1"),
+      st("Mission", 24, "&H001FD2FF", 7, 18),
+      st("Brand", 18, "&H80FFFFFF", 1, 18),
+      "",
+      "[Events]",
+      "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+      ...this.lines,
+      "",
+    ].join("\n");
+  }
+}
+
 const [route = "m1", seconds = "18", out = `${route}.json`, fpsArg = "30"] = process.argv.slice(2);
 const fps = Number(fpsArg);
 const game = new Game(2026);
 const script = autopilot(game, ROUTES[route]);
 const rec = new Recorder();
 const view = new View(rec, game);
+const hud = new HudTrack();
 const total = Math.round(Number(seconds) * 60);
 const every = Math.round(60 / fps);
 for (let tick = 0; tick <= total; tick++) {
+  const t = tick * DT;
   if (tick % every === 0) {
-    rec.t = tick * DT;
+    rec.t = t;
     view.draw();
+    const h = game.hero;
+    hud.hold("Cash", `$${game.cash.toLocaleString("en-US")}`, t);
+    const stars = game.police.stars;
+    hud.hold("Stars", stars ? "★".repeat(stars) + "{\\c&H40FFFFFF&}" + "★".repeat(5 - stars) : "", t);
+    hud.hold("Speed", h.state === "driving" ? `${Math.round(Math.hypot(h.vx, h.vz) * 3.6)}{\\fs16} KM/H` : "", t);
+    hud.hold("Mission", game.missionText?.() ?? "", t);
+    hud.hold("Brand", "MOTION CITY · rendered with Motion SDK", t);
   }
   game.step(script(game.tick));
+  for (const e of game.events.splice(0)) {
+    if (e.type === "radio" && e.text) {
+      const [freq, name] = e.text.split(" · ");
+      hud.flash("Radio", `{\\fs40}${freq}\\N{\\fs20}${(name ?? "").toUpperCase()}`, t, 3);
+    }
+    if (e.type === "busted") hud.flash("Busted", "BUSTED", t, 2.5);
+    if (e.type === "wasted") hud.flash("Wasted", "WASTED", t, 2.5);
+    if (e.type === "toast" && e.text) hud.flash("Toast", e.text, t, 2.5);
+  }
 }
+writeFileSync(out.replace(/\.json$/, "") + ".ass", hud.write(Number(seconds)));
 
 const scene = buildScene(game.city) as Record<string, unknown>;
 const tracks: Record<string, unknown> = {};

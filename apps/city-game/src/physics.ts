@@ -95,6 +95,7 @@ export function stepCar(c: Car, city: City, top = CAR.top): void {
   let vf = c.vx * fx + c.vz * fz;
   let vl = c.vx * rx + c.vz * rz;
   const t = c.wrecked ? 0 : c.throttle;
+  if (c.wrecked) c.handbrake = true;
   if (t > 0) {
     if (vf < -0.5) vf += CAR.brake * t * DT;
     else if (vf < top) vf += CAR.accel * t * (1 - (0.55 * vf) / top) * DT;
