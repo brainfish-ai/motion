@@ -1,0 +1,112 @@
+---
+name: motion-sdk-look-dev
+description: Make a Motion SDK scene look good - material presets and PBR settings, procedural surfaces, light rigs and custom lights, shadows, sky, fog, water and post (bloom, grade, depth of field, tone mapping). Use when a scene looks flat, dark, plastic or off-brief, or when matching a reference look.
+---
+
+# Look-Dev
+
+Work from big to small. Each step changes the picture more than the next.
+
+1. **Background and sky** set the mood and the colour of the light.
+2. **Light rig** shapes the subject.
+3. **Materials** give it substance.
+4. **Fog** (`environment.fog`) gives depth.
+5. **Post** finishes it: bloom, grade and lens.
+
+Render one still after each step and compare with the brief.
+
+```bash
+motion-sdk render scene.json -t 1 -o look.png
+```
+
+## Light Rigs
+
+`"lighting": {"rig": "studio_soft"}`. Pick by mood.
+
+| Rig | Mood |
+| --- | --- |
+| `studio_soft` | Clean product shots |
+| `three_point` | Classic key, fill and rim |
+| `high_key` | Bright, airy, minimal shadow |
+| `golden_hour` | Warm, low sun |
+| `dramatic_noir` | Hard contrast, deep shadow |
+| `neon_rim` | Dark scene, coloured edges. Pair with neon materials and bloom. |
+| `moonlight` | Cool night |
+
+Add up to 8 lights in total, rig included, in `lighting.lights`: `directional`, `point`, `spot` or `ambient`. Give a point or spot light `"parent": "<node>"` and it travels with that node. `lighting.shadows` takes `softness` and `strength`. A scene with no rig and no lights renders lit materials black (`no_lights`).
+
+## Materials
+
+Start from a preset: `matte_clay`, `glossy_plastic`, `chrome`, `brushed_metal`, `gold`, `glass`, `frosted_glass`, `ceramic`, `velvet`, `neon`, `holographic`, `toon`, `gravel`, `rock`, `weathered_paint` or `stucco`. Then override `color`, `roughness`, `metalness`, `emissive` and `emissive_intensity`.
+
+- Glowing things: `emissive` with `emissive_intensity` 3 to 6, plus `post.bloom`.
+- Stylised: `"shading": "flat"` for low-poly, `"toon"` with `"bands": 3`. `"outline": {"color": "#111", "width": 0.04}` works best on convex shapes.
+- Dirt and wear: `"surface": {"pattern": "rust", "color": "#8a4a2a", "scale": 0.2}`. Patterns are `noise`, `gravel`, `rock`, `rust` and `stucco`. They need no UVs.
+- Flat colour for 2D: `"unlit": true`.
+
+## Worked Example: Neon Night
+
+From `examples/viral-x-loop.json`: a dark gradient, a neon rim rig, an emissive knot, chrome orbiters, and post with bloom and AgX.
+
+```json
+{
+  "camera": { "position": [0, 1.2, 7], "target": [0, 0, 0], "fov": 38 },
+  "lighting": { "rig": "neon_rim", "rig_intensity": 1.1 },
+  "environment": {
+    "background": { "radial_gradient": { "inner": "#1a0b2e", "outer": "#05030a" } },
+    "reflections": "night"
+  },
+  "post": { "bloom": 1.2, "vignette": 0.35, "grain": 0.08, "chromatic_aberration": 0.15, "tone_mapping": "agx" },
+  "materials": {
+    "neon_knot": { "preset": "neon", "color": "#ff2ec4", "emissive": "#ff2ec4", "emissive_intensity": 5 },
+    "mirror": { "preset": "chrome" }
+  },
+  "nodes": {
+    "knot": {
+      "mesh": { "geometry": { "torus_knot": { "radius": 0.8, "tube": 0.24, "p": 2, "q": 3 } }, "material": "neon_knot" }
+    },
+    "orbiters": {
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.18 } },
+        "material": "mirror",
+        "instances": { "ring": { "count": 24, "radius": 2.2 } }
+      }
+    }
+  }
+}
+```
+
+## Outdoors
+
+- Sky: `{"sky": {}}` alone is a golden-hour sky. Set `zenith`, `horizon`, `sun` (`azimuth`, `elevation`), `clouds` and `haze`. `sky.glow` lights the horizon like a distant city.
+- Fog: `environment.fog`. Leave its `color` out and it takes the sky's horizon colour, so distance melts into the sky. `"scatter": 1` makes lights glow through it and spots throw beams.
+- Water: add `"water": {"waves": 0.35, "scale": 3}` to the material of a floor plane. Give it a dark `color` and `roughness` 0.2 to 0.4.
+- Ground: `terrain` with a `flat` area, and `on_terrain` instances to scatter rocks and grass in one draw.
+
+## Post
+
+| Want | Set |
+| --- | --- |
+| Glow | `bloom`, `bloom_threshold`, `bloom_radius` 0.6 to 0.8 for neon |
+| Night air | `mist` 0.2 to 0.4 |
+| Brighter | `exposure` in stops |
+| Colour | `tone_mapping`: `neutral`, `aces`, `agx` for neon, or `none` |
+| A grade | `grade`: `contrast`, `saturation`, `temperature`, `shadows` and `highlights` tints |
+| Shallow focus | `dof`: `{"focus": "hero", "aperture": 1.8}` with a long lens, fov 15 to 30 |
+| Film | `grain`, `vignette`, `chromatic_aberration` |
+| An old Three.js look | `"color_management": "legacy"` and `"tone_mapping": "none"` |
+
+## Common Fixes
+
+- **Too dark.** Raise `rig_intensity` or `post.exposure`. Check for `no_lights`.
+- **Plastic.** Lower `roughness` on metals, add `environment.reflections`, add a rim light.
+- **Flat.** Add fog, a darker floor, a vignette, or a key light from the side.
+- **Washed out.** `tone_mapping: "agx"` and a `grade` with `contrast` 1.1.
+- **Emissive map shows nothing.** Set `emissive` too (`emissive_map_dark`).
+
+## Docs
+
+- [Materials](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/materials.mdx), [Textures](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/textures.mdx), [Lighting](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/lighting.mdx)
+- [Sky](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/sky.mdx), [Fog](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/fog.mdx), [Water](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/water.mdx), [Terrain](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/terrain.mdx), [Scatter](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/scatter.mdx)
+- [Post Effects](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/post.mdx)
+- Examples: `examples/benchmarks/gas-station.json` (sky, terrain, surfaces, scatter), `examples/benchmarks/night-airport.json` (night, fog, lights)

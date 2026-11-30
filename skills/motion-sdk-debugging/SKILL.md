@@ -1,0 +1,81 @@
+---
+name: motion-sdk-debugging
+description: Fix Motion SDK validation errors and warnings, rejected patches, and renders that look wrong (black, blank, empty, wrong way up, flickering, jumping loops). Use when motion-sdk validate reports issues, a patch is rejected, a render doesn't match what the scene should show, or an export fails.
+---
+
+# Debugging
+
+## The Fix Loop
+
+```bash
+motion-sdk validate scene.json --final --json
+```
+
+Each issue has a `severity`, a stable `code`, a JSON Pointer `path`, a `message` and a `suggested_fix`. The fix is often a JSON Patch you can apply as is.
+
+1. Fix errors first. They stop rendering. Warnings don't.
+2. Apply the `suggested_fix`, or edit the value at `path`.
+3. Validate again. Repeat until there are no errors, then review the warnings.
+
+Don't guess field names. `unknown_field` lists the allowed ones and suggests the closest.
+
+## Worked Example
+
+```jsonc
+// broken on purpose
+{ "nodes": { "orb": { "transform": { "postion": [0, 1, 0] } } } }
+```
+
+returns
+
+```text
+error[unknown_field] /nodes/orb/transform/postion: unknown field `postion`, expected one of `position`, `rotation`, `scale`
+(fix: did you mean `position`? rename the key: {"op":"move","from":"/nodes/orb/transform/postion","path":"/nodes/orb/transform/position"})
+```
+
+Apply the move and it validates.
+
+## Common Codes
+
+| Code | Usual cause | Fix |
+| --- | --- | --- |
+| `unknown_field` | A typo, or a field in the wrong place, like `fog` at the top level | Use the suggestion. `fog` lives in `environment`. |
+| `unknown_variant` | A wrong variant name, like `{"color": ...}` as a background | Use one listed. A plain background is `{"solid": "#000"}`. |
+| `invalid_type`, `invalid_length` | A number where an array goes, or `[x, y]` for `[x, y, z]` | Match the type in the message |
+| `dangling_ref` | A material, parent or path id that doesn't exist | Add it, or fix the id. A warning while streaming. |
+| `out_of_range` | A value past its limits | The fix has the clamped value |
+| `shots_length` | Shot durations don't add up to the timeline | Change a shot or `timeline.duration` |
+| `cut_between_frames` | `duration * fps` isn't whole | Round the shot duration to frames |
+| `loop_seam` | A loop that jumps | End tracks where they start, drop `animate_in`, or set `"loop": "once"` |
+| `no_lights` | No rig and no lights | `"lighting": {"rig": "studio_soft"}` |
+| `needs_authoring` | Prefabs or repeats on the lean player | `authoring: true`, or `motion-sdk expand` |
+| `patch_failed` | A patch op on a path that doesn't exist | Add the parent first |
+
+Every code, with a real example, is in [Error Codes](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/errors.mdx).
+
+## Renders That Look Wrong
+
+Render the frame and look at it: `motion-sdk render scene.json -t 2 -o debug.png`.
+
+| Symptom | Check |
+| --- | --- |
+| All black | Lights (`no_lights`), `exposure`, a camera inside a mesh |
+| Empty frame | Camera `target` points away, node `visible: false`, `opacity` 0, `scale` 0, `show_when` never true |
+| A floor is a wall | Planes face +z. Rotate `[-90, 0, 0]`. |
+| A vehicle drives backwards | Path followers face -z. Models face +z. Rotate the model 180 on y inside the follower. |
+| Flickering surfaces | Two surfaces at the same depth. Move one a little. |
+| Text missing at frame 0 | `animate_in` hasn't started yet |
+| A texture is a flat colour | It hasn't loaded, or the `src` path is wrong. Keep `color` white. |
+| A model is invisible | It hasn't loaded. Check `src`. In the browser it needs the authoring bundle. |
+| Outline is a solid black shape | Outlines work on convex shapes. Concave ones like `torus_knot` fill in. |
+| Things slow to render | Lower particle `count`, use `instances` instead of many nodes, `segments` 5 to 8 on thin cylinders |
+
+## In the Browser
+
+- A rejected `player.patch()` calls `onError` with the reason and leaves the scene unchanged.
+- `player.lastError()` returns the last rejection. `player.gpuError()` returns a GPU failure.
+- `player.stats` shows draw calls, instances, particles and frame time.
+
+## Docs
+
+- [Validation](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/concepts/validation.mdx), [Error Codes](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/errors.mdx), [Patches](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/patch.mdx), [Player](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/player.mdx)
