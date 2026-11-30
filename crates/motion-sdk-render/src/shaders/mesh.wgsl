@@ -116,6 +116,8 @@ struct VsIn {
     @location(6) m3: vec4<f32>,
     @location(7) tint: vec4<f32>,   // rgb, opacity
     @location(8) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, shadow flags (1 cast, 2 receive)
+    @location(9) clip0: vec4<f32>,  // 2D clip: centre xy, x axis
+    @location(10) clip1: vec4<f32>, // half size, radius, enabled
 };
 
 struct VsOut {
@@ -125,7 +127,22 @@ struct VsOut {
     @location(2) uv: vec2<f32>,
     @location(3) @interpolate(flat) tint: vec4<f32>,
     @location(4) @interpolate(flat) params: vec4<f32>,
+    @location(6) @interpolate(flat) clip0: vec4<f32>,
+    @location(7) @interpolate(flat) clip1: vec4<f32>,
 };
+
+// 2D clip region (node `clip`): c0 = centre xy, unit x axis; c1 = half
+// size, corner radius, enabled. True when `p` (world xy) is outside it.
+fn clipped(p: vec2<f32>, c0: vec4<f32>, c1: vec4<f32>) -> bool {
+    if (c1.w < 0.5) {
+        return false;
+    }
+    let d = p - c0.xy;
+    let l = vec2<f32>(dot(d, c0.zw), dot(d, vec2<f32>(-c0.w, c0.z)));
+    let q = abs(l) - c1.xy + vec2<f32>(c1.z);
+    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - c1.z > 0.0;
+}
+
 
 @vertex
 fn vs_mesh(v: VsIn) -> VsOut {
@@ -141,6 +158,8 @@ fn vs_mesh(v: VsIn) -> VsOut {
     out.uv = v.uv;
     out.tint = v.tint;
     out.params = v.params;
+    out.clip0 = v.clip0;
+    out.clip1 = v.clip1;
     return out;
 }
 
@@ -443,7 +462,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
     let mat = materials.m[u32(in.params.x + 0.5)];
-    if (mirror_clip(in.world_pos.y, mat.water.x)) {
+    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
         discard;
     }
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy);
@@ -492,7 +511,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         emissive_k = in.params.y;
     }
     let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy).rgb;
-    if (mirror_clip(in.world_pos.y, mat.water.x)) {
+    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
         discard;
     }
 
