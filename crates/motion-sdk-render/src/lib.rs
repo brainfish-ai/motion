@@ -13,6 +13,21 @@ macro_rules! shader {
 }
 pub(crate) use shader;
 
+/// Swap the `return <stub>;` body of WGSL function `name` for `call` and
+/// append `extra` (how authoring-only shader code stays out of the lean
+/// player: its shaders keep the stub).
+#[cfg(feature = "motion-graphics")]
+pub(crate) fn splice_stub(src: &str, name: &str, stub: &str, call: &str, extra: &str) -> String {
+    let at = src.find(name).expect("shader stub missing");
+    let ret = at + src[at..].find(stub).expect("shader stub body missing");
+    let mut out = String::with_capacity(src.len() + extra.len() + call.len());
+    out.push_str(&src[..ret]);
+    out.push_str(call);
+    out.push_str(&src[ret + stub.len()..]);
+    out.push_str(extra);
+    out
+}
+
 mod bloom;
 mod clip;
 mod dof;

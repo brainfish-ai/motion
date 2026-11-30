@@ -5,7 +5,7 @@ description: Make flat 2D-style motion graphics with Motion SDK - title cards, l
 
 # 2D Motion Graphics
 
-Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. Dedicated 2D features are landing and marked TODO.
+Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. `examples/benchmarks/split-launch.json` uses every 2D feature, and `examples/benchmarks/gen/gen_split_launch.py` generates it. In the browser, shapes, layers, dynamic text, clips, transitions and gradients come with the authoring bundle, which is picked automatically.
 
 ## Setup
 
@@ -22,7 +22,11 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   - Make `content` the longest form, because the layout is sized from it.
 - Masks: `"clip": {"rect": [6, 3], "radius": 0.2, "offset": [0, 0]}` on a node hides everything outside that rounded rectangle, for the node and all its descendants, including meshes and text. It moves, rotates and scales with the node. Use it for photo cards, sliding strips, reveal windows and progress bars. The nearest clipping ancestor wins.
 - Pop with springs: `"easing": "spring_bouncy"` on scale keys.
-- Cut between cards with `shots`.
+- Cut between cards with `shots`. A shot's `"transition"` covers the cut into it, centred on the cut and drawn over everything:
+  - `{"flash": {"color": "#fff", "duration": 0.25}}`
+  - `{"fade": {"color": "#000", "duration": 0.5}}` (through a colour)
+  - `{"wipe": {"color": "#1a8cff", "duration": 0.4, "angle": 90}}`, a solid panel that sweeps across by the cut and then sweeps on to reveal the next shot (0 is left to right, 90 top to bottom)
+  - With `"camera": {}`, shots just mark beats. Toggle each beat's group with an `opacity` track.
 - Vector shapes: `"geometry": {"shape": {...}}` takes exactly one of these. They lie flat facing +z, and UVs span the bounding box, so gradient maps fit them.
   - `rect: [w, h]`, with `radius` for rounded corners
   - `circle: r`
@@ -90,12 +94,6 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 - Text entrances play once. In a seamless loop, keep text on screen from frame 0, or the loop pops (`loop_seam`).
 - Use one material per colour and `node.color` for variations.
 - `examples/slide-hero.json` is a full slide animation.
-
-## Coming Soon
-
-- TODO: **Transitions**: flashes and wipes between shots.
-
-Until then, fake wipes with a card animating across the frame.
 
 ## Docs
 

@@ -42,15 +42,13 @@ pub(crate) fn find(
 /// stub `clipped` (the lean player keeps the stub, which never clips).
 #[cfg(feature = "motion-graphics")]
 pub(crate) fn splice(src: &str) -> String {
-    let at = src.find("fn clipped(").expect("clipped stub missing");
-    let stub = "return false;";
-    let ret = at + src[at..].find(stub).expect("clipped stub body missing");
-    let mut out = String::with_capacity(src.len() + 512);
-    out.push_str(&src[..ret]);
-    out.push_str("return clip_outside(p,c0,c1);");
-    out.push_str(&src[ret + stub.len()..]);
-    out.push_str(crate::shader!("clip.wgsl"));
-    out
+    crate::splice_stub(
+        src,
+        "fn clipped(",
+        "return false;",
+        "return clip_outside(p,c0,c1);",
+        crate::shader!("clip.wgsl"),
+    )
 }
 
 /// Shader form this frame: centre xy + unit x axis, half size + radius +
