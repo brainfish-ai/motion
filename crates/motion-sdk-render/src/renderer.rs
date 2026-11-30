@@ -986,8 +986,19 @@ impl Renderer {
                 multiview_mask: None,
             });
             self.meshes.draw_opaque(&mut pass);
-            self.sprites.draw(&mut pass);
-            self.meshes.draw_transparent(&mut pass);
+            #[cfg(feature = "motion-graphics")]
+            let flat = self.meshes.flat_view();
+            #[cfg(not(feature = "motion-graphics"))]
+            let flat = false;
+            if flat {
+                // Orthographic (2D): text sits on top of see-through
+                // shapes, as layered motion graphics expect.
+                self.meshes.draw_transparent(&mut pass);
+                self.sprites.draw(&mut pass);
+            } else {
+                self.sprites.draw(&mut pass);
+                self.meshes.draw_transparent(&mut pass);
+            }
         }
         if let (Some(dof), Some(pass)) = (&sized.dof, &self.dof) {
             pass.encode(enc, dof);
