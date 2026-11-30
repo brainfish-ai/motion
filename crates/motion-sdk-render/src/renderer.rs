@@ -13,7 +13,7 @@ use crate::image::Image;
 use crate::mesh_pass::MeshPass;
 use crate::sprites::SpritePass;
 use crate::targets::Targets;
-use crate::{HDR_FORMAT, OUTPUT_FORMAT};
+use crate::HDR_FORMAT;
 
 /// Output size and framing for a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +32,16 @@ impl RenderOptions {
             framing: Framing::default(),
         }
     }
+}
+
+/// Where frames go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Output {
+    /// Offscreen sRGB texture plus a readback buffer ([`Renderer::render`]).
+    Headless,
+    /// Caller-provided views of this format, e.g. a browser canvas surface
+    /// ([`Renderer::encode_to_view`]). Use an sRGB format (or an sRGB view).
+    View(wgpu::TextureFormat),
 }
 
 /// Counters for the last prepared frame.
@@ -64,7 +74,7 @@ struct CompositePass {
 }
 
 impl CompositePass {
-    fn new(device: &wgpu::Device) -> Self {
+    fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("composite"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/composite.wgsl").into()),
@@ -123,7 +133,7 @@ impl CompositePass {
                 module: &module,
                 entry_point: Some("fs_composite"),
                 compilation_options: Default::default(),
-                targets: &[Some(OUTPUT_FORMAT.into())],
+                targets: &[Some(format.into())],
             }),
             multiview_mask: None,
             cache: None,
@@ -217,6 +227,7 @@ struct Settings {
 /// [`Renderer::sync`] and render any time `t`.
 pub struct Renderer {
     gpu: Gpu,
+    output: Output,
     evaluator: Evaluator,
     frame: FrameState,
     settings: Settings,
@@ -230,10 +241,19 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// Create a headless renderer for `scene`.
+    /// Create a headless renderer for `scene` on a new device.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(scene: &Scene) -> Result<Self, RenderError> {
-        let gpu = Gpu::new()?;
-        let composite = CompositePass::new(&gpu.device);
+        Ok(Self::with_gpu(Gpu::new()?, scene, Output::Headless))
+    }
+
+    /// Create a renderer for `scene` on an existing device.
+    pub fn with_gpu(gpu: Gpu, scene: &Scene, output: Output) -> Self {
+        let format = match output {
+            Output::Headless => crate::OUTPUT_FORMAT,
+            Output::View(f) => f,
+        };
+        let composite = CompositePass::new(&gpu.device, format);
         let evaluator = Evaluator::new(scene);
         let mut meshes = MeshPass::new(&gpu.device, gpu.sample_count(scene.post.msaa));
         meshes.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
@@ -245,7 +265,8 @@ impl Renderer {
             gpu.sample_count(scene.post.msaa),
         );
         sprites.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
-        Ok(Self {
+        Self {
+            output,
             sprites,
             bloom: BloomPass::new(&gpu.device),
             evaluator,
@@ -264,7 +285,7 @@ impl Renderer {
             stats: FrameStats::default(),
             post: PostUniform::zeroed(),
             gpu,
-        })
+        }
     }
 
     pub fn gpu(&self) -> &Gpu {
@@ -322,7 +343,13 @@ impl Renderer {
         if !ok {
             self.meshes.ensure_samples(&self.gpu.device, samples);
             self.sprites.ensure_samples(&self.gpu.device, samples);
-            let targets = Targets::new(&self.gpu.device, w, h, samples);
+            let targets = Targets::new(
+                &self.gpu.device,
+                w,
+                h,
+                samples,
+                self.output == Output::Headless,
+            );
             let bloom = (self.settings.post.bloom > 0.0)
                 .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, w, h));
             let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.a);
@@ -435,17 +462,60 @@ impl Renderer {
         self.gpu.queue.submit(Some(commands))
     }
 
-    /// Record (without submitting) the command buffer for the prepared frame.
+    /// Record (without submitting) the command buffer for the prepared frame,
+    /// including the copy into the readback buffer. Headless output only.
     pub fn encode_commands(&mut self) -> wgpu::CommandBuffer {
         let sized = self.sized.as_ref().expect("prepare() first");
         let t = &sized.targets;
+        let out = t.output.as_ref().expect("headless output");
         let mut enc = self
             .gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
-        self.meshes.encode_shadow(&mut enc);
+        self.record(&mut enc, &out.view);
+        enc.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &out.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &out.readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(out.padded_row),
+                    rows_per_image: Some(t.height),
+                },
+            },
+            wgpu::Extent3d {
+                width: t.width,
+                height: t.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        enc.finish()
+    }
+
+    /// Record the prepared frame into `view` (for example a canvas surface
+    /// texture of the [`Output::View`] format, sized like the frame).
+    pub fn encode_to_view(&mut self, view: &wgpu::TextureView) -> wgpu::CommandBuffer {
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("frame"),
+            });
+        self.record(&mut enc, view);
+        enc.finish()
+    }
+
+    fn record(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+        let sized = self.sized.as_ref().expect("prepare() first");
+        let t = &sized.targets;
+        self.meshes.encode_shadow(enc);
         {
             let (view, resolve) = match &t.msaa {
                 Some(msaa) => (msaa, Some(&t.hdr)),
@@ -479,13 +549,13 @@ impl Renderer {
             self.meshes.draw_transparent(&mut pass);
         }
         if let Some(bloom) = &sized.bloom {
-            self.bloom.encode(&mut enc, bloom);
+            self.bloom.encode(enc, bloom);
         }
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("composite"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &t.output_view,
+                    view: target,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -502,34 +572,13 @@ impl Renderer {
             pass.set_bind_group(0, &sized.composite_group, &[]);
             pass.draw(0..3, 0..1);
         }
-        enc.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: &t.output,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &t.readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(t.padded_row),
-                    rows_per_image: Some(t.height),
-                },
-            },
-            wgpu::Extent3d {
-                width: t.width,
-                height: t.height,
-                depth_or_array_layers: 1,
-            },
-        );
-        enc.finish()
     }
 
     /// Wait for the submitted frame and copy it out.
     pub fn read_back(&mut self) -> Result<Image, RenderError> {
         let t = &self.sized.as_ref().expect("encode() first").targets;
-        let slice = t.readback.slice(..);
+        let out = t.output.as_ref().expect("headless output");
+        let slice = out.readback.slice(..);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
@@ -550,11 +599,11 @@ impl Renderer {
                 .get_mapped_range()
                 .map_err(|e| RenderError::Readback(format!("{e:?}")))?;
             for row in 0..t.height {
-                let start = (row * t.padded_row) as usize;
+                let start = (row * out.padded_row) as usize;
                 data.extend_from_slice(&view[start..start + (t.width * 4) as usize]);
             }
         }
-        t.readback.unmap();
+        out.readback.unmap();
         Ok(Image {
             width: t.width,
             height: t.height,
@@ -562,7 +611,7 @@ impl Renderer {
         })
     }
 
-    /// Render one frame at `t` seconds.
+    /// Render one frame at `t` seconds (headless output).
     pub fn render(&mut self, t: f64, opts: RenderOptions) -> Result<Image, RenderError> {
         self.prepare(t, opts);
         self.encode();
