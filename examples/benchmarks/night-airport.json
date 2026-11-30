@@ -25,7 +25,7 @@
   ],
   "lighting": {"rig": "moonlight", "shadows": {"softness": 2.5, "strength": 0.35}},
   "environment": {
-    "background": {"linear_gradient": {"from": "#010309", "to": "#132440", "angle": 0}},
+    "background": {"sky": {"zenith": "#010309", "horizon": "#132440", "ground": "#03060c", "sun": null, "clouds": null, "haze": 0.15, "glow": {"color": "#ff8a3d", "intensity": 1.4, "azimuth": 200, "width": 260, "height": 5}}},
     "fog": {"color": "#0d1a30", "density": 0.0006},
     "reflections": "night"
   },
@@ -156,6 +156,9 @@
     "al_fin_logo": {"parent": "airliner", "transform": {"position": [0, 4.9, 13.9], "rotation": [36, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.46, 2, 2]}}, "material": "cabin_glow", "cast_shadows": false}},
     "al_wing_l": {"parent": "airliner", "use": "wing", "params": {"side": -1}},
     "al_wing_r": {"parent": "airliner", "use": "wing", "params": {"side": 1}},
+    "al_spray": {"parent": "airliner"},
+    "al_spray_l": {"parent": "al_spray", "transform": {"position": [-6.4, -2.9, 1.2]}, "particles": {"preset": "spray", "count": 900, "lifetime": 1.5, "speed": 7, "size": 2.4, "direction": [0, 0.3, 1], "spread": 30, "grow": 4, "emitter": {"sphere": {"radius": 0.6}}, "colors": ["#c8d4e6", "#56627a"], "trail": true}},
+    "al_spray_r": {"parent": "al_spray", "transform": {"position": [6.4, -2.9, 1.2]}, "particles": {"preset": "spray", "count": 900, "lifetime": 1.5, "speed": 7, "size": 2.4, "direction": [0, 0.3, 1], "spread": 30, "grow": 4, "emitter": {"sphere": {"radius": 0.6}}, "colors": ["#c8d4e6", "#56627a"], "trail": true}},
     "al_nav_l": {"parent": "airliner", "transform": {"position": [-16.7, -0.3, 3.9]}, "mesh": {"geometry": {"sphere": {"radius": 0.34, "segments": 8}}, "material": "glow_red", "cast_shadows": false}},
     "al_nav_r": {"parent": "airliner", "transform": {"position": [16.7, -0.3, 3.9]}, "mesh": {"geometry": {"sphere": {"radius": 0.34, "segments": 8}}, "material": "glow_green", "cast_shadows": false}},
     "al_beacon": {"parent": "airliner", "transform": {"position": [0, 2.05, 2]}, "mesh": {"geometry": {"sphere": {"radius": 0.26, "segments": 8}}, "material": "glow_red", "cast_shadows": false}, "show_when": {"signal": "beacon", "states": ["go"]}},
@@ -166,7 +169,7 @@
     "al_frame": {"parent": "airliner", "transform": {"position": [-1.3, 1.35, -16.1], "rotation": [-30, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.07, 1.6, 0.07]}}, "material": "dash", "cast_shadows": false, "instances": {"array": {"count": 3, "step": [1.3, 0, 0]}}}},
     "al_frame_top": {"parent": "airliner", "transform": {"position": [0, 2.05, -15.55]}, "mesh": {"geometry": {"box": {"size": [3.2, 0.32, 0.9]}}, "material": "dash", "cast_shadows": false}}
   },
-  "timeline": {"duration": 26, "loop": "once"},
+  "timeline": {"duration": 26, "loop": "once", "tracks": {"spray_fade": {"target": "al_spray", "property": "opacity", "keyframes": [{"t": 0, "value": 0}, {"t": 5, "value": 0, "easing": "ease_in_quad"}, {"t": 8, "value": 1}, {"t": 10.8, "value": 1, "easing": "ease_out_quad"}, {"t": 12.2, "value": 0}]}}},
   "exports": {
     "x": {"preset": "x_16x9", "fps": 30, "duration": 26, "seamless_loop": false},
     "poster": {"preset": "x_image", "frame_time": 21}

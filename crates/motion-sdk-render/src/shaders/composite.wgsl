@@ -11,8 +11,9 @@ struct Post {
     cam: vec4<f32>,       // camera position, ambient time
     // Sky: zenith+haze, horizon+has_sun, ground+has_clouds, sun dir+cos(radius),
     // sun color+glow, cloud color+coverage, shade+scale, underlight+speed,
-    // (sun intensity, layers, seed, _).
-    sky: array<vec4<f32>, 9>,
+    // (sun intensity, layers, seed, _), horizon glow color+intensity,
+    // (glow azimuth x, z, half width rad, sin height).
+    sky: array<vec4<f32>, 11>,
     // Grade: (contrast, saturation, temperature, tint), (shadows rgb,
     // split), (highlights rgb, _).
     grade: array<vec4<f32>, 3>,
@@ -177,6 +178,15 @@ fn sky(dir: vec3<f32>) -> vec3<f32> {
     // Bright, desaturated haze band hugging the horizon.
     let band = exp(-abs(h) * 14.0) * haze;
     c = mix(c, horizon * 1.15 + vec3<f32>(0.04), band * 0.7);
+    // Emissive horizon glow (city light dome), fading up and away from its azimuth.
+    let gi = post.sky[9].w;
+    if (gi > 0.0) {
+        let gp = post.sky[10];
+        let ang = acos(clamp(dot(normalize(dir.xz + vec2<f32>(1e-6, 0.0)), gp.xy), -1.0, 1.0));
+        let side = select(pow(clamp(1.0 - ang / gp.z, 0.0, 1.0), 1.5), 1.0, gp.z > 3.1);
+        let up = exp(-max(h, 0.0) / max(gp.w, 1e-3)) * smoothstep(-0.04, 0.0, h);
+        c = c + lin(post.sky[9].rgb) * gi * side * up;
+    }
     var mu = 0.0;
     var sun_col = vec3<f32>(0.0);
     let has_sun = post.sky[1].w > 0.5;

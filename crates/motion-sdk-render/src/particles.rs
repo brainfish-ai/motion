@@ -13,7 +13,7 @@ use crate::linear;
 /// How a preset looks and moves.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
-    /// Sprite kind in `sprite.wgsl` (1 glow, 2 confetti, 3 bokeh, 4 smoke, 5 star).
+    /// Sprite kind in `sprite.wgsl` (1 glow, 2 confetti, 3 bokeh, 4 smoke, 5 star, 6 streak).
     pub kind: f32,
     pub additive: bool,
     /// Size multiplier at end of life.
@@ -25,6 +25,8 @@ pub struct Look {
     pub lift: f32,
     /// Twinkle amount (alpha flicker).
     pub twinkle: f32,
+    /// Air drag per second (velocity decays as e^(-drag t)).
+    pub drag: f32,
 }
 
 pub fn look(p: Option<ParticlePreset>) -> Look {
@@ -36,6 +38,7 @@ pub fn look(p: Option<ParticlePreset>) -> Look {
         fade_out: 0.3,
         lift: 0.0,
         twinkle: 0.0,
+        drag: 0.0,
     };
     match p {
         None => base,
@@ -90,6 +93,24 @@ pub fn look(p: Option<ParticlePreset>) -> Look {
             lift: 0.7,
             ..base
         },
+        Some(ParticlePreset::Spray) => Look {
+            kind: 4.0,
+            additive: false,
+            grow: 4.0,
+            fade_in: 0.05,
+            fade_out: 0.8,
+            drag: 2.0,
+            ..base
+        },
+        Some(ParticlePreset::Sparks) => Look {
+            kind: 6.0,
+            grow: 0.3,
+            fade_in: 0.0,
+            fade_out: 0.5,
+            twinkle: 0.4,
+            drag: 0.8,
+            ..base
+        },
     }
 }
 
@@ -108,6 +129,10 @@ pub fn default_colors(p: Option<ParticlePreset>) -> &'static [[u8; 3]] {
         }
         Some(ParticlePreset::Smoke) => &[[0xb0, 0xb4, 0xbc], [0x60, 0x64, 0x6c]],
         Some(ParticlePreset::Bokeh) => &[[0xff, 0xe0, 0xa8], [0xa8, 0xc8, 0xff]],
+        Some(ParticlePreset::Spray) => &[[0xf0, 0xf4, 0xf8], [0x9c, 0xa4, 0xb0]],
+        Some(ParticlePreset::Sparks) => {
+            &[[0xff, 0xf4, 0xc0], [0xff, 0xa0, 0x40], [0xd0, 0x30, 0x08]]
+        }
         _ => &[[0xff, 0xff, 0xff]],
     }
 }
@@ -122,6 +147,12 @@ pub struct Particle {
     pub phase: f32,
     /// Linear RGB + alpha.
     pub color: [f32; 4],
+    /// Seconds since this particle was born.
+    pub age: f32,
+    /// The gravity part of `position` (applied in world space for trails).
+    pub fall: Vec3,
+    /// Node-local velocity (streak sprites stretch along it).
+    pub velocity: Vec3,
 }
 
 fn hash_seed(seed: u64, i: u64, cycle: u64) -> SplitMix64 {
@@ -165,9 +196,25 @@ pub struct System {
     pub period: Option<f64>,
 }
 
+/// A random unit vector within `spread` degrees of `axis` (unit length).
+fn cone(rng: &mut SplitMix64, axis: Vec3, spread: f32) -> Vec3 {
+    let cos_max = spread.clamp(0.0, 180.0).to_radians().cos();
+    let z = 1.0 - rng.next_f32() * (1.0 - cos_max);
+    let a = rng.next_f32() * std::f32::consts::TAU;
+    let r = (1.0 - z * z).max(0.0).sqrt();
+    let (u, v) = axis.any_orthonormal_pair();
+    u * (r * a.cos()) + v * (r * a.sin()) + axis * z
+}
+
 impl System {
     pub fn new(spec: &Particles, scene_seed: u64, node_index: u32) -> Self {
-        let look = look(spec.preset);
+        let mut look = look(spec.preset);
+        if let Some(g) = spec.grow {
+            look.grow = g;
+        }
+        if let Some(d) = spec.drag {
+            look.drag = d;
+        }
         let colors: Vec<[f32; 4]> = if spec.colors.is_empty() {
             default_colors(spec.preset)
                 .iter()
@@ -257,10 +304,22 @@ impl System {
                 ) * Vec3::from(*size)
             }
         };
-        let dir = (unit_vector(&mut rng) + Vec3::Y * self.look.lift).normalize_or_zero();
+        let dir = match s.direction.map(Vec3::from).and_then(Vec3::try_normalize) {
+            Some(axis) => cone(&mut rng, axis, s.spread.unwrap_or(15.0)),
+            None => (unit_vector(&mut rng) + Vec3::Y * self.look.lift).normalize_or_zero(),
+        };
         let speed = s.speed * (0.5 + rng.next_f32());
         let a = age as f32;
-        let position = origin + dir * speed * a + 0.5 * Vec3::from(s.gravity) * a * a;
+        // Distance travelled under drag: v (1 - e^(-d a)) / d, or v a without it.
+        let d = self.look.drag;
+        let travel = if d > 1e-4 {
+            (1.0 - (-d * a).exp()) / d
+        } else {
+            a
+        };
+        let fall = 0.5 * Vec3::from(s.gravity) * a * a;
+        let velocity = dir * speed * (-d * a).exp() + Vec3::from(s.gravity) * a;
+        let position = origin + dir * speed * travel + fall;
         let k = (age / life) as f32;
         let mut alpha = 1.0f32;
         if self.look.fade_in > 0.0 {
@@ -289,6 +348,11 @@ impl System {
             gradient(&self.colors, k)
         };
         color[3] *= alpha;
+        if let Some(g) = s.glow {
+            for c in &mut color[..3] {
+                *c *= g;
+            }
+        }
         if color[3] <= 0.002 {
             return None;
         }
@@ -299,6 +363,9 @@ impl System {
             rotation: phase + a * spin * (pick - 0.5) * 2.0,
             phase,
             color,
+            age: a,
+            fall,
+            velocity,
         })
     }
 }
@@ -374,5 +441,33 @@ mod tests {
             0,
             "burst is over"
         );
+    }
+
+    #[test]
+    fn cone_direction_and_drag() {
+        let s = system(
+            r#"{"preset": "spray", "count": 200, "emitter": "point", "speed": 5, "direction": [1, 0, 0], "spread": 20, "lifetime": 2}"#,
+        );
+        let ps: Vec<_> = (0..200).filter_map(|i| s.eval(i, 1.0)).collect();
+        assert!(ps.len() > 50);
+        let cos = 20f32.to_radians().cos();
+        for p in &ps {
+            let d = p.position.normalize();
+            assert!(d.x >= cos - 1e-3, "outside the cone: {d}");
+            // Drag 2: the farthest a particle can get is v_max / drag = 7.5 / 2.
+            assert!(p.position.length() <= 3.75 + 1e-3);
+            assert!(p.velocity.x > 0.0 && p.velocity.length() < 7.5);
+        }
+    }
+
+    #[test]
+    fn grow_glow_and_streak_kind() {
+        let s = system(
+            r##"{"preset": "sparks", "count": 50, "emitter": "point", "glow": 4, "grow": 2, "colors": ["#808080"]}"##,
+        );
+        assert_eq!(s.look.kind, 6.0);
+        assert_eq!(s.look.grow, 2.0);
+        let p = (0..50).find_map(|i| s.eval(i, 0.5)).unwrap();
+        assert!(p.color[0] > 0.8, "glow multiplies colour: {:?}", p.color);
     }
 }

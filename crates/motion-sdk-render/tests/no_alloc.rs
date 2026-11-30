@@ -35,3 +35,25 @@ fn frame_preparation_is_allocation_free() {
         assert_eq!(n, 0, "{example}: {n} allocations in 120 prepared frames");
     }
 }
+
+#[test]
+fn trail_particles_are_allocation_free() {
+    let scene: Scene = serde_json::from_str(
+        r#"{"nodes": {
+            "car": {"particles": {"preset": "spray", "count": 300, "trail": true, "direction": [-1, 0, 0]}}
+        }, "timeline": {"duration": 4, "tracks": {"drive": {"target": "car", "property": "position",
+            "keyframes": [{"t": 0, "value": [-4, 0, 0]}, {"t": 4, "value": [4, 0, 0]}]}}}}"#,
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let opts = RenderOptions::new(320, 180);
+    r.prepare(0.0, opts);
+    let n = allocations(|| {
+        for i in 0..60 {
+            r.prepare_cpu(i as f64 / 30.0, opts);
+        }
+    });
+    assert_eq!(n, 0, "{n} allocations in 60 prepared frames with a trail");
+}
