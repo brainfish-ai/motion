@@ -47,6 +47,12 @@ const player = await createPlayer(canvas, scene); // scene object or JSON text
 player.patch({ op: "replace", path: "/nodes/orb/transform/position", value: [0, 1, 0] });
 ```
 
+The default WebGPU bundle is the lean player: plain scenes only. Scenes with `prefabs` or `repeat` load the lazily fetched authoring bundle instead (prefab expansion and full validation with JSON Pointer paths). `createPlayer` picks it from the scene, or pass `{ authoring: true }` when you will stream templated patches later, as the playground does. To ship a templated scene on the lean player, expand it first:
+
+```bash
+cargo run --release -p motion-sdk-cli -- expand scene.json -o scene.player.json
+```
+
 `@motion-sdk/core` and `@motion-sdk/react` are not on npm yet.
 
 Then give your agent the Motion SDK skill:
@@ -262,7 +268,7 @@ cargo bench -p motion-sdk-render
 Web (needs Node 24 and the `wasm32-unknown-unknown` target):
 
 ```bash
-npm run build:wasm               # both bundles; `scripts/build-wasm.sh webgpu` for one
+npm run build:wasm               # webgpu, webgpu-authoring, webgl; `scripts/build-wasm.sh webgpu` for one
 npm run typecheck
 npm run size                     # bundle sizes vs size-budget.json
 npm run build && npm run test:e2e  # Playwright, headless Chrome (WebGPU on SwiftShader + WebGL2)

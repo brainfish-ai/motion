@@ -26,6 +26,7 @@ const measured = {};
 const wasm = (bundle) => join(root, "packages/core/wasm", bundle, "motion_sdk_bg.wasm");
 for (const [key, bundle] of [
   ["@motion-sdk/core (wasm, webgpu, brotli)", "webgpu"],
+  ["@motion-sdk/core (wasm, webgpu authoring, brotli, lazy)", "webgpu-authoring"],
   ["@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)", "webgl"],
 ]) {
   if (existsSync(wasm(bundle))) measured[key] = sizes(readFileSync(wasm(bundle)));

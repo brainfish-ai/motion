@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build the browser bundles into packages/core/wasm/{webgpu,webgl}:
+# Build the browser bundles into packages/core/wasm/{webgpu,webgpu-authoring,webgl}:
 # cargo (wasm32, profile wasm-release) -> wasm-bindgen (--target web) -> wasm-opt -Oz.
 #
 # Pinned tools are downloaded into $MOTION_TOOLS (default target/web-tools)
 # unless matching versions are already on PATH.
 #
-#   scripts/build-wasm.sh            # both bundles
+#   scripts/build-wasm.sh            # all bundles (webgpu player, webgpu-authoring, webgl)
 #   scripts/build-wasm.sh webgpu     # one bundle
 #   PROFILE=dev scripts/build-wasm.sh webgpu   # fast debug build, no wasm-opt
 set -euo pipefail
@@ -18,7 +18,7 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 tools="${MOTION_TOOLS:-$target_dir/web-tools}"
 profile="${PROFILE:-wasm-release}"
 out="$root/packages/core/wasm"
-bundles=("${@:-webgpu webgl}")
+bundles=("${@:-webgpu webgpu-authoring webgl}")
 read -r -a bundles <<<"${bundles[*]}"
 
 mkdir -p "$tools"
@@ -62,8 +62,9 @@ fi
 for bundle in "${bundles[@]}"; do
   case "$bundle" in
     webgpu) features=webgpu ;;
-    webgl) features=webgl ;;
-    *) echo "unknown bundle $bundle (webgpu | webgl)" >&2; exit 1 ;;
+    webgpu-authoring) features=webgpu,authoring ;;
+    webgl) features=webgl,authoring ;;
+    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
   cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \

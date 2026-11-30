@@ -45,6 +45,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Expand prefabs and repeats into plain nodes: the canonical scene the
+    /// lean browser player (no authoring bundle) loads. The output is a
+    /// player artifact, not a source: copies keep their dotted ids
+    /// (`lamps.3.bulb`), which authored ids may not use, so edit and
+    /// validate the original.
+    Expand {
+        scene: PathBuf,
+        /// Output file (default: stdout).
+        #[arg(long, short = 'o')]
+        output: Option<PathBuf>,
+    },
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
 }
@@ -150,6 +161,27 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             } else {
                 ExitCode::FAILURE
             })
+        }
+        Command::Expand { scene, output } => {
+            let text = std::fs::read_to_string(&scene)?;
+            let v = validate_str(&text, Mode::Final);
+            let Some(parsed) = v.renderable() else {
+                for issue in v.report.errors() {
+                    eprintln!("{issue}");
+                }
+                return Ok(ExitCode::FAILURE);
+            };
+            let mut out = serde_json::to_value(parsed.expanded().as_ref())?;
+            if let Some(obj) = out.as_object_mut() {
+                // Leave no template keys for the loader's authoring sniff.
+                obj.remove("prefabs");
+            }
+            let json = serde_json::to_string(&out)?;
+            match output {
+                Some(path) => std::fs::write(path, json + "\n")?,
+                None => println!("{json}"),
+            }
+            Ok(ExitCode::SUCCESS)
         }
         Command::Render(args) => render(args),
     }
