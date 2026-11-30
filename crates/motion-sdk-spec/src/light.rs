@@ -28,7 +28,8 @@ pub struct Lighting {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Shadows {
-    /// Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft).
+    /// Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft;
+    /// above 2.5 a denser, slower kernel is used).
     #[schemars(range(min = 0.0, max = 8.0))]
     pub softness: f32,
     /// How dark shadows get, 0..1 (1 = fully blocks the light).
