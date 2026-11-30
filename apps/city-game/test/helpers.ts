@@ -1,5 +1,5 @@
 import { type City } from "../src/city";
-import { Game } from "../src/game";
+import { Game, type GameEvent } from "../src/game";
 import type { Sample } from "../src/input";
 import type { Car } from "../src/physics";
 
@@ -24,8 +24,17 @@ export function emptyGame(seed = 2026): Game {
   return g;
 }
 
-export function run(g: Game, ticks: number, input: Sample | ((t: number) => Sample) = NONE): void {
-  for (let i = 0; i < ticks; i++) g.step(typeof input === "function" ? input(i) : input);
+/**
+ * Step `ticks` ticks, draining events after each one the way the HUD does
+ * (Game.step re-reads whatever is still queued), and return them.
+ */
+export function run(g: Game, ticks: number, input: Sample | ((t: number) => Sample) = NONE): GameEvent[] {
+  const out: GameEvent[] = [];
+  for (let i = 0; i < ticks; i++) {
+    g.step(typeof input === "function" ? input(i) : input);
+    out.push(...g.events.splice(0));
+  }
+  return out;
 }
 
 export function place(c: Car, x: number, z: number, h = 0, v = 0): Car {
