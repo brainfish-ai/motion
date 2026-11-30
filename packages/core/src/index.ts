@@ -28,6 +28,8 @@ export interface PlayerOptions {
    * (agents, editors). The WebGL2 fallback always includes authoring.
    */
   authoring?: boolean | "auto";
+  /** Base URL that relative texture `src` paths resolve against (default: the page). */
+  textureBase?: string;
   /** Base URL for the font files (default `/fonts/`). Fonts load on demand. */
   fontBase?: string;
   /** Start playing immediately (default true). */
@@ -81,6 +83,25 @@ export async function detectBackend(): Promise<Backend> {
   } catch {
     return "webgl2";
   }
+}
+
+/** Bit of `Engine.frame`'s result: mapped textures wait for loading. */
+const TEXTURES_MISSING = 1 << 30;
+/** The engine's texture layer edge: images are stretched to this square. */
+const TEXTURE_EDGE = 1024;
+
+/** Fetch and decode an image (PNG, JPEG, WebP, data URI or URL) to RGBA8 at the layer size. */
+async function decodeImage(url: string) {
+  const blob = await (await fetch(url)).blob();
+  const bitmap = await createImageBitmap(blob, {
+    premultiplyAlpha: "none",
+    colorSpaceConversion: "none",
+  });
+  const n = TEXTURE_EDGE;
+  const ctx = new OffscreenCanvas(n, n).getContext("2d")!;
+  ctx.drawImage(bitmap, 0, 0, n, n);
+  bitmap.close();
+  return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
 }
 
 /** Whether a scene uses prefabs or repeats (cheap, may over-report). */
@@ -196,6 +217,10 @@ export class Player {
   private raf = 0;
   private last = 0;
   private loadingFonts = 0;
+  /** Textures decoded and handed to the engine so far. */
+  texturesLoaded = 0;
+  /** `name\u0000src` of textures being fetched (a changed src reloads). */
+  private loadingTextures = new Set<string>();
   private rejectedSeen = 0;
   private readonly cleanup: (() => void)[] = [];
 
@@ -223,6 +248,7 @@ export class Player {
     this.inputView = new Float32Array(0);
     this.statsView = new Float32Array(0);
     this.loadingFonts = 0;
+    this.loadingTextures.clear();
     this.bindInput();
   }
 
@@ -440,8 +466,29 @@ export class Player {
       void this.recover();
       return;
     }
-    if (missing & ~this.loadingFonts) this.loadFonts(missing & ~this.loadingFonts);
+    const fonts = missing & ~TEXTURES_MISSING & ~this.loadingFonts;
+    if (fonts) this.loadFonts(fonts);
+    if (missing & TEXTURES_MISSING) this.loadTextures();
   };
+
+  private loadTextures(): void {
+    for (const line of this.engine.missing_textures().split("\n")) {
+      if (!line) continue;
+      const [name, src] = line.split("\t");
+      const key = `${name}\u0000${src}`;
+      if (this.loadingTextures.has(key)) continue;
+      this.loadingTextures.add(key);
+      const engine = this.engine;
+      decodeImage(new URL(src, this.options.textureBase ?? document.baseURI).href)
+        .then(({ width, height, data }) => {
+          // Skip if the engine was replaced (device-loss recovery) meanwhile.
+          if (engine !== this.engine) return;
+          engine.load_texture(name, width, height, data);
+          this.texturesLoaded++;
+        })
+        .catch((e) => this.options.onError?.(`could not load texture ${name}: ${e}`));
+    }
+  }
 
   private loadFonts(mask: number): void {
     const base = this.options.fontBase ?? "/fonts/";

@@ -11,6 +11,10 @@ const EXAMPLES = ["viral-x-loop", "slide-hero", "interactive-state-machine"];
 
 const logs: string[] = [];
 
+/** 8x8 PNG: a red/blue checker of 4px squares. */
+const CHECKER =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAHUlEQVR42mP4r6DwHxkrOPxHwQx0UIAugK6BDgoA3a2TgW3VlccAAAAASUVORK5CYII=";
+
 test.afterEach(async ({ page }, info) => {
   if (info.status !== info.expectedStatus) {
     const gpu = await page.evaluate(() => window.motion?.player?.gpuError() ?? "").catch(() => "");
@@ -68,6 +72,23 @@ test.describe("playground", () => {
     expect(s.rejected).toBe(0);
     await page.waitForTimeout(800);
     expect(await shoot(page, `${backend}-stream-done`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("loads a patched-in texture map", async ({ page }, info) => {
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "slide-hero");
+    const before = await shoot(page, `${backend}-texture-before`);
+    await page.evaluate((src) => {
+      window.motion.player!.patch([
+        { op: "add", path: "/textures", value: { checker: { src } } },
+        { op: "add", path: "/materials/floor/map", value: { texture: "checker", repeat: [6, 6] } },
+      ]);
+    }, CHECKER);
+    await page.waitForFunction(() => window.motion.player!.texturesLoaded >= 1);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
+    expect(await shoot(page, `${backend}-texture-after`)).not.toBe(before);
     expect(errors).toEqual([]);
   });
 
