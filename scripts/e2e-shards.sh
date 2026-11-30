@@ -13,7 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SHARDS=(playground-webgpu-renders playground-webgpu-rest playground-webgl2-renders playground-webgl2-patches playground-webgl2-rest city-drive city-webgpu)
+SHARDS=(playground-webgpu-renders playground-webgpu-rest playground-webgl2-renders playground-webgl2-patches playground-webgl2-rest city-drive city-webgl2 city-webgpu)
 
 # Prefix listed tests with the app so the two apps' titles stay distinct.
 pg() { npm exec -w @motion-sdk/playground -- playwright test "$@" </dev/null | sed -E 's/^(\s+\[)/\1playground:/'; return "${PIPESTATUS[0]}"; }
@@ -27,9 +27,8 @@ shard() {
     playground-webgl2-renders) pg --project=webgl2 --grep "playground renders" "$@" ;;
     playground-webgl2-patches) pg --project=webgl2 --grep "patches|texture" "$@" ;;
     playground-webgl2-rest) pg --project=webgl2 --grep-invert "playground renders|patches|texture" "$@" ;;
-    city-drive)
-      city --project=webgpu --grep "car can be entered" "$@"
-      city --project=webgl2 "$@" ;;
+    city-drive) city --project=webgpu --grep "car can be entered" "$@" ;;
+    city-webgl2) city --project=webgl2 "$@" ;;
     city-webgpu) city --project=webgpu --grep-invert "car can be entered" "$@" ;;
     *) echo "unknown shard $name (try: scripts/e2e-shards.sh list)" >&2; return 2 ;;
   esac
