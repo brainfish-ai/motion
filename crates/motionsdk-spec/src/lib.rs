@@ -14,6 +14,7 @@ pub mod material;
 pub mod node;
 pub mod patch;
 pub mod scene;
+pub mod schema;
 pub mod state_machine;
 pub mod timeline;
 pub mod validate;
@@ -28,6 +29,7 @@ pub use material::*;
 pub use node::*;
 pub use patch::*;
 pub use scene::*;
+pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 pub use state_machine::*;
 pub use timeline::*;
 pub use validate::{
