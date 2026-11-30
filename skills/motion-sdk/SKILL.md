@@ -11,7 +11,7 @@ You describe a scene as JSON. Motion SDK renders it in the browser or headless, 
 
 ```json
 {
-  "camera": { "position": [0, 1, 6], "move": { "preset": "orbit", "amount": 0.3 } },
+  "camera": { "position": [0, 1, 6], "move": { "preset": "orbit", "easing": "linear" } },
   "lighting": { "rig": "studio_soft" },
   "materials": { "glow": { "preset": "neon", "color": "#ff2ec4" } },
   "nodes": {

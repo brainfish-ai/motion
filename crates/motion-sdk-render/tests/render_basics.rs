@@ -1,0 +1,206 @@
+mod common;
+
+use motion_sdk_render::RenderOptions;
+use motion_sdk_spec::Scene;
+
+fn scene(json: &str) -> Scene {
+    serde_json::from_str(json).unwrap()
+}
+
+#[test]
+fn solid_background_renders_exact_color() {
+    let s = scene(
+        r##"{"environment": {"background": {"solid": "#3366cc"}}, "post": {"vignette": 0, "bloom": 0}}"##,
+    );
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(64, 48)).unwrap();
+    assert_eq!((img.width, img.height), (64, 48));
+    for (x, y) in [(0, 0), (32, 24), (63, 47)] {
+        let p = img.pixel(x, y);
+        assert!(
+            p[0].abs_diff(0x33) <= 1 && p[1].abs_diff(0x66) <= 1 && p[2].abs_diff(0xcc) <= 1,
+            "{p:?}"
+        );
+        assert_eq!(p[3], 255);
+    }
+}
+
+#[test]
+fn gradient_and_transparent_backgrounds() {
+    let s = scene(
+        r##"{"environment": {"background": {"linear_gradient": {"from": "#000000", "to": "#ffffff"}}}, "post": {"vignette": 0, "bloom": 0}}"##,
+    );
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(16, 64)).unwrap();
+    assert!(img.pixel(8, 1)[0] < 10);
+    assert!(img.pixel(8, 62)[0] > 245);
+    assert!(
+        img.pixel(8, 32)[0].abs_diff(128) < 8,
+        "srgb-space interpolation like CSS"
+    );
+
+    let s = scene(r#"{"environment": {"background": "transparent"}}"#);
+    let mut r = common::renderer(&s).unwrap();
+    let img = r.render(0.0, RenderOptions::new(8, 8)).unwrap();
+    assert_eq!(img.pixel(4, 4)[3], 0);
+}
+
+#[test]
+fn shared_geometry_is_one_instanced_draw_and_offscreen_is_culled() {
+    let mut nodes = serde_json::Map::new();
+    for i in 0..100 {
+        let x = (i % 10) as f32 - 4.5;
+        let y = (i / 10) as f32 - 4.5;
+        let mat = if i % 2 == 0 {
+            "preset:chrome"
+        } else {
+            "preset:gold"
+        };
+        nodes.insert(
+            format!("n{i}"),
+            serde_json::json!({"transform": {"position": [x * 0.5, y * 0.5, 0]}, "mesh": {"geometry": {"box": {"size": [0.2, 0.2, 0.2]}}, "material": mat}}),
+        );
+    }
+    nodes.insert(
+        "far_away".into(),
+        serde_json::json!({"transform": {"position": [500, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.2, 0.2, 0.2]}}}}),
+    );
+    nodes.insert(
+        "ring".into(),
+        serde_json::json!({"mesh": {"geometry": {"sphere": {"radius": 0.05}}, "instances": {"ring": {"count": 50, "radius": 1.0}}}}),
+    );
+    let s: Scene = serde_json::from_value(
+        serde_json::json!({"camera": {"position": [0, 0, 8]}, "nodes": nodes}),
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(96, 96)).unwrap();
+    let stats = r.stats();
+    assert_eq!(
+        stats.draw_calls, 2,
+        "one draw per unique geometry: {stats:?}"
+    );
+    assert_eq!(stats.instances, 150);
+    assert_eq!(stats.culled, 1);
+    let bg = img.pixel(0, 0);
+    assert!(img.pixel(48, 48) != bg, "mesh visible in the middle");
+}
+
+#[test]
+fn mesh_lit_and_tinted_by_material() {
+    let s = scene(
+        r##"{"camera": {"position": [0, 0, 4]}, "environment": {"background": {"solid": "#000000"}},
+            "lighting": {"rig": "studio_soft"}, "post": {"vignette": 0, "bloom": 0},
+            "materials": {"red": {"color": "#ff0000", "roughness": 0.6}},
+            "nodes": {"ball": {"mesh": {"geometry": {"sphere": {}}, "material": "red"}}}}"##,
+    );
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(64, 64)).unwrap();
+    let c = img.pixel(32, 32);
+    assert!(
+        c[0] > 80 && c[0] > c[1] * 2 && c[0] > c[2] * 2,
+        "lit red: {c:?}"
+    );
+    assert_eq!(img.pixel(1, 1)[..3], [0, 0, 0]);
+}
+
+#[test]
+fn bloom_spills_light_around_emissive_objects() {
+    let make = |bloom: f32| {
+        scene(&format!(
+            r##"{{"camera": {{"position": [0, 0, 6]}}, "environment": {{"background": {{"solid": "#000000"}}, "reflections": "none"}},
+                "post": {{"vignette": 0, "bloom": {bloom}, "msaa": 1}},
+                "materials": {{"hot": {{"preset": "neon", "emissive_intensity": 20}}}},
+                "nodes": {{"orb": {{"mesh": {{"geometry": {{"sphere": {{"radius": 0.5}}}}, "material": "hot"}}}}}}}}"##
+        ))
+    };
+    let Some(mut off) = common::renderer(&make(0.0)) else {
+        return;
+    };
+    let mut on = common::renderer(&make(1.0)).unwrap();
+    let a = off.render(0.0, RenderOptions::new(128, 128)).unwrap();
+    let b = on.render(0.0, RenderOptions::new(128, 128)).unwrap();
+    // Just outside the sphere's silhouette (radius ~ 20 px).
+    let halo = |img: &motion_sdk_render::Image| img.pixel(64 + 28, 64)[2];
+    assert!(halo(&a) < 3, "no glow without bloom: {}", halo(&a));
+    assert!(halo(&b) > halo(&a) + 5, "glow with bloom: {}", halo(&b));
+}
+
+#[test]
+fn text_and_particles_render() {
+    let s = scene(
+        r##"{"camera": {"position": [0, 0, 5]}, "environment": {"background": {"solid": "#000000"}},
+            "post": {"vignette": 0, "bloom": 0},
+            "materials": {"ink": {"unlit": true, "color": "#ffffff"}},
+            "nodes": {
+                "title": {"text": {"content": "HELLO", "size": 0.6, "material": "ink"}},
+                "dust": {"transform": {"position": [0, 1.5, 0]}, "particles": {"preset": "sparkles", "count": 200, "emitter": {"sphere": {"radius": 0.5}}, "size": 0.05}}
+            }}"##,
+    );
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(1.0, RenderOptions::new(160, 120)).unwrap();
+    let stats = r.stats();
+    assert_eq!(stats.text_nodes, 1);
+    assert!(stats.particles > 50, "{stats:?}");
+    let bright = |y0: u32, y1: u32| {
+        (y0..y1)
+            .flat_map(|y| (0..160).map(move |x| (x, y)))
+            .filter(|&(x, y)| img.pixel(x, y)[0] > 128)
+            .count()
+    };
+    assert!(
+        bright(50, 70) > 150,
+        "text band has ink: {}",
+        bright(50, 70)
+    );
+    let lit = (5..40)
+        .flat_map(|y| (0..160).map(move |x| (x, y)))
+        .filter(|&(x, y)| img.pixel(x, y)[0] > 24)
+        .count();
+    assert!(lit > 3, "particles visible: {lit}");
+}
+
+#[test]
+fn shadow_darkens_the_floor_under_a_caster() {
+    // Light comes from -x at 45 degrees, so the ball's shadow lands 1 unit to
+    // +x of it on the floor; the camera looks straight down.
+    let make = |cast: bool| {
+        scene(&format!(
+            r##"{{"camera": {{"position": [0, 6, 0.01], "target": [0, 0, 0], "fov": 50}},
+                "environment": {{"background": {{"solid": "#000000"}}, "reflections": "none"}},
+                "post": {{"vignette": 0, "bloom": 0}},
+                "lighting": {{"rig_intensity": 0, "lights": {{"sun": {{"directional": {{"direction": [1, -1, 0], "intensity": 3, "cast_shadows": {cast}}}}}}}}},
+                "nodes": {{
+                    "floor": {{"transform": {{"rotation": [-90, 0, 0]}}, "mesh": {{"geometry": {{"plane": {{"size": [10, 10]}}}}, "cast_shadows": false}}}},
+                    "ball": {{"transform": {{"position": [0, 1, 0]}}, "mesh": {{"geometry": {{"sphere": {{"radius": 0.4}}}}}}}}
+                }}}}"##
+        ))
+    };
+    let Some(mut lit) = common::renderer(&make(false)) else {
+        return;
+    };
+    let mut shadowed = common::renderer(&make(true)).unwrap();
+    let opts = RenderOptions::new(96, 96);
+    let a = lit.render(0.0, opts).unwrap();
+    let b = shadowed.render(0.0, opts).unwrap();
+    assert!(
+        a.pixel(5, 5)[0].abs_diff(b.pixel(5, 5)[0]) <= 2,
+        "far floor unchanged"
+    );
+    // The shadow falls on the +x side (screen right) of the ball.
+    let darkest = (52..90)
+        .map(|x| b.pixel(x, 48)[0] as i32 - a.pixel(x, 48)[0] as i32)
+        .min()
+        .unwrap();
+    assert!(darkest < -40, "shadow darkens the floor by {darkest}");
+}

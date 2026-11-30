@@ -1,6 +1,6 @@
 [package]
 name = "motion-sdk-core"
-description = "Motion SDK runtime core: scene graph, deterministic timeline evaluation and state machine runtime (planned)."
+description = "Motion SDK runtime core: scene graph, deterministic timeline/camera evaluation and the state machine runtime."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,10 @@ publish = false
 
 [dependencies]
 motion-sdk-spec.workspace = true
+glam.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

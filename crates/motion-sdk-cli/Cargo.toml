@@ -1,6 +1,6 @@
 [package]
 name = "motion-sdk-cli"
-description = "Motion SDK command line: validate specs and render headless PNG/MP4/GIF (planned)."
+description = "Motion SDK command line: validate scenes and render headless PNG frames."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,9 @@ publish = false
 
 [dependencies]
 motion-sdk-spec.workspace = true
+motion-sdk-render.workspace = true
+clap.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

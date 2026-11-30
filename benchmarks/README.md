@@ -1,6 +1,22 @@
 # Benchmarks
 
-Motion SDK has to beat Three.js on performance. This folder will hold the harness that proves it on identical scenes. The harness lands with the renderer; this file is the plan it implements.
+Motion SDK has to beat Three.js on performance. This folder will hold the browser harness that proves it on identical scenes; this file is the plan it implements.
+
+## Native micro-benchmarks (today)
+
+`cargo bench -p motion-sdk-render` runs criterion benches for the per-frame CPU path (`prepare_cpu`: timeline evaluation, culling, batching, text animation, particles), command encoding, a full headless frame with readback, and patch-apply latency (`SceneStream::apply`, then renderer sync and the next frame's CPU work). First numbers, 1080x1080, on a shared cloud VM with Mesa llvmpipe (software rasterizer), so GPU-bound numbers are pessimistic:
+
+| Bench | Time |
+| --- | --- |
+| `prepare_cpu/slide-hero` (19 instances, 2 text nodes) | ~1.0 µs |
+| `prepare_cpu/viral-x-loop` (25 instances, 1,456 live particles, text) | ~166 µs (particles dominate; they move to the GPU next) |
+| `prepare_cpu/stress-10k-instances` (10,840 instances, 2 draws) | ~195 µs (~18 ns per instance) |
+| `encode/*` (record the frame's command buffer) | 31-39 µs |
+| `render_png/viral-x-loop/540x540` (GPU + readback, llvmpipe) | ~67 ms |
+| `patch_apply/stream` (one transform patch, full revalidation) | ~124 µs |
+| `patch_apply/stream+sync+prepare` | ~266 µs |
+
+Patch-apply currently revalidates the whole document; scoped validation is the planned fix.
 
 ## Method
 

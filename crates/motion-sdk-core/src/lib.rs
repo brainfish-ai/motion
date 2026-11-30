@@ -1,8 +1,21 @@
-//! # motion-sdk-core (planned)
+//! # motion-sdk-core
 //!
-//! Runtime core for Motion SDK: builds a scene graph from a validated
-//! [`motion_sdk_spec`] document, evaluates the timeline deterministically for a
-//! given time, and runs interactive state machines. Not implemented yet
-//! (milestone 2).
+//! Runtime core for Motion SDK. Builds a flat, index-based scene graph from a
+//! validated [`motion_sdk_spec::Scene`], evaluates the timeline, camera moves
+//! and state machines at a time `t`, and writes the result into a reusable
+//! [`FrameState`].
+//!
+//! Evaluation is a pure function of `(scene, t, input events)`: no wall clock
+//! and no unseeded randomness, so the same inputs always give the same frame.
+//! After warm-up, [`Evaluator::evaluate_into`] does not allocate.
 
+pub mod camera;
+pub mod eval;
+pub mod graph;
+pub mod state_machine;
+
+pub use camera::{CameraState, Projection};
+pub use eval::{Evaluator, FrameState, NodeAnim};
+pub use graph::{NodeIndex, SceneGraph};
 pub use motion_sdk_spec as spec;
+pub use state_machine::{Inputs, MachineRuntime};

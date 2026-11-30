@@ -2,7 +2,7 @@
   "version": "0.1",
   "meta": {
     "title": "Viral X loop: neon knot",
-    "description": "A 6 second seamless loop: a neon torus knot spins inside a ring of chrome spheres while sparkles drift and the hook text pops in. Exported for every X aspect ratio."
+    "description": "A 6 second seamless loop: a neon torus knot spins inside a ring of chrome spheres while the camera arcs, sparkles drift and the hook text pops in. Exported for every X aspect ratio."
   },
   "seed": 7,
   "canvas": { "width": 1080, "height": 1080, "fps": 30 },
@@ -10,7 +10,7 @@
     "position": [0, 1.2, 7],
     "target": [0, 0, 0],
     "fov": 38,
-    "move": { "preset": "orbit", "amount": 0.25, "easing": "linear" }
+    "move": { "preset": "arc", "amount": 1, "easing": "linear" }
   },
   "lighting": { "rig": "neon_rim", "rig_intensity": 1.1 },
   "environment": {
@@ -28,7 +28,7 @@
     "knot": {
       "parent": "hero",
       "mesh": {
-        "geometry": { "torus_knot": { "radius": 1.1, "tube": 0.32, "p": 2, "q": 3 } },
+        "geometry": { "torus_knot": { "radius": 0.8, "tube": 0.24, "p": 2, "q": 3 } },
         "material": "neon_knot"
       }
     },
@@ -37,7 +37,7 @@
       "mesh": {
         "geometry": { "sphere": { "radius": 0.18 } },
         "material": "mirror",
-        "instances": { "ring": { "count": 24, "radius": 2.6 } }
+        "instances": { "ring": { "count": 24, "radius": 2.2 } }
       }
     },
     "sparkles": {
@@ -52,11 +52,12 @@
       }
     },
     "hook_text": {
-      "transform": { "position": [0, -2.3, 1] },
+      "transform": { "position": [0, 1.8, 0.4] },
       "text": {
         "content": "Made by an agent in 3 seconds",
         "font": "display_black",
-        "size": 0.32,
+        "size": 0.17,
+        "max_width": 2.8,
         "depth": 0.04,
         "material": "hook",
         "animate_in": { "preset": "pop_in", "start": 0.2, "stagger": 0.03 }
