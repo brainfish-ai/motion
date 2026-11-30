@@ -8,6 +8,9 @@ const docs = defineDocs({
   docs: {
     schema: pageSchema,
     mdxOptions: applyMdxPreset({
+      // Plain <img> tags: images in public/ may be copied in by
+      // scripts/prepare.mjs, so don't make the bundler import them.
+      remarkImageOptions: { useImport: false, onError: "ignore" },
       rehypeCodeOptions: {
         themes: { light: "github-light-default", dark: "github-dark-default" },
       },

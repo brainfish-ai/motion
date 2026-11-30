@@ -6,12 +6,21 @@ import { docsRoot } from "@/lib/schema.mjs"
 const themes = { light: "github-light-default", dark: "github-dark-default" } as const
 
 /** A JSON snippet, highlighted like the page's code blocks. */
-export async function Json({ code }: { code: string }) {
+export async function Json({ code, title }: { code: string; title?: string }) {
   const out = await highlight(code, { lang: "json", themes, defaultColor: false })
-  return (
-    <div className="code my-4 overflow-x-auto border border-border bg-card px-4 py-3 font-mono text-[13px] leading-[1.6]">
+  const body = (
+    <div className="code overflow-x-auto border border-border bg-card px-4 py-3 font-mono text-[13px] leading-[1.6]">
       {out}
     </div>
+  )
+  if (!title) return <div className="my-4">{body}</div>
+  return (
+    <figure className="my-4">
+      <figcaption className="border border-b-0 border-border px-4 py-2 font-mono text-xs text-foreground/60">
+        {title}
+      </figcaption>
+      {body}
+    </figure>
   )
 }
 

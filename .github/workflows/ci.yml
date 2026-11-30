@@ -143,7 +143,7 @@ jobs:
           if-no-files-found: ignore
 
   docs:
-    name: docs (build)
+    name: docs (check, build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -152,5 +152,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check the docs cover the spec, CLI and error codes
+        run: npm run check -w @motion-sdk/docs
       - name: Build the docs site (static export)
         run: npm run build -w @motion-sdk/docs
+      - name: Check llms.txt was generated
+        run: test -s apps/docs/out/llms.txt && test -s apps/docs/out/llms-full.txt && test -s apps/docs/out/docs/features/camera.md
