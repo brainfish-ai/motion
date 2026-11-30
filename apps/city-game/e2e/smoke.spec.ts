@@ -23,7 +23,7 @@ async function open(page: Page, backend: string, extra = "") {
 async function hold(page: Page, key: string, ticks: number) {
   const start = (await page.evaluate(() => window.game.state()!.tick)) as number;
   await page.keyboard.down(key);
-  await page.waitForFunction((t) => window.game.state()!.tick >= t, start + ticks, { timeout: 90_000 });
+  await page.waitForFunction((t) => window.game.state()!.tick >= t, start + ticks, { timeout: 150_000 });
   await page.keyboard.up(key);
 }
 
@@ -55,17 +55,16 @@ test.describe("motion city", () => {
     const near = (await page.evaluate(() => window.game.state()))!;
     expect(near.nearestCarDistance).toBeLessThan(4.5);
     await page.keyboard.press("KeyE");
-    await page.waitForFunction(() => window.game.state()!.state === "driving", null, { timeout: 60_000 });
+    await page.waitForFunction(() => window.game.state()!.state === "driving", null, { timeout: 120_000 });
     const a = (await page.evaluate(() => window.game.state()))!;
     expect(a.car).toBe(near.nearestCar);
     await hold(page, "ArrowUp", 90);
     const b = (await page.evaluate(() => window.game.state()))!;
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(5);
-    await page.locator("#stage").screenshot({ path: join(outDir, `city-driving-${info.project.name}.png`) });
     // Stop, then get out.
     await hold(page, "Space", 120);
     await page.keyboard.press("KeyE");
-    await page.waitForFunction(() => window.game.state()!.state === "foot", null, { timeout: 60_000 });
+    await page.waitForFunction(() => window.game.state()!.state === "foot", null, { timeout: 120_000 });
     expect(errors).toEqual([]);
   });
 });

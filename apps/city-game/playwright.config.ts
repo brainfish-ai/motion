@@ -19,7 +19,8 @@ const webglArgs = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--
 export default defineConfig({
   testDir: "e2e",
   testMatch: /\.spec\.ts$/,
-  timeout: 120_000,
+  // CI runners render a frame every second or two, and the game steps in real time.
+  timeout: 300_000,
   expect: { timeout: 60_000 },
   fullyParallel: false,
   workers: 1,
