@@ -110,3 +110,22 @@ fn text_draws_over_see_through_shapes_in_flat_views() {
         .any(|p| p[2] > 200 && p[0] < 60);
     assert!(clean, "text is on top of the see-through shape");
 }
+
+#[test]
+fn clips_mask_descendants_and_text() {
+    let Some(img) = render(json!({
+        "window": {"transform": {"position": [-1, 0, 0]}, "clip": {"rect": [1, 1]}},
+        "fill": {"parent": "window", "mesh": {"geometry": {"shape": {"rect": [3, 3]}}, "material": "red"}},
+        "label": {"parent": "window", "transform": {"position": [0, 0, 0.1]},
+                  "text": {"content": "WWWWWW", "size": 0.8}}
+    })) else {
+        return;
+    };
+    assert!(near(at(&img, -1.0, 0.3), [255, 0, 0]) || at(&img, -1.0, 0.3)[0] > 200);
+    assert!(near(at(&img, -1.0, 1.2), [0, 0, 0]), "fill clipped above");
+    assert!(
+        near(at(&img, 0.2, 0.0), [0, 0, 0]),
+        "text and fill clipped right {:?}",
+        at(&img, 0.2, 0.0)
+    );
+}
