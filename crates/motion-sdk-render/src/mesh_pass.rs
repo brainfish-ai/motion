@@ -14,7 +14,6 @@ use motion_sdk_core::{FrameState, SceneGraph};
 use motion_sdk_spec::{
     EnvironmentMap, Geometry, Instance, Light, Material, MaterialPreset, Scene, PRESET_REF_PREFIX,
 };
-use wgpu::util::DeviceExt;
 
 use crate::geometry::{self, Vertex};
 use crate::{linear, DEPTH_FORMAT, HDR_FORMAT};
@@ -170,6 +169,36 @@ pub(crate) struct MeshPass {
     shadow_view: wgpu::TextureView,
     shadow_light: Option<ShadowLight>,
     shadow_enabled: bool,
+}
+
+/// A buffer filled through the queue rather than `mapped_at_creation`: some
+/// WebGPU implementations (e.g. Chrome on SwiftShader) refuse mapped-at-creation
+/// allocations, and the queue path behaves the same everywhere.
+fn upload_buffer(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    data: &[u8],
+    usage: wgpu::BufferUsages,
+) -> wgpu::Buffer {
+    let align = wgpu::COPY_BUFFER_ALIGNMENT as usize;
+    let size = data.len().div_ceil(align).max(1) * align;
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: size as u64,
+        usage: usage | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let whole = data.len() / align * align;
+    if whole > 0 {
+        queue.write_buffer(&buffer, 0, &data[..whole]);
+    }
+    if whole < data.len() {
+        let mut tail = [0u8; 4];
+        tail[..data.len() - whole].copy_from_slice(&data[whole..]);
+        queue.write_buffer(&buffer, whole as u64, &tail[..align]);
+    }
+    buffer
 }
 
 fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
@@ -392,21 +421,25 @@ impl MeshPass {
         map
     }
 
-    fn mesh_index(&mut self, device: &wgpu::Device, g: &Geometry) -> u32 {
+    fn mesh_index(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, g: &Geometry) -> u32 {
         if let Some(i) = self.meshes.iter().position(|m| &m.geometry == g) {
             return i as u32;
         }
         let data = geometry::build(g);
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("vertices"),
-            contents: bytemuck::cast_slice(&data.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("indices"),
-            contents: bytemuck::cast_slice(&data.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+        let vertices = upload_buffer(
+            device,
+            queue,
+            "vertices",
+            bytemuck::cast_slice(&data.vertices),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let indices = upload_buffer(
+            device,
+            queue,
+            "indices",
+            bytemuck::cast_slice(&data.indices),
+            wgpu::BufferUsages::INDEX,
+        );
         self.meshes.push(GpuMesh {
             geometry: g.clone(),
             vertices,
@@ -436,7 +469,7 @@ impl MeshPass {
             let Some(mesh) = node.mesh.as_ref() else {
                 continue;
             };
-            let mesh_idx = self.mesh_index(device, &mesh.geometry);
+            let mesh_idx = self.mesh_index(device, queue, &mesh.geometry);
             if mesh_idx as usize >= used.len() {
                 used.resize(mesh_idx as usize + 1, false);
             }
