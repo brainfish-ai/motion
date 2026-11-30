@@ -264,6 +264,24 @@ fn resize(image: &Image, size: u32) -> Result<Vec<u8>, RenderError> {
 /// Decode a texture `src` (data URI or file path relative to `base`) to
 /// RGBA8. PNG and JPEG. URLs are left to the browser loader.
 #[cfg(not(target_arch = "wasm32"))]
+/// Rasterise a gradient at full layer size (sampled at texel centres).
+pub fn gradient_image(g: &motion_sdk_spec::Gradient) -> Image {
+    let n = LAYER as usize;
+    let mut data = Vec::with_capacity(n * n * 4);
+    let inv = 1.0 / LAYER as f32;
+    for y in 0..n {
+        for x in 0..n {
+            let c = g.sample((x as f32 + 0.5) * inv, (y as f32 + 0.5) * inv);
+            data.extend(c.map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8));
+        }
+    }
+    Image {
+        width: LAYER,
+        height: LAYER,
+        data,
+    }
+}
+
 pub fn decode(src: &str, base: &std::path::Path) -> Result<Image, RenderError> {
     let src = src.trim();
     let bytes = if let Some(rest) = src.strip_prefix("data:") {
