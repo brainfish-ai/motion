@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Camera, Environment, Lighting, Material, Node, PostFx, Timeline, SPEC_VERSION};
+use crate::{
+    Camera, Environment, Lighting, Material, Node, PostFx, StateMachine, Timeline, SPEC_VERSION,
+};
 
 /// A complete Scenewright scene.
 ///
@@ -33,6 +35,10 @@ pub struct Scene {
     pub nodes: BTreeMap<String, Node>,
     /// The main timeline (autoplays; loops by default).
     pub timeline: Timeline,
+    /// Named clips played by state machine states.
+    pub clips: BTreeMap<String, Timeline>,
+    /// Interactive state machines keyed by name (all run in parallel).
+    pub state_machines: BTreeMap<String, StateMachine>,
 }
 
 impl Default for Scene {
@@ -49,6 +55,8 @@ impl Default for Scene {
             materials: BTreeMap::new(),
             nodes: BTreeMap::new(),
             timeline: Timeline::default(),
+            clips: BTreeMap::new(),
+            state_machines: BTreeMap::new(),
         }
     }
 }

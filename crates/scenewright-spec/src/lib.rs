@@ -11,6 +11,7 @@ pub mod light;
 pub mod material;
 pub mod node;
 pub mod scene;
+pub mod state_machine;
 pub mod timeline;
 
 pub use camera::*;
@@ -20,6 +21,7 @@ pub use light::*;
 pub use material::*;
 pub use node::*;
 pub use scene::*;
+pub use state_machine::*;
 pub use timeline::*;
 
 /// Version of the scene spec understood by this crate.
