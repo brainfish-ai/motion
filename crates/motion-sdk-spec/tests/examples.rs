@@ -19,13 +19,16 @@ fn load(name: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
+/// Benchmark recreations of viral posts (examples/benchmarks/).
+const BENCHMARKS: [&str; 1] = ["benchmarks/city-block.json"];
+
 fn esc(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
 
 #[test]
 fn examples_validate_without_issues() {
-    for name in EXAMPLES {
+    for name in EXAMPLES.into_iter().chain(BENCHMARKS) {
         let v = validate_str(&load(name), Mode::Final);
         assert!(v.scene.is_some(), "{name} failed to parse:\n{}", v.report);
         assert!(v.report.is_clean(), "{name} has issues:\n{}", v.report);
