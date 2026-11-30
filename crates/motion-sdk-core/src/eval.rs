@@ -432,15 +432,15 @@ impl Evaluator {
         let shot = &self.shots[k];
         let a = shot.camera.resolve(&self.camera);
         let mut cam = CameraState::from_spec(&a);
-        if let Some(to) = &shot.to {
-            let b = to.resolve(&a);
+        if shot.to.is_some() || !shot.via.is_empty() {
             let e = shot
                 .easing
                 .eval((u / shot.duration.max(1e-9)).clamp(0.0, 1.0) as f32);
-            cam.position = Vec3::from(a.position).lerp(b.position.into(), e);
-            cam.target = Vec3::from(a.target).lerp(b.target.into(), e);
-            cam.fov = a.fov + (b.fov - a.fov) * e;
-            cam.ortho_height = a.ortho_height + (b.ortho_height - a.ortho_height) * e;
+            let (p, t, fov, oh) = camera_path(shot, &a, e);
+            cam.position = p;
+            cam.target = t;
+            cam.fov = fov;
+            cam.ortho_height = oh;
         }
         if let Some(n) = self.shot_follow.get(k).copied().flatten() {
             let p = out.world[n as usize].w_axis.truncate();
@@ -479,6 +479,69 @@ impl Evaluator {
         self.evaluate_into(t, &mut f);
         f
     }
+}
+
+/// A shot's camera at eased progress `e` along `camera` → `via`... → `to`:
+/// position and target on Catmull-Rom curves through the points, spaced by
+/// distance so the speed is even; lens values blend per leg. Allocation
+/// free (points are resolved on demand).
+fn camera_path(shot: &Shot, start: &Camera, e: f32) -> (Vec3, Vec3, f32, f32) {
+    let n = shot.via.len() + usize::from(shot.to.is_some());
+    // Point `j` (0 = start), resolved through the ones before it.
+    let point = |j: usize| -> Camera {
+        let mut c = start.clone();
+        for k in 0..j.min(n) {
+            let next = shot.via.get(k).or(shot.to.as_ref());
+            if let Some(next) = next {
+                c = next.resolve(&c);
+            }
+        }
+        c
+    };
+    let leg = |j: usize| -> f32 {
+        let (a, b) = (point(j), point(j + 1));
+        let d = Vec3::from(a.position).distance(b.position.into());
+        if d > 1e-4 {
+            d
+        } else {
+            Vec3::from(a.target).distance(b.target.into()).max(1e-3)
+        }
+    };
+    let total: f32 = (0..n).map(leg).sum();
+    let mut along = e * total;
+    let mut i = 0;
+    while i + 1 < n && along > leg(i) {
+        along -= leg(i);
+        i += 1;
+    }
+    let li = leg(i);
+    let f = along / li;
+    let (a, b) = (point(i), point(i + 1));
+    // Tangents in units per metre of path: through neighbours, straight at
+    // the ends.
+    let tangent = |j: usize, pick: &dyn Fn(&Camera) -> Vec3| -> Vec3 {
+        let prev = if j > 0 { j - 1 } else { j };
+        let next = if j < n { j + 1 } else { j };
+        let span: f32 = (prev..next).map(leg).sum();
+        (pick(&point(next)) - pick(&point(prev))) / span.max(1e-4)
+    };
+    let hermite = |pick: &dyn Fn(&Camera) -> Vec3| -> Vec3 {
+        let (p0, p1) = (pick(&a), pick(&b));
+        let (m0, m1) = (tangent(i, pick) * li, tangent(i + 1, pick) * li);
+        let (f2, f3) = (f * f, f * f * f);
+        p0 * (2.0 * f3 - 3.0 * f2 + 1.0)
+            + m0 * (f3 - 2.0 * f2 + f)
+            + p1 * (-2.0 * f3 + 3.0 * f2)
+            + m1 * (f3 - f2)
+    };
+    let pos = hermite(&|c: &Camera| Vec3::from(c.position));
+    let target = hermite(&|c: &Camera| Vec3::from(c.target));
+    (
+        pos,
+        target,
+        a.fov + (b.fov - a.fov) * f,
+        a.ortho_height + (b.ortho_height - a.ortho_height) * f,
+    )
 }
 
 #[cfg(test)]
@@ -742,6 +805,36 @@ mod tests {
         let b = cam(&mut e, 3.0);
         assert!((b.target - Vec3::new(6.0, 0.0, 0.0)).length() < 1e-4);
         assert!((b.fov - 26.991).abs() < 1e-2, "{}", b.fov);
+    }
+
+    #[test]
+    fn shot_flies_through_waypoints_smoothly() {
+        // A square flight: (10,2,0) -> (0,2,10) -> (-10,2,0), 20 s, linear.
+        let mut e = Evaluator::new(&scene(
+            r#"{
+              "camera": {"position": [0, 0, 10]},
+              "timeline": {"duration": 20, "loop": "once"},
+              "shots": [{"duration": 20, "camera": {"position": [10, 2, 0]},
+                "via": [{"position": [0, 2, 10], "fov": 60}], "to": {"position": [-10, 2, 0]}}]
+            }"#,
+        ));
+        let cam = |e: &mut Evaluator, t: f64| e.evaluate(t).camera.unwrap();
+        // Equal legs: half way is the waypoint, with its lens.
+        let mid = cam(&mut e, 10.0);
+        assert!(
+            (mid.position - Vec3::new(0.0, 2.0, 10.0)).length() < 1e-3,
+            "{mid:?}"
+        );
+        assert!((mid.fov - 60.0).abs() < 1e-3);
+        assert!((cam(&mut e, 20.0).position - Vec3::new(-10.0, 2.0, 0.0)).length() < 1e-3);
+        // No corner at the waypoint: the direction of travel is continuous
+        // (along -x there, the tangent from start to end).
+        let d1 = (cam(&mut e, 10.0).position - cam(&mut e, 9.9).position).normalize();
+        let d2 = (cam(&mut e, 10.1).position - cam(&mut e, 10.0).position).normalize();
+        assert!(d1.dot(d2) > 0.999, "{d1} {d2}");
+        assert!(d1.dot(Vec3::NEG_X) > 0.99, "{d1}");
+        // It curves out past the straight chord between the points.
+        assert!(cam(&mut e, 5.0).position.length() > 7.08);
     }
 
     #[test]
