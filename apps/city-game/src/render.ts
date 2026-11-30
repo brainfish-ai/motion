@@ -56,6 +56,7 @@ export class View {
       const fade = g.tick - s.tick > 60 * 14 ? 0 : 1;
       this.sink.set(id, s.x, groundY(s.x, s.z) + 0.03, s.z, 0, s.h * DEG, 0, (0.6 + grow) * fade, 1, (0.6 + grow) * fade);
     }
+    this.effects();
     // Mission marker and ringing booths.
     const t = g.missions.target;
     if (t) {
@@ -83,6 +84,54 @@ export class View {
     const jx = s ? Math.sin(g.tick * 1.7) * s : 0;
     const jz = s ? Math.cos(g.tick * 2.3) * s : 0;
     this.sink.camera([cam.x + jx, cam.height, cam.z + cam.height * 0.2 + jz], [cam.x + jx * 0.5, 0, cam.z + jz * 0.5], 50);
+  }
+
+  private effects() {
+    const g = this.game;
+    const fx = g.fx;
+    for (let i = 0; i < POOLS.skids; i++) {
+      const s = fx.skids[i];
+      if (!s) continue;
+      // Marks fade out (shrink to nothing) after 20 s.
+      const age = g.tick - s.tick;
+      const k = age > 60 * 20 ? 0 : 1;
+      this.sink.set(`skid${i}`, s.x, groundY(s.x, s.z) + 0.02, s.z, 0, s.h * DEG, 0, k, 1, k);
+    }
+    for (let i = 0; i < POOLS.sparks; i++) {
+      const p = fx.sparks[i];
+      const id = `spark${i}`;
+      if (!p) {
+        this.hideOnce(id);
+        continue;
+      }
+      this.hidden.delete(id);
+      const k = p.size * (1 - p.age / p.life);
+      const sp = Math.hypot(p.vx, p.vy, p.vz);
+      this.sink.set(id, p.x, p.y, p.z, Math.atan2(p.vy, Math.hypot(p.vx, p.vz)) * -DEG, Math.atan2(p.vx, p.vz) * DEG, 0, k, k, k * (1 + sp * 0.12));
+    }
+    for (let i = 0; i < POOLS.smoke; i++) {
+      const p = fx.smoke[i];
+      const id = `smoke${i}`;
+      if (!p) {
+        this.hideOnce(id);
+        continue;
+      }
+      this.hidden.delete(id);
+      const t = p.age / p.life;
+      const k = p.size * (0.4 + t * 1.4) * (t > 0.8 ? (1 - t) * 5 : 1);
+      this.sink.set(id, p.x, p.y, p.z, 0, 0, 0, k, k * 0.8, k);
+    }
+    // Fires on cars that blew up in the last 12 s.
+    let f = 0;
+    for (const c of g.cars) {
+      if (f >= POOLS.fires) break;
+      if (!c.active || !c.wrecked || g.tick - c.wrecked > 60 * 12) continue;
+      const id = `fire${f++}`;
+      this.hidden.delete(id);
+      const fl = 0.85 + Math.sin(g.tick * 0.9 + c.id) * 0.12 + Math.sin(g.tick * 2.3 + c.id * 3) * 0.08;
+      this.sink.set(id, c.x, groundY(c.x, c.z) + 0.6, c.z, 0, (g.tick * 3) % 360, 0, fl, fl * 1.1, fl);
+    }
+    for (; f < POOLS.fires; f++) this.hideOnce(`fire${f}`);
   }
 
   private hideOnce(id: string) {
