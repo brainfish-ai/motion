@@ -1,19 +1,35 @@
 //! The renderer: owns GPU resources and turns a scene + time into pixels.
 
 use bytemuck::{Pod, Zeroable};
-use motion_sdk_core::{Evaluator, FrameState};
-use motion_sdk_spec::{Background, ChangeSet, Dirty, Environment, PostFx, Scene, ToneMapping};
+use glam::Mat4;
+use motion_sdk_core::{CameraState, Evaluator, FrameState};
+use motion_sdk_spec::{
+    Background, ChangeSet, Dirty, Environment, Framing, PostFx, Scene, ToneMapping,
+};
 
 use crate::gpu::{Gpu, RenderError};
 use crate::image::Image;
+use crate::mesh_pass::MeshPass;
 use crate::targets::Targets;
 use crate::{HDR_FORMAT, OUTPUT_FORMAT};
 
-/// Output size for a frame.
+/// Output size and framing for a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderOptions {
     pub width: u32,
     pub height: u32,
+    /// How a scene designed for the canvas aspect adapts to other aspects.
+    pub framing: Framing,
+}
+
+impl RenderOptions {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            framing: Framing::default(),
+        }
+    }
 }
 
 /// Counters for the last prepared frame.
@@ -190,6 +206,8 @@ struct Settings {
     post: PostFx,
     seed: u64,
     fps: u32,
+    design_aspect: f32,
+    camera: motion_sdk_spec::Camera,
 }
 
 /// Headless renderer. Load a scene once, then apply patch change sets with
@@ -200,6 +218,7 @@ pub struct Renderer {
     frame: FrameState,
     settings: Settings,
     composite: CompositePass,
+    meshes: MeshPass,
     sized: Option<SizedState>,
     stats: FrameStats,
 }
@@ -209,14 +228,21 @@ impl Renderer {
     pub fn new(scene: &Scene) -> Result<Self, RenderError> {
         let gpu = Gpu::new()?;
         let composite = CompositePass::new(&gpu.device);
+        let evaluator = Evaluator::new(scene);
+        let mut meshes = MeshPass::new(&gpu.device, gpu.sample_count(scene.post.msaa));
+        meshes.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
+        meshes.set_lighting(scene);
         Ok(Self {
-            evaluator: Evaluator::new(scene),
+            evaluator,
+            meshes,
             frame: FrameState::default(),
             settings: Settings {
                 environment: scene.environment.clone(),
                 post: scene.post.clone(),
                 seed: scene.seed,
                 fps: scene.canvas.fps,
+                design_aspect: scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32,
+                camera: scene.camera.clone(),
             },
             composite,
             sized: None,
@@ -245,8 +271,25 @@ impl Renderer {
             self.settings.post = scene.post.clone();
             self.sized = None;
         }
+        let d = changes.dirty;
+        if d.intersects(Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL) {
+            self.meshes.rebuild(
+                &self.gpu.device,
+                &self.gpu.queue,
+                scene,
+                self.evaluator.graph(),
+            );
+        }
+        if d.intersects(Dirty::LIGHTING | Dirty::ENVIRONMENT) {
+            self.meshes.set_lighting(scene);
+        }
+        if d.contains(Dirty::CAMERA) {
+            self.settings.camera = scene.camera.clone();
+        }
         self.settings.seed = scene.seed;
         self.settings.fps = scene.canvas.fps;
+        self.settings.design_aspect =
+            scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32;
     }
 
     fn ensure_size(&mut self, w: u32, h: u32) {
@@ -255,6 +298,7 @@ impl Renderer {
             s.targets.width == w && s.targets.height == h && s.targets.samples == samples
         });
         if !ok {
+            self.meshes.ensure_samples(&self.gpu.device, samples);
             let targets = Targets::new(&self.gpu.device, w, h, samples);
             let composite_group =
                 self.composite
@@ -272,7 +316,28 @@ impl Renderer {
         self.ensure_size(opts.width, opts.height);
         self.evaluator.evaluate_into(t, &mut self.frame);
         self.write_post_uniform(t, opts);
-        self.stats = FrameStats::default();
+        let aspect = opts.width as f32 / opts.height as f32;
+        let mut cam = self
+            .frame
+            .camera
+            .unwrap_or_else(|| CameraState::from_spec(&self.settings.camera));
+        if opts.framing == Framing::Contain {
+            cam.fov = cam.contain_fov(self.settings.design_aspect, aspect);
+        }
+        let view_proj: Mat4 = cam.projection(aspect) * cam.view();
+        let (draw_calls, instances, culled) = self.meshes.prepare(
+            &self.gpu.queue,
+            &self.frame,
+            view_proj,
+            cam.position,
+            t as f32,
+        );
+        self.stats = FrameStats {
+            draw_calls,
+            instances,
+            culled,
+            ..Default::default()
+        };
         self.stats
     }
 
@@ -337,7 +402,7 @@ impl Renderer {
                 Some(msaa) => (msaa, Some(&t.hdr)),
                 None => (&t.hdr, None),
             };
-            let _scene = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view,
@@ -360,6 +425,8 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+            self.meshes.draw_opaque(&mut pass);
+            self.meshes.draw_transparent(&mut pass);
         }
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {

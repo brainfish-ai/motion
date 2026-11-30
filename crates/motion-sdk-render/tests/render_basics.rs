@@ -15,15 +15,7 @@ fn solid_background_renders_exact_color() {
     let Some(mut r) = common::renderer(&s) else {
         return;
     };
-    let img = r
-        .render(
-            0.0,
-            RenderOptions {
-                width: 64,
-                height: 48,
-            },
-        )
-        .unwrap();
+    let img = r.render(0.0, RenderOptions::new(64, 48)).unwrap();
     assert_eq!((img.width, img.height), (64, 48));
     for (x, y) in [(0, 0), (32, 24), (63, 47)] {
         let p = img.pixel(x, y);
@@ -43,15 +35,7 @@ fn gradient_and_transparent_backgrounds() {
     let Some(mut r) = common::renderer(&s) else {
         return;
     };
-    let img = r
-        .render(
-            0.0,
-            RenderOptions {
-                width: 16,
-                height: 64,
-            },
-        )
-        .unwrap();
+    let img = r.render(0.0, RenderOptions::new(16, 64)).unwrap();
     assert!(img.pixel(8, 1)[0] < 10);
     assert!(img.pixel(8, 62)[0] > 245);
     assert!(
@@ -61,14 +45,69 @@ fn gradient_and_transparent_backgrounds() {
 
     let s = scene(r#"{"environment": {"background": "transparent"}}"#);
     let mut r = common::renderer(&s).unwrap();
-    let img = r
-        .render(
-            0.0,
-            RenderOptions {
-                width: 8,
-                height: 8,
-            },
-        )
-        .unwrap();
+    let img = r.render(0.0, RenderOptions::new(8, 8)).unwrap();
     assert_eq!(img.pixel(4, 4)[3], 0);
+}
+
+#[test]
+fn shared_geometry_is_one_instanced_draw_and_offscreen_is_culled() {
+    let mut nodes = serde_json::Map::new();
+    for i in 0..100 {
+        let x = (i % 10) as f32 - 4.5;
+        let y = (i / 10) as f32 - 4.5;
+        let mat = if i % 2 == 0 {
+            "preset:chrome"
+        } else {
+            "preset:gold"
+        };
+        nodes.insert(
+            format!("n{i}"),
+            serde_json::json!({"transform": {"position": [x * 0.5, y * 0.5, 0]}, "mesh": {"geometry": {"box": {"size": [0.2, 0.2, 0.2]}}, "material": mat}}),
+        );
+    }
+    nodes.insert(
+        "far_away".into(),
+        serde_json::json!({"transform": {"position": [500, 0, 0]}, "mesh": {"geometry": {"box": {"size": [0.2, 0.2, 0.2]}}}}),
+    );
+    nodes.insert(
+        "ring".into(),
+        serde_json::json!({"mesh": {"geometry": {"sphere": {"radius": 0.05}}, "instances": {"ring": {"count": 50, "radius": 1.0}}}}),
+    );
+    let s: Scene = serde_json::from_value(
+        serde_json::json!({"camera": {"position": [0, 0, 8]}, "nodes": nodes}),
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(96, 96)).unwrap();
+    let stats = r.stats();
+    assert_eq!(
+        stats.draw_calls, 2,
+        "one draw per unique geometry: {stats:?}"
+    );
+    assert_eq!(stats.instances, 150);
+    assert_eq!(stats.culled, 1);
+    let bg = img.pixel(0, 0);
+    assert!(img.pixel(48, 48) != bg, "mesh visible in the middle");
+}
+
+#[test]
+fn mesh_lit_and_tinted_by_material() {
+    let s = scene(
+        r##"{"camera": {"position": [0, 0, 4]}, "environment": {"background": {"solid": "#000000"}},
+            "lighting": {"rig": "studio_soft"}, "post": {"vignette": 0, "bloom": 0},
+            "materials": {"red": {"color": "#ff0000", "roughness": 0.6}},
+            "nodes": {"ball": {"mesh": {"geometry": {"sphere": {}}, "material": "red"}}}}"##,
+    );
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(64, 64)).unwrap();
+    let c = img.pixel(32, 32);
+    assert!(
+        c[0] > 80 && c[0] > c[1] * 2 && c[0] > c[2] * 2,
+        "lit red: {c:?}"
+    );
+    assert_eq!(img.pixel(1, 1)[..3], [0, 0, 0]);
 }

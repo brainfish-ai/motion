@@ -7,11 +7,13 @@
 pub mod geometry;
 pub mod gpu;
 pub mod image;
+mod mesh_pass;
 mod renderer;
 mod targets;
 
 pub use gpu::{Gpu, RenderError};
 pub use image::{Diff, Image};
+pub use mesh_pass::Frustum;
 pub use motion_sdk_core as core;
 pub use renderer::{FrameStats, RenderOptions, Renderer};
 
