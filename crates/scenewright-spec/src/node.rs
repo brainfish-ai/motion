@@ -1,0 +1,414 @@
+//! Scene nodes: meshes, text, particles and plain transform groups.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::{Color, Vec3};
+
+/// A node in the scene graph.
+///
+/// Nodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON
+/// patches short and stable. Hierarchy is expressed with `parent`. A node with
+/// none of `mesh`, `text` or `particles` is a plain group/empty.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Node {
+    /// Id of the parent node. Omit for root nodes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub transform: Transform,
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub visible: bool,
+    /// Node opacity multiplier, 0..1 (inherited by children).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub opacity: f32,
+    /// Whether pointer events (hover/click triggers) hit this node.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub interactive: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh: Option<Mesh>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<Text>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub particles: Option<Particles>,
+}
+
+fn yes() -> bool {
+    true
+}
+fn one() -> f32 {
+    1.0
+}
+fn is_true(b: &bool) -> bool {
+    *b
+}
+fn is_one(v: &f32) -> bool {
+    *v == 1.0
+}
+
+/// What kind of content a node carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeKind {
+    Group,
+    Mesh,
+    Text,
+    Particles,
+}
+
+impl Node {
+    /// The node's kind. If several content fields are set (a validation
+    /// error) the first of mesh, text, particles wins.
+    pub fn kind(&self) -> NodeKind {
+        if self.mesh.is_some() {
+            NodeKind::Mesh
+        } else if self.text.is_some() {
+            NodeKind::Text
+        } else if self.particles.is_some() {
+            NodeKind::Particles
+        } else {
+            NodeKind::Group
+        }
+    }
+
+    /// Number of content fields set; anything above 1 is invalid.
+    pub fn content_count(&self) -> usize {
+        self.mesh.is_some() as usize
+            + self.text.is_some() as usize
+            + self.particles.is_some() as usize
+    }
+
+    /// The material reference used by this node, if any.
+    pub fn material(&self) -> Option<&str> {
+        self.mesh
+            .as_ref()
+            .and_then(|m| m.material.as_deref())
+            .or_else(|| self.text.as_ref().and_then(|t| t.material.as_deref()))
+    }
+}
+
+/// Position, rotation (Euler XYZ, degrees) and scale.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Transform {
+    pub position: Vec3,
+    /// Euler angles in degrees, applied X then Y then Z.
+    pub rotation: Vec3,
+    pub scale: Vec3,
+}
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self {
+            position: [0.0; 3],
+            rotation: [0.0; 3],
+            scale: [1.0; 3],
+        }
+    }
+}
+
+/// A primitive mesh with a material.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Mesh {
+    pub geometry: Geometry,
+    /// Name of an entry in `materials`, or `"preset:<name>"` (e.g.
+    /// `"preset:chrome"`). Omit for the default material.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
+    #[serde(default = "yes")]
+    pub cast_shadows: bool,
+    #[serde(default = "yes")]
+    pub receive_shadows: bool,
+}
+
+/// Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Geometry {
+    Box {
+        #[serde(default = "unit3")]
+        size: Vec3,
+    },
+    RoundedBox {
+        #[serde(default = "unit3")]
+        size: Vec3,
+        #[serde(default = "bevel")]
+        radius: f32,
+    },
+    Sphere {
+        #[serde(default = "one")]
+        radius: f32,
+        #[serde(default = "segments")]
+        segments: u32,
+    },
+    Plane {
+        #[serde(default = "unit2")]
+        size: [f32; 2],
+    },
+    Cylinder {
+        #[serde(default = "half")]
+        radius: f32,
+        #[serde(default = "one")]
+        height: f32,
+    },
+    Cone {
+        #[serde(default = "half")]
+        radius: f32,
+        #[serde(default = "one")]
+        height: f32,
+    },
+    Capsule {
+        #[serde(default = "quarter")]
+        radius: f32,
+        #[serde(default = "one")]
+        length: f32,
+    },
+    Torus {
+        #[serde(default = "one")]
+        radius: f32,
+        #[serde(default = "tube")]
+        tube: f32,
+    },
+    TorusKnot {
+        #[serde(default = "one")]
+        radius: f32,
+        #[serde(default = "tube")]
+        tube: f32,
+        #[serde(default = "two")]
+        p: u32,
+        #[serde(default = "three")]
+        q: u32,
+    },
+    Icosahedron {
+        #[serde(default = "one")]
+        radius: f32,
+        /// Subdivision level, 0 = faceted.
+        #[serde(default)]
+        detail: u32,
+    },
+}
+
+fn unit3() -> Vec3 {
+    [1.0; 3]
+}
+fn unit2() -> [f32; 2] {
+    [1.0; 2]
+}
+fn half() -> f32 {
+    0.5
+}
+fn quarter() -> f32 {
+    0.25
+}
+fn tube() -> f32 {
+    0.3
+}
+fn bevel() -> f32 {
+    0.1
+}
+fn two() -> u32 {
+    2
+}
+fn three() -> u32 {
+    3
+}
+fn segments() -> u32 {
+    48
+}
+
+/// Extrudable 3D (or flat) text using bundled fonts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Text {
+    pub content: String,
+    #[serde(default)]
+    pub font: Font,
+    /// Cap height in world units.
+    #[serde(default = "one")]
+    pub size: f32,
+    /// Extrusion depth; 0 renders flat text.
+    #[serde(default)]
+    pub depth: f32,
+    #[serde(default)]
+    pub align: TextAlign,
+    /// Extra letter spacing in em.
+    #[serde(default)]
+    pub letter_spacing: f32,
+    /// Wrap width in world units (0 = no wrapping).
+    #[serde(default)]
+    pub max_width: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
+    /// Built-in entrance animation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animate_in: Option<TextAnimation>,
+}
+
+/// Bundled, license-clean fonts (deterministic glyph output).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Font {
+    Inter,
+    #[default]
+    InterBold,
+    SpaceGrotesk,
+    JetbrainsMono,
+    PlayfairDisplay,
+    /// Heavy display face for hooks and titles.
+    DisplayBlack,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TextAlign {
+    Left,
+    #[default]
+    Center,
+    Right,
+}
+
+/// Per-glyph entrance animations.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextAnimation {
+    pub preset: TextAnimationPreset,
+    #[serde(default)]
+    pub start: f64,
+    /// Seconds between consecutive glyphs.
+    #[serde(default = "stagger")]
+    pub stagger: f64,
+}
+
+fn stagger() -> f64 {
+    0.04
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TextAnimationPreset {
+    Typewriter,
+    FadeUp,
+    PopIn,
+    BlurIn,
+    SplitFlip,
+}
+
+/// A deterministic (seeded) GPU particle system.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Particles {
+    /// Tuned look; explicit fields override it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<ParticlePreset>,
+    #[serde(default = "particle_count")]
+    #[schemars(range(min = 1, max = 100000))]
+    pub count: u32,
+    #[serde(default)]
+    pub emitter: Emitter,
+    /// Particle lifetime in seconds.
+    #[serde(default = "two_f64")]
+    pub lifetime: f64,
+    /// Initial speed in units/second.
+    #[serde(default = "one")]
+    pub speed: f32,
+    /// Particle size in world units.
+    #[serde(default = "particle_size")]
+    pub size: f32,
+    /// Color over lifetime (evenly spaced gradient stops).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<Color>,
+    #[serde(default)]
+    pub gravity: Vec3,
+    /// Overrides the scene seed for this system.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<u64>,
+}
+
+fn particle_count() -> u32 {
+    500
+}
+fn two_f64() -> f64 {
+    2.0
+}
+fn particle_size() -> f32 {
+    0.03
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ParticlePreset {
+    Confetti,
+    Sparkles,
+    Embers,
+    Snow,
+    Starfield,
+    Bokeh,
+    Smoke,
+}
+
+/// Where particles spawn.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Emitter {
+    Point,
+    Sphere {
+        radius: f32,
+    },
+    Box {
+        size: Vec3,
+    },
+    /// Spawn on the surface of another node's mesh.
+    Surface {
+        node: String,
+    },
+}
+
+impl Default for Emitter {
+    fn default() -> Self {
+        Emitter::Sphere { radius: 1.0 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minimal_mesh_node() {
+        let n: Node = serde_json::from_str(r#"{"mesh":{"geometry":{"sphere":{}}}}"#).unwrap();
+        assert_eq!(n.kind(), NodeKind::Mesh);
+        assert_eq!(n.transform.scale, [1.0; 3]);
+        assert!(matches!(
+            n.mesh.unwrap().geometry,
+            Geometry::Sphere { radius, segments: 48 } if radius == 1.0
+        ));
+    }
+
+    #[test]
+    fn empty_node_is_a_group() {
+        let n: Node = serde_json::from_str("{}").unwrap();
+        assert_eq!(n.kind(), NodeKind::Group);
+        assert!(!serde_json::to_string(&n).unwrap().contains("visible"));
+    }
+
+    #[test]
+    fn unknown_fields_are_rejected() {
+        let err = serde_json::from_str::<Node>(r#"{"transfrom":{}}"#).unwrap_err();
+        assert!(err.to_string().contains("unknown field `transfrom`"));
+    }
+
+    #[test]
+    fn text_and_particles() {
+        let n: Node = serde_json::from_str(
+            r#"{"text":{"content":"Hello","animate_in":{"preset":"fade_up"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(n.kind(), NodeKind::Text);
+        let n: Node =
+            serde_json::from_str(r#"{"particles":{"preset":"sparkles","emitter":"point"}}"#)
+                .unwrap();
+        assert_eq!(n.particles.unwrap().emitter, Emitter::Point);
+    }
+}
