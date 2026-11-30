@@ -1878,6 +1878,17 @@
       "additionalProperties": false,
       "description": "A node in the scene graph.\n\nNodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON\npatches short and stable. Hierarchy is expressed with `parent`. A node with\nnone of `mesh`, `text` or `particles` is a plain group/empty.",
       "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Replaces the material's base color for this node only, so one\nmaterial can serve many differently colored nodes (animated `color`\ntracks still win). Per-instance colors multiply it."
+        },
         "interactive": {
           "description": "Whether pointer events (hover/click triggers) hit this node.",
           "type": "boolean"
