@@ -330,11 +330,41 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     return vec4<f32>(apply_fog(color * opacity, opacity, in.world_pos), opacity);
 }
 
+// Flat/toon materials get their own entry point (and pipelines), so the
+// PBR path in fs_mesh pays nothing for them.
 @fragment
-fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // Face normal from screen-space derivatives (must run in uniform
     // control flow, so before any branching).
     let face = cross(dpdx(in.world_pos), dpdy(in.world_pos));
+    let mat = materials.m[u32(in.params.x + 0.5)];
+    var base = mat.base.rgb;
+    if (in.params.z > 0.5) {
+        base = in.tint.rgb;
+    } else {
+        base = base * in.tint.rgb;
+    }
+    let opacity = clamp(mat.base.a * in.tint.a, 0.0, 1.0);
+    var emissive_k = mat.emissive.w;
+    if (in.params.y >= 0.0) {
+        emissive_k = in.params.y;
+    }
+    let emissive = mat.emissive.rgb * emissive_k;
+    let v = normalize(frame.cam_pos.xyz - in.world_pos);
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    let shading = mat.extra.w;
+    if (shading < 1.5) {
+        let fl = normalize(face);
+        n = select(-fl, fl, dot(fl, v) >= 0.0);
+    }
+    return matte(in, n, base, opacity, emissive, max(shading, 1.0));
+}
+
+@fragment
+fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let mat = materials.m[u32(in.params.x + 0.5)];
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
@@ -358,14 +388,6 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     var n = normalize(in.normal);
     if (!front) {
         n = -n;
-    }
-    let shading = mat.extra.w;
-    if (shading > 0.5) {
-        if (shading < 1.5) {
-            let fl = normalize(face);
-            n = select(-fl, fl, dot(fl, v) >= 0.0);
-        }
-        return matte(in, n, base, opacity, emissive, shading);
     }
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x, 0.0, 1.0);
