@@ -60,6 +60,59 @@ pub struct Material {
     /// Unlit/flat shading (ignores lights).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unlit: Option<bool>,
+    /// Lighting model: `pbr` (default), `flat` (faceted matte, like
+    /// three.js flatShading) or `toon` (banded matte).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shading: Option<Shading>,
+    /// Number of light bands for `toon` shading (2-8, default 3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 2, max = 8))]
+    pub bands: Option<u32>,
+    /// Draw a solid silhouette outline around meshes using this material.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<Outline>,
+}
+
+/// How a material responds to light.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Shading {
+    /// Physically based (metalness/roughness, reflections).
+    #[default]
+    Pbr,
+    /// Matte, one normal per face: low-poly, faceted look.
+    Flat,
+    /// Matte with hard light bands (cel shading).
+    Toon,
+}
+
+impl Shading {
+    pub fn name(self) -> &'static str {
+        match self {
+            Shading::Pbr => "pbr",
+            Shading::Flat => "flat",
+            Shading::Toon => "toon",
+        }
+    }
+}
+
+/// A silhouette outline (inverted hull), in world units.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Outline {
+    #[serde(default = "outline_color")]
+    pub color: Color,
+    /// Thickness in world units.
+    #[serde(default = "outline_width")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub width: f32,
+}
+
+fn outline_color() -> Color {
+    Color::from_rgb8(0x1a, 0x1a, 0x1a)
+}
+fn outline_width() -> f32 {
+    0.03
 }
 
 /// Curated, tuned material looks.
@@ -215,6 +268,9 @@ pub struct ResolvedMaterial {
     pub opacity: f32,
     pub wireframe: bool,
     pub unlit: bool,
+    pub shading: Shading,
+    pub bands: u32,
+    pub outline: Option<Outline>,
 }
 
 impl Default for ResolvedMaterial {
@@ -233,6 +289,9 @@ impl Default for ResolvedMaterial {
             opacity: 1.0,
             wireframe: false,
             unlit: false,
+            shading: Shading::Pbr,
+            bands: 3,
+            outline: None,
         }
     }
 }
@@ -279,6 +338,15 @@ impl Material {
         }
         if let Some(v) = self.unlit {
             m.unlit = v;
+        }
+        if let Some(v) = self.shading {
+            m.shading = v;
+        }
+        if let Some(v) = self.bands {
+            m.bands = v.clamp(2, 8);
+        }
+        if self.outline.is_some() {
+            m.outline = self.outline;
         }
         m
     }

@@ -820,6 +820,20 @@ fn check_lighting(cx: &mut Ctx) {
         0.0,
         10.0,
     );
+    cx.range(
+        "/lighting/shadows/softness".into(),
+        "shadow softness",
+        l.shadows.softness as f64,
+        0.0,
+        8.0,
+    );
+    cx.range(
+        "/lighting/shadows/strength".into(),
+        "shadow strength",
+        l.shadows.strength as f64,
+        0.0,
+        1.0,
+    );
     if l.rig.is_none() && l.lights.is_empty() {
         cx.report.warn(
             "no_lights",
@@ -927,6 +941,26 @@ fn check_materials(cx: &mut Ctx) {
         }
         if let Some(v) = m.ior {
             cx.range(format!("{base}/ior"), "ior", v as f64, 1.0, 3.0);
+        }
+        if let Some(b) = m.bands {
+            cx.range(format!("{base}/bands"), "bands", b as f64, 2.0, 8.0);
+            if m.resolve().shading != crate::Shading::Toon {
+                cx.report.warn(
+                    "bands_ignored",
+                    format!("{base}/bands"),
+                    "`bands` only affects `toon` shading",
+                    format!("{{\"op\":\"add\",\"path\":\"{base}/shading\",\"value\":\"toon\"}}"),
+                );
+            }
+        }
+        if let Some(o) = m.outline {
+            cx.range(
+                format!("{base}/outline/width"),
+                "outline width",
+                o.width as f64,
+                0.0,
+                1.0,
+            );
         }
         if let Some(v) = m.emissive_intensity {
             cx.range(
@@ -2296,6 +2330,37 @@ mod tests {
             .suggested_fix
             .contains("\"value\":3.9"));
         find("camera_move_ignored", "/camera/move");
+    }
+
+    #[test]
+    fn stylised_shading_checks() {
+        let ok = json!({
+            "post": {"color_management": "legacy", "tone_mapping": "none"},
+            "lighting": {"shadows": {"softness": 3, "strength": 0.5}},
+            "materials": {"m": {"shading": "toon", "bands": 4, "outline": {"width": 0.05}}},
+            "nodes": {"n": {"mesh": {"geometry": {"box": {}}, "material": "m"}}}
+        });
+        assert!(issues(ok, Mode::Final).is_empty());
+        let i = issues(
+            json!({
+                "lighting": {"shadows": {"softness": 20}},
+                "materials": {"m": {"bands": 12, "outline": {"width": 3}}},
+                "nodes": {"n": {"mesh": {"geometry": {"box": {}}, "material": "m"}}}
+            }),
+            Mode::Final,
+        );
+        let codes: Vec<(&str, &str)> = i
+            .iter()
+            .map(|x| (x.code.as_str(), x.path.as_str()))
+            .collect();
+        for want in [
+            ("out_of_range", "/lighting/shadows/softness"),
+            ("out_of_range", "/materials/m/bands"),
+            ("bands_ignored", "/materials/m/bands"),
+            ("out_of_range", "/materials/m/outline/width"),
+        ] {
+            assert!(codes.contains(&want), "{want:?} not in {codes:?}");
+        }
     }
 
     #[test]

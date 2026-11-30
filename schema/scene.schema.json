@@ -366,6 +366,13 @@
       "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
       "type": "string"
     },
+    "ColorManagement": {
+      "enum": [
+        "linear",
+        "legacy"
+      ],
+      "type": "string"
+    },
     "Easing": {
       "description": "An easing curve. Most are plain strings (`\"ease_out_cubic\"`); parametric\nones are objects: `{\"spring\": {\"stiffness\": 170, \"damping\": 12}}`,\n`{\"cubic_bezier\": [0.2, 0.8, 0.2, 1]}`, `{\"steps\": 4}`.",
       "oneOf": [
@@ -1785,6 +1792,14 @@
           "maximum": 10.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "shadows": {
+          "$ref": "#/$defs/Shadows",
+          "default": {
+            "softness": 1.0,
+            "strength": 1.0
+          },
+          "description": "Shadow look for the shadow-casting light."
         }
       },
       "type": "object"
@@ -1812,6 +1827,16 @@
       "additionalProperties": false,
       "description": "A physically based material. Start from a `preset` and override any field.",
       "properties": {
+        "bands": {
+          "description": "Number of light bands for `toon` shading (2-8, default 3).",
+          "format": "uint32",
+          "maximum": 8,
+          "minimum": 2,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "clearcoat": {
           "description": "Clear lacquer layer strength, 0..1.",
           "format": "float",
@@ -1894,6 +1919,17 @@
             "null"
           ]
         },
+        "outline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Draw a solid silhouette outline around meshes using this material."
+        },
         "preset": {
           "anyOf": [
             {
@@ -1914,6 +1950,17 @@
             "number",
             "null"
           ]
+        },
+        "shading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shading"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lighting model: `pbr` (default), `flat` (faceted matte, like\nthree.js flatShading) or `toon` (banded matte)."
         },
         "transmission": {
           "description": "Glass-like light transmission, 0..1.",
@@ -2172,6 +2219,25 @@
           "additionalProperties": true,
           "description": "Per-template overrides, keyed by the prefab's node ids and merged\ninto those templates (`{\"body\": {\"visible\": false}}`).",
           "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "Outline": {
+      "additionalProperties": false,
+      "description": "A silhouette outline (inverted hull), in world units.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#1a1a1a"
+        },
+        "width": {
+          "default": 0.029999999329447746,
+          "description": "Thickness in world units.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"
@@ -2466,6 +2532,11 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "color_management": {
+          "$ref": "#/$defs/ColorManagement",
+          "default": "linear",
+          "description": "`linear` (default): colors are sRGB and lighting is done in linear\nlight. `legacy`: colors are used as-is and output without decoding,\nlike three.js before r152 (washed-out, flat look); pair with\n`\"tone_mapping\": \"none\"` to match it."
+        },
         "grain": {
           "default": 0.0,
           "description": "Deterministic film grain (seeded), 0..1.",
@@ -2723,6 +2794,49 @@
           "type": "string"
         }
       ]
+    },
+    "Shading": {
+      "description": "How a material responds to light.",
+      "oneOf": [
+        {
+          "const": "pbr",
+          "description": "Physically based (metalness/roughness, reflections).",
+          "type": "string"
+        },
+        {
+          "const": "flat",
+          "description": "Matte, one normal per face: low-poly, faceted look.",
+          "type": "string"
+        },
+        {
+          "const": "toon",
+          "description": "Matte with hard light bands (cel shading).",
+          "type": "string"
+        }
+      ]
+    },
+    "Shadows": {
+      "additionalProperties": false,
+      "description": "Shadow softness and darkness.",
+      "properties": {
+        "softness": {
+          "default": 1.0,
+          "description": "Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft).",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "strength": {
+          "default": 1.0,
+          "description": "How dark shadows get, 0..1 (1 = fully blocks the light).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "Shot": {
       "additionalProperties": false,
@@ -3542,7 +3656,11 @@
       "default": {
         "lights": {},
         "rig": "studio_soft",
-        "rig_intensity": 1.0
+        "rig_intensity": 1.0,
+        "shadows": {
+          "softness": 1.0,
+          "strength": 1.0
+        }
       }
     },
     "materials": {
@@ -3584,6 +3702,7 @@
       "default": {
         "bloom": 0.4000000059604645,
         "chromatic_aberration": 0.0,
+        "color_management": "linear",
         "grain": 0.0,
         "msaa": 4,
         "tone_mapping": "neutral",

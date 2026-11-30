@@ -486,6 +486,8 @@ impl ChangeSet {
             ["camera", ..] => Dirty::CAMERA,
             ["shots", ..] => Dirty::CAMERA,
             ["lighting", ..] => Dirty::LIGHTING,
+            // Changes how every color is read: rebuild everything.
+            ["post", "color_management", ..] => Dirty::ALL,
             ["environment", ..] | ["post", ..] => Dirty::ENVIRONMENT,
             ["timeline", ..] | ["clips", ..] => Dirty::TIMELINE,
             ["state_machines", ..] => Dirty::STATE_MACHINE,
