@@ -124,12 +124,12 @@
       ]
     }
   },
-  "$id": "https://github.com/brainfish-ai/motionsdk/blob/main/schema/patch.schema.json",
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/patch.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "RFC 6902 JSON Patch applied to a MotionSDK scene (MotionSDK spec v0.1)",
+  "description": "RFC 6902 JSON Patch applied to a Motion SDK scene (Motion SDK spec v0.1)",
   "items": {
     "$ref": "#/$defs/PatchOp"
   },
-  "title": "MotionSDK Scene Patch",
+  "title": "Motion SDK Scene Patch",
   "type": "array"
 }

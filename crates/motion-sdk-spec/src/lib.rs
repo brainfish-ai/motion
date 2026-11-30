@@ -1,6 +1,6 @@
-//! # motionsdk-spec
+//! # motion-sdk-spec
 //!
-//! The declarative, agent-facing scene + timeline specification for MotionSDK.
+//! The declarative, agent-facing scene + timeline specification for Motion SDK.
 //! Agents write (or stream, as small JSON patches) a JSON document conforming to
 //! this spec; the runtime renders it deterministically.
 

@@ -1,6 +1,6 @@
 [package]
-name = "motionsdk-cli"
-description = "MotionSDK command line: validate specs and render headless PNG/MP4/GIF (planned)."
+name = "motion-sdk-wasm"
+description = "Motion SDK WebAssembly bindings for the browser (WebGPU with WebGL2 fallback) (planned)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,11 +10,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-motionsdk-spec.workspace = true
+motion-sdk-render.workspace = true
 
 [lints]
 workspace = true
-
-[[bin]]
-name = "motionsdk"
-path = "src/main.rs"

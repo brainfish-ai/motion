@@ -1,7 +1,7 @@
 //! JSON Schema generation (draft 2020-12).
 //!
 //! The committed files under `schema/` are generated from the Rust types and
-//! checked in CI: run `UPDATE_SCHEMA=1 cargo test -p motionsdk-spec schema`
+//! checked in CI: run `UPDATE_SCHEMA=1 cargo test -p motion-sdk-spec schema`
 //! after changing the spec.
 
 use schemars::{generate::SchemaSettings, JsonSchema};
@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::{Patch, Report, Scene, SPEC_VERSION};
 
 /// Base URL for schema `$id`s.
-pub const SCHEMA_BASE: &str = "https://github.com/brainfish-ai/motionsdk/blob/main/schema";
+pub const SCHEMA_BASE: &str = "https://github.com/brainfish-ai/motion/blob/main/schema";
 
 fn generate<T: JsonSchema>(file: &str, title: &str, description: &str) -> Value {
     let generator = SchemaSettings::draft2020_12().into_generator();
@@ -21,7 +21,7 @@ fn generate<T: JsonSchema>(file: &str, title: &str, description: &str) -> Value 
         map.insert("title".into(), Value::String(title.into()));
         map.insert(
             "description".into(),
-            Value::String(format!("{description} (MotionSDK spec v{SPEC_VERSION})")),
+            Value::String(format!("{description} (Motion SDK spec v{SPEC_VERSION})")),
         );
     }
     v
@@ -31,7 +31,7 @@ fn generate<T: JsonSchema>(file: &str, title: &str, description: &str) -> Value 
 pub fn scene_schema() -> Value {
     generate::<Scene>(
         "scene.schema.json",
-        "MotionSDK Scene",
+        "Motion SDK Scene",
         "Declarative 3D scene + timeline + state machines + export targets for agents",
     )
 }
@@ -40,8 +40,8 @@ pub fn scene_schema() -> Value {
 pub fn patch_schema() -> Value {
     generate::<Patch>(
         "patch.schema.json",
-        "MotionSDK Scene Patch",
-        "RFC 6902 JSON Patch applied to a MotionSDK scene",
+        "Motion SDK Scene Patch",
+        "RFC 6902 JSON Patch applied to a Motion SDK scene",
     )
 }
 
@@ -49,7 +49,7 @@ pub fn patch_schema() -> Value {
 pub fn report_schema() -> Value {
     generate::<Report>(
         "report.schema.json",
-        "MotionSDK Validation Report",
+        "Motion SDK Validation Report",
         "Structured validation issues with JSON Pointer paths and suggested fixes",
     )
 }
@@ -85,7 +85,7 @@ mod tests {
                 let committed = std::fs::read_to_string(&path).unwrap_or_default();
                 assert!(
                     committed == text,
-                    "{name} is stale; run `UPDATE_SCHEMA=1 cargo test -p motionsdk-spec schema`"
+                    "{name} is stale; run `UPDATE_SCHEMA=1 cargo test -p motion-sdk-spec schema`"
                 );
             }
         }
