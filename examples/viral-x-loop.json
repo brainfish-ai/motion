@@ -1,0 +1,119 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Viral X loop: neon knot",
+    "description": "A 6 second seamless loop: a neon torus knot spins inside a ring of chrome spheres while sparkles drift and the hook text pops in. Exported for every X aspect ratio."
+  },
+  "seed": 7,
+  "canvas": { "width": 1080, "height": 1080, "fps": 30 },
+  "camera": {
+    "position": [0, 1.2, 7],
+    "target": [0, 0, 0],
+    "fov": 38,
+    "move": { "preset": "orbit", "amount": 0.25, "easing": "linear" }
+  },
+  "lighting": { "rig": "neon_rim", "rig_intensity": 1.1 },
+  "environment": {
+    "background": { "radial_gradient": { "inner": "#1a0b2e", "outer": "#05030a" } },
+    "reflections": "night"
+  },
+  "post": { "bloom": 1.2, "vignette": 0.35, "grain": 0.08, "chromatic_aberration": 0.15, "tone_mapping": "agx", "msaa": 4 },
+  "materials": {
+    "neon_knot": { "preset": "neon", "color": "#ff2ec4", "emissive": "#ff2ec4", "emissive_intensity": 5 },
+    "mirror": { "preset": "chrome" },
+    "hook": { "preset": "glossy_plastic", "color": "#ffffff", "emissive": "#ffffff", "emissive_intensity": 0.6 }
+  },
+  "nodes": {
+    "hero": {},
+    "knot": {
+      "parent": "hero",
+      "mesh": {
+        "geometry": { "torus_knot": { "radius": 1.1, "tube": 0.32, "p": 2, "q": 3 } },
+        "material": "neon_knot"
+      }
+    },
+    "orbiters": {
+      "parent": "hero",
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.18 } },
+        "material": "mirror",
+        "instances": { "ring": { "count": 24, "radius": 2.6 } }
+      }
+    },
+    "sparkles": {
+      "particles": {
+        "preset": "sparkles",
+        "count": 1500,
+        "emitter": { "sphere": { "radius": 4 } },
+        "lifetime": 3,
+        "speed": 0.2,
+        "size": 0.025,
+        "colors": ["#00e5ff", "#ff2ec4", "#ffffff00"]
+      }
+    },
+    "hook_text": {
+      "transform": { "position": [0, -2.3, 1] },
+      "text": {
+        "content": "Made by an agent in 3 seconds",
+        "font": "display_black",
+        "size": 0.32,
+        "depth": 0.04,
+        "material": "hook",
+        "animate_in": { "preset": "pop_in", "start": 0.2, "stagger": 0.03 }
+      }
+    }
+  },
+  "timeline": {
+    "duration": 6,
+    "loop": "loop",
+    "tracks": {
+      "knot_spin": {
+        "target": "knot",
+        "property": "rotation",
+        "keyframes": [
+          { "t": 0, "value": [0, 0, 0], "easing": "linear" },
+          { "t": 6, "value": [360, 720, 0] }
+        ]
+      },
+      "ring_spin": {
+        "target": "orbiters",
+        "property": "rotation",
+        "keyframes": [
+          { "t": 0, "value": [15, 0, 0], "easing": "linear" },
+          { "t": 6, "value": [15, -360, 0] }
+        ]
+      },
+      "breathe": {
+        "target": "hero",
+        "property": "scale",
+        "keyframes": [
+          { "t": 0, "value": [1, 1, 1], "easing": "ease_in_out_sine" },
+          { "t": 3, "value": [1.12, 1.12, 1.12], "easing": "ease_in_out_sine" },
+          { "t": 6, "value": [1, 1, 1] }
+        ]
+      },
+      "glow_pulse": {
+        "target": "knot",
+        "property": "emissive_intensity",
+        "keyframes": [
+          { "t": 0, "value": 3, "easing": "spring_bouncy" },
+          { "t": 1.5, "value": 8, "easing": "ease_in_out_sine" },
+          { "t": 6, "value": 3 }
+        ]
+      }
+    }
+  },
+  "exports": {
+    "x_square": {
+      "preset": "x_square",
+      "captions": [
+        { "start": 0, "end": 2.5, "text": "One prompt.", "style": "bold_pop" },
+        { "start": 2.5, "end": 6, "text": "One JSON scene. Every format.", "style": "bold_pop" }
+      ]
+    },
+    "x_portrait": { "preset": "x_portrait", "framing": "contain" },
+    "x_landscape": { "preset": "x_landscape", "framing": "cover" },
+    "gif": { "preset": "x_gif", "quality": "standard" },
+    "poster": { "preset": "x_image", "frame_time": 1.5 }
+  }
+}

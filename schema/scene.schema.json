@@ -620,12 +620,12 @@
           "type": "string"
         },
         {
-          "const": "slide16x9",
+          "const": "slide_16x9",
           "description": "16:9 slide background/hero video, 1920x1080 MP4.",
           "type": "string"
         },
         {
-          "const": "slide4x3",
+          "const": "slide_4x3",
           "description": "4:3 slide video, 1440x1080 MP4.",
           "type": "string"
         },

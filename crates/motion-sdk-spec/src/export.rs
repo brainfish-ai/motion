@@ -61,8 +61,10 @@ pub enum ExportPreset {
     /// X link-card / post image, 1600x900 PNG.
     XImage,
     /// 16:9 slide background/hero video, 1920x1080 MP4.
+    #[serde(rename = "slide_16x9")]
     Slide16x9,
     /// 4:3 slide video, 1440x1080 MP4.
+    #[serde(rename = "slide_4x3")]
     Slide4x3,
     /// Slide still (poster frame), 1920x1080 PNG.
     SlideStill,
@@ -278,6 +280,16 @@ mod tests {
         assert_eq!(ratio(ExportPreset::XSquare), 1.0);
         assert!((ratio(ExportPreset::XPortrait) - 9.0 / 16.0).abs() < 1e-9);
         assert_eq!(ExportPreset::XGif.spec().format, ExportFormat::Gif);
+    }
+
+    #[test]
+    fn slide_preset_names() {
+        let p: ExportPreset = serde_json::from_str(r#""slide_16x9""#).unwrap();
+        assert_eq!(p, ExportPreset::Slide16x9);
+        assert_eq!(
+            serde_json::to_string(&ExportPreset::Slide4x3).unwrap(),
+            r#""slide_4x3""#
+        );
     }
 
     #[test]
