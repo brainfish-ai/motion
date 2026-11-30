@@ -2568,6 +2568,31 @@ mod tests {
     }
 
     #[test]
+    fn skin_bones_must_be_other_nodes() {
+        let leg = |bones: Value| {
+            json!({"nodes": {"hip": {}, "knee": {"parent": "hip"},
+                "leg": {"mesh": {"geometry": {"capsule": {}}, "skin": {"bones": bones}}}}})
+        };
+        assert!(issues(leg(json!(["hip", "knee"])), Mode::Final).is_empty());
+        let found = issues(leg(json!(["hip", "kne", "leg"])), Mode::Final);
+        let bad = found
+            .iter()
+            .find(|i| i.path == "/nodes/leg/mesh/skin/bones/1")
+            .expect("dangling bone");
+        assert_eq!(bad.code, "dangling_ref");
+        assert!(
+            bad.suggested_fix.contains("`knee`"),
+            "{}",
+            bad.suggested_fix
+        );
+        assert!(found
+            .iter()
+            .any(|i| i.path == "/nodes/leg/mesh/skin/bones/2" && i.code == "out_of_range"));
+        let found = issues(leg(json!([])), Mode::Final);
+        assert!(found.iter().any(|i| i.path == "/nodes/leg/mesh/skin/bones"));
+    }
+
+    #[test]
     fn light_parent_must_exist() {
         let v = json!({
             "nodes": {"truck": {}},
