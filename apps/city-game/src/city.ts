@@ -60,6 +60,15 @@ export interface City {
   solids: Rect[];
   /** solids bucketed per BLOCK cell for quick lookups. */
   cells: Map<number, Rect[]>;
+  /** Phone booths where missions start. */
+  booths: [number, number][];
+}
+
+/** The city's four districts (original names), by quadrant. */
+export const DISTRICTS = ["Neon Heights", "Old Harbour", "Glasswater", "Pylon Park"] as const;
+
+export function district(x: number, z: number): string {
+  return DISTRICTS[(x < SIZE / 2 ? 0 : 1) + (z < SIZE / 2 ? 0 : 2)];
 }
 
 const FACADES = ["#6b6f7d", "#8a7f74", "#5d6a73", "#7a6a80", "#8f8f8a", "#4f5866", "#7d6458", "#55606b", "#9a8c7a"];
@@ -164,9 +173,21 @@ export function generateCity(seed = 2026): City {
     { x0: -e - big, z0: -e - big, x1: SIZE + e + big, z1: -e },
     { x0: -e - big, z0: SIZE + e, x1: SIZE + e + big, z1: SIZE + e + big },
   );
+  // Booths: one by the starting corner, then the open half of each plaza (or random corners).
+  const booths: [number, number][] = [[4 * BLOCK + half + 2.6, 4 * BLOCK + half + 24]];
+  for (const b of blocks) {
+    if (booths.length >= 5) break;
+    if (b.kind !== "plaza") continue;
+    booths.push([(b.lot.x0 + b.lot.x1) / 2, (b.lot.z0 * 0.25 + b.lot.z1 * 0.75)]);
+  }
+  while (booths.length < 5) {
+    const b = blocks[rng.int(blocks.length)];
+    booths.push([b.outer.x1 - 1.8, (b.outer.z0 + b.outer.z1) / 2]);
+  }
+  for (const [x, z] of booths) solids.push({ x0: x - 0.55, z0: z - 0.55, x1: x + 0.55, z1: z + 0.55 });
   const cells = new Map<number, Rect[]>();
   for (const s of solids) addCells(cells, s);
-  return { seed, blocks, buildings, trees, solids, cells };
+  return { seed, blocks, buildings, trees, solids, cells, booths };
 }
 
 /** World position of intersection (i, j). */

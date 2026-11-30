@@ -161,6 +161,13 @@ export function buildScene(city: City, seed = city.seed): Json {
     }
   });
 
+  // Phone booths: a glass box, a glowing roof sign and a pulsing ring when a job is waiting.
+  city.booths.forEach(([x, z], k) => {
+    nodes[`booth${k}`] = n([x, 1.3, z], [1.1, 2.6, 1.1], "booth_glass");
+    nodes[`booth${k}_frame`] = n([x, 2.7, z], [1.25, 0.22, 1.25], "booth_sign", { mesh: mesh("booth_sign", BOX, false) });
+    nodes[`booth${k}_ring`] = { ...n([x, 0.3, z], [4, 0.03, 4], "booth_ring", { mesh: mesh("booth_ring", { cylinder: { radius: 0.5, height: 1 } }, false) }) };
+  });
+
   // Pools of rigs driven by overrides; parked far below the city until used.
   for (let i = 0; i < POOLS.cars; i++) carRig(nodes, `car${i}`, PAINT[i % PAINT.length], false);
   for (let i = 0; i < POOLS.police; i++) carRig(nodes, `cop${i}`, "#f4f6fa", true);
@@ -218,6 +225,9 @@ export function buildScene(city: City, seed = city.seed): Json {
     splat: mat("#5a0710", { roughness: 0.3, opacity: 0.9 }),
     spark: glow("#ffb347", 5),
     marker: { ...glow("#3dff8b", 2.2), opacity: 0.45 },
+    booth_glass: mat("#2a6f9e", { roughness: 0.1, metalness: 0.2, opacity: 0.75 }),
+    booth_sign: glow("#22e6ff", 3),
+    booth_ring: { ...glow("#22e6ff", 1.6), opacity: 0.5 },
   };
   NEON.forEach((c, i) => (materials[`neon${i}`] = glow(c, 4)));
 
