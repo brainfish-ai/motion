@@ -446,6 +446,17 @@ impl Renderer {
             scene,
             self.evaluator.graph(),
         );
+        #[cfg(feature = "text3d")]
+        {
+            let fonts = self.sprites.atlas_mut().fonts().clone();
+            self.meshes.set_fonts(fonts);
+            self.meshes.rebuild(
+                &self.gpu.device,
+                &self.gpu.queue,
+                scene,
+                self.evaluator.graph(),
+            );
+        }
         Ok(())
     }
 

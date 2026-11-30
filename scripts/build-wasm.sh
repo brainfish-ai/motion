@@ -75,7 +75,11 @@ for bundle in "${bundles[@]}"; do
   "$wasm_bindgen" --target web --out-dir "$out/$bundle" --out-name motion_sdk \
     "$target_dir/wasm32-unknown-unknown/$dir_name/motion_sdk_wasm.wasm"
   if [[ "$profile" != "dev" ]]; then
-    "$wasm_opt" -Oz --strip-debug --strip-producers \
+    # Repeating -Oz to a fixed point trims ~1.7 KB brotli off the player,
+    # but grows the bigger authoring and WebGL bundles.
+    converge=()
+    [[ "$bundle" == webgpu ]] && converge=(--converge)
+    "$wasm_opt" -Oz "${converge[@]}" --strip-debug --strip-producers \
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
       --enable-mutable-globals --enable-reference-types --enable-multivalue \
       -o "$out/$bundle/motion_sdk_bg.wasm" "$out/$bundle/motion_sdk_bg.wasm"
