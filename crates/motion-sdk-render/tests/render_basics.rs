@@ -234,6 +234,47 @@ fn shadow_darkens_the_floor_under_a_caster() {
     assert!(darkest < -40, "shadow darkens the floor by {darkest}");
 }
 
+#[cfg(feature = "cascades")]
+#[test]
+fn cascades_keep_small_shadows_crisp_in_a_big_scene() {
+    // A thin post on a 300 m floor that casts too: one map stretched over
+    // the whole floor blurs the post's shadow away; cascades keep it.
+    let make = |cast: bool, cascades: u32| {
+        scene(&format!(
+            r##"{{"camera": {{"position": [0, 4, 3], "target": [1, 0, 0], "fov": 45}},
+                "environment": {{"background": {{"solid": "#000000"}}, "reflections": "none"}},
+                "post": {{"vignette": 0, "bloom": 0}},
+                "lighting": {{"rig_intensity": 0, "shadows": {{"cascades": {cascades}}},
+                    "lights": {{"sun": {{"directional": {{"direction": [1, -1, 0], "intensity": 3, "cast_shadows": {cast}}}}}}}}},
+                "nodes": {{
+                    "floor": {{"transform": {{"rotation": [-90, 0, 0]}}, "mesh": {{"geometry": {{"plane": {{"size": [300, 300]}}}}}}}},
+                    "post": {{"transform": {{"position": [0, 1, 0]}}, "mesh": {{"geometry": {{"box": {{"size": [0.12, 2, 0.12]}}}}}}}}
+                }}}}"##
+        ))
+    };
+    let Some(mut lit) = common::renderer(&make(false, 1)) else {
+        return;
+    };
+    let opts = RenderOptions::new(128, 96);
+    let a = lit.render(0.0, opts).unwrap();
+    // The darkest the floor gets along the shadow (+x of the post's foot).
+    let darkest = |cascades: u32| {
+        let mut r = common::renderer(&make(true, cascades)).unwrap();
+        let b = r.render(0.0, opts).unwrap();
+        let mut d = 0;
+        for y in 40..90 {
+            for x in 64..124 {
+                d = d.min(b.pixel(x, y)[0] as i32 - a.pixel(x, y)[0] as i32);
+            }
+        }
+        d
+    };
+    let (one, four, auto) = (darkest(1), darkest(4), darkest(0));
+    assert!(four < -35, "cascaded shadow only darkens by {four}");
+    assert!(one > four + 25, "one map: {one}, cascades: {four}");
+    assert_eq!(auto, four, "a scene this big gets cascades by default");
+}
+
 #[test]
 fn pick_hits_the_nearest_interactive_mesh() {
     let scene = scene(

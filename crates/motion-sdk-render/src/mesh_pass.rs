@@ -22,8 +22,13 @@ use crate::{working, DEPTH_FORMAT, HDR_FORMAT};
 
 pub const MAX_LIGHTS: usize = 8;
 pub const MAX_MATERIALS: usize = 128;
-/// Shadow map edge in pixels.
+/// Shadow map edge in pixels. With cascades it is an atlas of four tiles.
 pub const SHADOW_SIZE: u32 = 2048;
+/// Most sun shadow cascades.
+const MAX_CASCADES: usize = 4;
+/// Casters spanning more than this (radius, world units) get cascades by
+/// default.
+const AUTO_CASCADE_RADIUS: f32 = 25.0;
 
 /// The one shadow-casting light (first light with `cast_shadows`).
 #[derive(Debug, Clone, Copy)]
@@ -65,6 +70,10 @@ pub(crate) struct FrameRaw {
     /// 1/width, 1/height, mode (0 plain, 1 sample the reflection, 2 the
     /// mirrored pass: clip below the water), water level.
     pub water: [f32; 4],
+    /// Shadow matrices of cascades 1..3 (cascade 0 is `shadow_mat`).
+    pub cascades: [[[f32; 4]; 4]; MAX_CASCADES - 1],
+    /// World size of one shadow texel in each cascade.
+    pub cascade_texel: [f32; 4],
 }
 
 #[repr(C)]
@@ -345,6 +354,13 @@ pub(crate) struct MeshPass {
     pub frame: FrameRaw,
     shadow_pipeline: wgpu::RenderPipeline,
     shadow_group: wgpu::BindGroup,
+    /// Cascades 1..3: a frame-sized uniform each (only `shadow_mat` is
+    /// written: the shadow pass reads nothing else) and its bind group.
+    cascade_groups: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    /// Shadow matrices this frame, one per cascade (one without cascades).
+    cascade_mats: Vec<Mat4>,
+    /// `lighting.shadows` cascades and reach.
+    cascade_setting: (u32, f32),
     shadow_view: wgpu::TextureView,
     shadow_light: Option<ShadowLight>,
     shadow_enabled: bool,
@@ -624,6 +640,30 @@ impl MeshPass {
                 resource: frame_buf.as_entire_binding(),
             }],
         });
+        // The lean player draws one map: no cascade buffers.
+        let cascade_groups = (1..if cfg!(feature = "cascades") {
+            MAX_CASCADES
+        } else {
+            1
+        })
+            .map(|_| {
+                let buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("shadow cascade"),
+                    size: std::mem::size_of::<FrameRaw>() as u64,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("shadow cascade"),
+                    layout: &shadow_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: buf.as_entire_binding(),
+                    }],
+                });
+                (buf, group)
+            })
+            .collect();
         let shadow_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("shadow"),
             bind_group_layouts: &[Some(&shadow_layout)],
@@ -678,6 +718,9 @@ impl MeshPass {
             frame: FrameRaw::zeroed(),
             shadow_pipeline,
             shadow_group,
+            cascade_groups,
+            cascade_mats: Vec::with_capacity(MAX_CASCADES),
+            cascade_setting: (0, 0.0),
             shadow_view,
             shadow_light: None,
             shadow_enabled: false,
@@ -1631,6 +1674,7 @@ impl MeshPass {
     pub fn set_lighting(&mut self, scene: &Scene, graph: &SceneGraph) {
         let legacy = scene.post.color_management == ColorManagement::Legacy;
         let sh = scene.lighting.shadows;
+        self.cascade_setting = (sh.cascades.min(MAX_CASCADES as u32), sh.distance.max(0.0));
         self.frame.style = [
             sh.softness.clamp(0.0, 8.0),
             sh.strength.clamp(0.0, 1.0),
@@ -1957,7 +2001,7 @@ impl MeshPass {
             }
             self.instance_data.push(*raw);
         }
-        self.update_shadow(caster_min, caster_max);
+        self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
         (
             self.draws.len() as u32,
             self.instance_data.len() as u32,
@@ -1967,6 +2011,13 @@ impl MeshPass {
     /// Upload this frame's uniforms and instances.
     pub fn upload(&self, queue: &wgpu::Queue) {
         queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&self.frame));
+        #[cfg(feature = "cascades")]
+        {
+            let at = std::mem::offset_of!(FrameRaw, shadow_mat) as u64;
+            for (m, (buf, _)) in self.cascade_mats.iter().skip(1).zip(&self.cascade_groups) {
+                queue.write_buffer(buf, at, bytemuck::bytes_of(&m.to_cols_array_2d()));
+            }
+        }
         if self.water_level.is_some() {
             queue.write_buffer(&self.mirror_buf, 0, bytemuck::bytes_of(&self.mirror_frame));
         }
@@ -1989,10 +2040,12 @@ impl MeshPass {
         }
     }
 
-    /// Fit the shadow camera around this frame's casters.
-    fn update_shadow(&mut self, min: Vec3, max: Vec3) {
+    /// Fit the shadow camera(s) around this frame's casters: one map, or
+    /// for a big scene under the sun, cascades over slices of the view.
+    fn update_shadow(&mut self, min: Vec3, max: Vec3, view_proj: Mat4, cam: Vec3) {
         self.shadow_enabled = false;
         self.frame.shadow = [0.0; 4];
+        self.cascade_mats.clear();
         let Some(light) = self.shadow_light else {
             return;
         };
@@ -2008,14 +2061,71 @@ impl MeshPass {
                 Vec3::Y
             }
         };
-        let (m, index, bias) = match light {
+        let mut texel = [0.0f32; 4];
+        let (index, bias) = match light {
             ShadowLight::Directional { index, direction } => {
-                let eye = center - direction * radius * 3.0;
-                let view = glam::camera::rh::view::look_at_mat4(eye, center, up_for(direction));
-                let r = radius * 1.05;
-                let proj =
-                    glam::camera::rh::proj::directx::orthographic(-r, r, -r, r, 0.01, radius * 8.0);
-                (proj * view, index, 0.0015)
+                let (wanted, reach) = self.cascade_setting;
+                let count = match wanted {
+                    0 if radius > AUTO_CASCADE_RADIUS => MAX_CASCADES,
+                    0 => 1,
+                    n => n as usize,
+                };
+                #[cfg(feature = "cascades")]
+                let slices = (count > 1)
+                    .then(|| view_slices(view_proj, cam, (min, max), reach, count))
+                    .flatten();
+                #[cfg(not(feature = "cascades"))]
+                let slices: Option<[(Vec3, f32); MAX_CASCADES]> = {
+                    let _ = (view_proj, cam, reach, count);
+                    None
+                };
+                match slices {
+                    Some(spheres) => {
+                        let tile = (SHADOW_SIZE / 2) as f32;
+                        let rot = glam::camera::rh::view::look_at_mat4(
+                            Vec3::ZERO,
+                            direction,
+                            up_for(direction),
+                        );
+                        for (k, &(c, r)) in spheres.iter().enumerate().take(count) {
+                            // Snap to whole texels so edges hold still as
+                            // the camera moves.
+                            let step = 2.0 * r / tile;
+                            let l = rot.transform_point3(c);
+                            let (x, y) = ((l.x / step).round() * step, (l.y / step).round() * step);
+                            // Depth: from behind every caster to past the slice.
+                            let back = r + c.distance(center) + radius;
+                            let depth = -l.z;
+                            let proj = glam::camera::rh::proj::directx::orthographic(
+                                x - r,
+                                x + r,
+                                y - r,
+                                y + r,
+                                depth - back,
+                                depth + r,
+                            );
+                            self.cascade_mats.push(proj * rot);
+                            texel[k] = step;
+                        }
+                    }
+                    None => {
+                        let eye = center - direction * radius * 3.0;
+                        let view =
+                            glam::camera::rh::view::look_at_mat4(eye, center, up_for(direction));
+                        let r = radius * 1.05;
+                        let proj = glam::camera::rh::proj::directx::orthographic(
+                            -r,
+                            r,
+                            -r,
+                            r,
+                            0.01,
+                            radius * 8.0,
+                        );
+                        self.cascade_mats.push(proj * view);
+                        texel[0] = 2.0 * r / SHADOW_SIZE as f32;
+                    }
+                }
+                (index, 0.0015)
             }
             ShadowLight::Spot {
                 index,
@@ -2029,15 +2139,32 @@ impl MeshPass {
                 let fov = (angle.clamp(1.0, 80.0) * 2.0 + 10.0).to_radians();
                 let far = position.distance(center) + radius * 4.0;
                 let proj = glam::camera::rh::proj::directx::perspective(fov, 1.0, 0.05, far);
-                (proj * view, index, 0.0004)
+                self.cascade_mats.push(proj * view);
+                (index, 0.0004)
             }
         };
-        self.frame.shadow_mat = m.to_cols_array_2d();
-        self.frame.shadow = [1.0, index as f32, 1.0 / SHADOW_SIZE as f32, bias];
+        self.frame.shadow_mat = self.cascade_mats[0].to_cols_array_2d();
+        #[cfg(feature = "cascades")]
+        {
+            for (k, m) in self.cascade_mats.iter().enumerate().skip(1) {
+                self.frame.cascades[k - 1] = m.to_cols_array_2d();
+            }
+            self.frame.cascade_texel = texel;
+        }
+        #[cfg(not(feature = "cascades"))]
+        let _ = texel;
+        // x: number of maps (cascades), y: light, z: texel, w: depth bias.
+        self.frame.shadow = [
+            self.cascade_mats.len() as f32,
+            index as f32,
+            1.0 / SHADOW_SIZE as f32,
+            bias,
+        ];
         self.shadow_enabled = true;
     }
 
-    /// Depth-only pass from the shadow light over opaque casters.
+    /// Depth-only pass from the shadow light over opaque casters (once per
+    /// cascade, each into its quarter of the atlas).
     pub fn encode_shadow(&self, enc: &mut wgpu::CommandEncoder) {
         if !self.shadow_enabled {
             return;
@@ -2057,13 +2184,30 @@ impl MeshPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        self.draw_range(
-            &mut pass,
-            &self.shadow_pipeline,
-            None,
-            &self.shadow_group,
-            0..self.opaque_draws,
-        );
+        // The lean player always draws one map.
+        let count = if cfg!(feature = "cascades") {
+            self.cascade_mats.len()
+        } else {
+            1
+        };
+        for k in 0..count {
+            if count > 1 {
+                let half = (SHADOW_SIZE / 2) as f32;
+                let (x, y) = ((k % 2) as f32 * half, (k / 2) as f32 * half);
+                pass.set_viewport(x, y, half, half, 0.0, 1.0);
+            }
+            let group = match k {
+                0 => &self.shadow_group,
+                k => &self.cascade_groups[k - 1].1,
+            };
+            self.draw_range(
+                &mut pass,
+                &self.shadow_pipeline,
+                None,
+                group,
+                0..self.opaque_draws,
+            );
+        }
     }
 
     pub fn draw_opaque<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
@@ -2397,6 +2541,75 @@ fn flood_surface(
             }
         }
     }
+}
+
+#[cfg(feature = "cascades")]
+/// The view from `cam` (through `view_proj`) cut into `count` slices by
+/// distance, each as a bounding sphere `(centre, radius)`: from the near
+/// plane to the farthest caster in `casters` (or `reach`, if set), closer
+/// slices thinner. `None` when there is nothing in front to split.
+fn view_slices(
+    view_proj: Mat4,
+    cam: Vec3,
+    casters: (Vec3, Vec3),
+    reach: f32,
+    count: usize,
+) -> Option<[(Vec3, f32); MAX_CASCADES]> {
+    let inv = view_proj.inverse();
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)];
+    let near = corners.map(|(x, y)| inv.project_point3(Vec3::new(x, y, 0.0)));
+    let far = corners.map(|(x, y)| inv.project_point3(Vec3::new(x, y, 1.0)));
+    let fwd = (far.iter().sum::<Vec3>() - near.iter().sum::<Vec3>()).normalize_or_zero();
+    if fwd == Vec3::ZERO {
+        return None;
+    }
+    let depth = |p: Vec3| (p - cam).dot(fwd);
+    let (lo, hi) = casters;
+    let farthest = (0..8)
+        .map(|k| {
+            depth(Vec3::new(
+                if k & 1 == 0 { lo.x } else { hi.x },
+                if k & 2 == 0 { lo.y } else { hi.y },
+                if k & 4 == 0 { lo.z } else { hi.z },
+            ))
+        })
+        .fold(f32::MIN, f32::max);
+    let d0 = near
+        .iter()
+        .map(|&p| depth(p))
+        .fold(f32::MAX, f32::min)
+        .max(0.05);
+    let mut d1 = far
+        .iter()
+        .map(|&p| depth(p))
+        .fold(f32::MIN, f32::max)
+        .min(farthest);
+    if reach > 0.0 {
+        d1 = d1.min(reach);
+    }
+    if d1 <= d0 * 1.01 {
+        return None;
+    }
+    // Practical split: part logarithmic, part even.
+    let split = |k: usize| {
+        let f = k as f32 / count as f32;
+        0.6 * d0 * (d1 / d0).powf(f) + 0.4 * (d0 + (d1 - d0) * f)
+    };
+    let at = |i: usize, d: f32| {
+        let (a, b) = (near[i], far[i]);
+        let (da, db) = (depth(a), depth(b));
+        a + (b - a) * ((d - da) / (db - da).max(1e-6))
+    };
+    let mut out = [(Vec3::ZERO, 0.0); MAX_CASCADES];
+    for (k, o) in out.iter_mut().enumerate().take(count) {
+        let (s0, s1) = (split(k), split(k + 1));
+        let pts: [Vec3; 8] = std::array::from_fn(|n| at(n % 4, if n < 4 { s0 } else { s1 }));
+        let c = pts.iter().sum::<Vec3>() / 8.0;
+        let r = pts.iter().map(|p| p.distance(c)).fold(0.0, f32::max);
+        // Rounded up so the size holds steady while the camera turns.
+        *o = (c, (r * 16.0).ceil() / 16.0);
+    }
+    Some(out)
 }
 
 #[cfg(test)]

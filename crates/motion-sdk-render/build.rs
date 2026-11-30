@@ -4,6 +4,37 @@
 use std::path::Path;
 use std::{env, fs};
 
+/// Keep the lines between `// #if <feature>` and `// #else` / `// #endif`
+/// only when the crate feature is on (and the `#else` lines when it is off),
+/// so the lean player ships only the shader code it can reach.
+fn select_features(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    let mut keep = vec![true];
+    for line in src.lines() {
+        let t = line.trim();
+        if let Some(feature) = t.strip_prefix("// #if ") {
+            let var = format!(
+                "CARGO_FEATURE_{}",
+                feature.trim().to_uppercase().replace('-', "_")
+            );
+            let on = env::var_os(var).is_some();
+            let outer = *keep.last().unwrap();
+            keep.push(outer && on);
+        } else if t == "// #else" {
+            let inner = keep.pop().unwrap();
+            let outer = *keep.last().unwrap();
+            keep.push(outer && !inner);
+        } else if t == "// #endif" {
+            keep.pop();
+        } else if *keep.last().unwrap() {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    assert_eq!(keep.len(), 1, "unbalanced #if in a shader");
+    out
+}
+
 /// Strip `//` comments, indentation, blank lines and the spaces beside
 /// punctuation (WGSL has no string literals, so `//` always starts a
 /// comment). One statement stays per line. Runtime hooks that splice the
@@ -66,7 +97,11 @@ fn main() {
         if path.extension().is_some_and(|e| e == "wgsl") {
             println!("cargo:rerun-if-changed={}", path.display());
             let src = fs::read_to_string(&path).unwrap();
-            fs::write(out.join(path.file_name().unwrap()), minify(&src)).unwrap();
+            fs::write(
+                out.join(path.file_name().unwrap()),
+                minify(&select_features(&src)),
+            )
+            .unwrap();
         }
     }
 }

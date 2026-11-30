@@ -3805,6 +3805,18 @@
       "additionalProperties": false,
       "description": "Shadow softness and darkness.",
       "properties": {
+        "cascades": {
+          "description": "Sun shadow detail over distance. 1 fits one map around everything\n(best for one subject); 2 to 4 split the view into that many\ncascades, crisp up close and still reaching the far end (streets,\ncities, landscapes). 0 picks: cascades once the casters span more\nthan about 50 units.",
+          "format": "uint32",
+          "maximum": 4,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "distance": {
+          "description": "How far from the camera cascaded shadows reach, world units (0: to\nthe farthest caster).",
+          "format": "float",
+          "type": "number"
+        },
         "softness": {
           "default": 1.0,
           "description": "Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft;\nabove 2.5 a denser, slower kernel is used).",
