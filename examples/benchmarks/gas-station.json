@@ -20,32 +20,55 @@
                 "rig": null,
                 "lights": {
                             "dusk": {"ambient": {"color": "#a77bc4", "intensity": 0.75}},
-                            "sun": {"directional": {"color": "#ff9a70", "intensity": 1.1, "direction": [0.3, -0.25, 1], "cast_shadows": true}},
+                            "sun": {"directional": {"color": "#ff9a70", "intensity": 1.1, "direction": [0.29, -0.12, 0.95], "cast_shadows": true}},
                             "canopy": {"point": {"color": "#bfefff", "intensity": 30, "position": [3.6, 4.2, -44], "range": 18}},
                             "shop": {"point": {"color": "#ffd59a", "intensity": 18, "position": [11, 2, -41], "range": 12}}
                           },
                 "shadows": {"softness": 2, "strength": 0.5}
               },
   "environment": {
-                  "background": {"linear_gradient": {"from": "#6c4fb8", "to": "#ff8c5a", "angle": 0}},
-                  "fog": {"color": "#a0608e", "density": 0.0022},
+                  "background": {
+                                  "sky": {
+                                            "zenith": "#3a2a90",
+                                            "horizon": "#ff7a52",
+                                            "ground": "#4a3048",
+                                            "sun": {"azimuth": -17, "elevation": -1.5, "color": "#ffb070", "glow": 1.2, "size": 2.5},
+                                            "clouds": {
+                                                        "coverage": 0.55,
+                                                        "color": "#e070b0",
+                                                        "shade": "#5a3488",
+                                                        "underlight": "#ff9a50",
+                                                        "scale": 1.4,
+                                                        "speed": 0.015,
+                                                        "layers": 3
+                                                      },
+                                            "haze": 0.45
+                                          }
+                                },
+                  "fog": {"density": 0.0011},
                   "reflections": "sunset"
                 },
   "post": {"bloom": 0.9, "vignette": 0.25, "grain": 0.05, "tone_mapping": "agx", "msaa": 4},
   "materials": {
-                "ground": {"color": "#7a5664", "roughness": 1},
-                "rock": {"color": "#a88294", "roughness": 0.9, "shading": "flat"},
+                "ground": {
+                            "preset": "gravel",
+                            "color": "#9a7078",
+                            "surface": {"pattern": "gravel", "color": "#5a3c50", "scale": 0.09, "contrast": 0.6, "bump": 0.8}
+                          },
+                "rock": {"color": "#a88090", "roughness": 0.9, "surface": {"pattern": "rock", "color": "#5a4050", "scale": 0.15, "bump": 0.8}},
                 "scrub": {"color": "#8a6a58", "roughness": 1},
-                "mountain": {"color": "#4e3462", "roughness": 1, "shading": "flat"},
-                "far_mountain": {"color": "#6a4880", "roughness": 1, "shading": "flat"},
-                "cloud": {"color": "#ff6fae", "unlit": true, "opacity": 0.25},
-                "neon_cyan": {"color": "#40e0ff", "emissive": "#20d8ff", "emissive_intensity": 6},
+                "mountain": {
+                              "color": "#5a3a6e",
+                              "roughness": 1,
+                              "surface": {"pattern": "rock", "color": "#2e1e42", "scale": 14, "bump": 1.0, "contrast": 0.4}
+                            },
+                "neon_cyan": {"color": "#40e0ff", "emissive": "#20d8ff", "emissive_intensity": 9},
                 "neon_pink": {"color": "#ff7fb0", "emissive": "#ff4f9a", "emissive_intensity": 4},
-                "canopy": {"color": "#e8e4ee", "roughness": 0.6},
-                "pole": {"color": "#d9d6df", "metalness": 0.6, "roughness": 0.4},
-                "pump": {"color": "#e9e6ea", "roughness": 0.5},
+                "canopy": {"preset": "weathered_paint", "color": "#e8e4ee", "surface": {"pattern": "rust", "contrast": 0.35, "scale": 0.8}},
+                "pole": {"color": "#d9d6df", "metalness": 0.6, "roughness": 0.4, "surface": {"pattern": "rust", "contrast": 0.5, "scale": 0.25}},
+                "pump": {"preset": "weathered_paint", "color": "#e9e6ea", "surface": {"pattern": "rust", "contrast": 0.15, "scale": 0.12}},
                 "pump_red": {"color": "#c8283a", "roughness": 0.5},
-                "shop_wall": {"color": "#e88aa8", "roughness": 0.8},
+                "shop_wall": {"preset": "stucco", "color": "#e88aa8"},
                 "shop_trim": {"color": "#4b8fd6", "roughness": 0.6},
                 "window": {"color": "#ffd88a", "emissive": "#ffc46a", "emissive_intensity": 3},
                 "sign": {"color": "#c8283a", "emissive": "#ff3040", "emissive_intensity": 1.5},
@@ -55,26 +78,10 @@
                 "van_glass": {"color": "#1c2130", "metalness": 0.2, "roughness": 0.15},
                 "tyre": {"color": "#151515", "roughness": 0.9},
                 "headlight": {"color": "#fff8e0", "emissive": "#fff2c8", "emissive_intensity": 6},
-                "cloud_low": {"color": "#ff8a7a", "unlit": true, "opacity": 0.22},
-                "cloud_high": {"color": "#c070d0", "unlit": true, "opacity": 0.2},
-                "glow": {"color": "#ff6a9a", "unlit": true, "opacity": 0.35},
-                "glow_low": {"color": "#ff9a60", "unlit": true, "opacity": 0.45}
+                "pebble": {"color": "#b89098", "roughness": 0.85},
+                "brush": {"color": "#9a7a5a", "roughness": 1}
               },
   "prefabs": {
-              "peak": {
-                        "params": {"x": 0, "z": -380, "r": 60, "h": 40, "m": "mountain"},
-                        "root": {"transform": {"position": "=[x, 0, z]", "scale": [1, 1, 0.35]}},
-                        "nodes": {
-                                    "cone": {
-                                              "transform": {"position": "=[0, h / 2, 0]"},
-                                              "mesh": {
-                                                        "geometry": {"cone": {"radius": "=r", "height": "=h"}},
-                                                        "material": "=m",
-                                                        "cast_shadows": false
-                                                      }
-                                            }
-                                  }
-                      },
               "pump": {
                         "params": {"x": 0},
                         "root": {"transform": {"position": "=[x, 0, -44]"}},
@@ -108,16 +115,6 @@
                                             }
                                   }
                         },
-              "rock": {
-                        "root": {
-                                  "transform": {
-                                                  "position": "=[rand(-12, 12, i * 13 + 1), 0, -6 - pow(rand(0, 1, i * 13 + 2), 1.5) * 30]",
-                                                  "rotation": "=[rand(0, 40, i * 13 + 3), rand(0, 360, i * 13 + 4), 0]",
-                                                  "scale": "=[rand(0.05, 0.2, i * 13 + 5), rand(0.03, 0.1, i * 13 + 6), rand(0.05, 0.18, i * 13 + 7)]"
-                                                }
-                                },
-                        "nodes": {"stone": {"mesh": {"geometry": {"icosahedron": {"radius": 1}}, "material": "rock"}}}
-                      },
               "scrub": {
                           "params": {"x": 0, "z": -4, "s": 1},
                           "root": {"transform": {"position": "=[x, 0, z]", "scale": "=[s, s, s]"}},
@@ -137,20 +134,6 @@
                                             }
                                   }
                         },
-              "cloud": {
-                          "params": {"x": 0, "y": 60, "z": -300, "w": 60, "d": 0, "c": "cloud", "t": 0.02},
-                          "root": {"transform": {"position": "=[x, y, z]", "scale": "=[w, w * t, 4]", "rotation": [0, 0, -4]}},
-                          "nodes": {
-                                    "puff": {
-                                              "mesh": {
-                                                        "geometry": {"sphere": {"radius": 1, "segments": 24}},
-                                                        "material": "=c",
-                                                        "cast_shadows": false,
-                                                        "receive_shadows": false
-                                                      }
-                                            }
-                                  }
-                        },
               "blade": {
                           "params": {"yaw": 0, "tilt": 30, "h": 0.45},
                           "root": {"transform": {"position": [0, 0.05, 0], "rotation": "=[0, yaw, 0]"}},
@@ -159,49 +142,112 @@
                                     "stem": {
                                               "parent": "lean",
                                               "transform": {"position": "=[0, h / 2, 0]", "scale": "=[1, h, 1]"},
-                                              "mesh": {"geometry": {"cylinder": {"radius": 0.008, "height": 1}}, "material": "scrub"}
+                                              "mesh": {"geometry": {"cylinder": {"radius": 0.008, "height": 1, "segments": 6}}, "material": "scrub"}
                                             }
                                   }
                         }
             },
   "nodes": {
             "ground": {
-                        "transform": {"rotation": [-90, 0, 0]},
-                        "mesh": {"geometry": {"plane": {"size": [1600, 1600]}}, "material": "ground", "cast_shadows": false}
+                        "transform": {"position": [0, 0, -40]},
+                        "mesh": {
+                                  "geometry": {
+                                                "terrain": {
+                                                              "size": [420, 420],
+                                                              "resolution": 256,
+                                                              "height": 2.2,
+                                                              "scale": 30,
+                                                              "flat": {"center": [2, 8], "radius": 26, "falloff": 40},
+                                                              "seed": 3
+                                                            }
+                                              },
+                                  "material": "ground",
+                                  "cast_shadows": false
+                                }
+                      },
+            "mountains": {
+                            "transform": {"position": [0, 0, -380]},
+                            "mesh": {
+                                      "geometry": {
+                                                    "terrain": {
+                                                                "size": [1800, 700],
+                                                                "resolution": 320,
+                                                                "height": 95,
+                                                                "scale": 170,
+                                                                "ridged": true,
+                                                                "octaves": 6,
+                                                                "flat": {"center": [0, 330], "radius": 250, "falloff": 160},
+                                                                "seed": 11
+                                                              }
+                                                  },
+                                      "material": "mountain",
+                                      "cast_shadows": false
+                                    }
+                          },
+            "rock_scatter": {
+                              "parent": "ground",
+                              "mesh": {
+                                        "geometry": {"icosahedron": {"radius": 1}},
+                                        "material": "rock",
+                                        "instances": {
+                                                        "on_terrain": {
+                                                                        "terrain": "ground",
+                                                                        "count": 2500,
+                                                                        "area": [80, 100],
+                                                                        "scale": [0.05, 0.3],
+                                                                        "squash": 0.6,
+                                                                        "tilt": 30,
+                                                                        "sink": 0.03,
+                                                                        "clump": 0.5,
+                                                                        "exclude": [{"center": [4, -2], "radius": 11}],
+                                                                        "colors": ["#ffffff", "#d8c0c8", "#b8a0b0"]
+                                                                      }
+                                                      }
+                                      }
+                            },
+            "pebbles": {
+                          "parent": "ground",
+                          "mesh": {
+                                    "geometry": {"icosahedron": {"radius": 1}},
+                                    "material": "pebble",
+                                    "instances": {
+                                                  "on_terrain": {
+                                                                  "terrain": "ground",
+                                                                  "count": 8000,
+                                                                  "area": [50, 80],
+                                                                  "scale": [0.025, 0.07],
+                                                                  "squash": 0.5,
+                                                                  "tilt": 20,
+                                                                  "exclude": [{"center": [4, -2], "radius": 11}],
+                                                                  "colors": ["#ffffff", "#c8a8b0", "#9a7c88", "#e0c8c0"]
+                                                                }
+                                                }
+                                  }
+                        },
+            "brush": {
+                        "parent": "ground",
+                        "mesh": {
+                                  "geometry": {"cone": {"radius": 0.025, "height": 1, "segments": 5}},
+                                  "material": "brush",
+                                  "instances": {
+                                                "on_terrain": {
+                                                                "terrain": "ground",
+                                                                "count": 14000,
+                                                                "area": [120, 150],
+                                                                "scale": [0.3, 0.9],
+                                                                "squash": 0.5,
+                                                                "tilt": 50,
+                                                                "clump": 0.95,
+                                                                "exclude": [{"center": [4, -2], "radius": 12}],
+                                                                "colors": ["#ffffff", "#c8a080", "#a08060"]
+                                                              }
+                                              }
+                                }
                       },
             "lot": {
-                      "transform": {"position": [4, 0.01, -42], "rotation": [-90, 0, 0]},
+                      "transform": {"position": [4, 0.03, -42], "rotation": [-90, 0, 0]},
                       "mesh": {"geometry": {"plane": {"size": [30, 10]}}, "material": "rock", "cast_shadows": false}
                     },
-            "ridge": {
-                        "use": "peak",
-                        "repeat": {"count": 18},
-                        "params": {"x": "=-420 + i * 48", "r": "=rand(70, 110, i * 3 + 1)", "h": "=rand(18, 29, i * 3 + 2)"}
-                      },
-            "far_ridge": {
-                            "use": "peak",
-                            "params": {
-                                        "z": -520,
-                                        "m": "far_mountain",
-                                        "x": "=-450 + i * 150",
-                                        "r": "=rand(140, 190, i * 3 + 1)",
-                                        "h": "=rand(33, 47, i * 3 + 2)"
-                                      },
-                            "repeat": {"count": 7}
-                          },
-            "sky": {},
-            "clouds": {
-                        "use": "cloud",
-                        "parent": "sky",
-                        "repeat": {"count": 18},
-                        "params": {
-                                    "x": "=rand(-160, 160, i * 5 + 1)",
-                                    "y": "=30 + i * 13 + rand(-5, 5, i * 5 + 2)",
-                                    "w": "=rand(80, 200, i * 5 + 3)",
-                                    "t": "=rand(0.015, 0.04, i * 5 + 4)",
-                                    "c": "=if(i < 6, 'cloud_low', if(i < 13, 'cloud', 'cloud_high'))"
-                                  }
-                      },
             "canopy": {"transform": {"position": [3.6, 4.2, -44]}, "mesh": {"geometry": {"box": {"size": [9.5, 0.45, 5]}}, "material": "canopy"}},
             "canopy_neon": {
                               "parent": "canopy",
@@ -313,7 +359,6 @@
                             "parent": "van",
                             "repeat": {"each": [{"x": -1.5, "z": 1.0}, {"x": 1.5, "z": 1.0}, {"x": -1.5, "z": -1.0}, {"x": 1.5, "z": -1.0}]}
                           },
-            "rocks": {"use": "rock", "repeat": {"count": 500}},
             "scrubs": {
                         "use": "scrub",
                         "repeat": {
@@ -324,51 +369,17 @@
                                             ]
                                   }
                       },
-            "near_ridge": {
-                            "use": "peak",
-                            "params": {"z": -240, "m": "mountain"},
-                            "repeat": {
-                                        "each": [
-                                                  {"x": -260, "r": 58, "h": 7}, {"x": -180, "r": 43, "h": 7}, {"x": -110, "r": 64, "h": 10},
-                                                  {"x": 150, "r": 51, "h": 9}, {"x": 220, "r": 60, "h": 10}, {"x": 290, "r": 69, "h": 8}
-                                                ]
-                                      }
-                          },
-            "crests": {
-                        "use": "peak",
-                        "params": {
-                                    "z": -372,
-                                    "m": "mountain",
-                                    "x": "=-300 + i * 60 + rand(-10, 10, i * 3 + 1)",
-                                    "r": "=rand(30, 50, i * 3 + 2)",
-                                    "h": "=rand(25, 32, i * 3 + 3)"
-                                  },
-                        "repeat": {"count": 11}
-                      },
-            "glow": {
-                      "transform": {"position": [0, 70, -600]},
-                      "mesh": {"geometry": {"plane": {"size": [2400, 120]}}, "material": "glow", "cast_shadows": false, "receive_shadows": false}
-                    },
-            "glow_low": {
-                          "transform": {"position": [0, 25, -590]},
-                          "mesh": {
-                                    "geometry": {"plane": {"size": [2400, 50]}},
-                                    "material": "glow_low",
-                                    "cast_shadows": false,
-                                    "receive_shadows": false
-                                  }
-                        }
+            "scrubs_left": {
+                              "use": "scrub",
+                              "repeat": {"count": 22},
+                              "params": {"x": "=rand(-22, -5, i * 7 + 1)", "z": "=rand(-6, -52, i * 7 + 2)", "s": "=rand(1.2, 2.6, i * 7 + 3)"}
+                            },
+            "scrubs_right": {
+                              "use": "scrub",
+                              "repeat": {"count": 12},
+                              "params": {"x": "=rand(15, 26, i * 7 + 4)", "z": "=rand(-8, -52, i * 7 + 5)", "s": "=rand(1.2, 2.4, i * 7 + 6)"}
+                            }
           },
-  "timeline": {
-                "duration": 11,
-                "loop": "once",
-                "tracks": {
-                            "drift": {
-                                      "target": "sky",
-                                      "property": "position",
-                                      "keyframes": [{"t": 0, "value": [0, 0, 0]}, {"t": 11, "value": [14, 0, 0]}]
-                                    }
-                          }
-              },
+  "timeline": {"duration": 11, "loop": "once", "tracks": {}},
   "exports": {"x": {"preset": "x_9x16", "fps": 30, "duration": 11, "seamless_loop": false}, "poster": {"preset": "x_image", "frame_time": 5}}
 }
