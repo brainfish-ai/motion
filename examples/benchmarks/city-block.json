@@ -1,0 +1,4551 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Benchmark: 3D city block (@bilawalsidhu, Claude 3.7 artifact)",
+    "description": "Recreation of the Three.js city-block artifact from x.com/bilawalsidhu/status/1896682628050514362: a four-way intersection with box buildings, window grids, traffic lights, cars, a bus and pedestrians, cut into the original's five camera shots (13.3 s at 24 fps)."
+  },
+  "seed": 7,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 24
+  },
+  "camera": {
+    "position": [-22, 38, 34],
+    "target": [0, 0, 8],
+    "fov": 55,
+    "far": 400
+  },
+  "lighting": {
+    "rig": null,
+    "lights": {
+      "sky": {
+        "ambient": {
+          "color": "#dfe9f5",
+          "intensity": 0.55
+        }
+      },
+      "sun": {
+        "directional": {
+          "direction": [-0.45, -1.0, -0.35],
+          "intensity": 2.2,
+          "color": "#fff6e8",
+          "cast_shadows": true
+        }
+      }
+    }
+  },
+  "environment": {
+    "background": {
+      "solid": "#87ceeb"
+    },
+    "reflections": "none",
+    "fog": {
+      "color": "#bfdcef",
+      "density": 0.004
+    }
+  },
+  "materials": {
+    "asphalt": {
+      "color": "#262626",
+      "roughness": 0.95,
+      "metalness": 0
+    },
+    "sidewalk": {
+      "color": "#9a9a9a",
+      "roughness": 0.95,
+      "metalness": 0
+    },
+    "paint": {
+      "color": "#f2f2f2",
+      "roughness": 0.8,
+      "metalness": 0
+    },
+    "window": {
+      "color": "#6f6aae",
+      "roughness": 0.4,
+      "metalness": 0
+    },
+    "pole": {
+      "color": "#3a3a3a",
+      "roughness": 0.7,
+      "metalness": 0.2
+    },
+    "signal": {
+      "color": "#1c1c1c",
+      "roughness": 0.6,
+      "metalness": 0
+    },
+    "red_on": {
+      "color": "#ff3030",
+      "emissive": "#ff2020",
+      "emissive_intensity": 2
+    },
+    "green_on": {
+      "color": "#30ff60",
+      "emissive": "#20ff50",
+      "emissive_intensity": 2
+    },
+    "headlight": {
+      "color": "#fff6c0",
+      "emissive": "#fff2a0",
+      "emissive_intensity": 2.5
+    },
+    "glass": {
+      "color": "#1d2633",
+      "roughness": 0.2,
+      "metalness": 0.3
+    },
+    "facade0": {
+      "color": "#b24c4a",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade1": {
+      "color": "#6e906d",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade2": {
+      "color": "#c6a67a",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade3": {
+      "color": "#8b9cb2",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade4": {
+      "color": "#a06d50",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade5": {
+      "color": "#bba47f",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade6": {
+      "color": "#7f8fa6",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade7": {
+      "color": "#c08a5c",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade8": {
+      "color": "#9e5653",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade9": {
+      "color": "#75926f",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade10": {
+      "color": "#a7b0b8",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade11": {
+      "color": "#b65d4f",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade12": {
+      "color": "#8d7f6c",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade13": {
+      "color": "#6f8aa0",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade14": {
+      "color": "#c2a07a",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade15": {
+      "color": "#887a9a",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade16": {
+      "color": "#a9937a",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "facade17": {
+      "color": "#93a07b",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car0": {
+      "color": "#f2c230",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car1": {
+      "color": "#d23a33",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car2": {
+      "color": "#2a5bd7",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car3": {
+      "color": "#5b2a86",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car4": {
+      "color": "#e67e22",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car5": {
+      "color": "#2e9e5b",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car6": {
+      "color": "#f2c230",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car7": {
+      "color": "#c7c7c7",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "paint_car8": {
+      "color": "#d23a33",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "bus_paint": {
+      "color": "#0f3d8f",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt0": {
+      "color": "#2e9e5b",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt1": {
+      "color": "#2a5bd7",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt2": {
+      "color": "#2e9e5b",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt3": {
+      "color": "#7a3db8",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt4": {
+      "color": "#2e9e5b",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt5": {
+      "color": "#2a5bd7",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt6": {
+      "color": "#d23a33",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt7": {
+      "color": "#2e9e5b",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt8": {
+      "color": "#2a5bd7",
+      "roughness": 0.9,
+      "metalness": 0
+    },
+    "shirt9": {
+      "color": "#2e9e5b",
+      "roughness": 0.9,
+      "metalness": 0
+    }
+  },
+  "nodes": {
+    "asphalt": {
+      "transform": {
+        "position": [0, -0.05, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [240, 0.1, 240]
+          }
+        },
+        "material": "asphalt",
+        "cast_shadows": false
+      }
+    },
+    "walk_m1m1": {
+      "transform": {
+        "position": [-60, 0.15, -60]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [110, 0.3, 110]
+          }
+        },
+        "material": "sidewalk",
+        "cast_shadows": false
+      }
+    },
+    "walk_m11": {
+      "transform": {
+        "position": [-60, 0.15, 60]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [110, 0.3, 110]
+          }
+        },
+        "material": "sidewalk",
+        "cast_shadows": false
+      }
+    },
+    "walk_1m1": {
+      "transform": {
+        "position": [60, 0.15, -60]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [110, 0.3, 110]
+          }
+        },
+        "material": "sidewalk",
+        "cast_shadows": false
+      }
+    },
+    "walk_11": {
+      "transform": {
+        "position": [60, 0.15, 60]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [110, 0.3, 110]
+          }
+        },
+        "material": "sidewalk",
+        "cast_shadows": false
+      }
+    },
+    "dash_ns": {
+      "transform": {
+        "position": [0, 0.02, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.25, 0.02, 2.6]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false,
+        "instances": {
+          "list": [
+            {
+              "position": [0, 0, -110]
+            },
+            {
+              "position": [0, 0, -104]
+            },
+            {
+              "position": [0, 0, -98]
+            },
+            {
+              "position": [0, 0, -92]
+            },
+            {
+              "position": [0, 0, -86]
+            },
+            {
+              "position": [0, 0, -80]
+            },
+            {
+              "position": [0, 0, -74]
+            },
+            {
+              "position": [0, 0, -68]
+            },
+            {
+              "position": [0, 0, -62]
+            },
+            {
+              "position": [0, 0, -56]
+            },
+            {
+              "position": [0, 0, -50]
+            },
+            {
+              "position": [0, 0, -44]
+            },
+            {
+              "position": [0, 0, -38]
+            },
+            {
+              "position": [0, 0, -32]
+            },
+            {
+              "position": [0, 0, -26]
+            },
+            {
+              "position": [0, 0, -20]
+            },
+            {
+              "position": [0, 0, -14]
+            },
+            {
+              "position": [0, 0, 10]
+            },
+            {
+              "position": [0, 0, 16]
+            },
+            {
+              "position": [0, 0, 22]
+            },
+            {
+              "position": [0, 0, 28]
+            },
+            {
+              "position": [0, 0, 34]
+            },
+            {
+              "position": [0, 0, 40]
+            },
+            {
+              "position": [0, 0, 46]
+            },
+            {
+              "position": [0, 0, 52]
+            },
+            {
+              "position": [0, 0, 58]
+            },
+            {
+              "position": [0, 0, 64]
+            },
+            {
+              "position": [0, 0, 70]
+            },
+            {
+              "position": [0, 0, 76]
+            },
+            {
+              "position": [0, 0, 82]
+            },
+            {
+              "position": [0, 0, 88]
+            },
+            {
+              "position": [0, 0, 94]
+            },
+            {
+              "position": [0, 0, 100]
+            },
+            {
+              "position": [0, 0, 106]
+            }
+          ]
+        }
+      }
+    },
+    "dash_ew": {
+      "transform": {
+        "position": [0, 0.02, 0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.25, 0.02, 2.6]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false,
+        "instances": {
+          "list": [
+            {
+              "position": [0, 0, -110]
+            },
+            {
+              "position": [0, 0, -104]
+            },
+            {
+              "position": [0, 0, -98]
+            },
+            {
+              "position": [0, 0, -92]
+            },
+            {
+              "position": [0, 0, -86]
+            },
+            {
+              "position": [0, 0, -80]
+            },
+            {
+              "position": [0, 0, -74]
+            },
+            {
+              "position": [0, 0, -68]
+            },
+            {
+              "position": [0, 0, -62]
+            },
+            {
+              "position": [0, 0, -56]
+            },
+            {
+              "position": [0, 0, -50]
+            },
+            {
+              "position": [0, 0, -44]
+            },
+            {
+              "position": [0, 0, -38]
+            },
+            {
+              "position": [0, 0, -32]
+            },
+            {
+              "position": [0, 0, -26]
+            },
+            {
+              "position": [0, 0, -20]
+            },
+            {
+              "position": [0, 0, -14]
+            },
+            {
+              "position": [0, 0, 10]
+            },
+            {
+              "position": [0, 0, 16]
+            },
+            {
+              "position": [0, 0, 22]
+            },
+            {
+              "position": [0, 0, 28]
+            },
+            {
+              "position": [0, 0, 34]
+            },
+            {
+              "position": [0, 0, 40]
+            },
+            {
+              "position": [0, 0, 46]
+            },
+            {
+              "position": [0, 0, 52]
+            },
+            {
+              "position": [0, 0, 58]
+            },
+            {
+              "position": [0, 0, 64]
+            },
+            {
+              "position": [0, 0, 70]
+            },
+            {
+              "position": [0, 0, 76]
+            },
+            {
+              "position": [0, 0, 82]
+            },
+            {
+              "position": [0, 0, 88]
+            },
+            {
+              "position": [0, 0, 94]
+            },
+            {
+              "position": [0, 0, 100]
+            },
+            {
+              "position": [0, 0, 106]
+            }
+          ]
+        }
+      }
+    },
+    "edge_ns_m1_m1": {
+      "transform": {
+        "position": [-4.4, 0.02, -58]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.2, 0.02, 100]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "edge_ns_m1_1": {
+      "transform": {
+        "position": [-4.4, 0.02, 58]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.2, 0.02, 100]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "edge_ns_1_m1": {
+      "transform": {
+        "position": [4.4, 0.02, -58]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.2, 0.02, 100]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "edge_ns_1_1": {
+      "transform": {
+        "position": [4.4, 0.02, 58]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.2, 0.02, 100]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "edge_ew_m1_m1": {
+      "transform": {
+        "position": [-58, 0.02, -4.4]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [100, 0.02, 0.2]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "edge_ew_m1_1": {
+      "transform": {
+        "position": [58, 0.02, -4.4]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [100, 0.02, 0.2]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "edge_ew_1_m1": {
+      "transform": {
+        "position": [-58, 0.02, 4.4]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [100, 0.02, 0.2]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "edge_ew_1_1": {
+      "transform": {
+        "position": [58, 0.02, 4.4]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [100, 0.02, 0.2]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false
+      }
+    },
+    "crosswalk_0": {
+      "transform": {
+        "position": [0, 0.02, 6.6],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.6, 0.02, 2.4]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false,
+        "instances": {
+          "list": [
+            {
+              "position": [-3.6, 0, 0]
+            },
+            {
+              "position": [-2.4, 0, 0]
+            },
+            {
+              "position": [-1.2, 0, 0]
+            },
+            {
+              "position": [-0.0, 0, 0]
+            },
+            {
+              "position": [1.2, 0, 0]
+            },
+            {
+              "position": [2.4, 0, 0]
+            },
+            {
+              "position": [3.6, 0, 0]
+            }
+          ]
+        }
+      }
+    },
+    "crosswalk_1": {
+      "transform": {
+        "position": [0, 0.02, -6.6],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.6, 0.02, 2.4]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false,
+        "instances": {
+          "list": [
+            {
+              "position": [-3.6, 0, 0]
+            },
+            {
+              "position": [-2.4, 0, 0]
+            },
+            {
+              "position": [-1.2, 0, 0]
+            },
+            {
+              "position": [-0.0, 0, 0]
+            },
+            {
+              "position": [1.2, 0, 0]
+            },
+            {
+              "position": [2.4, 0, 0]
+            },
+            {
+              "position": [3.6, 0, 0]
+            }
+          ]
+        }
+      }
+    },
+    "crosswalk_2": {
+      "transform": {
+        "position": [6.6, 0.02, 0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.6, 0.02, 2.4]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false,
+        "instances": {
+          "list": [
+            {
+              "position": [-3.6, 0, 0]
+            },
+            {
+              "position": [-2.4, 0, 0]
+            },
+            {
+              "position": [-1.2, 0, 0]
+            },
+            {
+              "position": [-0.0, 0, 0]
+            },
+            {
+              "position": [1.2, 0, 0]
+            },
+            {
+              "position": [2.4, 0, 0]
+            },
+            {
+              "position": [3.6, 0, 0]
+            }
+          ]
+        }
+      }
+    },
+    "crosswalk_3": {
+      "transform": {
+        "position": [-6.6, 0.02, 0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.6, 0.02, 2.4]
+          }
+        },
+        "material": "paint",
+        "cast_shadows": false,
+        "instances": {
+          "list": [
+            {
+              "position": [-3.6, 0, 0]
+            },
+            {
+              "position": [-2.4, 0, 0]
+            },
+            {
+              "position": [-1.2, 0, 0]
+            },
+            {
+              "position": [-0.0, 0, 0]
+            },
+            {
+              "position": [1.2, 0, 0]
+            },
+            {
+              "position": [2.4, 0, 0]
+            },
+            {
+              "position": [3.6, 0, 0]
+            }
+          ]
+        }
+      }
+    },
+    "bldg0": {
+      "transform": {
+        "position": [-15, 5.8, 15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [14, 11, 12]
+          }
+        },
+        "material": "facade0"
+      }
+    },
+    "bldg0_win0": {
+      "parent": "bldg0",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg0_win1": {
+      "parent": "bldg0",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg0_win2": {
+      "parent": "bldg0",
+      "transform": {
+        "position": [7.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg0_win3": {
+      "parent": "bldg0",
+      "transform": {
+        "position": [-7.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg1": {
+      "transform": {
+        "position": [15, 7.8, 15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 15, 14]
+          }
+        },
+        "material": "facade1"
+      }
+    },
+    "bldg1_win0": {
+      "parent": "bldg1",
+      "transform": {
+        "position": [0.0, 0.6, 7.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg1_win1": {
+      "parent": "bldg1",
+      "transform": {
+        "position": [0.0, 0.6, -7.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg1_win2": {
+      "parent": "bldg1",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg1_win3": {
+      "parent": "bldg1",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg2": {
+      "transform": {
+        "position": [-15, 9.8, -15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [14, 19, 14]
+          }
+        },
+        "material": "facade2"
+      }
+    },
+    "bldg2_win0": {
+      "parent": "bldg2",
+      "transform": {
+        "position": [0.0, 0.6, 7.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg2_win1": {
+      "parent": "bldg2",
+      "transform": {
+        "position": [0.0, 0.6, -7.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg2_win2": {
+      "parent": "bldg2",
+      "transform": {
+        "position": [7.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg2_win3": {
+      "parent": "bldg2",
+      "transform": {
+        "position": [-7.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg3": {
+      "transform": {
+        "position": [15, 11.8, -15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 23, 12]
+          }
+        },
+        "material": "facade3"
+      }
+    },
+    "bldg3_win0": {
+      "parent": "bldg3",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg3_win1": {
+      "parent": "bldg3",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg3_win2": {
+      "parent": "bldg3",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg3_win3": {
+      "parent": "bldg3",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg4": {
+      "transform": {
+        "position": [-15, 8.8, 34]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 17, 12]
+          }
+        },
+        "material": "facade4"
+      }
+    },
+    "bldg4_win0": {
+      "parent": "bldg4",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg4_win1": {
+      "parent": "bldg4",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg4_win2": {
+      "parent": "bldg4",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg4_win3": {
+      "parent": "bldg4",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg5": {
+      "transform": {
+        "position": [15, 10.8, 35]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 21, 12]
+          }
+        },
+        "material": "facade5"
+      }
+    },
+    "bldg5_win0": {
+      "parent": "bldg5",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg5_win1": {
+      "parent": "bldg5",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg5_win2": {
+      "parent": "bldg5",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg5_win3": {
+      "parent": "bldg5",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg6": {
+      "transform": {
+        "position": [-35, 11.3, 15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 22, 12]
+          }
+        },
+        "material": "facade6"
+      }
+    },
+    "bldg6_win0": {
+      "parent": "bldg6",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg6_win1": {
+      "parent": "bldg6",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg6_win2": {
+      "parent": "bldg6",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg6_win3": {
+      "parent": "bldg6",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg7": {
+      "transform": {
+        "position": [35, 6.8, 15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 13, 12]
+          }
+        },
+        "material": "facade7"
+      }
+    },
+    "bldg7_win0": {
+      "parent": "bldg7",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg7_win1": {
+      "parent": "bldg7",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg7_win2": {
+      "parent": "bldg7",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg7_win3": {
+      "parent": "bldg7",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg8": {
+      "transform": {
+        "position": [-35, 7.3, -15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 14, 12]
+          }
+        },
+        "material": "facade8"
+      }
+    },
+    "bldg8_win0": {
+      "parent": "bldg8",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg8_win1": {
+      "parent": "bldg8",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg8_win2": {
+      "parent": "bldg8",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg8_win3": {
+      "parent": "bldg8",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg9": {
+      "transform": {
+        "position": [35, 9.3, -15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 18, 12]
+          }
+        },
+        "material": "facade9"
+      }
+    },
+    "bldg9_win0": {
+      "parent": "bldg9",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg9_win1": {
+      "parent": "bldg9",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg9_win2": {
+      "parent": "bldg9",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg9_win3": {
+      "parent": "bldg9",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 4, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg10": {
+      "transform": {
+        "position": [-15, 12.3, -35]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 24, 12]
+          }
+        },
+        "material": "facade10"
+      }
+    },
+    "bldg10_win0": {
+      "parent": "bldg10",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg10_win1": {
+      "parent": "bldg10",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg10_win2": {
+      "parent": "bldg10",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg10_win3": {
+      "parent": "bldg10",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg11": {
+      "transform": {
+        "position": [15, 8.3, -35]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 16, 12]
+          }
+        },
+        "material": "facade11"
+      }
+    },
+    "bldg11_win0": {
+      "parent": "bldg11",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg11_win1": {
+      "parent": "bldg11",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg11_win2": {
+      "parent": "bldg11",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg11_win3": {
+      "parent": "bldg11",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg12": {
+      "transform": {
+        "position": [-15, 13.3, 54]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 26, 12]
+          }
+        },
+        "material": "facade12"
+      }
+    },
+    "bldg12_win0": {
+      "parent": "bldg12",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg12_win1": {
+      "parent": "bldg12",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg12_win2": {
+      "parent": "bldg12",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg12_win3": {
+      "parent": "bldg12",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg13": {
+      "transform": {
+        "position": [15, 6.3, 55]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 12, 12]
+          }
+        },
+        "material": "facade13"
+      }
+    },
+    "bldg13_win0": {
+      "parent": "bldg13",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg13_win1": {
+      "parent": "bldg13",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg13_win2": {
+      "parent": "bldg13",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg13_win3": {
+      "parent": "bldg13",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 2, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg14": {
+      "transform": {
+        "position": [-15, 7.8, -55]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 15, 12]
+          }
+        },
+        "material": "facade14"
+      }
+    },
+    "bldg14_win0": {
+      "parent": "bldg14",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg14_win1": {
+      "parent": "bldg14",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg14_win2": {
+      "parent": "bldg14",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg14_win3": {
+      "parent": "bldg14",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg15": {
+      "transform": {
+        "position": [15, 13.8, -55]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 27, 12]
+          }
+        },
+        "material": "facade15"
+      }
+    },
+    "bldg15_win0": {
+      "parent": "bldg15",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg15_win1": {
+      "parent": "bldg15",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg15_win2": {
+      "parent": "bldg15",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg15_win3": {
+      "parent": "bldg15",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 6, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg16": {
+      "transform": {
+        "position": [-55, 8.3, 15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 16, 12]
+          }
+        },
+        "material": "facade16"
+      }
+    },
+    "bldg16_win0": {
+      "parent": "bldg16",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg16_win1": {
+      "parent": "bldg16",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg16_win2": {
+      "parent": "bldg16",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg16_win3": {
+      "parent": "bldg16",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 3, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg17": {
+      "transform": {
+        "position": [55, 12.3, -15]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [12, 24, 12]
+          }
+        },
+        "material": "facade17"
+      }
+    },
+    "bldg17_win0": {
+      "parent": "bldg17",
+      "transform": {
+        "position": [0.0, 0.6, 6.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg17_win1": {
+      "parent": "bldg17",
+      "transform": {
+        "position": [0.0, 0.6, -6.0],
+        "rotation": [0, 180, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg17_win2": {
+      "parent": "bldg17",
+      "transform": {
+        "position": [6.0, 0.6, 0.0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "bldg17_win3": {
+      "parent": "bldg17",
+      "transform": {
+        "position": [-6.0, 0.6, 0.0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.4, 1.8, 0.12]
+          }
+        },
+        "material": "window",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [3, 5, 1],
+            "spacing": [3.2, 3.6, 1]
+          }
+        }
+      }
+    },
+    "signal0": {
+      "transform": {
+        "position": [6.3, 0.3, 6.3],
+        "rotation": [0, 0, 0]
+      }
+    },
+    "signal0_pole": {
+      "parent": "signal0",
+      "transform": {
+        "position": [0, 3.5, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.14,
+            "height": 7
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "signal0_arm": {
+      "transform": {
+        "position": [0, 6.8, -2.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.18, 0.18, 4.5]
+          }
+        },
+        "material": "pole"
+      },
+      "parent": "signal0"
+    },
+    "signal0_head": {
+      "transform": {
+        "position": [0, 5.9, -4.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.7, 1.9, 0.6]
+          }
+        },
+        "material": "signal"
+      },
+      "parent": "signal0"
+    },
+    "signal0_lamp": {
+      "transform": {
+        "position": [0, 5.4, -3.86]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.4, 0.1]
+          }
+        },
+        "material": "green_on",
+        "cast_shadows": false
+      },
+      "parent": "signal0"
+    },
+    "signal1": {
+      "transform": {
+        "position": [-6.3, 0.3, -6.3],
+        "rotation": [0, 180, 0]
+      }
+    },
+    "signal1_pole": {
+      "parent": "signal1",
+      "transform": {
+        "position": [0, 3.5, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.14,
+            "height": 7
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "signal1_arm": {
+      "transform": {
+        "position": [0, 6.8, -2.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.18, 0.18, 4.5]
+          }
+        },
+        "material": "pole"
+      },
+      "parent": "signal1"
+    },
+    "signal1_head": {
+      "transform": {
+        "position": [0, 5.9, -4.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.7, 1.9, 0.6]
+          }
+        },
+        "material": "signal"
+      },
+      "parent": "signal1"
+    },
+    "signal1_lamp": {
+      "transform": {
+        "position": [0, 6.4, -3.86]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.4, 0.1]
+          }
+        },
+        "material": "red_on",
+        "cast_shadows": false
+      },
+      "parent": "signal1"
+    },
+    "signal2": {
+      "transform": {
+        "position": [6.3, 0.3, -6.3],
+        "rotation": [0, 90, 0]
+      }
+    },
+    "signal2_pole": {
+      "parent": "signal2",
+      "transform": {
+        "position": [0, 3.5, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.14,
+            "height": 7
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "signal2_arm": {
+      "transform": {
+        "position": [0, 6.8, -2.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.18, 0.18, 4.5]
+          }
+        },
+        "material": "pole"
+      },
+      "parent": "signal2"
+    },
+    "signal2_head": {
+      "transform": {
+        "position": [0, 5.9, -4.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.7, 1.9, 0.6]
+          }
+        },
+        "material": "signal"
+      },
+      "parent": "signal2"
+    },
+    "signal2_lamp": {
+      "transform": {
+        "position": [0, 5.4, -3.86]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.4, 0.1]
+          }
+        },
+        "material": "green_on",
+        "cast_shadows": false
+      },
+      "parent": "signal2"
+    },
+    "signal3": {
+      "transform": {
+        "position": [-6.3, 0.3, 6.3],
+        "rotation": [0, 270, 0]
+      }
+    },
+    "signal3_pole": {
+      "parent": "signal3",
+      "transform": {
+        "position": [0, 3.5, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.14,
+            "height": 7
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "signal3_arm": {
+      "transform": {
+        "position": [0, 6.8, -2.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.18, 0.18, 4.5]
+          }
+        },
+        "material": "pole"
+      },
+      "parent": "signal3"
+    },
+    "signal3_head": {
+      "transform": {
+        "position": [0, 5.9, -4.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.7, 1.9, 0.6]
+          }
+        },
+        "material": "signal"
+      },
+      "parent": "signal3"
+    },
+    "signal3_lamp": {
+      "transform": {
+        "position": [0, 6.4, -3.86]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.4, 0.1]
+          }
+        },
+        "material": "red_on",
+        "cast_shadows": false
+      },
+      "parent": "signal3"
+    },
+    "lamp0": {
+      "transform": {
+        "position": [-6, 2.8, 22]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp0_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp0"
+    },
+    "lamp1": {
+      "transform": {
+        "position": [6, 2.8, 40]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp1_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp1"
+    },
+    "lamp2": {
+      "transform": {
+        "position": [-6, 2.8, -24]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp2_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp2"
+    },
+    "lamp3": {
+      "transform": {
+        "position": [6, 2.8, -20]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp3_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp3"
+    },
+    "lamp4": {
+      "transform": {
+        "position": [22, 2.8, 6]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp4_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp4"
+    },
+    "lamp5": {
+      "transform": {
+        "position": [-22, 2.8, -6]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp5_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp5"
+    },
+    "lamp6": {
+      "transform": {
+        "position": [28, 2.8, -6]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp6_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp6"
+    },
+    "lamp7": {
+      "transform": {
+        "position": [-28, 2.8, 6]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.1,
+            "height": 5
+          }
+        },
+        "material": "pole"
+      }
+    },
+    "lamp7_head": {
+      "transform": {
+        "position": [0, 2.6, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.5, 0.3, 0.5]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "lamp7"
+    },
+    "car0": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, 180, 0]
+      }
+    },
+    "car0_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car0"
+      },
+      "parent": "car0"
+    },
+    "car0_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car0"
+    },
+    "car0_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car0"
+      },
+      "parent": "car0"
+    },
+    "car0_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car0"
+    },
+    "car0_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car0"
+    },
+    "car1": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, 0, 0]
+      }
+    },
+    "car1_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car1"
+      },
+      "parent": "car1"
+    },
+    "car1_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car1"
+    },
+    "car1_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car1"
+      },
+      "parent": "car1"
+    },
+    "car1_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car1"
+    },
+    "car1_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car1"
+    },
+    "car2": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, -90, 0]
+      }
+    },
+    "car2_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car2"
+      },
+      "parent": "car2"
+    },
+    "car2_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car2"
+    },
+    "car2_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car2"
+      },
+      "parent": "car2"
+    },
+    "car2_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car2"
+    },
+    "car2_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car2"
+    },
+    "car3": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, 90, 0]
+      }
+    },
+    "car3_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car3"
+      },
+      "parent": "car3"
+    },
+    "car3_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car3"
+    },
+    "car3_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car3"
+      },
+      "parent": "car3"
+    },
+    "car3_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car3"
+    },
+    "car3_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car3"
+    },
+    "car4": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, 180, 0]
+      }
+    },
+    "car4_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car4"
+      },
+      "parent": "car4"
+    },
+    "car4_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car4"
+    },
+    "car4_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car4"
+      },
+      "parent": "car4"
+    },
+    "car4_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car4"
+    },
+    "car4_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car4"
+    },
+    "car5": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, -90, 0]
+      }
+    },
+    "car5_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car5"
+      },
+      "parent": "car5"
+    },
+    "car5_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car5"
+    },
+    "car5_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car5"
+      },
+      "parent": "car5"
+    },
+    "car5_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car5"
+    },
+    "car5_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car5"
+    },
+    "car6": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, 0, 0]
+      }
+    },
+    "car6_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car6"
+      },
+      "parent": "car6"
+    },
+    "car6_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car6"
+    },
+    "car6_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car6"
+      },
+      "parent": "car6"
+    },
+    "car6_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car6"
+    },
+    "car6_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car6"
+    },
+    "car7": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, 90, 0]
+      }
+    },
+    "car7_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car7"
+      },
+      "parent": "car7"
+    },
+    "car7_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car7"
+    },
+    "car7_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car7"
+      },
+      "parent": "car7"
+    },
+    "car7_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car7"
+    },
+    "car7_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car7"
+    },
+    "car8": {
+      "transform": {
+        "position": [0, 0, 0],
+        "scale": [0.7, 0.7, 0.7],
+        "rotation": [0, 180, 0]
+      }
+    },
+    "car8_body": {
+      "transform": {
+        "position": [0, 0.75, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.0, 0.9, 4.2]
+          }
+        },
+        "material": "paint_car8"
+      },
+      "parent": "car8"
+    },
+    "car8_cab": {
+      "transform": {
+        "position": [0, 1.55, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.8, 0.75, 2.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "car8"
+    },
+    "car8_cabroof": {
+      "transform": {
+        "position": [0, 1.95, 0.3]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [1.82, 0.12, 2.0]
+          }
+        },
+        "material": "paint_car8"
+      },
+      "parent": "car8"
+    },
+    "car8_hll": {
+      "transform": {
+        "position": [-0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car8"
+    },
+    "car8_hlr": {
+      "transform": {
+        "position": [0.65, 0.85, -2.12]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.4, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "car8"
+    },
+    "bus": {
+      "transform": {
+        "position": [2.4, 0.3, 56]
+      }
+    },
+    "bus_body": {
+      "transform": {
+        "position": [0, 1.9, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.7, 3.0, 10]
+          }
+        },
+        "material": "bus_paint"
+      },
+      "parent": "bus"
+    },
+    "bus_band": {
+      "transform": {
+        "position": [0, 2.4, -0.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.74, 0.9, 9.2]
+          }
+        },
+        "material": "glass"
+      },
+      "parent": "bus"
+    },
+    "bus_taill": {
+      "transform": {
+        "position": [-0.9, 0.9, 5.02]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.45, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "bus"
+    },
+    "bus_tailr": {
+      "transform": {
+        "position": [0.9, 0.9, 5.02]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.45, 0.25, 0.08]
+          }
+        },
+        "material": "headlight",
+        "cast_shadows": false
+      },
+      "parent": "bus"
+    },
+    "ped0": {
+      "transform": {
+        "position": [-6.2, 1.05, -30]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt0"
+      }
+    },
+    "ped1": {
+      "transform": {
+        "position": [6.8, 1.05, -24]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt1"
+      }
+    },
+    "ped2": {
+      "transform": {
+        "position": [-18, 1.05, -7.4]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt2"
+      }
+    },
+    "ped3": {
+      "transform": {
+        "position": [-13, 1.05, 6.2]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt3"
+      }
+    },
+    "ped4": {
+      "transform": {
+        "position": [-6.8, 1.05, -6]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt4"
+      }
+    },
+    "ped5": {
+      "transform": {
+        "position": [7.4, 1.05, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt5"
+      }
+    },
+    "ped6": {
+      "transform": {
+        "position": [2, 1.05, -6.2]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt6"
+      }
+    },
+    "ped7": {
+      "transform": {
+        "position": [7, 1.05, 6.8]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt7"
+      }
+    },
+    "ped8": {
+      "transform": {
+        "position": [-7.4, 1.05, 18]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt8"
+      }
+    },
+    "ped9": {
+      "transform": {
+        "position": [6.2, 1.05, 24]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.28,
+            "length": 0.9
+          }
+        },
+        "material": "shirt9"
+      }
+    }
+  },
+  "post": {
+    "bloom": 0.15,
+    "vignette": 0,
+    "tone_mapping": "neutral",
+    "msaa": 4
+  },
+  "timeline": {
+    "duration": 13.333,
+    "loop": "once",
+    "tracks": {
+      "car0_move": {
+        "target": "car0",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-2.4, 0.3, -10.8],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-2.4, 0.3, 109.2],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car1_move": {
+        "target": "car1",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [2.4, 0.3, 27.2],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [2.4, 0.3, -79.467],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car2_move": {
+        "target": "car2",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-20.7, 0.3, 2.4],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [99.3, 0.3, 2.4],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car3_move": {
+        "target": "car3",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [69.0, 0.3, -2.4],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-64.333, 0.3, -2.4],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car4_move": {
+        "target": "car4",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-2.4, 0.3, -53.1],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-2.4, 0.3, 66.9],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car5_move": {
+        "target": "car5",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-64.0, 0.3, 2.4],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [42.667, 0.3, 2.4],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car6_move": {
+        "target": "car6",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [2.4, 0.3, 86.4],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [2.4, 0.3, -33.6],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car7_move": {
+        "target": "car7",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [99.0, 0.3, -2.4],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-21.0, 0.3, -2.4],
+            "easing": "linear"
+          }
+        ]
+      },
+      "car8_move": {
+        "target": "car8",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-2.4, 0.3, -100.8],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-2.4, 0.3, 5.867],
+            "easing": "linear"
+          }
+        ]
+      },
+      "bus_move": {
+        "target": "bus",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [2.4, 0.3, 50],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [2.4, 0.3, -23.333],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped0_walk": {
+        "target": "ped0",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-6.2, 1.05, -30],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-6.2, 1.05, -47.333],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped1_walk": {
+        "target": "ped1",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [6.8, 1.05, -24],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [6.8, 1.05, -6.667],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped2_walk": {
+        "target": "ped2",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-18, 1.05, -7.4],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-0.667, 1.05, -7.4],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped3_walk": {
+        "target": "ped3",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-13, 1.05, 6.2],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-30.333, 1.05, 6.2],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped4_walk": {
+        "target": "ped4",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-6.8, 1.05, -6],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-6.8, 1.05, -23.333],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped5_walk": {
+        "target": "ped5",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [7.4, 1.05, 0],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [7.4, 1.05, 17.333],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped6_walk": {
+        "target": "ped6",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [2, 1.05, -6.2],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [19.333, 1.05, -6.2],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped7_walk": {
+        "target": "ped7",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [7, 1.05, 6.8],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-10.333, 1.05, 6.8],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped8_walk": {
+        "target": "ped8",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [-7.4, 1.05, 18],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [-7.4, 1.05, 0.667],
+            "easing": "linear"
+          }
+        ]
+      },
+      "ped9_walk": {
+        "target": "ped9",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [6.2, 1.05, 24],
+            "easing": "linear"
+          },
+          {
+            "t": 13.333,
+            "value": [6.2, 1.05, 41.333],
+            "easing": "linear"
+          }
+        ]
+      },
+      "cam_pos": {
+        "target": "$camera",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0.0,
+            "value": [-22, 38, 34],
+            "easing": "linear"
+          },
+          {
+            "t": 2.667,
+            "value": [-18, 36, 30],
+            "easing": "linear"
+          },
+          {
+            "t": 2.708,
+            "value": [3.6, 5.0, 48.104],
+            "easing": "linear"
+          },
+          {
+            "t": 5.333,
+            "value": [3.6, 5.0, 33.667],
+            "easing": "linear"
+          },
+          {
+            "t": 5.375,
+            "value": [-8, 16, -27],
+            "easing": "linear"
+          },
+          {
+            "t": 8.958,
+            "value": [-7.5, 15.5, -25],
+            "easing": "linear"
+          },
+          {
+            "t": 9.0,
+            "value": [1.2, 2.0, 34],
+            "easing": "linear"
+          },
+          {
+            "t": 11.167,
+            "value": [1.2, 2.0, 27],
+            "easing": "linear"
+          },
+          {
+            "t": 11.208,
+            "value": [0, 66, 0.01],
+            "easing": "linear"
+          },
+          {
+            "t": 13.292,
+            "value": [0, 58, 0.01],
+            "easing": "linear"
+          }
+        ]
+      },
+      "cam_look": {
+        "target": "$camera",
+        "property": "look_at",
+        "keyframes": [
+          {
+            "t": 0.0,
+            "value": [0, 0, 8],
+            "easing": "linear"
+          },
+          {
+            "t": 2.667,
+            "value": [1, 0, 6],
+            "easing": "linear"
+          },
+          {
+            "t": 2.708,
+            "value": [2.0, 1.2, 21.104],
+            "easing": "linear"
+          },
+          {
+            "t": 5.333,
+            "value": [2.0, 1.2, 6.667],
+            "easing": "linear"
+          },
+          {
+            "t": 5.375,
+            "value": [3, 0, 6],
+            "easing": "linear"
+          },
+          {
+            "t": 8.958,
+            "value": [3.5, 0, 6],
+            "easing": "linear"
+          },
+          {
+            "t": 9.0,
+            "value": [0.5, 3.5, -40],
+            "easing": "linear"
+          },
+          {
+            "t": 11.167,
+            "value": [0.5, 3.5, -47],
+            "easing": "linear"
+          },
+          {
+            "t": 11.208,
+            "value": [0, 0, 0],
+            "easing": "linear"
+          },
+          {
+            "t": 13.292,
+            "value": [0, 0, 0],
+            "easing": "linear"
+          }
+        ]
+      }
+    }
+  },
+  "exports": {
+    "x": {
+      "preset": "x_16x9",
+      "fps": 24,
+      "duration": 13.333,
+      "seamless_loop": false
+    },
+    "poster": {
+      "preset": "x_image",
+      "frame_time": 6.5
+    }
+  }
+}
