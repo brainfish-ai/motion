@@ -240,6 +240,19 @@ jobs:
             apps/city-game/test-results/
           if-no-files-found: ignore
 
+  docs:
+    name: docs (build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the docs site (static export)
+        run: npm run build -w @motion-sdk/docs
+
   # Same name as the old single web job: passes when every browser job passed,
   # or when they were skipped for a docs-only change.
   web:
@@ -261,7 +274,7 @@ jobs:
   # skipped for a docs-only change.
   ci-ok:
     name: ci ok
-    needs: [changes, fmt, clippy, test, export, web]
+    needs: [changes, fmt, clippy, test, export, web, docs]
     if: always()
     runs-on: ubuntu-latest
     steps:

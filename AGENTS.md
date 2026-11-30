@@ -40,4 +40,5 @@ Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timel
 
 ## Skills
 
-- `skills/motion-sdk` ships to people using Motion SDK with their agents. `skills.sh.json` points `npx skills add brainfish-ai/motion` at it.
+- `skills/` ships to people using Motion SDK with their agents: `skills/motion-sdk` is the overview, and `skills/motion-sdk-*` are focused skills (camera, look-dev, motion, FX, 2D, export, debugging, recreating a reference). `skills.sh.json` points `npx skills add brainfish-ai/motion` at the folder.
+- Every ```json block in a focused skill must be a complete scene that validates clean (`tests/skills.rs`); use ```jsonc for fragments or broken examples. Link docs pages by their GitHub path under `apps/docs/content/docs/`.
