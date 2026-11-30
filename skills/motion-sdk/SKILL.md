@@ -98,6 +98,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - Models: `{"model": {"src": "truck.glb", "fit": 2.4}}` as a geometry imports a glTF 2.0 file (`.glb`, or `.gltf` with its buffers; a path next to the scene, a URL in the browser, or a data URI). `fit` scales it so its largest side is that long, centred with its base at y = 0. The node's material shades all of it: for several colours, add one node per part with `"mesh": "<glTF mesh or node name>"` and its own material. glTF models face +z. `"animation": {"clip": "Walk", "speed": 1, "offset": 0, "loop": true}` plays one of the file's clips on scene time (skinned characters bend with their skeleton; omit `clip` for the first one). Without `animation` it draws in its rest pose. It draws nothing until loaded. In the browser, models come with the authoring bundle (picked automatically from the first scene; pass `authoring: true` to stream them in later).
 - Rigs (bending a mesh): `"mesh": {"geometry": {"capsule": {"radius": 0.2, "length": 1.6}}, "skin": {"bones": ["hip", "knee"]}}`. Bones are other nodes, root first, each a child of the one before (empty nodes are fine). Vertices follow the nearest bones, blending smoothly across joints, measured in the bind pose (the nodes' `transform`s). Keyframe the bones' `rotation` to bend it: tails, tentacles, limbs, a swaying stalk. Capsules and cylinders have rings to bend along; a glTF model can be rigged too.
 - Physics: `"body": {}` on a node makes it a rigid body that falls, tumbles and collides (shape from its mesh: spheres stay spheres, everything else is its box; or `"shape": {"box": {"size": [...]}}`/`{"sphere": {"radius": r}}`). Fields: `type` (`dynamic`, `static` walls and ramps, `kinematic` keyframed pushers), `mass`, `bounce` (0..1), `friction`, `velocity` and `spin` (deg/s) at release, `start` (follows its keyframes until then and keeps their speed: throw by keyframing, then release). `physics: {"gravity": [0, -9.81, 0], "ground": 0}` sets the world (`"ground": null` for no floor). Debris: `"shatter": {"start": 2.5, "pieces": [6, 5, 1], "speed": 4, "from": [0, 0, -0.5]}` on a box node breaks it into chunk bodies that burst away from `from`. It is simulated once when the scene loads and scrubs like keyframes. Bodies belong at the top level or under unmoving groups. In the browser, physics comes with the authoring bundle (picked automatically).
+- Flood water: `"flood": {"size": [40, 8], "fill": [{"from": [-20, -4], "to": [-12, 4], "height": 4}], "material": "water"}` on a node at floor height simulates real water over that area (world-aligned, centred on the node): it pours from `sources` (`{"position": [x, z], "radius": 1, "rate": 4, "start": 0, "duration": 3}`, m³/s), spills from `fill` blocks (a dam breaking), or starts still at `level`; runs downhill over `terrain`, piles against `static` bodies (buildings, walls) and sloshes. `edges: "open"` drains at the border. Dynamic bodies float in it and drift with the current: `body.buoyancy` 1 rides half under, 2 bobs high, below 0.5 sinks. `cells` (8..160, default 64) along the longer side sets detail. Use a `water` material for the surface. Simulated once on load with the bodies (authoring bundle).
 - Thousands of thin copies (stems, posts): give cylinders and cones `"segments": 5` to 8 instead of the default 64.
 - Leave `fog.color` out and fog takes the sky's horizon colour, so distant geometry melts into the sky.
 - City glow: `"sky": {"glow": {"color": "#ff8a3d", "intensity": 1.4, "azimuth": 180, "width": 120, "height": 6}}` lights the horizon like a distant city or fire (HDR, so bloom and mist carry it); `width` is degrees round the horizon (360 all the way), `height` how high it climbs.
@@ -156,3 +157,17 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 - Put the hook in the first second. In a seamless loop keep it on screen from frame 0 (no `animate_in`, which would pop in again on every loop); use entrances in one-shot slides and clips.
 - Add captions on X exports. X autoplays muted.
 - Prefer springs for interactive transitions and `ease_out_*` for entrances.
+
+## Focused skills
+
+Load these for deeper work. Each one links to its docs pages and has a worked example that validates.
+
+- `motion-sdk-scene-authoring`: write a scene from a brief, block it out and check it.
+- `motion-sdk-camera`: framing, lenses, move presets and edits with shots.
+- `motion-sdk-look-dev`: materials, light rigs, sky, fog, water and post.
+- `motion-sdk-motion`: tracks, easing, springs, loops, paths and state machines.
+- `motion-sdk-particles-fx`: particles, physics and shatter.
+- `motion-sdk-motion-graphics`: flat 2D title cards, kinetic type and slides.
+- `motion-sdk-export`: MP4, GIF and stills for X, LinkedIn, Reels, TikTok and slides.
+- `motion-sdk-debugging`: validation errors and renders that look wrong.
+- `motion-sdk-recreate-reference`: rebuild a reference video shot by shot.

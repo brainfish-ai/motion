@@ -160,6 +160,24 @@ pub struct FrameState {
     pub camera: Option<CameraState>,
     /// Per-copy local transforms of path-instanced nodes, sorted by node.
     pub paths: Vec<(NodeIndex, Vec<Mat4>)>,
+    /// Water surfaces of `flood` nodes (with the `physics` feature).
+    pub floods: Vec<FloodFrame>,
+}
+
+/// A `flood` node's water surface this frame: a grid of heights centred on
+/// the node, `cell` apart.
+#[derive(Debug, Clone, Default)]
+pub struct FloodFrame {
+    pub node: NodeIndex,
+    pub nx: u32,
+    pub nz: u32,
+    pub cell: f32,
+    /// Mean height of the wet surface, relative to the node.
+    pub level: f32,
+    /// Surface height per grid point (row by row along x), relative to the
+    /// node. Dry points sit just under whatever is there.
+    pub heights: Vec<f32>,
+    pub wet: Vec<bool>,
 }
 
 impl FrameState {
@@ -325,7 +343,11 @@ impl Evaluator {
     #[cfg(feature = "physics")]
     fn bake_physics(&mut self, scene: &Scene) {
         self.physics = Default::default();
-        if !scene.nodes.values().any(|n| n.body.is_some()) {
+        if !scene
+            .nodes
+            .values()
+            .any(|n| n.body.is_some() || n.flood.is_some())
+        {
             return;
         }
         let mut probe = self.clone();
@@ -444,6 +466,8 @@ impl Evaluator {
         if !now {
             return;
         }
+        #[cfg(feature = "physics")]
+        self.physics.floods_at(lt, &mut out.floods);
         if let Some(cam) = self.shot_camera(lt, out) {
             out.camera = Some(cam);
         }
