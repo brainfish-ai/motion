@@ -14,6 +14,7 @@ macro_rules! shader {
 pub(crate) use shader;
 
 mod bloom;
+mod dof;
 pub mod geometry;
 pub mod gpu;
 pub mod image;
