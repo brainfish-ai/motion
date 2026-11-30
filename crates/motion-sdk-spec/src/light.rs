@@ -35,6 +35,25 @@ pub struct Shadows {
     /// How dark shadows get, 0..1 (1 = fully blocks the light).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub strength: f32,
+    /// Sun shadow detail over distance. 1 fits one map around everything
+    /// (best for one subject); 2 to 4 split the view into that many
+    /// cascades, crisp up close and still reaching the far end (streets,
+    /// cities, landscapes). 0 picks: cascades once the casters span more
+    /// than about 50 units.
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[schemars(range(min = 0, max = 4))]
+    pub cascades: u32,
+    /// How far from the camera cascaded shadows reach, world units (0: to
+    /// the farthest caster).
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    pub distance: f32,
+}
+
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+fn is_zero_f32(v: &f32) -> bool {
+    *v == 0.0
 }
 
 impl Default for Shadows {
@@ -42,6 +61,8 @@ impl Default for Shadows {
         Self {
             softness: 1.0,
             strength: 1.0,
+            cascades: 0,
+            distance: 0.0,
         }
     }
 }
