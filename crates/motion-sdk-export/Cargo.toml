@@ -1,0 +1,20 @@
+[package]
+name = "motion-sdk-export"
+description = "Motion SDK headless export: deterministic frame stepping, motion blur, captions, MP4 (H.264), GIF and PNG sequences."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-spec.workspace = true
+motion-sdk-render = { workspace = true, features = ["embedded-fonts"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
