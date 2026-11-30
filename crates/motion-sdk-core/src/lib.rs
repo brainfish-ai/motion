@@ -13,6 +13,7 @@ pub mod camera;
 pub mod eval;
 pub mod follow;
 pub mod graph;
+pub mod runtime;
 pub mod state_machine;
 
 pub use camera::{CameraState, Projection};
@@ -20,4 +21,5 @@ pub use eval::{Evaluator, FrameState, NodeAnim};
 pub use follow::Traffic;
 pub use graph::{NodeIndex, SceneGraph};
 pub use motion_sdk_spec as spec;
+pub use runtime::{CameraOverride, NodeOverride, Overrides};
 pub use state_machine::{Inputs, MachineRuntime};
