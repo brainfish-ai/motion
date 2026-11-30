@@ -200,6 +200,7 @@ jobs:
           - playground-webgl2-patches
           - playground-webgl2-rest
           - city-drive
+          - city-webgl2
           - city-webgpu
     steps:
       - uses: actions/checkout@v4
