@@ -265,3 +265,122 @@ fn load_models_reads_files_next_to_the_scene() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A skinned two-bone strip (`.gltf` text, buffer embedded): a 0.2 m wide
+/// strip from y = 0 to 2, skinned to "shoulder" (at the origin) and "elbow"
+/// (at y = 1; the middle row is shared half and half, the top row follows
+/// the elbow). Clip "wave" turns the elbow 90 degrees about z over 1 s.
+fn skinned_arm() -> String {
+    let f = |v: &[f32]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
+    let mut b = f(&[
+        -0.1, 0.0, 0.0, 0.1, 0.0, 0.0, -0.1, 1.0, 0.0, 0.1, 1.0, 0.0, -0.1, 2.0, 0.0, 0.1, 2.0, 0.0,
+    ]);
+    for i in [0u16, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4] {
+        b.extend(i.to_le_bytes());
+    }
+    b.extend([0u8, 1, 0, 0].repeat(6));
+    for row in [0, 0, 1, 1, 2, 2] {
+        b.extend(f(match row {
+            0 => &[1.0, 0.0, 0.0, 0.0],
+            1 => &[0.5, 0.5, 0.0, 0.0],
+            _ => &[0.0, 1.0, 0.0, 0.0],
+        }));
+    }
+    let ident = glam::Mat4::IDENTITY.to_cols_array();
+    let elbow = glam::Mat4::from_translation(glam::Vec3::new(0.0, -1.0, 0.0)).to_cols_array();
+    b.extend(f(&ident));
+    b.extend(f(&elbow));
+    b.extend(f(&[0.0, 1.0]));
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    b.extend(f(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, h, h]));
+    assert_eq!(b.len(), 384);
+    let view = |o: usize, l: usize| json!({"buffer": 0, "byteOffset": o, "byteLength": l});
+    json!({
+        "asset": {"version": "2.0"},
+        "scenes": [{"nodes": [0, 1]}],
+        "nodes": [
+            {"name": "arm", "mesh": 0, "skin": 0},
+            {"name": "shoulder", "children": [2]},
+            {"name": "elbow", "translation": [0, 1, 0]}
+        ],
+        "meshes": [{"name": "Arm", "primitives": [{"attributes":
+            {"POSITION": 0, "JOINTS_0": 2, "WEIGHTS_0": 3}, "indices": 1}]}],
+        "skins": [{"joints": [1, 2], "inverseBindMatrices": 4}],
+        "animations": [{"name": "wave",
+            "samplers": [{"input": 5, "output": 6}],
+            "channels": [{"sampler": 0, "target": {"node": 2, "path": "rotation"}}]}],
+        "buffers": [{"byteLength": 384,
+            "uri": format!("data:application/octet-stream;base64,{}", base64(&b))}],
+        "bufferViews": [view(0, 72), view(72, 24), view(96, 24), view(120, 96),
+            view(216, 128), view(344, 8), view(352, 32)],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 6, "type": "VEC3"},
+            {"bufferView": 1, "componentType": 5123, "count": 12, "type": "SCALAR"},
+            {"bufferView": 2, "componentType": 5121, "count": 6, "type": "VEC4"},
+            {"bufferView": 3, "componentType": 5126, "count": 6, "type": "VEC4"},
+            {"bufferView": 4, "componentType": 5126, "count": 2, "type": "MAT4"},
+            {"bufferView": 5, "componentType": 5126, "count": 2, "type": "SCALAR"},
+            {"bufferView": 6, "componentType": 5126, "count": 2, "type": "VEC4"}
+        ]
+    })
+    .to_string()
+}
+
+#[test]
+fn skinned_clip_bends_the_mesh() {
+    let m = Model::parse(skinned_arm().as_bytes(), &mut no_files).unwrap();
+    assert_eq!(m.clip_names(), ["wave"]);
+    assert_eq!(m.clip(None), Some(0));
+    assert_eq!(m.clip(Some("nope")), None);
+    assert!((m.clip_duration(0) - 1.0).abs() < 1e-6);
+    // The rest pose is the bind pose.
+    let rest = m.select(None, None);
+    assert_eq!(rest.vertices[5].position, [0.1, 2.0, 0.0]);
+    let mut out = Vec::new();
+    let top = |out: &Vec<motion_sdk_render::geometry::Vertex>| glam::Vec3::from(out[5].position);
+    m.posed(None, None, 0, 0.0, true, &mut out);
+    assert!(top(&out).distance(glam::Vec3::new(0.1, 2.0, 0.0)) < 1e-4);
+    // At the end of the clip the elbow has turned 90 degrees: the top row
+    // swings over to x = -1. Held (not looped) it stays there.
+    m.posed(None, None, 0, 1.0, false, &mut out);
+    assert!(
+        top(&out).distance(glam::Vec3::new(-1.0, 1.1, 0.0)) < 1e-4,
+        "{:?}",
+        top(&out)
+    );
+    m.posed(None, None, 0, 5.0, false, &mut out);
+    assert!(top(&out).distance(glam::Vec3::new(-1.0, 1.1, 0.0)) < 1e-4);
+    // Looped, 1.5 s is half way: 45 degrees. The shoulder row never moves.
+    m.posed(None, None, 0, 1.5, true, &mut out);
+    let a = std::f32::consts::FRAC_PI_4;
+    let want = glam::Vec3::new(0.1 * a.cos() - a.sin(), 1.0 + 0.1 * a.sin() + a.cos(), 0.0);
+    assert!(top(&out).distance(want) < 1e-4, "{:?}", top(&out));
+    assert_eq!(out[0].position, [-0.1, 0.0, 0.0]);
+}
+
+#[test]
+fn playing_clip_bends_the_rendered_model() {
+    let src = "arm.gltf";
+    let anim = json!({"animation": {"clip": "wave", "loop": false}});
+    let s = scene(src, anim);
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    r.load_model(&s, src, skinned_arm().as_bytes()).unwrap();
+    let opts = RenderOptions::new(96, 96);
+    let left = |img: &motion_sdk_render::Image| {
+        (0..img.height)
+            .flat_map(|y| (0..44).map(move |x| (x, y)))
+            .filter(|&(x, y)| img.pixel(x, y)[0] > 128)
+            .count()
+    };
+    let rest = r.render(0.0, opts).unwrap();
+    let bent = r.render(1.0, opts).unwrap();
+    assert!(lit(&rest) > 40, "the arm draws: {} px", lit(&rest));
+    assert_eq!(left(&rest), 0, "upright at the start");
+    // At 1 s the forearm points along -x, into the left of the frame.
+    assert!(left(&bent) > 8, "forearm swung left: {} px", left(&bent));
+    // Held after the clip ends; scrubbing back restores the rest pose.
+    assert_eq!(left(&r.render(3.0, opts).unwrap()), left(&bent));
+    assert_eq!(left(&r.render(0.0, opts).unwrap()), 0);
+}
