@@ -14,7 +14,7 @@ use motion_sdk_spec::{Font, Text, TextAlign};
 /// Atlas edge in pixels (fits WebGL2's minimum max texture size).
 pub const ATLAS_SIZE: u32 = 2048;
 /// Rasterization height (ascent - descent) in pixels.
-const RASTER_PX: f32 = 112.0;
+pub(crate) const RASTER_PX: f32 = 112.0;
 const PAD: u32 = 2;
 
 /// Every spec font, in slot order.
@@ -227,109 +227,121 @@ impl Atlas {
             self.missing |= 1 << fi;
             return;
         };
-        let scaled = font.as_scaled(PxScale::from(RASTER_PX));
-        let cap_px = font
-            .outline_glyph(font.glyph_id('H').with_scale(PxScale::from(RASTER_PX)))
-            .map(|g| g.px_bounds().height())
-            .unwrap_or(RASTER_PX * 0.7)
-            .max(1.0);
-        let wpp = text.size.max(1e-4) / cap_px; // world units per pixel
-        let em_px = RASTER_PX * font.units_per_em().unwrap_or(1000.0) / font.height_unscaled();
-        let spacing = text.letter_spacing * em_px;
-        let line_h = (scaled.height() + scaled.line_gap()) * 1.05;
-        let max_px = if text.max_width > 0.0 {
-            text.max_width / wpp
-        } else {
-            f32::INFINITY
-        };
+        let mut index = 0u32;
+        pen_layout(&font, text, |wpp, id, x, baseline| {
+            let Some(e) = self.entry(fi, id) else {
+                return;
+            };
+            let left = (x + e.min[0]) * wpp;
+            let top = (baseline - e.min[1]) * wpp;
+            out.push(GlyphQuad {
+                rect: [left, top - e.size[1] * wpp, left + e.size[0] * wpp, top],
+                uv: e.uv,
+                index,
+            });
+            index += 1;
+        });
+    }
+}
 
-        // Greedy word wrap into lines of (glyph id, x) in pixels.
-        let wrap = |limit: f32| -> (Vec<Vec<(GlyphId, f32)>>, Vec<f32>) {
-            let mut lines: Vec<Vec<(GlyphId, f32)>> = vec![Vec::new()];
-            let mut widths = vec![0.0f32];
-            for (li, para) in text.content.split('\n').enumerate() {
-                if li > 0 {
+/// Lay `text` out, calling `glyph(world units per raster pixel, glyph, pen
+/// x, baseline y up)` (raster pixels) for each glyph in reading order.
+pub(crate) fn pen_layout(
+    font: &FontArc,
+    text: &Text,
+    mut glyph: impl FnMut(f32, GlyphId, f32, f32),
+) {
+    let scaled = font.as_scaled(PxScale::from(RASTER_PX));
+    let cap_px = font
+        .outline_glyph(font.glyph_id('H').with_scale(PxScale::from(RASTER_PX)))
+        .map(|g| g.px_bounds().height())
+        .unwrap_or(RASTER_PX * 0.7)
+        .max(1.0);
+    let wpp = text.size.max(1e-4) / cap_px; // world units per pixel
+    let em_px = RASTER_PX * font.units_per_em().unwrap_or(1000.0) / font.height_unscaled();
+    let spacing = text.letter_spacing * em_px;
+    let line_h = (scaled.height() + scaled.line_gap()) * 1.05;
+    let max_px = if text.max_width > 0.0 {
+        text.max_width / wpp
+    } else {
+        f32::INFINITY
+    };
+
+    // Greedy word wrap into lines of (glyph id, x) in pixels.
+    let wrap = |limit: f32| -> (Vec<Vec<(GlyphId, f32)>>, Vec<f32>) {
+        let mut lines: Vec<Vec<(GlyphId, f32)>> = vec![Vec::new()];
+        let mut widths = vec![0.0f32];
+        for (li, para) in text.content.split('\n').enumerate() {
+            if li > 0 {
+                lines.push(Vec::new());
+                widths.push(0.0);
+            }
+            let mut pen = 0.0f32;
+            let mut prev: Option<GlyphId> = None;
+            for word in para.split_inclusive(' ') {
+                let ids: Vec<GlyphId> = word.chars().map(|c| font.glyph_id(c)).collect();
+                let word_w: f32 = ids.iter().map(|id| scaled.h_advance(*id) + spacing).sum();
+                let trimmed_w = word_w
+                    - if word.ends_with(' ') {
+                        scaled.h_advance(font.glyph_id(' ')) + spacing
+                    } else {
+                        0.0
+                    };
+                if pen > 0.0 && pen + trimmed_w > limit {
                     lines.push(Vec::new());
                     widths.push(0.0);
+                    pen = 0.0;
+                    prev = None;
                 }
-                let mut pen = 0.0f32;
-                let mut prev: Option<GlyphId> = None;
-                for word in para.split_inclusive(' ') {
-                    let ids: Vec<GlyphId> = word.chars().map(|c| font.glyph_id(c)).collect();
-                    let word_w: f32 = ids.iter().map(|id| scaled.h_advance(*id) + spacing).sum();
-                    let trimmed_w = word_w
-                        - if word.ends_with(' ') {
-                            scaled.h_advance(font.glyph_id(' ')) + spacing
-                        } else {
-                            0.0
-                        };
-                    if pen > 0.0 && pen + trimmed_w > limit {
-                        lines.push(Vec::new());
-                        widths.push(0.0);
-                        pen = 0.0;
-                        prev = None;
+                let line = lines.last_mut().expect("non-empty");
+                for id in ids {
+                    if let Some(p) = prev {
+                        pen += scaled.kern(p, id);
                     }
-                    let line = lines.last_mut().expect("non-empty");
-                    for id in ids {
-                        if let Some(p) = prev {
-                            pen += scaled.kern(p, id);
-                        }
-                        line.push((id, pen));
-                        pen += scaled.h_advance(id) + spacing;
-                        prev = Some(id);
-                    }
-                    *widths.last_mut().expect("non-empty") = pen
-                        - if word.ends_with(' ') {
-                            scaled.h_advance(font.glyph_id(' ')) + spacing
-                        } else {
-                            0.0
-                        };
+                    line.push((id, pen));
+                    pen += scaled.h_advance(id) + spacing;
+                    prev = Some(id);
                 }
+                *widths.last_mut().expect("non-empty") = pen
+                    - if word.ends_with(' ') {
+                        scaled.h_advance(font.glyph_id(' ')) + spacing
+                    } else {
+                        0.0
+                    };
             }
-            (lines, widths)
-        };
-        let (mut lines, mut widths) = wrap(max_px);
-        // Balanced wrapping: the narrowest width that keeps the same number
-        // of lines, so captions break evenly instead of leaving an orphan.
-        if lines.len() > 1 && max_px.is_finite() {
-            let n = lines.len();
-            let (mut lo, mut hi) = (max_px * 0.3, max_px);
-            for _ in 0..18 {
-                let mid = (lo + hi) / 2.0;
-                if wrap(mid).0.len() <= n {
-                    hi = mid;
-                } else {
-                    lo = mid;
-                }
-            }
-            (lines, widths) = wrap(hi);
         }
-
-        // Center the block vertically on the node origin (cap-height based).
-        let block_h = (lines.len() - 1) as f32 * line_h + cap_px;
-        let first_baseline = block_h / 2.0 - cap_px; // y up, pixels
-        let mut index = 0u32;
-        for (li, line) in lines.iter().enumerate() {
-            let w = widths[li];
-            let x0 = match text.align {
-                TextAlign::Left => 0.0,
-                TextAlign::Center => -w / 2.0,
-                TextAlign::Right => -w,
-            };
-            let baseline = first_baseline - li as f32 * line_h;
-            for &(id, x) in line {
-                let Some(e) = self.entry(fi, id) else {
-                    continue;
-                };
-                let left = (x0 + x + e.min[0]) * wpp;
-                let top = (baseline - e.min[1]) * wpp;
-                out.push(GlyphQuad {
-                    rect: [left, top - e.size[1] * wpp, left + e.size[0] * wpp, top],
-                    uv: e.uv,
-                    index,
-                });
-                index += 1;
+        (lines, widths)
+    };
+    let (mut lines, mut widths) = wrap(max_px);
+    // Balanced wrapping: the narrowest width that keeps the same number
+    // of lines, so captions break evenly instead of leaving an orphan.
+    if lines.len() > 1 && max_px.is_finite() {
+        let n = lines.len();
+        let (mut lo, mut hi) = (max_px * 0.3, max_px);
+        for _ in 0..18 {
+            let mid = (lo + hi) / 2.0;
+            if wrap(mid).0.len() <= n {
+                hi = mid;
+            } else {
+                lo = mid;
             }
+        }
+        (lines, widths) = wrap(hi);
+    }
+
+    // Center the block vertically on the node origin (cap-height based).
+    let block_h = (lines.len() - 1) as f32 * line_h + cap_px;
+    let first_baseline = block_h / 2.0 - cap_px; // y up, pixels
+    for (li, line) in lines.iter().enumerate() {
+        let w = widths[li];
+        let x0 = match text.align {
+            TextAlign::Left => 0.0,
+            TextAlign::Center => -w / 2.0,
+            TextAlign::Right => -w,
+        };
+        let baseline = first_baseline - li as f32 * line_h;
+        for &(id, x) in line {
+            glyph(wpp, id, x0 + x, baseline);
         }
     }
 }

@@ -388,7 +388,10 @@ pub struct Text {
     /// Cap height in world units.
     #[serde(default = "one")]
     pub size: f32,
-    /// Extrusion depth; 0 renders flat text.
+    /// Extrusion depth in world units: the letters become solid, lit glyphs
+    /// that cast shadows and keep their entrance animation. 0 renders flat
+    /// text. In the browser this needs the authoring bundle (the lean player
+    /// draws it flat).
     #[serde(default)]
     pub depth: f32,
     #[serde(default)]
