@@ -35,6 +35,8 @@ async function main() {
   try {
     player = await createPlayer($("view"), EXAMPLES[current], {
       backend,
+      // Streams arbitrary agent output, which may use prefabs mid-stream.
+      authoring: true,
       onError: (msg) => {
         showError(msg);
         try {
