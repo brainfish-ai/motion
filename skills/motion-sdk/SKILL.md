@@ -156,3 +156,17 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 - Put the hook in the first second. In a seamless loop keep it on screen from frame 0 (no `animate_in`, which would pop in again on every loop); use entrances in one-shot slides and clips.
 - Add captions on X exports. X autoplays muted.
 - Prefer springs for interactive transitions and `ease_out_*` for entrances.
+
+## Focused skills
+
+Load these for deeper work. Each one links to its docs pages and has a worked example that validates.
+
+- `motion-sdk-scene-authoring`: write a scene from a brief, block it out and check it.
+- `motion-sdk-camera`: framing, lenses, move presets and edits with shots.
+- `motion-sdk-look-dev`: materials, light rigs, sky, fog, water and post.
+- `motion-sdk-motion`: tracks, easing, springs, loops, paths and state machines.
+- `motion-sdk-particles-fx`: particles, physics and shatter.
+- `motion-sdk-motion-graphics`: flat 2D title cards, kinetic type and slides.
+- `motion-sdk-export`: MP4, GIF and stills for X, LinkedIn, Reels, TikTok and slides.
+- `motion-sdk-debugging`: validation errors and renders that look wrong.
+- `motion-sdk-recreate-reference`: rebuild a reference video shot by shot.
