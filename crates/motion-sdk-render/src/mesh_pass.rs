@@ -21,6 +21,23 @@ use crate::{linear, DEPTH_FORMAT, HDR_FORMAT};
 
 pub const MAX_LIGHTS: usize = 8;
 pub const MAX_MATERIALS: usize = 128;
+/// Shadow map edge in pixels.
+pub const SHADOW_SIZE: u32 = 2048;
+
+/// The one shadow-casting light (first light with `cast_shadows`).
+#[derive(Debug, Clone, Copy)]
+enum ShadowLight {
+    Directional {
+        index: u32,
+        direction: Vec3,
+    },
+    Spot {
+        index: u32,
+        position: Vec3,
+        target: Vec3,
+        angle: f32,
+    },
+}
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
@@ -39,6 +56,8 @@ pub(crate) struct FrameRaw {
     pub ambient: [f32; 4],
     pub env: [f32; 4],
     pub fog_color: [f32; 4],
+    pub shadow_mat: [[f32; 4]; 4],
+    pub shadow: [f32; 4],
     pub lights: [LightRaw; MAX_LIGHTS],
 }
 
@@ -86,6 +105,8 @@ struct Item {
     mesh: u32,
     material: u32,
     transparent: bool,
+    /// Shadow flags: 1 = casts, 2 = receives.
+    shadow_flags: f32,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -142,6 +163,11 @@ pub(crate) struct MeshPass {
     instance_capacity: usize,
     expand_scratch: Vec<Instance>,
     pub frame: FrameRaw,
+    shadow_pipeline: wgpu::RenderPipeline,
+    shadow_group: wgpu::BindGroup,
+    shadow_view: wgpu::TextureView,
+    shadow_light: Option<ShadowLight>,
+    shadow_enabled: bool,
 }
 
 fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
@@ -171,7 +197,50 @@ impl MeshPass {
         };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("mesh"),
-            entries: &[uniform_entry(0), uniform_entry(1)],
+            entries: &[
+                uniform_entry(0),
+                uniform_entry(1),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+            ],
+        });
+        let shadow_view = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("shadow-map"),
+                size: wgpu::Extent3d {
+                    width: SHADOW_SIZE,
+                    height: SHADOW_SIZE,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: DEPTH_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("shadow"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            ..Default::default()
         });
         let frame_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("frame"),
@@ -197,6 +266,14 @@ impl MeshPass {
                     binding: 1,
                     resource: material_buf.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&shadow_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&shadow_sampler),
+                },
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -205,6 +282,24 @@ impl MeshPass {
             immediate_size: 0,
         });
         let (opaque_pipeline, blend_pipeline) = build_pipelines(device, &module, &pl, samples);
+        let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("shadow"),
+            entries: &[uniform_entry(0)],
+        });
+        let shadow_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("shadow"),
+            layout: &shadow_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: frame_buf.as_entire_binding(),
+            }],
+        });
+        let shadow_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("shadow"),
+            bind_group_layouts: &[Some(&shadow_layout)],
+            immediate_size: 0,
+        });
+        let shadow_pipeline = build_shadow_pipeline(device, &module, &shadow_pl);
         Self {
             module,
             layout: pl,
@@ -225,6 +320,11 @@ impl MeshPass {
             instance_capacity: 64,
             expand_scratch: Vec::new(),
             frame: FrameRaw::zeroed(),
+            shadow_pipeline,
+            shadow_group,
+            shadow_view,
+            shadow_light: None,
+            shadow_enabled: false,
         }
     }
 
@@ -364,11 +464,14 @@ impl MeshPass {
                 }
                 None => instances.push((Mat4::IDENTITY, [1.0; 3])),
             }
+            let shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
+                + 2.0 * f32::from(u8::from(mesh.receive_shadows));
             self.items.push(Item {
                 node: i as u32,
                 mesh: mesh_idx,
                 material: mat.index,
                 transparent: mat.transparent,
+                shadow_flags,
                 instances,
             });
         }
@@ -408,6 +511,7 @@ impl MeshPass {
     pub fn set_lighting(&mut self, scene: &Scene) {
         let mut ambient = Vec3::ZERO;
         let mut n = 0;
+        self.shadow_light = None;
         for l in scene.lighting.all_lights() {
             match l {
                 Light::Ambient { color, intensity } => {
@@ -418,8 +522,14 @@ impl MeshPass {
                     color,
                     intensity,
                     direction,
-                    ..
+                    cast_shadows,
                 } => {
+                    if cast_shadows && intensity > 0.0 && self.shadow_light.is_none() {
+                        self.shadow_light = Some(ShadowLight::Directional {
+                            index: n as u32,
+                            direction: Vec3::from(direction).normalize_or(Vec3::NEG_Y),
+                        });
+                    }
                     self.frame.lights[n] = light_raw(
                         1.0,
                         Vec3::ZERO,
@@ -455,8 +565,16 @@ impl MeshPass {
                     target,
                     angle,
                     penumbra,
-                    ..
+                    cast_shadows,
                 } => {
+                    if cast_shadows && intensity > 0.0 && self.shadow_light.is_none() {
+                        self.shadow_light = Some(ShadowLight::Spot {
+                            index: n as u32,
+                            position: position.into(),
+                            target: target.into(),
+                            angle,
+                        });
+                    }
                     let p = Vec3::from(position);
                     let outer = angle.clamp(1.0, 89.0).to_radians();
                     let inner = outer * (1.0 - penumbra.clamp(0.0, 1.0));
@@ -493,11 +611,14 @@ impl MeshPass {
         frame: &FrameState,
         view_proj: Mat4,
         cam_pos: Vec3,
+        focus: f32,
         time: f32,
     ) -> (u32, u32, u32) {
         self.frame.view_proj = view_proj.to_cols_array_2d();
         self.frame.cam_pos = [cam_pos.x, cam_pos.y, cam_pos.z, time];
-        queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&self.frame));
+        self.frame.fog_color[3] = focus;
+        let mut caster_min = Vec3::splat(f32::MAX);
+        let mut caster_max = Vec3::splat(f32::MIN);
 
         let frustum = Frustum::from_view_proj(view_proj);
         self.instance_data.clear();
@@ -526,6 +647,10 @@ impl MeshPass {
                     .length()
                     .max(model.y_axis.truncate().length())
                     .max(model.z_axis.truncate().length());
+                if item.shadow_flags as u32 & 1 == 1 {
+                    caster_min = caster_min.min(center - Vec3::splat(radius * scale));
+                    caster_max = caster_max.max(center + Vec3::splat(radius * scale));
+                }
                 if !frustum.sphere_visible(center, radius * scale) {
                     culled += 1;
                     continue;
@@ -542,7 +667,7 @@ impl MeshPass {
                         item.material as f32,
                         emissive,
                         if replace { 1.0 } else { 0.0 },
-                        0.0,
+                        item.shadow_flags,
                     ],
                 };
                 if transparent {
@@ -569,6 +694,8 @@ impl MeshPass {
             }
             self.instance_data.push(*raw);
         }
+        self.update_shadow(caster_min, caster_max);
+        queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&self.frame));
         if !self.instance_data.is_empty() {
             queue.write_buffer(
                 &self.instance_buf,
@@ -582,15 +709,96 @@ impl MeshPass {
             culled,
         )
     }
+    /// Fit the shadow camera around this frame's casters.
+    fn update_shadow(&mut self, min: Vec3, max: Vec3) {
+        self.shadow_enabled = false;
+        self.frame.shadow = [0.0; 4];
+        let Some(light) = self.shadow_light else {
+            return;
+        };
+        if min.x > max.x {
+            return;
+        }
+        let center = (min + max) * 0.5;
+        let radius = ((max - min).length() * 0.5).max(0.05);
+        let up_for = |d: Vec3| {
+            if d.cross(Vec3::Y).length_squared() < 1e-4 {
+                Vec3::Z
+            } else {
+                Vec3::Y
+            }
+        };
+        let (m, index, bias) = match light {
+            ShadowLight::Directional { index, direction } => {
+                let eye = center - direction * radius * 3.0;
+                let view = glam::camera::rh::view::look_at_mat4(eye, center, up_for(direction));
+                let r = radius * 1.05;
+                let proj =
+                    glam::camera::rh::proj::directx::orthographic(-r, r, -r, r, 0.01, radius * 8.0);
+                (proj * view, index, 0.0015)
+            }
+            ShadowLight::Spot {
+                index,
+                position,
+                target,
+                angle,
+            } => {
+                let dir = (target - position).normalize_or(Vec3::NEG_Y);
+                let view =
+                    glam::camera::rh::view::look_at_mat4(position, position + dir, up_for(dir));
+                let fov = (angle.clamp(1.0, 80.0) * 2.0 + 10.0).to_radians();
+                let far = position.distance(center) + radius * 4.0;
+                let proj = glam::camera::rh::proj::directx::perspective(fov, 1.0, 0.05, far);
+                (proj * view, index, 0.0004)
+            }
+        };
+        self.frame.shadow_mat = m.to_cols_array_2d();
+        self.frame.shadow = [1.0, index as f32, 1.0 / SHADOW_SIZE as f32, bias];
+        self.shadow_enabled = true;
+    }
+
+    /// Depth-only pass from the shadow light over opaque casters.
+    pub fn encode_shadow(&self, enc: &mut wgpu::CommandEncoder) {
+        if !self.shadow_enabled {
+            return;
+        }
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("shadow"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.shadow_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        self.draw_range(
+            &mut pass,
+            &self.shadow_pipeline,
+            &self.shadow_group,
+            0..self.opaque_draws,
+        );
+    }
 
     pub fn draw_opaque<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
-        self.draw_range(pass, &self.opaque_pipeline, 0..self.opaque_draws);
+        self.draw_range(
+            pass,
+            &self.opaque_pipeline,
+            &self.bind_group,
+            0..self.opaque_draws,
+        );
     }
 
     pub fn draw_transparent<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         self.draw_range(
             pass,
             &self.blend_pipeline,
+            &self.bind_group,
             self.opaque_draws..self.draws.len(),
         );
     }
@@ -599,13 +807,14 @@ impl MeshPass {
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
         pipeline: &'a wgpu::RenderPipeline,
+        group: &'a wgpu::BindGroup,
         range: std::ops::Range<usize>,
     ) {
         if range.is_empty() {
             return;
         }
         pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, &self.bind_group, &[]);
+        pass.set_bind_group(0, group, &[]);
         pass.set_vertex_buffer(1, self.instance_buf.slice(..));
         let mut bound = u32::MAX;
         for d in &self.draws[range] {
@@ -678,6 +887,51 @@ fn build_pipelines(
         })
     };
     (pipeline(false), pipeline(true))
+}
+
+fn build_shadow_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+) -> wgpu::RenderPipeline {
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("shadow"),
+        layout: Some(pl),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_shadow"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &vertex_attrs,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &InstanceRaw::ATTRS,
+                }),
+            ],
+        },
+        primitive: Default::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: wgpu::DepthBiasState {
+                constant: 2,
+                slope_scale: 2.0,
+                clamp: 0.0,
+            },
+        }),
+        multisample: Default::default(),
+        fragment: None,
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 /// Scale from spec light intensities to shader radiance (Three.js-like:

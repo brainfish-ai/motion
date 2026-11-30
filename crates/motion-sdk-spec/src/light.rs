@@ -246,7 +246,9 @@ pub enum Background {
     Transparent,
 }
 
-/// Exponential distance fog.
+/// Squared-exponential distance fog that starts at the camera's target
+/// distance: the subject stays crisp while the background and horizon fade
+/// into `color`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Fog {

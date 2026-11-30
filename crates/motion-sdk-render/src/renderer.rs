@@ -355,6 +355,7 @@ impl Renderer {
             &self.frame,
             view_proj,
             cam.position,
+            cam.position.distance(cam.target),
             t as f32,
         );
         let (text_nodes, particles) = self.sprites.prepare(&self.gpu.queue, &self.frame, t);
@@ -424,6 +425,7 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
+        self.meshes.encode_shadow(&mut enc);
         {
             let (view, resolve) = match &t.msaa {
                 Some(msaa) => (msaa, Some(&t.hdr)),

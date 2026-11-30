@@ -28,8 +28,8 @@ fn fs_prefilter(in: VsOut) -> @location(0) vec4<f32> {
     c = c + textureSample(src, samp, in.uv + texel * vec2<f32>(1.0, 1.0)).rgb;
     c = c * 0.25;
     // Soft knee around 1.0 so only genuinely bright pixels glow.
-    let threshold = 0.9;
-    let knee = 0.5;
+    let threshold = 1.2;
+    let knee = 0.3;
     let br = max(c.r, max(c.g, c.b));
     var soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
     soft = soft * soft / (4.0 * knee + 1e-4);

@@ -118,7 +118,8 @@ fn bloom_spills_light_around_emissive_objects() {
         scene(&format!(
             r##"{{"camera": {{"position": [0, 0, 6]}}, "environment": {{"background": {{"solid": "#000000"}}, "reflections": "none"}},
                 "post": {{"vignette": 0, "bloom": {bloom}, "msaa": 1}},
-                "nodes": {{"orb": {{"mesh": {{"geometry": {{"sphere": {{"radius": 0.5}}}}, "material": "preset:neon"}}}}}}}}"##
+                "materials": {{"hot": {{"preset": "neon", "emissive_intensity": 20}}}},
+                "nodes": {{"orb": {{"mesh": {{"geometry": {{"sphere": {{"radius": 0.5}}}}, "material": "hot"}}}}}}}}"##
         ))
     };
     let Some(mut off) = common::renderer(&make(0.0)) else {
@@ -167,4 +168,39 @@ fn text_and_particles_render() {
         .filter(|&(x, y)| img.pixel(x, y)[0] > 24)
         .count();
     assert!(lit > 3, "particles visible: {lit}");
+}
+
+#[test]
+fn shadow_darkens_the_floor_under_a_caster() {
+    // Light comes from -x at 45 degrees, so the ball's shadow lands 1 unit to
+    // +x of it on the floor; the camera looks straight down.
+    let make = |cast: bool| {
+        scene(&format!(
+            r##"{{"camera": {{"position": [0, 6, 0.01], "target": [0, 0, 0], "fov": 50}},
+                "environment": {{"background": {{"solid": "#000000"}}, "reflections": "none"}},
+                "post": {{"vignette": 0, "bloom": 0}},
+                "lighting": {{"rig_intensity": 0, "lights": {{"sun": {{"directional": {{"direction": [1, -1, 0], "intensity": 3, "cast_shadows": {cast}}}}}}}}},
+                "nodes": {{
+                    "floor": {{"transform": {{"rotation": [-90, 0, 0]}}, "mesh": {{"geometry": {{"plane": {{"size": [10, 10]}}}}, "cast_shadows": false}}}},
+                    "ball": {{"transform": {{"position": [0, 1, 0]}}, "mesh": {{"geometry": {{"sphere": {{"radius": 0.4}}}}}}}}
+                }}}}"##
+        ))
+    };
+    let Some(mut lit) = common::renderer(&make(false)) else {
+        return;
+    };
+    let mut shadowed = common::renderer(&make(true)).unwrap();
+    let opts = RenderOptions::new(96, 96);
+    let a = lit.render(0.0, opts).unwrap();
+    let b = shadowed.render(0.0, opts).unwrap();
+    assert!(
+        a.pixel(5, 5)[0].abs_diff(b.pixel(5, 5)[0]) <= 2,
+        "far floor unchanged"
+    );
+    // The shadow falls on the +x side (screen right) of the ball.
+    let darkest = (52..90)
+        .map(|x| b.pixel(x, 48)[0] as i32 - a.pixel(x, 48)[0] as i32)
+        .min()
+        .unwrap();
+    assert!(darkest < -40, "shadow darkens the floor by {darkest}");
 }
