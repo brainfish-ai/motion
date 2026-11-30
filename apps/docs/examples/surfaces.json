@@ -1,119 +1,39 @@
 {
-  "camera": {
-    "position": [
-      0,
-      1.2,
-      6
-    ],
-    "target": [
-      0,
-      0.6,
-      0
-    ],
-    "fov": 40
-  },
-  "lighting": {
-    "rig": "golden_hour"
-  },
-  "environment": {
-    "background": {
-      "sky": {}
-    }
-  },
+  "camera": { "position": [0, 1.2, 6], "target": [0, 0.6, 0], "fov": 40 },
+  "lighting": { "rig": "golden_hour" },
+  "environment": { "background": { "sky": {} } },
   "materials": {
-    "gravel": {
-      "preset": "gravel"
-    },
-    "rock": {
-      "preset": "rock"
-    },
-    "paint": {
-      "preset": "weathered_paint",
-      "color": "#3d7ea6"
-    },
-    "stucco": {
-      "preset": "stucco"
-    }
+    "gravel": { "preset": "gravel" },
+    "rock": { "preset": "rock" },
+    "paint": { "preset": "weathered_paint", "color": "#3d7ea6" },
+    "stucco": { "preset": "stucco" }
   },
   "nodes": {
     "ground": {
       "mesh": {
-        "geometry": {
-          "plane": {
-            "size": [
-              30,
-              30
-            ]
-          }
-        },
+        "geometry": { "plane": { "size": [30, 30] } },
         "material": "gravel"
       },
-      "transform": {
-        "rotation": [
-          -90,
-          0,
-          0
-        ]
-      }
+      "transform": { "rotation": [-90, 0, 0] }
     },
     "boulder": {
-      "transform": {
-        "position": [
-          -2.1,
-          0.7,
-          0
-        ]
-      },
+      "transform": { "position": [-2.1, 0.7, 0] },
       "mesh": {
-        "geometry": {
-          "icosahedron": {
-            "radius": 0.8
-          }
-        },
+        "geometry": { "icosahedron": { "radius": 0.8 } },
         "material": "rock"
       }
     },
     "drum": {
-      "transform": {
-        "position": [
-          0,
-          0.7,
-          0
-        ]
-      },
+      "transform": { "position": [0, 0.7, 0] },
       "mesh": {
-        "geometry": {
-          "cylinder": {
-            "radius": 0.5,
-            "height": 1.4
-          }
-        },
+        "geometry": { "cylinder": { "radius": 0.5, "height": 1.4 } },
         "material": "paint"
       }
     },
     "wall": {
-      "transform": {
-        "position": [
-          2.1,
-          0.7,
-          0
-        ],
-        "rotation": [
-          0,
-          -20,
-          0
-        ]
-      },
+      "transform": { "position": [2.1, 0.7, 0], "rotation": [0, -20, 0] },
       "mesh": {
-        "geometry": {
-          "box": {
-            "size": [
-              1.4,
-              1.4,
-              0.4
-            ]
-          }
-        },
+        "geometry": { "box": { "size": [1.4, 1.4, 0.4] } },
         "material": "stucco"
       }
     }

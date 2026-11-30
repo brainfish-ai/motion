@@ -1,37 +1,14 @@
 {
-  "camera": {
-    "position": [
-      0,
-      3,
-      8
-    ],
-    "target": [
-      0,
-      0.5,
-      0
-    ],
-    "fov": 40
-  },
+  "camera": { "position": [0, 3, 8], "target": [0, 0.5, 0], "fov": 40 },
   "lighting": {
     "rig": "dramatic_noir",
     "rig_intensity": 0.4,
-    "shadows": {
-      "softness": 1.5,
-      "strength": 0.8
-    },
+    "shadows": { "softness": 1.5, "strength": 0.8 },
     "lights": {
       "key": {
         "spot": {
-          "position": [
-            3,
-            5,
-            3
-          ],
-          "target": [
-            0,
-            0,
-            0
-          ],
+          "position": [3, 5, 3],
+          "target": [0, 0, 0],
           "angle": 30,
           "intensity": 120,
           "color": "#ffd8a8",
@@ -40,64 +17,27 @@
       },
       "rim": {
         "point": {
-          "position": [
-            -3,
-            2,
-            -2
-          ],
+          "position": [-3, 2, -2],
           "intensity": 40,
           "color": "#4aa8ff"
         }
       }
     }
   },
-  "environment": {
-    "background": {
-      "solid": "#0b0d12"
-    }
-  },
-  "materials": {
-    "floor": {
-      "preset": "matte_clay",
-      "color": "#2a2f3a"
-    }
-  },
+  "environment": { "background": { "solid": "#0b0d12" } },
+  "materials": { "floor": { "preset": "matte_clay", "color": "#2a2f3a" } },
   "nodes": {
     "floor": {
       "mesh": {
-        "geometry": {
-          "plane": {
-            "size": [
-              30,
-              30
-            ]
-          }
-        },
+        "geometry": { "plane": { "size": [30, 30] } },
         "material": "floor"
       },
-      "transform": {
-        "rotation": [
-          -90,
-          0,
-          0
-        ]
-      }
+      "transform": { "rotation": [-90, 0, 0] }
     },
     "hero": {
-      "transform": {
-        "position": [
-          0,
-          1,
-          0
-        ]
-      },
+      "transform": { "position": [0, 1, 0] },
       "mesh": {
-        "geometry": {
-          "torus_knot": {
-            "radius": 0.8,
-            "tube": 0.26
-          }
-        },
+        "geometry": { "torus_knot": { "radius": 0.8, "tube": 0.26 } },
         "material": "preset:brushed_metal"
       }
     }

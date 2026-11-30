@@ -1,0 +1,32 @@
+---
+title: Sky and Environment
+description: Backgrounds, a procedural sky with sun, clouds, haze and horizon glow, and reflections.
+---
+
+`environment.background` is what's behind the scene: a solid colour, a linear or radial gradient, `transparent` for web embeds, or a procedural `sky`.
+
+<Example name="sky" caption="A sunset sky with drifting clouds and an orange city glow on the horizon." />
+
+## Sky
+
+`{"sky": {}}` alone is a golden-hour sky. Then adjust:
+
+- `zenith`, `horizon` and `ground`: the gradient.
+- `sun`: `azimuth` (degrees clockwise from -z, the default view direction), `elevation`, `size`, `intensity` and `glow`. `"sun": null` turns it off.
+- `clouds`: `coverage`, `layers`, `scale`, `speed`, and the warm `underlight` and `shade` colours. Clouds drift with `speed` and are seeded by the scene `seed`. `"clouds": null` turns them off.
+- `haze`: horizon haze.
+- `glow`: a light hugging the horizon, like a distant city or fire. `width` is degrees round the horizon (360 all the way) and `height` how high it climbs. It's HDR, so bloom and mist carry it.
+
+## Reflections
+
+`environment.reflections` picks the environment that shiny materials reflect: `studio` (default), `sunset`, `city`, `night` or `none`.
+
+## API Reference
+
+<SchemaTable def="Environment" />
+<SchemaTable def="Background" />
+<SchemaTable def="Sky" />
+<SchemaTable def="Sun" />
+<SchemaTable def="Clouds" />
+<SchemaTable def="HorizonGlow" />
+<SchemaTable def="EnvironmentMap" />

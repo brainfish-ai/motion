@@ -1,17 +1,5 @@
 {
-  "camera": {
-    "position": [
-      6,
-      4,
-      8
-    ],
-    "target": [
-      0,
-      0.5,
-      -4
-    ],
-    "fov": 40
-  },
+  "camera": { "position": [6, 4, 8], "target": [0, 0.5, -4], "fov": 40 },
   "lighting": {
     "rig": "moonlight",
     "rig_intensity": 0.3,
@@ -19,16 +7,8 @@
       "head_l": {
         "spot": {
           "parent": "truck",
-          "position": [
-            -0.6,
-            0.6,
-            -2.1
-          ],
-          "target": [
-            -1,
-            0,
-            -14
-          ],
+          "position": [-0.6, 0.6, -2.1],
+          "target": [-1, 0, -14],
           "angle": 22,
           "intensity": 80,
           "color": "#fff1d0"
@@ -37,16 +17,8 @@
       "head_r": {
         "spot": {
           "parent": "truck",
-          "position": [
-            0.6,
-            0.6,
-            -2.1
-          ],
-          "target": [
-            1,
-            0,
-            -14
-          ],
+          "position": [0.6, 0.6, -2.1],
+          "target": [1, 0, -14],
           "angle": 22,
           "intensity": 80,
           "color": "#fff1d0"
@@ -55,11 +27,7 @@
       "beacon": {
         "point": {
           "parent": "truck",
-          "position": [
-            0,
-            1.6,
-            0
-          ],
+          "position": [0, 1.6, 0],
           "intensity": 12,
           "color": "#ffa31a",
           "range": 6
@@ -68,64 +36,25 @@
     }
   },
   "environment": {
-    "background": {
-      "solid": "#05070c"
-    },
-    "fog": {
-      "density": 0.04,
-      "scatter": 1,
-      "color": "#10141c"
-    }
+    "background": { "solid": "#05070c" },
+    "fog": { "density": 0.04, "scatter": 1, "color": "#10141c" }
   },
   "materials": {
-    "road": {
-      "color": "#1a1c20",
-      "roughness": 0.5
-    },
-    "paint": {
-      "preset": "glossy_plastic",
-      "color": "#e8a317"
-    }
+    "road": { "color": "#1a1c20", "roughness": 0.5 },
+    "paint": { "preset": "glossy_plastic", "color": "#e8a317" }
   },
   "nodes": {
     "road": {
       "mesh": {
-        "geometry": {
-          "plane": {
-            "size": [
-              12,
-              60
-            ]
-          }
-        },
+        "geometry": { "plane": { "size": [12, 60] } },
         "material": "road"
       },
-      "transform": {
-        "rotation": [
-          -90,
-          0,
-          0
-        ]
-      }
+      "transform": { "rotation": [-90, 0, 0] }
     },
     "truck": {
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ]
-      },
+      "transform": { "position": [0, 0.6, 0] },
       "mesh": {
-        "geometry": {
-          "box": {
-            "size": [
-              1.8,
-              1.2,
-              4
-            ]
-          }
-        },
+        "geometry": { "box": { "size": [1.8, 1.2, 4] } },
         "material": "paint"
       }
     }
@@ -138,23 +67,8 @@
         "target": "truck",
         "property": "position",
         "keyframes": [
-          {
-            "t": 0,
-            "value": [
-              0,
-              0.6,
-              4
-            ],
-            "easing": "linear"
-          },
-          {
-            "t": 4,
-            "value": [
-              0,
-              0.6,
-              -6
-            ]
-          }
+          { "t": 0, "value": [0, 0.6, 4], "easing": "linear" },
+          { "t": 4, "value": [0, 0.6, -6] }
         ]
       }
     }

@@ -1,0 +1,35 @@
+---
+title: Prefabs and Repeat
+description: Write repeated parts once, as templates with parameters, placed many times.
+---
+
+A city, a crowd or a product grid should be a few prefabs, not hundreds of nodes. A prefab is a template of nodes with parameters; `use` places it and `repeat` makes copies.
+
+<Example name="prefabs" caption="A house prefab placed six times: a street of five with growing heights and cycled colours, and a landmark." />
+
+## Define
+
+- `params`: the parameters and their defaults.
+- `nodes`: template nodes. Any string starting with `=` is an [expression](/docs/features/expressions).
+- `root`: fields for the placed node itself, like a `follow`.
+
+## Place
+
+`{"use": "house", "params": {...}, "with": {"walls": {...}}}` places a prefab. `with` overrides fields on its template nodes.
+
+## Repeat
+
+- `count` and `step`: a row.
+- `grid` and `spacing`: a 3D grid.
+- `each`: one params object per copy.
+
+Copies get ids `<id>.<k>`, like `street.3.walls`. Expressions see the copy's index `i`, the count `n`, and grid indices `ix`, `iy` and `iz`.
+
+## In the Browser
+
+Templated scenes need the authoring bundle, which `createPlayer` picks automatically from the first scene. To ship one on the lean player, flatten it with `motion-sdk expand scene.json -o scene.player.json`. The output is a player artifact: edit and validate the original.
+
+## API Reference
+
+<SchemaTable def="Prefab" />
+<SchemaTable def="Repeat" />

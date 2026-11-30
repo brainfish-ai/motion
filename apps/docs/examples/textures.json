@@ -1,31 +1,12 @@
 {
-  "camera": {
-    "position": [
-      0,
-      2.2,
-      6.5
-    ],
-    "target": [
-      0,
-      0.8,
-      0
-    ],
-    "fov": 40
-  },
-  "lighting": {
-    "rig": "studio_soft"
-  },
+  "camera": { "position": [0, 2.2, 6.5], "target": [0, 0.8, 0], "fov": 40 },
+  "lighting": { "rig": "studio_soft" },
   "environment": {
     "background": {
-      "radial_gradient": {
-        "inner": "#1b2233",
-        "outer": "#07090f"
-      }
+      "radial_gradient": { "inner": "#1b2233", "outer": "#07090f" }
     }
   },
-  "post": {
-    "bloom": 0.5
-  },
+  "post": { "bloom": 0.5 },
   "textures": {
     "checker": {
       "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAJElEQVR42mMQEZGDo/96R+AIlzjDINRAjCJk8cGoYTQeBoUGAFD+G5A9c+hMAAAAAElFTkSuQmCC"
@@ -35,65 +16,27 @@
     "tiles": {
       "color": "#9aa0b0",
       "roughness": 0.6,
-      "map": {
-        "texture": "checker",
-        "repeat": [
-          6,
-          6
-        ]
-      }
+      "map": { "texture": "checker", "repeat": [6, 6] }
     },
     "screen": {
       "color": "#000000",
       "emissive": "#ffffff",
       "emissive_intensity": 2,
-      "emissive_map": {
-        "texture": "checker",
-        "repeat": [
-          2,
-          1
-        ]
-      }
+      "emissive_map": { "texture": "checker", "repeat": [2, 1] }
     }
   },
   "nodes": {
     "floor": {
       "mesh": {
-        "geometry": {
-          "plane": {
-            "size": [
-              6,
-              6
-            ]
-          }
-        },
+        "geometry": { "plane": { "size": [6, 6] } },
         "material": "tiles"
       },
-      "transform": {
-        "rotation": [
-          -90,
-          0,
-          0
-        ]
-      }
+      "transform": { "rotation": [-90, 0, 0] }
     },
     "sign": {
-      "transform": {
-        "position": [
-          0,
-          1.3,
-          -1
-        ]
-      },
+      "transform": { "position": [0, 1.3, -1] },
       "mesh": {
-        "geometry": {
-          "plane": {
-            "size": [
-              2.4,
-              1.4
-            ]
-          }
-        },
+        "geometry": { "plane": { "size": [2.4, 1.4] } },
         "material": "screen"
       }
     }

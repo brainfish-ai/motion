@@ -1,0 +1,24 @@
+---
+title: Textures
+description: Images on materials for logos, signs, screens, posters and tiles.
+---
+
+Declare each image once in `textures`, then map it onto a material with `map` (colour) or `emissive_map` (light).
+
+<Example name="textures" caption="A checker PNG tiled 6x6 on the floor and lit as a screen." />
+
+## Sources
+
+`src` is a PNG or JPEG data URI, a path next to the scene file, or an https URL in the browser. In the browser, relative paths resolve against `textureBase`. Until an image loads, the material draws as plain colour.
+
+## Mapping
+
+- `map` multiplies `color`, so keep `color` white for the image's own colours. Its alpha cuts the material out.
+- `emissive_map` multiplies `emissive`, for lit signs, screens and windows.
+- `repeat`, `offset` and `rotation` (degrees) transform the UVs.
+- Planes show the image upright, facing +z.
+
+## API Reference
+
+<SchemaTable def="Texture" />
+<SchemaTable def="TextureMap" />
