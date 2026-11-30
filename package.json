@@ -1,0 +1,17 @@
+{
+  "name": "motion-sdk-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:wasm": "scripts/build-wasm.sh",
+    "typecheck": "tsc -p packages/core"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.60",
+    "typescript": "~5.9.3"
+  }
+}
