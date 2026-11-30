@@ -13,7 +13,8 @@
     "typecheck": "tsc -p packages/core && tsc -p apps/playground && tsc -p apps/city-game",
     "test:e2e": "npm exec -w @motion-sdk/playground -- playwright test && npm exec -w @motion-sdk/city-game -- playwright test",
     "size": "node scripts/size-report.mjs",
-    "dev:game": "npm run dev -w @motion-sdk/city-game"
+    "dev:game": "npm run dev -w @motion-sdk/city-game",
+    "test:unit": "npm test -w @motion-sdk/city-game"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
