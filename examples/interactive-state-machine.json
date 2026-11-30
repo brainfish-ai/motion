@@ -33,7 +33,7 @@
     },
     "confetti": {
       "parent": "cta",
-      "visible": false,
+      "opacity": 0,
       "particles": { "preset": "confetti", "count": 400, "emitter": "point", "lifetime": 1.2, "speed": 3, "gravity": [0, -4, 0] }
     }
   },
