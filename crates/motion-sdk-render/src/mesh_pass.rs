@@ -1521,6 +1521,7 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
+                clip: None,
             });
         }
     }
