@@ -1261,6 +1261,72 @@
         },
         {
           "additionalProperties": false,
+          "description": "A straight row of copies: copy `k` sits at `start + k * step` and is\nrotated by `k * rotate` (degrees). Lane dashes, fence posts, windows.",
+          "properties": {
+            "array": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "rotate": {
+                  "default": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "start": {
+                  "default": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "step": {
+                  "default": [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "array"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Copies evenly spaced on a circle in the XZ plane.",
           "properties": {
             "ring": {
