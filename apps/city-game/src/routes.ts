@@ -29,4 +29,10 @@ export const ROUTES: Record<string, Step[]> = {
     { drive: [[195.2, 196], [190, 188.8], [160, 188.8], [147.2, 182], [147.2, 152], [154, 147.2], [200, 147.2]], speed: 30 },
     { stop: 600 },
   ],
+  m4: [
+    { wait: 20 },
+    { walk: [201.6, 221.2], run: true },
+    { job: true, speed: 30 },
+    { wait: 120 },
+  ],
 };

@@ -151,7 +151,8 @@ for (let tick = 0; tick <= total; tick++) {
     const stars = game.police.stars;
     hud.hold("Stars", stars ? "★".repeat(stars) + "{\\c&H40FFFFFF&}" + "★".repeat(5 - stars) : "", t);
     hud.hold("Speed", h.state === "driving" ? `${Math.round(Math.hypot(h.vx, h.vz) * 3.6)}{\\fs16} KM/H` : "", t);
-    hud.hold("Mission", game.missionText?.() ?? "", t);
+    const m = game.missions.text().split("\n");
+    hud.hold("Mission", m[0] ? `{\\c&H8BFF3D&}${m[0]}{\\r}\\N${m[1]}  {\\c&H1FD2FF&}${m[2]}` : "", t);
     hud.hold("Brand", "MOTION CITY · rendered with Motion SDK", t);
   }
   game.step(script(game.tick));
@@ -162,6 +163,7 @@ for (let tick = 0; tick <= total; tick++) {
     }
     if (e.type === "busted") hud.flash("Busted", "BUSTED", t, 2.5);
     if (e.type === "wasted") hud.flash("Wasted", "WASTED", t, 2.5);
+    if (e.type === "mission" && e.text) hud.flash("Toast", e.text, t, 2.2);
     if (e.type === "toast" && e.text) hud.flash("Toast", e.text, t, 2.5);
   }
 }

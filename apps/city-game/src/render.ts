@@ -56,6 +56,21 @@ export class View {
       const fade = g.tick - s.tick > 60 * 14 ? 0 : 1;
       this.sink.set(id, s.x, groundY(s.x, s.z) + 0.03, s.z, 0, s.h * DEG, 0, (0.6 + grow) * fade, 1, (0.6 + grow) * fade);
     }
+    // Mission marker and ringing booths.
+    const t = g.missions.target;
+    if (t) {
+      this.hidden.delete("marker0");
+      const pulse = 1 + Math.sin(g.tick * 0.12) * 0.12;
+      this.sink.set("marker0", t[0], groundY(t[0], t[1]), t[1], 0, (g.tick * 2) % 360, 0, pulse, 1, pulse);
+    } else this.hideOnce("marker0");
+    g.city.booths.forEach(([x, z], i) => {
+      const id = `booth${i}_ring`;
+      const ringing = !g.missions.job && g.tick >= g.missions.ringsAt[i];
+      if (!ringing) return this.hideOnce(id);
+      this.hidden.delete(id);
+      const k = 0.6 + ((g.tick % 50) / 50) * 1.1;
+      this.sink.set(id, x, 0.3, z, 0, 0, 0, 4 * k, 0.03, 4 * k);
+    });
     const hero = g.hero;
     if (hero.state === "driving") this.hideOnce("me");
     else {

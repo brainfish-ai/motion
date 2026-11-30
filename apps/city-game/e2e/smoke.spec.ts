@@ -76,4 +76,16 @@ test.describe("motion city", () => {
     await page.waitForFunction(() => window.game.state()!.state === "foot", null, { timeout: 120_000 });
     expect(errors).toEqual([]);
   });
+
+  test("a ringing phone booth starts a job", async ({ page }, info) => {
+    const errors = await open(page, info.project.metadata.backend as string);
+    expect((await page.evaluate(() => window.game.state()))!.job).toBeNull();
+    // The booth is just south of the spawn point: walk into it.
+    await page.keyboard.down("KeyS");
+    await page.waitForFunction(() => window.game.state()!.job !== null, null, { timeout: 150_000 });
+    await page.keyboard.up("KeyS");
+    await expect(page.locator("#mission")).toContainText("STREET RACE");
+    await expect(page.locator("#minimap")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });
