@@ -915,6 +915,22 @@ fn check_lighting(cx: &mut Ctx) {
     if let Background::Sky(sky) = &cx.scene.environment.background {
         let b = "/environment/background/sky";
         cx.range(format!("{b}/haze"), "haze", sky.haze as f64, 0.0, 1.0);
+        if let Some(g) = &sky.glow {
+            let r = [
+                (
+                    "intensity",
+                    "horizon glow intensity",
+                    g.intensity,
+                    0.0,
+                    50.0,
+                ),
+                ("width", "horizon glow width", g.width, 1.0, 360.0),
+                ("height", "horizon glow height", g.height, 0.5, 60.0),
+            ];
+            for (k, what, v, lo, hi) in r {
+                cx.range(format!("{b}/glow/{k}"), what, v as f64, lo, hi);
+            }
+        }
         if let Some(sun) = &sky.sun {
             let r = [
                 ("elevation", "sun elevation", sun.elevation, -90.0, 90.0),
@@ -2405,6 +2421,23 @@ mod tests {
         let v = validate_str("{}", Mode::Final);
         assert!(v.report.is_clean(), "{}", v.report);
         assert!(v.renderable().is_some());
+    }
+
+    #[test]
+    fn horizon_glow_ranges() {
+        let v = json!({"environment": {"background": {"sky": {"glow": {"intensity": -1, "width": 0, "height": 90}}}}});
+        let found = issues(v, Mode::Final);
+        for k in ["intensity", "width", "height"] {
+            let p = format!("/environment/background/sky/glow/{k}");
+            assert!(
+                found
+                    .iter()
+                    .any(|i| i.path == p && i.code == "out_of_range"),
+                "{p}: {found:?}"
+            );
+        }
+        let ok = json!({"environment": {"background": {"sky": {"glow": {"azimuth": 200}}}}});
+        assert!(issues(ok, Mode::Final).is_empty());
     }
 
     #[test]

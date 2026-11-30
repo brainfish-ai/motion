@@ -69,7 +69,7 @@ struct PostUniform {
     /// Camera position, ambient time.
     cam: [f32; 4],
     /// Sky parameters (see `sky_uniform`).
-    sky: [[f32; 4]; 9],
+    sky: [[f32; 4]; 11],
     /// Grade: (contrast, saturation, temperature, tint), (shadows, split),
     /// (highlights, _); colours linear.
     grade: [[f32; 4]; 3],
@@ -79,9 +79,9 @@ struct PostUniform {
 
 /// Pack a [`Sky`] for composite.wgsl. Colours stay sRGB; the shader
 /// linearises them like the other backgrounds.
-fn sky_uniform(sky: &Sky, seed: u64) -> [[f32; 4]; 9] {
+fn sky_uniform(sky: &Sky, seed: u64) -> [[f32; 4]; 11] {
     let rgb = |c: motion_sdk_spec::Color, w: f32| [c.r, c.g, c.b, w];
-    let mut u = [[0.0; 4]; 9];
+    let mut u = [[0.0; 4]; 11];
     u[0] = rgb(sky.zenith, sky.haze);
     u[1] = rgb(sky.horizon, sky.sun.is_some() as u8 as f32);
     u[2] = rgb(sky.ground, sky.clouds.is_some() as u8 as f32);
@@ -100,6 +100,16 @@ fn sky_uniform(sky: &Sky, seed: u64) -> [[f32; 4]; 9] {
         u[8][1] = c.layers.clamp(1, 3) as f32;
     }
     u[8][2] = (seed % 997) as f32;
+    if let Some(g) = &sky.glow {
+        let az = g.azimuth.to_radians();
+        u[9] = rgb(g.color, g.intensity);
+        u[10] = [
+            az.sin(),
+            -az.cos(),
+            (g.width * 0.5).to_radians(),
+            g.height.to_radians().sin(),
+        ];
+    }
     u
 }
 
@@ -781,7 +791,7 @@ impl Renderer {
         };
         let sky = match &env.background {
             Background::Sky(sky) => sky_uniform(sky, self.settings.seed),
-            _ => [[0.0; 4]; 9],
+            _ => [[0.0; 4]; 11],
         };
         let tm = match p.tone_mapping {
             ToneMapping::None => 0.0,
