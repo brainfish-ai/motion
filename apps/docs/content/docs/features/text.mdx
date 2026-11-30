@@ -16,7 +16,7 @@ A node with `text` draws a string from one of the bundled OFL fonts. Text is lit
 - `size` is the cap height in world units.
 - `max_width` wraps lines to a width. `\n` breaks a line.
 - `align` is `left`, `center` or `right`.
-- `depth` extrudes the glyphs into 3D.
+- `depth` extrudes the glyphs into solid 3D letters (world units, e.g. `0.2` for a 1-unit title). They take the material's lighting, cast shadows and keep `animate_in`. In the browser this loads the authoring bundle; `0` stays flat text on the lean player.
 - `letter_spacing` adds space between letters, in ems.
 
 ## Entrances
