@@ -730,6 +730,7 @@ dependencies = [
 name = "motion-sdk-export"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "motion-sdk-render",
  "motion-sdk-spec",
  "serde_json",
