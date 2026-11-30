@@ -234,6 +234,7 @@ fn shadow_darkens_the_floor_under_a_caster() {
     assert!(darkest < -40, "shadow darkens the floor by {darkest}");
 }
 
+#[cfg(feature = "cascades")]
 #[test]
 fn cascades_keep_small_shadows_crisp_in_a_big_scene() {
     // A thin post on a 300 m floor that casts too: one map stretched over
