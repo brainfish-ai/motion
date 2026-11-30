@@ -171,6 +171,35 @@ fn text_and_particles_render() {
 }
 
 #[test]
+fn trail_particles_stay_where_they_were_born() {
+    // A still emitter sweeping from x = -3 to x = 3: with `trail` its
+    // particles line the whole path; without, they ride along at x = 3.
+    let lit_left = |trail: bool| {
+        let s = scene(&format!(
+            r##"{{"camera": {{"position": [0, 0, 8]}}, "environment": {{"background": {{"solid": "#000000"}}}},
+                "post": {{"vignette": 0, "bloom": 0}},
+                "nodes": {{"e": {{"particles": {{"count": 400, "emitter": "point", "speed": 0.001, "size": 0.15,
+                    "lifetime": 2, "colors": ["#ffffff"], "trail": {trail}}}}}}},
+                "timeline": {{"duration": 2, "tracks": {{"move": {{"target": "e", "property": "position",
+                    "keyframes": [{{"t": 0, "value": [-3, 0, 0], "easing": "linear"}}, {{"t": 2, "value": [3, 0, 0]}}]}}}}}}}}"##
+        ));
+        let mut r = common::renderer(&s)?;
+        let img = r.render(1.99, RenderOptions::new(160, 90)).unwrap();
+        Some(
+            (0..90)
+                .flat_map(|y| (0..70).map(move |x| (x, y)))
+                .filter(|&(x, y)| img.pixel(x, y)[0] > 40)
+                .count(),
+        )
+    };
+    let (Some(on), Some(off)) = (lit_left(true), lit_left(false)) else {
+        return;
+    };
+    assert!(on > 20, "trail lines the path: {on}");
+    assert_eq!(off, 0, "no trail: particles ride with the emitter");
+}
+
+#[test]
 fn shadow_darkens_the_floor_under_a_caster() {
     // Light comes from -x at 45 degrees, so the ball's shadow lands 1 unit to
     // +x of it on the floor; the camera looks straight down.

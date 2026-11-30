@@ -2597,16 +2597,30 @@
       "type": "object"
     },
     "ParticlePreset": {
-      "enum": [
-        "confetti",
-        "sparkles",
-        "embers",
-        "snow",
-        "starfield",
-        "bokeh",
-        "smoke"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "confetti",
+            "sparkles",
+            "embers",
+            "snow",
+            "starfield",
+            "bokeh",
+            "smoke"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "spray",
+          "description": "White water or wheel spray: bursts out fast, billows and fades.",
+          "type": "string"
+        },
+        {
+          "const": "sparks",
+          "description": "Hot sparks: bright, fast, falling and shrinking.",
+          "type": "string"
+        }
+      ]
     },
     "Particles": {
       "additionalProperties": false,
@@ -2626,6 +2640,28 @@
           "minimum": 1,
           "type": "integer"
         },
+        "direction": {
+          "description": "Emit in a cone around this direction (node-local) instead of every\nway; `spread` is the cone's half-angle in degrees.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "drag": {
+          "description": "Air drag per second: particles shoot out and slow down (spray, sparks).",
+          "format": "float",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "emitter": {
           "$ref": "#/$defs/Emitter",
           "default": {
@@ -2633,6 +2669,15 @@
               "radius": 1.0
             }
           }
+        },
+        "glow": {
+          "description": "Brightness multiplier; above 1 the particles glow through bloom.",
+          "format": "float",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "gravity": {
           "default": [
@@ -2647,6 +2692,15 @@
           "maxItems": 3,
           "minItems": 3,
           "type": "array"
+        },
+        "grow": {
+          "description": "Size multiplier at the end of life (spray and smoke billow, sparks shrink).",
+          "format": "float",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "lifetime": {
           "default": 2.0,
@@ -2685,6 +2739,19 @@
           "description": "Initial speed in units/second.",
           "format": "float",
           "type": "number"
+        },
+        "spread": {
+          "format": "float",
+          "maximum": 180,
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "trail": {
+          "description": "Leave particles where they were born when the node moves (engine\nspray, exhaust, snow around a moving camera) instead of carrying them along.",
+          "type": "boolean"
         }
       },
       "type": "object"

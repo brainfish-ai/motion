@@ -41,7 +41,12 @@ struct TextItem {
 struct ParticleItem {
     node: u32,
     system: System,
+    /// Trails: the node's world matrix `j / TRAIL_SAMPLES` of the trail span ago.
+    history: Vec<Mat4>,
 }
+
+/// Past transforms sampled per frame for trail particles.
+pub(crate) const TRAIL_SAMPLES: usize = 24;
 
 pub(crate) struct SpritePass {
     module: wgpu::ShaderModule,
@@ -339,6 +344,7 @@ impl SpritePass {
                 total += system.count() as usize;
                 self.particles.push(ParticleItem {
                     node: i as u32,
+                    history: Vec::new(),
                     system,
                 });
             }
@@ -349,6 +355,23 @@ impl SpritePass {
         if total > self.capacity {
             self.capacity = total.next_power_of_two();
             self.buffer = sprite_buffer(device, self.capacity);
+        }
+    }
+
+    /// How far back trail particles reach (their longest lifetime), if any.
+    pub fn trail_span(&self) -> Option<f64> {
+        self.particles
+            .iter()
+            .filter(|p| p.system.spec.trail)
+            .map(|p| p.system.spec.lifetime)
+            .reduce(f64::max)
+    }
+
+    /// Store sample `j` (0 = now) of every trail node's world matrix.
+    pub fn record_trail(&mut self, j: usize, frame: &FrameState) {
+        for p in self.particles.iter_mut().filter(|p| p.system.spec.trail) {
+            p.history.resize(TRAIL_SAMPLES + 1, Mat4::IDENTITY);
+            p.history[j] = frame.world[p.node as usize];
         }
     }
 
@@ -389,6 +412,7 @@ impl SpritePass {
             }
         }
         let mut particles = 0;
+        let span = self.trail_span().unwrap_or(1.0) as f32;
         for item in &self.particles {
             let n = item.node as usize;
             if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
@@ -397,14 +421,36 @@ impl SpritePass {
             let world: Mat4 = frame.world[n];
             let opacity = frame.world_opacity[n];
             let look = item.system.look;
+            let trail = item.history.len() == TRAIL_SAMPLES + 1;
             for i in 0..item.system.count() {
                 let Some(p) = item.system.eval(i, t) else {
                     continue;
                 };
-                let c: Vec3 = world.transform_point3(p.position);
+                let (c, vel): (Vec3, Vec3) = if trail {
+                    // Where the emitter was when this particle was born.
+                    let x = (p.age / span.max(1e-3)).clamp(0.0, 1.0) * TRAIL_SAMPLES as f32;
+                    let j = (x as usize).min(TRAIL_SAMPLES - 1);
+                    let (a, b) = (item.history[j], item.history[j + 1]);
+                    let born = a + (b - a) * (x - j as f32);
+                    let g = Vec3::from(item.system.spec.gravity) * p.age;
+                    (
+                        born.transform_point3(p.position - p.fall) + p.fall,
+                        born.transform_vector3(p.velocity - g) + g,
+                    )
+                } else {
+                    (
+                        world.transform_point3(p.position),
+                        world.transform_vector3(p.velocity),
+                    )
+                };
                 particles += 1;
                 self.instances.push(SpriteRaw {
-                    m: [[0.0; 4], [0.0; 4], [0.0; 4], [c.x, c.y, c.z, 1.0]],
+                    m: [
+                        [vel.x, vel.y, vel.z, 0.0],
+                        [0.0; 4],
+                        [0.0; 4],
+                        [c.x, c.y, c.z, 1.0],
+                    ],
                     rect: [p.size, p.rotation, p.phase, 0.0],
                     uv: [0.0; 4],
                     color: [p.color[0], p.color[1], p.color[2], p.color[3] * opacity],

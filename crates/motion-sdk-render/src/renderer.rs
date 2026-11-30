@@ -284,6 +284,8 @@ pub struct Renderer {
     output: Output,
     evaluator: Evaluator,
     frame: FrameState,
+    /// Scratch for past samples of trail particles' emitters.
+    trail_frame: FrameState,
     settings: Settings,
     composite: CompositePass,
     meshes: MeshPass,
@@ -335,6 +337,7 @@ impl Renderer {
             evaluator,
             meshes,
             frame: FrameState::default(),
+            trail_frame: FrameState::default(),
             settings: Settings {
                 environment: scene.environment.clone(),
                 post: scene.post.clone(),
@@ -672,6 +675,14 @@ impl Renderer {
     /// once the scene has been prepared at this size.
     pub fn prepare_cpu(&mut self, t: f64, opts: RenderOptions) -> FrameStats {
         self.evaluator.evaluate_into(t, &mut self.frame);
+        if let Some(span) = self.sprites.trail_span() {
+            self.sprites.record_trail(0, &self.frame);
+            for j in 1..=crate::sprites::TRAIL_SAMPLES {
+                let tj = t - span * j as f64 / crate::sprites::TRAIL_SAMPLES as f64;
+                self.evaluator.evaluate_past_into(tj, &mut self.trail_frame);
+                self.sprites.record_trail(j, &self.trail_frame);
+            }
+        }
         // Ambient time (grain, animated materials) repeats with a looping
         // timeline so the frame after the last matches the first.
         let ambient = self.evaluator.loop_period().map_or(t, |p| t.rem_euclid(p));

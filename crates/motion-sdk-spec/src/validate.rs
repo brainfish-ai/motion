@@ -1435,6 +1435,29 @@ fn check_nodes(cx: &mut Ctx) {
                 "particle size",
                 p.size as f64,
             );
+            if let Some(v) = p.spread {
+                cx.range(
+                    format!("{base}/particles/spread"),
+                    "particle spread",
+                    v as f64,
+                    0.0,
+                    180.0,
+                );
+            }
+            for (k, v) in [("drag", p.drag), ("grow", p.grow), ("glow", p.glow)] {
+                if let Some(v) = v {
+                    cx.range(format!("{base}/particles/{k}"), k, v as f64, 0.0, 1000.0);
+                }
+            }
+            if p.direction.is_some_and(|d| d.iter().all(|c| *c == 0.0)) {
+                let path = format!("{base}/particles/direction");
+                cx.report.error(
+                    "out_of_range",
+                    path.clone(),
+                    "particle direction is [0, 0, 0]; give it a length or leave it out",
+                    format!("{{\"op\":\"remove\",\"path\":\"{path}\"}}"),
+                );
+            }
             if let Emitter::Surface { node: src } = &p.emitter {
                 if !scene.nodes.get(src).is_some_and(|n| n.mesh.is_some()) {
                     let fix = cx.suggest_node(src);
@@ -2382,6 +2405,25 @@ mod tests {
         let v = validate_str("{}", Mode::Final);
         assert!(v.report.is_clean(), "{}", v.report);
         assert!(v.renderable().is_some());
+    }
+
+    #[test]
+    fn particle_cone_drag_and_glow_ranges() {
+        let v = json!({"nodes": {"p": {"particles": {
+            "direction": [0, 0, 0], "spread": 200, "drag": -1, "grow": -2, "glow": -3}}}});
+        let found = issues(v, Mode::Final);
+        for k in ["direction", "spread", "drag", "grow", "glow"] {
+            let p = format!("/nodes/p/particles/{k}");
+            let i = found.iter().find(|i| i.path == p);
+            assert_eq!(
+                i.map(|i| i.code.as_str()),
+                Some("out_of_range"),
+                "{p}: {found:?}"
+            );
+        }
+        let ok = json!({"nodes": {"p": {"particles": {"preset": "sparks", "direction": [0, 1, 0],
+            "spread": 40, "drag": 0.8, "glow": 5, "trail": true}}}});
+        assert!(issues(ok, Mode::Final).is_empty());
     }
 
     #[test]
