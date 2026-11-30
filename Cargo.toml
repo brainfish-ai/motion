@@ -30,6 +30,8 @@ ab_glyph = "0.2"
 allocation-counter = "0.8"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 clap = { version = "4", features = ["derive"] }
+gif = "0.14"
+color_quant = "1.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

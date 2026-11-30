@@ -1,14 +1,16 @@
 //! Deterministic frame production with optional motion blur.
 
 use motion_sdk_render::{Image, RenderOptions, Renderer};
-use motion_sdk_spec::ResolvedExport;
+use motion_sdk_spec::{Caption, ResolvedExport};
 
+use crate::captions::CaptionBurner;
 use crate::ExportError;
 
 /// Renders the frames of one export.
 pub struct FrameRenderer<'a> {
     renderer: &'a mut Renderer,
     export: ResolvedExport,
+    captions: Option<CaptionBurner>,
     accum: Vec<f32>,
 }
 
@@ -17,8 +19,18 @@ impl<'a> FrameRenderer<'a> {
         Self {
             renderer,
             export,
+            captions: None,
             accum: Vec::new(),
         }
+    }
+
+    /// Burn `captions` into every frame (inside the export's safe area).
+    pub fn with_captions(mut self, captions: &[Caption]) -> Self {
+        if !captions.is_empty() {
+            let e = &self.export;
+            self.captions = Some(CaptionBurner::new(captions, e.safe_area, e.width, e.height));
+        }
+        self
     }
 
     pub fn export(&self) -> &ResolvedExport {
@@ -33,9 +45,18 @@ impl<'a> FrameRenderer<'a> {
         }
     }
 
-    /// Frame `i` of the export (`i` may be `frame_count()`, the frame a loop
-    /// wraps to).
+    /// Frame `i` of the export, captions included.
     pub fn frame(&mut self, i: u64) -> Result<Image, ExportError> {
+        let mut img = self.scene_frame(i)?;
+        if let Some(c) = &mut self.captions {
+            c.apply(&mut img, self.export.frame_time(i));
+        }
+        Ok(img)
+    }
+
+    /// Frame `i` without captions (`i` may be `frame_count()`, the frame a
+    /// loop wraps to).
+    pub fn scene_frame(&mut self, i: u64) -> Result<Image, ExportError> {
         let times = self.export.subframe_times(i);
         self.blend(&times)
     }
