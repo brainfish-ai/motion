@@ -2063,15 +2063,17 @@
    },
    "particles": {
     "preset": "snow",
-    "count": 14000,
-    "lifetime": 3.2,
+    "count": 9000,
+    "lifetime": 2.4,
     "speed": 0.6,
-    "size": 0.075,
+    "size": 0.03,
+    "stretch": 0.03,
     "gravity": [
-     0.6,
-     -4.5,
+     0.8,
+     -7,
      0
     ],
+    "drag": 1.0,
     "emitter": {
      "box": {
       "size": [

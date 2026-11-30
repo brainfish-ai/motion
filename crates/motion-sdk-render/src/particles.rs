@@ -27,6 +27,8 @@ pub struct Look {
     pub twinkle: f32,
     /// Air drag per second (velocity decays as e^(-drag t)).
     pub drag: f32,
+    /// Streak length in seconds of travel (streak sprites only).
+    pub stretch: f32,
 }
 
 pub fn look(p: Option<ParticlePreset>) -> Look {
@@ -39,6 +41,7 @@ pub fn look(p: Option<ParticlePreset>) -> Look {
         lift: 0.0,
         twinkle: 0.0,
         drag: 0.0,
+        stretch: 0.0,
     };
     match p {
         None => base,
@@ -109,6 +112,7 @@ pub fn look(p: Option<ParticlePreset>) -> Look {
             fade_out: 0.5,
             twinkle: 0.4,
             drag: 0.8,
+            stretch: 0.05,
             ..base
         },
     }
@@ -214,6 +218,12 @@ impl System {
         }
         if let Some(d) = spec.drag {
             look.drag = d;
+        }
+        if let Some(s) = spec.stretch {
+            look.stretch = s;
+            if s > 0.0 {
+                look.kind = 6.0;
+            }
         }
         let colors: Vec<[f32; 4]> = if spec.colors.is_empty() {
             default_colors(spec.preset)
@@ -376,6 +386,21 @@ mod tests {
 
     fn system(json: &str) -> System {
         System::new(&serde_json::from_str(json).unwrap(), 7, 0)
+    }
+
+    #[test]
+    fn stretch_turns_any_preset_into_streaks() {
+        let snow = system(r#"{"preset": "snow", "count": 10}"#);
+        assert_eq!((snow.look.kind, snow.look.stretch), (5.0, 0.0));
+        let streaks = system(r#"{"preset": "snow", "count": 10, "stretch": 0.04}"#);
+        assert_eq!((streaks.look.kind, streaks.look.stretch), (6.0, 0.04));
+        // Sparks streak by default, and `stretch: 0` shortens them to dots.
+        assert_eq!(
+            system(r#"{"preset": "sparks", "count": 10}"#).look.stretch,
+            0.05
+        );
+        let dots = system(r#"{"preset": "sparks", "count": 10, "stretch": 0}"#);
+        assert_eq!((dots.look.kind, dots.look.stretch), (6.0, 0.0));
     }
 
     #[test]

@@ -1506,6 +1506,10 @@ fn check_nodes(cx: &mut Ctx) {
                     cx.range(format!("{base}/particles/{k}"), k, v as f64, 0.0, 1000.0);
                 }
             }
+            if let Some(s) = p.stretch {
+                let path = format!("{base}/particles/stretch");
+                cx.range(path, "particle stretch (seconds)", s as f64, 0.0, 1.0);
+            }
             if p.direction.is_some_and(|d| d.iter().all(|c| *c == 0.0)) {
                 let path = format!("{base}/particles/direction");
                 cx.report.error(
@@ -2505,9 +2509,9 @@ mod tests {
     #[test]
     fn particle_cone_drag_and_glow_ranges() {
         let v = json!({"nodes": {"p": {"particles": {
-            "direction": [0, 0, 0], "spread": 200, "drag": -1, "grow": -2, "glow": -3}}}});
+            "direction": [0, 0, 0], "spread": 200, "drag": -1, "grow": -2, "glow": -3, "stretch": 2}}}});
         let found = issues(v, Mode::Final);
-        for k in ["direction", "spread", "drag", "grow", "glow"] {
+        for k in ["direction", "spread", "drag", "grow", "glow", "stretch"] {
             let p = format!("/nodes/p/particles/{k}");
             let i = found.iter().find(|i| i.path == p);
             assert_eq!(
