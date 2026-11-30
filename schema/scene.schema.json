@@ -4549,7 +4549,7 @@
       "description": "An image the scene loads once and materials map by name.",
       "properties": {
         "src": {
-          "description": "PNG or JPEG: a `data:image/...;base64,` URI, an `https://` URL\n(browser only; the CLI reads data URIs and files), or a file path\nrelative to the scene.",
+          "description": "PNG or JPEG: a `data:image/...;base64,` URI, an `https://` URL\n(browser only; the CLI reads data URIs and files), or a file path\nrelative to the scene.\nOr a CSS-style gradient the renderer generates (no file):\n`linear-gradient(90deg, #0a84ff, #ffffff00 80%)`,\n`radial-gradient(at 50% 40%, #ffffff, #0a84ff)`.",
           "type": "string"
         }
       },
