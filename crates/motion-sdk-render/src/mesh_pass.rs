@@ -555,7 +555,11 @@ impl MeshPass {
             let mut instances = Vec::new();
             match &mesh.instances {
                 Some(inst) => {
-                    inst.expand_into(scene.seed, &mut self.expand_scratch);
+                    let terrain = |id: &str| match scene.nodes.get(id)?.mesh.as_ref()?.geometry {
+                        Geometry::Terrain(ref t) => Some(t),
+                        _ => None,
+                    };
+                    inst.expand_with(scene.seed, terrain, &mut self.expand_scratch);
                     instances.extend(self.expand_scratch.iter().map(|it| {
                         let tint = it
                             .color

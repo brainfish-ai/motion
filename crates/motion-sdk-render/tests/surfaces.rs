@@ -90,3 +90,30 @@ fn fog_defaults_to_the_sky_horizon() {
         "fogged to the horizon colour: {p:?}"
     );
 }
+
+#[test]
+fn rocks_scatter_on_terrain_in_one_draw() {
+    let v = json!({
+        "camera": {"position": [0, 12, 30], "target": [0, 0, 0], "fov": 50},
+        "post": {"bloom": 0, "vignette": 0, "grain": 0, "msaa": 1},
+        "environment": {"background": {"sky": {}}, "fog": {"density": 0.01}},
+        "materials": {"ground": {"color": "#a08060", "roughness": 1}, "rock": {"color": "#605048"}},
+        "nodes": {
+            "ground": {"mesh": {"geometry": {"terrain": {"size": [80, 80], "resolution": 64, "height": 4, "flat": {"radius": 6}}}, "material": "ground"}},
+            "rocks": {"parent": "ground", "mesh": {"geometry": {"icosahedron": {"radius": 0.4}}, "material": "rock",
+                "instances": {"on_terrain": {"terrain": "ground", "count": 200, "exclude": [{"center": [0, 0], "radius": 6}], "clump": 0.5}}}}
+        }
+    });
+    let checked = motion_sdk_spec::validate_value(&v, motion_sdk_spec::Mode::Final);
+    assert!(checked.report.is_ok(), "{:?}", checked.report);
+    let scene: Scene = serde_json::from_value(v).unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let opts = RenderOptions::new(W, H);
+    let a = r.render(0.0, opts).unwrap();
+    let stats = r.stats();
+    assert!(stats.instances > 100, "{stats:?}");
+    assert!(stats.draw_calls <= 3, "{stats:?}");
+    assert_eq!(a.data, r.render(0.0, opts).unwrap().data);
+}

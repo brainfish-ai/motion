@@ -82,6 +82,8 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 ## Outdoor scenes
 
 - Sky: `"environment": {"background": {"sky": {"zenith": "#4a3f9a", "horizon": "#ff9a62", "sun": {"azimuth": -10, "elevation": 4}, "clouds": {"coverage": 0.5}, "haze": 0.4}}}`. `{"sky": {}}` alone is a golden-hour sky. Azimuth is degrees clockwise from -z (the default view direction); `"sun": null` / `"clouds": null` turn them off. Clouds drift with `speed` and are seeded by the scene `seed`.
+- Ground: `{"terrain": {"size": [400, 400], "height": 3, "scale": 25, "flat": {"center": [0, -40], "radius": 30, "falloff": 40}}}` (a level lot inside rolling hills). Mountains: a second, larger terrain far away with `"ridged": true, "height": 60` and a big `flat` radius so they only rise on the horizon.
+- Scatter on it with one instanced draw: a child mesh of the terrain node with `"instances": {"on_terrain": {"terrain": "ground", "count": 800, "scale": [0.2, 0.8], "squash": 0.4, "tilt": 15, "sink": 0.05, "clump": 0.5, "max_slope": 35, "exclude": [{"center": [0, -40], "radius": 18}], "colors": ["#8a7060", "#6a5a50"]}}`.
 - Leave `fog.color` out and fog takes the sky's horizon colour, so distant geometry melts into the sky.
 
 ## Presets
