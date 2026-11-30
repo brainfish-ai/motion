@@ -501,7 +501,11 @@ impl Renderer {
                 p.chromatic_aberration,
                 (self.settings.seed % 9973) as f32,
                 frame % 4096.0,
-                0.0,
+                if p.color_management == motion_sdk_spec::ColorManagement::Legacy {
+                    1.0
+                } else {
+                    0.0
+                },
             ],
             size: [
                 opts.width as f32,

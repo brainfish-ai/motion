@@ -37,6 +37,25 @@ pub fn srgb_to_linear(c: f32) -> f32 {
     }
 }
 
+/// Linear to sRGB for one channel.
+pub fn linear_to_srgb(c: f32) -> f32 {
+    if c <= 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+/// A spec color in the renderer's working space: linear light normally, or
+/// the raw sRGB values under legacy color management.
+pub fn working(c: motion_sdk_spec::Color, legacy: bool) -> [f32; 4] {
+    if legacy {
+        [c.r, c.g, c.b, c.a]
+    } else {
+        linear(c)
+    }
+}
+
 /// Linear RGBA (alpha untouched) from a spec color.
 pub fn linear(c: motion_sdk_spec::Color) -> [f32; 4] {
     [
