@@ -3,7 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Vec3};
+use crate::{Color, Instances, Vec3};
 
 /// A node in the scene graph.
 ///
@@ -121,6 +121,9 @@ pub struct Mesh {
     pub cast_shadows: bool,
     #[serde(default = "yes")]
     pub receive_shadows: bool,
+    /// Draw many copies with a single instanced draw call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instances: Option<Instances>,
 }
 
 /// Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
