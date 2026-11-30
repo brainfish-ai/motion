@@ -1,0 +1,66 @@
+---
+title: Get Started
+description: Install the CLI, give your agent the skills, and render your first scene in a minute.
+---
+
+Motion SDK is an agent-native alternative to Three.js, written in Rust on WebGPU. Your agent writes a scene as JSON, or streams it as small patches. Motion SDK checks every step, answers mistakes with a fix, and renders the same pixels every time: live in the browser, or headless to MP4, GIF and PNG.
+
+New here? The [Introduction](/docs/concepts) explains why it exists and how it fits together.
+
+## Quick Start
+
+Install the CLI from the repo. You need Rust and any GPU, or a software Vulkan driver like Mesa lavapipe.
+
+```bash
+git clone https://github.com/brainfish-ai/motion && cd motion
+cargo install --locked --path crates/motion-sdk-cli
+```
+
+Give your agent the skills:
+
+```bash
+npx skills@latest add brainfish-ai/motion
+```
+
+Then ask it for a scene:
+
+```text
+Use motion-sdk to make a 6 second seamless loop for X: a neon torus knot
+spinning inside a ring of chrome spheres, with the hook "Made by an agent".
+Validate it, render a frame to check it, then export it with the x_1x1 preset.
+```
+
+Or render one of the examples yourself:
+
+```bash
+motion-sdk render examples/viral-x-loop.json --export x_square
+```
+
+## Learn the Basics
+
+<Cards>
+  <Card title="Introduction" href="/docs/concepts" description="Why Motion SDK exists, and how the spec, renderer and exports fit together." />
+  <Card title="Your First Scene" href="/docs/concepts/first-scene" description="Build a scene step by step, validate it and render it." />
+  <Card title="The Scene Document" href="/docs/concepts/scene-document" description="Id-keyed maps, single-key variants, defaults and units." />
+  <Card title="Streaming Patches" href="/docs/concepts/streaming" description="Send a scene as RFC 6902 patches that render as they arrive." />
+</Cards>
+
+## Find a Feature
+
+<Cards>
+  <Card title="Materials" href="/docs/features/materials" description="PBR presets, flat and toon shading, outlines and surfaces." />
+  <Card title="Camera and Shots" href="/docs/features/shots" description="A shot list with hard cuts, waypoints and follow cams." />
+  <Card title="Particles" href="/docs/features/particles" description="Sparks, snow, smoke, spray, trails and streaks." />
+  <Card title="Export" href="/docs/features/export" description="MP4, GIF and PNG with social presets and captions." />
+</Cards>
+
+Or [see every feature](/docs/features).
+
+## Work with Agents
+
+<Cards>
+  <Card title="Skills" href="/docs/agents/skills" description="The Agent Skills that teach your agent to use Motion SDK." />
+  <Card title="llms.txt" href="/docs/agents/llms-txt" description="These docs as Markdown, sized for an agent's context." />
+  <Card title="Error Codes" href="/docs/reference/errors" description="Every validation code and the fix that goes with it." />
+  <Card title="Recreate a Reference Video" href="/docs/guides/recreate-a-reference-video" description="How we rebuild viral animations shot by shot." />
+</Cards>

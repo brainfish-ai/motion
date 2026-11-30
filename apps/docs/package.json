@@ -1,0 +1,30 @@
+{
+  "name": "@motion-sdk/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/prepare.mjs && next dev --port ${DOCS_PORT:-5400}",
+    "build": "node scripts/prepare.mjs && next build",
+    "start": "next start --port ${DOCS_PORT:-5400}",
+    "check": "node scripts/check-reference.mjs",
+    "renders": "node scripts/render-examples.mjs"
+  },
+  "dependencies": {
+    "fumadocs-core": "16.16.2",
+    "fumadocs-mdx": "15.4.6",
+    "geist": "^1.9.2",
+    "next": "16.4.6",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/mdx": "^2.0.14",
+    "@types/react": "~19.2.2",
+    "@types/react-dom": "~19.2.2",
+    "postcss": "^8.5.28",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~5.9.3"
+  }
+}
