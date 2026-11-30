@@ -350,6 +350,7 @@ pub(crate) struct MeshPass {
     opaque_draws: usize,
     /// The last prepared view was orthographic (flat 2D: layers order
     /// text and see-through shapes together, see [`MeshPass::flat_view`]).
+    #[cfg(feature = "motion-graphics")]
     flat: bool,
     instance_buf: wgpu::Buffer,
     instance_capacity: usize,
@@ -715,6 +716,7 @@ impl MeshPass {
             blend_scratch: Vec::new(),
             draws: Vec::new(),
             opaque_draws: 0,
+            #[cfg(feature = "motion-graphics")]
             flat: false,
             instance_buf: instance_buffer(device, 64),
             instance_capacity: 64,
@@ -1906,8 +1908,14 @@ impl MeshPass {
         self.blend_scratch.clear();
         self.draws.clear();
         let mut culled = 0u32;
+        #[cfg(feature = "motion-graphics")]
         let ortho = view_proj.row(3).truncate().length_squared() < 1e-12;
-        self.flat = ortho;
+        #[cfg(not(feature = "motion-graphics"))]
+        let ortho = false;
+        #[cfg(feature = "motion-graphics")]
+        {
+            self.flat = ortho;
+        }
         for item in &self.items {
             let n = item.node as usize;
             if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
@@ -2245,6 +2253,7 @@ impl MeshPass {
     /// Whether the last prepared view was orthographic. Flat 2D scenes
     /// stack see-through shapes by layer under text, so the renderer draws
     /// text after them there.
+    #[cfg(feature = "motion-graphics")]
     pub fn flat_view(&self) -> bool {
         self.flat
     }

@@ -35,6 +35,8 @@ pub struct Node {
     /// viewer (+Z), so with an orthographic camera looking down -Z higher
     /// layers draw on top. Inherited by children (a group's layer lifts
     /// everything in it).
+    /// Authoring builds only (the browser loads the authoring bundle for it).
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     #[schemars(range(min = -1000, max = 1000))]
     pub layer: i32,
@@ -337,6 +339,7 @@ pub struct ModelAnimation {
     pub looped: bool,
 }
 
+#[cfg(feature = "authoring")]
 fn is_zero_i32(v: &i32) -> bool {
     *v == 0
 }
