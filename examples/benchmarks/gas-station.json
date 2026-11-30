@@ -63,10 +63,10 @@
   "materials": {
                 "ground": {
                             "preset": "gravel",
-                            "color": "#62464a",
-                            "surface": {"pattern": "gravel", "color": "#2c1c24", "scale": 0.09, "contrast": 0.6, "bump": 0.8}
+                            "color": "#6e6058",
+                            "surface": {"pattern": "gravel", "color": "#383029", "scale": 0.09, "contrast": 0.6, "bump": 0.8}
                           },
-                "rock": {"color": "#a88090", "roughness": 0.9, "surface": {"pattern": "rock", "color": "#5a4050", "scale": 0.15, "bump": 0.8}},
+                "rock": {"color": "#9c8c88", "roughness": 0.9, "surface": {"pattern": "rock", "color": "#544846", "scale": 0.15, "bump": 0.8}},
                 "scrub": {"color": "#8a6a58", "roughness": 1},
                 "mountain": {
                               "color": "#5a3a6e",
@@ -178,16 +178,16 @@
                                 }
                       },
             "mountains": {
-                            "transform": {"position": [0, 0, -380]},
+                            "transform": {"position": [0, -6, -470]},
                             "mesh": {
                                       "geometry": {
                                                     "terrain": {
-                                                                "size": [1800, 700],
+                                                                "size": [2400, 700],
                                                                 "resolution": 320,
-                                                                "height": 95,
+                                                                "height": 120,
                                                                 "scale": 170,
                                                                 "ridged": true,
-                                                                "octaves": 6,
+                                                                "octaves": 4,
                                                                 "flat": {"center": [0, 330], "radius": 250, "falloff": 160},
                                                                 "seed": 11
                                                               }
@@ -212,7 +212,7 @@
                                                                         "sink": 0.03,
                                                                         "clump": 0.5,
                                                                         "exclude": [{"center": [4, -2], "radius": 11}],
-                                                                        "colors": ["#ffffff", "#d8c0c8", "#b8a0b0"]
+                                                                        "colors": ["#ffffff", "#d0c4c0", "#aca09c"]
                                                                       }
                                                       }
                                       }
@@ -231,7 +231,7 @@
                                                                   "squash": 0.5,
                                                                   "tilt": 20,
                                                                   "exclude": [{"center": [4, -2], "radius": 11}],
-                                                                  "colors": ["#ffffff", "#c8a8b0", "#9a7c88", "#e0c8c0"]
+                                                                  "colors": ["#ffffff", "#bcaeaa", "#8c807c", "#d8ccc4"]
                                                                 }
                                                 }
                                   }
