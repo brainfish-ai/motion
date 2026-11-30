@@ -119,19 +119,21 @@ enum Variant {
 }
 
 /// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
-/// the `fog-scatter` feature is on (kept out of the lean player).
+/// the `fog-scatter` feature is on and the 2D clip test when
+/// `motion-graphics` is (both kept out of the lean player).
 pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
+    let src = std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"));
+    #[cfg(feature = "motion-graphics")]
+    let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned(crate::clip::splice(&src));
     #[cfg(feature = "fog-scatter")]
-    {
-        let src = crate::shader!("mesh.wgsl");
+    let src: std::borrow::Cow<'static, str> = {
         let from = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
         debug_assert!(src.contains(from), "fog anchor missing from mesh.wgsl");
         let to =
             "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n";
         std::borrow::Cow::Owned(src.replacen(from, to, 1) + crate::shader!("scatter.wgsl"))
-    }
-    #[cfg(not(feature = "fog-scatter"))]
-    std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"))
+    };
+    src
 }
 
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.

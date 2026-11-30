@@ -177,6 +177,11 @@ impl SpritePass {
     ) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("sprite"),
+            #[cfg(feature = "motion-graphics")]
+            source: wgpu::ShaderSource::Wgsl(
+                crate::clip::splice(crate::shader!("sprite.wgsl")).into(),
+            ),
+            #[cfg(not(feature = "motion-graphics"))]
             source: wgpu::ShaderSource::Wgsl(crate::shader!("sprite.wgsl").into()),
         });
         let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {

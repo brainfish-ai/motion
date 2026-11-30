@@ -131,16 +131,10 @@ struct VsOut {
     @location(7) @interpolate(flat) clip1: vec4<f32>,
 };
 
-// 2D clip region (node `clip`): c0 = centre xy, unit x axis; c1 = half
-// size, corner radius, enabled. True when `p` (world xy) is outside it.
+// 2D clip region (node `clip`). This stub never clips; with the
+// `motion-graphics` feature `crate::clip::splice` swaps in clip.wgsl.
 fn clipped(p: vec2<f32>, c0: vec4<f32>, c1: vec4<f32>) -> bool {
-    if (c1.w < 0.5) {
-        return false;
-    }
-    let d = p - c0.xy;
-    let l = vec2<f32>(dot(d, c0.zw), dot(d, vec2<f32>(-c0.w, c0.z)));
-    let q = abs(l) - c1.xy + vec2<f32>(c1.z);
-    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - c1.z > 0.0;
+    return false;
 }
 
 

@@ -38,8 +38,31 @@ pub(crate) fn find(
     None
 }
 
+/// The mesh or sprite shader with the real clip test spliced in for the
+/// stub `clipped` (the lean player keeps the stub, which never clips).
+#[cfg(feature = "motion-graphics")]
+pub(crate) fn splice(src: &str) -> String {
+    let at = src.find("fn clipped(").expect("clipped stub missing");
+    let stub = "return false;";
+    let ret = at + src[at..].find(stub).expect("clipped stub body missing");
+    let mut out = String::with_capacity(src.len() + 512);
+    out.push_str(&src[..ret]);
+    out.push_str("return clip_outside(p,c0,c1);");
+    out.push_str(&src[ret + stub.len()..]);
+    out.push_str(crate::shader!("clip.wgsl"));
+    out
+}
+
 /// Shader form this frame: centre xy + unit x axis, half size + radius +
 /// enabled (all zero when unclipped).
+#[cfg(not(feature = "motion-graphics"))]
+pub(crate) fn raw(_: &ClipSpec, _: &FrameState) -> [[f32; 4]; 2] {
+    [[0.0; 4]; 2]
+}
+
+/// Shader form this frame: centre xy + unit x axis, half size + radius +
+/// enabled (all zero when unclipped).
+#[cfg(feature = "motion-graphics")]
 pub(crate) fn raw(clip: &ClipSpec, frame: &FrameState) -> [[f32; 4]; 2] {
     let Some((n, [w, h, r, ox, oy])) = *clip else {
         return [[0.0; 4]; 2];
@@ -58,4 +81,16 @@ pub(crate) fn raw(clip: &ClipSpec, frame: &FrameState) -> [[f32; 4]; 2] {
         [c.x, c.y, u.x, u.y],
         [w * 0.5 * sx, h * 0.5 * sy, r * sx.min(sy), 1.0],
     ]
+}
+
+#[cfg(all(test, feature = "motion-graphics"))]
+mod tests {
+    #[test]
+    fn splice_swaps_the_stub_for_the_real_test() {
+        for src in [crate::shader!("mesh.wgsl"), crate::shader!("sprite.wgsl")] {
+            let out = super::splice(src);
+            assert!(out.contains("return clip_outside(p,c0,c1);"));
+            assert!(out.contains("fn clip_outside("));
+        }
+    }
 }
