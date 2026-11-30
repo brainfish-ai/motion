@@ -110,6 +110,11 @@
     "message": "<the parser's message>",
     "suggested_fix": "validate with the authoring build or `motion-sdk validate` for the exact path"
   },
+  "invalid_shape": {
+    "description": "A 2D shape with no kind or several, a polygon under 3 points, or a Bézier chain that is not 3k+1 points.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"s\": {\"mesh\": {\"geometry\": {\"shape\": {\"rect\": [2, 1], \"circle\": 1}}}}}}"
+  },
   "invalid_signal": {
     "description": "A signal with no phases, or a reference to a missing signal.",
     "mode": "final",
