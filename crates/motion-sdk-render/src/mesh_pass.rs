@@ -238,6 +238,11 @@ pub(crate) struct MeshPass {
     slots: Vec<SlotRaw>,
     /// Textures the materials map: (name, src), unique by name.
     wanted: Vec<(String, String)>,
+    /// Loaded glTF models by `src`, and the `src`s the scene wants that are
+    /// not loaded yet.
+    #[cfg(feature = "models")]
+    models: Vec<(String, crate::model::Model)>,
+    wanted_models: Vec<String>,
     bind_layout: wgpu::BindGroupLayout,
     shadow_sampler: wgpu::Sampler,
     /// Some material has an outline: run the outline pass.
@@ -510,6 +515,9 @@ impl MeshPass {
             slot_buf,
             slots: Vec::new(),
             wanted: Vec::new(),
+            #[cfg(feature = "models")]
+            models: Vec::new(),
+            wanted_models: Vec::new(),
             bind_layout: layout,
             shadow_sampler,
             has_outline: false,
@@ -729,11 +737,51 @@ impl MeshPass {
         map
     }
 
-    fn mesh_index(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, g: &Geometry) -> u32 {
+    /// Models the scene uses that are not loaded: their `src`s.
+    pub fn missing_models(&self) -> &[String] {
+        &self.wanted_models
+    }
+
+    /// Store a parsed model for `src` (call `rebuild` after).
+    #[cfg(feature = "models")]
+    pub fn insert_model(&mut self, src: &str, model: crate::model::Model) {
+        self.models.retain(|(s, _)| s != src);
+        self.meshes
+            .retain(|m| !matches!(&m.geometry, Geometry::Model(g) if g.src == src));
+        self.models.push((src.to_string(), model));
+    }
+
+    /// `None` while the geometry's model is not loaded.
+    fn mesh_index(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        g: &Geometry,
+    ) -> Option<u32> {
         if let Some(i) = self.meshes.iter().position(|m| &m.geometry == g) {
-            return i as u32;
+            return Some(i as u32);
         }
-        let data = geometry::build(g);
+        let data = match g {
+            Geometry::Model(m) => {
+                #[cfg(feature = "models")]
+                if let Some((_, model)) = self.models.iter().find(|(s, _)| *s == m.src) {
+                    model.select(m.mesh.as_deref(), m.fit)
+                } else {
+                    if !self.wanted_models.contains(&m.src) {
+                        self.wanted_models.push(m.src.clone());
+                    }
+                    return None;
+                }
+                #[cfg(not(feature = "models"))]
+                {
+                    if !self.wanted_models.contains(&m.src) {
+                        self.wanted_models.push(m.src.clone());
+                    }
+                    return None;
+                }
+            }
+            _ => geometry::build(g),
+        };
         let vertices = upload_buffer(
             device,
             queue,
@@ -755,7 +803,7 @@ impl MeshPass {
             index_count: data.indices.len() as u32,
             radius: data.radius,
         });
-        (self.meshes.len() - 1) as u32
+        Some((self.meshes.len() - 1) as u32)
     }
 
     /// Rebuild draw items from the scene (on structure/geometry/material
@@ -777,6 +825,7 @@ impl MeshPass {
             ));
         }
         self.items.clear();
+        self.wanted_models.clear();
         let mut used = vec![false; self.meshes.len()];
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
@@ -785,7 +834,9 @@ impl MeshPass {
             let Some(mesh) = node.mesh.as_ref() else {
                 continue;
             };
-            let mesh_idx = self.mesh_index(device, queue, &mesh.geometry);
+            let Some(mesh_idx) = self.mesh_index(device, queue, &mesh.geometry) else {
+                continue;
+            };
             if mesh_idx as usize >= used.len() {
                 used.resize(mesh_idx as usize + 1, false);
             }

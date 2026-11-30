@@ -15,6 +15,10 @@ const logs: string[] = [];
 const CHECKER =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAHUlEQVR42mP4r6DwHxkrOPxHwQx0UIAugK6BDgoA3a2TgW3VlccAAAAASUVORK5CYII=";
 
+/** A 2x2 quad as a .glb (one mesh, positions and indices). */
+const QUAD_GLB =
+  "data:model/gltf-binary;base64,Z2xURgIAAAAMAgAAtAEAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwic2NlbmVzIjpbeyJub2RlcyI6WzBdfV0sIm5vZGVzIjpbeyJtZXNoIjowfV0sIm1lc2hlcyI6W3sicHJpbWl0aXZlcyI6W3siYXR0cmlidXRlcyI6eyJQT1NJVElPTiI6MH0sImluZGljZXMiOjF9XX1dLCJidWZmZXJzIjpbeyJieXRlTGVuZ3RoIjo2MH1dLCJidWZmZXJWaWV3cyI6W3siYnVmZmVyIjowLCJieXRlTGVuZ3RoIjo0OH0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjQ4LCJieXRlTGVuZ3RoIjoxMn1dLCJhY2Nlc3NvcnMiOlt7ImJ1ZmZlclZpZXciOjAsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50Ijo0LCJ0eXBlIjoiVkVDMyIsIm1pbiI6Wy0xLC0xLDBdLCJtYXgiOlsxLDEsMF19LHsiYnVmZmVyVmlldyI6MSwiY29tcG9uZW50VHlwZSI6NTEyMywiY291bnQiOjYsInR5cGUiOiJTQ0FMQVIifV19ICAgPAAAAEJJTgAAAIC/AACAvwAAAAAAAIA/AACAvwAAAAAAAIA/AACAPwAAAAAAAIC/AACAPwAAAAAAAAEAAgAAAAIAAwA=";
+
 test.afterEach(async ({ page }, info) => {
   if (info.status !== info.expectedStatus) {
     const gpu = await page.evaluate(() => window.motion?.player?.gpuError() ?? "").catch(() => "");
@@ -89,6 +93,31 @@ test.describe("playground", () => {
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
     expect(await shoot(page, `${backend}-texture-after`)).not.toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test("loads a patched-in glTF model", async ({ page }, info) => {
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "slide-hero");
+    const before = await shoot(page, `${backend}-model-before`);
+    const draws = await page.evaluate(() => window.motion.player!.stats.drawCalls);
+    await page.evaluate((src) => {
+      window.motion.player!.patch([
+        {
+          op: "add",
+          path: "/nodes/card",
+          value: {
+            transform: { position: [-2.5, 0.6, 1] },
+            mesh: { geometry: { model: { src, fit: 1.4 } }, material: "trim" },
+          },
+        },
+      ]);
+    }, QUAD_GLB);
+    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 1);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
+    expect(await page.evaluate(() => window.motion.player!.stats.drawCalls)).toBe(draws + 1);
+    expect(await shoot(page, `${backend}-model-after`)).not.toBe(before);
     expect(errors).toEqual([]);
   });
 

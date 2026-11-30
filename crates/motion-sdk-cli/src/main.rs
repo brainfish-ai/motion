@@ -291,6 +291,9 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
     for err in renderer.load_textures(scene, base) {
         eprintln!("warning: {err} (drawing it as plain colour)");
     }
+    for err in renderer.load_models(scene, base) {
+        eprintln!("warning: {err} (not drawn)");
+    }
     let init = start.elapsed();
     if still {
         let output = args

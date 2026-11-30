@@ -22,13 +22,14 @@ export interface PlayerOptions {
   /** Force a backend; default picks WebGPU when an adapter is available. */
   backend?: "auto" | Backend;
   /**
-   * Load the authoring bundle (prefabs, repeats, full validation with JSON
-   * Pointer paths). `"auto"` (default) picks it when the initial scene uses
-   * templates; pass `true` when you will stream templated patches later
-   * (agents, editors). The WebGL2 fallback always includes authoring.
+   * Load the authoring bundle (prefabs, repeats, glTF models, full
+   * validation with JSON Pointer paths). `"auto"` (default) picks it when the
+   * initial scene uses templates or models; pass `true` when you will stream
+   * them in later (agents, editors). The WebGL2 fallback always includes
+   * authoring.
    */
   authoring?: boolean | "auto";
-  /** Base URL that relative texture `src` paths resolve against (default: the page). */
+  /** Base URL that relative texture and model `src` paths resolve against (default: the page). */
   textureBase?: string;
   /** Base URL for the font files (default `/fonts/`). Fonts load on demand. */
   fontBase?: string;
@@ -87,6 +88,8 @@ export async function detectBackend(): Promise<Backend> {
 
 /** Bit of `Engine.frame`'s result: mapped textures wait for loading. */
 const TEXTURES_MISSING = 1 << 30;
+/** Bit of `Engine.frame`'s result: glTF models wait for loading. */
+const MODELS_MISSING = 1 << 29;
 /** The engine's texture layer edge: images are stretched to this square. */
 const TEXTURE_EDGE = 1024;
 
@@ -104,9 +107,9 @@ async function decodeImage(url: string) {
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
 }
 
-/** Whether a scene uses prefabs or repeats (cheap, may over-report). */
+/** Whether a scene uses prefabs, repeats or glTF models (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat)"\s*:/.test(json);
+  return /"(prefabs|use|repeat|model)"\s*:/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
@@ -219,8 +222,11 @@ export class Player {
   private loadingFonts = 0;
   /** Textures decoded and handed to the engine so far. */
   texturesLoaded = 0;
+  /** Models loaded so far (glTF `src`s fetched and handed to the engine). */
+  modelsLoaded = 0;
   /** `name\u0000src` of textures being fetched (a changed src reloads). */
   private loadingTextures = new Set<string>();
+  private loadingModels = new Set<string>();
   private rejectedSeen = 0;
   private readonly cleanup: (() => void)[] = [];
 
@@ -249,6 +255,7 @@ export class Player {
     this.statsView = new Float32Array(0);
     this.loadingFonts = 0;
     this.loadingTextures.clear();
+    this.loadingModels.clear();
     this.bindInput();
   }
 
@@ -466,10 +473,30 @@ export class Player {
       void this.recover();
       return;
     }
-    const fonts = missing & ~TEXTURES_MISSING & ~this.loadingFonts;
+    const fonts = missing & ~(TEXTURES_MISSING | MODELS_MISSING) & ~this.loadingFonts;
     if (fonts) this.loadFonts(fonts);
     if (missing & TEXTURES_MISSING) this.loadTextures();
+    if (missing & MODELS_MISSING) this.loadModels();
   };
+
+  private loadModels(): void {
+    for (const src of this.engine.missing_models().split("\n")) {
+      if (!src || this.loadingModels.has(src)) continue;
+      this.loadingModels.add(src);
+      const engine = this.engine;
+      fetch(new URL(src, this.options.textureBase ?? document.baseURI).href)
+        .then((r) => {
+          if (!r.ok) throw new Error(`${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((buf) => {
+          if (engine !== this.engine) return;
+          engine.load_model(src, new Uint8Array(buf));
+          this.modelsLoaded++;
+        })
+        .catch((e) => this.options.onError?.(`could not load model ${src}: ${e}`));
+    }
+  }
 
   private loadTextures(): void {
     for (const line of this.engine.missing_textures().split("\n")) {
