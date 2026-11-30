@@ -83,13 +83,21 @@ impl Gpu {
     }
 
     /// Best supported MSAA sample count `<= wanted` for HDR targets.
+    ///
+    /// Without `TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` (not requested, so
+    /// native output matches WebGPU in the browser) only 1 and 4 are valid.
     pub fn sample_count(&self, wanted: u8) -> u32 {
+        let adapter_specific = self
+            .device
+            .features()
+            .contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES);
         let flags = self
             .adapter
             .get_texture_format_features(crate::HDR_FORMAT)
             .flags;
         [8u32, 4, 2]
             .into_iter()
+            .filter(|&n| adapter_specific || n == 4)
             .find(|&n| n <= wanted as u32 && flags.sample_count_supported(n))
             .unwrap_or(1)
     }
