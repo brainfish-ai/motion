@@ -28,6 +28,7 @@ pub mod shot;
 pub mod state_machine;
 pub mod timeline;
 pub mod validate;
+pub mod value_de;
 
 pub use camera::*;
 pub use color::*;

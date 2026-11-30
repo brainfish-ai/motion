@@ -54,6 +54,7 @@ impl Targets {
         height: u32,
         samples: u32,
         headless: bool,
+        depth_sampled: bool,
     ) -> Self {
         use wgpu::TextureUsages as U;
         let view = |t: wgpu::Texture| t.create_view(&Default::default());
@@ -84,7 +85,11 @@ impl Targets {
             height,
             samples,
             DEPTH_FORMAT,
-            U::RENDER_ATTACHMENT,
+            if depth_sampled {
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING
+            } else {
+                U::RENDER_ATTACHMENT
+            },
         ));
         let output = headless.then(|| {
             let texture = tex(

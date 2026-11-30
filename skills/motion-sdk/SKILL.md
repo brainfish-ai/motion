@@ -79,6 +79,15 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows).
 - `post.color_management: "legacy"` + `"tone_mapping": "none"` reproduces the flat, washed-out look of older three.js demos (colors used as written, no linear-light conversion).
 
+## Lens and grade (`post`)
+
+- Glow: `bloom` (strength, 0.4 default), `bloom_threshold` (HDR brightness that starts glowing, 1.2), `bloom_radius` (0 a tight halo, 1 a wide haze; neon tubes look best at 0.6 to 0.8 with emissive_intensity 4+).
+- `mist`: a soft, wide haze around everything bright (night air, the painterly glow of streetlights); 0.2 to 0.4 is plenty.
+- `exposure` in stops (+1 doubles the light), before tone mapping (`neutral` default, `aces`, `agx` for neon, `none`).
+- `grade`: `{"contrast": 1.1, "saturation": 1.2, "temperature": 0.3, "tint": 0, "shadows": "#1a3050", "highlights": "#ffb070", "split": 0.3}`; temperature + is warmer, shadows/highlights split-tone.
+- `dof`: `{"focus": "hero", "aperture": 1.8}` keeps the node sharp and blurs what is nearer or farther (`distance` in metres instead of a node; `max_blur` caps it as a fraction of frame height). It is physical: wide shots (fov 50+) stay mostly sharp, so pair it with a long lens (fov 15 to 30) for a shallow look.
+- `grain`, `vignette` and `chromatic_aberration` finish it.
+
 ## Outdoor scenes
 
 - Sky: `"environment": {"background": {"sky": {"zenith": "#4a3f9a", "horizon": "#ff9a62", "sun": {"azimuth": -10, "elevation": 4}, "clouds": {"coverage": 0.5}, "haze": 0.4}}}`. `{"sky": {}}` alone is a golden-hour sky. Azimuth is degrees clockwise from -z (the default view direction); `"sun": null` / `"clouds": null` turn them off. Clouds drift with `speed` and are seeded by the scene `seed`.
