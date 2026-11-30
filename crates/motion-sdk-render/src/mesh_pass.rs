@@ -1251,7 +1251,8 @@ impl MeshPass {
                 f.density,
                 working(f.color.unwrap_or_else(|| env.background.horizon()), legacy),
             ),
-            None => (0.0, [0.0; 4]),
+            // No fog, but water still reflects the horizon where it is empty.
+            None => (0.0, working(env.background.horizon(), legacy)),
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
