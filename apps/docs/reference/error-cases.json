@@ -59,6 +59,11 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"position\", \"keyframes\": []}}}}"
   },
+  "fill_empty": {
+    "description": "A flood `fill` block whose `to` corner isn't past `from` on both axes, so it holds no water.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"water\": {\"flood\": {\"size\": [20, 10], \"fill\": [{\"from\": [-5, -5], \"to\": [-8, 5], \"height\": 2}]}}}}"
+  },
   "invalid_color": {
     "description": "A colour that isn't sRGB hex.",
     "mode": "final",

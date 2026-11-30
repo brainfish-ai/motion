@@ -107,6 +107,15 @@
     "severity": "warning",
     "suggested_fix": "add keyframes: {\"op\":\"add\",\"path\":\"/timeline/tracks/t/keyframes/-\",\"value\":{\"t\":0,\"value\":...}}"
   },
+  "fill_empty": {
+    "description": "A flood `fill` block whose `to` corner isn't past `from` on both axes, so it holds no water.",
+    "message": "a fill block needs `to` past `from` on both axes",
+    "mode": "final",
+    "path": "/nodes/water/flood/fill/0/to/0",
+    "scene": "{\"nodes\": {\"water\": {\"flood\": {\"size\": [20, 10], \"fill\": [{\"from\": [-5, -5], \"to\": [-8, 5], \"height\": 2}]}}}}",
+    "severity": "error",
+    "suggested_fix": "swap the corners or widen the block"
+  },
   "invalid_color": {
     "description": "A colour that isn't sRGB hex.",
     "message": "invalid color: expected a hex string like \"#ff3366\" or \"#ff336680\"",
