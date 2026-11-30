@@ -1,0 +1,16 @@
+[package]
+name = "scenewright-cli"
+description = "Scenewright command line: validate specs and render headless PNG/MP4/GIF (planned)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+scenewright-spec.workspace = true
+
+[lints]
+workspace = true
