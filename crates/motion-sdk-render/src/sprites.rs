@@ -325,7 +325,21 @@ impl SpritePass {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
             };
-            if let Some(text) = &node.text {
+            // Extruded text is drawn by the mesh pass; its font still has
+            // to be asked for.
+            #[cfg(feature = "text3d")]
+            let text = match &node.text {
+                Some(t) if t.depth > 0.0 => {
+                    if !self.atlas.fonts().contains(t.font) {
+                        self.atlas.missing |= 1 << crate::text::font_index(t.font);
+                    }
+                    None
+                }
+                t => t.as_ref(),
+            };
+            #[cfg(not(feature = "text3d"))]
+            let text = node.text.as_ref();
+            if let Some(text) = text {
                 let mut quads = Vec::new();
                 self.atlas.layout(text, &mut quads);
                 total += quads.len();

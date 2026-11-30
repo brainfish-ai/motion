@@ -23,7 +23,7 @@ pub struct MeshData {
 }
 
 impl MeshData {
-    fn push(&mut self, p: Vec3, n: Vec3, uv: [f32; 2]) -> u32 {
+    pub(crate) fn push(&mut self, p: Vec3, n: Vec3, uv: [f32; 2]) -> u32 {
         self.vertices.push(Vertex {
             position: p.into(),
             normal: n.normalize_or_zero().into(),
@@ -88,6 +88,7 @@ impl MeshData {
 
 /// Build the mesh for a geometry. Segment counts are fixed per variant so the
 /// output is deterministic.
+#[allow(unreachable_patterns)]
 pub fn build(g: &Geometry) -> MeshData {
     // Models come from their loaded file (`model::Model::select`).
     let mut m = MeshData::default();
@@ -102,6 +103,8 @@ pub fn build(g: &Geometry) -> MeshData {
                 (n * radius, n)
             });
         }
+        #[cfg(feature = "motion-graphics")]
+        Geometry::Shape(ref s) => crate::shape2d::build(s, &mut m),
         Geometry::Plane { size } => {
             let (w, h) = (size[0] / 2.0, size[1] / 2.0);
             m.surface(1, 1, |u, v| {
@@ -198,6 +201,8 @@ pub fn build(g: &Geometry) -> MeshData {
                 }
             }
         }
+        // Vector shapes when the spec has them but `motion-graphics` is off.
+        _ => {}
     }
     m.finish()
 }

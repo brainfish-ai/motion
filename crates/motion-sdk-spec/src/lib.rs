@@ -27,6 +27,8 @@ pub mod physics;
 pub mod prefab;
 pub mod scene;
 pub mod schema;
+#[cfg(feature = "authoring")]
+pub mod shape;
 pub mod shot;
 pub mod state_machine;
 pub mod timeline;
@@ -50,6 +52,8 @@ pub use physics::*;
 pub use prefab::*;
 pub use scene::*;
 pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
+#[cfg(feature = "authoring")]
+pub use shape::Shape;
 pub use shot::*;
 pub use state_machine::*;
 pub use timeline::*;

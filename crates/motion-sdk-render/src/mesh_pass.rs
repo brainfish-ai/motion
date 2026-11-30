@@ -255,6 +255,9 @@ struct Item {
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
+    /// Extruded text with an entrance: how each glyph instance moves.
+    #[cfg(feature = "text3d")]
+    glyphs: Option<Box<crate::text3d::GlyphAnim>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -348,6 +351,10 @@ pub(crate) struct MeshPass {
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw)>,
     draws: Vec<Draw>,
     opaque_draws: usize,
+    /// The last prepared view was orthographic (flat 2D: layers order
+    /// text and see-through shapes together, see [`MeshPass::flat_view`]).
+    #[cfg(feature = "motion-graphics")]
+    flat: bool,
     instance_buf: wgpu::Buffer,
     instance_capacity: usize,
     expand_scratch: Vec<Instance>,
@@ -361,6 +368,9 @@ pub(crate) struct MeshPass {
     cascade_mats: Vec<Mat4>,
     /// `lighting.shadows` cascades and reach.
     cascade_setting: (u32, f32),
+    /// Faces for extruded text (shared with the sprite pass's atlas).
+    #[cfg(feature = "text3d")]
+    fonts: crate::text::Fonts,
     shadow_view: wgpu::TextureView,
     shadow_light: Option<ShadowLight>,
     shadow_enabled: bool,
@@ -712,6 +722,8 @@ impl MeshPass {
             blend_scratch: Vec::new(),
             draws: Vec::new(),
             opaque_draws: 0,
+            #[cfg(feature = "motion-graphics")]
+            flat: false,
             instance_buf: instance_buffer(device, 64),
             instance_capacity: 64,
             expand_scratch: Vec::new(),
@@ -721,6 +733,8 @@ impl MeshPass {
             cascade_groups,
             cascade_mats: Vec::with_capacity(MAX_CASCADES),
             cascade_setting: (0, 0.0),
+            #[cfg(feature = "text3d")]
+            fonts: crate::text::Fonts::default_set(),
             shadow_view,
             shadow_light: None,
             shadow_enabled: false,
@@ -1498,7 +1512,105 @@ impl MeshPass {
                 interactive: false,
                 water: mat.water,
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
+                #[cfg(feature = "text3d")]
+                glyphs: None,
             });
+        }
+    }
+
+    /// Faces for extruded text (call `rebuild` after).
+    #[cfg(feature = "text3d")]
+    pub fn set_fonts(&mut self, fonts: crate::text::Fonts) {
+        self.fonts = fonts;
+    }
+
+    /// Extruded text: one owned mesh per distinct glyph of each text node
+    /// with `depth`, drawn as one instance per occurrence.
+    #[cfg(feature = "text3d")]
+    fn add_texts(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        graph: &SceneGraph,
+        mats: &BTreeMap<String, ResolvedMat>,
+    ) {
+        for (i, id) in graph.ids.iter().enumerate() {
+            let Some(text) = scene.nodes.get(id).and_then(|n| n.text.as_ref()) else {
+                continue;
+            };
+            if text.depth <= 0.0 {
+                continue;
+            }
+            let Some(font) = self.fonts.face(text.font) else {
+                continue;
+            };
+            let built = crate::text3d::build(font, text);
+            let mat = text
+                .material
+                .as_deref()
+                .and_then(|m| mats.get(m))
+                .or_else(|| mats.get(""))
+                .copied()
+                .unwrap_or(ResolvedMat {
+                    index: 0,
+                    transparent: false,
+                    variant: Variant::Pbr,
+                    water: false,
+                });
+            for (k, (data, center)) in built.meshes.iter().enumerate() {
+                let vertices = upload_buffer(
+                    device,
+                    queue,
+                    "glyph vertices",
+                    bytemuck::cast_slice(&data.vertices),
+                    wgpu::BufferUsages::VERTEX,
+                );
+                let indices = upload_buffer(
+                    device,
+                    queue,
+                    "glyph indices",
+                    bytemuck::cast_slice(&data.indices),
+                    wgpu::BufferUsages::INDEX,
+                );
+                self.meshes.push(GpuMesh {
+                    geometry: Geometry::Plane { size: [0.0; 2] },
+                    vertices,
+                    indices,
+                    index_count: data.indices.len() as u32,
+                    radius: data.radius,
+                    owned: true,
+                });
+                let mine = || {
+                    built
+                        .glyphs
+                        .iter()
+                        .enumerate()
+                        .filter(move |(_, g)| g.0 == k)
+                };
+                let instances = mine()
+                    .map(|(_, g)| (Mat4::from_translation(g.1), [1.0; 3]))
+                    .collect();
+                let glyphs = text.animate_in.as_ref().map(|anim| {
+                    Box::new(crate::text3d::GlyphAnim {
+                        anim: anim.clone(),
+                        size: text.size,
+                        glyphs: mine().map(|(i, g)| (i as u32, g.1 + *center)).collect(),
+                    })
+                });
+                self.items.push(Item {
+                    node: i as u32,
+                    mesh: (self.meshes.len() - 1) as u32,
+                    material: mat.index,
+                    transparent: mat.transparent,
+                    variant: mat.variant,
+                    shadow_flags: if mat.transparent { 2.0 } else { 3.0 },
+                    interactive: false,
+                    water: false,
+                    instances,
+                    glyphs,
+                });
+            }
         }
     }
 
@@ -1622,7 +1734,16 @@ impl MeshPass {
                 interactive: node.interactive,
                 water: mat.water,
                 instances,
+                #[cfg(feature = "text3d")]
+                glyphs: None,
             });
+        }
+        #[cfg(feature = "text3d")]
+        {
+            let before = self.meshes.len();
+            self.add_texts(device, queue, scene, graph, &mats);
+            used.resize(before, false);
+            used.resize(self.meshes.len(), true);
         }
         self.has_water = self.items.iter().any(|it| it.water);
         if self.surface_pipelines.is_none()
@@ -1902,6 +2023,14 @@ impl MeshPass {
         self.blend_scratch.clear();
         self.draws.clear();
         let mut culled = 0u32;
+        #[cfg(feature = "motion-graphics")]
+        let ortho = view_proj.row(3).truncate().length_squared() < 1e-12;
+        #[cfg(not(feature = "motion-graphics"))]
+        let ortho = false;
+        #[cfg(feature = "motion-graphics")]
+        {
+            self.flat = ortho;
+        }
         for item in &self.items {
             let n = item.node as usize;
             if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
@@ -1922,6 +2051,19 @@ impl MeshPass {
             let moving = frame.path_instances(item.node);
             for (k, (local, tint)) in item.instances.iter().enumerate() {
                 let local = moving.and_then(|m| m.get(k)).unwrap_or(local);
+                #[cfg(feature = "text3d")]
+                let (local, alpha) = match &item.glyphs {
+                    Some(g) => g.pose(k, *local, frame.time),
+                    None => (*local, 1.0),
+                };
+                #[cfg(feature = "text3d")]
+                let local = &local;
+                #[cfg(feature = "text3d")]
+                if alpha <= 0.0 {
+                    continue;
+                }
+                #[cfg(feature = "text3d")]
+                let (opacity, transparent) = (opacity * alpha, transparent || alpha < 1.0);
                 let model = world * *local;
                 let center = model.w_axis.truncate();
                 let scale = model
@@ -1963,12 +2105,14 @@ impl MeshPass {
                     ],
                 };
                 if transparent {
-                    self.blend_scratch.push((
-                        center.distance_squared(cam_pos),
-                        item.mesh,
-                        item.variant,
-                        raw,
-                    ));
+                    // Orthographic (2D) views sort by depth along the view,
+                    // so layers stack regardless of sideways distance.
+                    let key = if ortho {
+                        view_proj.project_point3(center).z
+                    } else {
+                        center.distance_squared(cam_pos)
+                    };
+                    self.blend_scratch.push((key, item.mesh, item.variant, raw));
                 } else {
                     push_draw(
                         &mut self.draws,
@@ -2232,6 +2376,14 @@ impl MeshPass {
                 0..self.opaque_draws,
             );
         }
+    }
+
+    /// Whether the last prepared view was orthographic. Flat 2D scenes
+    /// stack see-through shapes by layer under text, so the renderer draws
+    /// text after them there.
+    #[cfg(feature = "motion-graphics")]
+    pub fn flat_view(&self) -> bool {
+        self.flat
     }
 
     pub fn draw_transparent<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {

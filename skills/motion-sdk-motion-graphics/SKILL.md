@@ -12,11 +12,19 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 - `"camera": {"projection": "orthographic", "ortho_height": 10, "position": [0, 0, 10]}`. The frame is 10 units tall and x/y are screen units.
 - `"unlit": true` on a material gives flat colour with no shading.
 - Cards are `plane` or `rounded_box` meshes. A plane faces +z, so it faces this camera with no rotation.
-- Layer with z: higher z is in front. Keep layers 0.05 or more apart.
+- Layer with `"layer": n` on a node instead of z. Each layer sits 0.01 units nearer the camera, and children inherit it. Higher layers draw on top, and that includes see-through shapes and text. Plain z still works, but keep z layers 0.05 or more apart.
 - Backgrounds: `linear_gradient`, `radial_gradient` or `solid`.
-- Text: `font` (`display_black` for hooks, `inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display`), `size` (cap height), `max_width`, `align`, `letter_spacing` (em) and `animate_in` (`typewriter`, `fade_up`, `pop_in`, `blur_in`, `split_flip`) with `stagger` and `start`.
+- Text: `font` (`display_black` for hooks, `inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display`), `size` (cap height), `max_width`, `align`, `letter_spacing` (em) and `animate_in` (`typewriter`, `fade_up`, `pop_in`, `blur_in`, `split_flip`) with `stagger` and `start`. `depth` (world units, e.g. 0.2 for a 1-unit title) extrudes solid letters that take the material's lighting, cast shadows and keep `animate_in` (each letter pops, fades or flips over in 3D); the web loader fetches the authoring bundle for it.
 - Pop with springs: `"easing": "spring_bouncy"` on scale keys.
 - Cut between cards with `shots`.
+- Vector shapes: `"geometry": {"shape": {...}}` takes exactly one of these. They lie flat facing +z, and UVs span the bounding box, so gradient maps fit them.
+  - `rect: [w, h]`, with `radius` for rounded corners
+  - `circle: r`
+  - `ellipse: [w, h]`
+  - `polygon: [[x, y], ...]` (any simple polygon, with optional `radius`)
+  - `bezier: [p0, c0, c1, p1, ...]`, a cubic chain
+  - `stroke: 0.06` draws only the outline. `closed` closes an open Bézier stroke, and `trim: [0, 0.4]` draws only that fraction of a stroke's length.
+  - For fill plus outline, use two nodes, with the outline one layer up.
 - Gradient fills: a texture whose `src` is CSS, like `linear-gradient(135deg, #ff6a3d, #4a3f9a)` or `radial-gradient(at 50% 40%, #fff, #0a84ff)`, mapped on an unlit white material. Angles are CSS (0deg up, 90deg right). Stops are hex with an optional `%`.
 
 ## Worked Example: A Title Card
@@ -79,12 +87,11 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 
 ## Coming Soon
 
-- TODO: **Vector shapes**: rectangles, circles, polygons and paths with fills and strokes.
 - TODO: **Dynamic text**: counters, scrambles and word swaps over time.
 - TODO: **Masks**: reveal one layer through another.
 - TODO: **Transitions**: flashes and wipes between shots.
 
-Until then, approximate shapes with `plane`, `rounded_box` and `cylinder` (`segments` 3 to 8 for polygons), and fake wipes with a card animating across the frame.
+Until then, fake wipes with a card animating across the frame.
 
 ## Docs
 
