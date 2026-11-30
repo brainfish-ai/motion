@@ -727,6 +727,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-sdk-export"
+version = "0.1.0"
+dependencies = [
+ "motion-sdk-render",
+ "motion-sdk-spec",
+ "serde_json",
+]
+
+[[package]]
 name = "motion-sdk-render"
 version = "0.1.0"
 dependencies = [
