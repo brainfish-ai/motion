@@ -656,7 +656,9 @@ impl MeshPass {
                 continue;
             }
             let radius = self.meshes[item.mesh as usize].radius;
-            for (local, _) in &item.instances {
+            let moving = frame.path_instances(item.node);
+            for (k, (local, _)) in item.instances.iter().enumerate() {
+                let local = moving.and_then(|m| m.get(k)).unwrap_or(local);
                 let model = frame.world[n] * *local;
                 let center = model.w_axis.truncate();
                 let scale = model
@@ -718,7 +720,10 @@ impl MeshPass {
             let override_color = anim.color.map(linear).unwrap_or([1.0; 4]);
             let emissive = anim.emissive_intensity.unwrap_or(-1.0);
             let transparent = item.transparent || opacity < 1.0;
-            for (local, tint) in &item.instances {
+            // Path instances move every frame; others keep their layout.
+            let moving = frame.path_instances(item.node);
+            for (k, (local, tint)) in item.instances.iter().enumerate() {
+                let local = moving.and_then(|m| m.get(k)).unwrap_or(local);
                 let model = world * *local;
                 let center = model.w_axis.truncate();
                 let scale = model

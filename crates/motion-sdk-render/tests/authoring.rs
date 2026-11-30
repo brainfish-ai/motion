@@ -77,3 +77,38 @@ fn prefab_repeat_renders_like_hand_written_nodes() {
     }
     assert_eq!(rs.render(0.0, opts).unwrap().data, ia.data);
 }
+
+#[test]
+fn path_instances_move_every_frame() {
+    let geo = json!({"box": {"size": [1.5, 0.6, 0.8]}});
+    let mut a = base();
+    a["paths"] = json!({"lane": {"polyline": {"points": [[-6, 0, 0], [6, 0, 0]], "closed": true}}});
+    a["nodes"] = json!({"cars": {"mesh": {"geometry": geo, "material": "paint",
+        "instances": {"path": {"path": "lane", "count": 3, "spacing": 4, "speed": 1,
+            "colors": ["#ff0000", "#00ff00", "#0000ff"]}}}}});
+    // At t = 1 the copies are 1, 21 and 17 units along the 24-unit loop.
+    let mut b = base();
+    b["nodes"] = json!({"cars": {"mesh": {"geometry": geo, "material": "paint", "instances": {"list": [
+        {"position": [-5, 0, 0], "rotation": [0, -90, 0], "color": "#ff0000"},
+        {"position": [-3, 0, 0], "rotation": [0, 90, 0], "color": "#00ff00"},
+        {"position": [1, 0, 0], "rotation": [0, 90, 0], "color": "#0000ff"}]
+    }}}});
+    let Some(mut ra) = common::renderer(&scene(a)) else {
+        return;
+    };
+    let mut rb = common::renderer(&scene(b)).unwrap();
+    let opts = RenderOptions::new(96, 64);
+    let ia = ra.render(1.0, opts).unwrap();
+    let ib = rb.render(0.0, opts).unwrap();
+    let diff = ia
+        .data
+        .iter()
+        .zip(&ib.data)
+        .map(|(x, y)| x.abs_diff(*y))
+        .max()
+        .unwrap();
+    assert!(diff <= 2, "max channel difference {diff}");
+    // And they have moved by t = 3.
+    let ic = ra.render(3.0, opts).unwrap();
+    assert_ne!(ia.data, ic.data);
+}
