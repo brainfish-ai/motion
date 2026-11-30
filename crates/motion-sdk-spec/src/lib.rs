@@ -14,6 +14,7 @@ pub mod color;
 pub mod easing;
 pub mod export;
 pub mod expr;
+#[cfg(feature = "authoring")]
 pub mod gradient;
 pub mod instancing;
 pub mod light;
@@ -36,6 +37,7 @@ pub use camera::*;
 pub use color::*;
 pub use easing::*;
 pub use export::*;
+#[cfg(feature = "authoring")]
 pub use gradient::Gradient;
 pub use instancing::*;
 pub use light::*;

@@ -1271,6 +1271,7 @@ fn check_textures(cx: &mut Ctx) {
         let base = pointer(["textures", name]);
         check_id(cx, name, &base, "texture");
         let src = t.src.trim();
+        #[cfg(feature = "authoring")]
         if let Some(g) = crate::Gradient::parse(src) {
             if let Err(why) = g {
                 cx.report.error(
