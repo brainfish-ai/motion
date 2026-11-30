@@ -14,7 +14,7 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 - Cards are `plane` or `rounded_box` meshes. A plane faces +z, so it faces this camera with no rotation.
 - Layer with z: higher z is in front. Keep layers 0.05 or more apart.
 - Backgrounds: `linear_gradient`, `radial_gradient` or `solid`.
-- Text: `font` (`display_black` for hooks, `inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display`), `size` (cap height), `max_width`, `align`, `letter_spacing` (em) and `animate_in` (`typewriter`, `fade_up`, `pop_in`, `blur_in`, `split_flip`) with `stagger` and `start`.
+- Text: `font` (`display_black` for hooks, `inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display`), `size` (cap height), `max_width`, `align`, `letter_spacing` (em) and `animate_in` (`typewriter`, `fade_up`, `pop_in`, `blur_in`, `split_flip`) with `stagger` and `start`. `depth` (world units, e.g. 0.2 for a 1-unit title) extrudes solid letters that take the material's lighting, cast shadows and keep `animate_in` (each letter pops, fades or flips over in 3D); the web loader fetches the authoring bundle for it.
 - Pop with springs: `"easing": "spring_bouncy"` on scale keys.
 - Cut between cards with `shots`.
 - Gradient fills: a texture whose `src` is CSS, like `linear-gradient(135deg, #ff6a3d, #4a3f9a)` or `radial-gradient(at 50% 40%, #fff, #0a84ff)`, mapped on an unlit white material. Angles are CSS (0deg up, 90deg right). Stops are hex with an optional `%`.

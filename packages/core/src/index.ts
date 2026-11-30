@@ -108,9 +108,9 @@ async function decodeImage(url: string) {
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
 }
 
-/** Whether a scene uses prefabs, repeats, glTF models, rigid bodies or 2D motion graphics (cheap, may over-report). */
+/** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics or extruded text (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic)"\s*:|-gradient\(/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic)"\s*:|-gradient\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
