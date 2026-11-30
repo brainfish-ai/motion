@@ -235,6 +235,27 @@ pub enum Geometry {
     /// mountains with `"ridged": true`. Scatter rocks on it with the
     /// `on_terrain` instance layout.
     Terrain(crate::Terrain),
+    /// A glTF 2.0 model (`.glb`, or `.gltf` with embedded buffers). Nothing
+    /// draws until it loads.
+    Model(Model),
+}
+
+/// Triangles from a glTF file, with its node transforms applied. The node's
+/// material shades it: give each part of a multi-material model its own
+/// node with `mesh` and `material`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Model {
+    /// A data URI, a path next to the scene, or (in the browser) a URL.
+    pub src: String,
+    /// Only the glTF meshes or nodes with this name (default: all of them).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh: Option<String>,
+    /// Scale it so its largest side is this long, centred on the node with
+    /// its base at y = 0 (default: the file's own units, metres in glTF).
+    /// glTF models face +z.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<f32>,
 }
 
 fn unit3() -> Vec3 {

@@ -19,6 +19,8 @@ pub mod geometry;
 pub mod gpu;
 pub mod image;
 mod mesh_pass;
+#[cfg(feature = "models")]
+pub mod model;
 pub mod particles;
 mod renderer;
 mod sprites;
