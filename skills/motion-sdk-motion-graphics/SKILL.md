@@ -20,6 +20,7 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   - `scramble`: `{"start": 1.1, "duration": 0.3, "charset": "abc#%"}` flickers random characters that settle left to right. `"glitch": 0.6` keeps that share flickering forever, for tickers. `rate` sets flicker changes per second.
   - `swap`: `{"words": ["skip the math", "skip the hassle"], "start": 4, "every": 0.7}` cycles whole strings. `"loop": true` starts over, and `animate_in` replays on each word.
   - Make `content` the longest form, because the layout is sized from it.
+- Masks: `"clip": {"rect": [6, 3], "radius": 0.2, "offset": [0, 0]}` on a node hides everything outside that rounded rectangle, for the node and all its descendants, including meshes and text. It moves, rotates and scales with the node. Use it for photo cards, sliding strips, reveal windows and progress bars. The nearest clipping ancestor wins.
 - Pop with springs: `"easing": "spring_bouncy"` on scale keys.
 - Cut between cards with `shots`.
 - Vector shapes: `"geometry": {"shape": {...}}` takes exactly one of these. They lie flat facing +z, and UVs span the bounding box, so gradient maps fit them.
@@ -92,7 +93,6 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 
 ## Coming Soon
 
-- TODO: **Masks**: reveal one layer through another.
 - TODO: **Transitions**: flashes and wipes between shots.
 
 Until then, fake wipes with a card animating across the frame.
