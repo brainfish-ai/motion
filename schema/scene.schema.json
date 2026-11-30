@@ -1783,7 +1783,7 @@
             }
           ],
           "default": "studio_soft",
-          "description": "Curated multi-light setup. Defaults to `studio_soft`."
+          "description": "Curated multi-light setup. Defaults to `studio_soft`; `null` for\nnone (kept as `null` when serialized, so it doesn't revert to the\ndefault on a round trip)."
         },
         "rig_intensity": {
           "default": 1.0,
