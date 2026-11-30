@@ -699,6 +699,7 @@ impl MeshPass {
 
     /// Generate the CSS-style gradient textures materials map (they need
     /// no loading, so they never show up as missing).
+    #[cfg(feature = "motion-graphics")]
     fn make_gradients(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene) {
         let maps = scene
             .materials
@@ -1340,6 +1341,7 @@ impl MeshPass {
         scene: &Scene,
         graph: &SceneGraph,
     ) {
+        #[cfg(feature = "motion-graphics")]
         self.make_gradients(device, queue, scene);
         let mats = self.rebuild_materials(queue, scene);
         if self.has_matte && self.matte_pipelines.is_none() {

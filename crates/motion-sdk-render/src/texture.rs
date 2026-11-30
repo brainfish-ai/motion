@@ -262,6 +262,7 @@ fn resize(image: &Image, size: u32) -> Result<Vec<u8>, RenderError> {
 }
 
 /// Rasterise a gradient at full layer size (sampled at texel centres).
+#[cfg(feature = "motion-graphics")]
 pub fn gradient_image(g: &motion_sdk_spec::Gradient) -> Image {
     let n = LAYER as usize;
     let mut data = Vec::with_capacity(n * n * 4);
