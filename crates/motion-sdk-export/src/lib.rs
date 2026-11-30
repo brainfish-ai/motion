@@ -7,6 +7,7 @@
 //! by averaging subframes in linear light, and handed to a [`FrameSink`]
 //! running on its own thread so encoding overlaps rendering.
 
+pub mod captions;
 mod error;
 pub mod frames;
 pub mod png_seq;
