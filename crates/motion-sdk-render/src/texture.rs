@@ -261,6 +261,25 @@ fn resize(image: &Image, size: u32) -> Result<Vec<u8>, RenderError> {
     Ok(out)
 }
 
+/// Rasterise a gradient at full layer size (sampled at texel centres).
+#[cfg(feature = "motion-graphics")]
+pub fn gradient_image(g: &motion_sdk_spec::Gradient) -> Image {
+    let n = LAYER as usize;
+    let mut data = Vec::with_capacity(n * n * 4);
+    let inv = 1.0 / LAYER as f32;
+    for y in 0..n {
+        for x in 0..n {
+            let c = g.sample((x as f32 + 0.5) * inv, (y as f32 + 0.5) * inv);
+            data.extend(c.map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8));
+        }
+    }
+    Image {
+        width: LAYER,
+        height: LAYER,
+        data,
+    }
+}
+
 /// Decode a texture `src` (data URI or file path relative to `base`) to
 /// RGBA8. PNG and JPEG. URLs are left to the browser loader.
 #[cfg(not(target_arch = "wasm32"))]

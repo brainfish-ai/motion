@@ -8,8 +8,9 @@
  *
  * The renderer is Rust compiled to WebAssembly. WebGPU is used when the
  * browser can create an adapter; otherwise the WebGL2 build is loaded instead
- * (a separate, lazily fetched bundle). On WebGPU, scenes that use prefabs or
- * repeats load the larger authoring bundle; plain scenes get the lean player.
+ * (a separate, lazily fetched bundle). On WebGPU, scenes that use prefabs,
+ * repeats, models or 2D motion graphics (gradients, vector shapes, dynamic
+ * text) load the larger authoring bundle; plain scenes get the lean player.
  * Each animation frame makes exactly one
  * call into wasm: input is written to shared memory and patches are batched
  * as NDJSON.
@@ -107,9 +108,9 @@ async function decodeImage(url: string) {
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
 }
 
-/** Whether a scene uses prefabs, repeats, glTF models or rigid bodies (cheap, may over-report). */
+/** Whether a scene uses prefabs, repeats, glTF models, rigid bodies or 2D motion graphics (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter)"\s*:/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|shape|dynamic)"\s*:|-gradient\(/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {

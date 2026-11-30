@@ -3,8 +3,30 @@ import { ROAD, SIZE } from "./city";
 import type { Game } from "./game";
 import { Police } from "./police";
 
-const SCALE = 1.1; // pixels per metre at 200 px
-const PAD = 40;
+export const SCALE = 1.1; // pixels per metre at 200 px
+export const PAD = 40;
+
+/** Zoom factor: the map zooms out (k < 1) as the player speeds up, down to 1/1.6. */
+export function mapZoom(vx: number, vz: number): number {
+  return 1 / (1 + Math.min(0.6, Math.hypot(vx, vz) / 50));
+}
+
+/** Pixel offset from the map center of world point (x, z), north-up, centred on (cx, cz). */
+export function project(cx: number, cz: number, x: number, z: number, zoom: number): [number, number] {
+  return [(x - cx) * SCALE * zoom, (z - cz) * SCALE * zoom];
+}
+
+/** Clamp an offset to a circle of `radius` px; `rim` is true when it had to be pulled in. */
+export function clampToRim(dx: number, dz: number, radius: number): { x: number; z: number; rim: boolean } {
+  const r = Math.hypot(dx, dz);
+  if (r <= radius) return { x: dx, z: dz, rim: false };
+  return { x: (dx * radius) / r, z: (dz * radius) / r, rim: true };
+}
+
+/** Canvas rotation for the player arrow (drawn pointing up) at heading h, where forward is (sin h, cos h). */
+export function arrowRotation(h: number): number {
+  return Math.PI - h;
+}
 
 export class Minimap {
   private base: HTMLCanvasElement;
@@ -41,8 +63,7 @@ export class Minimap {
     const c = this.ctx;
     const w = this.canvas.width;
     const h = g.hero;
-    const view = 1 + Math.min(0.6, Math.hypot(h.vx, h.vz) / 50);
-    const k = 1 / view;
+    const k = mapZoom(h.vx, h.vz);
     c.save();
     c.clearRect(0, 0, w, w);
     c.beginPath();
@@ -70,20 +91,17 @@ export class Minimap {
     c.restore();
     if (t) {
       // Target: a dot if it fits, else a chevron on the rim.
-      const dx = (t[0] - h.x) * SCALE * k;
-      const dz = (t[1] - h.z) * SCALE * k;
-      const r = Math.hypot(dx, dz);
-      const max = w / 2 - 10;
-      const s = r > max ? max / r : 1;
+      const [dx, dz] = project(h.x, h.z, t[0], t[1], k);
+      const p = clampToRim(dx, dz, w / 2 - 10);
       c.fillStyle = "#3dff8b";
       c.beginPath();
-      c.arc(w / 2 + dx * s, w / 2 + dz * s, r > max ? 7 : 6, 0, Math.PI * 2);
+      c.arc(w / 2 + p.x, w / 2 + p.z, p.rim ? 7 : 6, 0, Math.PI * 2);
       c.fill();
     }
     // The player: an arrow along the heading.
     c.save();
     c.translate(w / 2, w / 2);
-    c.rotate(Math.PI - h.h);
+    c.rotate(arrowRotation(h.h));
     c.fillStyle = "#ffd21f";
     c.strokeStyle = "#000";
     c.lineWidth = 2;
