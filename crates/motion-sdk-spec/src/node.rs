@@ -3,7 +3,11 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Instances, Vec3};
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
+use crate::{Color, Instances, Repeat, Vec3};
 
 /// A node in the scene graph.
 ///
@@ -38,6 +42,22 @@ pub struct Node {
     pub text: Option<Text>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub particles: Option<Particles>,
+    /// Place a prefab here: its nodes become children of this node.
+    #[serde(rename = "use", default, skip_serializing_if = "Option::is_none")]
+    pub use_prefab: Option<String>,
+    /// Prefab parameter values for this placement (may be `=` expressions
+    /// using `i`, `n`, `ix`, `iy`, `iz` when repeated).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[schemars(with = "BTreeMap<String, Value>")]
+    pub params: BTreeMap<String, Value>,
+    /// Per-template overrides, keyed by the prefab's node ids and merged
+    /// into those templates (`{"body": {"visible": false}}`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[schemars(with = "BTreeMap<String, Value>")]
+    pub with: BTreeMap<String, Value>,
+    /// Stamp out copies of this node (and its prefab) as `<id>.<k>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<Repeat>,
 }
 
 fn yes() -> bool {

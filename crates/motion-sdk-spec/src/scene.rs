@@ -6,8 +6,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Camera, Environment, ExportTarget, Lighting, Material, Node, PostFx, StateMachine, Timeline,
-    SPEC_VERSION,
+    Camera, Environment, ExportTarget, Lighting, Material, Node, PostFx, Prefab, StateMachine,
+    Timeline, SPEC_VERSION,
 };
 
 /// A complete Motion SDK scene.
@@ -32,6 +32,8 @@ pub struct Scene {
     pub post: PostFx,
     /// Named materials referenced by nodes (`"material": "<name>"`).
     pub materials: BTreeMap<String, Material>,
+    /// Reusable node templates, placed with `{"use": "<prefab>"}`.
+    pub prefabs: BTreeMap<String, Prefab>,
     /// Scene nodes keyed by id. Hierarchy via `parent`.
     pub nodes: BTreeMap<String, Node>,
     /// The main timeline (autoplays; loops by default).
@@ -56,6 +58,7 @@ impl Default for Scene {
             environment: Environment::default(),
             post: PostFx::default(),
             materials: BTreeMap::new(),
+            prefabs: BTreeMap::new(),
             nodes: BTreeMap::new(),
             timeline: Timeline::default(),
             clips: BTreeMap::new(),

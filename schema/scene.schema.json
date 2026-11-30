@@ -1910,6 +1910,11 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "params": {
+          "additionalProperties": true,
+          "description": "Prefab parameter values for this placement (may be `=` expressions\nusing `i`, `n`, `ix`, `iy`, `iz` when repeated).",
+          "type": "object"
+        },
         "parent": {
           "description": "Id of the parent node. Omit for root nodes.",
           "type": [
@@ -1926,6 +1931,17 @@
               "type": "null"
             }
           ]
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Repeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stamp out copies of this node (and its prefab) as `<id>.<k>`."
         },
         "text": {
           "anyOf": [
@@ -1957,8 +1973,20 @@
             ]
           }
         },
+        "use": {
+          "description": "Place a prefab here: its nodes become children of this node.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "visible": {
           "type": "boolean"
+        },
+        "with": {
+          "additionalProperties": true,
+          "description": "Per-template overrides, keyed by the prefab's node ids and merged\ninto those templates (`{\"body\": {\"visible\": false}}`).",
+          "type": "object"
         }
       },
       "type": "object"
@@ -2107,6 +2135,29 @@
       },
       "type": "object"
     },
+    "Prefab": {
+      "additionalProperties": false,
+      "description": "A reusable group of nodes with parameters.",
+      "properties": {
+        "nodes": {
+          "additionalProperties": true,
+          "description": "Template nodes keyed by id, written like scene nodes (any field may be\nan `=` expression). Templates without `parent` hang under the placed\nnode; `parent` may name another template node. A template may itself\n`use` a prefab.",
+          "type": "object"
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "Parameters with their default values. Templates read them in `=`\nexpressions (`\"size\": \"=[w, h, d]\"`); placements override them in\n`params`. Defaults may use literals and `i`/`n`/`ix`/`iy`/`iz`.",
+          "type": "object"
+        },
+        "root": {
+          "description": "Fields for the placed node itself (e.g. a `follow` that reads\nparams). The placement's own fields win; a root `transform` is added\nto the placement's (positions and rotations add, scales multiply)."
+        }
+      },
+      "required": [
+        "nodes"
+      ],
+      "type": "object"
+    },
     "Projection": {
       "enum": [
         "perspective",
@@ -2195,6 +2246,64 @@
           "type": "string"
         }
       ]
+    },
+    "Repeat": {
+      "additionalProperties": false,
+      "description": "Copies of a node or prefab placement. Use exactly one of `count`, `grid`\nor `each`. Copy `k` gets the id `<id>.<k>`.",
+      "properties": {
+        "count": {
+          "description": "Number of copies; copy `i` is offset by `i * step`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "each": {
+          "description": "One copy per entry; each entry's keys override the prefab params for\nthat copy (values may be `=` expressions).",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "grid": {
+          "description": "Copies along x, y, z, offset by `[ix, iy, iz] * spacing`.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "spacing": {
+          "description": "Grid cell size for `grid`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "step": {
+          "description": "Position offset per copy for `count` and `each`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "SafeArea": {
       "additionalProperties": false,
@@ -2883,6 +2992,14 @@
         "tone_mapping": "neutral",
         "vignette": 0.20000000298023224
       }
+    },
+    "prefabs": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Prefab"
+      },
+      "default": {},
+      "description": "Reusable node templates, placed with `{\"use\": \"<prefab>\"}`.",
+      "type": "object"
     },
     "seed": {
       "default": 0,
