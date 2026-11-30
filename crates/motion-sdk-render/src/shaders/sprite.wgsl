@@ -19,6 +19,8 @@ struct VsIn {
     @location(4) rect: vec4<f32>,  // local x0, y0, x1, y1 (text) | size, rotation (particles)
     @location(5) uv: vec4<f32>,    // atlas u0, v0, u1, v1
     @location(6) color: vec4<f32>, // linear rgb, alpha
+    @location(8) clip0: vec4<f32>, // 2D clip (see mesh.wgsl `clipped`)
+    @location(9) clip1: vec4<f32>,
     @location(7) style: vec4<f32>, // kind (0 glyph, 1 glow, 2 confetti, 3 bokeh, 4 smoke, 5 star, 6 streak), additive, scale, y-offset (glyphs) | stretch (particles)
 };
 
@@ -28,7 +30,17 @@ struct VsOut {
     @location(1) local: vec2<f32>,
     @location(2) @interpolate(flat) color: vec4<f32>,
     @location(3) @interpolate(flat) style: vec4<f32>,
+    @location(4) world: vec2<f32>,
+    @location(5) @interpolate(flat) clip0: vec4<f32>,
+    @location(6) @interpolate(flat) clip1: vec4<f32>,
 };
+
+// 2D clip region (node `clip`). This stub never clips; with the
+// `motion-graphics` feature `crate::clip::splice` swaps in clip.wgsl.
+fn clipped(p: vec2<f32>, c0: vec4<f32>, c1: vec4<f32>) -> bool {
+    return false;
+}
+
 
 fn corner(vi: u32) -> vec2<f32> {
     // Two triangles: (0,0) (1,0) (0,1) / (0,1) (1,0) (1,1)
@@ -103,6 +115,9 @@ fn vs_sprite(v: VsIn) -> VsOut {
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);
     out.color = v.color;
     out.style = v.style;
+    out.world = world.xy;
+    out.clip0 = v.clip0;
+    out.clip1 = v.clip1;
     return out;
 }
 
@@ -133,7 +148,7 @@ fn fs_sprite(in: VsOut) -> @location(0) vec4<f32> {
         cov = smoothstep(1.0, 0.0, d);
     }
     let a = in.color.a * cov;
-    if (a <= 0.002) {
+    if (a <= 0.002 || clipped(in.world, in.clip0, in.clip1)) {
         discard;
     }
     // Additive sprites write partial coverage so they still show over the
