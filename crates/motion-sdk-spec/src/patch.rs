@@ -465,6 +465,7 @@ impl ChangeSet {
                     | ["opacity", ..]
                     | ["interactive", ..]
                     | ["color", ..] => Dirty::TRANSFORM,
+                    ["follow" | "show_when", ..] => Dirty::TIMELINE | Dirty::TRANSFORM,
                     ["mesh" | "text", "material", ..] => Dirty::MATERIAL,
                     ["use" | "params" | "with" | "repeat", ..] => {
                         Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
@@ -475,6 +476,7 @@ impl ChangeSet {
             ["prefabs", ..] => {
                 Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
             }
+            ["paths" | "signals", ..] => Dirty::TIMELINE,
             ["materials", rest @ ..] => {
                 if let Some(name) = rest.first() {
                     self.materials.insert(name.to_string());

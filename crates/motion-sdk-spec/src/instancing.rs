@@ -40,6 +40,8 @@ pub enum Instances {
         #[serde(default)]
         rotate: Vec3,
     },
+    /// Copies riding a path (crowds, traffic); placed every frame.
+    Path(crate::PathInstances),
     /// Copies evenly spaced on a circle in the XZ plane.
     Ring {
         count: u32,
@@ -115,6 +117,7 @@ impl Instances {
             Instances::Ring { count, .. }
             | Instances::Scatter { count, .. }
             | Instances::Array { count, .. } => *count as u64,
+            Instances::Path(p) => p.count as u64,
         }
     }
 
@@ -129,6 +132,11 @@ impl Instances {
         out.reserve(self.count() as usize);
         match self {
             Instances::List(v) => out.extend(v.iter().cloned()),
+            // Positions come from the path each frame; only colors are static.
+            Instances::Path(p) => out.extend((0..p.count as usize).map(|k| Instance {
+                color: (!p.colors.is_empty()).then(|| p.colors[k % p.colors.len()]),
+                ..Instance::default()
+            })),
             Instances::Grid { count, spacing } => {
                 let half = |n: u32, s: f32| (n.saturating_sub(1)) as f32 * s / 2.0;
                 for z in 0..count[2] {
