@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 use motion_sdk_core::{CameraState, Evaluator, FrameState};
 use motion_sdk_spec::{
-    Background, ChangeSet, Dirty, Environment, Framing, PostFx, Scene, ToneMapping,
+    Background, ChangeSet, Dirty, Environment, Framing, PostFx, Scene, Sky, ToneMapping,
 };
 
 use crate::bloom::{BloomPass, BloomTargets};
@@ -63,6 +63,38 @@ struct PostUniform {
     tm: [f32; 4],
     fx: [f32; 4],
     size: [f32; 4],
+    /// Inverse view-projection, for the sky's per-pixel view ray.
+    inv_vp: [[f32; 4]; 4],
+    /// Camera position, ambient time.
+    cam: [f32; 4],
+    /// Sky parameters (see `sky_uniform`).
+    sky: [[f32; 4]; 9],
+}
+
+/// Pack a [`Sky`] for composite.wgsl. Colours stay sRGB; the shader
+/// linearises them like the other backgrounds.
+fn sky_uniform(sky: &Sky, seed: u64) -> [[f32; 4]; 9] {
+    let rgb = |c: motion_sdk_spec::Color, w: f32| [c.r, c.g, c.b, w];
+    let mut u = [[0.0; 4]; 9];
+    u[0] = rgb(sky.zenith, sky.haze);
+    u[1] = rgb(sky.horizon, sky.sun.is_some() as u8 as f32);
+    u[2] = rgb(sky.ground, sky.clouds.is_some() as u8 as f32);
+    if let Some(sun) = &sky.sun {
+        let d = sun.direction();
+        u[3] = [d[0], d[1], d[2], (sun.size.to_radians() * 0.5).cos()];
+        u[4] = rgb(sun.color, sun.glow);
+        u[8][0] = sun.intensity;
+    } else {
+        u[3] = [0.0, 1.0, 0.0, 1.0];
+    }
+    if let Some(c) = &sky.clouds {
+        u[5] = rgb(c.color, c.coverage);
+        u[6] = rgb(c.shade, c.scale);
+        u[7] = rgb(c.underlight, c.speed);
+        u[8][1] = c.layers.clamp(1, 3) as f32;
+    }
+    u[8][2] = (seed % 997) as f32;
+    u
 }
 
 struct CompositePass {
@@ -445,6 +477,8 @@ impl Renderer {
         }
         let view_proj: Mat4 = cam.projection(aspect) * cam.view();
         self.view_proj = view_proj;
+        self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
+        self.post.cam[..3].copy_from_slice(&cam.position.to_array());
         let (draw_calls, instances, culled) = self.meshes.build(
             &self.frame,
             view_proj,
@@ -484,6 +518,11 @@ impl Renderer {
                 (c(*inner), c(*outer), [2.0, 0.0, aspect, 0.0])
             }
             Background::Transparent => ([0.0; 4], [0.0; 4], [3.0, 0.0, aspect, 0.0]),
+            Background::Sky(_) => ([0.0; 4], [0.0; 4], [4.0, 0.0, aspect, 0.0]),
+        };
+        let sky = match &env.background {
+            Background::Sky(sky) => sky_uniform(sky, self.settings.seed),
+            _ => [[0.0; 4]; 9],
         };
         let tm = match p.tone_mapping {
             ToneMapping::None => 0.0,
@@ -513,6 +552,9 @@ impl Renderer {
                 1.0 / opts.width as f32,
                 1.0 / opts.height as f32,
             ],
+            inv_vp: Mat4::IDENTITY.to_cols_array_2d(),
+            cam: [0.0, 0.0, 0.0, t as f32],
+            sky,
         }
     }
 

@@ -882,6 +882,32 @@ fn check_lighting(cx: &mut Ctx) {
             }
         }
     }
+    if let Background::Sky(sky) = &cx.scene.environment.background {
+        let b = "/environment/background/sky";
+        cx.range(format!("{b}/haze"), "haze", sky.haze as f64, 0.0, 1.0);
+        if let Some(sun) = &sky.sun {
+            let r = [
+                ("elevation", "sun elevation", sun.elevation, -90.0, 90.0),
+                ("size", "sun size", sun.size, 0.0, 20.0),
+                ("glow", "sun glow", sun.glow, 0.0, 2.0),
+                ("intensity", "sun intensity", sun.intensity, 0.0, 50.0),
+            ];
+            for (k, what, v, lo, hi) in r {
+                cx.range(format!("{b}/sun/{k}"), what, v as f64, lo, hi);
+            }
+        }
+        if let Some(c) = &sky.clouds {
+            let r = [
+                ("coverage", "cloud coverage", c.coverage, 0.0, 1.0),
+                ("scale", "cloud scale", c.scale, 0.1, 10.0),
+                ("speed", "cloud speed", c.speed, 0.0, 2.0),
+                ("layers", "cloud layers", c.layers as f32, 1.0, 3.0),
+            ];
+            for (k, what, v, lo, hi) in r {
+                cx.range(format!("{b}/clouds/{k}"), what, v as f64, lo, hi);
+            }
+        }
+    }
     if let Some(f) = &cx.scene.environment.fog {
         let d = f.density as f64;
         cx.range(

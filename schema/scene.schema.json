@@ -97,6 +97,19 @@
           "const": "transparent",
           "description": "Fully transparent (for web embeds and overlays).",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Procedural sky dome seen through the camera: gradient, sun disc,\nsunset scattering, layered clouds and horizon haze.",
+          "properties": {
+            "sky": {
+              "$ref": "#/$defs/Sky"
+            }
+          },
+          "required": [
+            "sky"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -355,6 +368,60 @@
           "type": "string"
         }
       ]
+    },
+    "Clouds": {
+      "additionalProperties": false,
+      "description": "Procedural cloud layers, seeded by the scene seed.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffe6d2",
+          "description": "Lit cloud tops."
+        },
+        "coverage": {
+          "default": 0.44999998807907104,
+          "description": "Fraction of the sky covered, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "layers": {
+          "default": 2,
+          "description": "Number of layers, 1..3 (higher layers are thinner and wispier).",
+          "format": "uint32",
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "scale": {
+          "default": 1.0,
+          "description": "Feature size: larger is smaller, busier clouds.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "shade": {
+          "$ref": "#/$defs/Color",
+          "default": "#7a5a8a",
+          "description": "Cloud undersides away from the sun."
+        },
+        "speed": {
+          "default": 0.019999999552965164,
+          "description": "Drift speed (sky units per second).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "underlight": {
+          "$ref": "#/$defs/Color",
+          "default": "#ff8a4c",
+          "description": "Warm light on the undersides near a low sun."
+        }
+      },
+      "type": "object"
     },
     "Color": {
       "description": "sRGB hex color: #rgb, #rrggbb or #rrggbbaa.",
@@ -806,7 +873,15 @@
       "description": "Squared-exponential distance fog that starts at the camera's target\ndistance: the subject stays crisp while the background and horizon fade\ninto `color`.",
       "properties": {
         "color": {
-          "$ref": "#/$defs/Color"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Defaults to the background's horizon colour (the sky's `horizon`)."
         },
         "density": {
           "format": "float",
@@ -816,7 +891,6 @@
         }
       },
       "required": [
-        "color",
         "density"
       ],
       "type": "object"
@@ -3045,6 +3119,75 @@
         }
       ]
     },
+    "Sky": {
+      "additionalProperties": false,
+      "description": "Procedural sky. Every field has a sunset-friendly default, so\n`{\"sky\": {}}` is a valid golden-hour sky.",
+      "properties": {
+        "clouds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Clouds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": {
+            "color": "#ffe6d2",
+            "coverage": 0.44999998807907104,
+            "layers": 2,
+            "scale": 1.0,
+            "shade": "#7a5a8a",
+            "speed": 0.019999999552965164,
+            "underlight": "#ff8a4c"
+          },
+          "description": "Layered procedural clouds. `null` for a clear sky."
+        },
+        "ground": {
+          "$ref": "#/$defs/Color",
+          "default": "#3b2c3a",
+          "description": "Colour below the horizon."
+        },
+        "haze": {
+          "default": 0.4000000059604645,
+          "description": "Horizon haze, 0..1: a bright band that also softens the clouds.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "horizon": {
+          "$ref": "#/$defs/Color",
+          "default": "#ff9e6b",
+          "description": "Colour at the horizon."
+        },
+        "sun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": {
+            "azimuth": 0.0,
+            "color": "#ffd28a",
+            "elevation": 6.0,
+            "glow": 0.800000011920929,
+            "intensity": 6.0,
+            "size": 2.5
+          },
+          "description": "Sun disc and the warm scattering around it. `null` for no sun."
+        },
+        "zenith": {
+          "$ref": "#/$defs/Color",
+          "default": "#3a3d8f",
+          "description": "Colour straight up."
+        }
+      },
+      "type": "object"
+    },
     "Spring": {
       "additionalProperties": false,
       "description": "Damped spring parameters.",
@@ -3148,6 +3291,55 @@
         "at",
         "signal"
       ],
+      "type": "object"
+    },
+    "Sun": {
+      "additionalProperties": false,
+      "description": "The sun on the sky dome.",
+      "properties": {
+        "azimuth": {
+          "default": 0.0,
+          "description": "Degrees clockwise from straight ahead (-z, the default view\ndirection): 90 is +x, 180 is behind the camera.",
+          "format": "float",
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffd28a"
+        },
+        "elevation": {
+          "default": 6.0,
+          "description": "Degrees above the horizon (negative sets it below).",
+          "format": "float",
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "type": "number"
+        },
+        "glow": {
+          "default": 0.800000011920929,
+          "description": "Strength of the warm glow scattered around the sun, 0..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "intensity": {
+          "default": 6.0,
+          "description": "HDR brightness of the disc (bloom picks it up above ~1).",
+          "format": "float",
+          "maximum": 50.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "size": {
+          "default": 2.5,
+          "description": "Disc diameter in degrees.",
+          "format": "float",
+          "maximum": 20.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
       "type": "object"
     },
     "Text": {

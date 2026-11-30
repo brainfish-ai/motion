@@ -728,7 +728,10 @@ impl MeshPass {
         let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
         let (fog_density, fog_color) = match &env.fog {
-            Some(f) => (f.density, working(f.color, legacy)),
+            Some(f) => (
+                f.density,
+                working(f.color.unwrap_or_else(|| env.background.horizon()), legacy),
+            ),
             None => (0.0, [0.0; 4]),
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
