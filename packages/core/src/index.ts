@@ -10,7 +10,7 @@
  * browser can create an adapter; otherwise the WebGL2 build is loaded instead
  * (a separate, lazily fetched bundle). On WebGPU, scenes that use prefabs,
  * repeats, models or 2D motion graphics (gradients, vector shapes, dynamic
- * text) load the larger authoring bundle; plain scenes get the lean player.
+ * text, clips, shot transitions) load the larger authoring bundle; plain scenes get the lean player.
  * Each animation frame makes exactly one
  * call into wasm: input is written to shared memory and patches are batched
  * as NDJSON.
@@ -110,7 +110,7 @@ async function decodeImage(url: string) {
 
 /** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics or extruded text (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer)"\s*:|"clip"\s*:\s*\{|-gradient\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition)"\s*:|"clip"\s*:\s*\{|-gradient\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
