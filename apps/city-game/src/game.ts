@@ -7,8 +7,10 @@
 import { BLOCK, LANE, N, ROAD, SIZE, generateCity, type City } from "./city";
 import { BRAKE, DOWN, ENTER, LEFT, RIGHT, RUN, UP, type Sample } from "./input";
 import { CAR, DT, collideCars, forwardSpeed, makeCar, pushOut, speed, stepCar, type Car } from "./physics";
+import { Peds } from "./peds";
 import { Rng } from "./rng";
 import { POOLS } from "./scene";
+import { Traffic } from "./traffic";
 
 export type PlayerState = "foot" | "entering" | "driving" | "exiting";
 
@@ -39,9 +41,19 @@ export interface Camera {
 }
 
 export interface GameEvent {
-  type: "enter" | "exit" | "crash" | "radio";
+  type: "enter" | "exit" | "crash" | "radio" | "splat" | "hijack";
   text?: string;
   strength?: number;
+  x?: number;
+  z?: number;
+  by?: "player" | "police" | "traffic";
+}
+
+export interface Splat {
+  x: number;
+  z: number;
+  h: number;
+  tick: number;
 }
 
 export const STATIONS = [
@@ -63,6 +75,9 @@ export class Game {
   readonly hero: Hero;
   readonly cam: Camera;
   events: GameEvent[] = [];
+  readonly traffic: Traffic;
+  readonly peds: Peds;
+  readonly splats: Splat[] = [];
   private prevButtons = 0;
   private station = 0;
 
@@ -77,7 +92,17 @@ export class Game {
     this.hero = { x: sx, z: sz, h: Math.PI / 2, vx: 0, vz: 0, phase: 0, state: "foot", car: null, t: 0, fromX: 0, fromZ: 0 };
     this.cam = { x: sx, z: sz, height: 21, shake: 0 };
     this.park(this.cars[0], 4 * BLOCK + ROAD / 2 - 1.5, sz + 1, Math.PI);
-    this.parkAround(13);
+    this.parkAround(12);
+    this.traffic = new Traffic(this);
+    this.peds = new Peds(this);
+    for (let i = 0; i < 26; i++) {
+      const c = this.cars.find((q) => !q.active && !q.police);
+      if (c) this.traffic.spawnNear(c, 16, 118);
+    }
+    for (let i = 0; i < 34; i++) {
+      const p = this.peds.list.find((q) => q.state === "gone");
+      if (p) this.peds.spawnNear(p, 4, 90);
+    }
   }
 
   /** Put a car at the curb, engine off. */
@@ -113,6 +138,7 @@ export class Game {
     if (hero.state === "foot") this.stepOnFoot(input);
     else if (hero.state === "entering" || hero.state === "exiting") this.stepDoor();
 
+    this.traffic.step(DT);
     for (const c of this.cars) {
       if (!c.active) continue;
       if (c === hero.car && hero.state === "driving") {
@@ -134,7 +160,18 @@ export class Game {
         const b = this.cars[j];
         if (!b.active) continue;
         if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) continue;
-        collideCars(a, b);
+        const hit = collideCars(a, b);
+        if (hit > 6) {
+          this.peds.scare((a.x + b.x) / 2, (a.z + b.z) / 2, 16, 3);
+          for (const c of [a, b]) if (c.driver === "ai") this.traffic.panic(c, 3);
+        }
+      }
+    }
+    this.peds.step();
+    for (const e of this.events) {
+      if (e.type === "splat" && e.x !== undefined && e.z !== undefined) {
+        this.splats.push({ x: e.x, z: e.z, h: this.rng.range(0, Math.PI), tick: this.tick });
+        if (this.splats.length > POOLS.splats) this.splats.shift();
       }
     }
     if (hero.car) {
@@ -222,6 +259,14 @@ export class Game {
     if (hero.state === "foot") {
       const c = this.nearestCar();
       if (!c) return;
+      if (c.driver === "ai") {
+        // Hijack: the driver bails out and runs.
+        const [dx, dz] = this.door(c, 1);
+        this.peds.eject(dx, dz);
+        this.traffic.plans[c.id] = null;
+        this.events.push({ type: "hijack", x: c.x, z: c.z });
+      }
+      c.driver = "none";
       hero.state = "entering";
       hero.car = c;
       hero.t = 0;
@@ -296,6 +341,9 @@ export class Game {
       speed: speed(h),
       car: h.car?.rig ?? null,
       nearestCar: this.nearestCar(1e9)?.rig ?? null,
+      traffic: this.cars.filter((c) => c.active && c.driver === "ai").length,
+      trafficMiles: this.cars.reduce((a, c) => a + (c.active && c.driver === "ai" ? speed(c) : 0), 0),
+      people: this.peds.list.filter((p) => p.state !== "gone" && p.state !== "dead").length,
       nearestCarDistance: (() => {
         const c = this.nearestCar(1e9);
         return c ? Math.hypot(c.x - h.x, c.z - h.z) : Infinity;
