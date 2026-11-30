@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+// Measure the browser bundles against size-budget.json.
+//
+//   node scripts/size-report.mjs [--strict] [--json out.json]
+//
+// Run after scripts/build-wasm.sh. Prints a markdown table (also appended to
+// $GITHUB_STEP_SUMMARY in CI) and emits a warning annotation per entry over
+// budget; --strict makes that a failure.
+import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { build } from "esbuild";
+
+const root = new URL("..", import.meta.url).pathname;
+const args = process.argv.slice(2);
+const strict = args.includes("--strict");
+const jsonOut = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
+const budget = JSON.parse(readFileSync(join(root, "size-budget.json"), "utf8"));
+
+const gz = (b) => gzipSync(b, { level: 9 }).length;
+const br = (b) => brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
+const sizes = (b) => ({ raw: b.length, gzip: gz(b), brotli: br(b) });
+
+const measured = {};
+const wasm = (bundle) => join(root, "packages/core/wasm", bundle, "motion_sdk_bg.wasm");
+for (const [key, bundle] of [
+  ["@motion-sdk/core (wasm, webgpu, brotli)", "webgpu"],
+  ["@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)", "webgl"],
+]) {
+  if (existsSync(wasm(bundle))) measured[key] = sizes(readFileSync(wasm(bundle)));
+}
+
+// The JS a WebGPU page loads: the minified loader plus the WebGPU glue chunk.
+if (existsSync(wasm("webgpu"))) {
+  const out = mkdtempSync(join(tmpdir(), "motion-size-"));
+  try {
+    await build({
+      entryPoints: [join(root, "packages/core/src/index.ts")],
+      bundle: true,
+      splitting: true,
+      format: "esm",
+      minify: true,
+      target: "es2022",
+      outdir: out,
+      loader: { ".wasm": "file" },
+      logLevel: "error",
+    });
+    const files = readdirSync(out).filter((f) => f.endsWith(".js"));
+    const entry = readFileSync(join(out, "index.js"));
+    // The WebGPU glue is the chunk that calls navigator.gpu (the WebGL2 build has no WebGPU backend).
+    const webgpuGlue =
+      files
+        .filter((f) => f !== "index.js")
+        .map((f) => readFileSync(join(out, f)))
+        .find((b) => b.includes("requestAdapter")) ?? Buffer.alloc(0);
+    measured["@motion-sdk/core (loader js, gzip)"] = sizes(entry);
+    measured["@motion-sdk/core (js, gzip)"] = sizes(Buffer.concat([entry, webgpuGlue]));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
+const metric = (key) => (key.includes("brotli") ? "brotli" : key.includes("gzip") ? "gzip" : "raw");
+const kb = (n) => `${(n / 1000).toFixed(1)} kB`;
+const rows = [];
+let over = 0;
+const keys = [...new Set([...Object.keys(budget), ...Object.keys(measured)])];
+for (const key of keys) {
+  const m = measured[key];
+  const limit = budget[key];
+  let status = "-";
+  if (m && limit) {
+    const value = m[metric(key)];
+    status = value <= limit ? "ok" : `over by ${kb(value - limit)}`;
+    if (value > limit) {
+      over++;
+      console.log(`::warning title=size budget::${key}: ${kb(value)} > ${kb(limit)}`);
+    }
+  } else if (!m) status = "not built yet";
+  rows.push(
+    `| ${key} | ${m ? kb(m.raw) : "-"} | ${m ? kb(m.gzip) : "-"} | ${m ? kb(m.brotli) : "-"} | ${limit ? kb(limit) : "-"} | ${status} |`,
+  );
+}
+const table = [
+  "### Bundle sizes",
+  "",
+  "| Artifact | Raw | Gzip | Brotli | Budget | Status |",
+  "| --- | ---: | ---: | ---: | ---: | --- |",
+  ...rows,
+  "",
+  "Budgets apply to the compression named in the artifact (size-budget.json).",
+  "",
+].join("\n");
+console.log(table);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, table);
+if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ budget, measured }, null, 2) + "\n");
+if (strict && over) {
+  console.error(`${over} artifact(s) over budget`);
+  process.exit(1);
+}
