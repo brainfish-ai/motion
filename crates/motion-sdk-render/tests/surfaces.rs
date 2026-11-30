@@ -117,3 +117,76 @@ fn rocks_scatter_on_terrain_in_one_draw() {
     assert!(stats.draw_calls <= 3, "{stats:?}");
     assert_eq!(a.data, r.render(0.0, opts).unwrap().data);
 }
+
+/// A lit sphere with `material`.
+fn ball(material: Value) -> Value {
+    json!({
+        "camera": {"position": [0, 0, 4], "target": [0, 0, 0], "fov": 40},
+        "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "lighting": {"rig": null, "lights": {"key": {"directional": {"direction": [-0.5, -0.6, -1], "intensity": 3}}}},
+        "materials": {"m": material},
+        "nodes": {"ball": {"mesh": {"geometry": {"sphere": {"radius": 1.2}}, "material": "m"}}}
+    })
+}
+
+fn distinct(img: &Image) -> usize {
+    let mut set = std::collections::BTreeSet::new();
+    for y in 0..H {
+        for x in 0..W {
+            set.insert(img.pixel(x, y));
+        }
+    }
+    set.len()
+}
+
+#[test]
+fn procedural_surfaces_add_detail_deterministically() {
+    let plain = json!({"color": "#a08070", "roughness": 0.9});
+    let Some(flat) = render(ball(plain), 0.0) else {
+        return;
+    };
+    for pattern in ["noise", "gravel", "rock", "rust", "stucco"] {
+        let m = json!({"color": "#a08070", "roughness": 0.9,
+            "surface": {"pattern": pattern, "scale": 0.3, "contrast": 0.8, "bump": 1.0}});
+        let a = render(ball(m.clone()), 0.0).unwrap();
+        assert_eq!(
+            a.data,
+            render(ball(m.clone()), 0.0).unwrap().data,
+            "{pattern}"
+        );
+        let d = flat.diff(&a).unwrap();
+        assert!(d.mean > 1.0, "{pattern} changes the surface: {d:?}");
+        let mut seeded = m;
+        seeded["surface"]["seed"] = json!(9);
+        assert_ne!(
+            a.data,
+            render(ball(seeded), 0.0).unwrap().data,
+            "{pattern} seed"
+        );
+    }
+    // Presets carry a surface too.
+    let gravel = render(ball(json!({"preset": "gravel"})), 0.0).unwrap();
+    assert!(distinct(&gravel) > distinct(&flat));
+}
+
+#[test]
+fn surface_materials_batch_with_other_variants() {
+    let mut v = ball(json!({"preset": "rock"}));
+    v["materials"]["flat"] = json!({"shading": "flat", "color": "#3080ff"});
+    v["materials"]["pbr"] = json!({"color": "#ff8030"});
+    v["nodes"]["a"] = json!({"mesh": {"geometry": {"box": {}}, "material": "flat"}, "transform": {"position": [-2, 0, 0]}});
+    v["nodes"]["b"] = json!({"mesh": {"geometry": {"box": {}}, "material": "pbr"}, "transform": {"position": [2, 0, 0]}});
+    let scene: Scene = serde_json::from_value(v).unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    // All three variants drew: rock in the middle, blue left, orange right.
+    let mid = img.pixel(W / 2, H / 2);
+    let left = img.pixel(W / 2 - 30, H / 2);
+    let right = img.pixel(W / 2 + 30, H / 2);
+    assert!(mid[0] > 20, "{mid:?}");
+    assert!(left[2] > left[0], "{left:?}");
+    assert!(right[0] > right[2], "{right:?}");
+}
