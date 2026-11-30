@@ -332,7 +332,7 @@ impl Renderer {
         let evaluator = Evaluator::new(scene);
         let mut meshes = MeshPass::new(&gpu.device, &gpu.queue, gpu.sample_count(scene.post.msaa));
         meshes.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
-        meshes.set_lighting(scene);
+        meshes.set_lighting(scene, evaluator.graph());
         let mut sprites = SpritePass::new(
             &gpu.device,
             &gpu.queue,
@@ -613,8 +613,8 @@ impl Renderer {
                 self.evaluator.graph(),
             );
         }
-        if d.intersects(Dirty::LIGHTING | Dirty::ENVIRONMENT) {
-            self.meshes.set_lighting(scene);
+        if d.intersects(Dirty::LIGHTING | Dirty::ENVIRONMENT | Dirty::STRUCTURE) {
+            self.meshes.set_lighting(scene, self.evaluator.graph());
         }
         if d.contains(Dirty::CAMERA) {
             self.settings.camera = scene.camera.clone();

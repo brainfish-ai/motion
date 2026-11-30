@@ -1954,6 +1954,13 @@
                   "format": "float",
                   "type": "number"
                 },
+                "parent": {
+                  "description": "Node the light rides on: `position` is then in that node's\nspace and moves with it (headlights, beacons, a torch).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "position": {
                   "items": {
                     "format": "float",
@@ -2006,6 +2013,13 @@
                   "default": 1.0,
                   "format": "float",
                   "type": "number"
+                },
+                "parent": {
+                  "description": "Node the light rides on: `position` and `target` are then in\nthat node's space and move with it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "penumbra": {
                   "default": 0.5,

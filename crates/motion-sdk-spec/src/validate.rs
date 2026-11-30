@@ -882,6 +882,29 @@ fn check_lighting(cx: &mut Ctx) {
                 "set intensity to a positive number such as 1",
             );
         }
+        if let Light::Point {
+            parent: Some(id), ..
+        }
+        | Light::Spot {
+            parent: Some(id), ..
+        } = light
+        {
+            if !cx.scene.nodes.contains_key(id) {
+                let kind = if matches!(light, Light::Spot { .. }) {
+                    "spot"
+                } else {
+                    "point"
+                };
+                cx.dangling(
+                    format!("{base}/{kind}/parent"),
+                    format!("light parent `{id}` does not exist (the light stays put meanwhile)"),
+                    match did_you_mean(id, cx.scene.nodes.keys().map(String::as_str)) {
+                        Some(s) => format!("did you mean `{s}`?"),
+                        None => "name a node id, or remove parent".into(),
+                    },
+                );
+            }
+        }
         if let Light::Spot {
             angle, penumbra, ..
         } = light
@@ -2489,6 +2512,32 @@ mod tests {
         let ok = json!({"nodes": {"p": {"particles": {"preset": "sparks", "direction": [0, 1, 0],
             "spread": 40, "drag": 0.8, "glow": 5, "trail": true}}}});
         assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[test]
+    fn light_parent_must_exist() {
+        let v = json!({
+            "nodes": {"truck": {}},
+            "lighting": {"lights": {
+                "head": {"spot": {"position": [0, 1, -2], "target": [0, 0, -20], "parent": "truk"}},
+                "beacon": {"point": {"position": [0, 3, 0], "parent": "truck"}}
+            }}
+        });
+        let found = issues(v, Mode::Final);
+        let bad = found
+            .iter()
+            .find(|i| i.path == "/lighting/lights/head/spot/parent")
+            .expect("dangling light parent");
+        assert_eq!(bad.code, "dangling_ref");
+        assert!(
+            bad.suggested_fix.contains("`truck`"),
+            "{}",
+            bad.suggested_fix
+        );
+        assert!(
+            !found.iter().any(|i| i.path.contains("beacon")),
+            "{found:?}"
+        );
     }
 
     #[test]
