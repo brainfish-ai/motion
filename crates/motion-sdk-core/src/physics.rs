@@ -521,19 +521,30 @@ fn solve(rbs: &mut [Rb], phys: &Physics, cs: &mut [Contact], dt: f32) {
         phys.ground_bounce.clamp(0.0, 1.0),
         phys.ground_friction.max(0.0),
     );
-    // Wake sleepers hit by something moving.
-    for c in cs.iter() {
-        if let Some(b) = c.b {
-            let (x, y) = (c.a, b);
-            let rel = rbs[x].vel_at(c.point) - rbs[y].vel_at(c.point);
-            if rel.length_squared() > 0.04 {
-                for k in [x, y] {
-                    if rbs[k].asleep {
-                        rbs[k].asleep = false;
-                        rbs[k].still = 0.0;
+    // Wake sleepers hit by something moving, then everything resting on
+    // them in turn (a whole pile wakes together, or the woken body would be
+    // wedged between immovable sleepers).
+    let mut woke: Vec<bool> = vec![false; rbs.len()];
+    loop {
+        let mut changed = false;
+        for c in cs.iter() {
+            let Some(b) = c.b else { continue };
+            for (x, y) in [(c.a, b), (b, c.a)] {
+                let (wx, wy) = (&rbs[x], &rbs[y]);
+                let active = wx.moving() && (woke[x] || wx.vel.length_squared() > 0.04);
+                if active && wy.asleep {
+                    let rel = wx.vel_at(c.point) - wy.vel_at(c.point);
+                    if woke[x] || rel.length_squared() > 0.04 {
+                        rbs[y].asleep = false;
+                        rbs[y].still = 0.0;
+                        woke[y] = true;
+                        changed = true;
                     }
                 }
             }
+        }
+        if !changed {
+            break;
         }
     }
     for c in cs.iter_mut() {
