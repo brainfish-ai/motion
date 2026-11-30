@@ -1,0 +1,720 @@
+//! End-to-end tests for the `motion-sdk` binary: argument parsing, `validate`,
+//! `expand` and `render` (stills, MP4, GIF, PNG sequences, presets and
+//! overrides, error exit codes). Scenes are tiny (64x36, a couple of frames)
+//! so the whole file runs in a few seconds on lavapipe.
+//!
+//! Render tests skip when no GPU adapter exists, unless
+//! `MOTION_SDK_REQUIRE_GPU` is set (CI sets it).
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::OnceLock;
+
+use serde_json::Value;
+
+const TINY: &str = r##"{
+  "version": "0.1",
+  "canvas": { "width": 64, "height": 36, "fps": 10 },
+  "camera": { "position": [0, 2, 6], "target": [0, 0, 0], "fov": 45 },
+  "nodes": { "box": { "mesh": { "geometry": { "box": {} }, "material": "red" } } },
+  "materials": { "red": { "color": "#ff3030" } },
+  "timeline": {
+    "duration": 0.5,
+    "tracks": {
+      "spin": { "target": "box", "property": "rotation",
+                "keyframes": [ { "t": 0, "value": [0, 0, 0] }, { "t": 0.5, "value": [0, 90, 0] } ] }
+    }
+  },
+  "exports": {
+    "clip": { "format": "mp4", "fps": 4 },
+    "loop": { "format": "gif", "fps": 4 },
+    "frames": { "format": "png_sequence", "fps": 4, "width": 32, "height": 18 }
+  }
+}"##;
+
+/// A spec error: `canvas` has no `background` field.
+const BAD_FIELD: &str = r##"{
+  "version": "0.1",
+  "canvas": { "width": 64, "height": 36, "fps": 10, "background": "#203040" },
+  "nodes": {}
+}"##;
+
+/// Fine while streaming, an error in a finished document.
+const DANGLING: &str = r#"{
+  "version": "0.1",
+  "canvas": { "width": 64, "height": 36, "fps": 10 },
+  "nodes": { "box": { "mesh": { "geometry": { "box": {} }, "material": "missing" } } }
+}"#;
+
+const TRUNCATED: &str = r#"{"version": "0.1", "canvas": "#;
+
+const PREFABS: &str = r##"{
+  "version": "0.1",
+  "canvas": { "width": 64, "height": 36, "fps": 10 },
+  "materials": { "red": { "color": "#ff3030" } },
+  "prefabs": { "post": { "nodes": { "pole": { "mesh": { "geometry": { "box": {} }, "material": "red" } } } } },
+  "nodes": { "row": { "use": "post", "repeat": { "count": 3, "step": [2, 0, 0] } } }
+}"##;
+
+/// A fresh scratch directory per test.
+fn scratch(name: &str) -> PathBuf {
+    static N: AtomicU32 = AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "motion-sdk-cli-{}-{}-{name}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn write(dir: &Path, file: &str, text: &str) -> PathBuf {
+    let p = dir.join(file);
+    std::fs::write(&p, text).unwrap();
+    p
+}
+
+fn cli(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_motion-sdk"))
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("run motion-sdk")
+}
+
+fn stdout(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+fn stderr(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).into_owned()
+}
+
+fn code(o: &Output) -> i32 {
+    o.status.code().expect("exit code")
+}
+
+/// Whether render tests can run here: one probe render, cached.
+fn gpu() -> bool {
+    static OK: OnceLock<bool> = OnceLock::new();
+    *OK.get_or_init(|| {
+        let dir = scratch("probe");
+        write(&dir, "tiny.json", TINY);
+        let o = cli(&dir, &["render", "tiny.json", "-t", "0", "-o", "probe.png"]);
+        if o.status.success() {
+            return true;
+        }
+        assert!(
+            std::env::var_os("MOTION_SDK_REQUIRE_GPU").is_none(),
+            "render failed with MOTION_SDK_REQUIRE_GPU set: {}",
+            stderr(&o)
+        );
+        eprintln!("skipping render tests: {}", stderr(&o));
+        false
+    })
+}
+
+/// Width and height from a PNG's IHDR chunk.
+fn png_size(p: &Path) -> (u32, u32) {
+    let b = std::fs::read(p).unwrap();
+    assert_eq!(
+        &b[..8],
+        b"\x89PNG\r\n\x1a\n",
+        "{} is not a PNG",
+        p.display()
+    );
+    let be = |i: usize| u32::from_be_bytes(b[i..i + 4].try_into().unwrap());
+    (be(16), be(20))
+}
+
+/// Width and height from a GIF's logical screen descriptor.
+fn gif_size(p: &Path) -> (u16, u16) {
+    let b = std::fs::read(p).unwrap();
+    assert_eq!(&b[..6], b"GIF89a");
+    let le = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]);
+    (le(6), le(8))
+}
+
+fn is_mp4(p: &Path) -> bool {
+    let b = std::fs::read(p).unwrap();
+    b.len() > 12 && &b[4..8] == b"ftyp"
+}
+
+// ---- argument parsing -------------------------------------------------------
+
+#[test]
+fn no_arguments_prints_usage_and_exits_2() {
+    let o = cli(&scratch("noargs"), &[]);
+    assert_eq!(code(&o), 2);
+    let err = stderr(&o);
+    assert!(err.contains("Usage: motion-sdk <COMMAND>"), "{err}");
+    for sub in ["validate", "expand", "render"] {
+        assert!(err.contains(sub), "{sub} missing from usage");
+    }
+}
+
+#[test]
+fn help_and_version() {
+    let dir = scratch("help");
+    let o = cli(&dir, &["--help"]);
+    assert_eq!(code(&o), 0);
+    assert!(stdout(&o).contains("Validate and render Motion SDK scenes"));
+    let o = cli(&dir, &["--version"]);
+    assert_eq!(code(&o), 0);
+    assert_eq!(
+        stdout(&o).trim(),
+        format!("motion-sdk {}", env!("CARGO_PKG_VERSION"))
+    );
+    let o = cli(&dir, &["render", "--help"]);
+    assert_eq!(code(&o), 0);
+    for flag in [
+        "--export", "--preset", "--t", "--output", "--width", "--height", "--format",
+    ] {
+        assert!(
+            stdout(&o).contains(flag),
+            "{flag} missing from render --help"
+        );
+    }
+}
+
+#[test]
+fn unknown_subcommand_and_flags_exit_2() {
+    let dir = scratch("unknown");
+    write(&dir, "tiny.json", TINY);
+    assert_eq!(code(&cli(&dir, &["paint", "tiny.json"])), 2);
+    assert_eq!(
+        code(&cli(&dir, &["render", "tiny.json", "--colour", "red"])),
+        2
+    );
+    assert_eq!(code(&cli(&dir, &["validate"])), 2, "scene path is required");
+}
+
+#[test]
+fn render_flag_values_are_type_checked() {
+    let dir = scratch("types");
+    write(&dir, "tiny.json", TINY);
+    for args in [
+        &["render", "tiny.json", "-t", "abc"][..],
+        &["render", "tiny.json", "--width", "1.5"],
+        &["render", "tiny.json", "--height", "tall"],
+        &["render", "tiny.json", "--fps", "1.5"],
+        &["render", "tiny.json", "--encoder", "potato"],
+        &["render", "tiny.json", "--dither", "sparkly"],
+    ] {
+        let o = cli(&dir, args);
+        assert_eq!(code(&o), 2, "{args:?}: {}", stderr(&o));
+        assert!(stderr(&o).contains("invalid value"), "{args:?}");
+    }
+}
+
+#[test]
+fn conflicting_render_flags_exit_2() {
+    let dir = scratch("conflicts");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "--export",
+            "clip",
+            "--preset",
+            "x_1x1",
+        ],
+    );
+    assert_eq!(code(&o), 2);
+    assert!(stderr(&o).contains("cannot be used with"));
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "--require-seamless",
+            "--no-loop-check",
+        ],
+    );
+    assert_eq!(code(&o), 2);
+}
+
+// ---- validate ---------------------------------------------------------------
+
+#[test]
+fn validate_ok() {
+    let dir = scratch("valid");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(&dir, &["validate", "tiny.json"]);
+    assert_eq!(code(&o), 0, "{}", stdout(&o));
+    assert_eq!(stdout(&o).trim(), "tiny.json: ok");
+    let o = cli(&dir, &["validate", "tiny.json", "--final"]);
+    assert_eq!(code(&o), 0);
+}
+
+#[test]
+fn validate_bad_spec_prints_issue_and_exits_1() {
+    let dir = scratch("badspec");
+    write(&dir, "bad.json", BAD_FIELD);
+    let o = cli(&dir, &["validate", "bad.json"]);
+    assert_eq!(code(&o), 1);
+    let out = stdout(&o);
+    assert!(
+        out.starts_with("error[unknown_field] /canvas/background:"),
+        "{out}"
+    );
+    assert!(out.contains("(fix: remove `background`"), "{out}");
+}
+
+#[test]
+fn validate_json_report_on_a_bad_spec() {
+    let dir = scratch("badjson");
+    write(&dir, "bad.json", BAD_FIELD);
+    let o = cli(&dir, &["validate", "bad.json", "--json"]);
+    assert_eq!(code(&o), 1);
+    let v: Value = serde_json::from_str(&stdout(&o)).expect("validate --json prints JSON");
+    let issues = v["issues"].as_array().unwrap();
+    assert_eq!(issues.len(), 1);
+    let i = &issues[0];
+    assert_eq!(i["severity"], "error");
+    assert_eq!(i["code"], "unknown_field");
+    assert_eq!(i["path"], "/canvas/background");
+    assert!(i["message"]
+        .as_str()
+        .unwrap()
+        .contains("unknown field `background`"));
+    assert!(i["suggested_fix"]
+        .as_str()
+        .unwrap()
+        .contains("remove `background`"));
+}
+
+#[test]
+fn validate_json_report_when_ok() {
+    let dir = scratch("okjson");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(&dir, &["validate", "tiny.json", "--json"]);
+    assert_eq!(code(&o), 0);
+    let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["issues"], Value::Array(vec![]));
+}
+
+#[test]
+fn validate_invalid_json() {
+    let dir = scratch("truncated");
+    write(&dir, "cut.json", TRUNCATED);
+    let o = cli(&dir, &["validate", "cut.json", "--json"]);
+    assert_eq!(code(&o), 1);
+    let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["issues"][0]["code"], "invalid_json");
+    assert_eq!(v["issues"][0]["path"], "");
+}
+
+#[test]
+fn final_mode_turns_dangling_references_into_errors() {
+    let dir = scratch("dangling");
+    write(&dir, "d.json", DANGLING);
+    let streaming = cli(&dir, &["validate", "d.json", "--json"]);
+    assert_eq!(
+        code(&streaming),
+        0,
+        "a dangling ref is only a warning while streaming"
+    );
+    let v: Value = serde_json::from_str(&stdout(&streaming)).unwrap();
+    assert_eq!(v["issues"][0]["severity"], "warning");
+    assert_eq!(v["issues"][0]["code"], "dangling_ref");
+    assert_eq!(v["issues"][0]["path"], "/nodes/box/mesh/material");
+    let fin = cli(&dir, &["validate", "d.json", "--final", "--json"]);
+    assert_eq!(code(&fin), 1);
+    let v: Value = serde_json::from_str(&stdout(&fin)).unwrap();
+    assert_eq!(v["issues"][0]["severity"], "error");
+}
+
+#[test]
+fn missing_scene_file_is_an_error() {
+    let dir = scratch("missing");
+    for sub in ["validate", "expand", "render"] {
+        let o = cli(&dir, &[sub, "nope.json"]);
+        assert_eq!(code(&o), 1, "{sub}");
+        assert!(stderr(&o).starts_with("error: "), "{sub}: {}", stderr(&o));
+    }
+}
+
+// ---- expand -----------------------------------------------------------------
+
+#[test]
+fn expand_flattens_prefabs_and_repeats() {
+    let dir = scratch("expand");
+    write(&dir, "p.json", PREFABS);
+    let o = cli(&dir, &["expand", "p.json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert!(v.get("prefabs").is_none(), "no template keys left");
+    let mut ids: Vec<_> = v["nodes"].as_object().unwrap().keys().cloned().collect();
+    ids.sort();
+    assert_eq!(
+        ids,
+        [
+            "row.0",
+            "row.0.pole",
+            "row.1",
+            "row.1.pole",
+            "row.2",
+            "row.2.pole"
+        ]
+    );
+    let o = cli(&dir, &["expand", "p.json", "-o", "p.player.json"]);
+    assert_eq!(code(&o), 0);
+    assert!(stdout(&o).is_empty());
+    let text = std::fs::read_to_string(dir.join("p.player.json")).unwrap();
+    assert!(text.ends_with('\n'));
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), v);
+}
+
+#[test]
+fn expand_refuses_a_broken_scene() {
+    let dir = scratch("expandbad");
+    write(&dir, "cut.json", TRUNCATED);
+    let o = cli(&dir, &["expand", "cut.json", "-o", "out.json"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("error[invalid_json]"));
+    assert!(!dir.join("out.json").exists());
+}
+
+// ---- render -----------------------------------------------------------------
+
+#[test]
+fn render_one_frame_with_t_and_o() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("still");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(
+        &dir,
+        &["render", "tiny.json", "-t", "0.25", "-o", "frame.png"],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert_eq!(png_size(&dir.join("frame.png")), (64, 36));
+    assert!(stderr(&o).contains("(64x36, t=0.25s)"), "{}", stderr(&o));
+    // Long form.
+    let o = cli(
+        &dir,
+        &["render", "tiny.json", "--t", "0", "--output", "f2.png"],
+    );
+    assert_eq!(code(&o), 0);
+    assert!(dir.join("f2.png").exists());
+}
+
+#[test]
+fn render_defaults_to_out_png_in_the_working_directory() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("default");
+    write(&dir, "tiny.json", TINY);
+    // No --export, --preset or --format: one frame, at the start.
+    let o = cli(&dir, &["render", "tiny.json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert_eq!(png_size(&dir.join("out.png")), (64, 36));
+    assert!(stderr(&o).contains("t=0s"));
+}
+
+#[test]
+fn render_width_and_height_override_the_canvas() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("size");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "-t",
+            "0",
+            "--width",
+            "40",
+            "--height",
+            "30",
+            "-o",
+            "a.png",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert_eq!(png_size(&dir.join("a.png")), (40, 30));
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "-t",
+            "0",
+            "--width",
+            "48",
+            "-o",
+            "b.png",
+        ],
+    );
+    assert_eq!(code(&o), 0);
+    assert_eq!(png_size(&dir.join("b.png")).0, 48);
+}
+
+#[test]
+fn render_rejects_sizes_out_of_range() {
+    let dir = scratch("range");
+    write(&dir, "tiny.json", TINY);
+    for (w, h) in [("9000", "36"), ("64", "0")] {
+        let o = cli(
+            &dir,
+            &[
+                "render",
+                "tiny.json",
+                "-t",
+                "0",
+                "--width",
+                w,
+                "--height",
+                h,
+            ],
+        );
+        assert_eq!(code(&o), 1);
+        assert!(
+            stderr(&o).contains("out of range (1..=8192)"),
+            "{}",
+            stderr(&o)
+        );
+    }
+    assert!(!dir.join("out.png").exists());
+}
+
+#[test]
+fn render_presets_set_the_frame_shape() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("presets");
+    write(&dir, "tiny.json", TINY);
+    for (preset, size) in [
+        ("x_16x9", (1920, 1080)),
+        ("x_1x1", (1080, 1080)),
+        ("x_9x16", (1080, 1920)),
+    ] {
+        let out = format!("{preset}.png");
+        let o = cli(
+            &dir,
+            &[
+                "render",
+                "tiny.json",
+                "--preset",
+                preset,
+                "-t",
+                "0",
+                "-o",
+                &out,
+            ],
+        );
+        assert_eq!(code(&o), 0, "{preset}: {}", stderr(&o));
+        assert_eq!(png_size(&dir.join(&out)), size, "{preset}");
+    }
+    // An override replaces just that dimension of the preset.
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "--preset",
+            "x_1x1",
+            "-t",
+            "0",
+            "--width",
+            "90",
+            "--height",
+            "90",
+            "-o",
+            "small.png",
+        ],
+    );
+    assert_eq!(code(&o), 0);
+    assert_eq!(png_size(&dir.join("small.png")), (90, 90));
+}
+
+#[test]
+fn render_unknown_preset_lists_the_presets() {
+    let dir = scratch("nopreset");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(&dir, &["render", "tiny.json", "--preset", "myspace"]);
+    assert_eq!(code(&o), 1);
+    let err = stderr(&o);
+    assert!(err.contains(r#"unknown preset "myspace""#), "{err}");
+    for p in ["x_16x9", "x_1x1", "x_9x16", "tiktok", "linkedin"] {
+        assert!(err.contains(p), "{p} missing: {err}");
+    }
+}
+
+#[test]
+fn render_unknown_export_lists_the_scene_exports() {
+    let dir = scratch("noexport");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(&dir, &["render", "tiny.json", "--export", "trailer"]);
+    assert_eq!(code(&o), 1);
+    let err = stderr(&o);
+    assert!(err.contains(r#"no export named "trailer""#), "{err}");
+    for e in ["clip", "loop", "frames"] {
+        assert!(err.contains(e), "{e} missing: {err}");
+    }
+}
+
+#[test]
+fn render_unknown_format_and_bad_motion_blur() {
+    let dir = scratch("badopts");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(&dir, &["render", "tiny.json", "--format", "webp"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains(r#"unknown format "webp""#));
+    for n in ["1", "65"] {
+        let o = cli(
+            &dir,
+            &["render", "tiny.json", "-t", "0", "--motion-blur", n],
+        );
+        assert_eq!(code(&o), 1, "--motion-blur {n}");
+        assert!(stderr(&o).contains("--motion-blur takes 2 to 64 subframes"));
+    }
+}
+
+#[test]
+fn render_refuses_an_invalid_scene() {
+    let dir = scratch("renderbad");
+    write(&dir, "bad.json", BAD_FIELD);
+    let o = cli(&dir, &["render", "bad.json", "-t", "0", "-o", "x.png"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("error[unknown_field] /canvas/background"));
+    assert!(!dir.join("x.png").exists());
+    // Renders are final documents: dangling references are errors too.
+    write(&dir, "d.json", DANGLING);
+    let o = cli(&dir, &["render", "d.json", "-t", "0", "-o", "d.png"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("error[dangling_ref]"));
+    assert!(!dir.join("d.png").exists());
+}
+
+#[test]
+fn export_mp4_to_the_default_path() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("mp4");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(&dir, &["render", "tiny.json", "--export", "clip"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    // `<scene>-<export>.mp4` next to the scene.
+    let out = dir.join("tiny-clip.mp4");
+    assert!(is_mp4(&out));
+    let err = stderr(&o);
+    assert!(err.contains("[clip]"), "{err}");
+    assert!(err.contains("Mp4 64x36 @ 4 fps, 2 frames (0.50s)"), "{err}");
+}
+
+#[test]
+fn export_gif_with_output_and_size_overrides() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("gif");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "--export",
+            "loop",
+            "-o",
+            "l.gif",
+            "--width",
+            "32",
+            "--height",
+            "18",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert_eq!(gif_size(&dir.join("l.gif")), (32, 18));
+}
+
+#[test]
+fn export_png_sequence_writes_one_file_per_frame() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("seq");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(&dir, &["render", "tiny.json", "--export", "frames"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let seq = dir.join("tiny-frames-frames");
+    let mut files: Vec<_> = std::fs::read_dir(&seq)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    files.sort();
+    assert_eq!(files, ["frame_00000.png", "frame_00001.png"]);
+    assert_eq!(png_size(&seq.join(&files[0])), (32, 18));
+}
+
+#[test]
+fn preset_with_format_fps_and_duration_overrides() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("overrides");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "--preset",
+            "x_gif",
+            "--format",
+            "png-sequence",
+            "--width",
+            "16",
+            "--height",
+            "16",
+            "--fps",
+            "8",
+            "--duration",
+            "0.25",
+            "--no-loop-check",
+            "-o",
+            "seq",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert_eq!(std::fs::read_dir(dir.join("seq")).unwrap().count(), 2);
+    assert!(
+        !stderr(&o).contains("loop:"),
+        "--no-loop-check skips the check"
+    );
+    let o = cli(
+        &dir,
+        &[
+            "render",
+            "tiny.json",
+            "--preset",
+            "x_1x1",
+            "--width",
+            "40",
+            "--height",
+            "40",
+            "--fps",
+            "4",
+            "--duration",
+            "0.25",
+            "-o",
+            "p.mp4",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(is_mp4(&dir.join("p.mp4")));
+    assert!(stderr(&o).contains("[x_1x1]"));
+}
