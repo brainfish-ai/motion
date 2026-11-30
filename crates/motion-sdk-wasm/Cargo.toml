@@ -19,8 +19,9 @@ default = ["webgpu", "authoring"]
 # authoring); the loader fetches only the one it needs.
 webgpu = ["wgpu/webgpu"]
 webgl = ["wgpu/webgl"]
-# Prefabs, repeats and full validation (the lazily loaded authoring bundle).
-authoring = ["motion-sdk-spec/authoring"]
+# Prefabs, repeats, glTF import and full validation (the lazily loaded
+# authoring bundle).
+authoring = ["motion-sdk-spec/authoring", "motion-sdk-render/models"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

@@ -16,6 +16,9 @@ use crate::overrides::{apply_records, MAX_OVERRIDES, OVERRIDE_LEN};
 /// Bit of [`Engine::frame`]'s result: some mapped texture is not loaded
 /// (see [`Engine::missing_textures`]). Font slots use the low bits.
 pub const TEXTURES_MISSING: u32 = 1 << 30;
+/// Bit of [`Engine::frame`]'s result: some glTF model is not loaded (see
+/// [`Engine::missing_models`]).
+pub const MODELS_MISSING: u32 = 1 << 29;
 
 /// Floats in the shared stats array (see [`Engine::stats_ptr`]).
 const STATS_LEN: usize = 9;
@@ -351,7 +354,30 @@ impl Engine {
         } else {
             0
         };
-        self.renderer.missing_fonts() | textures
+        let models = if self.renderer.missing_models().is_empty() {
+            0
+        } else {
+            MODELS_MISSING
+        };
+        self.renderer.missing_fonts() | textures | models
+    }
+
+    /// Models to load, one `src` per line: the loader fetches each and calls
+    /// [`Engine::load_model`].
+    pub fn missing_models(&self) -> String {
+        let mut out = String::new();
+        for src in self.renderer.missing_models() {
+            out.push_str(src);
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Load a model's `.glb` (or self-contained `.gltf`) bytes for `src`.
+    pub fn load_model(&mut self, src: &str, bytes: &[u8]) -> Result<(), JsError> {
+        self.renderer
+            .load_model(self.stream.scene(), src, bytes)
+            .map_err(|e| JsError::new(&e.to_string()))
     }
 
     /// Textures to load, one `name\tsrc` per line: the loader fetches and
