@@ -11,7 +11,7 @@ use motion_sdk_spec::{
 
 use crate::particles::System;
 use crate::text::{Atlas, GlyphQuad, ATLAS_SIZE};
-use crate::{linear, DEPTH_FORMAT, HDR_FORMAT};
+use crate::{working, DEPTH_FORMAT, HDR_FORMAT};
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
@@ -58,6 +58,8 @@ pub(crate) struct SpritePass {
     buffer: wgpu::Buffer,
     capacity: usize,
     count: u32,
+    /// Legacy color management: colors are used as-is.
+    legacy: bool,
 }
 
 fn sprite_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
@@ -252,6 +254,7 @@ impl SpritePass {
             buffer: sprite_buffer(device, 256),
             capacity: 256,
             count: 0,
+            legacy: false,
         };
         pass.upload_atlas(queue);
         pass
@@ -308,6 +311,7 @@ impl SpritePass {
     ) {
         self.texts.clear();
         self.particles.clear();
+        self.legacy = scene.post.color_management == motion_sdk_spec::ColorManagement::Legacy;
         self.atlas.missing = 0;
         let mut total = 0usize;
         let period =
@@ -323,13 +327,15 @@ impl SpritePass {
                 self.texts.push(TextItem {
                     node: i as u32,
                     quads,
-                    color: text_color(scene, text.material.as_deref()),
+                    color: text_color(scene, text.material.as_deref(), self.legacy),
                     size: text.size,
                     anim: text.animate_in.clone(),
                 });
             }
             if let Some(p) = &node.particles {
-                let system = System::new(p, scene.seed, i as u32).with_period(period);
+                let system = System::new(p, scene.seed, i as u32)
+                    .with_period(period)
+                    .with_legacy_colors(self.legacy);
                 total += system.count() as usize;
                 self.particles.push(ParticleItem {
                     node: i as u32,
@@ -362,7 +368,7 @@ impl SpritePass {
             let color = frame.local[n]
                 .color
                 .map(|c| {
-                    let l = linear(c);
+                    let l = working(c, self.legacy);
                     [l[0], l[1], l[2]]
                 })
                 .unwrap_or(item.color);
@@ -437,7 +443,7 @@ impl SpritePass {
 }
 
 /// Text renders flat: base color plus a share of emission, from its material.
-fn text_color(scene: &Scene, material: Option<&str>) -> [f32; 3] {
+fn text_color(scene: &Scene, material: Option<&str>, legacy: bool) -> [f32; 3] {
     let m = match material {
         Some(name) => match name
             .strip_prefix(PRESET_REF_PREFIX)
@@ -452,8 +458,8 @@ fn text_color(scene: &Scene, material: Option<&str>) -> [f32; 3] {
         None => Material::default(),
     };
     let r = m.resolve();
-    let base = linear(r.color);
-    let em = linear(r.emissive);
+    let base = working(r.color, legacy);
+    let em = working(r.emissive, legacy);
     let k = r.emissive_intensity * 0.22;
     let lit = if r.unlit { 1.0 } else { 0.85 };
     [
