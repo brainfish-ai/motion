@@ -8,6 +8,7 @@ Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timel
 - **Core** (`crates/motion-sdk-core`): scene graph, deterministic timeline evaluation and the state machine runtime. Planned.
 - **Render** (`crates/motion-sdk-render`): the wgpu renderer. Planned.
 - **Wasm** (`crates/motion-sdk-wasm`): browser bindings behind `@motion-sdk/core` and `@motion-sdk/react`. Planned.
+- **TypeScript authoring** (`@motion-sdk/core`, planned): a typed API (`defineScene`, `createSpring`, `createOrbit`, `defineStateMachine`, ...) that compiles to the JSON spec. The JSON patch spec remains the engine's format (streaming, live agent UIs, validation, determinism). The skill teaches the typed API first and the JSON spec for live and streaming use.
 - **CLI** (`crates/motion-sdk-cli`, binary `motion-sdk`): validate and render headless. Planned.
 - **Agents** get the `motion-sdk` skill (`skills/motion-sdk`), AI SDK tools and an MCP server (`@motion-sdk/mcp`, planned), and a self-review render tool that returns key frames.
 
