@@ -5,7 +5,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use motion_sdk_core::{FrameState, SceneGraph};
 use motion_sdk_spec::{
-    Material, MaterialPreset, Scene, TextAnimation, TextAnimationPreset, PRESET_REF_PREFIX,
+    LoopMode, Material, MaterialPreset, Scene, TextAnimation, TextAnimationPreset,
+    PRESET_REF_PREFIX,
 };
 
 use crate::particles::System;
@@ -309,6 +310,8 @@ impl SpritePass {
         self.particles.clear();
         self.atlas.missing = 0;
         let mut total = 0usize;
+        let period =
+            (scene.timeline.loop_mode == LoopMode::Loop).then_some(scene.timeline.duration);
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
@@ -326,7 +329,7 @@ impl SpritePass {
                 });
             }
             if let Some(p) = &node.particles {
-                let system = System::new(p, scene.seed, i as u32);
+                let system = System::new(p, scene.seed, i as u32).with_period(period);
                 total += system.count() as usize;
                 self.particles.push(ParticleItem {
                     node: i as u32,

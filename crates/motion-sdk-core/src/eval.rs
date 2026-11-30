@@ -298,6 +298,13 @@ impl Evaluator {
         self.inputs.pointer = (x, y);
     }
 
+    /// Length of the main timeline's loop, when it loops (`"loop": "loop"`).
+    /// Ambient motion (particles, grain, animated materials) repeats with it.
+    pub fn loop_period(&self) -> Option<f64> {
+        (self.timeline.loop_mode == motion_sdk_spec::LoopMode::Loop && self.timeline.duration > 0.0)
+            .then_some(self.timeline.duration)
+    }
+
     /// Evaluate at `t` seconds into `out`. Allocation-free once `out` has the
     /// right size.
     pub fn evaluate_into(&mut self, t: f64, out: &mut FrameState) {
