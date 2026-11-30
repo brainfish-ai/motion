@@ -178,8 +178,6 @@ pub fn build(g: &Geometry) -> MeshData {
         }
         Geometry::Icosahedron { radius, detail } => icosphere(&mut m, radius, detail.min(6)),
         Geometry::Model(_) => {}
-        // Vector shapes when the spec has them but `motion-graphics` is off.
-        _ => {}
         Geometry::Terrain(t) => {
             let n = t.resolution.clamp(2, 512);
             let [w, d] = t.size;
@@ -203,6 +201,8 @@ pub fn build(g: &Geometry) -> MeshData {
                 }
             }
         }
+        // Vector shapes when the spec has them but `motion-graphics` is off.
+        _ => {}
     }
     m.finish()
 }
