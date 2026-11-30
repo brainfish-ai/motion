@@ -119,19 +119,21 @@ enum Variant {
 }
 
 /// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
-/// the `fog-scatter` feature is on (kept out of the lean player).
+/// the `fog-scatter` feature is on and the 2D clip test when
+/// `motion-graphics` is (both kept out of the lean player).
 pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
+    let src = std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"));
+    #[cfg(feature = "motion-graphics")]
+    let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned(crate::clip::splice(&src));
     #[cfg(feature = "fog-scatter")]
-    {
-        let src = crate::shader!("mesh.wgsl");
+    let src: std::borrow::Cow<'static, str> = {
         let from = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
         debug_assert!(src.contains(from), "fog anchor missing from mesh.wgsl");
         let to =
             "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n";
         std::borrow::Cow::Owned(src.replacen(from, to, 1) + crate::shader!("scatter.wgsl"))
-    }
-    #[cfg(not(feature = "fog-scatter"))]
-    std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"))
+    };
+    src
 }
 
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
@@ -165,18 +167,21 @@ pub(crate) fn surface_source() -> String {
     src
 }
 
-/// Per-instance vertex data (96 bytes).
+/// Per-instance vertex data (128 bytes).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub(crate) struct InstanceRaw {
     model: [[f32; 4]; 4],
     tint: [f32; 4],
     params: [f32; 4],
+    /// 2D clip region (see clip.rs), zero when unclipped.
+    clip: [[f32; 4]; 2],
 }
 
 impl InstanceRaw {
-    const ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
-        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4
+    const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4,
+        9 => Float32x4, 10 => Float32x4
     ];
 }
 
@@ -252,6 +257,8 @@ struct Item {
     interactive: bool,
     /// Drawn with a water material (sets the reflection plane).
     water: bool,
+    /// 2D clip region from this node or an ancestor.
+    clip: crate::clip::ClipSpec,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -1514,6 +1521,7 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
+                clip: None,
             });
         }
     }
@@ -1607,6 +1615,7 @@ impl MeshPass {
                     shadow_flags: if mat.transparent { 2.0 } else { 3.0 },
                     interactive: false,
                     water: false,
+                    clip: crate::clip::find(scene, graph, i),
                     instances,
                     glyphs,
                 });
@@ -1733,6 +1742,7 @@ impl MeshPass {
                 shadow_flags,
                 interactive: node.interactive,
                 water: mat.water,
+                clip: crate::clip::find(scene, graph, i),
                 instances,
                 #[cfg(feature = "text3d")]
                 glyphs: None,
@@ -2047,6 +2057,7 @@ impl MeshPass {
                 .unwrap_or([1.0; 4]);
             let emissive = anim.emissive_intensity.unwrap_or(-1.0);
             let transparent = item.transparent || opacity < 1.0;
+            let clip = crate::clip::raw(&item.clip, frame);
             // Path instances move every frame; others keep their layout.
             let moving = frame.path_instances(item.node);
             for (k, (local, tint)) in item.instances.iter().enumerate() {
@@ -2103,6 +2114,7 @@ impl MeshPass {
                         if replace { 1.0 } else { 0.0 },
                         item.shadow_flags,
                     ],
+                    clip,
                 };
                 if transparent {
                     // Orthographic (2D) views sort by depth along the view,

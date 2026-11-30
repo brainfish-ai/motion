@@ -40,6 +40,12 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     #[schemars(range(min = -1000, max = 1000))]
     pub layer: i32,
+    /// 2D mask: only the part of this node and its descendants inside this
+    /// rectangle (in the node's XY plane, moving with it) is drawn. Slide
+    /// content in from outside it for reveals. The nearest clip wins.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<Clip>,
     /// Replaces the material's base color for this node only, so one
     /// material can serve many differently colored nodes (animated `color`
     /// tracks still win). Per-instance colors multiply it.
@@ -376,6 +382,21 @@ fn is_lathe_segments(n: &u32) -> bool {
 }
 fn segments() -> u32 {
     48
+}
+
+/// A rectangular (optionally rounded) 2D clip region.
+#[cfg(feature = "authoring")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Clip {
+    /// `[width, height]`, centred on the node (plus `offset`).
+    pub rect: [f32; 2],
+    /// Corner radius.
+    #[serde(default)]
+    pub radius: f32,
+    /// Centre offset from the node, `[x, y]`.
+    #[serde(default)]
+    pub offset: [f32; 2],
 }
 
 /// Extrudable 3D (or flat) text using bundled fonts.

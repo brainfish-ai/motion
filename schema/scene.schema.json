@@ -510,6 +510,46 @@
         }
       ]
     },
+    "Clip": {
+      "additionalProperties": false,
+      "description": "A rectangular (optionally rounded) 2D clip region.",
+      "properties": {
+        "offset": {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "description": "Centre offset from the node, `[x, y]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "radius": {
+          "default": 0.0,
+          "description": "Corner radius.",
+          "format": "float",
+          "type": "number"
+        },
+        "rect": {
+          "description": "`[width, height]`, centred on the node (plus `offset`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "rect"
+      ],
+      "type": "object"
+    },
     "Clouds": {
       "additionalProperties": false,
       "description": "Procedural cloud layers, seeded by the scene seed.",
@@ -2951,6 +2991,17 @@
             }
           ],
           "description": "Make it a rigid body: it falls, tumbles and collides (see `physics`)."
+        },
+        "clip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Clip"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "2D mask: only the part of this node and its descendants inside this\nrectangle (in the node's XY plane, moving with it) is drawn. Slide\ncontent in from outside it for reveals. The nearest clip wins."
         },
         "color": {
           "anyOf": [

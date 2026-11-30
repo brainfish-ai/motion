@@ -21,12 +21,15 @@ struct SpriteRaw {
     uv: [f32; 4],
     color: [f32; 4],
     style: [f32; 4],
+    /// 2D clip region (see clip.rs).
+    clip: [[f32; 4]; 2],
 }
 
 impl SpriteRaw {
-    const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+    const ATTRS: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
         0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4,
-        4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4
+        4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4,
+        8 => Float32x4, 9 => Float32x4
     ];
 }
 
@@ -36,6 +39,7 @@ struct TextItem {
     color: [f32; 3],
     size: f32,
     anim: Option<TextAnimation>,
+    clip: crate::clip::ClipSpec,
     #[cfg(feature = "motion-graphics")]
     dynamic: Option<Box<DynamicText>>,
 }
@@ -205,6 +209,11 @@ impl SpritePass {
     ) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("sprite"),
+            #[cfg(feature = "motion-graphics")]
+            source: wgpu::ShaderSource::Wgsl(
+                crate::clip::splice(crate::shader!("sprite.wgsl")).into(),
+            ),
+            #[cfg(not(feature = "motion-graphics"))]
             source: wgpu::ShaderSource::Wgsl(crate::shader!("sprite.wgsl").into()),
         });
         let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -419,6 +428,7 @@ impl SpritePass {
                     color: text_color(scene, text.material.as_deref(), self.legacy),
                     size: text.size,
                     anim: text.animate_in.clone(),
+                    clip: crate::clip::find(scene, graph, i),
                     #[cfg(feature = "motion-graphics")]
                     dynamic,
                 });
@@ -495,6 +505,7 @@ impl SpritePass {
                     [l[0], l[1], l[2]]
                 })
                 .unwrap_or(item.color);
+            let clip = crate::clip::raw(&item.clip, frame);
             for q in &item.quads {
                 let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
                 if alpha <= 0.0 || scale <= 0.0 {
@@ -508,6 +519,7 @@ impl SpritePass {
                     uv: q.uv,
                     color: [color[0], color[1], color[2], alpha * opacity],
                     style: [0.0, 0.0, scale, dy * item.size],
+                    clip,
                 });
             }
         }
@@ -560,6 +572,7 @@ impl SpritePass {
                         1.0,
                         look.stretch,
                     ],
+                    clip: [[0.0; 4]; 2],
                 });
             }
         }

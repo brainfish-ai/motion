@@ -65,8 +65,21 @@ The layout is sized from `content`, so make `content` the longest form.
 <SchemaTable def="Scramble" />
 <SchemaTable def="Swap" />
 
-## Coming Soon
+## Masks
 
-<Callout type="todo">Masks: reveal one layer through another.</Callout>
+`"clip": {"rect": [w, h], "radius": r, "offset": [x, y]}` on a node hides everything outside that rounded rectangle, for the node and all its descendants, including meshes and text. The rectangle moves, rotates and scales with the node. Use it for photo cards, sliding strips, reveal windows and progress bars. When clips are nested, the nearest clipping ancestor wins.
+
+```json
+{
+  "nodes": {
+    "window": { "clip": { "rect": [4, 2.5], "radius": 0.2 } },
+    "photo": { "parent": "window", "mesh": { "geometry": { "shape": { "rect": [6, 4] } }, "material": "photo" } }
+  }
+}
+```
+
+<SchemaTable def="Clip" />
+
+## Coming Soon
 
 <Callout type="todo">Flash and wipe transitions between shots.</Callout>
