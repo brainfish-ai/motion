@@ -694,8 +694,17 @@ fn check_shots(cx: &mut Ctx) {
     for (k, shot) in scene.shots.iter().enumerate() {
         let base = format!("/shots/{k}");
         cx.positive(format!("{base}/duration"), "shot duration", shot.duration);
-        for (key, c) in
-            std::iter::once(("camera", Some(&shot.camera))).chain([("to", shot.to.as_ref())])
+        let via = shot
+            .via
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (format!("via/{i}"), Some(c)));
+        for (key, c) in [
+            ("camera".to_string(), Some(&shot.camera)),
+            ("to".into(), shot.to.as_ref()),
+        ]
+        .into_iter()
+        .chain(via)
         {
             let Some(c) = c else { continue };
             if let Some(f) = c.fov {

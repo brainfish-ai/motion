@@ -440,6 +440,14 @@
       ],
       "type": "string"
     },
+    "Curve": {
+      "description": "Interpolation between keyframes.",
+      "enum": [
+        "linear",
+        "smooth"
+      ],
+      "type": "string"
+    },
     "Dof": {
       "additionalProperties": false,
       "description": "Depth of field. Blur grows with distance from the focus plane, with a\nlonger lens (narrower `fov`) and a wider aperture (smaller f-number).",
@@ -3499,6 +3507,13 @@
             }
           ],
           "description": "Camera at the end of the shot (unset fields stay as at the start)."
+        },
+        "via": {
+          "description": "Waypoints between `camera` and `to`: the camera flies one smooth\ncurve through each in order at an even speed (`easing` shapes the\nwhole flight). Unset fields carry over from the point before. Without\n`to`, the last waypoint is the end.",
+          "items": {
+            "$ref": "#/$defs/ShotCamera"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -4389,6 +4404,10 @@
       "additionalProperties": false,
       "description": "Animates one property of one target over time.",
       "properties": {
+        "curve": {
+          "$ref": "#/$defs/Curve",
+          "description": "How the value travels between keys. `linear` (default) goes from key\nto key, each key's `easing` shaping the timing. `smooth` draws one\nflowing curve through every key with no corners or stops in between\n(it eases in at the first key and out at the last; when the first\nand last values match it loops seamlessly). Keys' easings are ignored."
+        },
         "keyframes": {
           "description": "Keyframes sorted by `t`.",
           "items": {
@@ -4398,6 +4417,17 @@
         },
         "property": {
           "$ref": "#/$defs/Property"
+        },
+        "spring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spring"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Follow-through: the value chases the keyed curve like a mass on a\nspring, so it overshoots and settles after each change. Lower\n`damping` for more wobble (critical damping is 2 * sqrt(stiffness *\nmass)). The spring starts at rest on the first key."
         },
         "target": {
           "description": "Node id, or `\"$camera\"`.",
