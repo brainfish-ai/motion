@@ -6,6 +6,7 @@ const PI: f32 = 3.14159265;
 const MAX_LIGHTS: u32 = 8u;
 const MAX_MATERIALS: u32 = 128u;
 const EMISSIVE_SCALE: f32 = 0.22;
+const MAX_TEX_SLOTS: u32 = 64u;
 
 struct Light {
     pos_type: vec4<f32>,  // xyz position, w type (1 directional, 2 point, 3 spot)
@@ -32,6 +33,17 @@ struct Material {
     extra: vec4<f32>,    // clearcoat, iridescence, unlit, shading (0 pbr, 1 flat, n>=2 toon bands)
     emissive: vec4<f32>, // linear rgb, intensity
     outline: vec4<f32>,  // rgb, width (0 = none)
+    tex: vec4<f32>,      // map slot, emissive map slot (-1 none), _, _
+};
+
+// One texture map: a 2x3 UV matrix (rows u, v) and its array layer.
+struct TexSlot {
+    u: vec4<f32>, // row 0, layer
+    v: vec4<f32>, // row 1, legacy colour flag
+};
+
+struct TexSlots {
+    s: array<TexSlot, MAX_TEX_SLOTS>,
 };
 
 struct Materials {
@@ -42,6 +54,26 @@ struct Materials {
 @group(0) @binding(1) var<uniform> materials: Materials;
 @group(0) @binding(2) var shadow_map: texture_depth_2d;
 @group(0) @binding(3) var shadow_samp: sampler_comparison;
+@group(0) @binding(5) var<uniform> tex_slots: TexSlots;
+@group(0) @binding(6) var tex_array: texture_2d_array<f32>;
+@group(0) @binding(7) var tex_samp: sampler;
+
+// Sample texture slot `slot` (white when < 0). Explicit gradients, so it is
+// safe in non-uniform control flow; take duv_dx/duv_dy at the top of the
+// fragment shader. Linear colour unless the material is legacy.
+fn sample_map(slot: f32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>) -> vec4<f32> {
+    if (slot < 0.0) {
+        return vec4<f32>(1.0);
+    }
+    let t = tex_slots.s[min(u32(slot + 0.5), MAX_TEX_SLOTS - 1u)];
+    let m = mat2x2<f32>(vec2<f32>(t.u.x, t.v.x), vec2<f32>(t.u.y, t.v.y));
+    let st = m * uv + vec2<f32>(t.u.z, t.v.z);
+    var c = textureSampleGrad(tex_array, tex_samp, st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy);
+    if (t.v.w > 0.5) {
+        c = vec4<f32>(pow(c.rgb, vec3<f32>(1.0 / 2.2)), c.a);
+    }
+    return c;
+}
 
 struct VsIn {
     @location(0) position: vec3<f32>,
@@ -337,19 +369,23 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     // Face normal from screen-space derivatives (must run in uniform
     // control flow, so before any branching).
     let face = cross(dpdx(in.world_pos), dpdy(in.world_pos));
+    let duv_dx = dpdx(in.uv);
+    let duv_dy = dpdy(in.uv);
     let mat = materials.m[u32(in.params.x + 0.5)];
+    let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy);
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
         base = in.tint.rgb;
     } else {
         base = base * in.tint.rgb;
     }
-    let opacity = clamp(mat.base.a * in.tint.a, 0.0, 1.0);
+    base = base * map.rgb;
+    let opacity = clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0);
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k;
+    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy).rgb;
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
     var n = normalize(in.normal);
     if (!front) {
@@ -365,19 +401,23 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
 
 @fragment
 fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let duv_dx = dpdx(in.uv);
+    let duv_dy = dpdy(in.uv);
     let mat = materials.m[u32(in.params.x + 0.5)];
+    let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy);
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
         base = in.tint.rgb;
     } else {
         base = base * in.tint.rgb;
     }
-    let opacity = clamp(mat.base.a * in.tint.a, 0.0, 1.0);
+    base = base * map.rgb;
+    let opacity = clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0);
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k;
+    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy).rgb;
 
     if (mat.extra.z > 0.5) {
         let c = base + emissive * EMISSIVE_SCALE;

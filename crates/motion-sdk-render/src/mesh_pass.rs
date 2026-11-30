@@ -17,6 +17,7 @@ use motion_sdk_spec::{
 };
 
 use crate::geometry::{self, Vertex};
+use crate::texture::{self, SlotRaw, Textures};
 use crate::{working, DEPTH_FORMAT, HDR_FORMAT};
 
 pub const MAX_LIGHTS: usize = 8;
@@ -74,6 +75,8 @@ struct MaterialRaw {
     emissive: [f32; 4],
     /// Outline color, width (0 = none).
     outline: [f32; 4],
+    /// Texture slot of `map`, of `emissive_map` (-1 = none), _, _.
+    tex: [f32; 4],
 }
 
 /// Procedural surface parameters (surface.wgsl `SurfaceParams`), indexed
@@ -228,6 +231,13 @@ pub(crate) struct MeshPass {
     )>,
     surface_buf: wgpu::Buffer,
     surfaces: Vec<SurfaceRaw>,
+    textures: Textures,
+    slot_buf: wgpu::Buffer,
+    slots: Vec<SlotRaw>,
+    /// Textures the materials map: (name, src), unique by name.
+    wanted: Vec<(String, String)>,
+    bind_layout: wgpu::BindGroupLayout,
+    shadow_sampler: wgpu::Sampler,
     /// Some material has an outline: run the outline pass.
     has_outline: bool,
     /// Legacy color management: colors are used as-is.
@@ -284,6 +294,56 @@ fn upload_buffer(
     buffer
 }
 
+/// The mesh pass bind group: frame, materials, surfaces and texture slots
+/// (uniforms), the shadow map and the texture array.
+fn mesh_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    [frame, materials, surfaces, slots]: [&wgpu::Buffer; 4],
+    shadow_view: &wgpu::TextureView,
+    shadow_sampler: &wgpu::Sampler,
+    textures: &Textures,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("mesh"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: frame.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: materials.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(shadow_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::Sampler(shadow_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: surfaces.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: slots.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: wgpu::BindingResource::TextureView(&textures.view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::Sampler(&textures.sampler),
+            },
+        ],
+    })
+}
+
 fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("instances"),
@@ -294,7 +354,7 @@ fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
 }
 
 impl MeshPass {
-    pub fn new(device: &wgpu::Device, samples: u32) -> Self {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, samples: u32) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("mesh"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/mesh.wgsl").into()),
@@ -331,6 +391,23 @@ impl MeshPass {
                     count: None,
                 },
                 uniform_entry(4),
+                uniform_entry(5),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
         let shadow_view = device
@@ -375,32 +452,21 @@ impl MeshPass {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("mesh"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: frame_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: material_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&shadow_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&shadow_sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: surface_buf.as_entire_binding(),
-                },
-            ],
+        let slot_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("texture-slots"),
+            size: (texture::MAX_SLOTS * std::mem::size_of::<SlotRaw>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
+        let textures = Textures::new(device, queue);
+        let bind_group = mesh_bind_group(
+            device,
+            &layout,
+            [&frame_buf, &material_buf, &surface_buf, &slot_buf],
+            &shadow_view,
+            &shadow_sampler,
+            &textures,
+        );
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("mesh"),
             bind_group_layouts: &[Some(&layout)],
@@ -438,6 +504,12 @@ impl MeshPass {
             surface_pipelines: None,
             surface_buf,
             surfaces: Vec::new(),
+            textures,
+            slot_buf,
+            slots: Vec::new(),
+            wanted: Vec::new(),
+            bind_layout: layout,
+            shadow_sampler,
             has_outline: false,
             legacy: false,
             frame_buf,
@@ -460,6 +532,42 @@ impl MeshPass {
             shadow_light: None,
             shadow_enabled: false,
         }
+    }
+
+    /// Textures the materials map that are not loaded (or whose `src`
+    /// changed): `(name, src)`.
+    pub fn missing_textures(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.wanted
+            .iter()
+            .filter(|(n, s)| self.textures.get(n, s).is_none())
+            .map(|(n, s)| (n.as_str(), s.as_str()))
+    }
+
+    /// Store a decoded image for texture `name` (call `rebuild` after).
+    pub fn insert_texture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        name: &str,
+        src: &str,
+        image: &crate::Image,
+    ) -> Result<(), crate::RenderError> {
+        if self.textures.insert(device, queue, name, src, image)? {
+            self.bind_group = mesh_bind_group(
+                device,
+                &self.bind_layout,
+                [
+                    &self.frame_buf,
+                    &self.material_buf,
+                    &self.surface_buf,
+                    &self.slot_buf,
+                ],
+                &self.shadow_view,
+                &self.shadow_sampler,
+                &self.textures,
+            );
+        }
+        Ok(())
     }
 
     /// Recreate pipelines when the MSAA sample count changes.
@@ -495,16 +603,43 @@ impl MeshPass {
         let mut map = BTreeMap::new();
         self.materials.clear();
         self.surfaces.clear();
+        self.slots.clear();
+        self.wanted.clear();
         let legacy = scene.post.color_management == ColorManagement::Legacy;
         self.legacy = legacy;
         let mut has_outline = false;
         let mut has_matte = false;
         let surfaces = &mut self.surfaces;
+        let (slots, wanted, textures) = (&mut self.slots, &mut self.wanted, &self.textures);
         let mut push = |name: String, m: &Material, materials: &mut Vec<MaterialRaw>| {
             if materials.len() >= MAX_MATERIALS {
                 return;
             }
             let r = m.resolve();
+            // Texture maps: a slot each once the image is loaded (-1 until then).
+            // Returns the slot and whether the image has transparent pixels.
+            let mut slot = |map: &Option<motion_sdk_spec::TextureMap>| -> (f32, bool) {
+                let Some(map) = map else { return (-1.0, false) };
+                let Some(t) = scene.textures.get(&map.texture) else {
+                    return (-1.0, false);
+                };
+                if !wanted.iter().any(|(n, _)| *n == map.texture) {
+                    wanted.push((map.texture.clone(), t.src.clone()));
+                }
+                match textures.get(&map.texture, &t.src) {
+                    Some((layer, a)) if slots.len() < texture::MAX_SLOTS => {
+                        let [u, v] = map.uv_rows();
+                        slots.push(SlotRaw {
+                            u: [u[0], u[1], u[2], layer as f32],
+                            v: [v[0], v[1], v[2], if legacy { 1.0 } else { 0.0 }],
+                        });
+                        ((slots.len() - 1) as f32, a)
+                    }
+                    _ => (-1.0, false),
+                }
+            };
+            let (map_slot, alpha_map) = slot(&m.map);
+            let (emissive_slot, _) = slot(&m.emissive_map);
             let surface = r.surface.filter(|_| !r.unlit);
             surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
                 let c = working(sf.second_color(r.color), legacy);
@@ -550,7 +685,7 @@ impl MeshPass {
                 ResolvedMat {
                     variant,
                     index: materials.len() as u32,
-                    transparent: r.opacity < 1.0 || r.transmission > 0.0,
+                    transparent: r.opacity < 1.0 || r.transmission > 0.0 || alpha_map,
                 },
             );
             materials.push(MaterialRaw {
@@ -564,6 +699,7 @@ impl MeshPass {
                 ],
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
                 outline,
+                tex: [map_slot, emissive_slot, 0.0, 0.0],
             });
         };
         push(String::new(), &Material::default(), &mut self.materials);
@@ -583,6 +719,9 @@ impl MeshPass {
         }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
         queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
+        if !self.slots.is_empty() {
+            queue.write_buffer(&self.slot_buf, 0, bytemuck::cast_slice(&self.slots));
+        }
         self.has_outline = has_outline;
         self.has_matte = has_matte;
         map
