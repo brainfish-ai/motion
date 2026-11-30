@@ -66,7 +66,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 ```
 
 - `prefabs`: `params` (defaults), `nodes` (templates; any string starting with `=` is an expression), `root` (fields for the placed node). Place with `{"use": "car", "params": {...}, "with": {"body": {...overrides}}}`.
-- `repeat`: `count` + `step`, `grid` + `spacing`, or `each` (one params object per copy). Copies are `<id>.<k>`. Expressions see `i`, `n`, `ix`, `iy`, `iz`: `floor ceil round abs sqrt pow min max clamp lerp sin cos pick if len rand str`, `+ - * / %`, comparisons, `&& || !`, `[arrays]`, `'strings'`.
+- `repeat`: `count` + `step`, `grid` + `spacing`, or `each` (one params object per copy). Copies are `<id>.<k>`. In the browser, templated scenes need the authoring bundle (`createPlayer(canvas, scene, { authoring: true })`, picked automatically from the first scene); `motion-sdk expand scene.json -o scene.player.json` flattens one for the lean player. Expressions see `i`, `n`, `ix`, `iy`, `iz`: `floor ceil round abs sqrt pow min max clamp lerp sin cos pick if len rand str`, `+ - * / %`, comparisons, `&& || !`, `[arrays]`, `'strings'`.
 - `node.color` tints one node without a new material.
 - `paths`: `polyline` (`points`, `closed`, `corner_radius`) or `bezier` (`[p0, c0, c1, p1, ...]`). `follow` on a node: `path`, `speed` or `duration` + `easing`, `offset`/`phase`, `lateral` (lanes, + = right), `orient` (faces along the path; models face -Z), `end` (`wrap`/`hold`), `stops`, `brake`, `gap`. Followers on the same path queue at red lights.
 - `signals`: cycling `go`/`caution`/`stop` phases with an `offset`. `show_when: {"signal": "light", "states": ["stop"]}` shows a node (a red lamp) only in those states.
