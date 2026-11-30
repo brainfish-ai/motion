@@ -187,12 +187,20 @@ pub enum Geometry {
         radius: f32,
         #[serde(default = "one")]
         height: f32,
+        /// Sides around the axis (3..=64). Use 5-8 for thin stems and
+        /// scattered copies: far fewer triangles.
+        #[serde(default = "lathe_segments", skip_serializing_if = "is_lathe_segments")]
+        segments: u32,
     },
     Cone {
         #[serde(default = "half")]
         radius: f32,
         #[serde(default = "one")]
         height: f32,
+        /// Sides around the axis (3..=64). Use 5-8 for thin stems and
+        /// scattered copies: far fewer triangles.
+        #[serde(default = "lathe_segments", skip_serializing_if = "is_lathe_segments")]
+        segments: u32,
     },
     Capsule {
         #[serde(default = "quarter")]
@@ -223,6 +231,10 @@ pub enum Geometry {
         #[serde(default)]
         detail: u32,
     },
+    /// Seeded noise heightfield on the XZ plane: rolling ground, or ridged
+    /// mountains with `"ridged": true`. Scatter rocks on it with the
+    /// `on_terrain` instance layout.
+    Terrain(crate::Terrain),
 }
 
 fn unit3() -> Vec3 {
@@ -248,6 +260,12 @@ fn two() -> u32 {
 }
 fn three() -> u32 {
     3
+}
+fn lathe_segments() -> u32 {
+    64
+}
+fn is_lathe_segments(n: &u32) -> bool {
+    *n == 64
 }
 fn segments() -> u32 {
     48

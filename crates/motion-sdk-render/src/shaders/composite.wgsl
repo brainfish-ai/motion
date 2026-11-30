@@ -7,6 +7,12 @@ struct Post {
     tm: vec4<f32>,        // tone map (0 none, 1 neutral, 2 aces, 3 agx), bloom, vignette, grain
     fx: vec4<f32>,        // chromatic aberration, seed, frame, legacy color management
     size: vec4<f32>,      // width, height, 1/width, 1/height
+    inv_vp: mat4x4<f32>,  // inverse view-projection (sky view rays)
+    cam: vec4<f32>,       // camera position, ambient time
+    // Sky: zenith+haze, horizon+has_sun, ground+has_clouds, sun dir+cos(radius),
+    // sun color+glow, cloud color+coverage, shade+scale, underlight+speed,
+    // (sun intensity, layers, seed, _).
+    sky: array<vec4<f32>, 9>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -89,8 +95,118 @@ fn tonemap(c: vec3<f32>) -> vec3<f32> {
     return clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+fn lin(c: vec3<f32>) -> vec3<f32> {
+    return select(srgb_to_linear(c), c, post.fx.w > 0.5);
+}
+
+fn hash2(p: vec2<f32>) -> f32 {
+    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+    q = q + dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+fn vnoise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = hash2(i);
+    let b = hash2(i + vec2<f32>(1.0, 0.0));
+    let c = hash2(i + vec2<f32>(0.0, 1.0));
+    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+fn fbm(p_in: vec2<f32>) -> f32 {
+    var p = p_in;
+    var v = 0.0;
+    var amp = 0.5;
+    let rot = mat2x2<f32>(vec2<f32>(0.8, 0.6), vec2<f32>(-0.6, 0.8));
+    for (var i = 0; i < 5; i = i + 1) {
+        v = v + amp * vnoise(p);
+        p = rot * p * 2.03 + vec2<f32>(17.1, 9.3);
+        amp = amp * 0.5;
+    }
+    return v;
+}
+
+fn view_dir(uv: vec2<f32>) -> vec3<f32> {
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let near = post.inv_vp * vec4<f32>(ndc, 0.0, 1.0);
+    let far = post.inv_vp * vec4<f32>(ndc, 1.0, 1.0);
+    return normalize(far.xyz / far.w - near.xyz / near.w);
+}
+
+fn sky(dir: vec3<f32>) -> vec3<f32> {
+    let horizon = lin(post.sky[1].rgb);
+    let haze = post.sky[0].w;
+    let h = dir.y;
+    // Blend the gradient in sRGB like the other backgrounds, then linearise.
+    var g = mix(post.sky[1].rgb, post.sky[0].rgb, 1.0 - pow(1.0 - clamp(h, 0.0, 1.0), 6.0));
+    g = mix(g, post.sky[2].rgb, smoothstep(0.0, 0.18, -h));
+    var c = lin(g);
+    // Bright, desaturated haze band hugging the horizon.
+    let band = exp(-abs(h) * 14.0) * haze;
+    c = mix(c, horizon * 1.15 + vec3<f32>(0.04), band * 0.7);
+    var mu = 0.0;
+    var sun_col = vec3<f32>(0.0);
+    let has_sun = post.sky[1].w > 0.5;
+    if (has_sun) {
+        let sd = normalize(post.sky[3].xyz);
+        mu = dot(dir, sd);
+        sun_col = lin(post.sky[4].rgb);
+        let glow = post.sky[4].w;
+        // Sunset scattering: wide warm wash plus a tight aureole, both
+        // stronger near the horizon where the light path is longest.
+        let m = max(mu, 0.0);
+        let low = 1.0 - smoothstep(-0.05, 0.6, h);
+        c = c + sun_col * glow * (0.35 * pow(m, 4.0) * (0.4 + low) + 0.6 * pow(m, 48.0));
+    }
+    let has_clouds = post.sky[2].w > 0.5;
+    var clear = 1.0;
+    if (has_clouds && h > 0.0) {
+        let cover = post.sky[5].w;
+        let lit = lin(post.sky[5].rgb);
+        let shade = lin(post.sky[6].rgb);
+        let under = lin(post.sky[7].rgb);
+        let scale = post.sky[6].w;
+        let drift = post.sky[7].w * post.cam.w;
+        let seed = post.sky[8].z;
+        let layers = i32(post.sky[8].y + 0.5);
+        let toward = select(0.0, pow(max(mu, 0.0), 3.0), has_sun);
+        for (var l = 0; l < 3; l = l + 1) {
+            if (l >= layers) { break; }
+            let fl = f32(l);
+            // Project the ray onto a cloud plane; higher layers are thinner.
+            let height = 1.0 + fl * 0.7;
+            let p = dir.xz / (h + 0.06) * height * scale * (0.9 - fl * 0.25)
+                + vec2<f32>(drift * (1.0 + fl * 0.6), drift * 0.3) + vec2<f32>(seed * 0.37 + fl * 41.0, seed * 0.11);
+            var stretch = vec2<f32>(1.0, 1.0 + fl * 1.5);
+            let n = fbm(p * stretch);
+            let thr = 1.0 - cover * (1.0 - fl * 0.25);
+            var a = smoothstep(thr - 0.08, thr + 0.22, n) * (1.0 - fl * 0.3);
+            a = a * smoothstep(0.0, 0.12, h);
+            // Denser cores are darker underneath; a low sun warms the edges.
+            let core = smoothstep(thr, thr + 0.35, n);
+            var col = mix(lit, shade, core * 0.75);
+            col = col + under * (0.12 + 1.5 * toward) * (1.0 - smoothstep(0.0, 0.5, h)) * (1.0 - core * 0.5) * post.sky[4].w;
+            col = mix(col, horizon, haze * (1.0 - smoothstep(0.0, 0.35, h)) * 0.6);
+            c = mix(c, col, a);
+            clear = clear * (1.0 - a);
+        }
+    }
+    if (has_sun) {
+        let edge = post.sky[3].w;
+        let disc = smoothstep(edge - 0.00004, edge + 0.00002, mu);
+        c = c + sun_col * post.sky[8].x * disc * clear;
+    }
+    return c;
+}
+
 fn background(uv: vec2<f32>) -> vec3<f32> {
     let kind = i32(post.bg_params.x + 0.5);
+    if (kind == 4) {
+        return sky(view_dir(uv));
+    }
     var t = 0.0;
     if (kind == 1) {
         let a = post.bg_params.y;

@@ -13,7 +13,7 @@ use glam::{Mat4, Vec3, Vec4};
 use motion_sdk_core::{FrameState, SceneGraph};
 use motion_sdk_spec::{
     ColorManagement, EnvironmentMap, Geometry, Instance, Light, Material, MaterialPreset, Scene,
-    Shading, PRESET_REF_PREFIX,
+    Shading, SurfacePattern, PRESET_REF_PREFIX,
 };
 
 use crate::geometry::{self, Vertex};
@@ -76,6 +76,60 @@ struct MaterialRaw {
     outline: [f32; 4],
 }
 
+/// Procedural surface parameters (surface.wgsl `SurfaceParams`), indexed
+/// like the material table.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct SurfaceRaw {
+    /// Second colour (linear), pattern (0 none).
+    color2: [f32; 4],
+    /// 1/scale, contrast, bump, roughness variation.
+    p: [f32; 4],
+    /// Seed offset, scale.
+    q: [f32; 4],
+}
+
+/// Which fragment shader draws an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+enum Variant {
+    /// `fs_mesh`: PBR.
+    #[default]
+    Pbr = 0,
+    /// `fs_matte`: flat or toon.
+    Matte = 1,
+    /// `fs_mesh` from the surface module: PBR plus procedural detail.
+    Surface = 2,
+}
+
+/// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
+pub(crate) fn surface_source() -> String {
+    let mut src = include_str!("shaders/mesh.wgsl").to_owned();
+    let edits = [
+        (
+            "    @location(4) @interpolate(flat) params: vec4<f32>,\n",
+            "    @location(4) @interpolate(flat) params: vec4<f32>,\n    @location(5) @interpolate(flat) origin: vec3<f32>,\n",
+        ),
+        (
+            "    out.params = v.params;\n",
+            "    out.params = v.params;\n    out.origin = v.m3.xyz;\n",
+        ),
+        (
+            "    let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
+            "    let sf = surface(u32(in.params.x + 0.5), in.world_pos, in.origin, n, base);\n    base = sf.base;\n    n = sf.n;\n    let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
+        ),
+        (
+            "    let rough = clamp(mat.pbr.y, 0.03, 1.0);\n",
+            "    let rough = clamp(mat.pbr.y * sf.rough, 0.03, 1.0);\n",
+        ),
+    ];
+    for (from, to) in edits {
+        debug_assert_eq!(src.matches(from).count(), 1, "surface hook {from:?}");
+        src = src.replacen(from, to, 1);
+    }
+    src.push_str(include_str!("shaders/surface.wgsl"));
+    src
+}
+
 /// Per-instance vertex data (96 bytes).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
@@ -103,8 +157,7 @@ struct GpuMesh {
 struct ResolvedMat {
     index: u32,
     transparent: bool,
-    /// Flat or toon: drawn with the matte pipelines.
-    matte: bool,
+    variant: Variant,
 }
 
 /// One mesh node, resolved at sync time.
@@ -113,7 +166,7 @@ struct Item {
     mesh: u32,
     material: u32,
     transparent: bool,
-    matte: bool,
+    variant: Variant,
     /// Shadow flags: 1 = casts, 2 = receives.
     shadow_flags: f32,
     /// Hit-testable by pointer input.
@@ -128,8 +181,7 @@ struct Draw {
     mesh: u32,
     first: u32,
     count: u32,
-    /// Flat/toon material: drawn with `fs_matte` instead of `fs_mesh`.
-    matte: bool,
+    variant: Variant,
 }
 
 /// Frustum planes (xyz normal, w distance), extracted from view-projection.
@@ -167,6 +219,15 @@ pub(crate) struct MeshPass {
     matte_pipelines: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
     /// Some material is flat or toon.
     has_matte: bool,
+    /// Opaque and blended pipelines for procedural surfaces, from their own
+    /// shader module, built on first use.
+    surface_pipelines: Option<(
+        wgpu::ShaderModule,
+        wgpu::RenderPipeline,
+        wgpu::RenderPipeline,
+    )>,
+    surface_buf: wgpu::Buffer,
+    surfaces: Vec<SurfaceRaw>,
     /// Some material has an outline: run the outline pass.
     has_outline: bool,
     /// Legacy color management: colors are used as-is.
@@ -179,7 +240,7 @@ pub(crate) struct MeshPass {
     materials: Vec<MaterialRaw>,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
-    blend_scratch: Vec<(f32, u32, bool, InstanceRaw)>,
+    blend_scratch: Vec<(f32, u32, Variant, InstanceRaw)>,
     draws: Vec<Draw>,
     opaque_draws: usize,
     instance_buf: wgpu::Buffer,
@@ -269,6 +330,7 @@ impl MeshPass {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                     count: None,
                 },
+                uniform_entry(4),
             ],
         });
         let shadow_view = device
@@ -307,6 +369,12 @@ impl MeshPass {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let surface_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("surfaces"),
+            size: (MAX_MATERIALS * std::mem::size_of::<SurfaceRaw>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("mesh"),
             layout: &layout,
@@ -326,6 +394,10 @@ impl MeshPass {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::Sampler(&shadow_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: surface_buf.as_entire_binding(),
                 },
             ],
         });
@@ -363,6 +435,9 @@ impl MeshPass {
             outline_pipeline,
             matte_pipelines: None,
             has_matte: false,
+            surface_pipelines: None,
+            surface_buf,
+            surfaces: Vec::new(),
             has_outline: false,
             legacy: false,
             frame_buf,
@@ -404,6 +479,10 @@ impl MeshPass {
                     samples,
                 ));
             }
+            if let Some((module, ..)) = self.surface_pipelines.take() {
+                let (o, b) = build_surface_pipelines(device, &module, &self.layout, samples);
+                self.surface_pipelines = Some((module, o, b));
+            }
         }
     }
 
@@ -415,15 +494,36 @@ impl MeshPass {
     ) -> BTreeMap<String, ResolvedMat> {
         let mut map = BTreeMap::new();
         self.materials.clear();
+        self.surfaces.clear();
         let legacy = scene.post.color_management == ColorManagement::Legacy;
         self.legacy = legacy;
         let mut has_outline = false;
         let mut has_matte = false;
+        let surfaces = &mut self.surfaces;
         let mut push = |name: String, m: &Material, materials: &mut Vec<MaterialRaw>| {
             if materials.len() >= MAX_MATERIALS {
                 return;
             }
             let r = m.resolve();
+            let surface = r.surface.filter(|_| !r.unlit);
+            surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
+                let c = working(sf.second_color(r.color), legacy);
+                let kind = match sf.pattern {
+                    SurfacePattern::Noise => 1.0,
+                    SurfacePattern::Gravel => 2.0,
+                    SurfacePattern::Rock => 3.0,
+                    SurfacePattern::Rust => 4.0,
+                    SurfacePattern::Stucco => 5.0,
+                };
+                let scale = sf.scale().max(1e-3);
+                // Seed offsets stay small so the hash keeps its precision.
+                let o = |k: u32| (sf.seed.wrapping_mul(k) % 1000) as f32 * 0.137;
+                SurfaceRaw {
+                    color2: [c[0], c[1], c[2], kind],
+                    p: [1.0 / scale, sf.contrast, sf.bump, sf.roughness_variation],
+                    q: [o(7919), o(104_729), o(15_485_863), scale],
+                }
+            }));
             let base = working(r.color, legacy);
             let em = working(r.emissive, legacy);
             let outline = r.outline.filter(|o| o.width > 0.0).map_or([0.0; 4], |o| {
@@ -436,12 +536,19 @@ impl MeshPass {
                 Shading::Flat => 1.0,
                 Shading::Toon => r.bands.clamp(2, 8) as f32,
             };
-            let matte = r.shading != Shading::Pbr && !r.unlit;
+            let matte = r.shading != Shading::Pbr && !r.unlit && surface.is_none();
             has_matte |= matte;
+            let variant = if surface.is_some() {
+                Variant::Surface
+            } else if matte {
+                Variant::Matte
+            } else {
+                Variant::Pbr
+            };
             map.insert(
                 name,
                 ResolvedMat {
-                    matte,
+                    variant,
                     index: materials.len() as u32,
                     transparent: r.opacity < 1.0 || r.transmission > 0.0,
                 },
@@ -475,6 +582,7 @@ impl MeshPass {
             push(id.clone(), m, &mut self.materials);
         }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
+        queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
         self.has_outline = has_outline;
         self.has_matte = has_matte;
         map
@@ -550,12 +658,16 @@ impl MeshPass {
             let mat = mat.unwrap_or(ResolvedMat {
                 index: 0,
                 transparent: false,
-                matte: false,
+                variant: Variant::Pbr,
             });
             let mut instances = Vec::new();
             match &mesh.instances {
                 Some(inst) => {
-                    inst.expand_into(scene.seed, &mut self.expand_scratch);
+                    let terrain = |id: &str| match scene.nodes.get(id)?.mesh.as_ref()?.geometry {
+                        Geometry::Terrain(ref t) => Some(t),
+                        _ => None,
+                    };
+                    inst.expand_with(scene.seed, terrain, &mut self.expand_scratch);
                     instances.extend(self.expand_scratch.iter().map(|it| {
                         let tint = it
                             .color
@@ -583,11 +695,21 @@ impl MeshPass {
                 mesh: mesh_idx,
                 material: mat.index,
                 transparent: mat.transparent,
-                matte: mat.matte,
+                variant: mat.variant,
                 shadow_flags,
                 interactive: node.interactive,
                 instances,
             });
+        }
+        if self.surface_pipelines.is_none()
+            && self.items.iter().any(|it| it.variant == Variant::Surface)
+        {
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("mesh-surface"),
+                source: wgpu::ShaderSource::Wgsl(surface_source().into()),
+            });
+            let (o, b) = build_surface_pipelines(device, &module, &self.layout, self.samples);
+            self.surface_pipelines = Some((module, o, b));
         }
         // Drop geometry no longer referenced, remapping indices.
         let mut remap = vec![u32::MAX; self.meshes.len()];
@@ -607,7 +729,7 @@ impl MeshPass {
         }
         // State sorting: opaque first, grouped by mesh (one draw per mesh).
         self.items
-            .sort_by_key(|it| (it.transparent, it.matte, it.mesh, it.material, it.node));
+            .sort_by_key(|it| (it.transparent, it.variant, it.mesh, it.material, it.node));
         let total: usize = self.items.iter().map(|it| it.instances.len()).sum();
         self.instance_data
             .reserve(total.saturating_sub(self.instance_data.len()));
@@ -728,7 +850,10 @@ impl MeshPass {
         let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
         let (fog_density, fog_color) = match &env.fog {
-            Some(f) => (f.density, working(f.color, legacy)),
+            Some(f) => (
+                f.density,
+                working(f.color.unwrap_or_else(|| env.background.horizon()), legacy),
+            ),
             None => (0.0, [0.0; 4]),
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
@@ -855,14 +980,14 @@ impl MeshPass {
                     self.blend_scratch.push((
                         center.distance_squared(cam_pos),
                         item.mesh,
-                        item.matte,
+                        item.variant,
                         raw,
                     ));
                 } else {
                     push_draw(
                         &mut self.draws,
                         item.mesh,
-                        item.matte,
+                        item.variant,
                         self.instance_data.len() as u32,
                     );
                     self.instance_data.push(raw);
@@ -872,19 +997,19 @@ impl MeshPass {
         self.opaque_draws = self.draws.len();
         self.blend_scratch
             .sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
-        for (_, mesh, matte, raw) in &self.blend_scratch {
+        for (_, mesh, variant, raw) in &self.blend_scratch {
             if self.draws.len() == self.opaque_draws {
                 self.draws.push(Draw {
                     mesh: *mesh,
                     first: self.instance_data.len() as u32,
                     count: 1,
-                    matte: *matte,
+                    variant: *variant,
                 });
             } else {
                 push_draw(
                     &mut self.draws,
                     *mesh,
-                    *matte,
+                    *variant,
                     self.instance_data.len() as u32,
                 );
             }
@@ -990,7 +1115,10 @@ impl MeshPass {
         self.draw_range(
             pass,
             &self.opaque_pipeline,
-            Some(self.matte_pipelines.as_ref().map(|m| &m.0)),
+            Some([
+                self.matte_pipelines.as_ref().map(|m| &m.0),
+                self.surface_pipelines.as_ref().map(|m| &m.1),
+            ]),
             &self.bind_group,
             0..self.opaque_draws,
         );
@@ -1011,7 +1139,10 @@ impl MeshPass {
         self.draw_range(
             pass,
             &self.blend_pipeline,
-            Some(self.matte_pipelines.as_ref().map(|m| &m.1)),
+            Some([
+                self.matte_pipelines.as_ref().map(|m| &m.1),
+                self.surface_pipelines.as_ref().map(|m| &m.2),
+            ]),
             &self.bind_group,
             self.opaque_draws..self.draws.len(),
         );
@@ -1021,10 +1152,11 @@ impl MeshPass {
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
         pipeline: &'a wgpu::RenderPipeline,
-        // `Some`: switch to this pipeline for matte draws (`Some(None)` if
-        // it isn't built, which can't happen once a matte material exists).
-        // `None`: one pipeline for every draw (shadows, outlines).
-        matte: Option<Option<&'a wgpu::RenderPipeline>>,
+        // `Some`: the matte and surface pipelines to switch to for those
+        // variants (`None` entries aren't built, which can't happen once
+        // such a material is in use). `None`: one pipeline for every draw
+        // (shadows, outlines).
+        alts: Option<[Option<&'a wgpu::RenderPipeline>; 2]>,
         group: &'a wgpu::BindGroup,
         range: std::ops::Range<usize>,
     ) {
@@ -1035,16 +1167,18 @@ impl MeshPass {
         pass.set_bind_group(0, group, &[]);
         pass.set_vertex_buffer(1, self.instance_buf.slice(..));
         let mut bound = u32::MAX;
-        let mut matte_bound = false;
+        let mut variant_bound = Variant::Pbr;
         for d in &self.draws[range] {
-            if let Some(matte) = matte {
-                if d.matte != matte_bound {
-                    match (d.matte, matte) {
-                        (true, Some(m)) => pass.set_pipeline(m),
-                        (true, None) => continue,
-                        (false, _) => pass.set_pipeline(pipeline),
-                    }
-                    matte_bound = d.matte;
+            if let Some(alts) = alts {
+                if d.variant != variant_bound {
+                    let p = match d.variant {
+                        Variant::Pbr => Some(pipeline),
+                        Variant::Matte => alts[0],
+                        Variant::Surface => alts[1],
+                    };
+                    let Some(p) = p else { continue };
+                    pass.set_pipeline(p);
+                    variant_bound = d.variant;
                 }
             }
             let m = &self.meshes[d.mesh as usize];
@@ -1088,6 +1222,20 @@ fn build_matte_pipelines(
     (
         mesh_pipeline(device, module, pl, samples, false, false, true),
         mesh_pipeline(device, module, pl, samples, true, false, true),
+    )
+}
+
+/// Opaque and blended pipelines for procedural surfaces (`fs_mesh` from
+/// the surface module).
+fn build_surface_pipelines(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    (
+        mesh_pipeline(device, module, pl, samples, false, false, false),
+        mesh_pipeline(device, module, pl, samples, true, false, false),
     )
 }
 
@@ -1219,14 +1367,16 @@ const LIGHT_SCALE: f32 = 1.0;
 /// Ambient lights fill gently; the environment carries most indirect light.
 const AMBIENT_SCALE: f32 = 0.5;
 
-fn push_draw(draws: &mut Vec<Draw>, mesh: u32, matte: bool, first: u32) {
+fn push_draw(draws: &mut Vec<Draw>, mesh: u32, variant: Variant, first: u32) {
     match draws.last_mut() {
-        Some(d) if d.mesh == mesh && d.matte == matte && d.first + d.count == first => d.count += 1,
+        Some(d) if d.mesh == mesh && d.variant == variant && d.first + d.count == first => {
+            d.count += 1
+        }
         _ => draws.push(Draw {
             mesh,
             first,
             count: 1,
-            matte,
+            variant,
         }),
     }
 }

@@ -97,6 +97,19 @@
           "const": "transparent",
           "description": "Fully transparent (for web embeds and overlays).",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Procedural sky dome seen through the camera: gradient, sun disc,\nsunset scattering, layered clouds and horizon haze.",
+          "properties": {
+            "sky": {
+              "$ref": "#/$defs/Sky"
+            }
+          },
+          "required": [
+            "sky"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -356,6 +369,60 @@
         }
       ]
     },
+    "Clouds": {
+      "additionalProperties": false,
+      "description": "Procedural cloud layers, seeded by the scene seed.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffe6d2",
+          "description": "Lit cloud tops."
+        },
+        "coverage": {
+          "default": 0.44999998807907104,
+          "description": "Fraction of the sky covered, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "layers": {
+          "default": 2,
+          "description": "Number of layers, 1..3 (higher layers are thinner and wispier).",
+          "format": "uint32",
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "scale": {
+          "default": 1.0,
+          "description": "Feature size: larger is smaller, busier clouds.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "shade": {
+          "$ref": "#/$defs/Color",
+          "default": "#7a5a8a",
+          "description": "Cloud undersides away from the sun."
+        },
+        "speed": {
+          "default": 0.019999999552965164,
+          "description": "Drift speed (sky units per second).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "underlight": {
+          "$ref": "#/$defs/Color",
+          "default": "#ff8a4c",
+          "description": "Warm light on the undersides near a low sun."
+        }
+      },
+      "type": "object"
+    },
     "Color": {
       "description": "sRGB hex color: #rgb, #rrggbb or #rrggbbaa.",
       "examples": [
@@ -587,6 +654,30 @@
       ],
       "type": "string"
     },
+    "Exclusion": {
+      "additionalProperties": false,
+      "description": "A circle on the ground (`[x, z]` in the terrain's local space).",
+      "properties": {
+        "center": {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "radius": {
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "center",
+        "radius"
+      ],
+      "type": "object"
+    },
     "ExportFormat": {
       "enum": [
         "mp4",
@@ -801,12 +892,53 @@
       },
       "type": "object"
     },
+    "FlatArea": {
+      "additionalProperties": false,
+      "description": "A flat region in a [`Terrain`].",
+      "properties": {
+        "center": {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "description": "Centre `[x, z]` in the terrain's local space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "falloff": {
+          "default": 10.0,
+          "format": "float",
+          "type": "number"
+        },
+        "radius": {
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "radius"
+      ],
+      "type": "object"
+    },
     "Fog": {
       "additionalProperties": false,
       "description": "Squared-exponential distance fog that starts at the camera's target\ndistance: the subject stays crisp while the background and horizon fade\ninto `color`.",
       "properties": {
         "color": {
-          "$ref": "#/$defs/Color"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Defaults to the background's horizon colour (the sky's `horizon`)."
         },
         "density": {
           "format": "float",
@@ -816,7 +948,6 @@
         }
       },
       "required": [
-        "color",
         "density"
       ],
       "type": "object"
@@ -1075,6 +1206,12 @@
                   "default": 0.5,
                   "format": "float",
                   "type": "number"
+                },
+                "segments": {
+                  "description": "Sides around the axis (3..=64). Use 5-8 for thin stems and\nscattered copies: far fewer triangles.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "type": "object"
@@ -1100,6 +1237,12 @@
                   "default": 0.5,
                   "format": "float",
                   "type": "number"
+                },
+                "segments": {
+                  "description": "Sides around the axis (3..=64). Use 5-8 for thin stems and\nscattered copies: far fewer triangles.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "type": "object"
@@ -1221,6 +1364,19 @@
           },
           "required": [
             "icosahedron"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seeded noise heightfield on the XZ plane: rolling ground, or ridged\nmountains with `\"ridged\": true`. Scatter rocks on it with the\n`on_terrain` instance layout.",
+          "properties": {
+            "terrain": {
+              "$ref": "#/$defs/Terrain"
+            }
+          },
+          "required": [
+            "terrain"
           ],
           "type": "object"
         }
@@ -1460,6 +1616,19 @@
           },
           "required": [
             "ring"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seeded placement on a `terrain` mesh node: rocks, pebbles, brush.\nMake this node a child of the terrain node (or give it the same\ntransform) so copies sit on the ground.",
+          "properties": {
+            "on_terrain": {
+              "$ref": "#/$defs/TerrainScatter"
+            }
+          },
+          "required": [
+            "on_terrain"
           ],
           "type": "object"
         },
@@ -1962,6 +2131,17 @@
           ],
           "description": "Lighting model: `pbr` (default), `flat` (faceted matte, like\nthree.js flatShading) or `toon` (banded matte)."
         },
+        "surface": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Surface"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Procedural surface detail: noise-driven colour, roughness and bump\n(gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams."
+        },
         "transmission": {
           "description": "Glass-like light transmission, 0..1.",
           "format": "float",
@@ -2003,7 +2183,11 @@
         "velvet",
         "neon",
         "holographic",
-        "toon"
+        "toon",
+        "gravel",
+        "rock",
+        "weathered_paint",
+        "stucco"
       ],
       "type": "string"
     },
@@ -3045,6 +3229,75 @@
         }
       ]
     },
+    "Sky": {
+      "additionalProperties": false,
+      "description": "Procedural sky. Every field has a sunset-friendly default, so\n`{\"sky\": {}}` is a valid golden-hour sky.",
+      "properties": {
+        "clouds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Clouds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": {
+            "color": "#ffe6d2",
+            "coverage": 0.44999998807907104,
+            "layers": 2,
+            "scale": 1.0,
+            "shade": "#7a5a8a",
+            "speed": 0.019999999552965164,
+            "underlight": "#ff8a4c"
+          },
+          "description": "Layered procedural clouds. `null` for a clear sky."
+        },
+        "ground": {
+          "$ref": "#/$defs/Color",
+          "default": "#3b2c3a",
+          "description": "Colour below the horizon."
+        },
+        "haze": {
+          "default": 0.4000000059604645,
+          "description": "Horizon haze, 0..1: a bright band that also softens the clouds.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "horizon": {
+          "$ref": "#/$defs/Color",
+          "default": "#ff9e6b",
+          "description": "Colour at the horizon."
+        },
+        "sun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": {
+            "azimuth": 0.0,
+            "color": "#ffd28a",
+            "elevation": 6.0,
+            "glow": 0.800000011920929,
+            "intensity": 6.0,
+            "size": 2.5
+          },
+          "description": "Sun disc and the warm scattering around it. `null` for no sun."
+        },
+        "zenith": {
+          "$ref": "#/$defs/Color",
+          "default": "#3a3d8f",
+          "description": "Colour straight up."
+        }
+      },
+      "type": "object"
+    },
     "Spring": {
       "additionalProperties": false,
       "description": "Damped spring parameters.",
@@ -3147,6 +3400,324 @@
       "required": [
         "at",
         "signal"
+      ],
+      "type": "object"
+    },
+    "Sun": {
+      "additionalProperties": false,
+      "description": "The sun on the sky dome.",
+      "properties": {
+        "azimuth": {
+          "default": 0.0,
+          "description": "Degrees clockwise from straight ahead (-z, the default view\ndirection): 90 is +x, 180 is behind the camera.",
+          "format": "float",
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffd28a"
+        },
+        "elevation": {
+          "default": 6.0,
+          "description": "Degrees above the horizon (negative sets it below).",
+          "format": "float",
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "type": "number"
+        },
+        "glow": {
+          "default": 0.800000011920929,
+          "description": "Strength of the warm glow scattered around the sun, 0..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "intensity": {
+          "default": 6.0,
+          "description": "HDR brightness of the disc (bloom picks it up above ~1).",
+          "format": "float",
+          "maximum": 50.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "size": {
+          "default": 2.5,
+          "description": "Disc diameter in degrees.",
+          "format": "float",
+          "maximum": 20.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "Surface": {
+      "additionalProperties": false,
+      "description": "Procedural surface detail on top of a PBR material. `color` is the\nsecond colour the pattern mixes in (stones, rust, stains).",
+      "properties": {
+        "bump": {
+          "default": 0.5,
+          "description": "Bump strength, 0..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Second colour (defaults to a darker, warmer take on the base colour)."
+        },
+        "contrast": {
+          "default": 0.5,
+          "description": "How sharply the two colours separate, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "pattern": {
+          "$ref": "#/$defs/SurfacePattern"
+        },
+        "roughness_variation": {
+          "default": 0.30000001192092896,
+          "description": "How much roughness varies with the pattern, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "scale": {
+          "description": "Feature size in world units (default per pattern).",
+          "format": "float",
+          "maximum": 1000.0,
+          "minimum": 0.001,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "seed": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "type": "object"
+    },
+    "SurfacePattern": {
+      "description": "Built-in procedural patterns.",
+      "oneOf": [
+        {
+          "const": "noise",
+          "description": "Soft fbm blotches: dirt, stains, sand.",
+          "type": "string"
+        },
+        {
+          "const": "gravel",
+          "description": "Packed pebbles with dark gaps (voronoi): gravel lots, desert floor.",
+          "type": "string"
+        },
+        {
+          "const": "rock",
+          "description": "Layered, ridged stone with strata: cliffs, boulders.",
+          "type": "string"
+        },
+        {
+          "const": "rust",
+          "description": "Rust patches and streaks eating through paint: weathered metal.",
+          "type": "string"
+        },
+        {
+          "const": "stucco",
+          "description": "Fine bumpy plaster: walls.",
+          "type": "string"
+        }
+      ]
+    },
+    "Terrain": {
+      "additionalProperties": false,
+      "description": "A noise heightfield on the XZ plane, centred on the node.",
+      "properties": {
+        "flat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlatArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Keeps a flat area around `flat.center` and ramps the noise up past\n`radius` over `falloff`: a level lot with hills, or mountains only on\nthe horizon."
+        },
+        "height": {
+          "default": 2.0,
+          "description": "Peak height in world units.",
+          "format": "float",
+          "type": "number"
+        },
+        "octaves": {
+          "default": 5,
+          "description": "Noise octaves (1..8): more adds finer detail.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resolution": {
+          "default": 128,
+          "description": "Grid cells per side (2..512). Higher is smoother and heavier.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ridged": {
+          "default": false,
+          "description": "Sharp ridged crests (mountains) instead of rolling hills.",
+          "type": "boolean"
+        },
+        "scale": {
+          "default": 20.0,
+          "description": "Feature size in world units (distance between hills).",
+          "format": "float",
+          "type": "number"
+        },
+        "seed": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "size": {
+          "default": [
+            100.0,
+            100.0
+          ],
+          "description": "Width (x) and depth (z) in world units.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "TerrainScatter": {
+      "additionalProperties": false,
+      "description": "Seeded scatter on a terrain node (see [`Instances::OnTerrain`]).",
+      "properties": {
+        "align": {
+          "default": false,
+          "description": "Lean copies along the ground's slope.",
+          "type": "boolean"
+        },
+        "area": {
+          "description": "`[width, depth]` of the area to fill, centred on the terrain.\nDefaults to the whole terrain.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "clump": {
+          "default": 0.0,
+          "description": "Clumping 0..1: copies gather in noise-driven patches instead of\nspreading evenly.",
+          "format": "float",
+          "type": "number"
+        },
+        "colors": {
+          "description": "Random per-copy tint, picked from this list.",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "count": {
+          "description": "Copies to place (fewer when masks reject spots).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "exclude": {
+          "description": "Keep-out circles (the road, the lot, the building).",
+          "items": {
+            "$ref": "#/$defs/Exclusion"
+          },
+          "type": "array"
+        },
+        "max_slope": {
+          "default": 90.0,
+          "description": "Skip spots steeper than this many degrees.",
+          "format": "float",
+          "type": "number"
+        },
+        "scale": {
+          "default": [
+            0.699999988079071,
+            1.2999999523162842
+          ],
+          "description": "Uniform scale range `[min, max]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "seed": {
+          "description": "Overrides the scene seed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sink": {
+          "default": 0.0,
+          "description": "Push copies this far into the ground (half-buried rocks).",
+          "format": "float",
+          "type": "number"
+        },
+        "squash": {
+          "default": 0.0,
+          "description": "Extra random vertical squash/stretch, 0..1 (flat pebbles, tall brush).",
+          "format": "float",
+          "type": "number"
+        },
+        "terrain": {
+          "description": "Id of a node whose mesh geometry is a `terrain`.",
+          "type": "string"
+        },
+        "tilt": {
+          "default": 0.0,
+          "description": "Random tilt in degrees (rocks lean, brush sways).",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "terrain",
+        "count"
       ],
       "type": "object"
     },
