@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Easing, Vec3};
+use crate::{Color, Easing, Spring, Vec3};
 
 /// Reserved track target that animates the camera instead of a node.
 pub const CAMERA_TARGET: &str = "$camera";
@@ -82,6 +82,34 @@ pub struct Track {
     pub property: Property,
     /// Keyframes sorted by `t`.
     pub keyframes: Vec<Keyframe>,
+    /// How the value travels between keys. `linear` (default) goes from key
+    /// to key, each key's `easing` shaping the timing. `smooth` draws one
+    /// flowing curve through every key with no corners or stops in between
+    /// (it eases in at the first key and out at the last; when the first
+    /// and last values match it loops seamlessly). Keys' easings are ignored.
+    #[serde(default, skip_serializing_if = "Curve::is_linear")]
+    pub curve: Curve,
+    /// Follow-through: the value chases the keyed curve like a mass on a
+    /// spring, so it overshoots and settles after each change. Lower
+    /// `damping` for more wobble (critical damping is 2 * sqrt(stiffness *
+    /// mass)). The spring starts at rest on the first key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spring: Option<Spring>,
+}
+
+/// Interpolation between keyframes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Curve {
+    #[default]
+    Linear,
+    Smooth,
+}
+
+impl Curve {
+    fn is_linear(&self) -> bool {
+        *self == Curve::Linear
+    }
 }
 
 /// Animatable properties.
@@ -205,26 +233,134 @@ impl AnimValue {
     }
 }
 
+impl AnimValue {
+    fn to_array(self) -> [f32; 4] {
+        match self {
+            AnimValue::Scalar(x) => [x, 0.0, 0.0, 0.0],
+            AnimValue::Vec3(v) => [v[0], v[1], v[2], 0.0],
+            AnimValue::Color(c) => [c.r, c.g, c.b, c.a],
+        }
+    }
+
+    /// A value of the same kind as `self` from `to_array` components.
+    fn with_array(self, a: [f32; 4]) -> AnimValue {
+        match self {
+            AnimValue::Scalar(_) => AnimValue::Scalar(a[0]),
+            AnimValue::Vec3(_) => AnimValue::Vec3([a[0], a[1], a[2]]),
+            AnimValue::Color(_) => AnimValue::Color(Color {
+                r: a[0],
+                g: a[1],
+                b: a[2],
+                a: a[3],
+            }),
+        }
+    }
+}
+
+/// Simulation step for track springs (seconds), and the longest stretch
+/// simulated (later times hold the settled curve).
+const SPRING_DT: f64 = 1.0 / 240.0;
+const SPRING_MAX: f64 = 600.0;
+
 impl Track {
     /// Sample the track at local time `t`. Holds the first/last value outside
     /// the keyframe range. Returns `None` if there are no keyframes.
     pub fn sample(&self, t: f64) -> Option<AnimValue> {
+        match &self.spring {
+            Some(s) => self.sample_spring(s, t),
+            None => self.sample_curve(t),
+        }
+    }
+
+    /// Integrate the spring from the first key up to `t` (deterministic:
+    /// the same `t` always gives the same value, so scrubbing works).
+    fn sample_spring(&self, s: &Spring, t: f64) -> Option<AnimValue> {
+        let first = self.keyframes.first()?;
+        let (k, c, m) = (s.stiffness.max(0.01), s.damping.max(0.0), s.mass.max(0.01));
+        let mut x = first.value.to_array();
+        let mut v = [0.0f32; 4];
+        let end = t.min(first.t + SPRING_MAX);
+        let steps = ((end - first.t) / SPRING_DT).floor().max(0.0) as usize;
+        let step = |at: f64, dt: f32, x: &mut [f32; 4], v: &mut [f32; 4]| {
+            let target = self.sample_curve(at).map_or(*x, AnimValue::to_array);
+            for i in 0..4 {
+                // Semi-implicit Euler: stable for these stiffnesses at 240 Hz.
+                v[i] += (k * (target[i] - x[i]) - c * v[i]) / m * dt;
+                x[i] += v[i] * dt;
+            }
+        };
+        for i in 1..=steps {
+            step(
+                first.t + i as f64 * SPRING_DT,
+                SPRING_DT as f32,
+                &mut x,
+                &mut v,
+            );
+        }
+        let rest = end - (first.t + steps as f64 * SPRING_DT);
+        if rest > 1e-9 {
+            step(end, rest as f32, &mut x, &mut v);
+        }
+        Some(first.value.with_array(x))
+    }
+
+    fn sample_curve(&self, t: f64) -> Option<AnimValue> {
         let first = self.keyframes.first()?;
         if t <= first.t {
             return Some(first.value);
         }
-        for pair in self.keyframes.windows(2) {
+        for (i, pair) in self.keyframes.windows(2).enumerate() {
             let (a, b) = (&pair[0], &pair[1]);
             if t <= b.t {
                 let span = b.t - a.t;
                 if span <= 0.0 {
                     return Some(b.value);
                 }
-                let k = a.easing.eval(((t - a.t) / span) as f32);
+                let u = ((t - a.t) / span) as f32;
+                if self.curve == Curve::Smooth {
+                    return Some(self.smooth(i, u));
+                }
+                let k = a.easing.eval(u);
                 return Some(a.value.lerp(&b.value, k));
             }
         }
         self.keyframes.last().map(|k| k.value)
+    }
+
+    /// Catmull-Rom (time-aware) between keys `i` and `i + 1` at fraction
+    /// `u`: each key's tangent points from its previous key to its next.
+    fn smooth(&self, i: usize, u: f32) -> AnimValue {
+        let ks = &self.keyframes;
+        let n = ks.len() - 1;
+        let p = |j: usize| ks[j].value.to_array();
+        let looped = n >= 2 && ks[0].value == ks[n].value;
+        let tangent = |j: usize| -> [f32; 4] {
+            let (prev, next, span) = if j > 0 && j < n {
+                (p(j - 1), p(j + 1), ks[j + 1].t - ks[j - 1].t)
+            } else if looped {
+                // The seam: the key before the last and the one after the first.
+                (
+                    p(n - 1),
+                    p(1),
+                    (ks[1].t - ks[0].t) + (ks[n].t - ks[n - 1].t),
+                )
+            } else {
+                return [0.0; 4];
+            };
+            let span = span.max(1e-9) as f32;
+            [0, 1, 2, 3].map(|c| (next[c] - prev[c]) / span)
+        };
+        let dt = (ks[i + 1].t - ks[i].t) as f32;
+        let (p0, p1, m0, m1) = (p(i), p(i + 1), tangent(i), tangent(i + 1));
+        let (u2, u3) = (u * u, u * u * u);
+        let h = [
+            2.0 * u3 - 3.0 * u2 + 1.0,
+            (u3 - 2.0 * u2 + u) * dt,
+            -2.0 * u3 + 3.0 * u2,
+            (u3 - u2) * dt,
+        ];
+        let v = [0, 1, 2, 3].map(|c| h[0] * p0[c] + h[1] * m0[c] + h[2] * p1[c] + h[3] * m1[c]);
+        ks[i].value.with_array(v)
     }
 }
 
@@ -260,6 +396,77 @@ mod tests {
         }
         let tr = track(r#"{"target":"$camera","property":"fov","keyframes":[{"t":0,"value":40}]}"#);
         assert_eq!(tr.sample(3.0), Some(AnimValue::Scalar(40.0)));
+    }
+
+    #[test]
+    fn smooth_curve_passes_through_keys_without_corners() {
+        let tr = track(
+            r#"{"target":"o","property":"position","curve":"smooth","keyframes":[
+                {"t":0,"value":[0,0,0]},{"t":1,"value":[1,1,0]},{"t":2,"value":[2,0,0]}]}"#,
+        );
+        let x = |t: f64| match tr.sample(t).unwrap() {
+            AnimValue::Vec3(v) => v,
+            v => panic!("{v:?}"),
+        };
+        assert_eq!(x(1.0), [1.0, 1.0, 0.0]);
+        assert_eq!(x(2.0), [2.0, 0.0, 0.0]);
+        // x keeps moving through the middle key (linear easing per key
+        // would be ease-in-out by default and stop there).
+        let speed = (x(1.01)[0] - x(0.99)[0]) / 0.02;
+        assert!((speed - 1.0).abs() < 0.05, "{speed}");
+        // Velocity is continuous across the key.
+        let before = (x(1.0)[1] - x(0.99)[1]) / 0.01;
+        let after = (x(1.01)[1] - x(1.0)[1]) / 0.01;
+        assert!((before - after).abs() < 0.1, "{before} vs {after}");
+        // Eases out of the first key.
+        assert!(x(0.01)[0] < 0.01);
+    }
+
+    #[test]
+    fn smooth_loops_seamlessly_when_ends_match() {
+        let tr = track(
+            r#"{"target":"o","property":"rotation","curve":"smooth","keyframes":[
+                {"t":0,"value":[0,0,0]},{"t":1,"value":[0,0,30]},{"t":2,"value":[0,0,-30]},
+                {"t":3,"value":[0,0,0]}]}"#,
+        );
+        let z = |t: f64| match tr.sample(t).unwrap() {
+            AnimValue::Vec3(v) => v[2],
+            v => panic!("{v:?}"),
+        };
+        // Slope leaving t = 0 matches the slope arriving at t = 3.
+        let start = (z(0.01) - z(0.0)) / 0.01;
+        let end = (z(3.0) - z(2.99)) / 0.01;
+        assert!(start > 1.0 && (start - end).abs() < 0.5, "{start} vs {end}");
+    }
+
+    #[test]
+    fn spring_overshoots_and_settles() {
+        let tr = track(
+            r#"{"target":"o","property":"opacity","spring":{"stiffness":120,"damping":6},
+                "keyframes":[{"t":0,"value":0,"easing":{"steps":1}},{"t":0.001,"value":1}]}"#,
+        );
+        let v = |t: f64| match tr.sample(t).unwrap() {
+            AnimValue::Scalar(x) => x,
+            v => panic!("{v:?}"),
+        };
+        assert_eq!(v(0.0), 0.0);
+        let peak = (1..200).map(|i| v(i as f64 * 0.01)).fold(0.0, f32::max);
+        assert!(peak > 1.2, "overshoots: {peak}");
+        assert!((v(6.0) - 1.0).abs() < 0.01, "settles: {}", v(6.0));
+        // Deterministic for scrubbing.
+        assert_eq!(v(0.37), v(0.37));
+        // Critically damped: no overshoot.
+        let crit = track(
+            r#"{"target":"o","property":"opacity","spring":{"stiffness":100,"damping":20},
+                "keyframes":[{"t":0,"value":0,"easing":{"steps":1}},{"t":0.001,"value":1}]}"#,
+        );
+        let peak = (1..300)
+            .map(|i| match crit.sample(i as f64 * 0.01).unwrap() {
+                AnimValue::Scalar(x) => x,
+                _ => 0.0,
+            })
+            .fold(0.0, f32::max);
+        assert!(peak <= 1.0005, "{peak}");
     }
 
     #[test]

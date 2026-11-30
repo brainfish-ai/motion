@@ -1,6 +1,6 @@
 """Writes examples/rig-octopus.json: an octopus whose eight tentacles are
 capsules bent by procedural rigs (`mesh.skin`), each a chain of four bone
-nodes swaying out of phase. Usage: python3 gen_octopus.py [out.json]"""
+nodes swaying out of phase on smooth curves. Usage: python3 gen_octopus.py [out.json]"""
 import json, math, sys
 
 out = sys.argv[1] if len(sys.argv) > 1 else "examples/rig-octopus.json"
@@ -33,14 +33,15 @@ for a in range(ARMS):
         parent = bid
         # Sway: each bone curls back and forth, later bones lag behind.
         amp = 8 + 6 * b
-        # Smooth with more keys rather than a spline: 16 per loop.
+        # Four keys a loop on a smooth curve (the first and last match, so
+        # it loops seamlessly).
         keys = []
-        for k in range(17):
-            t = k * DUR / 16
-            phase = 2 * math.pi * (k / 16) - b * 0.9 - a * 0.8
+        for k in range(5):
+            phase = 2 * math.pi * (k / 4) - b * 0.9 - a * 0.8
             v = [rot[0] + amp * math.sin(phase), 6 * math.cos(phase), 0]
-            keys.append({"t": round(t, 3), "value": [round(x, 2) for x in v], "easing": "linear"})
-        T[f"sway_{a}_{b}"] = {"target": bid, "property": "rotation", "keyframes": keys}
+            keys.append({"t": k * DUR / 4, "value": [round(x, 2) for x in v]})
+        T[f"sway_{a}_{b}"] = {"target": bid, "property": "rotation", "curve": "smooth",
+                              "keyframes": keys}
     N[f"tentacle{a}"] = {"parent": f"arm{a}_b0",
                          "transform": {"position": [0, -SEG * BONES / 2 + 0.1, 0]},
                          "mesh": {"geometry": {"capsule": {"radius": 0.13, "length": SEG * BONES}},
