@@ -4,16 +4,23 @@
 //!
 //! ```text
 //! motion-sdk validate scene.json [--final] [--json]
-//! motion-sdk render scene.json --t 1.5 -o out.png [--width 1080 --height 1080] [--export x_square]
+//! motion-sdk render scene.json --export x_square             # MP4/GIF/PNG sequence per the export
+//! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
+//! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
 //! ```
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
 use clap::{Parser, Subcommand};
-use motion_sdk_render::{RenderOptions, Renderer};
-use motion_sdk_spec::{validate_str, Framing, Mode};
+use motion_sdk_export::gif::Dither;
+use motion_sdk_export::mp4::VideoEncoder;
+use motion_sdk_export::{ExportOptions, FrameRenderer};
+use motion_sdk_render::Renderer;
+use motion_sdk_spec::{
+    validate_str, ExportFormat, ExportPreset, ExportTarget, Framing, Mode, MotionBlur, Scene,
+};
 
 #[derive(Parser)]
 #[command(
@@ -38,28 +45,69 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Render one frame to PNG, headless.
-    Render {
-        scene: PathBuf,
-        /// Time in seconds (default: the export's `frame_time`, else 0).
-        #[arg(long, short = 't')]
-        t: Option<f64>,
-        /// Output PNG path.
-        #[arg(long, short = 'o', default_value = "out.png")]
-        output: PathBuf,
-        /// Use the size and framing of a named entry in `exports`.
-        #[arg(long)]
-        export: Option<String>,
-        /// Override width in pixels (default: export or canvas width).
-        #[arg(long)]
-        width: Option<u32>,
-        /// Override height in pixels.
-        #[arg(long)]
-        height: Option<u32>,
-        /// Crop to fill instead of keeping the whole design visible.
-        #[arg(long)]
-        cover: bool,
-    },
+    /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
+    Render(RenderArgs),
+}
+
+#[derive(clap::Args)]
+struct RenderArgs {
+    scene: PathBuf,
+    /// Render this named entry of `exports` (its format decides the output).
+    #[arg(long)]
+    export: Option<String>,
+    /// Use a preset directly (x_16x9, x_1x1, x_9x16, x_gif, linkedin,
+    /// instagram_reel, tiktok, slide_16x9, ...).
+    #[arg(long, conflicts_with = "export")]
+    preset: Option<String>,
+    /// Render one PNG frame at this time instead of the whole export.
+    #[arg(long, short = 't')]
+    t: Option<f64>,
+    /// Output file (directory for png-sequence). Default:
+    /// `<scene>-<export>.<ext>` next to the scene, or out.png for one frame.
+    #[arg(long, short = 'o')]
+    output: Option<PathBuf>,
+    /// Override the format: mp4, gif, png-sequence, png.
+    #[arg(long)]
+    format: Option<String>,
+    /// Override width in pixels.
+    #[arg(long)]
+    width: Option<u32>,
+    /// Override height in pixels.
+    #[arg(long)]
+    height: Option<u32>,
+    /// Override frames per second.
+    #[arg(long)]
+    fps: Option<u32>,
+    /// Override the start time in seconds.
+    #[arg(long)]
+    start: Option<f64>,
+    /// Override the number of seconds to export.
+    #[arg(long)]
+    duration: Option<f64>,
+    /// Crop to fill instead of keeping the whole design visible.
+    #[arg(long)]
+    cover: bool,
+    /// Motion blur: subframes averaged per frame (2-64).
+    #[arg(long, value_name = "SAMPLES")]
+    motion_blur: Option<u32>,
+    /// Shutter as a fraction of the frame interval (with --motion-blur).
+    #[arg(long, default_value_t = 0.5)]
+    shutter: f64,
+    /// MP4 encoder: auto (built-in OpenH264), openh264, ffmpeg (libx264 on PATH).
+    #[arg(long, default_value = "auto")]
+    encoder: VideoEncoder,
+    /// GIF dithering: ordered (default), fs (Floyd-Steinberg), none.
+    #[arg(long, default_value = "ordered")]
+    dither: Dither,
+    /// GIF palette size (2-255; default from quality).
+    #[arg(long)]
+    gif_colors: Option<u16>,
+    /// Fail if a seamless-loop export does not loop cleanly.
+    #[arg(long)]
+    require_seamless: bool,
+    /// Skip the seamless-loop check.
+    #[arg(long, conflicts_with = "require_seamless")]
+    no_loop_check: bool,
 }
 
 fn main() -> ExitCode {
@@ -72,7 +120,9 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
+type BoxError = Box<dyn std::error::Error>;
+
+fn run(cli: Cli) -> Result<ExitCode, BoxError> {
     match cli.command {
         Command::Validate {
             scene,
@@ -101,77 +151,212 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
                 ExitCode::FAILURE
             })
         }
-        Command::Render {
-            scene: path,
-            t,
-            output,
-            export,
-            width,
-            height,
-            cover,
-        } => {
-            let text = std::fs::read_to_string(&path)?;
-            let v = validate_str(&text, Mode::Final);
-            for issue in v.report.warnings() {
-                eprintln!("{issue}");
-            }
-            let Some(scene) = v.renderable() else {
-                for issue in &v.report.issues {
-                    eprintln!("{issue}");
-                }
-                return Ok(ExitCode::FAILURE);
-            };
-            let mut opts = RenderOptions::new(scene.canvas.width, scene.canvas.height);
-            let mut time = t.unwrap_or(0.0);
-            if let Some(name) = &export {
-                let target = scene.exports.get(name).ok_or_else(|| {
-                    let names: Vec<_> = scene.exports.keys().map(String::as_str).collect();
-                    format!("no export named {name:?} (available: {})", names.join(", "))
-                })?;
-                let r = target.resolve(&scene.canvas, scene.timeline.duration);
-                opts = RenderOptions {
-                    width: r.width,
-                    height: r.height,
-                    framing: r.framing,
-                };
-                time = t.or(target.frame_time).unwrap_or(0.0);
-            }
-            if let Some(w) = width {
-                opts.width = w;
-            }
-            if let Some(h) = height {
-                opts.height = h;
-            }
-            if cover {
-                opts.framing = Framing::Cover;
-            }
-            if opts.width == 0 || opts.height == 0 || opts.width > 8192 || opts.height > 8192 {
-                return Err(format!(
-                    "size {}x{} out of range (1..=8192)",
-                    opts.width, opts.height
-                )
-                .into());
-            }
-            let start = Instant::now();
-            let mut renderer = Renderer::new(scene)?;
-            let init = start.elapsed();
-            let image = renderer.render(time, opts)?;
-            image.save_png(&output)?;
-            let s = renderer.stats();
-            eprintln!(
-                "{} -> {} ({}x{}, t={time}s) on {} | {} draws, {} instances, {} culled | init {:.0} ms, total {:.0} ms",
-                path.display(),
-                output.display(),
-                opts.width,
-                opts.height,
-                renderer.gpu().describe(),
-                s.draw_calls,
-                s.instances,
-                s.culled,
-                init.as_secs_f64() * 1e3,
-                start.elapsed().as_secs_f64() * 1e3,
-            );
-            Ok(ExitCode::SUCCESS)
+        Command::Render(args) => render(args),
+    }
+}
+
+fn parse_format(s: &str) -> Result<ExportFormat, BoxError> {
+    Ok(match s {
+        "mp4" => ExportFormat::Mp4,
+        "gif" => ExportFormat::Gif,
+        "png-sequence" | "png_sequence" | "pngs" => ExportFormat::PngSequence,
+        "png" => ExportFormat::Png,
+        _ => return Err(format!("unknown format {s:?} (mp4, gif, png-sequence, png)").into()),
+    })
+}
+
+/// The export target from `--export`/`--preset` plus overrides, and a name
+/// for default output files.
+fn target(scene: &Scene, args: &RenderArgs) -> Result<(ExportTarget, String), BoxError> {
+    let (mut t, name) = if let Some(name) = &args.export {
+        let t = scene.exports.get(name).cloned().ok_or_else(|| {
+            let names: Vec<_> = scene.exports.keys().map(String::as_str).collect();
+            format!("no export named {name:?} (available: {})", names.join(", "))
+        })?;
+        (t, name.clone())
+    } else if let Some(p) = &args.preset {
+        let preset = ExportPreset::from_name(p).ok_or_else(|| {
+            let names: Vec<_> = ExportPreset::ALL.iter().map(|p| p.name()).collect();
+            format!("unknown preset {p:?} (one of: {})", names.join(", "))
+        })?;
+        let t = ExportTarget {
+            preset: Some(preset),
+            ..ExportTarget::default()
+        };
+        (t, p.clone())
+    } else {
+        (ExportTarget::default(), "export".into())
+    };
+    if let Some(f) = &args.format {
+        t.format = Some(parse_format(f)?);
+    }
+    t.width = args.width.or(t.width);
+    t.height = args.height.or(t.height);
+    t.fps = args.fps.or(t.fps);
+    t.duration = args.duration.or(t.duration);
+    if let Some(s) = args.start {
+        t.start = s;
+    }
+    if args.cover {
+        t.framing = Framing::Cover;
+    }
+    if let Some(samples) = args.motion_blur {
+        if !(2..=64).contains(&samples) {
+            return Err("--motion-blur takes 2 to 64 subframes".into());
         }
+        t.motion_blur = Some(MotionBlur {
+            samples,
+            shutter: args.shutter.clamp(0.0, 1.0),
+        });
+    }
+    Ok((t, name))
+}
+
+fn default_output(scene_path: &Path, name: &str, format: ExportFormat) -> PathBuf {
+    let stem = scene_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "scene".into());
+    let file = match format {
+        ExportFormat::Mp4 => format!("{stem}-{name}.mp4"),
+        ExportFormat::Gif => format!("{stem}-{name}.gif"),
+        ExportFormat::PngSequence => format!("{stem}-{name}-frames"),
+        _ => format!("{stem}-{name}.png"),
+    };
+    scene_path.with_file_name(file)
+}
+
+fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
+    let path = &args.scene;
+    let text = std::fs::read_to_string(path)?;
+    let v = validate_str(&text, Mode::Final);
+    for issue in v.report.warnings() {
+        eprintln!("{issue}");
+    }
+    let Some(scene) = v.renderable() else {
+        for issue in &v.report.issues {
+            eprintln!("{issue}");
+        }
+        return Ok(ExitCode::FAILURE);
+    };
+    let (target, name) = target(scene, &args)?;
+    let resolved = target.resolve(&scene.canvas, scene.timeline.duration);
+    let (w, h) = (resolved.width, resolved.height);
+    if w == 0 || h == 0 || w > 8192 || h > 8192 {
+        return Err(format!("size {w}x{h} out of range (1..=8192)").into());
+    }
+    let named = args.export.is_some() || args.preset.is_some();
+    let still = args.t.is_some()
+        || !named && args.format.is_none()
+        || matches!(
+            resolved.format,
+            ExportFormat::Png | ExportFormat::Html | ExportFormat::Webm
+        );
+
+    let start = Instant::now();
+    let mut renderer = Renderer::new(scene)?;
+    let init = start.elapsed();
+    if still {
+        let output = args
+            .output
+            .clone()
+            .unwrap_or_else(|| PathBuf::from("out.png"));
+        let time = args.t.or(target.frame_time).unwrap_or(resolved.start);
+        let mut r = resolved.clone();
+        r.motion_blur = target.motion_blur;
+        let image = FrameRenderer::new(&mut renderer, r)
+            .with_captions(&target.captions)
+            .at(time)?;
+        image.save_png(&output)?;
+        let s = renderer.stats();
+        eprintln!(
+            "{} -> {} ({w}x{h}, t={time}s) on {} | {} draws, {} instances, {} culled | init {:.0} ms, total {:.0} ms",
+            path.display(),
+            output.display(),
+            renderer.gpu().describe(),
+            s.draw_calls,
+            s.instances,
+            s.culled,
+            init.as_secs_f64() * 1e3,
+            start.elapsed().as_secs_f64() * 1e3,
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    let output = args
+        .output
+        .clone()
+        .unwrap_or_else(|| default_output(path, &name, resolved.format));
+    let opts = ExportOptions {
+        duration: None,
+        gif_dither: args.dither,
+        gif_colors: args.gif_colors,
+        encoder: args.encoder,
+        verify_loop: if args.no_loop_check {
+            Some(false)
+        } else if args.require_seamless {
+            Some(true)
+        } else {
+            None
+        },
+    };
+    let report = motion_sdk_export::export(&mut renderer, scene, &target, &output, &opts)?;
+    let bytes = dir_or_file_size(&output);
+    eprintln!(
+        "{} [{name}] -> {} | {:?} {}x{} @ {} fps, {} frames ({:.2}s){} | {} on {} | {:.1} s total ({:.1} s rendering), {:.2} s per second of video | {}",
+        path.display(),
+        output.display(),
+        report.format,
+        report.width,
+        report.height,
+        report.fps,
+        report.frames,
+        report.duration,
+        target
+            .motion_blur
+            .map(|m| format!(", motion blur x{}", m.samples))
+            .unwrap_or_default(),
+        report.encoder,
+        renderer.gpu().describe(),
+        report.elapsed,
+        report.render_secs,
+        report.realtime_factor(),
+        human_bytes(bytes),
+    );
+    if report.format == ExportFormat::Gif && bytes > 15 << 20 {
+        eprintln!(
+            "warning: the GIF is {}; X rejects GIFs over 15 MB (lower --width/--height, --fps or --gif-colors)",
+            human_bytes(bytes)
+        );
+    }
+    if let Some(check) = report.loop_check {
+        eprintln!("loop: {check}");
+        if !check.seamless && args.require_seamless {
+            return Ok(ExitCode::FAILURE);
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn dir_or_file_size(p: &Path) -> u64 {
+    if p.is_dir() {
+        std::fs::read_dir(p)
+            .map(|d| {
+                d.filter_map(Result::ok)
+                    .filter_map(|e| e.metadata().ok())
+                    .map(|m| m.len())
+                    .sum()
+            })
+            .unwrap_or(0)
+    } else {
+        std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
+    }
+}
+
+fn human_bytes(b: u64) -> String {
+    if b >= 1 << 20 {
+        format!("{:.1} MB", b as f64 / (1 << 20) as f64)
+    } else {
+        format!("{:.1} KB", b as f64 / 1024.0)
     }
 }

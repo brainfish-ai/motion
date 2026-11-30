@@ -1329,6 +1329,7 @@ fn same_pose(property: Property, a: &AnimValue, b: &AnimValue) -> bool {
 fn check_exports(cx: &mut Ctx) {
     let scene = cx.scene;
     let tl = &scene.timeline;
+    let mut text_seams_checked = false;
     for (name, target) in &scene.exports {
         let base = pointer(["exports", name]);
         let r = target.resolve(&scene.canvas, tl.duration);
@@ -1372,7 +1373,19 @@ fn check_exports(cx: &mut Ctx) {
             {
                 cx.report.warn("loop_seam", format!("{base}/duration"), format!("export duration {}s is not a whole multiple of the {}s timeline, so the loop will jump", r.duration, tl.duration), format!("{{\"op\":\"remove\",\"path\":\"{base}/duration\"}}"));
             }
-            if tl.loop_mode == LoopMode::Loop {
+            if tl.loop_mode == LoopMode::Loop && !std::mem::replace(&mut text_seams_checked, true) {
+                for (id, node) in &scene.nodes {
+                    let animated = node.text.as_ref().is_some_and(|t| t.animate_in.is_some());
+                    if animated {
+                        let p = format!("/nodes/{}/text/animate_in", escape_pointer(id));
+                        cx.report.warn(
+                            "loop_seam",
+                            p.clone(),
+                            format!("text `{id}` animates in once, so it is missing on the first frame but shown on the last and the loop visibly jumps"),
+                            format!("{{\"op\":\"remove\",\"path\":\"{p}\"}}"),
+                        );
+                    }
+                }
                 for (tid, track) in &tl.tracks {
                     let (Some(a), Some(b)) = (track.sample(0.0), track.sample(tl.duration)) else {
                         continue;
@@ -1655,6 +1668,19 @@ mod tests {
         let i = issues(doc(90.0), Mode::Final);
         assert_eq!(i[0].code, "loop_seam");
         assert!(i[0].suggested_fix.contains("keyframes/-"));
+    }
+
+    #[test]
+    fn loop_seam_from_text_entrances() {
+        let doc = json!({
+            "nodes": {"hook": {"text": {"content": "Hi", "animate_in": {"preset": "pop_in"}}}},
+            "timeline": {"duration": 4},
+            "exports": {"a": {"preset": "x_1x1"}, "b": {"preset": "x_9x16"}}
+        });
+        let i = issues(doc, Mode::Final);
+        assert_eq!(i.len(), 1, "reported once, not per export: {i:?}");
+        assert_eq!(i[0].code, "loop_seam");
+        assert_eq!(i[0].path, "/nodes/hook/text/animate_in");
     }
 
     #[test]

@@ -49,8 +49,15 @@ impl Gpu {
     /// falls back to a software adapter when no hardware one exists.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new() -> Result<Self, RenderError> {
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        // Debug builds name every Vulkan object through VK_EXT_debug_utils,
+        // which races inside the Vulkan loader when several instances live
+        // in one process (parallel tests segfault on Mesa lavapipe). Opt back
+        // in with WGPU_DEBUG=1.
+        if std::env::var_os("WGPU_DEBUG").is_none() {
+            desc.flags.remove(wgpu::InstanceFlags::DEBUG);
+        }
+        let instance = wgpu::Instance::new(desc);
         pollster::block_on(Self::request(&instance, None))
     }
 

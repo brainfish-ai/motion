@@ -426,7 +426,10 @@ impl Renderer {
     /// once the scene has been prepared at this size.
     pub fn prepare_cpu(&mut self, t: f64, opts: RenderOptions) -> FrameStats {
         self.evaluator.evaluate_into(t, &mut self.frame);
-        self.post = self.post_uniform(t, opts);
+        // Ambient time (grain, animated materials) repeats with a looping
+        // timeline so the frame after the last matches the first.
+        let ambient = self.evaluator.loop_period().map_or(t, |p| t.rem_euclid(p));
+        self.post = self.post_uniform(ambient, opts);
         let aspect = opts.width as f32 / opts.height as f32;
         let mut cam = self
             .frame
@@ -442,7 +445,7 @@ impl Renderer {
             view_proj,
             cam.position,
             cam.position.distance(cam.target),
-            t as f32,
+            ambient as f32,
         );
         let (text_nodes, particles) = self.sprites.build(&self.frame, t);
         self.stats = FrameStats {
