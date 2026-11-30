@@ -1,0 +1,155 @@
+{
+  "camera": {
+    "position": [
+      0,
+      7,
+      16
+    ],
+    "target": [
+      0,
+      1,
+      0
+    ],
+    "fov": 40
+  },
+  "lighting": {
+    "rig": "golden_hour"
+  },
+  "environment": {
+    "background": {
+      "sky": {}
+    }
+  },
+  "materials": {
+    "ground": {
+      "preset": "matte_clay",
+      "color": "#7a8a6a"
+    },
+    "wall": {
+      "preset": "stucco"
+    },
+    "roof": {
+      "color": "#8a3a2a",
+      "shading": "flat"
+    }
+  },
+  "prefabs": {
+    "house": {
+      "params": {
+        "w": 2,
+        "h": 2,
+        "c": "#e8dcc8"
+      },
+      "nodes": {
+        "walls": {
+          "transform": {
+            "position": [
+              0,
+              "=h/2",
+              0
+            ],
+            "scale": [
+              "=w",
+              "=h",
+              "=w"
+            ]
+          },
+          "mesh": {
+            "geometry": {
+              "box": {}
+            },
+            "material": "wall"
+          },
+          "color": "=c"
+        },
+        "roof": {
+          "transform": {
+            "position": [
+              0,
+              "=h+0.5",
+              0
+            ],
+            "scale": [
+              "=w*0.8",
+              1,
+              "=w*0.8"
+            ],
+            "rotation": [
+              0,
+              45,
+              0
+            ]
+          },
+          "mesh": {
+            "geometry": {
+              "cone": {
+                "radius": 1,
+                "height": 1,
+                "segments": 4
+              }
+            },
+            "material": "roof"
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "ground": {
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              60,
+              60
+            ]
+          }
+        },
+        "material": "ground"
+      },
+      "transform": {
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      }
+    },
+    "street": {
+      "use": "house",
+      "repeat": {
+        "count": 5,
+        "step": [
+          3.2,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "position": [
+          -6.4,
+          0,
+          0
+        ]
+      },
+      "params": {
+        "h": "=1.5+i*0.4",
+        "c": "=pick(i, '#e8dcc8', '#f2c230', '#c8d8e8')"
+      }
+    },
+    "landmark": {
+      "use": "house",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -5
+        ]
+      },
+      "params": {
+        "w": 3.5,
+        "h": 4
+      }
+    }
+  }
+}

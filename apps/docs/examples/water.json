@@ -1,0 +1,116 @@
+{
+  "camera": {
+    "position": [
+      0,
+      3,
+      12
+    ],
+    "target": [
+      0,
+      1.5,
+      -10
+    ],
+    "fov": 50
+  },
+  "lighting": {
+    "rig": "moonlight"
+  },
+  "environment": {
+    "background": {
+      "sky": {
+        "zenith": "#0a1030",
+        "horizon": "#c86a4a",
+        "sun": {
+          "elevation": 3,
+          "azimuth": 0
+        },
+        "clouds": null
+      }
+    }
+  },
+  "post": {
+    "bloom": 0.8,
+    "tone_mapping": "agx"
+  },
+  "materials": {
+    "sea": {
+      "color": "#0b1a2a",
+      "roughness": 0.25,
+      "water": {
+        "waves": 0.25,
+        "scale": 4,
+        "speed": 1,
+        "reflect": 1
+      }
+    },
+    "beacon": {
+      "preset": "neon",
+      "color": "#ff5a36",
+      "emissive_intensity": 6
+    },
+    "stone": {
+      "preset": "rock"
+    }
+  },
+  "nodes": {
+    "sea": {
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              200,
+              200
+            ]
+          }
+        },
+        "material": "sea"
+      },
+      "transform": {
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      }
+    },
+    "tower": {
+      "transform": {
+        "position": [
+          2,
+          1.6,
+          -4
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.4,
+            "height": 3.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "lamp": {
+      "transform": {
+        "position": [
+          2,
+          3.4,
+          -4
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.3
+          }
+        },
+        "material": "beacon"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 4,
+    "loop": "loop"
+  }
+}

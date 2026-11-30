@@ -1,0 +1,80 @@
+{
+  "camera": {
+    "position": [
+      0,
+      1.2,
+      7
+    ],
+    "target": [
+      0,
+      0.5,
+      0
+    ],
+    "fov": 38,
+    "move": {
+      "preset": "orbit",
+      "easing": "linear"
+    }
+  },
+  "lighting": {
+    "rig": "three_point"
+  },
+  "environment": {
+    "background": {
+      "radial_gradient": {
+        "inner": "#1b2233",
+        "outer": "#07090f"
+      }
+    }
+  },
+  "materials": {
+    "floor": {
+      "preset": "matte_clay",
+      "color": "#2a2f3a"
+    }
+  },
+  "nodes": {
+    "floor": {
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              30,
+              30
+            ]
+          }
+        },
+        "material": "floor"
+      },
+      "transform": {
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      }
+    },
+    "hero": {
+      "transform": {
+        "position": [
+          0,
+          0.9,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "torus_knot": {
+            "radius": 0.7,
+            "tube": 0.24
+          }
+        },
+        "material": "preset:gold"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 4,
+    "loop": "loop"
+  }
+}
