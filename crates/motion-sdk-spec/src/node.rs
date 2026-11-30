@@ -71,6 +71,9 @@ pub struct Node {
     /// Break this box into chunks at a given time (see `Shatter`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shatter: Option<crate::Shatter>,
+    /// Simulated water over an area around this node (see `Flood`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flood: Option<crate::Flood>,
 }
 
 fn yes() -> bool {

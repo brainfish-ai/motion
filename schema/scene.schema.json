@@ -123,6 +123,11 @@
           "format": "float",
           "type": "number"
         },
+        "buoyancy": {
+          "description": "How it floats in a `flood`: 1 rides half under the surface (wood,\na crate), 2 bobs high (a beach ball), below 0.5 sinks (stone), 0\nsinks like a rock (water still drags it).",
+          "format": "float",
+          "type": "number"
+        },
         "friction": {
           "default": 0.6000000238418579,
           "format": "float",
@@ -1103,6 +1108,161 @@
       },
       "required": [
         "radius"
+      ],
+      "type": "object"
+    },
+    "Flood": {
+      "additionalProperties": false,
+      "description": "Simulated water over an area centred on the node and aligned with world\nx and z: it pours in from `sources`, spills from `fill` blocks, flows\ndownhill around static bodies and over terrain, and floats dynamic\nbodies (see `buoyancy`). Simulated once on load with the bodies, so it\nscrubs like keyframes. The basin floor is the physics `ground` (or the\nnode's height without one); put the node at the floor's height.",
+      "properties": {
+        "cells": {
+          "default": 64,
+          "description": "Grid cells along the longer side (8..160). More is finer and slower.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edges": {
+          "$ref": "#/$defs/FloodEdges",
+          "description": "What the area's border does: walls keep water in, `open` drains."
+        },
+        "fill": {
+          "description": "Blocks of water standing at the start, held by nothing: a dam\nbreaking, a wave from one side.",
+          "items": {
+            "$ref": "#/$defs/FloodFill"
+          },
+          "type": "array"
+        },
+        "level": {
+          "description": "Starting still-water surface height above the node (none: dry).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "material": {
+          "description": "Material for the surface (a `water` material looks best).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Width (x) and depth (z) of the area, world units.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "sources": {
+          "description": "Places water pours in: a burst main, a river mouth, rain on a spot.",
+          "items": {
+            "$ref": "#/$defs/FloodSource"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "size"
+      ],
+      "type": "object"
+    },
+    "FloodEdges": {
+      "description": "The border of a [`Flood`].",
+      "oneOf": [
+        {
+          "const": "closed",
+          "description": "Water stays in (it piles up against the border).",
+          "type": "string"
+        },
+        {
+          "const": "open",
+          "description": "Water runs off and is gone.",
+          "type": "string"
+        }
+      ]
+    },
+    "FloodFill": {
+      "additionalProperties": false,
+      "description": "A box of standing water at the start of a [`Flood`], in the node's\nlocal x/z.",
+      "properties": {
+        "from": {
+          "description": "Corners `[x, z]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "height": {
+          "description": "Surface height above the node.",
+          "format": "float",
+          "type": "number"
+        },
+        "to": {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "height"
+      ],
+      "type": "object"
+    },
+    "FloodSource": {
+      "additionalProperties": false,
+      "description": "Water pouring into a [`Flood`] over a disc.",
+      "properties": {
+        "duration": {
+          "description": "How long it runs, seconds (none: to the end).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "position": {
+          "description": "Centre `[x, z]` in the node's local space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "radius": {
+          "default": 1.0,
+          "format": "float",
+          "type": "number"
+        },
+        "rate": {
+          "default": 4.0,
+          "description": "Cubic metres per second.",
+          "format": "float",
+          "type": "number"
+        },
+        "start": {
+          "description": "When it starts, seconds.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "position"
       ],
       "type": "object"
     },
@@ -2733,6 +2893,17 @@
             }
           ],
           "description": "Replaces the material's base color for this node only, so one\nmaterial can serve many differently colored nodes (animated `color`\ntracks still win). Per-instance colors multiply it."
+        },
+        "flood": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Flood"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Simulated water over an area around this node (see `Flood`)."
         },
         "follow": {
           "anyOf": [

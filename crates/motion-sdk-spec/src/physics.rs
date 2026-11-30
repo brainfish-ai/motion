@@ -65,6 +65,11 @@ pub struct Body {
     /// Release time, seconds (dynamic bodies).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub start: f64,
+    /// How it floats in a `flood`: 1 rides half under the surface (wood,
+    /// a crate), 2 bobs high (a beach ball), below 0.5 sinks (stone), 0
+    /// sinks like a rock (water still drags it).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub buoyancy: f32,
 }
 
 /// Break a box into a grid of chunks that burst apart at `start` and fall
@@ -137,9 +142,99 @@ fn bounce() -> f32 {
 fn friction() -> f32 {
     0.6
 }
+fn is_one(v: &f32) -> bool {
+    *v == 1.0
+}
 fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 fn is_zero3(v: &Vec3) -> bool {
     *v == [0.0; 3]
+}
+
+/// Simulated water over an area centred on the node and aligned with world
+/// x and z: it pours in from `sources`, spills from `fill` blocks, flows
+/// downhill around static bodies and over terrain, and floats dynamic
+/// bodies (see `buoyancy`). Simulated once on load with the bodies, so it
+/// scrubs like keyframes. The basin floor is the physics `ground` (or the
+/// node's height without one); put the node at the floor's height.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Flood {
+    /// Width (x) and depth (z) of the area, world units.
+    pub size: [f32; 2],
+    /// Grid cells along the longer side (8..160). More is finer and slower.
+    #[serde(default = "cells")]
+    pub cells: u32,
+    /// Starting still-water surface height above the node (none: dry).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<f32>,
+    /// Blocks of water standing at the start, held by nothing: a dam
+    /// breaking, a wave from one side.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fill: Vec<FloodFill>,
+    /// Places water pours in: a burst main, a river mouth, rain on a spot.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<FloodSource>,
+    /// What the area's border does: walls keep water in, `open` drains.
+    #[serde(default, skip_serializing_if = "FloodEdges::is_closed")]
+    pub edges: FloodEdges,
+    /// Material for the surface (a `water` material looks best).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
+}
+
+/// A box of standing water at the start of a [`Flood`], in the node's
+/// local x/z.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FloodFill {
+    /// Corners `[x, z]`.
+    pub from: [f32; 2],
+    pub to: [f32; 2],
+    /// Surface height above the node.
+    pub height: f32,
+}
+
+/// Water pouring into a [`Flood`] over a disc.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FloodSource {
+    /// Centre `[x, z]` in the node's local space.
+    pub position: [f32; 2],
+    #[serde(default = "one")]
+    pub radius: f32,
+    /// Cubic metres per second.
+    #[serde(default = "rate")]
+    pub rate: f32,
+    /// When it starts, seconds.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub start: f64,
+    /// How long it runs, seconds (none: to the end).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+}
+
+/// The border of a [`Flood`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FloodEdges {
+    /// Water stays in (it piles up against the border).
+    #[default]
+    Closed,
+    /// Water runs off and is gone.
+    Open,
+}
+
+impl FloodEdges {
+    fn is_closed(&self) -> bool {
+        *self == FloodEdges::Closed
+    }
+}
+
+fn cells() -> u32 {
+    64
+}
+fn rate() -> f32 {
+    4.0
 }
