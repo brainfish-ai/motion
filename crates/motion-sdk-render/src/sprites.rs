@@ -334,9 +334,9 @@ impl SpritePass {
         }
     }
 
-    /// Per-frame: animate glyphs, evaluate particles, upload instances.
+    /// Per-frame CPU work: animate glyphs and evaluate particles.
     /// Returns (text nodes drawn, particles drawn).
-    pub fn prepare(&mut self, queue: &wgpu::Queue, frame: &FrameState, t: f64) -> (u32, u32) {
+    pub fn build(&mut self, frame: &FrameState, t: f64) -> (u32, u32) {
         self.instances.clear();
         let mut texts = 0;
         for item in &self.texts {
@@ -395,6 +395,10 @@ impl SpritePass {
             }
         }
         self.count = self.instances.len().min(self.capacity) as u32;
+        (texts, particles)
+    }
+
+    pub fn upload(&self, queue: &wgpu::Queue) {
         if self.count > 0 {
             queue.write_buffer(
                 &self.buffer,
@@ -402,7 +406,6 @@ impl SpritePass {
                 bytemuck::cast_slice(&self.instances[..self.count as usize]),
             );
         }
-        (texts, particles)
     }
 
     pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {

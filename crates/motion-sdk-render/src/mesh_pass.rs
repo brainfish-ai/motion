@@ -603,11 +603,10 @@ impl MeshPass {
         self.frame.fog_color = fog_color;
     }
 
-    /// Per-frame CPU work: cull, batch, and upload instances.
-    /// Returns (draw calls, visible instances, culled instances).
-    pub fn prepare(
+    /// Per-frame CPU work: cull and batch instances (no allocation once
+    /// warmed up). Returns (draw calls, visible instances, culled instances).
+    pub fn build(
         &mut self,
-        queue: &wgpu::Queue,
         frame: &FrameState,
         view_proj: Mat4,
         cam_pos: Vec3,
@@ -695,6 +694,14 @@ impl MeshPass {
             self.instance_data.push(*raw);
         }
         self.update_shadow(caster_min, caster_max);
+        (
+            self.draws.len() as u32,
+            self.instance_data.len() as u32,
+            culled,
+        )
+    }
+    /// Upload this frame's uniforms and instances.
+    pub fn upload(&self, queue: &wgpu::Queue) {
         queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&self.frame));
         if !self.instance_data.is_empty() {
             queue.write_buffer(
@@ -703,12 +710,8 @@ impl MeshPass {
                 bytemuck::cast_slice(&self.instance_data),
             );
         }
-        (
-            self.draws.len() as u32,
-            self.instance_data.len() as u32,
-            culled,
-        )
     }
+
     /// Fit the shadow camera around this frame's casters.
     fn update_shadow(&mut self, min: Vec3, max: Vec3) {
         self.shadow_enabled = false;

@@ -23,4 +23,6 @@ ab_glyph.workspace = true
 workspace = true
 
 [dev-dependencies]
+allocation-counter.workspace = true
 serde_json.workspace = true
+
