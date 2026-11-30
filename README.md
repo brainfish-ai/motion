@@ -225,6 +225,15 @@ Each feature has a docs page with a minimal scene, a render and every property.
 The [`skills/`](skills) folder holds [Agent Skills](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills) that teach an agent to use Motion SDK. Install them all with `npx skills@latest add brainfish-ai/motion`, or point your agent at a `SKILL.md`.
 
 - [`motion-sdk`](skills/motion-sdk/SKILL.md): write, stream and fix scenes. Start here.
+- [`motion-sdk-scene-authoring`](skills/motion-sdk-scene-authoring/SKILL.md): write a scene from a brief, block it out and check it.
+- [`motion-sdk-camera`](skills/motion-sdk-camera/SKILL.md): framing, lenses, move presets and edits with shots.
+- [`motion-sdk-look-dev`](skills/motion-sdk-look-dev/SKILL.md): materials, light rigs, sky, fog, water and post.
+- [`motion-sdk-motion`](skills/motion-sdk-motion/SKILL.md): tracks, easing, springs, loops, paths and state machines.
+- [`motion-sdk-particles-fx`](skills/motion-sdk-particles-fx/SKILL.md): particles, physics and shatter.
+- [`motion-sdk-motion-graphics`](skills/motion-sdk-motion-graphics/SKILL.md): flat 2D title cards, kinetic type and slides.
+- [`motion-sdk-export`](skills/motion-sdk-export/SKILL.md): MP4, GIF and stills for X, LinkedIn, Reels, TikTok and slides.
+- [`motion-sdk-debugging`](skills/motion-sdk-debugging/SKILL.md): validation errors and renders that look wrong.
+- [`motion-sdk-recreate-reference`](skills/motion-sdk-recreate-reference/SKILL.md): rebuild a reference video shot by shot.
 
 The docs site also serves [`/llms.txt`](apps/docs) and `/llms-full.txt` for agents that read docs directly.
 
@@ -286,7 +295,7 @@ Next: physics, simulated water, cascaded shadows, shot transitions, 3D and kinet
 | `apps/playground` | Vite playground and Playwright smoke tests |
 | `schema/` | Generated JSON Schemas for scenes, patches and reports |
 | `examples/` | Example scenes, validated in CI |
-| `skills/motion-sdk` | The agent skill |
+| `skills/` | Agent skills, starting with `skills/motion-sdk` |
 | `benchmarks/` | Three.js comparison plan and, later, the harness |
 
 ## Development
