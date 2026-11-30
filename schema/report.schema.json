@@ -46,9 +46,9 @@
       ]
     }
   },
-  "$id": "https://github.com/brainfish-ai/motionsdk/blob/main/schema/report.schema.json",
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Structured validation issues with JSON Pointer paths and suggested fixes (MotionSDK spec v0.1)",
+  "description": "Structured validation issues with JSON Pointer paths and suggested fixes (Motion SDK spec v0.1)",
   "properties": {
     "issues": {
       "items": {
@@ -60,6 +60,6 @@
   "required": [
     "issues"
   ],
-  "title": "MotionSDK Validation Report",
+  "title": "Motion SDK Validation Report",
   "type": "object"
 }

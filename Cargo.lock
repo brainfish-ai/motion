@@ -21,28 +21,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
-name = "motionsdk-cli"
+name = "motion-sdk-cli"
 version = "0.1.0"
 dependencies = [
- "motionsdk-spec",
+ "motion-sdk-spec",
 ]
 
 [[package]]
-name = "motionsdk-core"
+name = "motion-sdk-core"
 version = "0.1.0"
 dependencies = [
- "motionsdk-spec",
+ "motion-sdk-spec",
 ]
 
 [[package]]
-name = "motionsdk-render"
+name = "motion-sdk-render"
 version = "0.1.0"
 dependencies = [
- "motionsdk-core",
+ "motion-sdk-core",
 ]
 
 [[package]]
-name = "motionsdk-spec"
+name = "motion-sdk-spec"
 version = "0.1.0"
 dependencies = [
  "schemars",
@@ -52,10 +52,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "motionsdk-wasm"
+name = "motion-sdk-wasm"
 version = "0.1.0"
 dependencies = [
- "motionsdk-render",
+ "motion-sdk-render",
 ]
 
 [[package]]

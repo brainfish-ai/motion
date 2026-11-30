@@ -2642,10 +2642,10 @@
       ]
     }
   },
-  "$id": "https://github.com/brainfish-ai/motionsdk/blob/main/schema/scene.schema.json",
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/scene.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Declarative 3D scene + timeline + state machines + export targets for agents (MotionSDK spec v0.1)",
+  "description": "Declarative 3D scene + timeline + state machines + export targets for agents (Motion SDK spec v0.1)",
   "properties": {
     "camera": {
       "$ref": "#/$defs/Camera",
@@ -2776,6 +2776,6 @@
       "type": "string"
     }
   },
-  "title": "MotionSDK Scene",
+  "title": "Motion SDK Scene",
   "type": "object"
 }

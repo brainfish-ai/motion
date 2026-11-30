@@ -7,13 +7,13 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/brainfish-ai/motionsdk"
+repository = "https://github.com/brainfish-ai/motion"
 authors = ["Ajain Vivek"]
 
 [workspace.dependencies]
-motionsdk-spec = { path = "crates/motionsdk-spec" }
-motionsdk-core = { path = "crates/motionsdk-core" }
-motionsdk-render = { path = "crates/motionsdk-render" }
+motion-sdk-spec = { path = "crates/motion-sdk-spec" }
+motion-sdk-core = { path = "crates/motion-sdk-core" }
+motion-sdk-render = { path = "crates/motion-sdk-render" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
