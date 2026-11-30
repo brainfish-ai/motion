@@ -2062,9 +2062,15 @@ impl MeshPass {
                     0 => 1,
                     n => n as usize,
                 };
+                #[cfg(feature = "cascades")]
                 let slices = (count > 1)
                     .then(|| view_slices(view_proj, cam, (min, max), reach, count))
                     .flatten();
+                #[cfg(not(feature = "cascades"))]
+                let slices: Option<[(Vec3, f32); MAX_CASCADES]> = {
+                    let _ = (view_proj, cam, reach, count);
+                    None
+                };
                 match slices {
                     Some(spheres) => {
                         let tile = (SHADOW_SIZE / 2) as f32;
@@ -2519,6 +2525,7 @@ fn flood_surface(
     }
 }
 
+#[cfg(feature = "cascades")]
 /// The view from `cam` (through `view_proj`) cut into `count` slices by
 /// distance, each as a bounding sphere `(centre, radius)`: from the near
 /// plane to the farthest caster in `casters` (or `reach`, if set), closer

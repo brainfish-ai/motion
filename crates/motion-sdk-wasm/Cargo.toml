@@ -27,6 +27,7 @@ authoring = [
     "motion-sdk-render/fog-scatter",
     "motion-sdk-render/physics",
     "motion-sdk-render/motion-graphics",
+    "motion-sdk-render/cascades",
 ]
 
 [dependencies]
