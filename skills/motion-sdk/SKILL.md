@@ -37,8 +37,47 @@ You describe a scene as JSON. Motion SDK renders it in the browser or headless, 
 - Variants are single-key objects: `{"sphere": {"radius": 1}}`, `{"point": {...}}`, `{"click": {"node": "btn"}}`. Unit variants are strings: `"clip_end"`, `"transparent"`.
 - Rotations are Euler degrees. Colors are hex strings. Times are seconds.
 - Use a material preset directly with `"material": "preset:chrome"`.
-- Many copies of one mesh: use `mesh.instances` (`grid`, `ring`, `scatter`, `list`), not many nodes. It is one draw call.
+- Many copies of one mesh: use `mesh.instances` (`grid`, `array`, `ring`, `scatter`, `list`, `path`), not many nodes. It is one draw call.
 - Animate the camera with target `"$camera"` (`position`, `look_at`, `fov`).
+
+## Big scenes: prefabs, paths, shots
+
+Write repeated things once. A city, a crowd or a product grid should be a few prefabs, not hundreds of nodes.
+
+```json
+{
+  "prefabs": {
+    "car": {
+      "params": {"c": "#f2c230", "route": "north", "off": 0},
+      "root": {"follow": {"path": "=route", "speed": 9, "offset": "=off", "stops": [{"at": 100, "signal": "light"}]}},
+      "nodes": {
+        "body": {"mesh": {"geometry": {"box": {"size": [2, 0.9, 4.2]}}, "material": "paint"}, "color": "=c"},
+        "cab": {"parent": "body", "transform": {"position": [0, 0.8, 0.3]}, "mesh": {"geometry": {"box": {"size": [1.8, 0.7, 2.2]}}, "material": "paint"}}
+      }
+    }
+  },
+  "paths": {"north": {"polyline": {"points": [[2.4, 0, 110], [2.4, 0, 2.4], [110, 0, 2.4]], "corner_radius": 3}}},
+  "signals": {"light": {"phases": [{"state": "go", "duration": 6}, {"state": "caution", "duration": 1}, {"state": "stop", "duration": 7}]}},
+  "nodes": {
+    "cars": {"use": "car", "repeat": {"each": [{"off": 80}, {"off": 50, "c": "#d23a33"}]}},
+    "row": {"use": "car", "repeat": {"count": 5, "step": [4, 0, 0]}, "params": {"c": "=pick(i, '#f00', '#0f0', '#00f')"}}
+  }
+}
+```
+
+- `prefabs`: `params` (defaults), `nodes` (templates; any string starting with `=` is an expression), `root` (fields for the placed node). Place with `{"use": "car", "params": {...}, "with": {"body": {...overrides}}}`.
+- `repeat`: `count` + `step`, `grid` + `spacing`, or `each` (one params object per copy). Copies are `<id>.<k>`. Expressions see `i`, `n`, `ix`, `iy`, `iz`: `floor ceil round abs sqrt pow min max clamp lerp sin cos pick if len rand str`, `+ - * / %`, comparisons, `&& || !`, `[arrays]`, `'strings'`.
+- `node.color` tints one node without a new material.
+- `paths`: `polyline` (`points`, `closed`, `corner_radius`) or `bezier` (`[p0, c0, c1, p1, ...]`). `follow` on a node: `path`, `speed` or `duration` + `easing`, `offset`/`phase`, `lateral` (lanes, + = right), `orient` (faces along the path; models face -Z), `end` (`wrap`/`hold`), `stops`, `brake`, `gap`. Followers on the same path queue at red lights.
+- `signals`: cycling `go`/`caution`/`stop` phases with an `offset`. `show_when: {"signal": "light", "states": ["stop"]}` shows a node (a red lamp) only in those states.
+- Crowds: `mesh.instances: {"path": {"path": "walk", "count": 12, "speed": 1.4, "speed_jitter": 0.2, "spread": 0.8, "colors": [...]}}`.
+- `shots`: an ordered edit with hard cuts. Each shot: `duration`, `camera` (`position`, `target`, `fov` or `focal_length` in mm, `projection`), optional `to` (end pose), `easing`, `follow` (track a node; position/target become offsets) and `move` (a preset). Make cuts land on frames (`duration * fps` whole); the validator checks it. With shots, don't animate `$camera`.
+
+## Stylised looks
+
+- Materials: `"shading": "flat"` (faceted matte, low-poly) or `"toon"` with `"bands": 3`; `"outline": {"color": "#111", "width": 0.04}` (world units).
+- `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows).
+- `post.color_management: "legacy"` + `"tone_mapping": "none"` reproduces the flat, washed-out look of older three.js demos (colors used as written, no linear-light conversion).
 
 ## Presets
 
