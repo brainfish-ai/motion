@@ -4647,7 +4647,7 @@
         },
         "depth": {
           "default": 0.0,
-          "description": "Extrusion depth; 0 renders flat text.",
+          "description": "Extrusion depth in world units: the letters become solid, lit glyphs\nthat cast shadows and keep their entrance animation. 0 renders flat\ntext. In the browser this needs the authoring bundle (the lean player\ndraws it flat).",
           "format": "float",
           "type": "number"
         },
