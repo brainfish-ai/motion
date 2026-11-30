@@ -8,6 +8,7 @@ import { BLOCK, LANE, N, ROAD, SIZE, generateCity, type City } from "./city";
 import { BRAKE, DOWN, ENTER, LEFT, RIGHT, RUN, UP, type Sample } from "./input";
 import { CAR, DT, collideCars, forwardSpeed, makeCar, pushOut, speed, stepCar, type Car } from "./physics";
 import { Peds } from "./peds";
+import { CRIME, Police } from "./police";
 import { Rng } from "./rng";
 import { POOLS } from "./scene";
 import { Traffic } from "./traffic";
@@ -41,7 +42,7 @@ export interface Camera {
 }
 
 export interface GameEvent {
-  type: "enter" | "exit" | "crash" | "radio" | "splat" | "hijack";
+  type: "enter" | "exit" | "crash" | "radio" | "splat" | "hijack" | "busted" | "wasted" | "explode" | "stars" | "toast";
   text?: string;
   strength?: number;
   x?: number;
@@ -78,6 +79,15 @@ export class Game {
   readonly traffic: Traffic;
   readonly peds: Peds;
   readonly splats: Splat[] = [];
+  readonly police: Police;
+  cash = 0;
+  /** Current mission objective for the HUD (missions fill this in). */
+  missionText?: () => string;
+  /** Where you wake up after being busted (police station steps) or wasted (hospital). */
+  readonly jail: [number, number] = [2 * BLOCK + ROAD / 2 + 2, 6 * BLOCK + ROAD / 2 + 2];
+  readonly hospital: [number, number] = [6 * BLOCK + ROAD / 2 + 2, 2 * BLOCK + ROAD / 2 + 2];
+  private lastStars = 0;
+  private lastCopHit = -1000;
   private prevButtons = 0;
   private station = 0;
 
@@ -95,6 +105,7 @@ export class Game {
     this.parkAround(12);
     this.traffic = new Traffic(this);
     this.peds = new Peds(this);
+    this.police = new Police(this);
     for (let i = 0; i < 26; i++) {
       const c = this.cars.find((q) => !q.active && !q.police);
       if (c) this.traffic.spawnNear(c, 16, 118);
@@ -139,6 +150,7 @@ export class Game {
     else if (hero.state === "entering" || hero.state === "exiting") this.stepDoor();
 
     this.traffic.step(DT);
+    this.police.step();
     for (const c of this.cars) {
       if (!c.active) continue;
       if (c === hero.car && hero.state === "driving") {
@@ -161,6 +173,15 @@ export class Game {
         if (!b.active) continue;
         if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) continue;
         const hit = collideCars(a, b);
+        const mine = hero.car && hero.state === "driving" && (a === hero.car || b === hero.car);
+        if (mine && hit > 4 && (a.police || b.police) && this.tick - this.lastCopHit > 90) {
+          // Only the rammer commits the crime: being rammed by a cop is not one.
+          const cop = a.police ? a : b;
+          if (speed(hero.car!) > speed(cop)) {
+            this.lastCopHit = this.tick;
+            this.police.crime(CRIME.hitCop * Math.min(1, hit / 10));
+          }
+        }
         if (hit > 6) {
           this.peds.scare((a.x + b.x) / 2, (a.z + b.z) / 2, 16, 3);
           for (const c of [a, b]) if (c.driver === "ai") this.traffic.panic(c, 3);
@@ -168,7 +189,13 @@ export class Game {
       }
     }
     this.peds.step();
+    this.wrecks();
     for (const e of this.events) {
+      if (e.type === "hijack") {
+        const seen = this.police.cops.some((c) => Math.hypot(c.x - hero.x, c.z - hero.z) < 60);
+        this.police.crime(seen ? CRIME.hijackSeen : CRIME.hijack);
+      }
+      if (e.type === "splat" && e.by === "player") this.police.crime(CRIME.runOver);
       if (e.type === "splat" && e.x !== undefined && e.z !== undefined) {
         this.splats.push({ x: e.x, z: e.z, h: this.rng.range(0, Math.PI), tick: this.tick });
         if (this.splats.length > POOLS.splats) this.splats.shift();
@@ -185,8 +212,51 @@ export class Game {
         this.events.push({ type: "crash", strength: hero.car.impact });
       }
     }
+    if (this.police.stars !== this.lastStars) {
+      this.lastStars = this.police.stars;
+      this.events.push({ type: "stars", strength: this.police.stars });
+    }
     this.stepCamera();
     this.tick++;
+  }
+
+  /** Cars out of health catch fire and blow; a player inside is wasted. */
+  private wrecks() {
+    const hero = this.hero;
+    for (const c of this.cars) {
+      if (!c.active || c.wrecked || c.health > 0) continue;
+      c.wrecked = this.tick;
+      c.driver = c === hero.car ? c.driver : "none";
+      this.events.push({ type: "explode", x: c.x, z: c.z });
+      this.peds.scare(c.x, c.z, 22, 4);
+      const d = Math.hypot(c.x - hero.x, c.z - hero.z);
+      this.cam.shake = Math.min(1, this.cam.shake + Math.max(0, 1 - d / 40));
+      if (c.police && d < 20) this.police.crime(CRIME.wreckCop);
+      if (c === hero.car && hero.state === "driving") this.wasted();
+    }
+  }
+
+  private respawn(at: [number, number]) {
+    const hero = this.hero;
+    if (hero.car) hero.car.driver = "none";
+    Object.assign(hero, { state: "foot", car: null, x: at[0], z: at[1], vx: 0, vz: 0, h: 0, t: 0 });
+    this.cam.x = at[0];
+    this.cam.z = at[1];
+    this.police.reset();
+  }
+
+  busted(): void {
+    const fine = Math.min(this.cash, 50 * Math.max(1, this.police.stars) * 10);
+    this.cash -= fine;
+    this.events.push({ type: "busted", strength: fine });
+    this.respawn(this.jail);
+  }
+
+  wasted(): void {
+    const bill = Math.min(this.cash, 200);
+    this.cash -= bill;
+    this.events.push({ type: "wasted", strength: bill });
+    this.respawn(this.hospital);
   }
 
   private stepOnFoot(input: Sample) {
@@ -344,6 +414,9 @@ export class Game {
       traffic: this.cars.filter((c) => c.active && c.driver === "ai").length,
       trafficMiles: this.cars.reduce((a, c) => a + (c.active && c.driver === "ai" ? speed(c) : 0), 0),
       people: this.peds.list.filter((p) => p.state !== "gone" && p.state !== "dead").length,
+      stars: this.police.stars,
+      cops: this.police.cops.length,
+      cash: this.cash,
       nearestCarDistance: (() => {
         const c = this.nearestCar(1e9);
         return c ? Math.hypot(c.x - h.x, c.z - h.z) : Infinity;

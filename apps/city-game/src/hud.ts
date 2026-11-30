@@ -15,6 +15,8 @@ export class Hud {
   update(now: number): void {
     const g = this.game;
     for (const e of g.events.splice(0)) {
+      if (e.type === "busted") this.toast(`BUSTED${e.strength ? `  -$${e.strength}` : ""}`, now, 3, "#4aa3ff");
+      if (e.type === "wasted") this.toast(`WASTED${e.strength ? `  -$${e.strength}` : ""}`, now, 3, "#ff3355");
       if (e.type === "radio" && e.text) {
         const [freq, name] = e.text.split(" · ");
         $("radio").querySelector(".freq")!.textContent = freq;
@@ -31,6 +33,12 @@ export class Hud {
       $("toast").classList.remove("show");
       this.toastUntil = 0;
     }
+    const stars = g.police.stars;
+    let w = "";
+    for (let i = 0; i < 5; i++) w += `<span class="${i < stars ? "on" : "off"}">★</span>`;
+    this.set("wanted", "wanted", stars ? w : "");
+    $("wanted").classList.toggle("flash", stars > 0 && g.police.seen);
+    this.set("cash", "cash", `$${g.cash.toLocaleString("en-US")}`);
     const h = g.hero;
     const kmh = h.state === "driving" ? `${Math.round(speed(h) * 3.6)}<small>KM/H</small>` : "";
     this.set("speed", "speedo", kmh);
@@ -38,8 +46,9 @@ export class Hud {
     this.set("prompt", "prompt", prompt);
   }
 
-  toast(text: string, now: number, seconds = 2): void {
+  toast(text: string, now: number, seconds = 2, color = "#ffd21f"): void {
     $("toast").textContent = text;
+    $("toast").style.color = color;
     $("toast").classList.add("show");
     this.toastUntil = now + seconds;
   }

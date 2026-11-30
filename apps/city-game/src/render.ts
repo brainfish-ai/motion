@@ -2,6 +2,7 @@
 import type { Game, Walker } from "./game";
 import type { Car } from "./physics";
 import { groundY } from "./city";
+import { Police } from "./police";
 import { POOLS } from "./scene";
 
 const DEG = 180 / Math.PI;
@@ -81,7 +82,18 @@ export class View {
     const prev = this.carY.get(c.rig) ?? y;
     const cy = prev + (y - prev) * 0.35;
     this.carY.set(c.rig, cy);
-    this.sink.set(c.rig, c.x, cy, c.z, 0, c.h * DEG, c.roll);
+    if (c.wrecked) {
+      // Burnt out: sat down on its rims, skewed.
+      this.sink.set(c.rig, c.x, cy - 0.25, c.z, 2.5, c.h * DEG, 5, 1.02, 0.85, 0.97);
+    } else this.sink.set(c.rig, c.x, cy, c.z, 0, c.h * DEG, c.roll);
+    if (c.police) {
+      const chasing = this.game.police.stars > 0 && !c.wrecked;
+      const f = Police.flash(this.game.tick, c.id);
+      const r = chasing ? (f === 0 ? 1 : 0.15) : c.wrecked ? 0 : 1;
+      const b = chasing ? (f === 1 ? 1 : 0.15) : c.wrecked ? 0 : 1;
+      this.sink.set(`${c.rig}_sr`, 0.45, 1.58, -0.3, 0, 0, 0, 0.7 * r, 0.2 * r, 0.4 * r);
+      this.sink.set(`${c.rig}_sb`, -0.45, 1.58, -0.3, 0, 0, 0, 0.7 * b, 0.2 * b, 0.4 * b);
+    }
   }
 
   walker(id: string, w: Walker) {
