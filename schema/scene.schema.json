@@ -744,7 +744,7 @@
     },
     "Fog": {
       "additionalProperties": false,
-      "description": "Exponential distance fog.",
+      "description": "Squared-exponential distance fog that starts at the camera's target\ndistance: the subject stays crisp while the background and horizon fade\ninto `color`.",
       "properties": {
         "color": {
           "$ref": "#/$defs/Color"

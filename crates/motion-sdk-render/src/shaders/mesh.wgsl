@@ -20,6 +20,8 @@ struct Frame {
     ambient: vec4<f32>,   // rgb ambient irradiance, env kind
     env: vec4<f32>,       // env intensity, light count, fog density, light scale
     fog_color: vec4<f32>,
+    shadow_mat: mat4x4<f32>,
+    shadow: vec4<f32>,    // enabled, light index, texel size, depth bias
     lights: array<Light, MAX_LIGHTS>,
 };
 
@@ -36,6 +38,8 @@ struct Materials {
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var<uniform> materials: Materials;
+@group(0) @binding(2) var shadow_map: texture_depth_2d;
+@group(0) @binding(3) var shadow_samp: sampler_comparison;
 
 struct VsIn {
     @location(0) position: vec3<f32>,
@@ -46,7 +50,7 @@ struct VsIn {
     @location(5) m2: vec4<f32>,
     @location(6) m3: vec4<f32>,
     @location(7) tint: vec4<f32>,   // rgb, opacity
-    @location(8) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, _
+    @location(8) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, shadow flags (1 cast, 2 receive)
 };
 
 struct VsOut {
@@ -73,6 +77,34 @@ fn vs_mesh(v: VsIn) -> VsOut {
     out.tint = v.tint;
     out.params = v.params;
     return out;
+}
+
+@vertex
+fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
+    let flags = u32(v.params.w + 0.5);
+    if ((flags & 1u) == 0u) {
+        // Not a caster: collapse outside the clip volume.
+        return vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    }
+    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    return frame.shadow_mat * model * vec4<f32>(v.position, 1.0);
+}
+
+fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
+    let texel = frame.shadow.z;
+    let p = frame.shadow_mat * vec4<f32>(world_pos + n * 0.02, 1.0);
+    let ndc = p.xyz / p.w;
+    let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+    let depth = ndc.z - frame.shadow.w;
+    var sum = 0.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let o = vec2<f32>(f32(x), f32(y)) * texel * 1.5;
+            sum = sum + textureSampleCompareLevel(shadow_map, shadow_samp, uv + o, depth);
+        }
+    }
+    let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && ndc.z <= 1.0 && p.w > 0.0;
+    return select(1.0, sum / 9.0, inside);
 }
 
 // ---------------------------------------------------------------- environment
@@ -218,6 +250,12 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     var direct = vec3<f32>(0.0);
     var spec_sum = vec3<f32>(0.0);
     let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
+    let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
+    var shadow = 1.0;
+    if (frame.shadow.x > 0.5 && receives) {
+        shadow = shadow_factor(in.world_pos, n);
+    }
+    let shadow_light = u32(frame.shadow.y + 0.5);
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
         let kind = i32(li.pos_type.w + 0.5);
@@ -236,6 +274,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
             if (kind == 3) {
                 atten = atten * smoothstep(li.cone.x, li.cone.y, dot(-l, normalize(li.dir_range.xyz)));
             }
+        }
+        if (i == shadow_light) {
+            atten = atten * shadow;
         }
         let nl = dot(n, l);
         if (nl <= 0.0 || atten <= 0.0) {
@@ -290,7 +331,10 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     if (frame.env.z > 0.0) {
         let dist = length(frame.cam_pos.xyz - in.world_pos);
-        let fog = 1.0 - exp(-frame.env.z * dist);
+        // Squared exponential (like three.js FogExp2), starting at the
+        // camera's focus distance (fog_color.w): crisp subject, soft horizon.
+        let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
+        let fog = 1.0 - exp(-fd * fd);
         premul = mix(premul, frame.fog_color.rgb * alpha, fog);
     }
     return vec4<f32>(premul, alpha);
