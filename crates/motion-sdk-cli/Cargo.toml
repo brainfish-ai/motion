@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 motion-sdk-spec.workspace = true
-motion-sdk-render.workspace = true
+motion-sdk-render = { workspace = true, features = ["embedded-fonts"] }
 clap.workspace = true
 serde_json.workspace = true
 

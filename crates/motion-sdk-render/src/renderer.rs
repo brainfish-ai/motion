@@ -303,6 +303,11 @@ impl Renderer {
         &self.evaluator
     }
 
+    /// For delivering input events to state machines.
+    pub fn evaluator_mut(&mut self) -> &mut Evaluator {
+        &mut self.evaluator
+    }
+
     /// The interactive mesh node under a point of the last prepared frame,
     /// given in normalized canvas coordinates (`x` right, `y` down, 0..1).
     /// Hit-tests bounding spheres, nearest first.
