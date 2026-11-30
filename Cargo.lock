@@ -810,6 +810,7 @@ dependencies = [
 name = "motion-sdk-wasm"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "motion-sdk-core",
  "motion-sdk-render",
  "motion-sdk-spec",
