@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "Issue": {
+      "description": "A single validation finding.",
+      "properties": {
+        "code": {
+          "description": "Stable machine-readable code, e.g. `unknown_field`, `dangling_ref`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "description": "JSON Pointer (RFC 6901) to the offending value; `\"\"` is the root.",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "suggested_fix": {
+          "description": "A concrete correction the agent can apply.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "code",
+        "path",
+        "message",
+        "suggested_fix"
+      ],
+      "type": "object"
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The scene cannot be rendered as written.",
+          "type": "string"
+        },
+        {
+          "const": "warning",
+          "description": "Renders, but probably not what was intended.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motionsdk/blob/main/schema/report.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Structured validation issues with JSON Pointer paths and suggested fixes (MotionSDK spec v0.1)",
+  "properties": {
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/Issue"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "issues"
+  ],
+  "title": "MotionSDK Validation Report",
+  "type": "object"
+}

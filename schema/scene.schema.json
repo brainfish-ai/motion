@@ -1,0 +1,2781 @@
+{
+  "$defs": {
+    "AnimValue": {
+      "anyOf": [
+        {
+          "format": "float",
+          "type": "number"
+        },
+        {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "$ref": "#/$defs/Color"
+        }
+      ],
+      "description": "A keyframe value: number, `[x,y,z]` or hex color."
+    },
+    "Background": {
+      "description": "Scene background. `{\"solid\": \"#000\"}`, `{\"linear_gradient\": {...}}`, ...",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "solid": {
+              "$ref": "#/$defs/Color"
+            }
+          },
+          "required": [
+            "solid"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Vertical-ish gradient from `from` to `to`, rotated by `angle` degrees.",
+          "properties": {
+            "linear_gradient": {
+              "additionalProperties": false,
+              "properties": {
+                "angle": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "from": {
+                  "$ref": "#/$defs/Color"
+                },
+                "to": {
+                  "$ref": "#/$defs/Color"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "linear_gradient"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Radial gradient from the center (`inner`) to the edges (`outer`).",
+          "properties": {
+            "radial_gradient": {
+              "additionalProperties": false,
+              "properties": {
+                "inner": {
+                  "$ref": "#/$defs/Color"
+                },
+                "outer": {
+                  "$ref": "#/$defs/Color"
+                }
+              },
+              "required": [
+                "inner",
+                "outer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "radial_gradient"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "transparent",
+          "description": "Fully transparent (for web embeds and overlays).",
+          "type": "string"
+        }
+      ]
+    },
+    "Camera": {
+      "additionalProperties": false,
+      "description": "The scene camera.",
+      "properties": {
+        "far": {
+          "default": 200.0,
+          "format": "float",
+          "type": "number"
+        },
+        "fov": {
+          "default": 40.0,
+          "description": "Vertical field of view in degrees (perspective only).",
+          "format": "float",
+          "maximum": 179.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "move": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraMove"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional cinematic move layered on top of the base pose."
+        },
+        "near": {
+          "default": 0.10000000149011612,
+          "format": "float",
+          "minimum": 0.0001,
+          "type": "number"
+        },
+        "ortho_height": {
+          "default": 5.0,
+          "description": "Visible height in world units (orthographic only).",
+          "format": "float",
+          "minimum": 0.001,
+          "type": "number"
+        },
+        "position": {
+          "default": [
+            0.0,
+            0.0,
+            6.0
+          ],
+          "description": "Camera position in world units.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "projection": {
+          "$ref": "#/$defs/Projection",
+          "default": "perspective"
+        },
+        "target": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Point the camera looks at.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CameraMove": {
+      "additionalProperties": false,
+      "description": "A parametric camera move evaluated deterministically over time.",
+      "properties": {
+        "amount": {
+          "default": 1.0,
+          "description": "Strength of the move (1 = tuned default).",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "duration": {
+          "description": "Duration in seconds. Defaults to the timeline duration.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "ease_in_out_sine"
+        },
+        "preset": {
+          "$ref": "#/$defs/CameraMovePreset"
+        },
+        "start": {
+          "default": 0.0,
+          "description": "Start time in seconds.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "preset"
+      ],
+      "type": "object"
+    },
+    "CameraMovePreset": {
+      "description": "Tuned cinematic camera moves.",
+      "oneOf": [
+        {
+          "const": "orbit",
+          "description": "Full 360 degree orbit around the target (seamless when looping).",
+          "type": "string"
+        },
+        {
+          "const": "arc",
+          "description": "Gentle partial orbit back and forth.",
+          "type": "string"
+        },
+        {
+          "const": "dolly_in",
+          "description": "Move toward the target.",
+          "type": "string"
+        },
+        {
+          "const": "dolly_out",
+          "description": "Move away from the target.",
+          "type": "string"
+        },
+        {
+          "const": "crane_up",
+          "description": "Rise up while keeping the target framed.",
+          "type": "string"
+        },
+        {
+          "const": "dolly_zoom",
+          "description": "Dolly in while widening FOV (vertigo effect).",
+          "type": "string"
+        },
+        {
+          "const": "handheld_drift",
+          "description": "Subtle seeded handheld drift.",
+          "type": "string"
+        },
+        {
+          "const": "reveal_spin",
+          "description": "Fast spin-in reveal that settles on the base pose.",
+          "type": "string"
+        }
+      ]
+    },
+    "Canvas": {
+      "additionalProperties": false,
+      "description": "Logical canvas used for interactive/web playback. Export targets may\noverride the size.",
+      "properties": {
+        "fps": {
+          "default": 30,
+          "description": "Frames per second for playback and export.",
+          "format": "uint32",
+          "maximum": 120,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "height": {
+          "default": 1080,
+          "format": "uint32",
+          "maximum": 8192,
+          "minimum": 16,
+          "type": "integer"
+        },
+        "width": {
+          "default": 1920,
+          "format": "uint32",
+          "maximum": 8192,
+          "minimum": 16,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Caption": {
+      "additionalProperties": false,
+      "description": "A timed caption.",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "position": {
+          "$ref": "#/$defs/CaptionPosition",
+          "default": "bottom"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "style": {
+          "$ref": "#/$defs/CaptionStyle",
+          "default": "bold_pop"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "text"
+      ],
+      "type": "object"
+    },
+    "CaptionPosition": {
+      "enum": [
+        "top",
+        "center",
+        "bottom"
+      ],
+      "type": "string"
+    },
+    "CaptionStyle": {
+      "oneOf": [
+        {
+          "const": "bold_pop",
+          "description": "Big bold words that pop in (short-form video look).",
+          "type": "string"
+        },
+        {
+          "const": "minimal",
+          "description": "Clean small subtitles.",
+          "type": "string"
+        },
+        {
+          "const": "karaoke",
+          "description": "Word-by-word highlight.",
+          "type": "string"
+        },
+        {
+          "const": "boxed",
+          "description": "Text on a rounded translucent box.",
+          "type": "string"
+        }
+      ]
+    },
+    "Color": {
+      "description": "sRGB hex color: #rgb, #rrggbb or #rrggbbaa.",
+      "examples": [
+        "#ff3366",
+        "#0b0f1a",
+        "#ffffff80"
+      ],
+      "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+      "type": "string"
+    },
+    "Easing": {
+      "description": "An easing curve. Most are plain strings (`\"ease_out_cubic\"`); parametric\nones are objects: `{\"spring\": {\"stiffness\": 170, \"damping\": 12}}`,\n`{\"cubic_bezier\": [0.2, 0.8, 0.2, 1]}`, `{\"steps\": 4}`.",
+      "oneOf": [
+        {
+          "enum": [
+            "linear",
+            "ease_in_sine",
+            "ease_out_sine",
+            "ease_in_out_sine",
+            "ease_in_quad",
+            "ease_out_quad",
+            "ease_in_out_quad",
+            "ease_in_cubic",
+            "ease_out_cubic",
+            "ease_in_out_cubic",
+            "ease_in_quart",
+            "ease_out_quart",
+            "ease_in_out_quart",
+            "ease_in_expo",
+            "ease_out_expo",
+            "ease_in_out_expo",
+            "ease_in_back",
+            "ease_out_back",
+            "ease_in_out_back",
+            "ease_out_elastic",
+            "ease_out_bounce"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "spring_gentle",
+          "description": "Soft spring, minimal overshoot.",
+          "type": "string"
+        },
+        {
+          "const": "spring_bouncy",
+          "description": "Playful spring with visible overshoot.",
+          "type": "string"
+        },
+        {
+          "const": "spring_snappy",
+          "description": "Fast, crisp spring.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Custom damped spring (mass-spring-damper step response).",
+          "properties": {
+            "spring": {
+              "$ref": "#/$defs/Spring"
+            }
+          },
+          "required": [
+            "spring"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "CSS-style cubic bezier `[x1, y1, x2, y2]`.",
+          "properties": {
+            "cubic_bezier": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            }
+          },
+          "required": [
+            "cubic_bezier"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Jump in N discrete steps.",
+          "properties": {
+            "steps": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "steps"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Emitter": {
+      "description": "Where particles spawn.",
+      "oneOf": [
+        {
+          "enum": [
+            "point"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "sphere": {
+              "additionalProperties": false,
+              "properties": {
+                "radius": {
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "radius"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sphere"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "box": {
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "size"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "box"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Spawn on the surface of another node's mesh.",
+          "properties": {
+            "surface": {
+              "additionalProperties": false,
+              "properties": {
+                "node": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "node"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "surface"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "Background, fog and image-based lighting.",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/Background",
+          "default": {
+            "solid": "#0b0f1a"
+          }
+        },
+        "fog": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fog"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reflections": {
+          "$ref": "#/$defs/EnvironmentMap",
+          "default": "studio",
+          "description": "Built-in environment map for reflections."
+        }
+      },
+      "type": "object"
+    },
+    "EnvironmentMap": {
+      "description": "Built-in environment maps (no external assets, fully deterministic).",
+      "enum": [
+        "none",
+        "studio",
+        "sunset",
+        "city",
+        "night"
+      ],
+      "type": "string"
+    },
+    "ExportFormat": {
+      "enum": [
+        "mp4",
+        "webm",
+        "gif",
+        "png",
+        "png_sequence",
+        "html"
+      ],
+      "type": "string"
+    },
+    "ExportPreset": {
+      "description": "Tuned output presets.",
+      "oneOf": [
+        {
+          "const": "x_landscape",
+          "description": "X/Twitter 16:9 video, 1920x1080 MP4.",
+          "type": "string"
+        },
+        {
+          "const": "x_square",
+          "description": "X/Twitter 1:1 video, 1080x1080 MP4.",
+          "type": "string"
+        },
+        {
+          "const": "x_portrait",
+          "description": "X/Twitter 9:16 vertical video, 1080x1920 MP4.",
+          "type": "string"
+        },
+        {
+          "const": "x_gif",
+          "description": "Looping 1:1 GIF tuned for size, 720x720 @ 24fps.",
+          "type": "string"
+        },
+        {
+          "const": "x_image",
+          "description": "X link-card / post image, 1600x900 PNG.",
+          "type": "string"
+        },
+        {
+          "const": "slide16x9",
+          "description": "16:9 slide background/hero video, 1920x1080 MP4.",
+          "type": "string"
+        },
+        {
+          "const": "slide4x3",
+          "description": "4:3 slide video, 1440x1080 MP4.",
+          "type": "string"
+        },
+        {
+          "const": "slide_still",
+          "description": "Slide still (poster frame), 1920x1080 PNG.",
+          "type": "string"
+        },
+        {
+          "const": "web_embed",
+          "description": "Self-contained interactive HTML embed (websites, slides with web embeds).",
+          "type": "string"
+        }
+      ]
+    },
+    "ExportTarget": {
+      "additionalProperties": false,
+      "description": "One output to render. Pick a `preset`, then override anything.",
+      "properties": {
+        "captions": {
+          "description": "Burned-in captions (X autoplays muted, so captions matter).",
+          "items": {
+            "$ref": "#/$defs/Caption"
+          },
+          "type": "array"
+        },
+        "duration": {
+          "description": "Seconds to render. Defaults to the main timeline duration.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "format": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExportFormat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fps": {
+          "format": "uint32",
+          "maximum": 120,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "frame_time": {
+          "description": "Time of the still frame for `png` (defaults to `start`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "framing": {
+          "$ref": "#/$defs/Framing",
+          "default": "contain",
+          "description": "How the scene adapts to a different aspect ratio than the canvas."
+        },
+        "height": {
+          "format": "uint32",
+          "maximum": 8192,
+          "minimum": 16,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExportPreset"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quality": {
+          "$ref": "#/$defs/Quality",
+          "default": "high"
+        },
+        "seamless_loop": {
+          "description": "Make the last frame flow into the first (requires a looping timeline\nwhose duration matches the export duration).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "start": {
+          "default": 0.0,
+          "description": "Start time in seconds on the main timeline.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "width": {
+          "format": "uint32",
+          "maximum": 8192,
+          "minimum": 16,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Fog": {
+      "additionalProperties": false,
+      "description": "Exponential distance fog.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color"
+        },
+        "density": {
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "color",
+        "density"
+      ],
+      "type": "object"
+    },
+    "Font": {
+      "description": "Bundled, license-clean fonts (deterministic glyph output).",
+      "oneOf": [
+        {
+          "enum": [
+            "inter",
+            "inter_bold",
+            "space_grotesk",
+            "jetbrains_mono",
+            "playfair_display"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "display_black",
+          "description": "Heavy display face for hooks and titles.",
+          "type": "string"
+        }
+      ]
+    },
+    "Framing": {
+      "description": "Aspect-ratio adaptation.",
+      "oneOf": [
+        {
+          "const": "contain",
+          "description": "Widen/narrow the view so the canvas' safe area stays fully visible.",
+          "type": "string"
+        },
+        {
+          "const": "cover",
+          "description": "Fill the frame, cropping the edges.",
+          "type": "string"
+        }
+      ]
+    },
+    "Geometry": {
+      "description": "Built-in procedural geometry. Written as `{\"sphere\": {\"radius\": 1}}`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "box": {
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "default": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "box"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "rounded_box": {
+              "additionalProperties": false,
+              "properties": {
+                "radius": {
+                  "default": 0.10000000149011612,
+                  "format": "float",
+                  "type": "number"
+                },
+                "size": {
+                  "default": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "rounded_box"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "sphere": {
+              "additionalProperties": false,
+              "properties": {
+                "radius": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "segments": {
+                  "default": 48,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "sphere"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "plane": {
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "default": [
+                    1.0,
+                    1.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "plane"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "cylinder": {
+              "additionalProperties": false,
+              "properties": {
+                "height": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "radius": {
+                  "default": 0.5,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "cylinder"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "cone": {
+              "additionalProperties": false,
+              "properties": {
+                "height": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "radius": {
+                  "default": 0.5,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "cone"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "capsule": {
+              "additionalProperties": false,
+              "properties": {
+                "length": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "radius": {
+                  "default": 0.25,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "capsule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "torus": {
+              "additionalProperties": false,
+              "properties": {
+                "radius": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "tube": {
+                  "default": 0.30000001192092896,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "torus"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "torus_knot": {
+              "additionalProperties": false,
+              "properties": {
+                "p": {
+                  "default": 2,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "q": {
+                  "default": 3,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "radius": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "tube": {
+                  "default": 0.30000001192092896,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "torus_knot"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "icosahedron": {
+              "additionalProperties": false,
+              "properties": {
+                "detail": {
+                  "default": 0,
+                  "description": "Subdivision level, 0 = faceted.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "radius": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "icosahedron"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Instance": {
+      "additionalProperties": false,
+      "description": "One instance's transform (and optional tint).",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Per-instance color multiplier."
+        },
+        "position": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "rotation": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Euler degrees.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "scale": {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Instances": {
+      "description": "Copies of a mesh, drawn with a single instanced draw call.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Explicit per-instance transforms (relative to the node).",
+          "properties": {
+            "list": {
+              "items": {
+                "$ref": "#/$defs/Instance"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "list"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Regular 3D grid centered on the node.",
+          "properties": {
+            "grid": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "description": "Copies along x, y, z.",
+                  "items": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "spacing": {
+                  "default": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "grid"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Copies evenly spaced on a circle in the XZ plane.",
+          "properties": {
+            "ring": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "face_center": {
+                  "default": true,
+                  "description": "Rotate each copy to face the center.",
+                  "type": "boolean"
+                },
+                "radius": {
+                  "default": 2.0,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ring"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seeded random placement inside a sphere.",
+          "properties": {
+            "scatter": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "radius": {
+                  "default": 2.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "random_rotation": {
+                  "default": true,
+                  "description": "Random rotation per copy.",
+                  "type": "boolean"
+                },
+                "scale_jitter": {
+                  "default": 0.0,
+                  "description": "Random scale variation 0..1.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "description": "Overrides the scene seed.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "scatter"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Keyframe": {
+      "additionalProperties": false,
+      "description": "A keyframe: a value at time `t` (seconds).",
+      "properties": {
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "ease_in_out_cubic",
+          "description": "Curve used from this keyframe to the next one."
+        },
+        "t": {
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "value": {
+          "$ref": "#/$defs/AnimValue"
+        }
+      },
+      "required": [
+        "t",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Light": {
+      "description": "A single light. Written as `{\"directional\": {...}}`, `{\"point\": {...}}`, ...",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Uniform fill light.",
+          "properties": {
+            "ambient": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#ffffff"
+                },
+                "intensity": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "ambient"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sun-like parallel light shining along `direction`.",
+          "properties": {
+            "directional": {
+              "additionalProperties": false,
+              "properties": {
+                "cast_shadows": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#ffffff"
+                },
+                "direction": {
+                  "default": [
+                    -0.4000000059604645,
+                    -1.0,
+                    -0.6000000238418579
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "intensity": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "directional"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Omni light at `position`.",
+          "properties": {
+            "point": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#ffffff"
+                },
+                "intensity": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "position": {
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "range": {
+                  "default": 0.0,
+                  "description": "Distance where the light fades out (0 = infinite).",
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "position"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "point"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cone light at `position` aimed at `target`.",
+          "properties": {
+            "spot": {
+              "additionalProperties": false,
+              "properties": {
+                "angle": {
+                  "default": 30.0,
+                  "description": "Cone half-angle in degrees.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "cast_shadows": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#ffffff"
+                },
+                "intensity": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "penumbra": {
+                  "default": 0.5,
+                  "description": "Edge softness 0..1.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "position": {
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "target": {
+                  "default": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "position"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "spot"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LightRig": {
+      "description": "Curated light setups tuned to look good with the material presets.",
+      "oneOf": [
+        {
+          "const": "studio_soft",
+          "description": "Soft key + fill + rim; flattering product look (default).",
+          "type": "string"
+        },
+        {
+          "const": "three_point",
+          "description": "Classic three-point lighting with crisp shadows.",
+          "type": "string"
+        },
+        {
+          "const": "dramatic_noir",
+          "description": "Hard single key, deep shadows.",
+          "type": "string"
+        },
+        {
+          "const": "golden_hour",
+          "description": "Warm low sun with cool sky fill.",
+          "type": "string"
+        },
+        {
+          "const": "neon_rim",
+          "description": "Magenta/cyan rim lights for neon looks.",
+          "type": "string"
+        },
+        {
+          "const": "high_key",
+          "description": "Bright, even, high-key lighting for slides and UI.",
+          "type": "string"
+        },
+        {
+          "const": "moonlight",
+          "description": "Cool moonlight with a single warm accent.",
+          "type": "string"
+        }
+      ]
+    },
+    "Lighting": {
+      "additionalProperties": false,
+      "description": "Scene lighting: start from a `rig` and add or override named `lights`.",
+      "properties": {
+        "lights": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Light"
+          },
+          "default": {},
+          "description": "Extra lights keyed by id (patch-friendly: `/lighting/lights/<id>`).",
+          "type": "object"
+        },
+        "rig": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LightRig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "studio_soft",
+          "description": "Curated multi-light setup. Defaults to `studio_soft`."
+        },
+        "rig_intensity": {
+          "default": 1.0,
+          "description": "Multiplier applied to every rig light.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "LoopMode": {
+      "oneOf": [
+        {
+          "const": "once",
+          "description": "Play once and hold the last frame.",
+          "type": "string"
+        },
+        {
+          "const": "loop",
+          "description": "Restart from 0 (seamless loops for X/GIF).",
+          "type": "string"
+        },
+        {
+          "const": "ping_pong",
+          "description": "Play forward then backward.",
+          "type": "string"
+        }
+      ]
+    },
+    "Material": {
+      "additionalProperties": false,
+      "description": "A physically based material. Start from a `preset` and override any field.",
+      "properties": {
+        "clearcoat": {
+          "description": "Clear lacquer layer strength, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Base color (albedo)."
+        },
+        "emissive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Emitted light color (glows with bloom)."
+        },
+        "emissive_intensity": {
+          "description": "Emission strength multiplier.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ior": {
+          "description": "Index of refraction used with transmission.",
+          "format": "float",
+          "maximum": 3.0,
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "iridescence": {
+          "description": "Thin-film iridescence strength, 0..1 (holographic looks).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "metalness": {
+          "description": "0 = dielectric, 1 = metal.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "opacity": {
+          "description": "Overall opacity, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MaterialPreset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Starting point; every other field overrides the preset value."
+        },
+        "roughness": {
+          "description": "0 = mirror, 1 = fully diffuse.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "transmission": {
+          "description": "Glass-like light transmission, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unlit": {
+          "description": "Unlit/flat shading (ignores lights).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "wireframe": {
+          "description": "Render as wireframe.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "MaterialPreset": {
+      "description": "Curated, tuned material looks.",
+      "enum": [
+        "matte_clay",
+        "glossy_plastic",
+        "chrome",
+        "brushed_metal",
+        "gold",
+        "glass",
+        "frosted_glass",
+        "ceramic",
+        "velvet",
+        "neon",
+        "holographic",
+        "toon"
+      ],
+      "type": "string"
+    },
+    "Mesh": {
+      "additionalProperties": false,
+      "description": "A primitive mesh with a material.",
+      "properties": {
+        "cast_shadows": {
+          "default": true,
+          "type": "boolean"
+        },
+        "geometry": {
+          "$ref": "#/$defs/Geometry"
+        },
+        "instances": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instances"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Draw many copies with a single instanced draw call."
+        },
+        "material": {
+          "description": "Name of an entry in `materials`, or `\"preset:<name>\"` (e.g.\n`\"preset:chrome\"`). Omit for the default material.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "receive_shadows": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "geometry"
+      ],
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "description": "Human-facing metadata.",
+      "properties": {
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "description": "A node in the scene graph.\n\nNodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON\npatches short and stable. Hierarchy is expressed with `parent`. A node with\nnone of `mesh`, `text` or `particles` is a plain group/empty.",
+      "properties": {
+        "interactive": {
+          "description": "Whether pointer events (hover/click triggers) hit this node.",
+          "type": "boolean"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mesh"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "opacity": {
+          "description": "Node opacity multiplier, 0..1 (inherited by children).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "parent": {
+          "description": "Id of the parent node. Omit for root nodes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "particles": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Particles"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transform": {
+          "$ref": "#/$defs/Transform",
+          "default": {
+            "position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ParticlePreset": {
+      "enum": [
+        "confetti",
+        "sparkles",
+        "embers",
+        "snow",
+        "starfield",
+        "bokeh",
+        "smoke"
+      ],
+      "type": "string"
+    },
+    "Particles": {
+      "additionalProperties": false,
+      "description": "A deterministic (seeded) GPU particle system.",
+      "properties": {
+        "colors": {
+          "description": "Color over lifetime (evenly spaced gradient stops).",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "count": {
+          "default": 500,
+          "format": "uint32",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "emitter": {
+          "$ref": "#/$defs/Emitter",
+          "default": {
+            "sphere": {
+              "radius": 1.0
+            }
+          }
+        },
+        "gravity": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "lifetime": {
+          "default": 2.0,
+          "description": "Particle lifetime in seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParticlePreset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tuned look; explicit fields override it."
+        },
+        "seed": {
+          "description": "Overrides the scene seed for this system.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "size": {
+          "default": 0.029999999329447746,
+          "description": "Particle size in world units.",
+          "format": "float",
+          "type": "number"
+        },
+        "speed": {
+          "default": 1.0,
+          "description": "Initial speed in units/second.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "PostFx": {
+      "additionalProperties": false,
+      "description": "Post-processing. Defaults are subtle and cinematic.",
+      "properties": {
+        "bloom": {
+          "default": 0.4000000059604645,
+          "description": "Glow around emissive/bright areas, 0..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "chromatic_aberration": {
+          "default": 0.0,
+          "description": "Chromatic aberration, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "grain": {
+          "default": 0.0,
+          "description": "Deterministic film grain (seeded), 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "msaa": {
+          "default": 4,
+          "description": "Multisample anti-aliasing sample count (1, 2, 4 or 8).",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tone_mapping": {
+          "$ref": "#/$defs/ToneMapping",
+          "default": "agx"
+        },
+        "vignette": {
+          "default": 0.20000000298023224,
+          "description": "Edge darkening, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "Projection": {
+      "enum": [
+        "perspective",
+        "orthographic"
+      ],
+      "type": "string"
+    },
+    "Property": {
+      "description": "Animatable properties.",
+      "oneOf": [
+        {
+          "const": "position",
+          "description": "`[x,y,z]` (nodes and camera).",
+          "type": "string"
+        },
+        {
+          "const": "rotation",
+          "description": "`[x,y,z]` Euler degrees.",
+          "type": "string"
+        },
+        {
+          "const": "scale",
+          "description": "`[x,y,z]`.",
+          "type": "string"
+        },
+        {
+          "const": "opacity",
+          "description": "Number 0..1.",
+          "type": "string"
+        },
+        {
+          "const": "color",
+          "description": "Hex color; overrides the node's material color.",
+          "type": "string"
+        },
+        {
+          "const": "emissive_intensity",
+          "description": "Number.",
+          "type": "string"
+        },
+        {
+          "const": "look_at",
+          "description": "`[x,y,z]` camera look-at point (camera only).",
+          "type": "string"
+        },
+        {
+          "const": "fov",
+          "description": "Number, degrees (camera only).",
+          "type": "string"
+        }
+      ]
+    },
+    "PropertySet": {
+      "additionalProperties": false,
+      "description": "Pin a property of a node (or `$camera`) to a value.",
+      "properties": {
+        "property": {
+          "$ref": "#/$defs/Property"
+        },
+        "target": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/AnimValue"
+        }
+      },
+      "required": [
+        "target",
+        "property",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Quality": {
+      "oneOf": [
+        {
+          "enum": [
+            "standard",
+            "high"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "draft",
+          "description": "Fast preview (self-review loop).",
+          "type": "string"
+        }
+      ]
+    },
+    "ScrubSource": {
+      "description": "Input that scrubs a clip (0..1 maps to the clip's 0..duration).",
+      "oneOf": [
+        {
+          "const": "scroll",
+          "description": "Page scroll progress of the embed through the viewport.",
+          "type": "string"
+        },
+        {
+          "const": "pointer_x",
+          "description": "Horizontal pointer position over the canvas.",
+          "type": "string"
+        },
+        {
+          "const": "pointer_y",
+          "description": "Vertical pointer position over the canvas.",
+          "type": "string"
+        }
+      ]
+    },
+    "Spring": {
+      "additionalProperties": false,
+      "description": "Damped spring parameters.",
+      "properties": {
+        "damping": {
+          "default": 26.0,
+          "format": "float",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "mass": {
+          "default": 1.0,
+          "format": "float",
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "stiffness": {
+          "default": 170.0,
+          "format": "float",
+          "minimum": 0.01,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "State": {
+      "additionalProperties": false,
+      "properties": {
+        "clip": {
+          "description": "Clip (from `clips`) played when entering this state.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scrub": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScrubSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Drive the clip's time from an input instead of the clock."
+        },
+        "set": {
+          "description": "Property values held while in this state.",
+          "items": {
+            "$ref": "#/$defs/PropertySet"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "StateMachine": {
+      "additionalProperties": false,
+      "properties": {
+        "initial": {
+          "description": "State entered on load.",
+          "type": "string"
+        },
+        "states": {
+          "additionalProperties": {
+            "$ref": "#/$defs/State"
+          },
+          "default": {},
+          "description": "States keyed by name.",
+          "type": "object"
+        },
+        "transitions": {
+          "default": [],
+          "description": "Evaluated in order; the first matching transition wins.",
+          "items": {
+            "$ref": "#/$defs/Transition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "initial"
+      ],
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "description": "Extrudable 3D (or flat) text using bundled fonts.",
+      "properties": {
+        "align": {
+          "$ref": "#/$defs/TextAlign",
+          "default": "center"
+        },
+        "animate_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextAnimation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Built-in entrance animation."
+        },
+        "content": {
+          "type": "string"
+        },
+        "depth": {
+          "default": 0.0,
+          "description": "Extrusion depth; 0 renders flat text.",
+          "format": "float",
+          "type": "number"
+        },
+        "font": {
+          "$ref": "#/$defs/Font",
+          "default": "inter_bold"
+        },
+        "letter_spacing": {
+          "default": 0.0,
+          "description": "Extra letter spacing in em.",
+          "format": "float",
+          "type": "number"
+        },
+        "material": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_width": {
+          "default": 0.0,
+          "description": "Wrap width in world units (0 = no wrapping).",
+          "format": "float",
+          "type": "number"
+        },
+        "size": {
+          "default": 1.0,
+          "description": "Cap height in world units.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "type": "object"
+    },
+    "TextAlign": {
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ],
+      "type": "string"
+    },
+    "TextAnimation": {
+      "additionalProperties": false,
+      "description": "Per-glyph entrance animations.",
+      "properties": {
+        "preset": {
+          "$ref": "#/$defs/TextAnimationPreset"
+        },
+        "stagger": {
+          "default": 0.04,
+          "description": "Seconds between consecutive glyphs.",
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "preset"
+      ],
+      "type": "object"
+    },
+    "TextAnimationPreset": {
+      "enum": [
+        "typewriter",
+        "fade_up",
+        "pop_in",
+        "blur_in",
+        "split_flip"
+      ],
+      "type": "string"
+    },
+    "Timeline": {
+      "additionalProperties": false,
+      "description": "A timeline of keyframed property tracks.",
+      "properties": {
+        "autoplay": {
+          "default": true,
+          "description": "Start playing immediately (main timeline) / when the state is entered\n(clips).",
+          "type": "boolean"
+        },
+        "duration": {
+          "default": 5.0,
+          "description": "Length in seconds.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "loop": {
+          "$ref": "#/$defs/LoopMode",
+          "default": "loop",
+          "description": "What happens after `duration`."
+        },
+        "tracks": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Track"
+          },
+          "default": {},
+          "description": "Tracks keyed by id (patch-friendly: `/timeline/tracks/<id>`).",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ToneMapping": {
+      "enum": [
+        "none",
+        "aces",
+        "agx"
+      ],
+      "type": "string"
+    },
+    "Track": {
+      "additionalProperties": false,
+      "description": "Animates one property of one target over time.",
+      "properties": {
+        "keyframes": {
+          "description": "Keyframes sorted by `t`.",
+          "items": {
+            "$ref": "#/$defs/Keyframe"
+          },
+          "type": "array"
+        },
+        "property": {
+          "$ref": "#/$defs/Property"
+        },
+        "target": {
+          "description": "Node id, or `\"$camera\"`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "property",
+        "keyframes"
+      ],
+      "type": "object"
+    },
+    "Transform": {
+      "additionalProperties": false,
+      "description": "Position, rotation (Euler XYZ, degrees) and scale.",
+      "properties": {
+        "position": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "rotation": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Euler angles in degrees, applied X then Y then Z.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "scale": {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Transition": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "default": 0.35,
+          "description": "Blend time in seconds.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "spring_snappy"
+        },
+        "from": {
+          "description": "Source state name, or `\"*\"` for any state.",
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/Trigger"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "trigger"
+      ],
+      "type": "object"
+    },
+    "Trigger": {
+      "description": "What fires a transition. Written as `{\"click\": {\"node\": \"button\"}}`,\n`{\"scroll\": {\"min\": 0.5}}`, `{\"after\": {\"seconds\": 2}}`, `\"clip_end\"`, ...",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Pointer starts hovering a node (or any of its descendants).",
+          "properties": {
+            "hover_enter": {
+              "additionalProperties": false,
+              "properties": {
+                "node": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "node"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hover_enter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Pointer stops hovering a node.",
+          "properties": {
+            "hover_leave": {
+              "additionalProperties": false,
+              "properties": {
+                "node": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "node"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hover_leave"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Node is clicked/tapped.",
+          "properties": {
+            "click": {
+              "additionalProperties": false,
+              "properties": {
+                "node": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "node"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "click"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Scroll progress (0..1) enters `[min, max]`.",
+          "properties": {
+            "scroll": {
+              "additionalProperties": false,
+              "properties": {
+                "max": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "min": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "scroll"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "in_view",
+          "description": "The embed scrolls into the viewport.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time spent in the current state reaches `seconds`.",
+          "properties": {
+            "after": {
+              "additionalProperties": false,
+              "properties": {
+                "seconds": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "seconds"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "after"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "clip_end",
+          "description": "The current state's clip finished (once/ping-pong clips).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Keyboard key (KeyboardEvent.key) pressed while focused.",
+          "properties": {
+            "key": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Custom event sent from the host app via the SDK.",
+          "properties": {
+            "event": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "event"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motionsdk/blob/main/schema/scene.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Declarative 3D scene + timeline + state machines + export targets for agents (MotionSDK spec v0.1)",
+  "properties": {
+    "camera": {
+      "$ref": "#/$defs/Camera",
+      "default": {
+        "far": 200.0,
+        "fov": 40.0,
+        "near": 0.10000000149011612,
+        "ortho_height": 5.0,
+        "position": [
+          0.0,
+          0.0,
+          6.0
+        ],
+        "projection": "perspective",
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "canvas": {
+      "$ref": "#/$defs/Canvas",
+      "default": {
+        "fps": 30,
+        "height": 1080,
+        "width": 1920
+      }
+    },
+    "clips": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Timeline"
+      },
+      "default": {},
+      "description": "Named clips played by state machine states.",
+      "type": "object"
+    },
+    "environment": {
+      "$ref": "#/$defs/Environment",
+      "default": {
+        "background": {
+          "solid": "#0b0f1a"
+        },
+        "reflections": "studio"
+      }
+    },
+    "exports": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ExportTarget"
+      },
+      "default": {},
+      "description": "Named export targets (`x_square`, `slide`, ...).",
+      "type": "object"
+    },
+    "lighting": {
+      "$ref": "#/$defs/Lighting",
+      "default": {
+        "lights": {},
+        "rig": "studio_soft",
+        "rig_intensity": 1.0
+      }
+    },
+    "materials": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Material"
+      },
+      "default": {},
+      "description": "Named materials referenced by nodes (`\"material\": \"<name>\"`).",
+      "type": "object"
+    },
+    "meta": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Meta"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nodes": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Node"
+      },
+      "default": {},
+      "description": "Scene nodes keyed by id. Hierarchy via `parent`.",
+      "type": "object"
+    },
+    "post": {
+      "$ref": "#/$defs/PostFx",
+      "default": {
+        "bloom": 0.4000000059604645,
+        "chromatic_aberration": 0.0,
+        "grain": 0.0,
+        "msaa": 4,
+        "tone_mapping": "agx",
+        "vignette": 0.20000000298023224
+      }
+    },
+    "seed": {
+      "default": 0,
+      "description": "Seed for every pseudo-random effect (particles, grain, handheld drift).\nSame seed + same spec = same pixels.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "state_machines": {
+      "additionalProperties": {
+        "$ref": "#/$defs/StateMachine"
+      },
+      "default": {},
+      "description": "Interactive state machines keyed by name (all run in parallel).",
+      "type": "object"
+    },
+    "timeline": {
+      "$ref": "#/$defs/Timeline",
+      "default": {
+        "autoplay": true,
+        "duration": 5.0,
+        "loop": "loop",
+        "tracks": {}
+      },
+      "description": "The main timeline (autoplays; loops by default)."
+    },
+    "version": {
+      "default": "0.1",
+      "description": "Spec version this document targets.",
+      "type": "string"
+    }
+  },
+  "title": "MotionSDK Scene",
+  "type": "object"
+}
