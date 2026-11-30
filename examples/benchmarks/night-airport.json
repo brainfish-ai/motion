@@ -52,7 +52,7 @@
         "dash": {"color": "#020203", "unlit": true},
     "screen": {"color": "#3fae6e", "unlit": true, "emissive": "#3fae6e", "emissive_intensity": 0.7},
     "screen_amber": {"color": "#ffb347", "unlit": true, "emissive": "#ffb347", "emissive_intensity": 0.9},
-    "sea": {"color": "#050f1c", "roughness": 0.9},
+    "sea": {"color": "#040b16", "roughness": 0.3, "water": {"waves": 0.5, "scale": 14, "speed": 0.6, "reflect": 0.9}},
     "moon": {"color": "#f3efe3", "unlit": true, "emissive": "#f6f1e2", "emissive_intensity": 3.2},
     "glint": {"color": "#e8edf5", "unlit": true, "emissive": "#dfe8f5", "emissive_intensity": 2.4},
     "centreline": {"color": "#fff1d0", "unlit": true, "emissive": "#fff1d0", "emissive_intensity": 1.6},
