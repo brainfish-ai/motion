@@ -47,7 +47,11 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
         "seed",
         "canvas",
         "camera",
+        "shots",
         "nodes",
+        "prefabs",
+        "paths",
+        "signals",
         "lighting",
         "environment",
         "post",
@@ -77,7 +81,10 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
                     }
                 }
             }
-            ("materials" | "clips" | "exports", Value::Object(entries)) => {
+            (
+                "materials" | "clips" | "exports" | "prefabs" | "paths" | "signals",
+                Value::Object(entries),
+            ) => {
                 for (id, entry) in entries {
                     add(format!("/{key}/{}", esc(id)), entry.clone());
                 }
@@ -101,7 +108,7 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
 
 #[test]
 fn examples_stream_patch_by_patch_and_stay_renderable() {
-    for name in EXAMPLES {
+    for name in EXAMPLES.into_iter().chain(BENCHMARKS) {
         let text = load(name);
         let doc: Value = serde_json::from_str(&text).unwrap();
         let patches = agent_style_patches(doc.as_object().unwrap());
@@ -143,6 +150,30 @@ fn examples_roundtrip_and_report_stats() {
             "{name}: {stats:?}"
         );
     }
+}
+
+#[test]
+fn city_block_is_written_with_authoring_features() {
+    let scene = Scene::from_json(&load("benchmarks/city-block.json")).unwrap();
+    // Hand-written: a handful of prefab placements, no keyframes.
+    assert!(scene.nodes.len() < 20 && scene.prefabs.len() >= 5);
+    assert!(scene.timeline.tracks.is_empty());
+    let ex = scene.expanded();
+    assert!(ex.nodes.len() > 150, "{} nodes", ex.nodes.len());
+    assert!(ex.nodes.values().filter(|n| n.follow.is_some()).count() >= 12);
+    assert!(ex.nodes.values().filter(|n| n.show_when.is_some()).count() == 12);
+    // The original's five shots, cut on frames 65, 129, 216 and 269.
+    let fps = f64::from(scene.canvas.fps);
+    let mut t = 0.0;
+    let cuts: Vec<i64> = scene
+        .shots
+        .iter()
+        .map(|s| {
+            t += s.duration;
+            (t * fps).round() as i64
+        })
+        .collect();
+    assert_eq!(cuts, [65, 129, 216, 269, 320]);
 }
 
 #[test]
