@@ -300,6 +300,32 @@ impl Renderer {
         &self.evaluator
     }
 
+    /// Bit mask (see [`crate::text::font_index`]) of fonts the scene's text
+    /// needs that are not loaded. Always 0 with `embedded-fonts`.
+    pub fn missing_fonts(&self) -> u32 {
+        self.sprites.missing_fonts()
+    }
+
+    /// Load a font at runtime and re-lay out text.
+    pub fn load_font(
+        &mut self,
+        scene: &Scene,
+        font: motion_sdk_spec::Font,
+        data: Vec<u8>,
+    ) -> Result<(), RenderError> {
+        self.sprites
+            .atlas_mut()
+            .insert_font(font, data)
+            .map_err(|e| RenderError::Font(e.to_string()))?;
+        self.sprites.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            scene,
+            self.evaluator.graph(),
+        );
+        Ok(())
+    }
+
     /// Apply a committed patch's change set.
     pub fn sync(&mut self, scene: &Scene, changes: &ChangeSet) {
         self.evaluator.sync(scene, changes);

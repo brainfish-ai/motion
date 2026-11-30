@@ -22,6 +22,12 @@ ab_glyph.workspace = true
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan", "gles"] }
 pollster.workspace = true
 
+[features]
+default = ["embedded-fonts"]
+# Compile the six OFL fonts into the binary (~345 KB). The browser build turns
+# this off and loads fonts on demand.
+embedded-fonts = []
+
 [lints]
 workspace = true
 
