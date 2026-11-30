@@ -14,6 +14,7 @@ pub mod node;
 pub mod scene;
 pub mod state_machine;
 pub mod timeline;
+pub mod validate;
 
 pub use camera::*;
 pub use color::*;
@@ -25,6 +26,10 @@ pub use node::*;
 pub use scene::*;
 pub use state_machine::*;
 pub use timeline::*;
+pub use validate::{
+    did_you_mean, validate_scene, validate_str, validate_value, Issue, Mode, Report, Severity,
+    Validated,
+};
 
 /// Version of the scene spec understood by this crate.
 pub const SPEC_VERSION: &str = "0.1";
