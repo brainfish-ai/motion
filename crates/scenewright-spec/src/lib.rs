@@ -7,6 +7,7 @@
 pub mod camera;
 pub mod color;
 pub mod easing;
+pub mod export;
 pub mod light;
 pub mod material;
 pub mod node;
@@ -17,6 +18,7 @@ pub mod timeline;
 pub use camera::*;
 pub use color::*;
 pub use easing::*;
+pub use export::*;
 pub use light::*;
 pub use material::*;
 pub use node::*;
