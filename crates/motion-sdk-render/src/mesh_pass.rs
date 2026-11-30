@@ -255,6 +255,9 @@ struct Item {
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
+    /// Extruded text with an entrance: how each glyph instance moves.
+    #[cfg(feature = "text3d")]
+    glyphs: Option<Box<crate::text3d::GlyphAnim>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1503,6 +1506,8 @@ impl MeshPass {
                 interactive: false,
                 water: mat.water,
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
+                #[cfg(feature = "text3d")]
+                glyphs: None,
             });
         }
     }
@@ -1547,7 +1552,7 @@ impl MeshPass {
                     variant: Variant::Pbr,
                     water: false,
                 });
-            for (k, data) in built.meshes.iter().enumerate() {
+            for (k, (data, center)) in built.meshes.iter().enumerate() {
                 let vertices = upload_buffer(
                     device,
                     queue,
@@ -1570,12 +1575,23 @@ impl MeshPass {
                     radius: data.radius,
                     owned: true,
                 });
-                let instances = built
-                    .glyphs
-                    .iter()
-                    .filter(|g| g.0 == k)
-                    .map(|g| (Mat4::from_translation(g.1), [1.0; 3]))
+                let mine = || {
+                    built
+                        .glyphs
+                        .iter()
+                        .enumerate()
+                        .filter(move |(_, g)| g.0 == k)
+                };
+                let instances = mine()
+                    .map(|(_, g)| (Mat4::from_translation(g.1), [1.0; 3]))
                     .collect();
+                let glyphs = text.animate_in.as_ref().map(|anim| {
+                    Box::new(crate::text3d::GlyphAnim {
+                        anim: anim.clone(),
+                        size: text.size,
+                        glyphs: mine().map(|(i, g)| (i as u32, g.1 + *center)).collect(),
+                    })
+                });
                 self.items.push(Item {
                     node: i as u32,
                     mesh: (self.meshes.len() - 1) as u32,
@@ -1586,6 +1602,7 @@ impl MeshPass {
                     interactive: false,
                     water: false,
                     instances,
+                    glyphs,
                 });
             }
         }
@@ -1711,6 +1728,8 @@ impl MeshPass {
                 interactive: node.interactive,
                 water: mat.water,
                 instances,
+                #[cfg(feature = "text3d")]
+                glyphs: None,
             });
         }
         #[cfg(feature = "text3d")]
@@ -2018,6 +2037,19 @@ impl MeshPass {
             let moving = frame.path_instances(item.node);
             for (k, (local, tint)) in item.instances.iter().enumerate() {
                 let local = moving.and_then(|m| m.get(k)).unwrap_or(local);
+                #[cfg(feature = "text3d")]
+                let (local, alpha) = match &item.glyphs {
+                    Some(g) => g.pose(k, *local, frame.time),
+                    None => (*local, 1.0),
+                };
+                #[cfg(feature = "text3d")]
+                let local = &local;
+                #[cfg(feature = "text3d")]
+                if alpha <= 0.0 {
+                    continue;
+                }
+                #[cfg(feature = "text3d")]
+                let (opacity, transparent) = (opacity * alpha, transparent || alpha < 1.0);
                 let model = world * *local;
                 let center = model.w_axis.truncate();
                 let scale = model

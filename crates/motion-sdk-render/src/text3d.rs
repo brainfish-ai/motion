@@ -21,26 +21,57 @@ const SMOOTH_COS: f32 = 0.82;
 /// Text laid out as extruded glyphs.
 #[derive(Debug, Default)]
 pub struct TextMeshes {
-    /// One mesh per distinct glyph, relative to its pen position.
-    pub meshes: Vec<MeshData>,
+    /// One mesh per distinct glyph, relative to its pen position, and the
+    /// centre of its bounds (what it scales and flips about).
+    pub meshes: Vec<(MeshData, Vec3)>,
     /// Every visible glyph in reading order: (mesh, pen position).
     pub glyphs: Vec<(usize, Vec3)>,
+}
+
+/// Per-glyph entrance of an extruded text item: each instance's glyph
+/// index and centre (node-local).
+#[derive(Debug, Clone)]
+pub struct GlyphAnim {
+    pub anim: motion_sdk_spec::TextAnimation,
+    pub size: f32,
+    pub glyphs: Vec<(u32, Vec3)>,
+}
+
+impl GlyphAnim {
+    /// Instance `k`'s local transform at time `t`, and its opacity.
+    pub fn pose(&self, k: usize, local: glam::Mat4, t: f64) -> (glam::Mat4, f32) {
+        let Some(&(index, center)) = self.glyphs.get(k) else {
+            return (local, 1.0);
+        };
+        let (alpha, scale, flip, dy) = crate::sprites::glyph_anim(Some(&self.anim), index, t);
+        // A flat glyph's flip squashes it; a solid one turns over its x axis.
+        let turn =
+            glam::Quat::from_rotation_x((1.0 - flip.clamp(0.0, 1.0)) * std::f32::consts::FRAC_PI_2);
+        let m = glam::Mat4::from_translation(center + Vec3::new(0.0, dy * self.size, 0.0))
+            * glam::Mat4::from_quat(turn)
+            * glam::Mat4::from_scale(Vec3::splat(scale.max(0.0)))
+            * glam::Mat4::from_translation(-center);
+        (m * local, alpha)
+    }
 }
 
 /// Extrude `text` with `font`. Glyphs without an outline (spaces) are
 /// skipped, matching the flat layout's glyph indices.
 pub fn build(font: &FontArc, text: &Text) -> TextMeshes {
-    let (wpp, pens) = pen_layout(font, text);
-    let unit = wpp * RASTER_PX / font.height_unscaled();
     let depth = text.depth.max(0.0);
     let mut out = TextMeshes::default();
     let mut ids: Vec<(GlyphId, Option<usize>)> = Vec::new();
-    for (id, x, baseline) in pens {
+    pen_layout(font, text, |wpp, id, x, baseline| {
         let mesh = match ids.iter().find(|(g, _)| *g == id) {
             Some(&(_, m)) => m,
             None => {
+                let unit = wpp * RASTER_PX / font.height_unscaled();
                 let m = glyph_mesh(font, id, unit, depth).map(|m| {
-                    out.meshes.push(m);
+                    let (lo, hi) = m.vertices.iter().fold(
+                        (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+                        |(lo, hi), v| (lo.min(v.position.into()), hi.max(v.position.into())),
+                    );
+                    out.meshes.push((m, (lo + hi) * 0.5));
                     out.meshes.len() - 1
                 });
                 ids.push((id, m));
@@ -51,7 +82,7 @@ pub fn build(font: &FontArc, text: &Text) -> TextMeshes {
             out.glyphs
                 .push((m, Vec3::new(x * wpp, baseline * wpp, 0.0)));
         }
-    }
+    });
     out
 }
 

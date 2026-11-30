@@ -227,11 +227,10 @@ impl Atlas {
             self.missing |= 1 << fi;
             return;
         };
-        let (wpp, pens) = pen_layout(&font, text);
         let mut index = 0u32;
-        for (id, x, baseline) in pens {
+        pen_layout(&font, text, |wpp, id, x, baseline| {
             let Some(e) = self.entry(fi, id) else {
-                continue;
+                return;
             };
             let left = (x + e.min[0]) * wpp;
             let top = (baseline - e.min[1]) * wpp;
@@ -241,13 +240,17 @@ impl Atlas {
                 index,
             });
             index += 1;
-        }
+        });
     }
 }
 
-/// Lay `text` out: world units per raster pixel, and each glyph's pen
-/// position (x, baseline y up) in raster pixels, in reading order.
-pub(crate) fn pen_layout(font: &FontArc, text: &Text) -> (f32, Vec<(GlyphId, f32, f32)>) {
+/// Lay `text` out, calling `glyph(world units per raster pixel, glyph, pen
+/// x, baseline y up)` (raster pixels) for each glyph in reading order.
+pub(crate) fn pen_layout(
+    font: &FontArc,
+    text: &Text,
+    mut glyph: impl FnMut(f32, GlyphId, f32, f32),
+) {
     let scaled = font.as_scaled(PxScale::from(RASTER_PX));
     let cap_px = font
         .outline_glyph(font.glyph_id('H').with_scale(PxScale::from(RASTER_PX)))
@@ -329,7 +332,6 @@ pub(crate) fn pen_layout(font: &FontArc, text: &Text) -> (f32, Vec<(GlyphId, f32
     // Center the block vertically on the node origin (cap-height based).
     let block_h = (lines.len() - 1) as f32 * line_h + cap_px;
     let first_baseline = block_h / 2.0 - cap_px; // y up, pixels
-    let mut pens = Vec::new();
     for (li, line) in lines.iter().enumerate() {
         let w = widths[li];
         let x0 = match text.align {
@@ -338,9 +340,10 @@ pub(crate) fn pen_layout(font: &FontArc, text: &Text) -> (f32, Vec<(GlyphId, f32
             TextAlign::Right => -w,
         };
         let baseline = first_baseline - li as f32 * line_h;
-        pens.extend(line.iter().map(|&(id, x)| (id, x0 + x, baseline)));
+        for &(id, x) in line {
+            glyph(wpp, id, x0 + x, baseline);
+        }
     }
-    (wpp, pens)
 }
 
 #[cfg(test)]
