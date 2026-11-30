@@ -8,6 +8,7 @@ pub mod camera;
 pub mod color;
 pub mod easing;
 pub mod export;
+pub mod expr;
 pub mod instancing;
 pub mod light;
 pub mod material;
