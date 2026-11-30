@@ -1,0 +1,31 @@
+[package]
+name = "motion-sdk-export"
+description = "Motion SDK headless export: deterministic frame stepping, motion blur, captions, MP4 (H.264), GIF and PNG sequences."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-spec.workspace = true
+motion-sdk-render = { workspace = true, features = ["embedded-fonts"] }
+ab_glyph.workspace = true
+gif.workspace = true
+color_quant.workspace = true
+# Cisco's OpenH264 (BSD-2-Clause), compiled from source. See README "Licensing".
+openh264 = { workspace = true, optional = true, features = ["source"] }
+
+[features]
+default = ["openh264"]
+# Built-in H.264 encoder. Without it MP4 export needs `ffmpeg` on PATH.
+openh264 = ["dep:openh264"]
+
+[dev-dependencies]
+serde_json.workspace = true
+gif.workspace = true
+
+[lints]
+workspace = true

@@ -100,6 +100,12 @@ impl Fonts {
     pub fn contains(&self, font: Font) -> bool {
         self.faces[font_index(font)].is_some()
     }
+
+    /// The face loaded into `font`'s slot (e.g. to rasterize captions on
+    /// the CPU).
+    pub fn face(&self, font: Font) -> Option<&FontArc> {
+        self.faces[font_index(font)].as_ref()
+    }
 }
 
 /// One positioned glyph.

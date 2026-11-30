@@ -44,22 +44,47 @@ pub struct ExportTarget {
     /// Burned-in captions (X autoplays muted, so captions matter).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub captions: Vec<Caption>,
+    /// Margins kept clear of platform UI (defaults to the preset's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safe_area: Option<SafeArea>,
+    /// Average subframes for motion blur (off by default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion_blur: Option<MotionBlur>,
 }
 
-/// Tuned output presets.
+/// Tuned output presets. Each fixes size, fps, format, loop default, the
+/// platform's duration limit and the safe area kept clear of platform UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ExportPreset {
     /// X/Twitter 16:9 video, 1920x1080 MP4.
-    XLandscape,
+    #[serde(rename = "x_16x9")]
+    X16x9,
     /// X/Twitter 1:1 video, 1080x1080 MP4.
-    XSquare,
+    #[serde(rename = "x_1x1")]
+    X1x1,
     /// X/Twitter 9:16 vertical video, 1080x1920 MP4.
+    #[serde(rename = "x_9x16")]
+    X9x16,
+    /// Same as `x_16x9` (older name).
+    XLandscape,
+    /// Same as `x_1x1` (older name).
+    XSquare,
+    /// Same as `x_9x16` (older name).
     XPortrait,
-    /// Looping 1:1 GIF tuned for size, 720x720 @ 24fps.
+    /// Looping 1:1 GIF tuned for size, 480x480 @ 15fps (X takes GIFs up to
+    /// 15 MB).
     XGif,
     /// X link-card / post image, 1600x900 PNG.
     XImage,
+    /// LinkedIn feed video, 1:1 1080x1080 MP4 (fills the mobile feed).
+    Linkedin,
+    /// Instagram Reel, 9:16 1080x1920 MP4; keeps clear of the caption and
+    /// action-button overlays.
+    InstagramReel,
+    /// TikTok, 9:16 1080x1920 MP4; keeps clear of the caption and side-bar
+    /// overlays.
+    Tiktok,
     /// 16:9 slide background/hero video, 1920x1080 MP4.
     #[serde(rename = "slide_16x9")]
     Slide16x9,
@@ -70,6 +95,151 @@ pub enum ExportPreset {
     SlideStill,
     /// Self-contained interactive HTML embed (websites, slides with web embeds).
     WebEmbed,
+}
+
+impl ExportPreset {
+    /// Every preset, in schema order.
+    pub const ALL: [ExportPreset; 15] = [
+        ExportPreset::X16x9,
+        ExportPreset::X1x1,
+        ExportPreset::X9x16,
+        ExportPreset::XLandscape,
+        ExportPreset::XSquare,
+        ExportPreset::XPortrait,
+        ExportPreset::XGif,
+        ExportPreset::XImage,
+        ExportPreset::Linkedin,
+        ExportPreset::InstagramReel,
+        ExportPreset::Tiktok,
+        ExportPreset::Slide16x9,
+        ExportPreset::Slide4x3,
+        ExportPreset::SlideStill,
+        ExportPreset::WebEmbed,
+    ];
+
+    /// The current name for an older alias (`x_landscape` is `x_16x9`).
+    pub fn canonical(self) -> ExportPreset {
+        match self {
+            ExportPreset::XLandscape => ExportPreset::X16x9,
+            ExportPreset::XSquare => ExportPreset::X1x1,
+            ExportPreset::XPortrait => ExportPreset::X9x16,
+            p => p,
+        }
+    }
+
+    /// The JSON name.
+    pub fn name(self) -> &'static str {
+        match self {
+            ExportPreset::X16x9 => "x_16x9",
+            ExportPreset::X1x1 => "x_1x1",
+            ExportPreset::X9x16 => "x_9x16",
+            ExportPreset::XLandscape => "x_landscape",
+            ExportPreset::XSquare => "x_square",
+            ExportPreset::XPortrait => "x_portrait",
+            ExportPreset::XGif => "x_gif",
+            ExportPreset::XImage => "x_image",
+            ExportPreset::Linkedin => "linkedin",
+            ExportPreset::InstagramReel => "instagram_reel",
+            ExportPreset::Tiktok => "tiktok",
+            ExportPreset::Slide16x9 => "slide_16x9",
+            ExportPreset::Slide4x3 => "slide_4x3",
+            ExportPreset::SlideStill => "slide_still",
+            ExportPreset::WebEmbed => "web_embed",
+        }
+    }
+
+    /// Look a preset up by its JSON name (older names included).
+    pub fn from_name(name: &str) -> Option<ExportPreset> {
+        Self::ALL.into_iter().find(|p| p.name() == name)
+    }
+}
+
+/// Fractions of the frame (0..0.5) kept clear on each side, e.g. of a
+/// platform's overlaid buttons and captions. Burned-in captions stay inside.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SafeArea {
+    #[schemars(range(min = 0.0, max = 0.5))]
+    pub top: f32,
+    #[schemars(range(min = 0.0, max = 0.5))]
+    pub right: f32,
+    #[schemars(range(min = 0.0, max = 0.5))]
+    pub bottom: f32,
+    #[schemars(range(min = 0.0, max = 0.5))]
+    pub left: f32,
+}
+
+impl SafeArea {
+    pub const fn new(top: f32, right: f32, bottom: f32, left: f32) -> Self {
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
+    }
+
+    /// The same margin on every side.
+    pub const fn uniform(m: f32) -> Self {
+        Self::new(m, m, m, m)
+    }
+
+    /// Pixel rectangle `[x0, y0, x1, y1]` inside a `width` x `height` frame.
+    pub fn rect(&self, width: u32, height: u32) -> [f32; 4] {
+        let (w, h) = (width as f32, height as f32);
+        [
+            self.left * w,
+            self.top * h,
+            w - self.right * w,
+            h - self.bottom * h,
+        ]
+    }
+}
+
+impl Default for SafeArea {
+    fn default() -> Self {
+        Self::uniform(0.05)
+    }
+}
+
+/// Motion blur by averaging subframes across the shutter interval.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MotionBlur {
+    /// Subframes rendered and averaged per output frame.
+    #[serde(default = "MotionBlur::default_samples")]
+    #[schemars(range(min = 2, max = 64))]
+    pub samples: u32,
+    /// Fraction of the frame interval the shutter is open (0.5 = 180°).
+    #[serde(default = "MotionBlur::default_shutter")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub shutter: f64,
+}
+
+impl MotionBlur {
+    fn default_samples() -> u32 {
+        8
+    }
+    fn default_shutter() -> f64 {
+        0.5
+    }
+
+    /// Offsets in seconds (from the frame time, all `>= 0`) of the subframes
+    /// for a frame lasting `1 / fps`, centered in their shutter slices.
+    pub fn offsets(&self, fps: u32) -> impl Iterator<Item = f64> {
+        let n = self.samples.max(1);
+        let open = self.shutter.clamp(0.0, 1.0) / fps as f64;
+        (0..n).map(move |i| open * (i as f64 + 0.5) / n as f64)
+    }
+}
+
+impl Default for MotionBlur {
+    fn default() -> Self {
+        Self {
+            samples: Self::default_samples(),
+            shutter: Self::default_shutter(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -159,29 +329,58 @@ pub struct PresetSpec {
     pub seamless_loop: bool,
     /// Platform hard/soft limit on duration in seconds, if any.
     pub max_duration: Option<f64>,
+    /// Area clear of the platform's overlaid UI.
+    pub safe_area: SafeArea,
 }
 
 impl ExportPreset {
     pub fn spec(self) -> PresetSpec {
-        let p = |width, height, fps, format, seamless_loop, max_duration| PresetSpec {
+        let p = |width, height, fps, format, seamless_loop, max_duration, safe_area| PresetSpec {
             width,
             height,
             fps,
             format,
             seamless_loop,
             max_duration,
+            safe_area,
         };
         use ExportFormat::*;
-        match self {
-            ExportPreset::XLandscape => p(1920, 1080, 30, Mp4, true, Some(140.0)),
-            ExportPreset::XSquare => p(1080, 1080, 30, Mp4, true, Some(140.0)),
-            ExportPreset::XPortrait => p(1080, 1920, 30, Mp4, true, Some(140.0)),
-            ExportPreset::XGif => p(720, 720, 24, Gif, true, Some(15.0)),
-            ExportPreset::XImage => p(1600, 900, 30, Png, false, None),
-            ExportPreset::Slide16x9 => p(1920, 1080, 30, Mp4, true, None),
-            ExportPreset::Slide4x3 => p(1440, 1080, 30, Mp4, true, None),
-            ExportPreset::SlideStill => p(1920, 1080, 30, Png, false, None),
-            ExportPreset::WebEmbed => p(1920, 1080, 60, Html, false, None),
+        // Feed players overlay a thin control bar at the bottom; vertical
+        // short-form players overlay captions, the handle and an action bar.
+        let feed = SafeArea::new(0.05, 0.05, 0.1, 0.05);
+        let title = SafeArea::uniform(0.05);
+        match self.canonical() {
+            ExportPreset::X16x9 => p(1920, 1080, 30, Mp4, true, Some(140.0), feed),
+            ExportPreset::X1x1 => p(1080, 1080, 30, Mp4, true, Some(140.0), feed),
+            ExportPreset::X9x16 => p(1080, 1920, 30, Mp4, true, Some(140.0), feed),
+            ExportPreset::XGif => p(480, 480, 15, Gif, true, Some(15.0), title),
+            ExportPreset::XImage => p(1600, 900, 30, Png, false, None, title),
+            ExportPreset::Linkedin => p(1080, 1080, 30, Mp4, true, Some(600.0), feed),
+            ExportPreset::InstagramReel => p(
+                1080,
+                1920,
+                30,
+                Mp4,
+                true,
+                Some(180.0),
+                SafeArea::new(0.13, 0.1, 0.22, 0.06),
+            ),
+            ExportPreset::Tiktok => p(
+                1080,
+                1920,
+                30,
+                Mp4,
+                true,
+                Some(600.0),
+                SafeArea::new(0.08, 0.12, 0.2, 0.06),
+            ),
+            ExportPreset::Slide16x9 => p(1920, 1080, 30, Mp4, true, None, title),
+            ExportPreset::Slide4x3 => p(1440, 1080, 30, Mp4, true, None, title),
+            ExportPreset::SlideStill => p(1920, 1080, 30, Png, false, None, title),
+            ExportPreset::WebEmbed => p(1920, 1080, 60, Html, false, None, SafeArea::uniform(0.0)),
+            ExportPreset::XLandscape | ExportPreset::XSquare | ExportPreset::XPortrait => {
+                unreachable!("canonical() maps older names")
+            }
         }
     }
 }
@@ -199,6 +398,8 @@ pub struct ResolvedExport {
     pub max_duration: Option<f64>,
     pub framing: Framing,
     pub quality: Quality,
+    pub safe_area: SafeArea,
+    pub motion_blur: Option<MotionBlur>,
 }
 
 impl ResolvedExport {
@@ -215,6 +416,16 @@ impl ResolvedExport {
     /// deterministic regardless of accumulated float error.
     pub fn frame_time(&self, i: u64) -> f64 {
         self.start + i as f64 / self.fps as f64
+    }
+
+    /// Times of the subframes averaged into frame `i` (just the frame time
+    /// without motion blur).
+    pub fn subframe_times(&self, i: u64) -> Vec<f64> {
+        let t = self.frame_time(i);
+        match self.motion_blur {
+            Some(mb) => mb.offsets(self.fps).map(|o| t + o).collect(),
+            None => vec![t],
+        }
     }
 }
 
@@ -245,6 +456,11 @@ impl ExportTarget {
             max_duration: preset.and_then(|p| p.max_duration),
             framing: self.framing,
             quality: self.quality,
+            safe_area: self
+                .safe_area
+                .or(preset.map(|p| p.safe_area))
+                .unwrap_or_default(),
+            motion_blur: self.motion_blur,
         }
     }
 }
@@ -289,6 +505,77 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&ExportPreset::Slide4x3).unwrap(),
             r#""slide_4x3""#
+        );
+    }
+
+    #[test]
+    fn older_x_names_match_the_new_ones() {
+        for (old, new) in [
+            ("x_landscape", "x_16x9"),
+            ("x_square", "x_1x1"),
+            ("x_portrait", "x_9x16"),
+        ] {
+            let a: ExportPreset = serde_json::from_str(&format!("\"{old}\"")).unwrap();
+            let b: ExportPreset = serde_json::from_str(&format!("\"{new}\"")).unwrap();
+            assert_eq!(a.canonical(), b);
+            assert_eq!(a.spec(), b.spec());
+            assert_eq!(ExportPreset::from_name(old), Some(a));
+        }
+    }
+
+    #[test]
+    fn preset_names_round_trip() {
+        for p in ExportPreset::ALL {
+            let json = serde_json::to_string(&p).unwrap();
+            assert_eq!(json, format!("\"{}\"", p.name()));
+            assert_eq!(serde_json::from_str::<ExportPreset>(&json).unwrap(), p);
+            let s = p.spec();
+            assert!(s.width % 2 == 0 && s.height % 2 == 0, "{p:?}");
+            let a = s.safe_area;
+            assert!(a.left + a.right < 0.5 && a.top + a.bottom < 0.5, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn short_form_vertical_presets() {
+        for p in [ExportPreset::InstagramReel, ExportPreset::Tiktok] {
+            let s = p.spec();
+            assert_eq!(
+                (s.width, s.height, s.format),
+                (1080, 1920, ExportFormat::Mp4)
+            );
+            assert!(s.safe_area.bottom > 0.15, "captions clear the overlay");
+        }
+        assert_eq!(ExportPreset::Linkedin.spec().width, 1080);
+    }
+
+    #[test]
+    fn safe_area_override_and_rect() {
+        let t: ExportTarget = serde_json::from_str(
+            r#"{"preset":"tiktok","safe_area":{"top":0.1,"right":0.1,"bottom":0.1,"left":0.1}}"#,
+        )
+        .unwrap();
+        let r = t.resolve(&Canvas::default(), 3.0);
+        assert_eq!(r.safe_area.rect(1000, 500), [100.0, 50.0, 900.0, 450.0]);
+    }
+
+    #[test]
+    fn motion_blur_subframes() {
+        let t: ExportTarget =
+            serde_json::from_str(r#"{"fps":10,"motion_blur":{"samples":4}}"#).unwrap();
+        let r = t.resolve(&Canvas::default(), 1.0);
+        let times = r.subframe_times(2);
+        assert_eq!(times.len(), 4);
+        // 180° shutter: 4 slices across the first half of a 0.1 s frame.
+        let want = [0.20625, 0.21875, 0.23125, 0.24375];
+        for (a, b) in times.iter().zip(want) {
+            assert!((a - b).abs() < 1e-12, "{times:?}");
+        }
+        assert_eq!(
+            ExportTarget::default()
+                .resolve(&Canvas::default(), 1.0)
+                .subframe_times(3),
+            vec![0.1]
         );
     }
 

@@ -592,31 +592,61 @@
       "type": "string"
     },
     "ExportPreset": {
-      "description": "Tuned output presets.",
+      "description": "Tuned output presets. Each fixes size, fps, format, loop default, the\nplatform's duration limit and the safe area kept clear of platform UI.",
       "oneOf": [
         {
-          "const": "x_landscape",
+          "const": "x_16x9",
           "description": "X/Twitter 16:9 video, 1920x1080 MP4.",
           "type": "string"
         },
         {
-          "const": "x_square",
+          "const": "x_1x1",
           "description": "X/Twitter 1:1 video, 1080x1080 MP4.",
           "type": "string"
         },
         {
-          "const": "x_portrait",
+          "const": "x_9x16",
           "description": "X/Twitter 9:16 vertical video, 1080x1920 MP4.",
           "type": "string"
         },
         {
+          "const": "x_landscape",
+          "description": "Same as `x_16x9` (older name).",
+          "type": "string"
+        },
+        {
+          "const": "x_square",
+          "description": "Same as `x_1x1` (older name).",
+          "type": "string"
+        },
+        {
+          "const": "x_portrait",
+          "description": "Same as `x_9x16` (older name).",
+          "type": "string"
+        },
+        {
           "const": "x_gif",
-          "description": "Looping 1:1 GIF tuned for size, 720x720 @ 24fps.",
+          "description": "Looping 1:1 GIF tuned for size, 480x480 @ 15fps (X takes GIFs up to\n15 MB).",
           "type": "string"
         },
         {
           "const": "x_image",
           "description": "X link-card / post image, 1600x900 PNG.",
+          "type": "string"
+        },
+        {
+          "const": "linkedin",
+          "description": "LinkedIn feed video, 1:1 1080x1080 MP4 (fills the mobile feed).",
+          "type": "string"
+        },
+        {
+          "const": "instagram_reel",
+          "description": "Instagram Reel, 9:16 1080x1920 MP4; keeps clear of the caption and\naction-button overlays.",
+          "type": "string"
+        },
+        {
+          "const": "tiktok",
+          "description": "TikTok, 9:16 1080x1920 MP4; keeps clear of the caption and side-bar\noverlays.",
           "type": "string"
         },
         {
@@ -702,6 +732,17 @@
             "null"
           ]
         },
+        "motion_blur": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MotionBlur"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Average subframes for motion blur (off by default)."
+        },
         "preset": {
           "anyOf": [
             {
@@ -715,6 +756,17 @@
         "quality": {
           "$ref": "#/$defs/Quality",
           "default": "high"
+        },
+        "safe_area": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SafeArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Margins kept clear of platform UI (defaults to the preset's)."
         },
         "seamless_loop": {
           "description": "Make the last frame flow into the first (requires a looping timeline\nwhose duration matches the export duration).",
@@ -1799,6 +1851,29 @@
       },
       "type": "object"
     },
+    "MotionBlur": {
+      "additionalProperties": false,
+      "description": "Motion blur by averaging subframes across the shutter interval.",
+      "properties": {
+        "samples": {
+          "default": 8,
+          "description": "Subframes rendered and averaged per output frame.",
+          "format": "uint32",
+          "maximum": 64,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "shutter": {
+          "default": 0.5,
+          "description": "Fraction of the frame interval the shutter is open (0.5 = 180°).",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Node": {
       "additionalProperties": false,
       "description": "A node in the scene graph.\n\nNodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON\npatches short and stable. Hierarchy is expressed with `parent`. A node with\nnone of `mesh`, `text` or `particles` is a plain group/empty.",
@@ -2109,6 +2184,43 @@
           "type": "string"
         }
       ]
+    },
+    "SafeArea": {
+      "additionalProperties": false,
+      "description": "Fractions of the frame (0..0.5) kept clear on each side, e.g. of a\nplatform's overlaid buttons and captions. Burned-in captions stay inside.",
+      "properties": {
+        "bottom": {
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "left": {
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "right": {
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "top": {
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "top",
+        "right",
+        "bottom",
+        "left"
+      ],
+      "type": "object"
     },
     "ScrubSource": {
       "description": "Input that scrubs a clip (0..1 maps to the clip's 0..duration).",

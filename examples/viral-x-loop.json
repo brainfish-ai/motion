@@ -2,7 +2,7 @@
   "version": "0.1",
   "meta": {
     "title": "Viral X loop: neon knot",
-    "description": "A 6 second seamless loop: a neon torus knot spins inside a ring of chrome spheres while the camera arcs, sparkles drift and the hook text pops in. Exported for every X aspect ratio."
+    "description": "A 6 second seamless loop: a neon torus knot spins inside a ring of chrome spheres while the camera arcs, sparkles drift and the hook text holds the center. The hook is on screen from the first frame so the loop has no seam. Exported for X, TikTok, Reels and LinkedIn."
   },
   "seed": 7,
   "canvas": { "width": 1080, "height": 1080, "fps": 30 },
@@ -59,8 +59,7 @@
         "size": 0.17,
         "max_width": 2.8,
         "depth": 0.04,
-        "material": "hook",
-        "animate_in": { "preset": "pop_in", "start": 0.2, "stagger": 0.03 }
+        "material": "hook"
       }
     }
   },
@@ -106,14 +105,26 @@
   },
   "exports": {
     "x_square": {
-      "preset": "x_square",
+      "preset": "x_1x1",
       "captions": [
         { "start": 0, "end": 2.5, "text": "One prompt.", "style": "bold_pop" },
         { "start": 2.5, "end": 6, "text": "One JSON scene. Every format.", "style": "bold_pop" }
       ]
     },
-    "x_portrait": { "preset": "x_portrait", "framing": "contain" },
-    "x_landscape": { "preset": "x_landscape", "framing": "cover" },
+    "x_portrait": { "preset": "x_9x16", "framing": "contain" },
+    "x_landscape": { "preset": "x_16x9", "framing": "cover" },
+    "tiktok": {
+      "preset": "tiktok",
+      "captions": [
+        { "start": 0, "end": 2, "text": "one prompt", "style": "karaoke" },
+        { "start": 2, "end": 6, "text": "one JSON scene, every format", "style": "karaoke" }
+      ]
+    },
+    "reel": { "preset": "instagram_reel" },
+    "linkedin": {
+      "preset": "linkedin",
+      "captions": [{ "start": 0.5, "end": 5.5, "text": "Rendered headless from one JSON scene", "style": "boxed" }]
+    },
     "gif": { "preset": "x_gif", "quality": "standard" },
     "poster": { "preset": "x_image", "frame_time": 1.5 }
   }

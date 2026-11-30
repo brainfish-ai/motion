@@ -143,6 +143,6 @@
   },
   "exports": {
     "embed": { "preset": "web_embed", "width": 1200, "height": 800 },
-    "preview": { "preset": "x_landscape", "duration": 4, "seamless_loop": false }
+    "preview": { "preset": "x_16x9", "duration": 4, "seamless_loop": false }
   }
 }
