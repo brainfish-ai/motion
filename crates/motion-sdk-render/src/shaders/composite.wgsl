@@ -18,6 +18,8 @@ struct Post {
     // split), (highlights rgb, _).
     grade: array<vec4<f32>, 3>,
     extra: vec4<f32>,     // dof on, grade on, exposure multiplier, _
+    trans: vec4<f32>,     // shot transition: kind (1 cover, 2 wipe on, 3 wipe off), amount, angle, _
+    trans_color: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -270,6 +272,13 @@ fn hash(p: vec2<f32>, seed: f32) -> f32 {
     return fract((q.x + q.y) * q.z);
 }
 
+// Shot transition overlay (`Shot.transition`). This stub draws nothing;
+// with the `motion-graphics` feature the renderer splices in
+// transition.wgsl (kept out of the lean player).
+fn transition(uv: vec2<f32>, c: vec4<f32>) -> vec4<f32> {
+    return c;
+}
+
 @fragment
 fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     let uv = in.uv;
@@ -311,6 +320,9 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         color = color + n * post.tm.w * 0.12 * sqrt(max(color, vec3<f32>(0.0)) + 0.02);
     }
     color = max(color, vec3<f32>(0.0));
+    let tc = transition(uv, vec4<f32>(color, alpha));
+    color = tc.rgb;
+    alpha = tc.a;
     if (post.fx.w > 0.5) {
         // Legacy (three.js before r152): values were already display values;
         // undo the sRGB encode the output target applies.

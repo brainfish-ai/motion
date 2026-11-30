@@ -91,6 +91,110 @@ pub struct Shot {
     /// shot; `duration` defaults to the shot's).
     #[serde(rename = "move", default, skip_serializing_if = "Option::is_none")]
     pub camera_move: Option<CameraMove>,
+    /// How the cut into this shot looks (default: a hard cut). Centred on
+    /// the cut, half before it and half after. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition: Option<ShotTransition>,
+}
+
+/// A full-frame transition over a cut.
+#[cfg(feature = "authoring")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum ShotTransition {
+    /// The frame flashes to `color` at the cut and quickly fades back.
+    Flash {
+        /// Flash colour (white by default).
+        #[serde(default = "white")]
+        color: crate::Color,
+        /// Seconds, centred on the cut (0.25 by default).
+        #[serde(default = "flash_len")]
+        duration: f64,
+    },
+    /// Fade through `color` (black by default).
+    Fade {
+        /// Colour faded through (black by default).
+        #[serde(default = "black")]
+        color: crate::Color,
+        /// Seconds, centred on the cut (0.5 by default).
+        #[serde(default = "wipe_len")]
+        duration: f64,
+    },
+    /// A solid `color` panel sweeps across to cover the frame by the cut,
+    /// then sweeps on to uncover the new shot. `angle` is the sweep
+    /// direction in degrees (0 left to right, 90 top to bottom).
+    Wipe {
+        /// Panel colour (white by default).
+        #[serde(default = "white")]
+        color: crate::Color,
+        /// Seconds, centred on the cut (0.5 by default).
+        #[serde(default = "wipe_len")]
+        duration: f64,
+        /// Sweep direction in degrees: 0 left to right, 90 top to bottom.
+        #[serde(default)]
+        angle: f32,
+    },
+}
+
+#[cfg(feature = "authoring")]
+fn white() -> crate::Color {
+    crate::Color::WHITE
+}
+#[cfg(feature = "authoring")]
+fn black() -> crate::Color {
+    crate::Color::BLACK
+}
+#[cfg(feature = "authoring")]
+fn flash_len() -> f64 {
+    0.25
+}
+#[cfg(feature = "authoring")]
+fn wipe_len() -> f64 {
+    0.5
+}
+
+/// The transition overlay at timeline time `t`: `(kind, amount, angle in
+/// radians)` and its colour, where kind 1 is a uniform cover of `amount`
+/// (flash, fade), 2 a wipe covering the first `amount` of the sweep and 3 a
+/// wipe uncovering it.
+#[cfg(feature = "authoring")]
+pub fn transition_at(shots: &[Shot], t: f64) -> Option<([f32; 3], crate::Color)> {
+    let mut cut = 0.0;
+    for s in shots {
+        if let Some(tr) = &s.transition {
+            let (color, duration) = match tr {
+                ShotTransition::Flash { color, duration }
+                | ShotTransition::Fade { color, duration }
+                | ShotTransition::Wipe {
+                    color, duration, ..
+                } => (*color, duration.max(1e-3)),
+            };
+            let half = duration * 0.5;
+            if (t - cut).abs() < half {
+                let k = ((t - cut) / half) as f32; // -1..1
+                let out = match tr {
+                    ShotTransition::Flash { .. } => {
+                        // Snap up just before the cut, ease out after it.
+                        let a = if k < 0.0 { 1.0 + k } else { (1.0 - k).powi(2) };
+                        [1.0, a, 0.0]
+                    }
+                    ShotTransition::Fade { .. } => [1.0, 1.0 - k.abs(), 0.0],
+                    ShotTransition::Wipe { angle, .. } => {
+                        let a = angle.to_radians();
+                        if k < 0.0 {
+                            [2.0, 1.0 + k, a]
+                        } else {
+                            [3.0, k, a]
+                        }
+                    }
+                };
+                return Some((out, color));
+            }
+        }
+        cut += s.duration.max(0.0);
+    }
+    None
 }
 
 fn linear() -> Easing {
@@ -130,6 +234,8 @@ mod tests {
                 easing: Easing::Linear,
                 follow: None,
                 camera_move: None,
+                #[cfg(feature = "authoring")]
+                transition: None,
             })
             .collect()
     }
