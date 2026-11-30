@@ -23,9 +23,13 @@ mod mesh_pass;
 pub mod model;
 pub mod particles;
 mod renderer;
+#[cfg(feature = "motion-graphics")]
+pub mod shape2d;
 mod sprites;
 mod targets;
 pub mod text;
+#[cfg(feature = "text3d")]
+pub mod text3d;
 pub mod texture;
 
 pub use gpu::{Gpu, RenderError};

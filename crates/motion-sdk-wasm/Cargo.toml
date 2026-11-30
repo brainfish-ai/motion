@@ -28,6 +28,7 @@ authoring = [
     "motion-sdk-render/physics",
     "motion-sdk-render/motion-graphics",
     "motion-sdk-render/cascades",
+    "motion-sdk-render/text3d",
 ]
 
 [dependencies]

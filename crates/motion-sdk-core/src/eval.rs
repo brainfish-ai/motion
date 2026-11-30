@@ -28,7 +28,13 @@ pub struct NodeAnim {
     pub color: Option<Color>,
     /// Overrides the material emissive intensity.
     pub emissive_intensity: Option<f32>,
+    /// 2D stacking offset along +Z (node `layer` x [`LAYER_DEPTH`]).
+    #[cfg(feature = "layers")]
+    pub layer: f32,
 }
+
+/// World units between consecutive 2D layers.
+pub const LAYER_DEPTH: f32 = 0.01;
 
 impl Default for NodeAnim {
     fn default() -> Self {
@@ -39,6 +45,8 @@ impl Default for NodeAnim {
             opacity: 1.0,
             color: None,
             emissive_intensity: None,
+            #[cfg(feature = "layers")]
+            layer: 0.0,
         }
     }
 }
@@ -68,6 +76,8 @@ impl NodeAnim {
                 }
             },
             emissive_intensity: pick(self.emissive_intensity, other.emissive_intensity),
+            #[cfg(feature = "layers")]
+            layer: self.layer + (other.layer - self.layer) * k,
         }
     }
 }
@@ -232,6 +242,8 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
         opacity: n.opacity,
         color: n.color,
         emissive_intensity: None,
+        #[cfg(feature = "layers")]
+        layer: n.layer as f32 * LAYER_DEPTH,
     }
 }
 
@@ -507,7 +519,12 @@ impl Evaluator {
     fn compose_world(&self, out: &mut FrameState, lt: f64) {
         for i in 0..self.graph.len() {
             let a = &out.local[i];
-            let local = trs(a.position, a.rotation, a.scale);
+            #[cfg_attr(not(feature = "layers"), allow(unused_mut))]
+            let mut local = trs(a.position, a.rotation, a.scale);
+            #[cfg(feature = "layers")]
+            {
+                local.w_axis.z += a.layer;
+            }
             match self.graph.parents[i] {
                 Some(p) => {
                     let p = p as usize;

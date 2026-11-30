@@ -31,6 +31,15 @@ pub struct Node {
     /// Whether pointer events (hover/click triggers) hit this node.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub interactive: bool,
+    /// 2D stacking order: each layer sits 0.01 world units nearer the
+    /// viewer (+Z), so with an orthographic camera looking down -Z higher
+    /// layers draw on top. Inherited by children (a group's layer lifts
+    /// everything in it).
+    /// Authoring builds only (the browser loads the authoring bundle for it).
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    #[schemars(range(min = -1000, max = 1000))]
+    pub layer: i32,
     /// Replaces the material's base color for this node only, so one
     /// material can serve many differently colored nodes (animated `color`
     /// tracks still win). Per-instance colors multiply it.
@@ -277,6 +286,11 @@ pub enum Geometry {
     /// mountains with `"ridged": true`. Scatter rocks on it with the
     /// `on_terrain` instance layout.
     Terrain(crate::Terrain),
+    /// A flat 2D vector shape in the XY plane (rect, circle, ellipse,
+    /// polygon or Bézier; filled, or stroked with `stroke`). Authoring
+    /// builds only (the browser loads the authoring bundle for it).
+    #[cfg(feature = "authoring")]
+    Shape(crate::Shape),
     /// A glTF 2.0 model (`.glb`, or `.gltf` with embedded buffers). Nothing
     /// draws until it loads.
     Model(Model),
@@ -325,6 +339,11 @@ pub struct ModelAnimation {
     pub looped: bool,
 }
 
+#[cfg(feature = "authoring")]
+fn is_zero_i32(v: &i32) -> bool {
+    *v == 0
+}
+
 fn unit3() -> Vec3 {
     [1.0; 3]
 }
@@ -369,7 +388,10 @@ pub struct Text {
     /// Cap height in world units.
     #[serde(default = "one")]
     pub size: f32,
-    /// Extrusion depth; 0 renders flat text.
+    /// Extrusion depth in world units: the letters become solid, lit glyphs
+    /// that cast shadows and keep their entrance animation. 0 renders flat
+    /// text. In the browser this needs the authoring bundle (the lean player
+    /// draws it flat).
     #[serde(default)]
     pub depth: f32,
     #[serde(default)]

@@ -58,7 +58,6 @@
         "font": "display_black",
         "size": 0.17,
         "max_width": 2.8,
-        "depth": 0.04,
         "material": "hook"
       }
     }
