@@ -105,15 +105,19 @@ pub struct Shot {
 pub enum ShotTransition {
     /// The frame flashes to `color` at the cut and quickly fades back.
     Flash {
+        /// Flash colour (white by default).
         #[serde(default = "white")]
         color: crate::Color,
+        /// Seconds, centred on the cut (0.25 by default).
         #[serde(default = "flash_len")]
         duration: f64,
     },
     /// Fade through `color` (black by default).
     Fade {
+        /// Colour faded through (black by default).
         #[serde(default = "black")]
         color: crate::Color,
+        /// Seconds, centred on the cut (0.5 by default).
         #[serde(default = "wipe_len")]
         duration: f64,
     },
@@ -121,10 +125,13 @@ pub enum ShotTransition {
     /// then sweeps on to uncover the new shot. `angle` is the sweep
     /// direction in degrees (0 left to right, 90 top to bottom).
     Wipe {
+        /// Panel colour (white by default).
         #[serde(default = "white")]
         color: crate::Color,
+        /// Seconds, centred on the cut (0.5 by default).
         #[serde(default = "wipe_len")]
         duration: f64,
+        /// Sweep direction in degrees: 0 left to right, 90 top to bottom.
         #[serde(default)]
         angle: f32,
     },
