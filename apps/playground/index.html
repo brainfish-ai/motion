@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motion SDK playground</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <aside>
+      <h1>Motion SDK <span>playground</span></h1>
+      <section>
+        <h2>Example</h2>
+        <div id="examples" class="buttons"></div>
+      </section>
+      <section>
+        <h2>Stream as patches</h2>
+        <p class="hint">Rebuild the scene one JSON patch at a time, the way an agent streams it.</p>
+        <div class="buttons">
+          <button id="stream">Stream</button>
+          <button id="stream-fast" title="One patch per frame">Fast</button>
+        </div>
+        <pre id="patch" class="patch">-</pre>
+      </section>
+      <section>
+        <h2>Playback</h2>
+        <div class="buttons">
+          <button id="play">Pause</button>
+          <input id="scrub" type="range" min="0" max="8" step="0.01" value="0" aria-label="time" />
+        </div>
+      </section>
+      <section>
+        <h2>Frame</h2>
+        <dl id="hud"></dl>
+      </section>
+      <section id="machines-section">
+        <h2>State machines</h2>
+        <dl id="machines"></dl>
+        <p class="hint">Hover and click the orb in the interactive example.</p>
+      </section>
+      <p id="error" class="error" hidden></p>
+    </aside>
+    <main>
+      <canvas id="view"></canvas>
+      <div id="status">Loading…</div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
