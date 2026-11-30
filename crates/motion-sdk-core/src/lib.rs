@@ -13,6 +13,8 @@ pub mod camera;
 pub mod eval;
 pub mod follow;
 pub mod graph;
+#[cfg(feature = "physics")]
+pub mod physics;
 pub mod runtime;
 pub mod state_machine;
 

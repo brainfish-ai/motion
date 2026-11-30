@@ -1360,6 +1360,38 @@ fn check_skin(cx: &mut Ctx, id: &str, skin: &crate::Skin, base: String) {
     }
 }
 
+fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
+    cx.positive(format!("{base}/mass"), "mass", b.mass as f64);
+    cx.range(
+        format!("{base}/bounce"),
+        "bounce",
+        b.bounce as f64,
+        0.0,
+        1.0,
+    );
+    cx.range(
+        format!("{base}/friction"),
+        "friction",
+        b.friction as f64,
+        0.0,
+        10.0,
+    );
+    cx.range(format!("{base}/start"), "start", b.start, 0.0, 1e6);
+    match b.shape {
+        Some(crate::BodyShape::Sphere { radius }) => cx.positive(
+            format!("{base}/shape/sphere/radius"),
+            "radius",
+            radius as f64,
+        ),
+        Some(crate::BodyShape::Box { size }) => cx.positive(
+            format!("{base}/shape/box/size"),
+            "box size",
+            size.iter().copied().fold(f32::INFINITY, f32::min) as f64,
+        ),
+        None => {}
+    }
+}
+
 fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     if let Some(preset) = r.strip_prefix(PRESET_REF_PREFIX) {
         if MaterialPreset::from_name(preset).is_none() {
@@ -1462,6 +1494,9 @@ fn check_nodes(cx: &mut Ctx) {
             if let Some(skin) = &m.skin {
                 check_skin(cx, id, skin, format!("{base}/mesh/skin"));
             }
+        }
+        if let Some(b) = &node.body {
+            check_body(cx, b, format!("{base}/body"));
         }
         if let Some(f) = &node.follow {
             let fb = format!("{base}/follow");
@@ -2599,6 +2634,22 @@ mod tests {
             .any(|i| i.path == "/nodes/leg/mesh/skin/bones/2" && i.code == "out_of_range"));
         let found = issues(leg(json!([])), Mode::Final);
         assert!(found.iter().any(|i| i.path == "/nodes/leg/mesh/skin/bones"));
+    }
+
+    #[test]
+    fn body_values_are_checked() {
+        let v = json!({"nodes": {"ball": {"mesh": {"geometry": {"sphere": {}}},
+            "body": {"mass": 0, "bounce": 2, "shape": {"box": {"size": [1, 0, 1]}}}}}});
+        let found = issues(v, Mode::Final);
+        for path in [
+            "/nodes/ball/body/mass",
+            "/nodes/ball/body/bounce",
+            "/nodes/ball/body/shape/box/size",
+        ] {
+            assert!(found.iter().any(|i| i.path == path), "{path}: {found:?}");
+        }
+        let ok = json!({"physics": {"ground": null}, "nodes": {"ball": {"body": {"type": "kinematic"}}}});
+        assert!(issues(ok, Mode::Final).is_empty());
     }
 
     #[test]
