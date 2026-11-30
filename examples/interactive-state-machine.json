@@ -9,7 +9,7 @@
   "camera": { "position": [0, 0, 5.5], "target": [0, 0, 0], "fov": 35 },
   "lighting": { "rig": "studio_soft" },
   "environment": { "background": "transparent", "reflections": "studio" },
-  "post": { "bloom": 0.6, "vignette": 0, "grain": 0, "chromatic_aberration": 0, "tone_mapping": "agx", "msaa": 4 },
+  "post": { "bloom": 0.6, "vignette": 0, "grain": 0, "chromatic_aberration": 0, "tone_mapping": "neutral", "msaa": 4 },
   "materials": {
     "orb_glass": { "preset": "glass", "color": "#c7d2fe", "iridescence": 0.4 },
     "core_glow": { "preset": "neon", "color": "#6366f1", "emissive": "#818cf8", "emissive_intensity": 2 }

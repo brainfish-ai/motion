@@ -22,7 +22,7 @@
     "background": { "linear_gradient": { "from": "#f8fafc", "to": "#e2e8f0", "angle": 90 } },
     "reflections": "studio"
   },
-  "post": { "bloom": 0.2, "vignette": 0.1, "grain": 0, "chromatic_aberration": 0, "tone_mapping": "agx", "msaa": 8 },
+  "post": { "bloom": 0.2, "vignette": 0.1, "grain": 0, "chromatic_aberration": 0, "tone_mapping": "neutral", "msaa": 8 },
   "materials": {
     "body": { "preset": "ceramic" },
     "trim": { "preset": "gold" },
