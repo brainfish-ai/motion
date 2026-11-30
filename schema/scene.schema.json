@@ -4596,6 +4596,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/Texture"
       },
+      "default": {},
       "description": "Named images that materials map (`\"map\": {\"texture\": \"<name>\"}`).",
       "type": "object"
     },

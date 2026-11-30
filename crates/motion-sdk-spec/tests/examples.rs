@@ -22,7 +22,11 @@ fn load(name: &str) -> String {
 }
 
 /// Benchmark recreations of viral posts (examples/benchmarks/).
-const BENCHMARKS: [&str; 2] = ["benchmarks/city-block.json", "benchmarks/gas-station.json"];
+const BENCHMARKS: [&str; 3] = [
+    "benchmarks/city-block.json",
+    "benchmarks/gas-station.json",
+    "benchmarks/night-airport.json",
+];
 
 fn esc(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
@@ -57,6 +61,7 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
         "lighting",
         "environment",
         "post",
+        "textures",
         "materials",
         "timeline",
         "clips",
@@ -84,7 +89,7 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
                 }
             }
             (
-                "materials" | "clips" | "exports" | "prefabs" | "paths" | "signals",
+                "materials" | "textures" | "clips" | "exports" | "prefabs" | "paths" | "signals",
                 Value::Object(entries),
             ) => {
                 for (id, entry) in entries {
