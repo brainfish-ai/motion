@@ -42,3 +42,8 @@ pub const SPEC_VERSION: &str = "0.1";
 
 /// A 3D vector `[x, y, z]`.
 pub type Vec3 = [f32; 3];
+
+/// Compiles and runs the Rust snippets in the repository README.
+#[doc = include_str!("../../../README.md")]
+#[cfg(doctest)]
+pub struct ReadmeDoctests;

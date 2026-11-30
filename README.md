@@ -1,3 +1,193 @@
 # Motion SDK
 
 A library of motion for agents to build and drive the next generation of 3D and animated interfaces.
+
+Scenes, materials, light rigs, camera moves, keyframes, springs, particles, text and interactive state machines live in one declarative JSON spec. Agents write it, or stream it as small JSON patches, and a lean Rust renderer built on wgpu draws it the same way every time: live in the browser on WebGPU (WebGL2 fallback), or headless to PNG, MP4 and GIF for X posts and slide decks.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/motion-dark.svg">
+  <img alt="An agent streams JSON patches into Motion SDK, which validates and renders them to a website embed, an X video or GIF, and a slide deck." src="./assets/motion-light.svg">
+</picture>
+
+**[Read the docs](https://motion-sdk.dev/docs)** (coming soon)
+
+## Install
+
+Motion SDK is pre-alpha. Milestone 1 ships the spec: types, JSON Schema, validation and patch streaming. The renderer, the web packages and the MCP server come next ([roadmap](#roadmap)).
+
+Use the spec crate from Rust:
+
+```toml
+[dependencies]
+motion-sdk-spec = { git = "https://github.com/brainfish-ai/motion" }
+```
+
+When the web packages ship:
+
+```bash
+npm install @motion-sdk/react @motion-sdk/core
+```
+
+Then give your agent the Motion SDK skill:
+
+```bash
+npx skills@latest add brainfish-ai/motion --skill motion-sdk
+```
+
+## Example
+
+Every scene is one JSON document. Everything is optional, so `{}` is already a valid scene.
+
+Don't worry, you don't need to learn how to write this. Your agents will. The [skill](skills/motion-sdk/SKILL.md), the [JSON Schema](schema/scene.schema.json) and validation errors that come with fixes make them good at it.
+
+```json
+{
+  "camera": { "position": [0, 1.2, 7], "move": { "preset": "orbit", "amount": 0.25 } },
+  "lighting": { "rig": "neon_rim" },
+  "post": { "bloom": 1.2 },
+  "materials": { "glow": { "preset": "neon", "color": "#ff2ec4" } },
+  "nodes": {
+    "knot": { "mesh": { "geometry": { "torus_knot": {} }, "material": "glow" } },
+    "orbiters": {
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.18 } },
+        "material": "preset:chrome",
+        "instances": { "ring": { "count": 24, "radius": 2.6 } }
+      }
+    },
+    "hook": {
+      "transform": { "position": [0, -2.3, 1] },
+      "text": { "content": "Made by an agent", "font": "display_black", "animate_in": { "preset": "pop_in" } }
+    }
+  },
+  "timeline": {
+    "duration": 6,
+    "loop": "loop",
+    "tracks": {
+      "spin": {
+        "target": "knot",
+        "property": "rotation",
+        "keyframes": [
+          { "t": 0, "value": [0, 0, 0], "easing": "linear" },
+          { "t": 6, "value": [360, 720, 0] }
+        ]
+      }
+    }
+  },
+  "exports": {
+    "square": { "preset": "x_square", "captions": [{ "start": 0, "end": 3, "text": "One prompt." }] },
+    "story": { "preset": "x_portrait" },
+    "slide": { "preset": "slide_16x9" }
+  }
+}
+```
+
+### Stream it
+
+Agents send the scene as [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902) patches, one small step at a time. Every committed patch leaves a renderable scene, so viewers see it build up while the agent is still writing. A patch that would break the scene is rejected with a fix, and the last good scene stays on screen.
+
+```rust
+use motion_sdk_spec::{Dirty, SceneStream};
+
+let mut stream = SceneStream::new();
+
+// Uses a material that doesn't exist yet: accepted, with a warning.
+let step = stream
+    .apply_str(r#"{"op":"add","path":"/nodes/knot","value":{"mesh":{"geometry":{"torus_knot":{}},"material":"glow"}}}"#)
+    .unwrap();
+assert_eq!(step.report.warnings().count(), 1);
+
+stream
+    .apply_str(r#"{"op":"add","path":"/materials/glow","value":{"preset":"neon"}}"#)
+    .unwrap();
+
+// The change set tells the renderer what to update: here, one transform.
+let step = stream
+    .apply_str(r#"{"op":"replace","path":"/nodes/knot/transform/position","value":[0,1,0]}"#)
+    .unwrap();
+assert_eq!(step.changes.dirty, Dirty::TRANSFORM);
+
+// Done: strict validation passes.
+assert!(stream.finalize().is_clean());
+```
+
+### Fix it
+
+Validation returns structured issues with a JSON Pointer `path` and a `suggested_fix`, often a patch the agent can apply as is:
+
+```rust
+use motion_sdk_spec::{validate_str, Mode};
+
+let result = validate_str(
+    r#"{"nodes":{"orb":{"transform":{"postion":[0,1,0]}}}}"#,
+    Mode::Final,
+);
+let issue = &result.report.issues[0];
+assert_eq!(issue.path, "/nodes/orb/transform/postion");
+assert!(issue.suggested_fix.contains("did you mean `position`"));
+```
+
+```json
+{
+  "severity": "error",
+  "code": "unknown_field",
+  "path": "/nodes/orb/transform/postion",
+  "message": "unknown field `postion`, expected one of `position`, `rotation`, `scale`",
+  "suggested_fix": "did you mean `position`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/orb/transform/postion\",\"path\":\"/nodes/orb/transform/position\"}"
+}
+```
+
+The validator also catches dangling references, out-of-range values, hierarchy cycles, unsorted keyframes, wrong value types, unreachable states, loops that visibly jump, and export limits such as odd video sizes or X's duration cap.
+
+More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), an [interactive state machine](examples/interactive-state-machine.json) and a [slide hero](examples/slide-hero.json).
+
+## What's in the spec
+
+- **Nodes** in an id-keyed map with `parent` links: meshes (10 procedural geometries), 3D text with entrance animations, seeded particles, and groups.
+- **Instancing**: `mesh.instances` (`list`, `grid`, `ring`, `scatter`) draws any number of copies in one draw call.
+- **Materials**: PBR with 12 presets (`chrome`, `glass`, `neon`, `holographic`, ...), overridable field by field.
+- **Lighting**: 7 rigs (`studio_soft`, `neon_rim`, `golden_hour`, ...), custom lights, environment and post effects.
+- **Camera**: perspective or orthographic, with 8 move presets (`orbit`, `dolly_zoom`, `reveal_spin`, ...).
+- **Timeline**: keyframe tracks with 21 easings, spring presets, custom springs, cubic-bezier and steps; loop, once or ping-pong.
+- **State machines**: states that play or scroll-scrub clips and pin values; hover, click, scroll, in-view, timer, clip-end, key and custom triggers; spring transitions.
+- **Exports**: X presets (16:9, 1:1, 9:16, GIF, image), slide presets (16:9, 4:3, still) and web embeds, with seamless loops and captions.
+- **Determinism**: a scene `seed`, a portable PRNG and fixed-iteration math, so the same spec gives the same pixels.
+
+## Roadmap
+
+1. **Spec** (this milestone): types, JSON Schema, validation with fixes, patch streaming, examples.
+2. **Renderer core**: deterministic scene graph and timeline evaluation, wgpu PBR renderer, instancing and batching, native headless PNG.
+3. **Web**: wasm build on WebGPU with WebGL2 fallback, and a live web demo that renders patches as they stream.
+4. **Headless export**: MP4, GIF and PNG sequences with X presets, captions and seamless loops, from the `motion-sdk` CLI.
+5. **State machine runtime**: pointer, scroll and keyboard input in the browser.
+6. **`@motion-sdk/core` and `@motion-sdk/react`**, then Vue, Svelte, Solid and web components.
+7. **Agents**: Vercel AI SDK tools, `@motion-sdk/mcp`, and a self-review render tool that returns key frames.
+8. **Benchmarks** against Three.js on identical scenes ([plan](benchmarks/README.md)).
+9. **Polished demo**: one prompt to an X clip, a hero section and a slide.
+
+## Repository
+
+| Path | What |
+| --- | --- |
+| `crates/motion-sdk-spec` | The spec: types, schema, validation, patches |
+| `crates/motion-sdk-core` | Runtime core (planned) |
+| `crates/motion-sdk-render` | wgpu renderer (planned) |
+| `crates/motion-sdk-wasm` | Browser bindings (planned) |
+| `crates/motion-sdk-cli` | `motion-sdk` CLI (planned) |
+| `schema/` | Generated JSON Schemas for scenes, patches and reports |
+| `examples/` | Example scenes, validated in CI |
+| `skills/motion-sdk` | The agent skill |
+| `benchmarks/` | Three.js comparison plan and, later, the harness |
+
+## Development
+
+```bash
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+# after changing spec types
+UPDATE_SCHEMA=1 cargo test -p motion-sdk-spec schema
+```
+
+See [AGENTS.md](AGENTS.md) for principles and rules.
