@@ -79,6 +79,11 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows).
 - `post.color_management: "legacy"` + `"tone_mapping": "none"` reproduces the flat, washed-out look of older three.js demos (colors used as written, no linear-light conversion).
 
+## Outdoor scenes
+
+- Sky: `"environment": {"background": {"sky": {"zenith": "#4a3f9a", "horizon": "#ff9a62", "sun": {"azimuth": -10, "elevation": 4}, "clouds": {"coverage": 0.5}, "haze": 0.4}}}`. `{"sky": {}}` alone is a golden-hour sky. Azimuth is degrees clockwise from -z (the default view direction); `"sun": null` / `"clouds": null` turn them off. Clouds drift with `speed` and are seeded by the scene `seed`.
+- Leave `fog.color` out and fog takes the sky's horizon colour, so distant geometry melts into the sky.
+
 ## Presets
 
 - Materials: `matte_clay`, `glossy_plastic`, `chrome`, `brushed_metal`, `gold`, `glass`, `frosted_glass`, `ceramic`, `velvet`, `neon`, `holographic`, `toon`.
