@@ -150,47 +150,66 @@ impl Atlas {
             f32::INFINITY
         };
 
-        // Greedy word wrap into lines of (char, glyph id, x) in pixels.
-        let mut lines: Vec<Vec<(GlyphId, f32)>> = vec![Vec::new()];
-        let mut widths = vec![0.0f32];
-        for (li, para) in text.content.split('\n').enumerate() {
-            if li > 0 {
-                lines.push(Vec::new());
-                widths.push(0.0);
-            }
-            let mut pen = 0.0f32;
-            let mut prev: Option<GlyphId> = None;
-            for word in para.split_inclusive(' ') {
-                let ids: Vec<GlyphId> = word.chars().map(|c| font.glyph_id(c)).collect();
-                let word_w: f32 = ids.iter().map(|id| scaled.h_advance(*id) + spacing).sum();
-                let trimmed_w = word_w
-                    - if word.ends_with(' ') {
-                        scaled.h_advance(font.glyph_id(' ')) + spacing
-                    } else {
-                        0.0
-                    };
-                if pen > 0.0 && pen + trimmed_w > max_px {
+        // Greedy word wrap into lines of (glyph id, x) in pixels.
+        let wrap = |limit: f32| -> (Vec<Vec<(GlyphId, f32)>>, Vec<f32>) {
+            let mut lines: Vec<Vec<(GlyphId, f32)>> = vec![Vec::new()];
+            let mut widths = vec![0.0f32];
+            for (li, para) in text.content.split('\n').enumerate() {
+                if li > 0 {
                     lines.push(Vec::new());
                     widths.push(0.0);
-                    pen = 0.0;
-                    prev = None;
                 }
-                let line = lines.last_mut().expect("non-empty");
-                for id in ids {
-                    if let Some(p) = prev {
-                        pen += scaled.kern(p, id);
+                let mut pen = 0.0f32;
+                let mut prev: Option<GlyphId> = None;
+                for word in para.split_inclusive(' ') {
+                    let ids: Vec<GlyphId> = word.chars().map(|c| font.glyph_id(c)).collect();
+                    let word_w: f32 = ids.iter().map(|id| scaled.h_advance(*id) + spacing).sum();
+                    let trimmed_w = word_w
+                        - if word.ends_with(' ') {
+                            scaled.h_advance(font.glyph_id(' ')) + spacing
+                        } else {
+                            0.0
+                        };
+                    if pen > 0.0 && pen + trimmed_w > limit {
+                        lines.push(Vec::new());
+                        widths.push(0.0);
+                        pen = 0.0;
+                        prev = None;
                     }
-                    line.push((id, pen));
-                    pen += scaled.h_advance(id) + spacing;
-                    prev = Some(id);
+                    let line = lines.last_mut().expect("non-empty");
+                    for id in ids {
+                        if let Some(p) = prev {
+                            pen += scaled.kern(p, id);
+                        }
+                        line.push((id, pen));
+                        pen += scaled.h_advance(id) + spacing;
+                        prev = Some(id);
+                    }
+                    *widths.last_mut().expect("non-empty") = pen
+                        - if word.ends_with(' ') {
+                            scaled.h_advance(font.glyph_id(' ')) + spacing
+                        } else {
+                            0.0
+                        };
                 }
-                *widths.last_mut().expect("non-empty") = pen
-                    - if word.ends_with(' ') {
-                        scaled.h_advance(font.glyph_id(' ')) + spacing
-                    } else {
-                        0.0
-                    };
             }
+            (lines, widths)
+        };
+        let (mut lines, mut widths) = wrap(max_px);
+        // Balanced wrapping: the narrowest width that keeps the same number
+        // of lines, so captions break evenly instead of leaving an orphan.
+        if lines.len() > 1 && max_px.is_finite() {
+            let n = lines.len();
+            let (mut lo, mut hi) = (max_px * 0.3, max_px);
+            for _ in 0..18 {
+                let mid = (lo + hi) / 2.0;
+                if wrap(mid).0.len() <= n {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            (lines, widths) = wrap(hi);
         }
 
         // Center the block vertically on the node origin (cap-height based).
@@ -266,5 +285,30 @@ mod tests {
             .collect::<std::collections::BTreeSet<_>>();
         assert!(lines.len() >= 2);
         assert!(a.iter().all(|g| g.rect[0] >= -0.05), "left aligned");
+    }
+
+    #[test]
+    fn balanced_wrap_avoids_orphans() {
+        let t =
+            text(r#"{"content": "Made by an agent in 3 seconds", "size": 0.2, "max_width": 3.6}"#);
+        let mut q = Vec::new();
+        Atlas::new().layout(&t, &mut q);
+        let mut by_center: Vec<&GlyphQuad> = q.iter().collect();
+        by_center.sort_by(|a, b| (b.rect[1] + b.rect[3]).total_cmp(&(a.rect[1] + a.rect[3])));
+        let mut rows: Vec<(f32, f32, f32)> = Vec::new(); // (center, min x, max x)
+        for g in by_center {
+            let c = (g.rect[1] + g.rect[3]) / 2.0;
+            match rows.last_mut() {
+                Some(r) if (r.0 - c).abs() < 0.12 => {
+                    r.1 = r.1.min(g.rect[0]);
+                    r.2 = r.2.max(g.rect[2]);
+                }
+                _ => rows.push((c, g.rect[0], g.rect[2])),
+            }
+        }
+        let widths: Vec<f32> = rows.iter().map(|r| r.2 - r.1).collect();
+        assert_eq!(widths.len(), 2, "{widths:?}");
+        let ratio = widths[0].min(widths[1]) / widths[0].max(widths[1]);
+        assert!(ratio > 0.6, "balanced lines: {widths:?}");
     }
 }
