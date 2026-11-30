@@ -229,6 +229,9 @@ impl Evaluator {
     /// Bring the evaluator up to date after a committed patch, doing only the
     /// work its change set requires.
     pub fn sync(&mut self, scene: &Scene, changes: &ChangeSet) {
+        // Prefabs and repeats are evaluated as the plain nodes they expand to.
+        let changes = changes.for_expanded(scene);
+        let scene = &*scene.expanded();
         let d = changes.dirty;
         if d.contains(Dirty::STRUCTURE) {
             self.graph = SceneGraph::build(scene);
