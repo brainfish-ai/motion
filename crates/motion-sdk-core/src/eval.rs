@@ -13,6 +13,7 @@ use motion_sdk_spec::InputEvent;
 use crate::camera::CameraState;
 use crate::follow::Traffic;
 use crate::graph::{trs, NodeIndex, SceneGraph};
+use crate::runtime::Overrides;
 use crate::state_machine::{compile_clips, Clip, Inputs, MachineRuntime};
 
 /// Animated local properties of one node.
@@ -199,6 +200,7 @@ pub struct Evaluator {
     scratch_vis: Vec<bool>,
     shots: Vec<Shot>,
     shot_follow: Vec<Option<NodeIndex>>,
+    overrides: Overrides,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -231,6 +233,7 @@ impl Evaluator {
             scratch_vis: Vec::new(),
             shots: Vec::new(),
             shot_follow: Vec::new(),
+            overrides: Overrides::default(),
         };
         e.sync(
             scene,
@@ -255,6 +258,7 @@ impl Evaluator {
         let d = changes.dirty;
         if d.contains(Dirty::STRUCTURE) {
             self.graph = SceneGraph::build(scene);
+            self.overrides.reset(self.graph.len());
             self.base.clear();
             self.visible.clear();
             for id in &self.graph.ids {
@@ -305,6 +309,17 @@ impl Evaluator {
         let n = self.graph.len();
         self.scratch_a.resize(n, NodeAnim::default());
         self.scratch_b.resize(n, NodeAnim::default());
+        self.overrides.resize(n);
+    }
+
+    /// Host-set transforms and camera that win over the scene (see
+    /// [`crate::runtime`]).
+    pub fn overrides(&self) -> &Overrides {
+        &self.overrides
+    }
+
+    pub fn overrides_mut(&mut self) -> &mut Overrides {
+        &mut self.overrides
     }
 
     /// State machine runtimes, in name order.
@@ -385,9 +400,13 @@ impl Evaluator {
         } else {
             out.paths.clear();
         }
+        self.overrides.apply_nodes(&mut out.local);
         self.compose_world(out);
         if let Some(cam) = self.shot_camera(lt, out) {
             out.camera = Some(cam);
+        }
+        if let Some(cam) = out.camera.as_mut() {
+            self.overrides.apply_camera(cam);
         }
     }
 
@@ -475,6 +494,52 @@ mod tests {
         assert_eq!(f.world[child].w_axis.truncate(), Vec3::new(2.0, 2.0, 0.0));
         assert!((f.world_opacity[child] - 0.25).abs() < 1e-6);
         assert_eq!(f.camera.unwrap().fov, 30.0);
+    }
+
+    #[test]
+    fn overrides_win_over_tracks_and_reset_on_structure() {
+        use crate::runtime::{CameraOverride, NodeOverride};
+        let mut stream = SceneStream::from_value(&serde_json::from_str(SPIN).unwrap()).unwrap();
+        let mut e = Evaluator::new(stream.scene());
+        let root = e.graph().index_of("root").unwrap();
+        let child = e.graph().index_of("child").unwrap() as usize;
+        e.overrides_mut().set(
+            root,
+            Some(NodeOverride {
+                position: Vec3::new(10.0, 0.0, 0.0),
+                rotation: Vec3::ZERO,
+                scale: Vec3::ONE,
+            }),
+        );
+        e.overrides_mut().set_camera(Some(CameraOverride {
+            position: Vec3::new(0.0, 50.0, 1.0),
+            target: Vec3::ZERO,
+            fov: 40.0,
+        }));
+        let f = e.evaluate(1.0);
+        assert_eq!(f.world[child].w_axis.truncate(), Vec3::new(10.0, 2.0, 0.0));
+        let cam = f.camera.unwrap();
+        assert_eq!((cam.position.y, cam.fov), (50.0, 40.0));
+        // Transform patches leave overrides in place; structure changes drop them.
+        let applied = stream
+            .apply_str(
+                r#"{"op":"replace","path":"/nodes/child/transform/position","value":[0,3,0]}"#,
+            )
+            .unwrap();
+        e.sync(stream.scene(), &applied.changes);
+        assert!(e.overrides().get(root).is_some());
+        let applied = stream
+            .apply_str(r#"{"op":"add","path":"/nodes/extra","value":{}}"#)
+            .unwrap();
+        e.sync(stream.scene(), &applied.changes);
+        assert!(e.overrides().get(root).is_none());
+        e.overrides_mut().set(root, None);
+        assert_eq!(
+            e.evaluate(1.0).world[e.graph().index_of("root").unwrap() as usize]
+                .w_axis
+                .x,
+            2.0
+        );
     }
 
     #[test]
