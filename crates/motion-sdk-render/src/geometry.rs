@@ -89,6 +89,7 @@ impl MeshData {
 /// Build the mesh for a geometry. Segment counts are fixed per variant so the
 /// output is deterministic.
 pub fn build(g: &Geometry) -> MeshData {
+    // Models come from their loaded file (`model::Model::select`).
     let mut m = MeshData::default();
     match *g {
         Geometry::Box { size } => cube(&mut m, Vec3::from(size), 0.0),
@@ -169,6 +170,7 @@ pub fn build(g: &Geometry) -> MeshData {
             });
         }
         Geometry::Icosahedron { radius, detail } => icosphere(&mut m, radius, detail.min(6)),
+        Geometry::Model(_) => {}
         Geometry::Terrain(t) => {
             let n = t.resolution.clamp(2, 512);
             let [w, d] = t.size;

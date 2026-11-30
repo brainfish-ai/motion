@@ -1855,6 +1855,19 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 6.0,
             );
         }
+        Geometry::Model(m) => {
+            if m.src.trim().is_empty() {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/model/src"),
+                    "model src is empty",
+                    "use a .glb path next to the scene, a URL, or a data:model/gltf-binary;base64 URI",
+                );
+            }
+            if let Some(f) = m.fit {
+                pos(cx, "model", "fit", f);
+            }
+        }
         Geometry::Terrain(t) => {
             pos(cx, "terrain", "size", t.size[0].min(t.size[1]));
             pos(cx, "terrain", "scale", t.scale);
@@ -2405,6 +2418,32 @@ mod tests {
         let ok = json!({"nodes": {"hero": {}}, "post": {"mist": 0.3, "exposure": -1,
             "grade": {"contrast": 1.1, "shadows": "#203040"}, "dof": {"focus": "hero"}}});
         assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[test]
+    fn model_geometry_checks_src_and_fit() {
+        let model = |m: Value| json!({"nodes": {"car": {"mesh": {"geometry": {"model": m}}}}});
+        assert!(issues(
+            model(json!({"src": "car.glb", "mesh": "Body", "fit": 4})),
+            Mode::Final
+        )
+        .is_empty());
+        let found = issues(model(json!({"src": " ", "fit": 0})), Mode::Final);
+        let paths: Vec<&str> = found.iter().map(|i| i.path.as_str()).collect();
+        assert!(
+            paths.contains(&"/nodes/car/mesh/geometry/model/src"),
+            "{paths:?}"
+        );
+        assert!(
+            paths.contains(&"/nodes/car/mesh/geometry/model/fit"),
+            "{paths:?}"
+        );
+        let typo = &issues(model(json!({"src": "car.glb", "fitt": 2})), Mode::Final)[0];
+        assert!(
+            typo.suggested_fix.contains("`fit`"),
+            "{}",
+            typo.suggested_fix
+        );
     }
 
     #[test]
