@@ -1,6 +1,6 @@
 [package]
-name = "scenewright-render"
-description = "Scenewright lean wgpu renderer (planned)."
+name = "motionsdk-render"
+description = "MotionSDK lean wgpu renderer (planned)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-scenewright-core.workspace = true
+motionsdk-core.workspace = true
 
 [lints]
 workspace = true

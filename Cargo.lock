@@ -21,6 +21,44 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "motionsdk-cli"
+version = "0.1.0"
+dependencies = [
+ "motionsdk-spec",
+]
+
+[[package]]
+name = "motionsdk-core"
+version = "0.1.0"
+dependencies = [
+ "motionsdk-spec",
+]
+
+[[package]]
+name = "motionsdk-render"
+version = "0.1.0"
+dependencies = [
+ "motionsdk-core",
+]
+
+[[package]]
+name = "motionsdk-spec"
+version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+]
+
+[[package]]
+name = "motionsdk-wasm"
+version = "0.1.0"
+dependencies = [
+ "motionsdk-render",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -56,44 +94,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "scenewright-cli"
-version = "0.1.0"
-dependencies = [
- "scenewright-spec",
-]
-
-[[package]]
-name = "scenewright-core"
-version = "0.1.0"
-dependencies = [
- "scenewright-spec",
-]
-
-[[package]]
-name = "scenewright-render"
-version = "0.1.0"
-dependencies = [
- "scenewright-core",
-]
-
-[[package]]
-name = "scenewright-spec"
-version = "0.1.0"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
- "serde_path_to_error",
-]
-
-[[package]]
-name = "scenewright-wasm"
-version = "0.1.0"
-dependencies = [
- "scenewright-render",
 ]
 
 [[package]]
