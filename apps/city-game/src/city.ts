@@ -181,3 +181,14 @@ export function onRoad(x: number, z: number): boolean {
   const mz = ((z % BLOCK) + BLOCK) % BLOCK;
   return mx < h || mx > BLOCK - h || mz < h || mz > BLOCK - h;
 }
+
+/** Height of the ground at (x, z): road 0, sidewalk 0.24, inner lot 0.29. */
+export function groundY(x: number, z: number): number {
+  if (onRoad(x, z)) return 0;
+  const h = ROAD / 2;
+  const mx = ((x % BLOCK) + BLOCK) % BLOCK;
+  const mz = ((z % BLOCK) + BLOCK) % BLOCK;
+  const inner = h + WALK;
+  if (x < 0 || z < 0 || x > SIZE || z > SIZE) return 0;
+  return mx > inner && mx < BLOCK - inner && mz > inner && mz < BLOCK - inner ? 0.29 : 0.24;
+}
