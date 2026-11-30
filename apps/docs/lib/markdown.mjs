@@ -1,0 +1,109 @@
+// Every docs page as plain Markdown, for agents: `/docs/<page>.md`,
+// `/llms.txt` and `/llms-full.txt`. The MDX components become Markdown:
+// `<SchemaTable>` a property table from the schema, `<Example>` the scene JSON
+// and a link to its render, `<Cards>` a list of links.
+
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { contentFiles, describeDef, docsRoot, urlOf } from "./schema.mjs"
+
+export function frontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n?/)
+  const data = {}
+  if (m) {
+    for (const line of m[1].split("\n")) {
+      const kv = line.match(/^(\w+):\s*(.*)$/)
+      if (kv) data[kv[1]] = kv[2].replace(/^["']|["']$/g, "")
+    }
+  }
+  return { data, body: m ? text.slice(m[0].length) : text }
+}
+
+const cell = (s = "") => String(s).replace(/\n(?!\n)/g, " ").replace(/\|/g, "\\|")
+
+function fieldsTable(fields) {
+  const rows = fields.map(
+    (f) =>
+      `| \`${f.name}\`${f.required ? " (required)" : ""} | \`${cell(f.type)}\` | ${f.default !== undefined ? `\`${cell(f.default)}\`` : "—"} | ${cell(f.description)} |`
+  )
+  return ["| Property | Type | Default | Description |", "| --- | --- | --- | --- |", ...rows].join("\n")
+}
+
+/** A schema `$def` as Markdown. */
+export function schemaMarkdown(def, title) {
+  const d = describeDef(def)
+  const out = [`### ${title ?? def}`]
+  if (d.description) out.push(cell(d.description))
+  if (d.type) out.push(`Type: \`${d.type}\``)
+  if (d.fields.length) out.push(fieldsTable(d.fields))
+  if (d.values.length) {
+    out.push(
+      ["| Value | Description |", "| --- | --- |", ...d.values.map((v) => `| \`${JSON.stringify(v.value)}\` | ${cell(v.description)} |`)].join("\n")
+    )
+  }
+  for (const v of d.variants) {
+    out.push(`- \`{"${v.name}": ${v.type ?? "{ … }"}}\`${v.description ? `: ${cell(v.description)}` : ""}`)
+    if (v.fields.length) out.push(fieldsTable(v.fields))
+  }
+  return out.join("\n\n")
+}
+
+function renderPath(name) {
+  for (const ext of ["gif", "png", "jpg"]) {
+    if (existsSync(path.join(docsRoot, "public/renders", `${name}.${ext}`))) return `/renders/${name}.${ext}`
+  }
+}
+
+function exampleMarkdown(name, site) {
+  const code = readFileSync(path.join(docsRoot, "examples", `${name}.json`), "utf8").trim()
+  const render = renderPath(name)
+  return [
+    `\`\`\`json title="apps/docs/examples/${name}.json"\n${code}\n\`\`\``,
+    render ? `![Render of ${name}](${site}${render})` : "",
+  ].filter(Boolean).join("\n\n")
+}
+
+const attr = (tag, name) => tag.match(new RegExp(`${name}="([^"]*)"`))?.[1]
+
+/** An MDX page's body as Markdown. Links stay absolute paths unless `site` is set. */
+export function toMarkdown(body, { site = "" } = {}) {
+  // Leave fenced code alone.
+  return body
+    .split(/^(```[\s\S]*?^```)$/m)
+    .map((part, i) => {
+      if (i % 2) return part
+      return part
+        .replace(/<SchemaTable\s+([^>]*?)\/>/g, (_, a) => schemaMarkdown(attr(a, "def"), attr(a, "title")))
+        .replace(/<Example\s+([^>]*?)\/>/g, (_, a) => exampleMarkdown(attr(a, "name"), site))
+        .replace(/<Card\s+([\s\S]*?)\/>/g, (_, a) => {
+          const d = attr(a, "description")
+          return `- [${attr(a, "title")}](${site}${attr(a, "href")})${d ? `: ${d}` : ""}`
+        })
+        .replace(/<Callout(?:\s+type="(\w+)")?>\s*([\s\S]*?)\s*<\/Callout>/g, (_, t, inner) =>
+          `> **${t === "todo" ? "Coming soon" : t === "warning" ? "Warning" : "Note"}:** ${inner.trim()}`
+        )
+        .replace(/<\/?(Cards|Steps)>\n?/g, "")
+        .replace(/\]\((\/[^)]*)\)/g, (_, href) => `](${site}${href})`)
+    })
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
+
+/** Every page: its URL, title, description, section and Markdown. */
+export function allPages({ site = "" } = {}) {
+  return contentFiles()
+    .map((file) => {
+      const { data, body } = frontmatter(readFileSync(file, "utf8"))
+      const url = urlOf(file)
+      const section = url.split("/")[2] ?? "concepts"
+      return {
+        file,
+        url,
+        section,
+        title: data.title,
+        description: data.description,
+        markdown: `# ${data.title}\n\n${data.description ? `${data.description}\n\n` : ""}${toMarkdown(body, { site })}\n`,
+      }
+    })
+}
