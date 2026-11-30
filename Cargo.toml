@@ -27,7 +27,7 @@ bytemuck = { version = "1", features = ["derive"] }
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl"] }
 pollster = "1"
 png = "0.18"
-ab_glyph = "0.2"
+ab_glyph = { version = "0.2", default-features = false, features = ["libm"] }
 allocation-counter = "0.8"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 clap = { version = "4", features = ["derive"] }
