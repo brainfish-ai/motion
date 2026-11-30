@@ -107,6 +107,8 @@ struct Item {
     transparent: bool,
     /// Shadow flags: 1 = casts, 2 = receives.
     shadow_flags: f32,
+    /// Hit-testable by pointer input.
+    interactive: bool,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -428,7 +430,10 @@ impl MeshPass {
         self.items.clear();
         let mut used = vec![false; self.meshes.len()];
         for (i, id) in graph.ids.iter().enumerate() {
-            let Some(mesh) = scene.nodes.get(id).and_then(|n| n.mesh.as_ref()) else {
+            let Some(node) = scene.nodes.get(id) else {
+                continue;
+            };
+            let Some(mesh) = node.mesh.as_ref() else {
                 continue;
             };
             let mesh_idx = self.mesh_index(device, &mesh.geometry);
@@ -472,6 +477,7 @@ impl MeshPass {
                 material: mat.index,
                 transparent: mat.transparent,
                 shadow_flags,
+                interactive: node.interactive,
                 instances,
             });
         }
@@ -601,6 +607,48 @@ impl MeshPass {
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
+    }
+
+    /// Nearest interactive, visible mesh node hit by the ray (bounding-sphere
+    /// test per instance) and the hit distance along `dir` (normalized).
+    pub fn pick(&self, frame: &FrameState, origin: Vec3, dir: Vec3) -> Option<(u32, f32)> {
+        let mut best: Option<(u32, f32)> = None;
+        for item in &self.items {
+            let n = item.node as usize;
+            if !item.interactive
+                || n >= frame.world.len()
+                || !frame.world_visible[n]
+                || frame.world_opacity[n] <= 0.0
+            {
+                continue;
+            }
+            let radius = self.meshes[item.mesh as usize].radius;
+            for (local, _) in &item.instances {
+                let model = frame.world[n] * *local;
+                let center = model.w_axis.truncate();
+                let scale = model
+                    .x_axis
+                    .truncate()
+                    .length()
+                    .max(model.y_axis.truncate().length())
+                    .max(model.z_axis.truncate().length());
+                let r = radius * scale;
+                // Ray / sphere: |o + t d - c|^2 = r^2.
+                let oc = origin - center;
+                let b = oc.dot(dir);
+                let c = oc.length_squared() - r * r;
+                let disc = b * b - c;
+                if disc < 0.0 {
+                    continue;
+                }
+                let sq = disc.sqrt();
+                let t = if -b - sq >= 0.0 { -b - sq } else { -b + sq };
+                if t >= 0.0 && best.is_none_or(|(_, bt)| t < bt) {
+                    best = Some((item.node, t));
+                }
+            }
+        }
+        best
     }
 
     /// Per-frame CPU work: cull and batch instances (no allocation once

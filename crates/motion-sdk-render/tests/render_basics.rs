@@ -204,3 +204,30 @@ fn shadow_darkens_the_floor_under_a_caster() {
         .unwrap();
     assert!(darkest < -40, "shadow darkens the floor by {darkest}");
 }
+
+#[test]
+fn pick_hits_the_nearest_interactive_mesh() {
+    let scene = scene(
+        r#"{
+        "canvas": { "width": 200, "height": 200 },
+        "camera": { "position": [0, 0, 6], "target": [0, 0, 0], "fov": 40 },
+        "nodes": {
+            "back": { "transform": { "position": [0, 0, -2] }, "mesh": { "geometry": { "sphere": { "radius": 1 } } } },
+            "front": { "mesh": { "geometry": { "sphere": { "radius": 0.5 } } } },
+            "ghost": { "interactive": false, "transform": { "position": [0, 0, 2] }, "mesh": { "geometry": { "sphere": { "radius": 0.3 } } } },
+            "side": { "transform": { "position": [2, 0, 0] }, "mesh": { "geometry": { "box": {} } } }
+        }
+    }"#,
+    );
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    r.prepare(0.0, RenderOptions::new(200, 200));
+    let id = |i: Option<u32>| i.map(|i| r.evaluator().graph().ids[i as usize].clone());
+    assert_eq!(id(r.pick(0.5, 0.5)).as_deref(), Some("front"));
+    // Off the front sphere but inside the bigger one behind it.
+    assert_eq!(id(r.pick(0.5, 0.36)).as_deref(), Some("back"));
+    assert!(id(r.pick(0.5, 0.5)).as_deref() != Some("ghost"));
+    assert_eq!(id(r.pick(0.02, 0.02)), None);
+    assert_eq!(id(r.pick(0.95, 0.5)).as_deref(), Some("side"));
+}
