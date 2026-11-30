@@ -3,7 +3,7 @@ title: 2D Motion Graphics
 description: Flat, fast-cut launch promos and UI animations with an orthographic camera.
 ---
 
-Motion SDK started in 3D, and 2D motion graphics are landing now. Today you can build flat scenes with an orthographic camera, unlit or flat-shaded planes and rounded boxes, image textures, 3D text with entrances, springs and hard cuts between shots.
+Motion SDK started in 3D, and 2D motion graphics are landing now. Today you can build flat scenes with an orthographic camera, unlit or flat-shaded planes and rounded boxes, gradient fills, image textures, 3D text with entrances, springs and hard cuts between shots.
 
 ```json
 {
@@ -17,7 +17,13 @@ Motion SDK started in 3D, and 2D motion graphics are landing now. Today you can 
 }
 ```
 
-<Callout type="todo">Gradient fills on shapes. This page will document the new material fields once they merge.</Callout>
+## Gradient Fills
+
+Give a texture a CSS-style `linear-gradient(...)` or `radial-gradient(...)` as its `src`, then map it on an unlit material. Keep the material `color` white so the gradient shows as written. See [Textures](/docs/features/textures#gradients) for the syntax.
+
+<Example name="gradients" caption="A linear gradient on a card, a radial glow, and a bar that fades out at both ends." />
+
+## Coming Soon
 
 <Callout type="todo">2D vector shapes: rectangles, circles, polygons and paths with fills and strokes.</Callout>
 

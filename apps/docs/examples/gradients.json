@@ -1,0 +1,51 @@
+{
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 10,
+    "position": [0, 0, 10]
+  },
+  "environment": { "background": { "solid": "#0b0f1a" } },
+  "textures": {
+    "sunrise": {
+      "src": "linear-gradient(135deg, #ff6a3d, #ffb347 45%, #4a3f9a)"
+    },
+    "glow": {
+      "src": "radial-gradient(at 50% 40%, #ffffff, #0a84ff 55%, #001a4a)"
+    },
+    "fade": {
+      "src": "linear-gradient(90deg, #0a84ff00, #0a84ff 50%, #0a84ff00)"
+    }
+  },
+  "materials": {
+    "sunrise": {
+      "color": "#ffffff",
+      "unlit": true,
+      "map": { "texture": "sunrise" }
+    },
+    "glow": { "color": "#ffffff", "unlit": true, "map": { "texture": "glow" } },
+    "fade": { "color": "#ffffff", "unlit": true, "map": { "texture": "fade" } }
+  },
+  "nodes": {
+    "card": {
+      "transform": { "position": [-4.2, 0.8, 0] },
+      "mesh": {
+        "geometry": { "rounded_box": { "size": [6, 4, 0.1], "radius": 0.05 } },
+        "material": "sunrise"
+      }
+    },
+    "orb": {
+      "transform": { "position": [4, 0.8, 0] },
+      "mesh": {
+        "geometry": { "plane": { "size": [4, 4] } },
+        "material": "glow"
+      }
+    },
+    "bar": {
+      "transform": { "position": [0, -3, 0] },
+      "mesh": {
+        "geometry": { "plane": { "size": [14, 1] } },
+        "material": "fade"
+      }
+    }
+  }
+}

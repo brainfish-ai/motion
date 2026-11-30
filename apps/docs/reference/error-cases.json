@@ -64,6 +64,11 @@
     "mode": "final",
     "scene": "{\"materials\": {\"m\": {\"color\": \"red\"}}}"
   },
+  "invalid_gradient": {
+    "description": "A `linear-gradient(...)` or `radial-gradient(...)` texture source that doesn't parse.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"fade\": {\"src\": \"linear-gradient(90deg, blue, #fff)\"}}, \"materials\": {\"m\": {\"map\": {\"texture\": \"fade\"}}}, \"nodes\": {\"card\": {\"mesh\": {\"geometry\": {\"plane\": {}}, \"material\": \"m\"}}}}"
+  },
   "invalid_id": {
     "description": "An id with characters outside `[A-Za-z0-9_-]`.",
     "mode": "final",
