@@ -407,6 +407,11 @@ pub struct Text {
     /// Built-in entrance animation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animate_in: Option<TextAnimation>,
+    /// Content that changes over time: a counter, a scramble reveal or
+    /// word swaps (authoring builds).
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dynamic: Option<crate::TextDynamic>,
 }
 
 /// Bundled, license-clean fonts (deterministic glyph output).

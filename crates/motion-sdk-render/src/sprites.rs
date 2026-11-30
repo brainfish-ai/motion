@@ -36,6 +36,21 @@ struct TextItem {
     color: [f32; 3],
     size: f32,
     anim: Option<TextAnimation>,
+    #[cfg(feature = "motion-graphics")]
+    dynamic: Option<Box<DynamicText>>,
+}
+
+/// Content that changes over time, re-laid out when the string changes.
+#[cfg(feature = "motion-graphics")]
+struct DynamicText {
+    spec: motion_sdk_spec::TextDynamic,
+    /// The node's own `content`.
+    base: String,
+    /// The text as currently laid out (content = what is shown).
+    text: motion_sdk_spec::Text,
+    scratch: String,
+    /// When the shown string appeared, if the entrance replays from there.
+    since: Option<f64>,
 }
 
 struct ParticleItem {
@@ -375,12 +390,37 @@ impl SpritePass {
                 let mut quads = Vec::new();
                 self.atlas.layout(text, &mut quads);
                 total += quads.len();
+                // Rasterise every glyph a dynamic text can show now, and make
+                // room for its longest string.
+                #[cfg(feature = "motion-graphics")]
+                let dynamic = text.dynamic.as_ref().map(|d| {
+                    let mut probe = text.clone();
+                    let mut scratch = Vec::new();
+                    let mut most = quads.len();
+                    for c in d.candidates(&text.content) {
+                        probe.content = c;
+                        scratch.clear();
+                        self.atlas.layout(&probe, &mut scratch);
+                        most = most.max(scratch.len());
+                    }
+                    total += most - quads.len();
+                    probe.content = text.content.clone();
+                    Box::new(DynamicText {
+                        spec: d.clone(),
+                        base: text.content.clone(),
+                        text: probe,
+                        scratch: String::new(),
+                        since: None,
+                    })
+                });
                 self.texts.push(TextItem {
                     node: i as u32,
                     quads,
                     color: text_color(scene, text.material.as_deref(), self.legacy),
                     size: text.size,
                     anim: text.animate_in.clone(),
+                    #[cfg(feature = "motion-graphics")]
+                    dynamic,
                 });
             }
             if let Some(p) = &node.particles {
@@ -426,12 +466,26 @@ impl SpritePass {
     pub fn build(&mut self, frame: &FrameState, t: f64) -> (u32, u32) {
         self.instances.clear();
         let mut texts = 0;
-        for item in &self.texts {
+        for item in &mut self.texts {
             let n = item.node as usize;
             if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
                 continue;
             }
             texts += 1;
+            #[allow(unused_mut)]
+            let mut anim_t = t;
+            #[cfg(feature = "motion-graphics")]
+            if let Some(d) = &mut item.dynamic {
+                d.since = d.spec.content(&d.base, t, &mut d.scratch);
+                if d.scratch != d.text.content {
+                    std::mem::swap(&mut d.text.content, &mut d.scratch);
+                    item.quads.clear();
+                    self.atlas.layout(&d.text, &mut item.quads);
+                }
+                if let (Some(s), Some(a)) = (d.since, &item.anim) {
+                    anim_t = a.start + (t - s);
+                }
+            }
             let m = frame.world[n].to_cols_array_2d();
             let opacity = frame.world_opacity[n];
             let color = frame.local[n]
@@ -442,7 +496,7 @@ impl SpritePass {
                 })
                 .unwrap_or(item.color);
             for q in &item.quads {
-                let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, t);
+                let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
                 if alpha <= 0.0 || scale <= 0.0 {
                     continue;
                 }

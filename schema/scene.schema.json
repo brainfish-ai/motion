@@ -581,6 +581,62 @@
       ],
       "type": "string"
     },
+    "Counter": {
+      "additionalProperties": false,
+      "description": "A number counting from `from` to `to`.",
+      "properties": {
+        "decimals": {
+          "description": "Digits after the decimal point.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "duration": {
+          "default": 1.0,
+          "description": "Seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "ease_out_cubic",
+          "description": "How the count speeds up and slows down (ease-out by default)."
+        },
+        "from": {
+          "default": 0.0,
+          "description": "Starting value.",
+          "format": "double",
+          "type": "number"
+        },
+        "prefix": {
+          "description": "Text before the number, e.g. `\"$\"`.",
+          "type": "string"
+        },
+        "separator": {
+          "description": "Put this between thousands, e.g. `\",\"` for `12,500`.",
+          "type": "string"
+        },
+        "start": {
+          "default": 0.0,
+          "description": "Seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "suffix": {
+          "description": "Text after the number, e.g. `\"%\"`.",
+          "type": "string"
+        },
+        "to": {
+          "description": "Final value, held once the count ends.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
+    },
     "Curve": {
       "description": "Interpolation between keyframes.",
       "enum": [
@@ -3781,6 +3837,40 @@
       ],
       "type": "object"
     },
+    "Scramble": {
+      "additionalProperties": false,
+      "description": "Random characters resolving into `content`.",
+      "properties": {
+        "charset": {
+          "description": "Characters to flicker through.",
+          "type": "string"
+        },
+        "duration": {
+          "default": 1.0,
+          "description": "Seconds until the last character settles.",
+          "format": "double",
+          "type": "number"
+        },
+        "glitch": {
+          "description": "Keep flickering this share of characters forever (0 = all settle):\na permanent glitch ticker.",
+          "format": "float",
+          "type": "number"
+        },
+        "rate": {
+          "default": 24.0,
+          "description": "Flicker changes per second.",
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "default": 0.0,
+          "description": "Seconds.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "ScrubSource": {
       "description": "Input that scrubs a clip (0..1 maps to the clip's 0..duration).",
       "oneOf": [
@@ -4571,6 +4661,39 @@
         }
       ]
     },
+    "Swap": {
+      "additionalProperties": false,
+      "description": "Whole strings shown one after another.",
+      "properties": {
+        "every": {
+          "default": 1.0,
+          "description": "Seconds per word.",
+          "format": "double",
+          "type": "number"
+        },
+        "loop": {
+          "description": "Start over after the last word (otherwise it stays).",
+          "type": "boolean"
+        },
+        "start": {
+          "default": 0.0,
+          "description": "Seconds when the second word appears is `start + every`.",
+          "format": "double",
+          "type": "number"
+        },
+        "words": {
+          "description": "The strings, in order (the first shows from `start`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "words"
+      ],
+      "type": "object"
+    },
     "Terrain": {
       "additionalProperties": false,
       "description": "A noise heightfield on the XZ plane, centred on the node.",
@@ -4774,6 +4897,17 @@
           "format": "float",
           "type": "number"
         },
+        "dynamic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextDynamic"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Content that changes over time: a counter, a scramble reveal or\nword swaps (authoring builds)."
+        },
         "font": {
           "$ref": "#/$defs/Font",
           "default": "inter_bold"
@@ -4871,6 +5005,50 @@
           "const": "tumble_in",
           "description": "Each letter tumbles in from a scattered, tilted start towards the\ncamera (seeded, so every render matches).",
           "type": "string"
+        }
+      ]
+    },
+    "TextDynamic": {
+      "description": "How a text node's content changes over time (overrides `content` while\nit plays; `content` is still the layout used for sizing).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Count from `from` to `to`, e.g. a price ticking up.",
+          "properties": {
+            "counter": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "counter"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Random characters that resolve into `content` left to right.",
+          "properties": {
+            "scramble": {
+              "$ref": "#/$defs/Scramble"
+            }
+          },
+          "required": [
+            "scramble"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cycle through whole strings; the entrance animation replays on each.",
+          "properties": {
+            "swap": {
+              "$ref": "#/$defs/Swap"
+            }
+          },
+          "required": [
+            "swap"
+          ],
+          "type": "object"
         }
       ]
     },

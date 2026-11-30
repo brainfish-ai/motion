@@ -31,6 +31,8 @@ pub mod schema;
 pub mod shape;
 pub mod shot;
 pub mod state_machine;
+#[cfg(feature = "authoring")]
+pub mod text_dynamic;
 pub mod timeline;
 pub mod validate;
 pub mod value_de;
@@ -56,6 +58,8 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 pub use shape::Shape;
 pub use shot::*;
 pub use state_machine::*;
+#[cfg(feature = "authoring")]
+pub use text_dynamic::TextDynamic;
 pub use timeline::*;
 pub use validate::{
     did_you_mean, validate_scene, validate_str, validate_value, Issue, Mode, Report, Severity,
