@@ -184,7 +184,7 @@
       "properties": {
         "amount": {
           "default": 1.0,
-          "description": "Strength of the move (1 = tuned default).",
+          "description": "Strength of the move (1 = tuned default). For `orbit` it is the number\nof full turns (rounded, at least 1) so loops stay seamless; for the\nother presets it scales distance/angle.",
           "format": "float",
           "maximum": 10.0,
           "minimum": 0.0,
