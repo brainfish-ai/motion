@@ -45,6 +45,8 @@
   "ExportTarget.width": "Override the preset's width in pixels (MP4 needs an even number).",
   "FlatArea.falloff": "Distance over which the flat area blends back into the hills.",
   "FlatArea.radius": "Radius of the flat area.",
+  "FloodFill.to": "The opposite corner `[x, z]`. Must be past `from` on both axes.",
+  "FloodSource.radius": "Radius of the disc the water pours in over, in world units.",
   "Fog.density": "How thick the fog is.",
   "Follow.easing": "Timing curve for travel in duration mode.",
   "Follow.end": "What happens at the end of the path: stop, loop or ping-pong.",

@@ -13,7 +13,7 @@ const out = path.join(docsRoot, "public/renders")
 mkdirSync(out, { recursive: true })
 
 // Time of the still, or a GIF's [start, seconds].
-const stills = { shots: 1, text: 2.5, physics: 1.6, paths: 2, particles: 2, "node-lights": 1.5, water: 1, export: 1 }
+const stills = { flood: 2.5, shots: 1, text: 2.5, physics: 1.6, paths: 2, particles: 2, "node-lights": 1.5, water: 1, export: 1 }
 const gifs = { easing: [0, 3], timeline: [0, 3], models: [0, 3], "state-machines": null }
 
 const only = process.argv.slice(2)
