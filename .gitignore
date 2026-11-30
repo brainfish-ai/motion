@@ -7,3 +7,4 @@ node_modules/
 /apps/playground/dist/
 /apps/playground/test-results/
 /apps/playground/playwright-report/
+/.web-tools
