@@ -1,5 +1,7 @@
 //! The bundled examples must be valid, warning-free, and streamable as small
-//! patches where every intermediate scene is renderable.
+//! patches where every intermediate scene is renderable. They need the full
+//! validator and prefab expansion (the default `authoring` feature).
+#![cfg(feature = "authoring")]
 
 use std::path::PathBuf;
 

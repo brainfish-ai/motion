@@ -9,6 +9,12 @@ repository.workspace = true
 authors.workspace = true
 publish = false
 
+[features]
+default = ["authoring"]
+# Prefab/repeat expansion, the semantic validator and JSON-Pointer error
+# paths. Native tools keep it; the lean browser player drops it.
+authoring = []
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

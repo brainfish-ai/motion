@@ -13,11 +13,14 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["webgpu"]
-# Browser backends. Each build gets one: the small WebGPU bundle, and a WebGL2
-# fallback bundle (wgpu-core + naga) the loader fetches only when needed.
+default = ["webgpu", "authoring"]
+# Browser backends. Each build gets one: the small WebGPU player, a WebGPU
+# authoring bundle, and a WebGL2 fallback bundle (wgpu-core + naga, with
+# authoring); the loader fetches only the one it needs.
 webgpu = ["wgpu/webgpu"]
 webgl = ["wgpu/webgl"]
+# Prefabs, repeats and full validation (the lazily loaded authoring bundle).
+authoring = ["motion-sdk-spec/authoring"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

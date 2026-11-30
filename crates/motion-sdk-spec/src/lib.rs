@@ -4,6 +4,11 @@
 //! Agents write (or stream, as small JSON patches) a JSON document conforming to
 //! this spec; the runtime renders it deterministically.
 
+// Player builds (no `authoring`) keep the template expander, the semantic
+// validator and path-tracking deserialisation compiled but unreferenced, so
+// the linker drops them.
+#![cfg_attr(not(feature = "authoring"), allow(dead_code, unused_imports))]
+
 pub mod camera;
 pub mod color;
 pub mod easing;
@@ -54,5 +59,5 @@ pub type Vec3 = [f32; 3];
 
 /// Compiles and runs the Rust snippets in the repository README.
 #[doc = include_str!("../../../README.md")]
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "authoring"))]
 pub struct ReadmeDoctests;
