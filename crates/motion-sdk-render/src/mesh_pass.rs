@@ -109,9 +109,25 @@ enum Variant {
     Surface = 2,
 }
 
+/// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
+/// the `fog-scatter` feature is on (kept out of the lean player).
+pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
+    #[cfg(feature = "fog-scatter")]
+    {
+        let src = crate::shader!("mesh.wgsl");
+        let from = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
+        debug_assert!(src.contains(from), "fog anchor missing from mesh.wgsl");
+        let to =
+            "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n";
+        std::borrow::Cow::Owned(src.replacen(from, to, 1) + crate::shader!("scatter.wgsl"))
+    }
+    #[cfg(not(feature = "fog-scatter"))]
+    std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"))
+}
+
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
 pub(crate) fn surface_source() -> String {
-    let mut src = crate::shader!("mesh.wgsl").to_owned();
+    let mut src = mesh_source().into_owned();
     // Whole lines of the minified source (see build.rs: no indentation, no
     // spaces beside punctuation).
     let edits = [
@@ -398,7 +414,7 @@ impl MeshPass {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, samples: u32) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("mesh"),
-            source: wgpu::ShaderSource::Wgsl(crate::shader!("mesh.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(mesh_source()),
         });
         let uniform_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -1266,6 +1282,7 @@ impl MeshPass {
         };
         let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
+        self.frame.style[2] = env.fog.as_ref().map_or(0.0, |f| f.scatter);
         let (fog_density, fog_color) = match &env.fog {
             Some(f) => (
                 f.density,
@@ -1857,6 +1874,14 @@ fn light_raw(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(feature = "fog-scatter")]
+    fn fog_scatter_is_spliced_into_the_mesh_shader() {
+        let src = mesh_source();
+        assert!(src.contains("+fog_scatter(world_pos)*alpha;"));
+        assert!(surface_source().contains("+fog_scatter(world_pos)*alpha;"));
+    }
 
     #[test]
     fn frustum_culls_spheres_behind_and_beside() {

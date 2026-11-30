@@ -986,6 +986,13 @@ fn check_lighting(cx: &mut Ctx) {
             0.0,
             1.0,
         );
+        cx.range(
+            "/environment/fog/scatter".into(),
+            "fog scatter",
+            f.scatter as f64,
+            0.0,
+            10.0,
+        );
     }
 }
 

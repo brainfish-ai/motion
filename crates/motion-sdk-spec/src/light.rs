@@ -456,6 +456,13 @@ pub struct Fog {
     pub color: Option<Color>,
     #[schemars(range(min = 0.0, max = 1.0))]
     pub density: f32,
+    /// Light scattered by the fog: point and spot lights glow through it
+    /// and spots show their beams (headlights in snow, torches in mist).
+    /// 0 is off; 1 is a clear beam. Drawn by the authoring and WebGL
+    /// bundles and native renders; the lean WebGPU player skips it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 10.0))]
+    pub scatter: f32,
 }
 
 /// Built-in environment maps (no external assets, fully deterministic).

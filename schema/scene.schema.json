@@ -982,6 +982,13 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "scatter": {
+          "description": "Light scattered by the fog: point and spot lights glow through it\nand spots show their beams (headlights in snow, torches in mist).\n0 is off; 1 is a clear beam. Drawn by the authoring and WebGL\nbundles and native renders; the lean WebGPU player skips it.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "required": [
