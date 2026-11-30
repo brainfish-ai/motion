@@ -76,7 +76,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 ## Stylised looks
 
 - Materials: `"shading": "flat"` (faceted matte, low-poly) or `"toon"` with `"bands": 3`; `"outline": {"color": "#111", "width": 0.04}` (world units).
-- `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows).
+- `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows). Big scenes under a sun (streets, cities, landscapes over ~50 units) get cascaded shadows automatically: crisp up close and still reaching the far end. Force it with `"cascades": 1` (one map around everything, best for a single subject) to `4`, and cap how far they reach with `"distance": 80`. In the browser, cascades come with the authoring bundle; the lean player uses one map.
 - `post.color_management: "legacy"` + `"tone_mapping": "none"` reproduces the flat, washed-out look of older three.js demos (colors used as written, no linear-light conversion).
 
 ## Lens and grade (`post`)
