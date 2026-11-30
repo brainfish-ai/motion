@@ -357,6 +357,17 @@ impl Evaluator {
     /// Evaluate at `t` seconds into `out`. Allocation-free once `out` has the
     /// right size.
     pub fn evaluate_into(&mut self, t: f64, out: &mut FrameState) {
+        self.evaluate_inner(t, out, true);
+    }
+
+    /// Node transforms at an earlier time `t`, for particle trails. State
+    /// machines are left alone (they only move forward), so nodes they drive
+    /// fall back to their timeline pose; the camera is not evaluated.
+    pub fn evaluate_past_into(&mut self, t: f64, out: &mut FrameState) {
+        self.evaluate_inner(t, out, false);
+    }
+
+    fn evaluate_inner(&mut self, t: f64, out: &mut FrameState, now: bool) {
         let n = self.graph.len();
         out.ensure_len(n);
         out.time = t;
@@ -364,10 +375,12 @@ impl Evaluator {
         let mut cam = CameraState::from_spec(&self.camera);
         let lt = self.timeline.local_time(t);
         apply_tracks(&self.tracks, lt, &mut out.local, &mut cam);
-        for m in &mut self.machines {
-            m.advance(t, &self.clips);
+        if now {
+            for m in &mut self.machines {
+                m.advance(t, &self.clips);
+            }
         }
-        for m in &self.machines {
+        for m in self.machines.iter().filter(|_| now) {
             m.apply(
                 t,
                 &self.inputs,
@@ -402,6 +415,9 @@ impl Evaluator {
         }
         self.overrides.apply_nodes(&mut out.local);
         self.compose_world(out);
+        if !now {
+            return;
+        }
         if let Some(cam) = self.shot_camera(lt, out) {
             out.camera = Some(cam);
         }

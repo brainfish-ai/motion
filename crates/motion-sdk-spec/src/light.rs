@@ -307,6 +307,39 @@ pub struct Sky {
     /// Horizon haze, 0..1: a bright band that also softens the clouds.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub haze: f32,
+    /// A glowing band on the horizon: a city's light dome, a distant fire.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glow: Option<HorizonGlow>,
+}
+
+/// Emissive light hugging the horizon, brightest at `azimuth`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct HorizonGlow {
+    pub color: Color,
+    /// Brightness; above about 1 it blooms.
+    #[schemars(range(min = 0.0, max = 50.0))]
+    pub intensity: f32,
+    /// Degrees clockwise from -z where the glow is centred (like the sun's).
+    pub azimuth: f32,
+    /// How far round the horizon it spreads, in degrees (360: all the way).
+    #[schemars(range(min = 1.0, max = 360.0))]
+    pub width: f32,
+    /// How high it climbs, in degrees.
+    #[schemars(range(min = 0.5, max = 60.0))]
+    pub height: f32,
+}
+
+impl Default for HorizonGlow {
+    fn default() -> Self {
+        Self {
+            color: Color::from_rgb8(0xff, 0x9a, 0x4a),
+            intensity: 1.5,
+            azimuth: 0.0,
+            width: 120.0,
+            height: 8.0,
+        }
+    }
 }
 
 impl Default for Sky {
@@ -318,6 +351,7 @@ impl Default for Sky {
             sun: Some(Sun::default()),
             clouds: Some(Clouds::default()),
             haze: 0.4,
+            glow: None,
         }
     }
 }

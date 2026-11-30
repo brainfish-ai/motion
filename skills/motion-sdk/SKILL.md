@@ -98,6 +98,15 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - Models: `{"model": {"src": "truck.glb", "fit": 2.4}}` as a geometry imports a glTF 2.0 file (`.glb`, or `.gltf` with its buffers; a path next to the scene, a URL in the browser, or a data URI). `fit` scales it so its largest side is that long, centred with its base at y = 0. The node's material shades all of it: for several colours, add one node per part with `"mesh": "<glTF mesh or node name>"` and its own material. glTF models face +z; skins and animations are not imported (it draws in its rest pose). It draws nothing until loaded. In the browser, models come with the authoring bundle (picked automatically from the first scene; pass `authoring: true` to stream them in later).
 - Thousands of thin copies (stems, posts): give cylinders and cones `"segments": 5` to 8 instead of the default 64.
 - Leave `fog.color` out and fog takes the sky's horizon colour, so distant geometry melts into the sky.
+- City glow: `"sky": {"glow": {"color": "#ff8a3d", "intensity": 1.4, "azimuth": 180, "width": 120, "height": 6}}` lights the horizon like a distant city or fire (HDR, so bloom and mist carry it); `width` is degrees round the horizon (360 all the way), `height` how high it climbs.
+
+## Particles
+
+- `{"particles": {"preset": "sparks", "count": 300, "lifetime": 1.2, "speed": 6, "size": 0.06, "emitter": "point", "direction": [0, 1, 0], "spread": 40, "gravity": [0, -9, 0], "glow": 5}}`: `direction` + `spread` (half-angle, degrees) aim a cone; leave them out to emit every way.
+- `drag` slows particles after they shoot out, `grow` is the size at end of life (smoke and spray billow, sparks shrink), `glow` above 1 makes them bloom. Presets set sensible defaults for each.
+- `"trail": true` leaves particles where they were born, so a moving emitter draws a wake: engine spray, exhaust, dust behind a car, snow streaming past a moving camera. Parent the emitter to the moving node.
+- Presets: `spray` (white water or runway spray: fast, billowing, fading), `sparks` (velocity-stretched streaks; add gravity), `smoke`, `snow` (gentle falling flakes; use a big `box` emitter around the action), `embers`, `sparkles`, `starfield`, `bokeh`, `confetti`.
+- Fade a whole system in or out with an `opacity` track on its node (spray only while on the ground).
 
 ## Presets
 
@@ -105,7 +114,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - Light rigs: `studio_soft`, `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key`, `moonlight`.
 - Camera moves: `orbit`, `arc`, `dolly_in`, `dolly_out`, `crane_up`, `dolly_zoom`, `handheld_drift`, `reveal_spin`.
 - Easing: `linear`, `ease_{in,out,in_out}_{sine,quad,cubic,quart,expo,back}`, `ease_out_elastic`, `ease_out_bounce`, `spring_gentle`, `spring_bouncy`, `spring_snappy`, `{"spring": {...}}`, `{"cubic_bezier": [...]}`, `{"steps": n}`.
-- Particles: `confetti`, `sparkles`, `embers`, `snow`, `starfield`, `bokeh`, `smoke`.
+- Particles: `confetti`, `sparkles`, `embers`, `snow`, `starfield`, `bokeh`, `smoke`, `spray`, `sparks`.
 - Exports: `x_16x9`, `x_1x1`, `x_9x16`, `x_gif`, `x_image`, `linkedin`, `instagram_reel`, `tiktok`, `slide_16x9`, `slide_4x3`, `slide_still`, `web_embed` (`x_landscape`, `x_square`, `x_portrait` still work). Captions stay inside each preset's safe area; override with `"safe_area": {"top": 0.1, "right": 0.1, "bottom": 0.2, "left": 0.1}`. Optional `"motion_blur": {"samples": 8}`.
 - Render: `motion-sdk render scene.json --export <name>` writes the export (MP4, GIF or PNG sequence) and checks loop seams; `--t 1.5 -o frame.png` renders one frame to review.
 

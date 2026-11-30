@@ -190,3 +190,49 @@ fn surface_materials_batch_with_other_variants() {
     assert!(left[2] > left[0], "{left:?}");
     assert!(right[0] > right[2], "{right:?}");
 }
+
+#[test]
+fn horizon_glow_lights_its_side_of_the_horizon() {
+    let sky = |glow: Value| {
+        sky_scene(json!({
+            "zenith": "#02040a", "horizon": "#0a1020", "ground": "#020304",
+            "sun": null, "clouds": null, "haze": 0, "glow": glow
+        }))
+    };
+    // Facing -z (azimuth 0). A glow straight ahead, then one behind.
+    let (Some(ahead), Some(behind), Some(none)) = (
+        render(
+            sky(json!({"azimuth": 0, "width": 60, "intensity": 0.6})),
+            0.0,
+        ),
+        render(
+            sky(json!({"azimuth": 180, "width": 60, "intensity": 2})),
+            0.0,
+        ),
+        render(sky(Value::Null), 0.0),
+    ) else {
+        return;
+    };
+    let at = |img: &Image, y: u32| img.pixel(W / 2, y);
+    let horizon = H / 2 - 1;
+    assert!(
+        at(&ahead, horizon)[0] > at(&none, horizon)[0] + 60,
+        "glow at the horizon ahead: {:?} vs {:?}",
+        at(&ahead, horizon),
+        at(&none, horizon)
+    );
+    assert!(
+        at(&ahead, horizon)[0] > at(&ahead, horizon)[2],
+        "orange by default"
+    );
+    assert!(
+        at(&ahead, 2)[0] < at(&ahead, horizon)[0] / 2,
+        "fades with height: {:?}",
+        at(&ahead, 2)
+    );
+    assert!(
+        at(&behind, horizon)[0] <= at(&none, horizon)[0] + 2,
+        "a glow behind the camera stays out of view: {:?}",
+        at(&behind, horizon)
+    );
+}
