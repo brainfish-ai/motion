@@ -133,7 +133,7 @@ impl Scene {
     pub fn has_templates(&self) -> bool {
         self.nodes
             .values()
-            .any(|n| n.use_prefab.is_some() || n.repeat.is_some() || n.shatter.is_some())
+            .any(|n| n.use_prefab.is_some() || n.repeat.is_some() || n.shatters())
     }
 
     /// The scene with prefabs and repeats expanded into plain nodes (borrowed
@@ -151,9 +151,10 @@ impl crate::ChangeSet {
     pub fn for_expanded(&self, authored: &Scene) -> Cow<'_, crate::ChangeSet> {
         use crate::Dirty;
         let templated = self.nodes.iter().any(|id| {
-            authored.nodes.get(id).is_some_and(|n| {
-                n.use_prefab.is_some() || n.repeat.is_some() || n.shatter.is_some()
-            })
+            authored
+                .nodes
+                .get(id)
+                .is_some_and(|n| n.use_prefab.is_some() || n.repeat.is_some() || n.shatters())
         });
         if templated && !self.dirty.contains(Dirty::STRUCTURE) {
             let mut cs = self.clone();
@@ -180,7 +181,7 @@ pub fn expand(scene: &Scene) -> Expansion<'_> {
         let id = scene
             .nodes
             .iter()
-            .find(|(_, n)| n.use_prefab.is_some() || n.repeat.is_some() || n.shatter.is_some())
+            .find(|(_, n)| n.use_prefab.is_some() || n.repeat.is_some() || n.shatters())
             .map_or("", |(id, _)| id.as_str());
         Expansion {
             scene: Cow::Borrowed(scene),

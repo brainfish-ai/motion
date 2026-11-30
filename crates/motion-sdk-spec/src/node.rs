@@ -66,12 +66,15 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<Repeat>,
     /// Make it a rigid body: it falls, tumbles and collides (see `physics`).
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<crate::Body>,
     /// Break this box into chunks at a given time (see `Shatter`).
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shatter: Option<crate::Shatter>,
     /// Simulated water over an area around this node (see `Flood`).
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flood: Option<crate::Flood>,
 }
@@ -122,11 +125,22 @@ impl Node {
 
     /// The material reference used by this node, if any.
     pub fn material(&self) -> Option<&str> {
-        self.mesh
+        let m = self
+            .mesh
             .as_ref()
             .and_then(|m| m.material.as_deref())
-            .or_else(|| self.text.as_ref().and_then(|t| t.material.as_deref()))
-            .or_else(|| self.flood.as_ref().and_then(|f| f.material.as_deref()))
+            .or_else(|| self.text.as_ref().and_then(|t| t.material.as_deref()));
+        #[cfg(feature = "authoring")]
+        let m = m.or_else(|| self.flood.as_ref().and_then(|f| f.material.as_deref()));
+        m
+    }
+
+    /// Breaks apart at some point (`shatter`, authoring builds only).
+    pub fn shatters(&self) -> bool {
+        #[cfg(feature = "authoring")]
+        return self.shatter.is_some();
+        #[cfg(not(feature = "authoring"))]
+        false
     }
 }
 

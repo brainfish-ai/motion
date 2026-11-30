@@ -110,7 +110,7 @@ async function decodeImage(url: string) {
 
 /** Whether a scene uses prefabs, repeats, glTF models, rigid bodies or 2D motion graphics (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|shape|dynamic)"\s*:|-gradient\(/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic)"\s*:|-gradient\(/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
