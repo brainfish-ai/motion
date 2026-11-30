@@ -83,6 +83,40 @@ pub struct Material {
     /// Set `emissive` (white is fine) for it to glow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive_map: Option<TextureMap>,
+    /// Water: moving waves and a mirror reflection of the scene above it.
+    /// Put it on a flat, horizontal plane (one water level per scene);
+    /// `color` is the deep water colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub water: Option<Water>,
+}
+
+/// Waves and reflections for a water (or wet, mirror-like) surface.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Water {
+    /// Wave strength: 0 is a still mirror (wet tarmac, a calm pond), 1 is choppy.
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub waves: f32,
+    /// Wavelength of the biggest waves, in world units.
+    #[schemars(range(min = 0.01))]
+    pub scale: f32,
+    /// How fast the waves move (1 is a gentle swell).
+    #[schemars(range(min = 0.0, max = 20.0))]
+    pub speed: f32,
+    /// Reflection strength (0 to 1).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub reflect: f32,
+}
+
+impl Default for Water {
+    fn default() -> Self {
+        Self {
+            waves: 0.35,
+            scale: 3.0,
+            speed: 1.0,
+            reflect: 1.0,
+        }
+    }
 }
 
 /// An image the scene loads once and materials map by name.

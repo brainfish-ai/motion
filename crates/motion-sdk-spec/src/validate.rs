@@ -1144,6 +1144,17 @@ fn check_materials(cx: &mut Ctx) {
                 1.0,
             );
         }
+        if let Some(w) = &m.water {
+            let r = [
+                ("waves", "water waves", w.waves, 0.0, 2.0),
+                ("scale", "water scale", w.scale, 0.01, 1e6),
+                ("speed", "water speed", w.speed, 0.0, 20.0),
+                ("reflect", "water reflect", w.reflect, 0.0, 1.0),
+            ];
+            for (k, what, v, lo, hi) in r {
+                cx.range(format!("{base}/water/{k}"), what, v as f64, lo, hi);
+            }
+        }
         for (field, map) in [("map", &m.map), ("emissive_map", &m.emissive_map)] {
             if let Some(map) = map {
                 check_texture_map(cx, map, format!("{base}/{field}"));
@@ -2421,6 +2432,27 @@ mod tests {
         let v = validate_str("{}", Mode::Final);
         assert!(v.report.is_clean(), "{}", v.report);
         assert!(v.renderable().is_some());
+    }
+
+    #[test]
+    fn water_ranges() {
+        let v = json!({"materials": {"w": {"water": {"waves": 3, "scale": 0, "speed": -1, "reflect": 2}}}});
+        let found = issues(v, Mode::Final);
+        for k in ["waves", "scale", "speed", "reflect"] {
+            let p = format!("/materials/w/water/{k}");
+            assert!(
+                found
+                    .iter()
+                    .any(|i| i.path == p && i.code == "out_of_range"),
+                "{p}: {found:?}"
+            );
+        }
+        let ok = issues(
+            json!({"materials": {"w": {"water": {}}},
+                   "nodes": {"sea": {"mesh": {"geometry": {"plane": {}}, "material": "w"}}}}),
+            Mode::Final,
+        );
+        assert!(ok.is_empty(), "{ok:?}");
     }
 
     #[test]

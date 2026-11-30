@@ -62,6 +62,9 @@ pub(crate) struct FrameRaw {
     /// Shadow softness, shadow strength, _, _.
     pub style: [f32; 4],
     pub lights: [LightRaw; MAX_LIGHTS],
+    /// 1/width, 1/height, mode (0 plain, 1 sample the reflection, 2 the
+    /// mirrored pass: clip below the water), water level.
+    pub water: [f32; 4],
 }
 
 #[repr(C)]
@@ -77,6 +80,8 @@ struct MaterialRaw {
     outline: [f32; 4],
     /// Texture slot of `map`, of `emissive_map` (-1 = none), _, _.
     tex: [f32; 4],
+    /// Water waves (-1 = not water), scale, speed, reflect.
+    water: [f32; 4],
 }
 
 /// Procedural surface parameters (surface.wgsl `SurfaceParams`), indexed
@@ -163,6 +168,7 @@ struct ResolvedMat {
     index: u32,
     transparent: bool,
     variant: Variant,
+    water: bool,
 }
 
 /// One mesh node, resolved at sync time.
@@ -176,6 +182,8 @@ struct Item {
     shadow_flags: f32,
     /// Hit-testable by pointer input.
     interactive: bool,
+    /// Drawn with a water material (sets the reflection plane).
+    water: bool,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -252,6 +260,16 @@ pub(crate) struct MeshPass {
     pub frame_buf: wgpu::Buffer,
     material_buf: wgpu::Buffer,
     pub bind_group: wgpu::BindGroup,
+    /// The mirrored pass above water: its frame uniform and bind group.
+    mirror_buf: wgpu::Buffer,
+    mirror_group: wgpu::BindGroup,
+    mirror_frame: FrameRaw,
+    refl_dummy: wgpu::TextureView,
+    reflection: Option<Reflection>,
+    /// Some item uses a water material.
+    has_water: bool,
+    /// World height of the first visible water surface this frame.
+    water_level: Option<f32>,
     meshes: Vec<GpuMesh>,
     items: Vec<Item>,
     materials: Vec<MaterialRaw>,
@@ -310,6 +328,7 @@ fn mesh_bind_group(
     shadow_view: &wgpu::TextureView,
     shadow_sampler: &wgpu::Sampler,
     textures: &Textures,
+    reflection: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("mesh"),
@@ -347,8 +366,20 @@ fn mesh_bind_group(
                 binding: 7,
                 resource: wgpu::BindingResource::Sampler(&textures.sampler),
             },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: wgpu::BindingResource::TextureView(reflection),
+            },
         ],
     })
+}
+
+/// The mirrored scene above a water plane, rendered at reduced size.
+struct Reflection {
+    size: (u32, u32, u32),
+    msaa: Option<wgpu::TextureView>,
+    color: wgpu::TextureView,
+    depth: wgpu::TextureView,
 }
 
 fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
@@ -415,6 +446,16 @@ impl MeshPass {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 8,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let shadow_view = device
@@ -466,6 +507,22 @@ impl MeshPass {
             mapped_at_creation: false,
         });
         let textures = Textures::new(device, queue);
+        let refl_dummy = crate::targets::tex(
+            device,
+            "reflection-none",
+            1,
+            1,
+            1,
+            HDR_FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING,
+        )
+        .create_view(&Default::default());
+        let mirror_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("mirror-frame"),
+            size: std::mem::size_of::<FrameRaw>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let bind_group = mesh_bind_group(
             device,
             &layout,
@@ -473,6 +530,16 @@ impl MeshPass {
             &shadow_view,
             &shadow_sampler,
             &textures,
+            &refl_dummy,
+        );
+        let mirror_group = mesh_bind_group(
+            device,
+            &layout,
+            [&mirror_buf, &material_buf, &surface_buf, &slot_buf],
+            &shadow_view,
+            &shadow_sampler,
+            &textures,
+            &refl_dummy,
         );
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("mesh"),
@@ -525,6 +592,13 @@ impl MeshPass {
             frame_buf,
             material_buf,
             bind_group,
+            mirror_buf,
+            mirror_group,
+            mirror_frame: FrameRaw::zeroed(),
+            refl_dummy,
+            reflection: None,
+            has_water: false,
+            water_level: None,
             meshes: Vec::new(),
             items: Vec::new(),
             materials: Vec::new(),
@@ -563,21 +637,143 @@ impl MeshPass {
         image: &crate::Image,
     ) -> Result<(), crate::RenderError> {
         if self.textures.insert(device, queue, name, src, image)? {
-            self.bind_group = mesh_bind_group(
+            self.regroup(device);
+        }
+        Ok(())
+    }
+
+    /// Recreate the main and mirrored bind groups (textures or the
+    /// reflection target changed).
+    fn regroup(&mut self, device: &wgpu::Device) {
+        let refl = self
+            .reflection
+            .as_ref()
+            .map_or(&self.refl_dummy, |r| &r.color);
+        let group = |frame: &wgpu::Buffer, refl: &wgpu::TextureView| {
+            mesh_bind_group(
                 device,
                 &self.bind_layout,
-                [
-                    &self.frame_buf,
-                    &self.material_buf,
-                    &self.surface_buf,
-                    &self.slot_buf,
-                ],
+                [frame, &self.material_buf, &self.surface_buf, &self.slot_buf],
                 &self.shadow_view,
                 &self.shadow_sampler,
                 &self.textures,
-            );
+                refl,
+            )
+        };
+        self.bind_group = group(&self.frame_buf, refl);
+        self.mirror_group = group(&self.mirror_buf, &self.refl_dummy);
+    }
+
+    /// World height of the water this frame (after `build`).
+    pub fn water_level(&self) -> Option<f32> {
+        self.water_level
+    }
+
+    /// Make sure the reflection target exists at `width` x `height` (water
+    /// scenes only).
+    pub fn ensure_reflection(&mut self, device: &wgpu::Device, width: u32, height: u32) {
+        let size = (width.max(1), height.max(1), self.samples);
+        if !self.has_water || self.reflection.as_ref().is_some_and(|r| r.size == size) {
+            return;
         }
-        Ok(())
+        use wgpu::TextureUsages as U;
+        let (w, h, samples) = size;
+        let view = |t: wgpu::Texture| t.create_view(&Default::default());
+        let t = |label, samples, format, usage| {
+            view(crate::targets::tex(
+                device, label, w, h, samples, format, usage,
+            ))
+        };
+        self.reflection = Some(Reflection {
+            size,
+            msaa: (samples > 1)
+                .then(|| t("reflection-msaa", samples, HDR_FORMAT, U::RENDER_ATTACHMENT)),
+            color: t(
+                "reflection",
+                1,
+                HDR_FORMAT,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ),
+            depth: t(
+                "reflection-depth",
+                samples,
+                DEPTH_FORMAT,
+                U::RENDER_ATTACHMENT,
+            ),
+        });
+        self.regroup(device);
+    }
+
+    /// Set this frame's water uniforms: the inverse output size, and the
+    /// mirrored camera (`view_proj`, position) when there is water.
+    pub fn set_mirror(&mut self, inv_size: [f32; 2], mirror: Option<(Mat4, Vec3)>) {
+        let level = self.water_level.unwrap_or(0.0);
+        let on = mirror.is_some() && self.reflection.is_some();
+        self.frame.water = [inv_size[0], inv_size[1], if on { 1.0 } else { 0.0 }, level];
+        if let Some((vp, cam)) = mirror {
+            self.mirror_frame = self.frame;
+            self.mirror_frame.view_proj = vp.to_cols_array_2d();
+            self.mirror_frame.cam_pos = [cam.x, cam.y, cam.z, self.frame.cam_pos[3]];
+            self.mirror_frame.water = [inv_size[0], inv_size[1], 2.0, level];
+        }
+    }
+
+    /// Draw the scene mirrored about the water into the reflection target.
+    pub fn encode_reflection(&self, enc: &mut wgpu::CommandEncoder) {
+        let (Some(_), Some(r)) = (self.water_level, &self.reflection) else {
+            return;
+        };
+        let (view, resolve) = match &r.msaa {
+            Some(msaa) => (msaa, Some(&r.color)),
+            None => (&r.color, None),
+        };
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("reflection"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: resolve,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &r.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Discard,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        let alts = |o: usize| {
+            [
+                self.matte_pipelines
+                    .as_ref()
+                    .map(|m| if o == 0 { &m.0 } else { &m.1 }),
+                self.surface_pipelines
+                    .as_ref()
+                    .map(|m| if o == 0 { &m.1 } else { &m.2 }),
+            ]
+        };
+        self.draw_range(
+            &mut pass,
+            &self.opaque_pipeline,
+            Some(alts(0)),
+            &self.mirror_group,
+            0..self.opaque_draws,
+        );
+        self.draw_range(
+            &mut pass,
+            &self.blend_pipeline,
+            Some(alts(1)),
+            &self.mirror_group,
+            self.opaque_draws..self.draws.len(),
+        );
     }
 
     /// Recreate pipelines when the MSAA sample count changes.
@@ -683,7 +879,9 @@ impl MeshPass {
             };
             let matte = r.shading != Shading::Pbr && !r.unlit && surface.is_none();
             has_matte |= matte;
-            let variant = if surface.is_some() {
+            let variant = if m.water.is_some() {
+                Variant::Pbr
+            } else if surface.is_some() {
                 Variant::Surface
             } else if matte {
                 Variant::Matte
@@ -696,6 +894,7 @@ impl MeshPass {
                     variant,
                     index: materials.len() as u32,
                     transparent: r.opacity < 1.0 || r.transmission > 0.0 || alpha_map,
+                    water: m.water.is_some(),
                 },
             );
             materials.push(MaterialRaw {
@@ -710,6 +909,9 @@ impl MeshPass {
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
                 outline,
                 tex: [map_slot, emissive_slot, 0.0, 0.0],
+                water: m.water.as_ref().map_or([-1.0, 0.0, 0.0, 0.0], |w| {
+                    [w.waves, w.scale, w.speed, w.reflect]
+                }),
             });
         };
         push(String::new(), &Material::default(), &mut self.materials);
@@ -851,6 +1053,7 @@ impl MeshPass {
                 index: 0,
                 transparent: false,
                 variant: Variant::Pbr,
+                water: false,
             });
             let mut instances = Vec::new();
             match &mesh.instances {
@@ -890,9 +1093,11 @@ impl MeshPass {
                 variant: mat.variant,
                 shadow_flags,
                 interactive: node.interactive,
+                water: mat.water,
                 instances,
             });
         }
+        self.has_water = self.items.iter().any(|it| it.water);
         if self.surface_pipelines.is_none()
             && self.items.iter().any(|it| it.variant == Variant::Surface)
         {
@@ -1046,7 +1251,8 @@ impl MeshPass {
                 f.density,
                 working(f.color.unwrap_or_else(|| env.background.horizon()), legacy),
             ),
-            None => (0.0, [0.0; 4]),
+            // No fog, but water still reflects the horizon where it is empty.
+            None => (0.0, working(env.background.horizon(), legacy)),
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
@@ -1113,6 +1319,9 @@ impl MeshPass {
         let mut caster_max = Vec3::splat(f32::MIN);
 
         let frustum = Frustum::from_view_proj(view_proj);
+        // The mirrored pass sees what the camera does not: no culling with water.
+        let cull = !self.has_water;
+        self.water_level = None;
         self.instance_data.clear();
         self.blend_scratch.clear();
         self.draws.clear();
@@ -1149,7 +1358,10 @@ impl MeshPass {
                     caster_min = caster_min.min(center - Vec3::splat(radius * scale));
                     caster_max = caster_max.max(center + Vec3::splat(radius * scale));
                 }
-                if !frustum.sphere_visible(center, radius * scale) {
+                if item.water && self.water_level.is_none() {
+                    self.water_level = Some(center.y);
+                }
+                if cull && !frustum.sphere_visible(center, radius * scale) {
                     culled += 1;
                     continue;
                 }
@@ -1217,6 +1429,9 @@ impl MeshPass {
     /// Upload this frame's uniforms and instances.
     pub fn upload(&self, queue: &wgpu::Queue) {
         queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&self.frame));
+        if self.water_level.is_some() {
+            queue.write_buffer(&self.mirror_buf, 0, bytemuck::bytes_of(&self.mirror_frame));
+        }
         if !self.instance_data.is_empty() {
             queue.write_buffer(
                 &self.instance_buf,
