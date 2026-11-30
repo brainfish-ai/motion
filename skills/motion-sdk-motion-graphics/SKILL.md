@@ -17,6 +17,7 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 - Text: `font` (`display_black` for hooks, `inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display`), `size` (cap height), `max_width`, `align`, `letter_spacing` (em) and `animate_in` (`typewriter`, `fade_up`, `pop_in`, `blur_in`, `split_flip`) with `stagger` and `start`.
 - Pop with springs: `"easing": "spring_bouncy"` on scale keys.
 - Cut between cards with `shots`.
+- Gradient fills: a texture whose `src` is CSS, like `linear-gradient(135deg, #ff6a3d, #4a3f9a)` or `radial-gradient(at 50% 40%, #fff, #0a84ff)`, mapped on an unlit white material. Angles are CSS (0deg up, 90deg right). Stops are hex with an optional `%`.
 
 ## Worked Example: A Title Card
 
@@ -27,8 +28,9 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   "environment": {
     "background": { "linear_gradient": { "from": "#2b6cff", "to": "#0a1a4a", "angle": 30 } }
   },
+  "textures": { "sheen": { "src": "linear-gradient(180deg, #ffffff, #dfe8ff)" } },
   "materials": {
-    "card": { "color": "#ffffff", "unlit": true },
+    "card": { "color": "#ffffff", "unlit": true, "map": { "texture": "sheen" } },
     "ink": { "color": "#0a1a4a", "unlit": true }
   },
   "nodes": {
@@ -77,7 +79,6 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 
 ## Coming Soon
 
-- TODO: **Gradient fills** on shapes, CSS-style (linear, radial, conic). Landing in PR #27.
 - TODO: **Vector shapes**: rectangles, circles, polygons and paths with fills and strokes.
 - TODO: **Dynamic text**: counters, scrambles and word swaps over time.
 - TODO: **Masks**: reveal one layer through another.
