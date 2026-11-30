@@ -181,12 +181,12 @@ pub fn validate_str(json: &str, mode: Mode) -> Validated {
 /// Validate a JSON value (structural + semantic).
 pub fn validate_value(value: &Value, mode: Mode) -> Validated {
     #[cfg(feature = "authoring")]
-    let parsed =
-        serde_path_to_error::deserialize::<_, Scene>(value).map_err(|err| structural_issue(&err));
+    let parsed = serde_path_to_error::deserialize::<_, Scene>(crate::value_de::Objects(value))
+        .map_err(|err| structural_issue(&err));
     // Player builds: plain serde (no JSON Pointer to the bad value, but a
     // fraction of the code size).
     #[cfg(not(feature = "authoring"))]
-    let parsed = <Scene as Deserialize>::deserialize(value).map_err(|err| Issue {
+    let parsed = crate::value_de::from_value::<Scene>(value).map_err(|err| Issue {
         severity: Severity::Error,
         code: "invalid_scene".into(),
         path: String::new(),
