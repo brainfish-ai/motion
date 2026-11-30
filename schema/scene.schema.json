@@ -1501,6 +1501,47 @@
       },
       "type": "object"
     },
+    "HorizonGlow": {
+      "additionalProperties": false,
+      "description": "Emissive light hugging the horizon, brightest at `azimuth`.",
+      "properties": {
+        "azimuth": {
+          "default": 0.0,
+          "description": "Degrees clockwise from -z where the glow is centred (like the sun's).",
+          "format": "float",
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ff9a4a"
+        },
+        "height": {
+          "default": 8.0,
+          "description": "How high it climbs, in degrees.",
+          "format": "float",
+          "maximum": 60.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "intensity": {
+          "default": 1.5,
+          "description": "Brightness; above about 1 it blooms.",
+          "format": "float",
+          "maximum": 50.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "width": {
+          "default": 120.0,
+          "description": "How far round the horizon it spreads, in degrees (360: all the way).",
+          "format": "float",
+          "maximum": 360.0,
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Instance": {
       "additionalProperties": false,
       "description": "One instance's transform (and optional tint).",
@@ -3539,6 +3580,17 @@
             "underlight": "#ff8a4c"
           },
           "description": "Layered procedural clouds. `null` for a clear sky."
+        },
+        "glow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HorizonGlow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A glowing band on the horizon: a city's light dome, a distant fire."
         },
         "ground": {
           "$ref": "#/$defs/Color",
