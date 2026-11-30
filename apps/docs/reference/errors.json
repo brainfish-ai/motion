@@ -116,6 +116,15 @@
     "severity": "error",
     "suggested_fix": "use a hex string like \"#ff3366\" (or \"#ff336680\" with alpha)"
   },
+  "invalid_gradient": {
+    "description": "A `linear-gradient(...)` or `radial-gradient(...)` texture source that doesn't parse.",
+    "message": "texture `fade`: `blue`: stops are hex colours like #0a84ff",
+    "mode": "final",
+    "path": "/textures/fade/src",
+    "scene": "{\"textures\": {\"fade\": {\"src\": \"linear-gradient(90deg, blue, #fff)\"}}, \"materials\": {\"m\": {\"map\": {\"texture\": \"fade\"}}}, \"nodes\": {\"card\": {\"mesh\": {\"geometry\": {\"plane\": {}}, \"material\": \"m\"}}}}",
+    "severity": "error",
+    "suggested_fix": "write it like CSS: linear-gradient(90deg, #0a84ff, #ffffff00 80%) or radial-gradient(at 50% 50%, #fff, #0a84ff)"
+  },
   "invalid_id": {
     "description": "An id with characters outside `[A-Za-z0-9_-]`.",
     "message": "node id `my node` must be 1-64 chars of [A-Za-z0-9_-] (ids are used in JSON Pointer paths)",

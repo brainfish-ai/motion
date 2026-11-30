@@ -11,6 +11,26 @@ Declare each image once in `textures`, then map it onto a material with `map` (c
 
 `src` is a PNG or JPEG data URI, a path next to the scene file, or an https URL in the browser. In the browser, relative paths resolve against `textureBase`. Until an image loads, the material draws as plain colour.
 
+## Gradients
+
+A `src` can also be a CSS-style gradient. The renderer generates it, so there's no file to load, and it maps with the geometry's UVs like an image.
+
+```json title="scene.json"
+{
+  "textures": {
+    "sunrise": { "src": "linear-gradient(135deg, #ff6a3d, #ffb347 45%, #4a3f9a)" },
+    "glow": { "src": "radial-gradient(at 50% 40%, #ffffff, #0a84ff 55%, #001a4a)" }
+  }
+}
+```
+
+- `linear-gradient(<angle>, <stops>)` uses CSS angles. `0deg` points up, `90deg` right, and the default `180deg` runs top to bottom.
+- `radial-gradient(<stops>)` is a circle from the centre to the nearest edge. `at 30% 20%` moves the centre.
+- Stops are hex colours with an optional `%` position. Stops without one spread evenly. Colours blend in sRGB, like browsers.
+- A gradient that doesn't parse is an `invalid_gradient` error.
+
+See [2D Motion Graphics](/docs/features/motion-graphics) for gradient cards.
+
 ## Mapping
 
 - `map` multiplies `color`, so keep `color` white for the image's own colours. Its alpha cuts the material out.
