@@ -74,6 +74,12 @@ pub struct Shot {
     /// Camera at the end of the shot (unset fields stay as at the start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<ShotCamera>,
+    /// Waypoints between `camera` and `to`: the camera flies one smooth
+    /// curve through each in order at an even speed (`easing` shapes the
+    /// whole flight). Unset fields carry over from the point before. Without
+    /// `to`, the last waypoint is the end.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub via: Vec<ShotCamera>,
     /// Easing of the start→end move.
     #[serde(default = "linear")]
     pub easing: Easing,
@@ -120,6 +126,7 @@ mod tests {
                 duration: *d,
                 camera: ShotCamera::default(),
                 to: None,
+                via: Vec::new(),
                 easing: Easing::Linear,
                 follow: None,
                 camera_move: None,
