@@ -1,0 +1,449 @@
+//! Sprite pass: text glyph quads and particle billboards, batched into a
+//! single instanced draw.
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3};
+use motion_sdk_core::{FrameState, SceneGraph};
+use motion_sdk_spec::{
+    Material, MaterialPreset, Scene, TextAnimation, TextAnimationPreset, PRESET_REF_PREFIX,
+};
+
+use crate::particles::System;
+use crate::text::{Atlas, GlyphQuad, ATLAS_SIZE};
+use crate::{linear, DEPTH_FORMAT, HDR_FORMAT};
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct SpriteRaw {
+    m: [[f32; 4]; 4],
+    rect: [f32; 4],
+    uv: [f32; 4],
+    color: [f32; 4],
+    style: [f32; 4],
+}
+
+impl SpriteRaw {
+    const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+        0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4,
+        4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4
+    ];
+}
+
+struct TextItem {
+    node: u32,
+    quads: Vec<GlyphQuad>,
+    color: [f32; 3],
+    size: f32,
+    anim: Option<TextAnimation>,
+}
+
+struct ParticleItem {
+    node: u32,
+    system: System,
+}
+
+pub(crate) struct SpritePass {
+    module: wgpu::ShaderModule,
+    layout: wgpu::PipelineLayout,
+    pipeline: wgpu::RenderPipeline,
+    samples: u32,
+    frame_group: wgpu::BindGroup,
+    atlas_group: wgpu::BindGroup,
+    atlas_tex: wgpu::Texture,
+    atlas: Atlas,
+    texts: Vec<TextItem>,
+    particles: Vec<ParticleItem>,
+    instances: Vec<SpriteRaw>,
+    buffer: wgpu::Buffer,
+    capacity: usize,
+    count: u32,
+}
+
+fn sprite_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("sprites"),
+        size: (capacity.max(1) * std::mem::size_of::<SpriteRaw>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+fn build_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    layout: &wgpu::PipelineLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("sprites"),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_sprite"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<SpriteRaw>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &SpriteRaw::ATTRS,
+            })],
+        },
+        primitive: Default::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: samples,
+            ..Default::default()
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_sprite"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: HDR_FORMAT,
+                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn ease_out_cubic(x: f32) -> f32 {
+    1.0 - (1.0 - x).powi(3)
+}
+
+fn back_out(x: f32) -> f32 {
+    let c1 = 1.70158;
+    let c3 = c1 + 1.0;
+    1.0 + c3 * (x - 1.0).powi(3) + c1 * (x - 1.0).powi(2)
+}
+
+/// Per-glyph entrance state: (alpha, scale, flip, y offset in sizes).
+pub fn glyph_anim(anim: Option<&TextAnimation>, index: u32, t: f64) -> (f32, f32, f32, f32) {
+    let Some(a) = anim else {
+        return (1.0, 1.0, 1.0, 0.0);
+    };
+    let local = t - a.start - index as f64 * a.stagger;
+    let p = (local / 0.45).clamp(0.0, 1.0) as f32;
+    let e = ease_out_cubic(p);
+    match a.preset {
+        TextAnimationPreset::Typewriter => (if local >= 0.0 { 1.0 } else { 0.0 }, 1.0, 1.0, 0.0),
+        TextAnimationPreset::FadeUp => (e, 1.0, 1.0, -(1.0 - e) * 0.35),
+        TextAnimationPreset::PopIn => ((p * 3.0).min(1.0), back_out(p).max(0.0), 1.0, 0.0),
+        TextAnimationPreset::BlurIn => (e * e, 1.0 + (1.0 - e) * 0.3, 1.0, 0.0),
+        TextAnimationPreset::SplitFlip => ((p * 4.0).min(1.0), 1.0, e, 0.0),
+    }
+}
+
+impl SpritePass {
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame_buf: &wgpu::Buffer,
+        samples: u32,
+    ) -> Self {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("sprite"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/sprite.wgsl").into()),
+        });
+        let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("sprite-frame"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let atlas_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("sprite-atlas"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("sprite"),
+            bind_group_layouts: &[Some(&frame_layout), Some(&atlas_layout)],
+            immediate_size: 0,
+        });
+        let frame_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sprite-frame"),
+            layout: &frame_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: frame_buf.as_entire_binding(),
+            }],
+        });
+        let atlas_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("glyph-atlas"),
+            size: wgpu::Extent3d {
+                width: ATLAS_SIZE,
+                height: ATLAS_SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("atlas"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let atlas_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sprite-atlas"),
+            layout: &atlas_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(
+                        &atlas_tex.create_view(&Default::default()),
+                    ),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+            ],
+        });
+        let pipeline = build_pipeline(device, &module, &layout, samples);
+        let mut pass = Self {
+            module,
+            layout,
+            pipeline,
+            samples,
+            frame_group,
+            atlas_group,
+            atlas_tex,
+            atlas: Atlas::new(),
+            texts: Vec::new(),
+            particles: Vec::new(),
+            instances: Vec::new(),
+            buffer: sprite_buffer(device, 256),
+            capacity: 256,
+            count: 0,
+        };
+        pass.upload_atlas(queue);
+        pass
+    }
+
+    pub fn ensure_samples(&mut self, device: &wgpu::Device, samples: u32) {
+        if samples != self.samples {
+            self.pipeline = build_pipeline(device, &self.module, &self.layout, samples);
+            self.samples = samples;
+        }
+    }
+
+    fn upload_atlas(&mut self, queue: &wgpu::Queue) {
+        if !self.atlas.dirty {
+            return;
+        }
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.atlas_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &self.atlas.data,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(ATLAS_SIZE),
+                rows_per_image: Some(ATLAS_SIZE),
+            },
+            wgpu::Extent3d {
+                width: ATLAS_SIZE,
+                height: ATLAS_SIZE,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.atlas.dirty = false;
+    }
+
+    /// Rebuild text layouts and particle systems (on structure/content changes).
+    pub fn rebuild(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        graph: &SceneGraph,
+    ) {
+        self.texts.clear();
+        self.particles.clear();
+        let mut total = 0usize;
+        for (i, id) in graph.ids.iter().enumerate() {
+            let Some(node) = scene.nodes.get(id) else {
+                continue;
+            };
+            if let Some(text) = &node.text {
+                let mut quads = Vec::new();
+                self.atlas.layout(text, &mut quads);
+                total += quads.len();
+                self.texts.push(TextItem {
+                    node: i as u32,
+                    quads,
+                    color: text_color(scene, text.material.as_deref()),
+                    size: text.size,
+                    anim: text.animate_in.clone(),
+                });
+            }
+            if let Some(p) = &node.particles {
+                let system = System::new(p, scene.seed, i as u32);
+                total += system.count() as usize;
+                self.particles.push(ParticleItem {
+                    node: i as u32,
+                    system,
+                });
+            }
+        }
+        self.upload_atlas(queue);
+        self.instances
+            .reserve(total.saturating_sub(self.instances.len()));
+        if total > self.capacity {
+            self.capacity = total.next_power_of_two();
+            self.buffer = sprite_buffer(device, self.capacity);
+        }
+    }
+
+    /// Per-frame: animate glyphs, evaluate particles, upload instances.
+    /// Returns (text nodes drawn, particles drawn).
+    pub fn prepare(&mut self, queue: &wgpu::Queue, frame: &FrameState, t: f64) -> (u32, u32) {
+        self.instances.clear();
+        let mut texts = 0;
+        for item in &self.texts {
+            let n = item.node as usize;
+            if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
+                continue;
+            }
+            texts += 1;
+            let m = frame.world[n].to_cols_array_2d();
+            let opacity = frame.world_opacity[n];
+            let color = frame.local[n]
+                .color
+                .map(|c| {
+                    let l = linear(c);
+                    [l[0], l[1], l[2]]
+                })
+                .unwrap_or(item.color);
+            for q in &item.quads {
+                let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, t);
+                if alpha <= 0.0 || scale <= 0.0 {
+                    continue;
+                }
+                let mut mm = m;
+                mm[3][3] = flip.max(0.0);
+                self.instances.push(SpriteRaw {
+                    m: mm,
+                    rect: q.rect,
+                    uv: q.uv,
+                    color: [color[0], color[1], color[2], alpha * opacity],
+                    style: [0.0, 0.0, scale, dy * item.size],
+                });
+            }
+        }
+        let mut particles = 0;
+        for item in &self.particles {
+            let n = item.node as usize;
+            if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
+                continue;
+            }
+            let world: Mat4 = frame.world[n];
+            let opacity = frame.world_opacity[n];
+            let look = item.system.look;
+            for i in 0..item.system.count() {
+                let Some(p) = item.system.eval(i, t) else {
+                    continue;
+                };
+                let c: Vec3 = world.transform_point3(p.position);
+                particles += 1;
+                self.instances.push(SpriteRaw {
+                    m: [[0.0; 4], [0.0; 4], [0.0; 4], [c.x, c.y, c.z, 1.0]],
+                    rect: [p.size, p.rotation, p.phase, 0.0],
+                    uv: [0.0; 4],
+                    color: [p.color[0], p.color[1], p.color[2], p.color[3] * opacity],
+                    style: [look.kind, if look.additive { 1.0 } else { 0.0 }, 1.0, 0.0],
+                });
+            }
+        }
+        self.count = self.instances.len().min(self.capacity) as u32;
+        if self.count > 0 {
+            queue.write_buffer(
+                &self.buffer,
+                0,
+                bytemuck::cast_slice(&self.instances[..self.count as usize]),
+            );
+        }
+        (texts, particles)
+    }
+
+    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if self.count == 0 {
+            return;
+        }
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.frame_group, &[]);
+        pass.set_bind_group(1, &self.atlas_group, &[]);
+        pass.set_vertex_buffer(0, self.buffer.slice(..));
+        pass.draw(0..6, 0..self.count);
+    }
+
+    pub fn draw_calls(&self) -> u32 {
+        u32::from(self.count > 0)
+    }
+}
+
+/// Text renders flat: base color plus a share of emission, from its material.
+fn text_color(scene: &Scene, material: Option<&str>) -> [f32; 3] {
+    let m = match material {
+        Some(name) => match name
+            .strip_prefix(PRESET_REF_PREFIX)
+            .and_then(MaterialPreset::from_name)
+        {
+            Some(p) => Material {
+                preset: Some(p),
+                ..Default::default()
+            },
+            None => scene.materials.get(name).cloned().unwrap_or_default(),
+        },
+        None => Material::default(),
+    };
+    let r = m.resolve();
+    let base = linear(r.color);
+    let em = linear(r.emissive);
+    let k = r.emissive_intensity * 0.22;
+    let lit = if r.unlit { 1.0 } else { 0.85 };
+    [
+        base[0] * lit + em[0] * k,
+        base[1] * lit + em[1] * k,
+        base[2] * lit + em[2] * k,
+    ]
+}
