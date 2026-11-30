@@ -1,0 +1,254 @@
+---
+title: Error Codes
+description: Every validation code, with a scene that triggers it and the exact message and fix the validator returns.
+---
+
+Every issue has a stable `code`, a JSON Pointer `path`, a `message` and a `suggested_fix`. The fix is often a JSON Patch an agent can apply as is. Errors stop a scene from rendering. Warnings don't.
+
+The examples below are real. A Rust test runs each scene through the validator and fails CI if the message changes or a new code has no entry here.
+
+```json title="motion-sdk validate scene.json --json"
+{
+  "issues": [
+    {
+      "severity": "error",
+      "code": "unknown_field",
+      "path": "/nodes/orb/transform/postion",
+      "message": "unknown field `postion`, expected one of `position`, `rotation`, `scale`",
+      "suggested_fix": "did you mean `position`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/orb/transform/postion\",\"path\":\"/nodes/orb/transform/position\"}"
+    }
+  ]
+}
+```
+
+## Modes
+
+`streaming` is the default. A reference to an id that isn't written yet is a warning, because the next patch may add it. `final` (`motion-sdk validate --final`, or `Mode::Final`) makes it an error. Run final mode before you export.
+
+See [Validation](/docs/concepts/validation) for how agents use the report, and the [debugging skill](/docs/agents/skills) for a fix loop.
+
+## Parsing
+
+The document doesn't fit the schema. These come from the parser, with a JSON Pointer to the bad value.
+
+### `invalid_json`
+
+<ErrorCode code="invalid_json" />
+
+### `unknown_field`
+
+<ErrorCode code="unknown_field" />
+
+### `unknown_variant`
+
+<ErrorCode code="unknown_variant" />
+
+### `invalid_type`
+
+<ErrorCode code="invalid_type" />
+
+### `invalid_length`
+
+<ErrorCode code="invalid_length" />
+
+### `missing_field`
+
+<ErrorCode code="missing_field" />
+
+### `invalid_color`
+
+<ErrorCode code="invalid_color" />
+
+### `invalid_value`
+
+<ErrorCode code="invalid_value" />
+
+### `invalid_scene`
+
+<ErrorCode code="invalid_scene" />
+
+### `patch_failed`
+
+<ErrorCode code="patch_failed" />
+
+## References
+
+Ids that point at something missing or the wrong kind of thing.
+
+### `dangling_ref`
+
+<ErrorCode code="dangling_ref" />
+
+### `invalid_ref`
+
+<ErrorCode code="invalid_ref" />
+
+### `invalid_id`
+
+<ErrorCode code="invalid_id" />
+
+### `cycle`
+
+<ErrorCode code="cycle" />
+
+### `unused`
+
+<ErrorCode code="unused" />
+
+### `missing_clip`
+
+<ErrorCode code="missing_clip" />
+
+### `unknown_preset`
+
+<ErrorCode code="unknown_preset" />
+
+### `needs_authoring`
+
+<ErrorCode code="needs_authoring" />
+
+## Values
+
+Numbers and shapes the engine can't use.
+
+### `out_of_range`
+
+<ErrorCode code="out_of_range" />
+
+### `zero_scale`
+
+<ErrorCode code="zero_scale" />
+
+### `multiple_content`
+
+<ErrorCode code="multiple_content" />
+
+### `empty_text`
+
+<ErrorCode code="empty_text" />
+
+### `over_budget`
+
+<ErrorCode code="over_budget" />
+
+### `invalid_texture`
+
+<ErrorCode code="invalid_texture" />
+
+### `emissive_map_dark`
+
+<ErrorCode code="emissive_map_dark" />
+
+### `bands_ignored`
+
+<ErrorCode code="bands_ignored" />
+
+### `no_lights`
+
+<ErrorCode code="no_lights" />
+
+### `version_mismatch`
+
+<ErrorCode code="version_mismatch" />
+
+## Prefabs And Instancing
+
+### `repeat_layout`
+
+<ErrorCode code="repeat_layout" />
+
+### `empty_instances`
+
+<ErrorCode code="empty_instances" />
+
+## Camera And Shots
+
+### `degenerate_camera`
+
+<ErrorCode code="degenerate_camera" />
+
+### `shots_length`
+
+<ErrorCode code="shots_length" />
+
+### `cut_between_frames`
+
+<ErrorCode code="cut_between_frames" />
+
+### `camera_move_ignored`
+
+<ErrorCode code="camera_move_ignored" />
+
+### `camera_tracks_overridden`
+
+<ErrorCode code="camera_tracks_overridden" />
+
+## Timeline
+
+### `invalid_property`
+
+<ErrorCode code="invalid_property" />
+
+### `type_mismatch`
+
+<ErrorCode code="type_mismatch" />
+
+### `empty_track`
+
+<ErrorCode code="empty_track" />
+
+### `unsorted_keyframes`
+
+<ErrorCode code="unsorted_keyframes" />
+
+### `beyond_duration`
+
+<ErrorCode code="beyond_duration" />
+
+### `unreachable_state`
+
+<ErrorCode code="unreachable_state" />
+
+## Paths And Signals
+
+### `invalid_path`
+
+<ErrorCode code="invalid_path" />
+
+### `unused_path`
+
+<ErrorCode code="unused_path" />
+
+### `stops_ignored`
+
+<ErrorCode code="stops_ignored" />
+
+### `invalid_signal`
+
+<ErrorCode code="invalid_signal" />
+
+### `never_go`
+
+<ErrorCode code="never_go" />
+
+### `unused_signal`
+
+<ErrorCode code="unused_signal" />
+
+### `never_visible`
+
+<ErrorCode code="never_visible" />
+
+## Export
+
+### `platform_limit`
+
+<ErrorCode code="platform_limit" />
+
+### `odd_dimensions`
+
+<ErrorCode code="odd_dimensions" />
+
+### `loop_seam`
+
+<ErrorCode code="loop_seam" />

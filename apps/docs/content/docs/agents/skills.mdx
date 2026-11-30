@@ -1,0 +1,37 @@
+---
+title: Skills
+description: Agent Skills that teach an agent to write, direct, light, animate, export and debug Motion SDK scenes.
+---
+
+The [`skills/`](https://github.com/brainfish-ai/motion/tree/main/skills) folder holds [Agent Skills](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills). Each one is a `SKILL.md` with a `name` and a `description`. The agent reads the description to decide when to load it. Each skill is short and links to the docs pages it relies on, so the agent reads more only when it needs to.
+
+## Install
+
+```bash title="Terminal"
+npx skills@latest add brainfish-ai/motion
+```
+
+That installs every skill. Add `--skill <name>` for one. Or copy a folder from `skills/` into your agent's skills directory, such as `.claude/skills/`.
+
+## The Skills
+
+| Skill | Use it to |
+| --- | --- |
+| `motion-sdk` | Get the overview: the scene shape, the fix loop and where to go next. Start here. |
+| `motion-sdk-scene-authoring` | Write a scene from a brief, block it out and validate it. |
+| `motion-sdk-camera` | Frame subjects, move the camera and cut between shots. |
+| `motion-sdk-look-dev` | Pick materials, lights, sky, fog and post for a look. |
+| `motion-sdk-motion` | Animate with tracks, easing, springs, paths and expressions. |
+| `motion-sdk-particles-fx` | Add smoke, sparks, snow, dust and physics shatter. |
+| `motion-sdk-motion-graphics` | Make 2D-style title cards, text animation and slide motion. |
+| `motion-sdk-export` | Render MP4s, GIFs and stills for X, LinkedIn, Instagram, TikTok and slides. |
+| `motion-sdk-debugging` | Fix validation errors and renders that look wrong. |
+| `motion-sdk-recreate-reference` | Rebuild a reference video shot by shot. |
+
+## How They're Built
+
+- **Short.** A skill has the rules and one or two worked examples, not the whole spec. It links to [Features](/docs/features) and [Reference](/docs/reference) for detail.
+- **Real examples.** Every example in a skill comes from `examples/` or `apps/docs/examples/` and passes `validate --final` in CI.
+- **A loop, not a lecture.** Each skill ends with what to check. Validate, render a still, look at it, fix.
+
+For models without skill support, use [llms.txt](/docs/agents/llms-txt).

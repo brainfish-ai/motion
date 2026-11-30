@@ -1,6 +1,21 @@
 ---
 title: Reference
-description: The scene schema, the CLI, the player API and every validation code.
+description: The scene schema, patches, the player API, the CLI and every validation code.
 ---
 
 The reference pages are generated from the spec types or checked against them in CI, so they can't drift from the engine.
+
+<Cards>
+  <Card title="Scene" href="/docs/reference/scene" description="The top-level document and an index of every type." />
+  <Card title="Patches" href="/docs/reference/patch" description="JSON Patch ops, how they apply, and the report." />
+  <Card title="Player" href="/docs/reference/player" description="createPlayer, the Player API and runtime overrides." />
+  <Card title="CLI" href="/docs/reference/cli" description="validate, expand and render, with every flag." />
+  <Card title="Error Codes" href="/docs/reference/errors" description="Every code, with a real message and fix." />
+</Cards>
+
+## How It Stays Current
+
+- Property tables render from `schema/scene.schema.json`, which is generated from the Rust types.
+- `npm run check -w @motion-sdk/docs` fails if a type, field or variant has no description or no page.
+- A Rust test runs every error example through the validator and fails if a code is missing or a message changes.
+- Another test validates every example scene on this site in final mode.

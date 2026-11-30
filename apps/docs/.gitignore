@@ -6,3 +6,4 @@ public/docs/
 public/benchmarks/
 public/llms.txt
 public/llms-full.txt
+tsconfig.tsbuildinfo
