@@ -1,0 +1,18 @@
+---
+title: Fog
+description: Distance fog that melts scenery into the sky, and scatters light into visible beams.
+---
+
+`environment.fog` fades distant geometry towards a colour. Leave the colour out and fog takes the sky's horizon colour, so the scene melts into the sky.
+
+<Example name="fog" caption="Pines fading into the horizon." />
+
+## Beams
+
+`"fog": {"density": 0.012, "scatter": 1}` makes point and spot lights glow through the fog, and spots throw visible beams: night roads, snow, mist. See [Lights on Nodes](/docs/features/lighting#lights-on-nodes).
+
+Native renders, the authoring bundle and the WebGL2 bundle draw scattering. The lean WebGPU player skips it to stay inside its size budget.
+
+## API Reference
+
+<SchemaTable def="Fog" />

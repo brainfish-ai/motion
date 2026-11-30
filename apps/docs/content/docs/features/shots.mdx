@@ -1,0 +1,27 @@
+---
+title: Shots
+description: An ordered shot list with hard cuts, camera flights through waypoints, and follow cams.
+---
+
+`shots` is an edit: an ordered list of shots, each with its own camera, joined by hard cuts. It's how we rebuild multi-shot reference videos.
+
+<Example name="shots" caption="The wide establishing shot of a three-shot edit: wide, chase cam, fly-by." />
+
+## A Shot
+
+- `duration` in seconds. Make cuts land on frames: `duration * fps` should be whole. The validator checks it.
+- `camera`: `position`, `target`, and `fov` or `focal_length` in mm, and `projection`.
+- `to`: an end pose. The camera moves from `camera` to `to` with `easing`.
+- `via`: waypoints. The camera flies one smooth curve through each at an even speed.
+- `follow`: a node id. `position` and `target` become offsets from it, for chase cams.
+- `move`: a camera move preset for this shot.
+- `name`: for your own reference.
+
+The shots' total should match the timeline's `duration`: later shots are never seen, and the validator warns.
+
+<Callout type="todo">Shot transitions (fades and wipes) and per-shot post settings are on the roadmap. Today shots join with hard cuts.</Callout>
+
+## API Reference
+
+<SchemaTable def="Shot" />
+<SchemaTable def="ShotCamera" />

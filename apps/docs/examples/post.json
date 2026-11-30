@@ -1,0 +1,50 @@
+{
+  "camera": { "position": [0, 0.6, 6], "target": [0, 0.3, 0], "fov": 24 },
+  "lighting": { "rig": "neon_rim" },
+  "environment": { "background": { "solid": "#06050a" } },
+  "post": {
+    "bloom": 1.2,
+    "bloom_radius": 0.7,
+    "mist": 0.25,
+    "tone_mapping": "agx",
+    "exposure": 0.3,
+    "grade": {
+      "contrast": 1.1,
+      "saturation": 1.15,
+      "temperature": 0.2,
+      "shadows": "#1a3050",
+      "highlights": "#ffb070",
+      "split": 0.3
+    },
+    "dof": { "focus": "hero", "aperture": 1.8 },
+    "grain": 0.08,
+    "vignette": 0.35,
+    "chromatic_aberration": 0.15
+  },
+  "materials": {
+    "neon": { "preset": "neon", "color": "#ff2ec4", "emissive_intensity": 6 },
+    "cyan": { "preset": "neon", "color": "#00e5ff", "emissive_intensity": 5 }
+  },
+  "nodes": {
+    "hero": {
+      "mesh": {
+        "geometry": { "torus": { "radius": 0.8, "tube": 0.08 } },
+        "material": "neon"
+      }
+    },
+    "far": {
+      "transform": { "position": [2, 0.5, -6] },
+      "mesh": {
+        "geometry": { "torus": { "radius": 0.8, "tube": 0.08 } },
+        "material": "cyan"
+      }
+    },
+    "near": {
+      "transform": { "position": [-0.9, -0.2, 2.5] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.2 } },
+        "material": "cyan"
+      }
+    }
+  }
+}

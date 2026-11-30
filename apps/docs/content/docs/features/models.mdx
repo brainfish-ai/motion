@@ -1,0 +1,35 @@
+---
+title: Models and Rigs
+description: Import glTF 2.0 models, play their animation clips, and bend any mesh with bones.
+---
+
+## glTF Models
+
+`{"model": {"src": "truck.glb", "fit": 2.4}}` as a geometry imports a glTF 2.0 file: a `.glb`, or a `.gltf` with its buffers. `src` is a path next to the scene, a URL in the browser, or a data URI.
+
+```json
+{
+  "nodes": {
+    "truck": { "mesh": { "geometry": { "model": { "src": "truck.glb", "fit": 2.4 } }, "material": "paint" } }
+  }
+}
+```
+
+- `fit` scales the model so its largest side is that long, centred with its base at y = 0. glTF models face +z.
+- The node's material shades all of it. For several colours, add one node per part with `"mesh": "<glTF mesh or node name>"` and its own material.
+- `"animation": {"clip": "Walk", "speed": 1, "offset": 0, "loop": true}` plays one of the file's clips on scene time. Skinned characters bend with their skeleton. Omit `clip` for the first one. Without `animation` it draws in its rest pose.
+- It draws nothing until it has loaded. In the browser, models come with the authoring bundle.
+
+## Rigs
+
+<Example name="models" caption="A capsule rigged with three bones, swaying on smooth curves." />
+
+`skin.bones` lists other nodes, root first, each a child of the one before. Empty nodes are fine. Vertices follow the nearest bones and blend smoothly across joints, measured in the bind pose (the bones' `transform`s). Keyframe the bones' `rotation` to bend it: tails, tentacles, limbs, a swaying stalk. Capsules and cylinders have rings to bend along, and a glTF model can be rigged too.
+
+See [`examples/rig-octopus.json`](https://github.com/brainfish-ai/motion/blob/main/examples/rig-octopus.json) for eight bending tentacles.
+
+## API Reference
+
+<SchemaTable def="Model" />
+<SchemaTable def="ModelAnimation" />
+<SchemaTable def="Skin" />
