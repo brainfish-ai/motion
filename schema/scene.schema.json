@@ -113,6 +113,142 @@
         }
       ]
     },
+    "Body": {
+      "additionalProperties": false,
+      "description": "Makes a node a rigid body. Its collision shape comes from its mesh (a\nsphere for spheres and icosahedra, else the box around it) unless\n`shape` says otherwise. Until `start` it follows its keyframes; then it\nis released with the speed it had (plus `velocity` and `spin`). Put\nbodies at the top level or under unmoving groups.",
+      "properties": {
+        "bounce": {
+          "default": 0.30000001192092896,
+          "description": "0 = dead stop, 1 = bounces back to full height.",
+          "format": "float",
+          "type": "number"
+        },
+        "friction": {
+          "default": 0.6000000238418579,
+          "format": "float",
+          "type": "number"
+        },
+        "mass": {
+          "default": 1.0,
+          "description": "Kilograms (only ratios between bodies matter).",
+          "format": "float",
+          "type": "number"
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BodyShape"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spin": {
+          "description": "Extra launch spin at release, degrees/s about x, y, z.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "start": {
+          "description": "Release time, seconds (dynamic bodies).",
+          "format": "double",
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/$defs/BodyType"
+        },
+        "velocity": {
+          "description": "Extra launch velocity at release, m/s.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "BodyShape": {
+      "description": "An explicit collision shape, in the node's local units (before scale).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "box": {
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "size"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "box"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "sphere": {
+              "additionalProperties": false,
+              "properties": {
+                "radius": {
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "radius"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sphere"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BodyType": {
+      "description": "How a body moves.",
+      "oneOf": [
+        {
+          "const": "dynamic",
+          "description": "Falls, tumbles and collides.",
+          "type": "string"
+        },
+        {
+          "const": "static",
+          "description": "Never moves; others collide with it (walls, ramps).",
+          "type": "string"
+        },
+        {
+          "const": "kinematic",
+          "description": "Moves only by its keyframes and pushes dynamic bodies out of the\nway (a wrecking ball, a bulldozer blade).",
+          "type": "string"
+        }
+      ]
+    },
     "Camera": {
       "additionalProperties": false,
       "description": "The scene camera.",
@@ -2576,6 +2712,17 @@
       "additionalProperties": false,
       "description": "A node in the scene graph.\n\nNodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON\npatches short and stable. Hierarchy is expressed with `parent`. A node with\nnone of `mesh`, `text` or `particles` is a plain group/empty.",
       "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Body"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Make it a rigid body: it falls, tumbles and collides (see `physics`)."
+        },
         "color": {
           "anyOf": [
             {
@@ -2651,6 +2798,17 @@
             }
           ],
           "description": "Stamp out copies of this node (and its prefab) as `<id>.<k>`."
+        },
+        "shatter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shatter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Break this box into chunks at a given time (see `Shatter`)."
         },
         "show_when": {
           "anyOf": [
@@ -3077,6 +3235,48 @@
       ],
       "type": "object"
     },
+    "Physics": {
+      "additionalProperties": false,
+      "description": "World settings for every `body`.",
+      "properties": {
+        "gravity": {
+          "default": [
+            0.0,
+            -9.8100004196167,
+            0.0
+          ],
+          "description": "Acceleration in m/s² (default Earth gravity, down).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "ground": {
+          "default": 0.0,
+          "description": "Height of an endless solid floor; `null` for none.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ground_bounce": {
+          "default": 0.20000000298023224,
+          "description": "Bounce and friction of the floor.",
+          "format": "float",
+          "type": "number"
+        },
+        "ground_friction": {
+          "default": 0.6000000238418579,
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "PostFx": {
       "additionalProperties": false,
       "description": "Post-processing. Defaults are subtle and cinematic.",
@@ -3451,6 +3651,59 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Shatter": {
+      "additionalProperties": false,
+      "description": "Break a box into a grid of chunks that burst apart at `start` and fall\nas rigid bodies (a wall smashed, a crate blown open). Until then the\nchunks sit together and look like the whole box. Needs a `box` mesh.",
+      "properties": {
+        "from": {
+          "description": "Where the blow lands, in the node's local space (default: its\ncentre, so it bursts evenly). Chunks fly away from it.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "pieces": {
+          "default": [
+            4,
+            3,
+            2
+          ],
+          "description": "Chunks along x, y and z (1 to 12 each).",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "speed": {
+          "default": 4.0,
+          "description": "Burst speed in m/s, away from `from`.",
+          "format": "float",
+          "type": "number"
+        },
+        "spin": {
+          "default": 240.0,
+          "description": "Random tumble, degrees/s.",
+          "format": "float",
+          "type": "number"
+        },
+        "start": {
+          "description": "Seconds into the timeline when it breaks.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start"
+      ],
       "type": "object"
     },
     "Shot": {
@@ -4839,6 +5092,10 @@
       "default": {},
       "description": "Paths that nodes `follow` and path instances ride.",
       "type": "object"
+    },
+    "physics": {
+      "$ref": "#/$defs/Physics",
+      "description": "Gravity and floor for rigid bodies (nodes with `body`)."
     },
     "post": {
       "$ref": "#/$defs/PostFx",

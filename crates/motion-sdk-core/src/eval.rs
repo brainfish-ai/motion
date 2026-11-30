@@ -201,6 +201,9 @@ pub struct Evaluator {
     shots: Vec<Shot>,
     shot_follow: Vec<Option<NodeIndex>>,
     overrides: Overrides,
+    /// Baked rigid-body motion (empty without bodies).
+    #[cfg(feature = "physics")]
+    physics: std::sync::Arc<crate::physics::Baked>,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -234,6 +237,8 @@ impl Evaluator {
             shots: Vec::new(),
             shot_follow: Vec::new(),
             overrides: Overrides::default(),
+            #[cfg(feature = "physics")]
+            physics: Default::default(),
         };
         e.sync(
             scene,
@@ -310,6 +315,27 @@ impl Evaluator {
         self.scratch_a.resize(n, NodeAnim::default());
         self.scratch_b.resize(n, NodeAnim::default());
         self.overrides.resize(n);
+        #[cfg(feature = "physics")]
+        if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
+            self.bake_physics(scene);
+        }
+    }
+
+    /// Simulate the scene's rigid bodies from their keyed poses.
+    #[cfg(feature = "physics")]
+    fn bake_physics(&mut self, scene: &Scene) {
+        self.physics = Default::default();
+        if !scene.nodes.values().any(|n| n.body.is_some()) {
+            return;
+        }
+        let mut probe = self.clone();
+        let mut frame = FrameState::default();
+        let duration = self.timeline.duration;
+        let baked = crate::physics::bake(scene, &self.graph, duration, &mut |t| {
+            probe.evaluate_past_into(t, &mut frame);
+            frame.world.clone()
+        });
+        self.physics = std::sync::Arc::new(baked);
     }
 
     /// Host-set transforms and camera that win over the scene (see
@@ -414,7 +440,7 @@ impl Evaluator {
             out.paths.clear();
         }
         self.overrides.apply_nodes(&mut out.local);
-        self.compose_world(out);
+        self.compose_world(out, lt);
         if !now {
             return;
         }
@@ -453,7 +479,8 @@ impl Evaluator {
         Some(cam)
     }
 
-    fn compose_world(&self, out: &mut FrameState) {
+    #[cfg_attr(not(feature = "physics"), allow(unused_variables))]
+    fn compose_world(&self, out: &mut FrameState, lt: f64) {
         for i in 0..self.graph.len() {
             let a = &out.local[i];
             let local = trs(a.position, a.rotation, a.scale);
@@ -461,11 +488,19 @@ impl Evaluator {
                 Some(p) => {
                     let p = p as usize;
                     out.world[i] = out.world[p] * local;
+                    #[cfg(feature = "physics")]
+                    if let Some(m) = self.physics.pose(i as NodeIndex, lt) {
+                        out.world[i] = m;
+                    }
                     out.world_opacity[i] = out.world_opacity[p] * a.opacity;
                     out.world_visible[i] = out.world_visible[p] && self.scratch_vis[i];
                 }
                 None => {
                     out.world[i] = local;
+                    #[cfg(feature = "physics")]
+                    if let Some(m) = self.physics.pose(i as NodeIndex, lt) {
+                        out.world[i] = m;
+                    }
                     out.world_opacity[i] = a.opacity;
                     out.world_visible[i] = self.scratch_vis[i];
                 }
