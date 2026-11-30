@@ -1997,6 +1997,63 @@ fn has_cycle(scene: &Scene, start: &str) -> bool {
     false
 }
 
+#[cfg(feature = "authoring")]
+fn check_shape(cx: &mut Ctx, sh: &crate::Shape, b: String) {
+    if sh.kinds() != 1 {
+        cx.report.error(
+            "invalid_shape",
+            b.clone(),
+            format!(
+                "a shape needs exactly one of rect, circle, ellipse, polygon, bezier (has {})",
+                sh.kinds()
+            ),
+            "e.g. {\"shape\": {\"rect\": [4, 2], \"radius\": 0.3}}",
+        );
+    }
+    for (k, v) in [("rect", sh.rect), ("ellipse", sh.ellipse)] {
+        if let Some(v) = v {
+            cx.positive(format!("{b}/{k}/0"), "width", v[0] as f64);
+            cx.positive(format!("{b}/{k}/1"), "height", v[1] as f64);
+        }
+    }
+    if let Some(r) = sh.circle {
+        cx.positive(format!("{b}/circle"), "circle radius", r as f64);
+    }
+    if let Some(p) = &sh.polygon {
+        if p.len() < 3 {
+            cx.report.error(
+                "invalid_shape",
+                format!("{b}/polygon"),
+                format!("a polygon needs at least 3 points (has {})", p.len()),
+                "list the corners in order, e.g. [[0,1],[1,-1],[-1,-1]]",
+            );
+        }
+    }
+    if let Some(p) = &sh.bezier {
+        if p.len() < 4 || (p.len() - 1) % 3 != 0 {
+            cx.report.error(
+                "invalid_shape",
+                format!("{b}/bezier"),
+                format!(
+                    "a bezier chain has 3k+1 points [p0, c0, c1, p1, ...] (has {})",
+                    p.len()
+                ),
+                "one curve is 4 points: start, two controls, end",
+            );
+        }
+    }
+    if sh.radius < 0.0 {
+        cx.positive(format!("{b}/radius"), "corner radius", sh.radius as f64);
+    }
+    if let Some(w) = sh.stroke {
+        cx.positive(format!("{b}/stroke"), "stroke width", w as f64);
+    }
+    if let Some([a, e]) = sh.trim {
+        cx.range(format!("{b}/trim/0"), "trim start", a as f64, 0.0, 1.0);
+        cx.range(format!("{b}/trim/1"), "trim end", e as f64, 0.0, 1.0);
+    }
+}
+
 fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
     let pos = |cx: &mut Ctx, variant: &str, field: &str, v: f32| {
         cx.positive(format!("{base}/{variant}/{field}"), field, v as f64)
@@ -2114,6 +2171,8 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 6.0,
             );
         }
+        #[cfg(feature = "authoring")]
+        Geometry::Shape(sh) => check_shape(cx, sh, format!("{base}/shape")),
         Geometry::Model(m) => {
             if m.src.trim().is_empty() {
                 cx.report.error(

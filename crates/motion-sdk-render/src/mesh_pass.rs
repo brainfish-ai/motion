@@ -1902,6 +1902,7 @@ impl MeshPass {
         self.blend_scratch.clear();
         self.draws.clear();
         let mut culled = 0u32;
+        let ortho = view_proj.row(3).truncate().length_squared() < 1e-12;
         for item in &self.items {
             let n = item.node as usize;
             if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
@@ -1963,12 +1964,14 @@ impl MeshPass {
                     ],
                 };
                 if transparent {
-                    self.blend_scratch.push((
-                        center.distance_squared(cam_pos),
-                        item.mesh,
-                        item.variant,
-                        raw,
-                    ));
+                    // Orthographic (2D) views sort by depth along the view,
+                    // so layers stack regardless of sideways distance.
+                    let key = if ortho {
+                        view_proj.project_point3(center).z
+                    } else {
+                        center.distance_squared(cam_pos)
+                    };
+                    self.blend_scratch.push((key, item.mesh, item.variant, raw));
                 } else {
                     push_draw(
                         &mut self.draws,
