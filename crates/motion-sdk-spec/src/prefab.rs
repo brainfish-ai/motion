@@ -133,7 +133,7 @@ impl Scene {
     pub fn has_templates(&self) -> bool {
         self.nodes
             .values()
-            .any(|n| n.use_prefab.is_some() || n.repeat.is_some())
+            .any(|n| n.use_prefab.is_some() || n.repeat.is_some() || n.shatter.is_some())
     }
 
     /// The scene with prefabs and repeats expanded into plain nodes (borrowed
@@ -151,10 +151,9 @@ impl crate::ChangeSet {
     pub fn for_expanded(&self, authored: &Scene) -> Cow<'_, crate::ChangeSet> {
         use crate::Dirty;
         let templated = self.nodes.iter().any(|id| {
-            authored
-                .nodes
-                .get(id)
-                .is_some_and(|n| n.use_prefab.is_some() || n.repeat.is_some())
+            authored.nodes.get(id).is_some_and(|n| {
+                n.use_prefab.is_some() || n.repeat.is_some() || n.shatter.is_some()
+            })
         });
         if templated && !self.dirty.contains(Dirty::STRUCTURE) {
             let mut cs = self.clone();
@@ -181,7 +180,7 @@ pub fn expand(scene: &Scene) -> Expansion<'_> {
         let id = scene
             .nodes
             .iter()
-            .find(|(_, n)| n.use_prefab.is_some() || n.repeat.is_some())
+            .find(|(_, n)| n.use_prefab.is_some() || n.repeat.is_some() || n.shatter.is_some())
             .map_or("", |(id, _)| id.as_str());
         Expansion {
             scene: Cow::Borrowed(scene),
@@ -190,7 +189,7 @@ pub fn expand(scene: &Scene) -> Expansion<'_> {
                 severity: Severity::Error,
                 code: "needs_authoring".into(),
                 path: pointer(["nodes", id]),
-                message: "this player build cannot expand prefabs or repeats".into(),
+                message: "this player build cannot expand prefabs, repeats or shatter".into(),
                 suggested_fix: "load it with the authoring bundle (createPlayer(..., { authoring: true })), or expand it first: motion-sdk expand scene.json -o scene.player.json".into(),
             }],
         }
@@ -215,6 +214,15 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
             ex.place(id, node, node.parent.clone(), &pointer(["nodes", id]), 0);
         }
     }
+    let shattered: Vec<(String, Node)> = ex
+        .out
+        .iter()
+        .filter(|(_, n)| n.shatter.is_some())
+        .map(|(id, n)| (id.clone(), n.clone()))
+        .collect();
+    for (id, node) in shattered {
+        shatter(&mut ex, scene.seed, &id, node);
+    }
     let mut issues = ex.issues;
     let mut seen = std::collections::BTreeSet::new();
     issues.retain(|i| seen.insert((i.code.clone(), i.path.clone(), i.message.clone())));
@@ -224,6 +232,110 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
         scene: Cow::Owned(out),
         origins: ex.origins,
         issues,
+    }
+}
+
+/// Replace a shattering box with a group of chunk bodies (`<id>.chunk.<k>`).
+#[cfg(feature = "authoring")]
+fn shatter(ex: &mut Expander, seed: u64, id: &str, mut node: Node) {
+    let Some(sh) = node.shatter.take() else {
+        return;
+    };
+    let path = pointer(["nodes", id, "shatter"]);
+    let size = match node.mesh.as_ref().map(|m| &m.geometry) {
+        Some(crate::Geometry::Box { size }) | Some(crate::Geometry::RoundedBox { size, .. }) => {
+            *size
+        }
+        _ => {
+            ex.issue(
+                Severity::Warning,
+                "shatter_needs_box",
+                path,
+                format!("`{id}` shatters but its mesh is not a box, so it stays whole"),
+                "give it a box mesh, e.g. {\"box\": {\"size\": [2, 1, 0.3]}}".into(),
+            );
+            ex.out.insert(id.to_string(), node);
+            return;
+        }
+    };
+    let Some(mesh) = node.mesh.take() else {
+        return;
+    };
+    node.body = None;
+    ex.out.insert(id.to_string(), node.clone());
+    let n = sh.pieces.map(|p| p.clamp(1, 12));
+    let piece = [0, 1, 2].map(|k| size[k] / n[k] as f32);
+    // splitmix64: deterministic per scene seed, node and chunk.
+    let mut state = seed
+        ^ id.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+            (h ^ b as u64).wrapping_mul(0x100_0000_01b3)
+        });
+    let mut rand = move || {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((z ^ (z >> 31)) >> 40) as f32 / (1u64 << 24) as f32
+    };
+    let rot = node.transform.rotation.map(f32::to_radians);
+    let q = |v: [f32; 3]| {
+        // Same order as node transforms: rotations about x, then y, then z.
+        let (sx, cx) = rot[0].sin_cos();
+        let (sy, cy) = rot[1].sin_cos();
+        let (sz, cz) = rot[2].sin_cos();
+        let v = [v[0], v[1] * cx - v[2] * sx, v[1] * sx + v[2] * cx];
+        let v = [v[0] * cy + v[2] * sy, v[1], -v[0] * sy + v[2] * cy];
+        [v[0] * cz - v[1] * sz, v[0] * sz + v[1] * cz, v[2]]
+    };
+    let mut k = 0;
+    for ix in 0..n[0] {
+        for iy in 0..n[1] {
+            for iz in 0..n[2] {
+                let c = [
+                    (ix as f32 + 0.5) * piece[0] - size[0] / 2.0,
+                    (iy as f32 + 0.5) * piece[1] - size[1] / 2.0,
+                    (iz as f32 + 0.5) * piece[2] - size[2] / 2.0,
+                ];
+                let away = [0, 1, 2].map(|a| c[a] - sh.from[a]);
+                let len = away.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-3);
+                let boost = sh.speed * (0.6 + 0.8 * rand());
+                let mut v = q(away.map(|x| x / len * boost));
+                v[1] += sh.speed * 0.25 * rand();
+                let spin = [0; 3].map(|_| (rand() * 2.0 - 1.0) * sh.spin);
+                let mut m = mesh.clone();
+                // A hair smaller, so neighbours don't start out touching.
+                m.geometry = crate::Geometry::Box {
+                    size: piece.map(|p| p * 0.985),
+                };
+                m.skin = None;
+                m.instances = None;
+                let chunk = Node {
+                    parent: Some(id.to_string()),
+                    transform: crate::Transform {
+                        position: c,
+                        ..crate::Transform::default()
+                    },
+                    visible: true,
+                    opacity: 1.0,
+                    interactive: node.interactive,
+                    color: node.color,
+                    mesh: Some(m),
+                    body: Some(crate::Body {
+                        body_type: crate::BodyType::Dynamic,
+                        shape: None,
+                        mass: piece.iter().product::<f32>().max(1e-4) * 600.0,
+                        bounce: 0.15,
+                        friction: 0.7,
+                        velocity: v,
+                        spin,
+                        start: sh.start,
+                    }),
+                    ..Node::default()
+                };
+                ex.insert(format!("{id}.chunk.{k}"), chunk, Some(&path));
+                k += 1;
+            }
+        }
     }
 }
 
