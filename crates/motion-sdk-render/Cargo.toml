@@ -24,5 +24,9 @@ workspace = true
 
 [dev-dependencies]
 allocation-counter.workspace = true
+criterion.workspace = true
 serde_json.workspace = true
 
+[[bench]]
+name = "frame"
+harness = false
