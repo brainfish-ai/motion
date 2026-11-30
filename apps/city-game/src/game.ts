@@ -8,6 +8,7 @@ import { BLOCK, LANE, N, ROAD, SIZE, generateCity, type City } from "./city";
 import { BRAKE, DOWN, ENTER, LEFT, RIGHT, RUN, UP, type Sample } from "./input";
 import { CAR, DT, collideCars, forwardSpeed, makeCar, pushOut, speed, stepCar, type Car } from "./physics";
 import { Peds } from "./peds";
+import { Missions } from "./missions";
 import { CRIME, Police } from "./police";
 import { Rng } from "./rng";
 import { POOLS } from "./scene";
@@ -42,7 +43,7 @@ export interface Camera {
 }
 
 export interface GameEvent {
-  type: "enter" | "exit" | "crash" | "radio" | "splat" | "hijack" | "busted" | "wasted" | "explode" | "stars" | "toast";
+  type: "enter" | "exit" | "crash" | "radio" | "splat" | "hijack" | "busted" | "wasted" | "explode" | "stars" | "toast" | "mission" | "checkpoint";
   text?: string;
   strength?: number;
   x?: number;
@@ -80,6 +81,7 @@ export class Game {
   readonly peds: Peds;
   readonly splats: Splat[] = [];
   readonly police: Police;
+  readonly missions: Missions;
   cash = 0;
   /** Current mission objective for the HUD (missions fill this in). */
   missionText?: () => string;
@@ -106,6 +108,8 @@ export class Game {
     this.traffic = new Traffic(this);
     this.peds = new Peds(this);
     this.police = new Police(this);
+    this.missions = new Missions(this);
+    this.missionText = () => this.missions.text();
     for (let i = 0; i < 26; i++) {
       const c = this.cars.find((q) => !q.active && !q.police);
       if (c) this.traffic.spawnNear(c, 16, 118);
@@ -190,6 +194,7 @@ export class Game {
     }
     this.peds.step();
     this.wrecks();
+    this.missions.step();
     for (const e of this.events) {
       if (e.type === "hijack") {
         const seen = this.police.cops.some((c) => Math.hypot(c.x - hero.x, c.z - hero.z) < 60);
@@ -246,6 +251,7 @@ export class Game {
   }
 
   busted(): void {
+    this.missions.fail("JOB FAILED");
     const fine = Math.min(this.cash, 50 * Math.max(1, this.police.stars) * 10);
     this.cash -= fine;
     this.events.push({ type: "busted", strength: fine });
@@ -253,6 +259,7 @@ export class Game {
   }
 
   wasted(): void {
+    this.missions.fail("JOB FAILED");
     const bill = Math.min(this.cash, 200);
     this.cash -= bill;
     this.events.push({ type: "wasted", strength: bill });
@@ -417,6 +424,8 @@ export class Game {
       stars: this.police.stars,
       cops: this.police.cops.length,
       cash: this.cash,
+      job: this.missions.job?.kind ?? null,
+      jobsDone: this.missions.done,
       nearestCarDistance: (() => {
         const c = this.nearestCar(1e9);
         return c ? Math.hypot(c.x - h.x, c.z - h.z) : Infinity;
