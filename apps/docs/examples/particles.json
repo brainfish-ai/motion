@@ -1,0 +1,103 @@
+{
+  "camera": {
+    "position": [
+      0,
+      1.5,
+      8
+    ],
+    "target": [
+      0,
+      1,
+      0
+    ],
+    "fov": 45
+  },
+  "lighting": {
+    "rig": "neon_rim"
+  },
+  "environment": {
+    "background": {
+      "solid": "#05040a"
+    }
+  },
+  "post": {
+    "bloom": 1,
+    "tone_mapping": "agx"
+  },
+  "nodes": {
+    "sparks": {
+      "transform": {
+        "position": [
+          -2.5,
+          0.5,
+          0
+        ]
+      },
+      "particles": {
+        "preset": "sparks",
+        "count": 300,
+        "lifetime": 1.2,
+        "speed": 6,
+        "size": 0.05,
+        "emitter": "point",
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "spread": 40,
+        "gravity": [
+          0,
+          -9,
+          0
+        ],
+        "glow": 5
+      }
+    },
+    "smoke": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "particles": {
+        "preset": "smoke",
+        "count": 120
+      }
+    },
+    "snow": {
+      "transform": {
+        "position": [
+          2.5,
+          2,
+          0
+        ]
+      },
+      "particles": {
+        "preset": "snow",
+        "count": 600,
+        "emitter": {
+          "box": {
+            "size": [
+              3,
+              4,
+              3
+            ]
+          }
+        },
+        "stretch": 0.03,
+        "gravity": [
+          0,
+          -3,
+          0
+        ]
+      }
+    }
+  },
+  "timeline": {
+    "duration": 4,
+    "loop": "loop"
+  }
+}

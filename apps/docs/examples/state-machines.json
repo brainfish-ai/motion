@@ -1,0 +1,107 @@
+{
+  "camera": {
+    "position": [
+      0,
+      0,
+      6
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 40
+  },
+  "lighting": {
+    "rig": "studio_soft"
+  },
+  "environment": {
+    "background": {
+      "radial_gradient": {
+        "inner": "#1b2233",
+        "outer": "#07090f"
+      }
+    }
+  },
+  "nodes": {
+    "button": {
+      "interactive": true,
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              2.4,
+              0.8,
+              0.3
+            ],
+            "radius": 0.15
+          }
+        },
+        "material": "preset:glossy_plastic"
+      },
+      "color": "#3d85c6"
+    },
+    "label": {
+      "parent": "button",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0.2
+        ]
+      },
+      "text": {
+        "content": "Hover me",
+        "font": "inter_bold",
+        "size": 0.3
+      }
+    }
+  },
+  "state_machines": {
+    "button": {
+      "initial": "idle",
+      "states": {
+        "idle": {},
+        "hover": {
+          "set": [
+            {
+              "target": "button",
+              "property": "scale",
+              "value": [
+                1.15,
+                1.15,
+                1.15
+              ]
+            },
+            {
+              "target": "button",
+              "property": "color",
+              "value": "#e07a5f"
+            }
+          ]
+        }
+      },
+      "transitions": [
+        {
+          "from": "idle",
+          "to": "hover",
+          "trigger": {
+            "hover_enter": {
+              "node": "button"
+            }
+          }
+        },
+        {
+          "from": "hover",
+          "to": "idle",
+          "trigger": {
+            "hover_leave": {
+              "node": "button"
+            }
+          },
+          "easing": "spring_bouncy"
+        }
+      ]
+    }
+  }
+}
