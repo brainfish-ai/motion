@@ -92,3 +92,22 @@ fn dropped_letters_fall_into_place() {
     let (a, b) = (t.render(0.2, opts).unwrap(), t.render(0.2, opts).unwrap());
     assert_eq!(a.data, b.data);
 }
+
+#[test]
+fn dynamic_text_stays_flat_and_keeps_changing() {
+    let s: Scene = serde_json::from_str(
+        r##"{"camera": {"position": [0, 0, 5]}, "environment": {"background": {"solid": "#000000"}},
+            "post": {"vignette": 0, "bloom": 0},
+            "materials": {"ink": {"unlit": true, "color": "#ffffff"}},
+            "nodes": {"n": {"text": {"content": "8888", "size": 0.6, "depth": 0.3, "material": "ink",
+                "dynamic": {"counter": {"from": 0, "to": 1000, "start": 0, "duration": 1}}}}}}"##,
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let opts = RenderOptions::new(160, 120);
+    let (a, b) = (r.render(0.0, opts).unwrap(), r.render(2.0, opts).unwrap());
+    assert!(ink(&a) > 0 && ink(&b) > 0);
+    assert_ne!(a.data, b.data, "the counter still counts");
+}

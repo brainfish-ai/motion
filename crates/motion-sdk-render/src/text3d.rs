@@ -105,6 +105,12 @@ impl GlyphAnim {
     }
 }
 
+/// Whether `text` is drawn extruded. Dynamic text changes every frame, so
+/// it stays flat.
+pub fn extruded(text: &Text) -> bool {
+    text.depth > 0.0 && text.dynamic.is_none()
+}
+
 /// Extrude `text` with `font`. Glyphs without an outline (spaces) are
 /// skipped, matching the flat layout's glyph indices.
 pub fn build(font: &FontArc, text: &Text) -> TextMeshes {

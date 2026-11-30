@@ -376,7 +376,7 @@ impl SpritePass {
             // to be asked for.
             #[cfg(feature = "text3d")]
             let text = match &node.text {
-                Some(t) if t.depth > 0.0 => {
+                Some(t) if crate::text3d::extruded(t) => {
                     if !self.atlas.fonts().contains(t.font) {
                         self.atlas.missing |= 1 << crate::text::font_index(t.font);
                     }
