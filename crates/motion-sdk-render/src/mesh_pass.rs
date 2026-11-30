@@ -640,7 +640,12 @@ impl MeshPass {
                 resource: frame_buf.as_entire_binding(),
             }],
         });
-        let cascade_groups = (1..MAX_CASCADES)
+        // The lean player draws one map: no cascade buffers.
+        let cascade_groups = (1..if cfg!(feature = "cascades") {
+            MAX_CASCADES
+        } else {
+            1
+        })
             .map(|_| {
                 let buf = device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("shadow cascade"),
@@ -2006,9 +2011,12 @@ impl MeshPass {
     /// Upload this frame's uniforms and instances.
     pub fn upload(&self, queue: &wgpu::Queue) {
         queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&self.frame));
-        let at = std::mem::offset_of!(FrameRaw, shadow_mat) as u64;
-        for (m, (buf, _)) in self.cascade_mats.iter().skip(1).zip(&self.cascade_groups) {
-            queue.write_buffer(buf, at, bytemuck::bytes_of(&m.to_cols_array_2d()));
+        #[cfg(feature = "cascades")]
+        {
+            let at = std::mem::offset_of!(FrameRaw, shadow_mat) as u64;
+            for (m, (buf, _)) in self.cascade_mats.iter().skip(1).zip(&self.cascade_groups) {
+                queue.write_buffer(buf, at, bytemuck::bytes_of(&m.to_cols_array_2d()));
+            }
         }
         if self.water_level.is_some() {
             queue.write_buffer(&self.mirror_buf, 0, bytemuck::bytes_of(&self.mirror_frame));
@@ -2136,10 +2144,15 @@ impl MeshPass {
             }
         };
         self.frame.shadow_mat = self.cascade_mats[0].to_cols_array_2d();
-        for (k, m) in self.cascade_mats.iter().enumerate().skip(1) {
-            self.frame.cascades[k - 1] = m.to_cols_array_2d();
+        #[cfg(feature = "cascades")]
+        {
+            for (k, m) in self.cascade_mats.iter().enumerate().skip(1) {
+                self.frame.cascades[k - 1] = m.to_cols_array_2d();
+            }
+            self.frame.cascade_texel = texel;
         }
-        self.frame.cascade_texel = texel;
+        #[cfg(not(feature = "cascades"))]
+        let _ = texel;
         // x: number of maps (cascades), y: light, z: texel, w: depth bias.
         self.frame.shadow = [
             self.cascade_mats.len() as f32,
@@ -2171,7 +2184,12 @@ impl MeshPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let count = self.cascade_mats.len();
+        // The lean player always draws one map.
+        let count = if cfg!(feature = "cascades") {
+            self.cascade_mats.len()
+        } else {
+            1
+        };
         for k in 0..count {
             if count > 1 {
                 let half = (SHADOW_SIZE / 2) as f32;

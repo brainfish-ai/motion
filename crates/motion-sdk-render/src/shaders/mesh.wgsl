@@ -155,16 +155,19 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
     return frame.shadow_mat * model * vec4<f32>(v.position, 1.0);
 }
 
+// #if cascades
 fn cascade_mat(k: u32) -> mat4x4<f32> {
     if (k == 0u) {
         return frame.shadow_mat;
     }
     return frame.cascades[k - 1u];
 }
+// #endif
 
 fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let texel = frame.shadow.z;
     let soft = frame.style.x;
+// #if cascades
     // The first (sharpest) cascade that covers this point, keeping clear of
     // its edges so the blur stays inside its tile of the atlas.
     let count = u32(frame.shadow.x + 0.5);
@@ -188,6 +191,12 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let uv01 = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
     let tile = select(vec2<f32>(0.0), vec2<f32>(f32(k % 2u), f32(k / 2u)) * 0.5, tiled);
     let uv = tile + uv01 * select(1.0, 0.5, tiled);
+// #else
+    // The lean player draws one shadow map.
+    let p = frame.shadow_mat * vec4<f32>(world_pos + n * 0.02, 1.0);
+    let ndc = p.xyz / p.w;
+    let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+// #endif
     let depth = ndc.z - frame.shadow.w;
     var sum = 0.0;
     var taps = 0.0;
@@ -210,7 +219,11 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
         }
         taps = 25.0;
     }
+// #if cascades
     let inside = all(uv01 >= vec2<f32>(margin)) && all(uv01 <= vec2<f32>(1.0 - margin)) && ndc.z <= 1.0 && p.w > 0.0;
+// #else
+    let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && ndc.z <= 1.0 && p.w > 0.0;
+// #endif
     return select(1.0, mix(1.0, sum / taps, frame.style.y), inside);
 }
 
