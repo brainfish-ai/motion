@@ -141,7 +141,7 @@ fn sky(dir: vec3<f32>) -> vec3<f32> {
     let haze = post.sky[0].w;
     let h = dir.y;
     // Blend the gradient in sRGB like the other backgrounds, then linearise.
-    var g = mix(post.sky[1].rgb, post.sky[0].rgb, pow(clamp(h, 0.0, 1.0), 0.55));
+    var g = mix(post.sky[1].rgb, post.sky[0].rgb, 1.0 - pow(1.0 - clamp(h, 0.0, 1.0), 6.0));
     g = mix(g, post.sky[2].rgb, smoothstep(0.0, 0.18, -h));
     var c = lin(g);
     // Bright, desaturated haze band hugging the horizon.
@@ -172,7 +172,7 @@ fn sky(dir: vec3<f32>) -> vec3<f32> {
         let drift = post.sky[7].w * post.cam.w;
         let seed = post.sky[8].z;
         let layers = i32(post.sky[8].y + 0.5);
-        let toward = select(0.0, pow(max(mu, 0.0) * 0.5 + 0.5, 3.0), has_sun);
+        let toward = select(0.0, pow(max(mu, 0.0), 3.0), has_sun);
         for (var l = 0; l < 3; l = l + 1) {
             if (l >= layers) { break; }
             let fl = f32(l);
@@ -188,7 +188,7 @@ fn sky(dir: vec3<f32>) -> vec3<f32> {
             // Denser cores are darker underneath; a low sun warms the edges.
             let core = smoothstep(thr, thr + 0.35, n);
             var col = mix(lit, shade, core * 0.75);
-            col = col + under * (0.25 + 1.6 * toward) * (1.0 - core * 0.5) * post.sky[4].w;
+            col = col + under * (0.12 + 1.5 * toward) * (1.0 - smoothstep(0.0, 0.5, h)) * (1.0 - core * 0.5) * post.sky[4].w;
             col = mix(col, horizon, haze * (1.0 - smoothstep(0.0, 0.35, h)) * 0.6);
             c = mix(c, col, a);
             clear = clear * (1.0 - a);
