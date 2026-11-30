@@ -6,17 +6,21 @@
 
 pub mod camera;
 pub mod color;
+pub mod easing;
 pub mod light;
 pub mod material;
 pub mod node;
 pub mod scene;
+pub mod timeline;
 
 pub use camera::*;
 pub use color::*;
+pub use easing::*;
 pub use light::*;
 pub use material::*;
 pub use node::*;
 pub use scene::*;
+pub use timeline::*;
 
 /// Version of the scene spec understood by this crate.
 pub const SPEC_VERSION: &str = "0.1";
