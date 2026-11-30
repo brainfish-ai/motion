@@ -333,9 +333,9 @@ pub fn decode_bytes(bytes: &[u8]) -> Result<Image, RenderError> {
     Err(err(&"not a PNG or JPEG image"))
 }
 
-/// Standard base64 (padding and whitespace tolerated).
-#[cfg(not(target_arch = "wasm32"))]
-fn base64(s: &str) -> Option<Vec<u8>> {
+/// Decode standard or URL-safe base64 (padding and whitespace skipped).
+#[cfg(any(not(target_arch = "wasm32"), feature = "models"))]
+pub(crate) fn base64(s: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(s.len() * 3 / 4);
     let (mut acc, mut bits) = (0u32, 0u32);
     for c in s.bytes() {

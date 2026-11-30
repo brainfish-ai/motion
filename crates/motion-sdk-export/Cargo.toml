@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 motion-sdk-spec = { workspace = true, features = ["authoring"] }
-motion-sdk-render = { workspace = true, features = ["embedded-fonts"] }
+motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models"] }
 ab_glyph.workspace = true
 gif.workspace = true
 color_quant.workspace = true
