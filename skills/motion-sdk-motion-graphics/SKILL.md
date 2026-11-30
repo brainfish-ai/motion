@@ -1,0 +1,91 @@
+---
+name: motion-sdk-motion-graphics
+description: Make flat 2D-style motion graphics with Motion SDK - title cards, launch promos, kinetic type, UI and slide animation using an orthographic camera, unlit cards, gradients, text entrances, springs and hard cuts. Use when the brief is a promo, title sequence, explainer, slide animation or anything that should look flat rather than 3D.
+---
+
+# 2D Motion Graphics
+
+Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. Dedicated 2D features are landing and marked TODO.
+
+## Setup
+
+- `"camera": {"projection": "orthographic", "ortho_height": 10, "position": [0, 0, 10]}`. The frame is 10 units tall and x/y are screen units.
+- `"unlit": true` on a material gives flat colour with no shading.
+- Cards are `plane` or `rounded_box` meshes. A plane faces +z, so it faces this camera with no rotation.
+- Layer with z: higher z is in front. Keep layers 0.05 or more apart.
+- Backgrounds: `linear_gradient`, `radial_gradient` or `solid`.
+- Text: `font` (`display_black` for hooks, `inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display`), `size` (cap height), `max_width`, `align`, `letter_spacing` (em) and `animate_in` (`typewriter`, `fade_up`, `pop_in`, `blur_in`, `split_flip`) with `stagger` and `start`.
+- Pop with springs: `"easing": "spring_bouncy"` on scale keys.
+- Cut between cards with `shots`.
+- Gradient fills: a texture whose `src` is CSS, like `linear-gradient(135deg, #ff6a3d, #4a3f9a)` or `radial-gradient(at 50% 40%, #fff, #0a84ff)`, mapped on an unlit white material. Angles are CSS (0deg up, 90deg right). Stops are hex with an optional `%`.
+
+## Worked Example: A Title Card
+
+```json
+{
+  "canvas": { "width": 1080, "height": 1080, "fps": 30 },
+  "camera": { "projection": "orthographic", "ortho_height": 10, "position": [0, 0, 10] },
+  "environment": {
+    "background": { "linear_gradient": { "from": "#2b6cff", "to": "#0a1a4a", "angle": 30 } }
+  },
+  "textures": { "sheen": { "src": "linear-gradient(180deg, #ffffff, #dfe8ff)" } },
+  "materials": {
+    "card": { "color": "#ffffff", "unlit": true, "map": { "texture": "sheen" } },
+    "ink": { "color": "#0a1a4a", "unlit": true }
+  },
+  "nodes": {
+    "card": {
+      "mesh": { "geometry": { "rounded_box": { "size": [7, 4, 0.1], "radius": 0.05 } }, "material": "card" }
+    },
+    "title": {
+      "transform": { "position": [0, 0.4, 0.2] },
+      "text": {
+        "content": "Split it.",
+        "font": "display_black",
+        "size": 0.9,
+        "material": "ink",
+        "animate_in": { "preset": "pop_in", "stagger": 0.05 }
+      }
+    },
+    "sub": {
+      "transform": { "position": [0, -0.9, 0.2] },
+      "text": { "content": "Bills, sorted in one tap", "font": "inter", "size": 0.3, "material": "ink", "animate_in": { "preset": "fade_up", "start": 0.4 } }
+    }
+  },
+  "timeline": {
+    "duration": 3,
+    "loop": "once",
+    "tracks": {
+      "card_pop": {
+        "target": "card",
+        "property": "scale",
+        "keyframes": [
+          { "t": 0, "value": [0.6, 0.6, 1], "easing": "spring_bouncy" },
+          { "t": 0.8, "value": [1, 1, 1] }
+        ]
+      }
+    }
+  },
+  "exports": { "x": { "preset": "x_1x1", "seamless_loop": false } }
+}
+```
+
+## Rules
+
+- Timelines loop by default. Set `"loop": "once"` for a one-shot card, and `"seamless_loop": false` on X presets, which assume a loop.
+- Text entrances play once. In a seamless loop, keep text on screen from frame 0, or the loop pops (`loop_seam`).
+- Use one material per colour and `node.color` for variations.
+- `examples/slide-hero.json` is a full slide animation.
+
+## Coming Soon
+
+- TODO: **Vector shapes**: rectangles, circles, polygons and paths with fills and strokes.
+- TODO: **Dynamic text**: counters, scrambles and word swaps over time.
+- TODO: **Masks**: reveal one layer through another.
+- TODO: **Transitions**: flashes and wipes between shots.
+
+Until then, approximate shapes with `plane`, `rounded_box` and `cylinder` (`segments` 3 to 8 for polygons), and fake wipes with a card animating across the frame.
+
+## Docs
+
+- [2D Motion Graphics](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/motion-graphics.mdx), [Text](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/text.mdx), [Camera](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/camera.mdx), [Shots](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/shots.mdx)
