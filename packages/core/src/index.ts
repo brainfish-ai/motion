@@ -85,19 +85,41 @@ export async function createPlayer(
   const json = typeof scene === "string" ? scene : JSON.stringify(scene);
   const wanted = options.backend ?? "auto";
   const backend = wanted === "auto" ? await detectBackend() : wanted;
-  sizeCanvas(canvas, options.maxPixelRatio ?? 2);
   try {
-    const b = await loadBundle(backend);
-    return new Player(canvas, await b.Engine.create(canvas, json), b, backend, options);
+    const started = await startEngine(canvas, json, backend, options);
+    return new Player(started, options, wanted);
   } catch (e) {
     if (backend !== "webgpu" || wanted === "webgpu") throw e;
-    // The canvas may now hold a WebGPU context; WebGL2 needs a fresh one.
-    const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
-    canvas.replaceWith(fresh);
-    sizeCanvas(fresh, options.maxPixelRatio ?? 2);
-    const b = await loadBundle("webgl2");
-    return new Player(fresh, await b.Engine.create(fresh, json), b, "webgl2", options);
+    const started = await startEngine(freshCanvas(canvas), json, "webgl2", options);
+    return new Player(started, options, wanted);
   }
+}
+
+interface Started {
+  canvas: HTMLCanvasElement;
+  engine: Engine;
+  bundle: Bundle;
+  backend: Backend;
+}
+
+type Bundle = Awaited<ReturnType<typeof loadBundle>>;
+
+async function startEngine(
+  canvas: HTMLCanvasElement,
+  json: string,
+  backend: Backend,
+  options: PlayerOptions,
+): Promise<Started> {
+  sizeCanvas(canvas, options.maxPixelRatio ?? 2);
+  const bundle = await loadBundle(backend);
+  return { canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
+}
+
+/** A canvas holding a WebGPU context cannot get a WebGL2 one: swap in a clone. */
+function freshCanvas(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+  canvas.replaceWith(fresh);
+  return fresh;
 }
 
 function sizeCanvas(canvas: HTMLCanvasElement, maxRatio: number): [number, number] {
@@ -129,13 +151,20 @@ export class Player {
   time = 0;
   playing: boolean;
 
+  canvas: HTMLCanvasElement;
+  backend: Backend;
+
+  private engine: Engine;
+  private bundle: Bundle;
   private readonly records: number[] = [];
   private messages: string[] = [];
-  private readonly capacity: number;
-  private readonly inputPtr: number;
-  private readonly statsPtr: number;
-  private inputView: Float32Array;
-  private statsView: Float32Array;
+  private capacity = 0;
+  private inputPtr = 0;
+  private statsPtr = 0;
+  private inputView = new Float32Array(0);
+  private statsView = new Float32Array(0);
+  private revisionBase = 0;
+  private recovering = false;
   private raf = 0;
   private last = 0;
   private loadingFonts = 0;
@@ -143,20 +172,55 @@ export class Player {
   private readonly cleanup: (() => void)[] = [];
 
   constructor(
-    readonly canvas: HTMLCanvasElement,
-    private readonly engine: Engine,
-    private readonly bundle: { Engine: typeof Engine; memory: WebAssembly.Memory },
-    readonly backend: Backend,
+    started: Started,
     private readonly options: PlayerOptions,
+    private readonly wanted: "auto" | Backend,
   ) {
     this.playing = options.autoplay ?? true;
-    this.capacity = engine.input_capacity();
-    this.inputPtr = engine.input_ptr();
-    this.statsPtr = engine.stats_ptr();
+    this.canvas = started.canvas;
+    this.engine = started.engine;
+    this.bundle = started.bundle;
+    this.backend = started.backend;
+    this.attach();
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  private attach(): void {
+    this.capacity = this.engine.input_capacity();
+    this.inputPtr = this.engine.input_ptr();
+    this.statsPtr = this.engine.stats_ptr();
     this.inputView = new Float32Array(0);
     this.statsView = new Float32Array(0);
+    this.loadingFonts = 0;
     this.bindInput();
-    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  /**
+   * The WebGPU device was lost (driver reset, or a browser that cannot
+   * present WebGPU canvases): move the current document to a WebGL2 engine on
+   * a fresh canvas and keep playing.
+   */
+  private async recover(): Promise<void> {
+    this.recovering = true;
+    const reason = this.engine.gpu_error();
+    const doc = this.engine.document();
+    this.revisionBase += this.engine.revision();
+    for (const off of this.cleanup.splice(0)) off();
+    this.engine.free();
+    const target: Backend = this.backend === "webgpu" && this.wanted !== "webgpu" ? "webgl2" : this.backend;
+    try {
+      const started = await startEngine(freshCanvas(this.canvas), doc, target, this.options);
+      this.canvas = started.canvas;
+      this.engine = started.engine;
+      this.bundle = started.bundle;
+      this.backend = started.backend;
+      this.attach();
+      this.options.onError?.(`${reason}; continuing on ${target === "webgl2" ? "WebGL2" : "a new device"}`);
+      this.recovering = false;
+    } catch (e) {
+      this.options.onError?.(`${reason}; recovery failed: ${e}`);
+      cancelAnimationFrame(this.raf);
+    }
   }
 
   /** Queue a JSON patch (op object, array of ops, or JSON text). Applied atomically on the next frame. */
@@ -176,9 +240,11 @@ export class Player {
 
   /** Replace the scene (keeps the GPU device). */
   load(scene: object | string): void {
+    if (this.recovering) throw new Error("the player is moving to a new GPU device; try again");
     this.engine.load(typeof scene === "string" ? scene : JSON.stringify(scene));
     this.messages = [];
     this.time = 0;
+    this.revisionBase = 0;
   }
 
   play(): void {
@@ -196,6 +262,7 @@ export class Player {
   /** Current state per state machine, e.g. `{ cta: "hover" }`. */
   machineStates(): Record<string, string> {
     const out: Record<string, string> = {};
+    if (this.recovering) return out;
     for (const pair of this.engine.machine_states().split(",")) {
       const i = pair.indexOf(":");
       if (i > 0) out[pair.slice(0, i)] = pair.slice(i + 1);
@@ -205,22 +272,22 @@ export class Player {
 
   /** Adapter and backend, e.g. "NVIDIA ... (BrowserWebGpu)". */
   adapter(): string {
-    return this.engine.backend();
+    return this.recovering ? "" : this.engine.backend();
   }
 
   lastError(): string {
-    return this.engine.last_error();
+    return this.recovering ? "" : this.engine.last_error();
   }
 
   /** The first uncaptured GPU error or device loss, if any. */
   gpuError(): string {
-    return this.engine.gpu_error();
+    return this.recovering ? "" : this.engine.gpu_error();
   }
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
-    for (const off of this.cleanup) off();
-    this.engine.free();
+    for (const off of this.cleanup.splice(0)) off();
+    if (!this.recovering) this.engine.free();
   }
 
   private bindInput(): void {
@@ -254,14 +321,15 @@ export class Player {
 
   private views(): void {
     const buf = this.bundle.memory.buffer;
-    if (this.inputView.buffer !== buf || this.inputView.length === 0) {
+    if (this.inputView.buffer !== buf || this.inputView.length === 0 || this.statsView.byteOffset !== this.statsPtr) {
       this.inputView = new Float32Array(buf, this.inputPtr, this.capacity * 3);
-      this.statsView = new Float32Array(buf, this.statsPtr, 8);
+      this.statsView = new Float32Array(buf, this.statsPtr, 9);
     }
   }
 
   private readonly tick = (now: number): void => {
     this.raf = requestAnimationFrame(this.tick);
+    if (this.recovering) return;
     const dt = this.last ? Math.min(now - this.last, 250) : 16.7;
     this.last = now;
     if (this.playing) this.time += dt / 1000;
@@ -286,7 +354,7 @@ export class Player {
     st.culled = s[2];
     st.particles = s[3];
     st.textNodes = s[4];
-    st.revision = s[5];
+    st.revision = this.revisionBase + s[5];
     st.rejected = s[6];
     st.hovering = s[7] > 0;
     st.frameMs = st.frameMs ? st.frameMs * 0.9 + dt * 0.1 : dt;
@@ -296,6 +364,10 @@ export class Player {
     if (st.rejected > this.rejectedSeen) {
       this.rejectedSeen = st.rejected;
       this.options.onError?.(this.engine.last_error());
+    }
+    if (s[8] > 0) {
+      void this.recover();
+      return;
     }
     if (missing & ~this.loadingFonts) this.loadFonts(missing & ~this.loadingFonts);
   };

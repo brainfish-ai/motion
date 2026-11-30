@@ -33,7 +33,17 @@ async function main() {
   const backend = (params.get("backend") ?? "auto") as "auto" | "webgpu" | "webgl2";
   let player: Player;
   try {
-    player = await createPlayer($("view"), EXAMPLES[current], { backend, onError: showError });
+    player = await createPlayer($("view"), EXAMPLES[current], {
+      backend,
+      onError: (msg) => {
+        showError(msg);
+        try {
+          $("status").textContent = window.motion.player?.adapter() ?? "";
+        } catch {
+          // The engine is gone (recovery failed); keep the error visible.
+        }
+      },
+    });
   } catch (e) {
     $("status").textContent = `Could not start: ${e}`;
     window.motion.error = String(e);
@@ -113,6 +123,7 @@ async function main() {
   const machines = $("machines");
   const row = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
   const render = () => {
+    requestAnimationFrame(render);
     window.motion.frames++;
     const s = player.stats;
     if (window.motion.frames % 10 === 0) {
@@ -132,7 +143,6 @@ async function main() {
         .join("");
       if (player.playing) scrub.value = String(player.time % Number(scrub.max));
     }
-    requestAnimationFrame(render);
   };
   requestAnimationFrame(render);
 }
