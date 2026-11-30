@@ -2341,6 +2341,17 @@
             "null"
           ]
         },
+        "water": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Water"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Water: moving waves and a mirror reflection of the scene above it.\nPut it on a flat, horizontal plane (one water level per scene);\n`color` is the deep water colour."
+        },
         "wireframe": {
           "description": "Render as wireframe.",
           "type": [
@@ -4554,6 +4565,44 @@
           "type": "object"
         }
       ]
+    },
+    "Water": {
+      "additionalProperties": false,
+      "description": "Waves and reflections for a water (or wet, mirror-like) surface.",
+      "properties": {
+        "reflect": {
+          "default": 1.0,
+          "description": "Reflection strength (0 to 1).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "scale": {
+          "default": 3.0,
+          "description": "Wavelength of the biggest waves, in world units.",
+          "format": "float",
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "speed": {
+          "default": 1.0,
+          "description": "How fast the waves move (1 is a gentle swell).",
+          "format": "float",
+          "maximum": 20.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "waves": {
+          "default": 0.3499999940395355,
+          "description": "Wave strength: 0 is a still mirror (wet tarmac, a calm pond), 1 is choppy.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
     }
   },
   "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/scene.schema.json",

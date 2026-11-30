@@ -675,6 +675,9 @@ impl Renderer {
     /// buffers. Allocation-free after the first frame at a given size.
     pub fn prepare(&mut self, t: f64, opts: RenderOptions) -> FrameStats {
         self.ensure_size(opts.width, opts.height);
+        // Water reflects a half-size mirrored render of the scene.
+        self.meshes
+            .ensure_reflection(&self.gpu.device, opts.width / 2, opts.height / 2);
         let stats = self.prepare_cpu(t, opts);
         self.upload();
         stats
@@ -741,6 +744,36 @@ impl Renderer {
             cam.position.distance(cam.target),
             ambient as f32,
         );
+        let inv_size = [1.0 / opts.width as f32, 1.0 / opts.height as f32];
+        let mirror = self.meshes.water_level().map(|y| {
+            // Reflect the world about the water plane, then flip clip-space x
+            // so triangles keep their winding (the water samples at 1 - u).
+            let reflect = Mat4::from_cols_array(&[
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                -1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                2.0 * y,
+                0.0,
+                1.0,
+            ]);
+            let flip = Mat4::from_scale(glam::Vec3::new(-1.0, 1.0, 1.0));
+            let p = cam.position;
+            (
+                flip * view_proj * reflect,
+                glam::Vec3::new(p.x, 2.0 * y - p.y, p.z),
+            )
+        });
+        self.meshes.set_mirror(inv_size, mirror);
         let (text_nodes, particles) = self.sprites.build(&self.frame, t);
         self.stats = FrameStats {
             draw_calls: draw_calls + self.sprites.draw_calls(),
@@ -918,6 +951,7 @@ impl Renderer {
         let sized = self.sized.as_ref().expect("prepare() first");
         let t = &sized.targets;
         self.meshes.encode_shadow(enc);
+        self.meshes.encode_reflection(enc);
         {
             let (view, resolve) = match &t.msaa {
                 Some(msaa) => (msaa, Some(&t.hdr)),

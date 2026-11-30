@@ -99,6 +99,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - Thousands of thin copies (stems, posts): give cylinders and cones `"segments": 5` to 8 instead of the default 64.
 - Leave `fog.color` out and fog takes the sky's horizon colour, so distant geometry melts into the sky.
 - City glow: `"sky": {"glow": {"color": "#ff8a3d", "intensity": 1.4, "azimuth": 180, "width": 120, "height": 6}}` lights the horizon like a distant city or fire (HDR, so bloom and mist carry it); `width` is degrees round the horizon (360 all the way), `height` how high it climbs.
+- Water: add `"water": {"waves": 0.35, "scale": 3, "speed": 1, "reflect": 1}` to the material of a flat plane (rotate it to lie flat) for a sea, lake, river or puddle that mirrors the scene above it. `waves` is ripple strength (0 a still mirror), `scale` the wave length in world units (big for open sea), `speed` how fast they roll, `reflect` how much it mirrors. Give it a dark `color` and `roughness` 0.2 to 0.4; where nothing is mirrored it shows the horizon (fog) colour. One water level per scene (the first water plane's height); it costs a second, half-resolution pass, so use it where the reflection matters.
 
 ## Particles
 

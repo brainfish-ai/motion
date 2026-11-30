@@ -37,6 +37,28 @@ fn frame_preparation_is_allocation_free() {
 }
 
 #[test]
+fn water_frames_are_allocation_free() {
+    let scene: Scene = serde_json::from_str(
+        r#"{"materials": {"w": {"water": {}}}, "nodes": {
+            "sea": {"transform": {"rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [50, 50]}}, "material": "w"}},
+            "box": {"transform": {"position": [0, 1, 0]}, "mesh": {"geometry": {"box": {}}}}
+        }}"#,
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let opts = RenderOptions::new(320, 180);
+    r.prepare(0.0, opts);
+    let n = allocations(|| {
+        for i in 0..60 {
+            r.prepare_cpu(i as f64 / 30.0, opts);
+        }
+    });
+    assert_eq!(n, 0, "{n} allocations in 60 prepared water frames");
+}
+
+#[test]
 fn trail_particles_are_allocation_free() {
     let scene: Scene = serde_json::from_str(
         r#"{"nodes": {

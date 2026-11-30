@@ -25,6 +25,7 @@ struct Frame {
     shadow: vec4<f32>,    // enabled, light index, texel size, depth bias
     style: vec4<f32>,     // shadow softness, shadow strength, _, _
     lights: array<Light, MAX_LIGHTS>,
+    water: vec4<f32>,     // 1/width, 1/height, mode (1 reflect, 2 mirrored pass), level
 };
 
 struct Material {
@@ -34,6 +35,7 @@ struct Material {
     emissive: vec4<f32>, // linear rgb, intensity
     outline: vec4<f32>,  // rgb, width (0 = none)
     tex: vec4<f32>,      // map slot, emissive map slot (-1 none), _, _
+    water: vec4<f32>,    // waves (-1 not water), scale, speed, reflect
 };
 
 // One texture map: a 2x3 UV matrix (rows u, v) and its array layer.
@@ -57,6 +59,33 @@ struct Materials {
 @group(0) @binding(5) var<uniform> tex_slots: TexSlots;
 @group(0) @binding(6) var tex_array: texture_2d_array<f32>;
 @group(0) @binding(7) var tex_samp: sampler;
+@group(0) @binding(8) var refl_tex: texture_2d<f32>;
+
+// Water surface normal: four travelling waves, each shorter and faster.
+fn water_normal(p: vec2<f32>, w: vec4<f32>, dist: f32) -> vec3<f32> {
+    let t = frame.cam_pos.w * w.z;
+    let q = p / max(w.y, 0.01) * 6.2831853;
+    var dirs = array<vec2<f32>, 4>(
+        vec2<f32>(0.8, 0.6), vec2<f32>(-0.6, 0.8), vec2<f32>(0.96, -0.28), vec2<f32>(-0.2, -0.98));
+    var g = vec2<f32>(0.0);
+    var amp = 1.0;
+    var freq = 1.0;
+    for (var i = 0; i < 4; i = i + 1) {
+        let d = dirs[i];
+        let ph = dot(d, q) * freq + t * sqrt(freq) * 1.3 + f32(i) * 1.7;
+        g = g + d * cos(ph) * amp * freq;
+        amp = amp * 0.55;
+        freq = freq * 1.9;
+    }
+    // Calmer with distance (in wavelengths), so far water does not alias.
+    let k = w.x * 0.18 / (1.0 + dist / (max(w.y, 0.01) * 12.0));
+    return normalize(vec3<f32>(-g.x * k, 1.0, -g.y * k));
+}
+
+// In the mirrored pass, drop what lies under the water (and the water itself).
+fn mirror_clip(y: f32, water: f32) -> bool {
+    return frame.water.z > 1.5 && (y < frame.water.w - 0.02 || water >= 0.0);
+}
 
 // Sample texture slot `slot` (white when < 0). Explicit gradients, so it is
 // safe in non-uniform control flow; take duv_dx/duv_dy at the top of the
@@ -372,6 +401,9 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
     let mat = materials.m[u32(in.params.x + 0.5)];
+    if (mirror_clip(in.world_pos.y, mat.water.x)) {
+        discard;
+    }
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy);
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
@@ -418,6 +450,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         emissive_k = in.params.y;
     }
     let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy).rgb;
+    if (mirror_clip(in.world_pos.y, mat.water.x)) {
+        discard;
+    }
 
     if (mat.extra.z > 0.5) {
         let c = base + emissive * EMISSIVE_SCALE;
@@ -428,6 +463,10 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     var n = normalize(in.normal);
     if (!front) {
         n = -n;
+    }
+    let is_water = mat.water.x >= 0.0;
+    if (is_water) {
+        n = water_normal(in.world_pos.xz, mat.water, distance(frame.cam_pos.xyz, in.world_pos));
     }
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x, 0.0, 1.0);
@@ -487,6 +526,22 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let irradiance = env_radiance(n, 1.0) * env_k * 0.6 + frame.ambient.rgb;
     var color = direct + diffuse_color * irradiance;
     spec_sum = spec_sum + spec_env;
+    if (is_water) {
+        // Fresnel-weighted mirror image of the scene above (the mirrored pass
+        // is flipped in x), rippled by the waves.
+        let fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        var refl = env_radiance(r, rough) * env_k;
+        if (frame.water.z > 0.5 && frame.water.z < 1.5) {
+            var uv = in.clip.xy * frame.water.xy;
+            uv.x = 1.0 - uv.x;
+            uv = clamp(uv + n.xz * 0.05, vec2<f32>(0.002), vec2<f32>(0.998));
+            // Where nothing is mirrored the water shows the sky near the
+            // horizon (the fog colour), not the studio environment.
+            let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
+            refl = m.rgb + frame.fog_color.rgb * (1.0 - m.a);
+        }
+        spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
+    }
     if (clearcoat > 0.0) {
         let fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
         spec_sum = spec_sum + env_radiance(r, 0.05) * fc * clearcoat * env_k;
