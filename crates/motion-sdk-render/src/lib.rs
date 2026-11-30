@@ -26,6 +26,8 @@ mod renderer;
 mod sprites;
 mod targets;
 pub mod text;
+#[cfg(feature = "text3d")]
+pub mod text3d;
 pub mod texture;
 
 pub use gpu::{Gpu, RenderError};

@@ -361,6 +361,9 @@ pub(crate) struct MeshPass {
     cascade_mats: Vec<Mat4>,
     /// `lighting.shadows` cascades and reach.
     cascade_setting: (u32, f32),
+    /// Faces for extruded text (shared with the sprite pass's atlas).
+    #[cfg(feature = "text3d")]
+    fonts: crate::text::Fonts,
     shadow_view: wgpu::TextureView,
     shadow_light: Option<ShadowLight>,
     shadow_enabled: bool,
@@ -721,6 +724,8 @@ impl MeshPass {
             cascade_groups,
             cascade_mats: Vec::with_capacity(MAX_CASCADES),
             cascade_setting: (0, 0.0),
+            #[cfg(feature = "text3d")]
+            fonts: crate::text::Fonts::default_set(),
             shadow_view,
             shadow_light: None,
             shadow_enabled: false,
@@ -1502,6 +1507,90 @@ impl MeshPass {
         }
     }
 
+    /// Faces for extruded text (call `rebuild` after).
+    #[cfg(feature = "text3d")]
+    pub fn set_fonts(&mut self, fonts: crate::text::Fonts) {
+        self.fonts = fonts;
+    }
+
+    /// Extruded text: one owned mesh per distinct glyph of each text node
+    /// with `depth`, drawn as one instance per occurrence.
+    #[cfg(feature = "text3d")]
+    fn add_texts(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        graph: &SceneGraph,
+        mats: &BTreeMap<String, ResolvedMat>,
+    ) {
+        for (i, id) in graph.ids.iter().enumerate() {
+            let Some(text) = scene.nodes.get(id).and_then(|n| n.text.as_ref()) else {
+                continue;
+            };
+            if text.depth <= 0.0 {
+                continue;
+            }
+            let Some(font) = self.fonts.face(text.font) else {
+                continue;
+            };
+            let built = crate::text3d::build(font, text);
+            let mat = text
+                .material
+                .as_deref()
+                .and_then(|m| mats.get(m))
+                .or_else(|| mats.get(""))
+                .copied()
+                .unwrap_or(ResolvedMat {
+                    index: 0,
+                    transparent: false,
+                    variant: Variant::Pbr,
+                    water: false,
+                });
+            for (k, data) in built.meshes.iter().enumerate() {
+                let vertices = upload_buffer(
+                    device,
+                    queue,
+                    "glyph vertices",
+                    bytemuck::cast_slice(&data.vertices),
+                    wgpu::BufferUsages::VERTEX,
+                );
+                let indices = upload_buffer(
+                    device,
+                    queue,
+                    "glyph indices",
+                    bytemuck::cast_slice(&data.indices),
+                    wgpu::BufferUsages::INDEX,
+                );
+                self.meshes.push(GpuMesh {
+                    geometry: Geometry::Plane { size: [0.0; 2] },
+                    vertices,
+                    indices,
+                    index_count: data.indices.len() as u32,
+                    radius: data.radius,
+                    owned: true,
+                });
+                let instances = built
+                    .glyphs
+                    .iter()
+                    .filter(|g| g.0 == k)
+                    .map(|g| (Mat4::from_translation(g.1), [1.0; 3]))
+                    .collect();
+                self.items.push(Item {
+                    node: i as u32,
+                    mesh: (self.meshes.len() - 1) as u32,
+                    material: mat.index,
+                    transparent: mat.transparent,
+                    variant: mat.variant,
+                    shadow_flags: if mat.transparent { 2.0 } else { 3.0 },
+                    interactive: false,
+                    water: false,
+                    instances,
+                });
+            }
+        }
+    }
+
     /// Rebuild draw items from the scene (on structure/geometry/material
     /// changes). Geometry buffers are cached by value and reused.
     pub fn rebuild(
@@ -1623,6 +1712,13 @@ impl MeshPass {
                 water: mat.water,
                 instances,
             });
+        }
+        #[cfg(feature = "text3d")]
+        {
+            let before = self.meshes.len();
+            self.add_texts(device, queue, scene, graph, &mats);
+            used.resize(before, false);
+            used.resize(self.meshes.len(), true);
         }
         self.has_water = self.items.iter().any(|it| it.water);
         if self.surface_pipelines.is_none()
