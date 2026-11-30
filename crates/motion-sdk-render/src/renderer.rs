@@ -986,7 +986,11 @@ impl Renderer {
                 multiview_mask: None,
             });
             self.meshes.draw_opaque(&mut pass);
-            if self.meshes.flat_view() {
+            #[cfg(feature = "motion-graphics")]
+            let flat = self.meshes.flat_view();
+            #[cfg(not(feature = "motion-graphics"))]
+            let flat = false;
+            if flat {
                 // Orthographic (2D): text sits on top of see-through
                 // shapes, as layered motion graphics expect.
                 self.meshes.draw_transparent(&mut pass);

@@ -2934,7 +2934,7 @@
           "type": "boolean"
         },
         "layer": {
-          "description": "2D stacking order: each layer sits 0.01 world units nearer the\nviewer (+Z), so with an orthographic camera looking down -Z higher\nlayers draw on top. Inherited by children (a group's layer lifts\neverything in it).",
+          "description": "2D stacking order: each layer sits 0.01 world units nearer the\nviewer (+Z), so with an orthographic camera looking down -Z higher\nlayers draw on top. Inherited by children (a group's layer lifts\neverything in it).\nAuthoring builds only (the browser loads the authoring bundle for it).",
           "format": "int32",
           "maximum": 1000,
           "minimum": -1000,

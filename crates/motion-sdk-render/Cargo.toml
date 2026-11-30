@@ -39,7 +39,7 @@ fog-scatter = []
 physics = ["motion-sdk-core/physics"]
 # 2D motion graphics (gradients, vector shapes, dynamic text): needs the
 # authoring spec types, so the lean browser player leaves it out.
-motion-graphics = ["motion-sdk-spec/authoring"]
+motion-graphics = ["motion-sdk-spec/authoring", "motion-sdk-core/layers"]
 # Cascaded sun shadows for big scenes. The lean browser player leaves it out
 # (one shadow map around everything, as before).
 cascades = []
