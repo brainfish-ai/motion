@@ -52,12 +52,12 @@
       }
     },
     "hook_text": {
-      "transform": { "position": [0, -1.55, 1.2] },
+      "transform": { "position": [0, 1.8, 0.4] },
       "text": {
         "content": "Made by an agent in 3 seconds",
         "font": "display_black",
-        "size": 0.2,
-        "max_width": 3.6,
+        "size": 0.17,
+        "max_width": 2.8,
         "depth": 0.04,
         "material": "hook",
         "animate_in": { "preset": "pop_in", "start": 0.2, "stagger": 0.03 }
