@@ -528,15 +528,17 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     spec_sum = spec_sum + spec_env;
     if (is_water) {
         // Fresnel-weighted mirror image of the scene above (the mirrored pass
-        // is flipped in x), rippled by the waves; the sky where it is empty.
+        // is flipped in x), rippled by the waves.
         let fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
         var refl = env_radiance(r, rough) * env_k;
         if (frame.water.z > 0.5 && frame.water.z < 1.5) {
             var uv = in.clip.xy * frame.water.xy;
             uv.x = 1.0 - uv.x;
             uv = clamp(uv + n.xz * 0.05, vec2<f32>(0.002), vec2<f32>(0.998));
+            // Where nothing is mirrored the water shows the sky near the
+            // horizon (the fog colour), not the studio environment.
             let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
-            refl = m.rgb + refl * (1.0 - m.a);
+            refl = m.rgb + frame.fog_color.rgb * (1.0 - m.a);
         }
         spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
     }
