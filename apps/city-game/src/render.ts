@@ -1,6 +1,8 @@
 /** Turns game state into node transforms and a camera, once per rendered frame. */
 import type { Game, Walker } from "./game";
 import type { Car } from "./physics";
+import { groundY } from "./city";
+import { POOLS } from "./scene";
 
 const DEG = 180 / Math.PI;
 
@@ -15,6 +17,7 @@ export interface Sink {
 export class View {
   private hidden = new Set<string>();
   private frame = 0;
+  private carY = new Map<string, number>();
 
   constructor(
     private readonly sink: Sink,
@@ -31,6 +34,26 @@ export class View {
       }
       this.hidden.delete(c.rig);
       this.car(c);
+    }
+    for (const p of g.peds.list) {
+      if (p.state === "gone") {
+        this.hideOnce(p.rig);
+        continue;
+      }
+      this.hidden.delete(p.rig);
+      if (p.state === "dead") {
+        this.sink.set(p.rig, p.x, groundY(p.x, p.z) + 0.2, p.z, -90, p.h * DEG, 0);
+        this.sink.set(`${p.rig}_hipL`, 0.16, 0.86, 0);
+        this.sink.set(`${p.rig}_hipR`, -0.16, 0.86, 0);
+      } else this.walker(p.rig, p);
+    }
+    for (let i = 0; i < POOLS.splats; i++) {
+      const s = g.splats[i];
+      const id = `splat${i}`;
+      if (!s) continue;
+      const grow = Math.min(1, (g.tick - s.tick) / 40);
+      const fade = g.tick - s.tick > 60 * 14 ? 0 : 1;
+      this.sink.set(id, s.x, groundY(s.x, s.z) + 0.03, s.z, 0, s.h * DEG, 0, (0.6 + grow) * fade, 1, (0.6 + grow) * fade);
     }
     const hero = g.hero;
     if (hero.state === "driving") this.hideOnce("me");
@@ -53,12 +76,17 @@ export class View {
   }
 
   private car(c: Car) {
-    this.sink.set(c.rig, c.x, 0, c.z, 0, c.h * DEG, c.roll);
+    // Hop up on the curb smoothly.
+    const y = groundY(c.x, c.z);
+    const prev = this.carY.get(c.rig) ?? y;
+    const cy = prev + (y - prev) * 0.35;
+    this.carY.set(c.rig, cy);
+    this.sink.set(c.rig, c.x, cy, c.z, 0, c.h * DEG, c.roll);
   }
 
   walker(id: string, w: Walker) {
     const r = this.sink;
-    r.set(id, w.x, 0, w.z, 0, w.h * DEG, 0);
+    r.set(id, w.x, groundY(w.x, w.z), w.z, 0, w.h * DEG, 0);
     const swing = Math.sin(w.phase) * Math.min(1, Math.hypot(w.vx, w.vz) / 3) * 38;
     r.set(`${id}_hipL`, 0.16, 0.86, 0, swing, 0, 0);
     r.set(`${id}_hipR`, -0.16, 0.86, 0, -swing, 0, 0);
