@@ -1,0 +1,34 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0d12;
+  --panel: #12151d;
+  --line: #232838;
+  --text: #e6e8ee;
+  --muted: #8b93a7;
+  --accent: #8b5cf6;
+  font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template-columns: 300px 1fr; background: var(--bg); color: var(--text); }
+aside { padding: 18px; border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+h1 { font-size: 16px; margin: 0 0 18px; letter-spacing: -0.01em; }
+h1 span { color: var(--muted); font-weight: 400; }
+h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 8px; }
+section { margin-bottom: 20px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button { background: #1b2030; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+button:hover { border-color: #3a4260; }
+button.active { background: var(--accent); border-color: var(--accent); color: white; }
+input[type="range"] { flex: 1; accent-color: var(--accent); }
+.hint { color: var(--muted); margin: 0 0 8px; font-size: 12px; }
+.patch { margin: 8px 0 0; padding: 8px; background: #0b0d12; border: 1px solid var(--line); border-radius: 6px; font: 11px/1.4 ui-monospace, monospace; color: #b8c0d6; white-space: pre-wrap; word-break: break-all; max-height: 120px; overflow: hidden; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-variant-numeric: tabular-nums; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; }
+.error { color: #fca5a5; white-space: pre-wrap; font-size: 12px; }
+main { position: relative; min-width: 0; background:
+  linear-gradient(45deg, #10131a 25%, transparent 25%, transparent 75%, #10131a 75%) 0 0 / 24px 24px,
+  linear-gradient(45deg, #10131a 25%, transparent 25%, transparent 75%, #10131a 75%) 12px 12px / 24px 24px,
+  #0d1016; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#status { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 12px; pointer-events: none; }

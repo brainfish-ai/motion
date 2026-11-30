@@ -8,10 +8,14 @@
   ],
   "scripts": {
     "build:wasm": "scripts/build-wasm.sh",
-    "typecheck": "tsc -p packages/core"
+    "dev": "npm run dev -w @motion-sdk/playground",
+    "build": "npm run build -w @motion-sdk/playground",
+    "typecheck": "tsc -p packages/core && tsc -p apps/playground"
   },
   "devDependencies": {
+    "@types/node": "^24.10.0",
     "@webgpu/types": "^0.1.60",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vite": "^8.4.0"
   }
 }
