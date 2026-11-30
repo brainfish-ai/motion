@@ -1,5 +1,6 @@
 //! wasm-bindgen glue: the [`Engine`] JavaScript drives once per frame.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use motion_sdk_render::text::{font_file, ALL_FONTS};
@@ -12,7 +13,7 @@ use crate::input::{Interaction, MAX_RECORDS, RECORD_LEN};
 use crate::messages::apply_batch;
 
 /// Floats in the shared stats array (see [`Engine::stats_ptr`]).
-const STATS_LEN: usize = 8;
+const STATS_LEN: usize = 9;
 
 #[wasm_bindgen(start)]
 fn start() {
@@ -50,6 +51,9 @@ pub struct Engine {
     surface_warned: bool,
     /// First uncaptured GPU error or device loss.
     gpu_error: Arc<Mutex<String>>,
+    /// Set by the device-lost callback; GPU work stops and the loader
+    /// recreates the engine (falling back to WebGL2).
+    lost: Arc<AtomicBool>,
 }
 
 #[wasm_bindgen]
@@ -84,10 +88,13 @@ impl Engine {
                 }
             }
         };
+        let lost = Arc::new(AtomicBool::new(false));
         let on_error = record.clone();
         gpu.device
             .on_uncaptured_error(Arc::new(move |e| on_error(format!("GPU error: {e}"))));
+        let lost_flag = lost.clone();
         gpu.device.set_device_lost_callback(move |reason, msg| {
+            lost_flag.store(true, Ordering::Relaxed);
             record(format!("GPU device lost ({reason:?}): {msg}"));
         });
         let caps = surface.get_capabilities(&gpu.adapter);
@@ -138,6 +145,7 @@ impl Engine {
             last_error: String::new(),
             surface_warned: false,
             gpu_error,
+            lost,
         })
     }
 
@@ -167,13 +175,20 @@ impl Engine {
         inputs: u32,
         messages: Option<String>,
     ) -> u32 {
+        let lost = self.lost.load(Ordering::Relaxed);
         if let Some(batch) = messages {
+            // After device loss keep the document current (the loader moves
+            // it to a new engine) but touch no GPU resources.
             let out = apply_batch(
                 &batch,
                 &mut self.stream,
                 &mut self.renderer,
                 t,
-                |stream, changes, r| r.sync(stream.scene(), changes),
+                |stream, changes, r| {
+                    if !lost {
+                        r.sync(stream.scene(), changes);
+                    }
+                },
             );
             if out.dirty.contains(Dirty::STRUCTURE) {
                 self.interaction.reset();
@@ -182,6 +197,10 @@ impl Engine {
             if !out.error.is_empty() {
                 self.last_error = out.error;
             }
+        }
+        if lost {
+            self.stats[8] = 1.0;
+            return 0;
         }
         let n = (inputs as usize).min(MAX_RECORDS) * RECORD_LEN;
         self.interaction
@@ -235,6 +254,7 @@ impl Engine {
             self.stream.revision() as f32,
             self.rejected as f32,
             f32::from(u8::from(self.interaction.is_hovering())),
+            0.0,
         ];
         self.renderer.missing_fonts()
     }
@@ -251,7 +271,8 @@ impl Engine {
     }
 
     /// Pointer to the stats array: draw calls, instances, culled, particles,
-    /// text nodes, scene revision, rejected patches, hovering (0/1).
+    /// text nodes, scene revision, rejected patches, hovering (0/1), device
+    /// lost (0/1).
     pub fn stats_ptr(&self) -> *const f32 {
         self.stats.as_ptr()
     }
@@ -303,6 +324,11 @@ impl Engine {
             .map(|m| format!("{}:{}", m.name, m.current_state()))
             .collect::<Vec<_>>()
             .join(",")
+    }
+
+    /// The current scene document (JSON), including every committed patch.
+    pub fn document(&self) -> String {
+        self.stream.document().to_string()
     }
 
     /// Committed patch count since the scene was loaded.
