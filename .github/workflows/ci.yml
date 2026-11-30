@@ -121,6 +121,8 @@ jobs:
         run: scripts/build-wasm.sh
       - run: npm ci
       - run: npm run typecheck
+      - name: City game unit tests (Vitest)
+        run: npm run test:unit
       - name: Bundle sizes vs size-budget.json
         run: npm run size -- --json size-report.json
       - run: npm run build

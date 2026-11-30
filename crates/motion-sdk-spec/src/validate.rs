@@ -1271,6 +1271,18 @@ fn check_textures(cx: &mut Ctx) {
         let base = pointer(["textures", name]);
         check_id(cx, name, &base, "texture");
         let src = t.src.trim();
+        #[cfg(feature = "authoring")]
+        if let Some(g) = crate::Gradient::parse(src) {
+            if let Err(why) = g {
+                cx.report.error(
+                    "invalid_gradient",
+                    format!("{base}/src"),
+                    format!("texture `{name}`: {why}"),
+                    "write it like CSS: linear-gradient(90deg, #0a84ff, #ffffff00 80%) or radial-gradient(at 50% 50%, #fff, #0a84ff)",
+                );
+            }
+            continue;
+        }
         let problem = if let Some(rest) = src.strip_prefix("data:") {
             let (head, data) = rest.split_once(',').unwrap_or((rest, ""));
             if !head.starts_with("image/") || !head.ends_with(";base64") {
