@@ -454,7 +454,12 @@ impl SpritePass {
                     rect: [p.size, p.rotation, p.phase, 0.0],
                     uv: [0.0; 4],
                     color: [p.color[0], p.color[1], p.color[2], p.color[3] * opacity],
-                    style: [look.kind, if look.additive { 1.0 } else { 0.0 }, 1.0, 0.0],
+                    style: [
+                        look.kind,
+                        if look.additive { 1.0 } else { 0.0 },
+                        1.0,
+                        look.stretch,
+                    ],
                 });
             }
         }

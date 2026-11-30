@@ -417,6 +417,12 @@ pub struct Particles {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0))]
     pub glow: Option<f32>,
+    /// Motion streaks: draw each particle stretched along its velocity over
+    /// this many seconds of travel (0.05 to 0.1 for rain-like snow, sparks,
+    /// tracer fire). Sparks streak by default; 0 turns that off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0, max = 1))]
+    pub stretch: Option<f32>,
     /// Leave particles where they were born when the node moves (engine
     /// spray, exhaust, snow around a moving camera) instead of carrying them along.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
