@@ -142,8 +142,8 @@ N["salt"] = node(parent=T, pos=[0, 0.5, 4.5], particles={"preset": "spray", "cou
 N["plow_spray"] = node(parent=T, pos=[2.1, 0.5, BLADE + 0.3], particles={"preset": "spray", "count": 700, "lifetime": 1.1, "speed": 4.5, "size": 0.12,
                  "direction": [1, 0.7, 0.2], "spread": 30, "drag": 1.2, "gravity": [0, -7, 0], "grow": 0.35, "colors": ["#e8eef8", "#c8d0dc"], "trail": True, "emitter": "point"})
 # falling snow around the truck, left behind in the world as it drives
-N["snowfall"] = node(parent=T, pos=[0, 14, -8], particles={"preset": "snow", "count": 14000, "lifetime": 3.2, "speed": 0.6, "size": 0.075,
-                 "gravity": [0.6, -4.5, 0], "emitter": {"box": {"size": [46, 4, 70]}}, "trail": True, "colors": ["#ffffff", "#dfe8f4"]})
+N["snowfall"] = node(parent=T, pos=[0, 14, -8], particles={"preset": "snow", "count": 9000, "lifetime": 2.4, "speed": 0.6, "size": 0.03, "stretch": 0.03,
+                 "gravity": [0.8, -7, 0], "drag": 1.0, "emitter": {"box": {"size": [46, 4, 70]}}, "trail": True, "colors": ["#ffffff", "#dfe8f4"]})
 
 # --- lights ---------------------------------------------------------------
 lights = {
