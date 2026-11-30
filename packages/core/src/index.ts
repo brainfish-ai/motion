@@ -8,7 +8,9 @@
  *
  * The renderer is Rust compiled to WebAssembly. WebGPU is used when the
  * browser can create an adapter; otherwise the WebGL2 build is loaded instead
- * (a separate, lazily fetched bundle). Each animation frame makes exactly one
+ * (a separate, lazily fetched bundle). On WebGPU, scenes that use prefabs or
+ * repeats load the larger authoring bundle; plain scenes get the lean player.
+ * Each animation frame makes exactly one
  * call into wasm: input is written to shared memory and patches are batched
  * as NDJSON.
  */
@@ -19,6 +21,13 @@ export type Backend = "webgpu" | "webgl2";
 export interface PlayerOptions {
   /** Force a backend; default picks WebGPU when an adapter is available. */
   backend?: "auto" | Backend;
+  /**
+   * Load the authoring bundle (prefabs, repeats, full validation with JSON
+   * Pointer paths). `"auto"` (default) picks it when the initial scene uses
+   * templates; pass `true` when you will stream templated patches later
+   * (agents, editors). The WebGL2 fallback always includes authoring.
+   */
+  authoring?: boolean | "auto";
   /** Base URL for the font files (default `/fonts/`). Fonts load on demand. */
   fontBase?: string;
   /** Start playing immediately (default true). */
@@ -74,12 +83,19 @@ export async function detectBackend(): Promise<Backend> {
   }
 }
 
-async function loadBundle(backend: Backend) {
-  // Two literal imports so bundlers emit two chunks; only one is fetched.
+/** Whether a scene uses prefabs or repeats (cheap, may over-report). */
+export function needsAuthoring(json: string): boolean {
+  return /"(prefabs|use|repeat)"\s*:/.test(json);
+}
+
+async function loadBundle(backend: Backend, authoring: boolean) {
+  // Literal imports so bundlers emit one chunk each; only one is fetched.
   const mod =
-    backend === "webgpu"
-      ? await import("../wasm/webgpu/motion_sdk.js")
-      : await import("../wasm/webgl/motion_sdk.js");
+    backend === "webgl2"
+      ? await import("../wasm/webgl/motion_sdk.js")
+      : authoring
+        ? await import("../wasm/webgpu-authoring/motion_sdk.js")
+        : await import("../wasm/webgpu/motion_sdk.js");
   const wasm = await mod.default();
   return { Engine: mod.Engine, memory: wasm.memory };
 }
@@ -119,7 +135,8 @@ async function startEngine(
   options: PlayerOptions,
 ): Promise<Started> {
   sizeCanvas(canvas, options.maxPixelRatio ?? 2);
-  const bundle = await loadBundle(backend);
+  const wanted = options.authoring ?? "auto";
+  const bundle = await loadBundle(backend, wanted === "auto" ? needsAuthoring(json) : wanted);
   return { canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }
 

@@ -32,6 +32,7 @@ embedded-fonts = []
 workspace = true
 
 [dev-dependencies]
+motion-sdk-spec = { workspace = true, features = ["authoring"] }
 allocation-counter.workspace = true
 criterion.workspace = true
 serde_json.workspace = true

@@ -11,7 +11,7 @@ repository = "https://github.com/brainfish-ai/motion"
 authors = ["Ajain Vivek"]
 
 [workspace.dependencies]
-motion-sdk-spec = { path = "crates/motion-sdk-spec" }
+motion-sdk-spec = { path = "crates/motion-sdk-spec", default-features = false }
 motion-sdk-core = { path = "crates/motion-sdk-core" }
 # Without `embedded-fonts` (the browser loads fonts on demand); native users enable it.
 motion-sdk-render = { path = "crates/motion-sdk-render", default-features = false }

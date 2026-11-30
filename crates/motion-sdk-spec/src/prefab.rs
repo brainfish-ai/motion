@@ -176,6 +176,31 @@ pub fn expand(scene: &Scene) -> Expansion<'_> {
             issues: Vec::new(),
         };
     }
+    #[cfg(not(feature = "authoring"))]
+    {
+        let id = scene
+            .nodes
+            .iter()
+            .find(|(_, n)| n.use_prefab.is_some() || n.repeat.is_some())
+            .map_or("", |(id, _)| id.as_str());
+        Expansion {
+            scene: Cow::Borrowed(scene),
+            origins: BTreeMap::new(),
+            issues: vec![Issue {
+                severity: Severity::Error,
+                code: "needs_authoring".into(),
+                path: pointer(["nodes", id]),
+                message: "this player build cannot expand prefabs or repeats".into(),
+                suggested_fix: "load it with the authoring bundle (createPlayer(..., { authoring: true })), or expand it first: motion-sdk expand scene.json -o scene.player.json".into(),
+            }],
+        }
+    }
+    #[cfg(feature = "authoring")]
+    expand_templates(scene)
+}
+
+#[cfg(feature = "authoring")]
+fn expand_templates(scene: &Scene) -> Expansion<'_> {
     let mut ex = Expander {
         scene,
         out: BTreeMap::new(),
@@ -663,7 +688,7 @@ pub fn deep_merge(base: &mut Value, over: &Value) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "authoring"))]
 mod tests {
     use super::*;
     use crate::{validate_value, Mode};

@@ -742,6 +742,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "authoring")]
     fn stream_stays_renderable_and_rejects_bad_patches() {
         let mut s = SceneStream::new();
         // Node references a material that doesn't exist yet: accepted with a warning.
@@ -780,6 +781,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "authoring")]
     fn final_mode_stream_rejects_dangling_refs() {
         let mut s = SceneStream::new().with_mode(Mode::Final);
         assert!(s
