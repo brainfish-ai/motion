@@ -191,7 +191,7 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
         rotation: n.transform.rotation.into(),
         scale: n.transform.scale.into(),
         opacity: n.opacity,
-        color: None,
+        color: n.color,
         emissive_intensity: None,
     }
 }
@@ -491,6 +491,23 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn node_color_seeds_the_animated_color() {
+        let s = scene(
+            r##"{"nodes": {"a": {"color": "#ff0000"}, "b": {}},
+                "timeline": {"tracks": {"c": {"target": "b", "property": "color",
+                    "keyframes": [{"t": 0, "value": "#00ff00"}]}}}}"##,
+        );
+        let mut e = Evaluator::new(&s);
+        let f = e.evaluate(0.0);
+        let (a, b) = (
+            e.graph().index_of("a").unwrap(),
+            e.graph().index_of("b").unwrap(),
+        );
+        assert_eq!(f.local[a as usize].color, Some(Color::from_rgb8(255, 0, 0)));
+        assert_eq!(f.local[b as usize].color, Some(Color::from_rgb8(0, 255, 0)));
     }
 
     #[test]

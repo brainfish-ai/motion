@@ -27,6 +27,11 @@ pub struct Node {
     /// Whether pointer events (hover/click triggers) hit this node.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub interactive: bool,
+    /// Replaces the material's base color for this node only, so one
+    /// material can serve many differently colored nodes (animated `color`
+    /// tracks still win). Per-instance colors multiply it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mesh: Option<Mesh>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

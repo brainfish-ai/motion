@@ -460,9 +460,11 @@ impl ChangeSet {
                     [] | ["parent", ..] => {
                         Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
                     }
-                    ["transform", ..] | ["visible", ..] | ["opacity", ..] | ["interactive", ..] => {
-                        Dirty::TRANSFORM
-                    }
+                    ["transform", ..]
+                    | ["visible", ..]
+                    | ["opacity", ..]
+                    | ["interactive", ..]
+                    | ["color", ..] => Dirty::TRANSFORM,
                     ["mesh" | "text", "material", ..] => Dirty::MATERIAL,
                     _ => Dirty::GEOMETRY,
                 }
