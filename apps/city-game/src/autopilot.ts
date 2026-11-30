@@ -14,7 +14,11 @@ export type Step =
   | { drive: [number, number][]; speed?: number; drift?: boolean; reach?: number }
   | { wait: number }
   /** Walk up to the nearest moving AI car and take it. */
-  | { hijack: true };
+  | { hijack: true }
+  /** Demo setup: start with this much heat (wanted level). */
+  | { heat: number }
+  /** Hold the brakes and sit still. */
+  | { stop: number };
 
 const NONE: Sample = { buttons: 0, x: 0, y: 0 };
 
@@ -52,6 +56,15 @@ export function autopilot(game: Game, steps: Step[]): (tick: number) => Sample {
       if ("exit" in s && h.car && Math.abs(forwardSpeed(h.car)) > 6) return { buttons: BRAKE, x: 0, y: -1 };
       if (since % 20 === 0) tapped = false;
       return { buttons: 0, x: 0, y: "exit" in s ? -0.3 : 0 };
+    }
+    if ("heat" in s) {
+      game.police.crime(s.heat);
+      next();
+      return NONE;
+    }
+    if ("stop" in s) {
+      if (since >= s.stop) next();
+      return { buttons: BRAKE, x: 0, y: 0 };
     }
     if ("hijack" in s) {
       if (h.state === "driving") {
