@@ -19,7 +19,7 @@ struct VsIn {
     @location(4) rect: vec4<f32>,  // local x0, y0, x1, y1 (text) | size, rotation (particles)
     @location(5) uv: vec4<f32>,    // atlas u0, v0, u1, v1
     @location(6) color: vec4<f32>, // linear rgb, alpha
-    @location(7) style: vec4<f32>, // kind (0 glyph, 1 glow, 2 confetti, 3 bokeh, 4 smoke, 5 star, 6 streak), additive, scale, y-offset
+    @location(7) style: vec4<f32>, // kind (0 glyph, 1 glow, 2 confetti, 3 bokeh, 4 smoke, 5 star, 6 streak), additive, scale, y-offset (glyphs) | stretch (particles)
 };
 
 struct VsOut {
@@ -57,7 +57,7 @@ fn vs_sprite(v: VsIn) -> VsOut {
         out.uv = mix(v.uv.xy, v.uv.zw, vec2<f32>(c.x, 1.0 - c.y));
     } else if (kind == 6) {
         // Streak: from the particle back along its velocity (m0.xyz) as seen
-        // by the camera, about 1/20 s of travel, with a soft head.
+        // by the camera, `stretch` (style.w) seconds of travel, soft head.
         let center = v.m3.xyz;
         let dir = normalize(center - frame.cam_pos.xyz);
         let vel = v.m0.xyz;
@@ -72,7 +72,7 @@ fn vs_sprite(v: VsIn) -> VsOut {
         ax = normalize(ax);
         let side = normalize(cross(dir, ax));
         let q = c - 0.5;
-        let len = l * 0.05 + v.rect.x * 2.0;
+        let len = l * v.style.w + v.rect.x * 2.0;
         world = center + ax * (q.x - 0.5 + v.rect.x / len) * len + side * q.y * v.rect.x * 2.0;
         out.uv = vec2<f32>(0.0);
     } else {
