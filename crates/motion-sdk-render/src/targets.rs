@@ -22,7 +22,7 @@ pub struct Headless {
     pub padded_row: u32,
 }
 
-fn tex(
+pub(crate) fn tex(
     device: &wgpu::Device,
     label: &str,
     w: u32,
