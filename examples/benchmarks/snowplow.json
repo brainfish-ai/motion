@@ -1,0 +1,2173 @@
+{
+ "version": "0.1",
+ "meta": {
+  "title": "Benchmark: snowplow (@pr0mptcat, Claude Opus 5.6 Three.js artifact)",
+  "description": "Recreation of x.com/pr0mptcat/status/2127084673738133825: a snowplow clears a dark forest highway in falling snow, leaving wet, salted asphalt behind it. Six chase shots with hard cuts (18 s at 30 fps)."
+ },
+ "seed": 7,
+ "canvas": {
+  "width": 1920,
+  "height": 1080,
+  "fps": 30
+ },
+ "camera": {
+  "fov": 45,
+  "near": 0.1,
+  "far": 1500
+ },
+ "shots": [
+  {
+   "name": "rear three-quarter",
+   "duration": 2.0,
+   "follow": "truck",
+   "camera": {
+    "position": [
+     -5.5,
+     6.5,
+     13
+    ],
+    "target": [
+     0.5,
+     1.2,
+     -6
+    ],
+    "fov": 46
+   },
+   "to": {
+    "position": [
+     -4.5,
+     6.0,
+     11.5
+    ]
+   }
+  },
+  {
+   "name": "front three-quarter",
+   "duration": 2.0,
+   "follow": "truck",
+   "camera": {
+    "position": [
+     -4.2,
+     1.6,
+     -12
+    ],
+    "target": [
+     0.3,
+     1.8,
+     0
+    ],
+    "fov": 42
+   },
+   "to": {
+    "position": [
+     -4.6,
+     1.4,
+     -10
+    ]
+   }
+  },
+  {
+   "name": "wide over the rail",
+   "duration": 4.0,
+   "follow": "truck",
+   "easing": "linear",
+   "camera": {
+    "position": [
+     -11,
+     16,
+     -48
+    ],
+    "target": [
+     0,
+     1,
+     -2
+    ],
+    "fov": 30
+   },
+   "to": {
+    "position": [
+     -11,
+     16,
+     -12
+    ]
+   }
+  },
+  {
+   "name": "low past the sign",
+   "duration": 3.5,
+   "follow": "truck",
+   "camera": {
+    "position": [
+     3.9,
+     1.0,
+     9.5
+    ],
+    "target": [
+     -0.8,
+     1.6,
+     -2
+    ],
+    "fov": 50
+   },
+   "to": {
+    "position": [
+     4.4,
+     1.2,
+     8.0
+    ]
+   }
+  },
+  {
+   "name": "high rear close",
+   "duration": 3.5,
+   "follow": "truck",
+   "camera": {
+    "position": [
+     -2.5,
+     7.5,
+     10.5
+    ],
+    "target": [
+     0.5,
+     0.5,
+     -1
+    ],
+    "fov": 48
+   },
+   "to": {
+    "position": [
+     -1.5,
+     8.0,
+     12.5
+    ]
+   }
+  },
+  {
+   "name": "driving away",
+   "duration": 3.0,
+   "follow": "truck",
+   "easing": "linear",
+   "camera": {
+    "position": [
+     0.5,
+     1.4,
+     12
+    ],
+    "target": [
+     0,
+     1.6,
+     -4
+    ],
+    "fov": 40
+   },
+   "to": {
+    "position": [
+     0.5,
+     1.6,
+     39.0
+    ],
+    "target": [
+     0,
+     1.4,
+     -4
+    ]
+   }
+  }
+ ],
+ "lighting": {
+  "rig": null,
+  "lights": {
+   "night": {
+    "ambient": {
+     "color": "#33405a",
+     "intensity": 0.35
+    }
+   },
+   "moon": {
+    "directional": {
+     "color": "#8fa4cc",
+     "intensity": 0.25,
+     "direction": [
+      0.3,
+      -0.8,
+      0.5
+     ],
+     "cast_shadows": true
+    }
+   },
+   "lamp0": {
+    "point": {
+     "color": "#ffcf94",
+     "intensity": 55,
+     "position": [
+      -5.0,
+      8.4,
+      20
+     ],
+     "range": 26
+    }
+   },
+   "lamp1": {
+    "point": {
+     "color": "#ffcf94",
+     "intensity": 55,
+     "position": [
+      -5.0,
+      8.4,
+      -16
+     ],
+     "range": 26
+    }
+   },
+   "lamp2": {
+    "point": {
+     "color": "#ffcf94",
+     "intensity": 55,
+     "position": [
+      -5.0,
+      8.4,
+      -52
+     ],
+     "range": 26
+    }
+   },
+   "lamp3": {
+    "point": {
+     "color": "#ffcf94",
+     "intensity": 55,
+     "position": [
+      -5.0,
+      8.4,
+      -88
+     ],
+     "range": 26
+    }
+   },
+   "lamp4": {
+    "point": {
+     "color": "#ffcf94",
+     "intensity": 55,
+     "position": [
+      -5.0,
+      8.4,
+      -124
+     ],
+     "range": 26
+    }
+   },
+   "lamp5": {
+    "point": {
+     "color": "#ffcf94",
+     "intensity": 55,
+     "position": [
+      -5.0,
+      8.4,
+      -160
+     ],
+     "range": 26
+    }
+   }
+  },
+  "shadows": {
+   "softness": 2.0,
+   "strength": 0.45
+  }
+ },
+ "environment": {
+  "background": {
+   "sky": {
+    "zenith": "#020306",
+    "horizon": "#151a24",
+    "ground": "#05060a",
+    "sun": null,
+    "clouds": null,
+    "haze": 0.3,
+    "glow": {
+     "color": "#ff9a50",
+     "intensity": 0.35,
+     "azimuth": 0,
+     "width": 90,
+     "height": 6
+    }
+   }
+  },
+  "fog": {
+   "color": "#10141c",
+   "density": 0.012
+  },
+  "reflections": "none"
+ },
+ "post": {
+  "bloom": 0.8,
+  "bloom_radius": 0.65,
+  "mist": 0.3,
+  "vignette": 0.35,
+  "grain": 0.05,
+  "tone_mapping": "agx",
+  "msaa": 4,
+  "grade": {
+   "contrast": 1.1,
+   "saturation": 1.05,
+   "temperature": 0.05,
+   "shadows": "#0c1420",
+   "highlights": "#ffd8a8",
+   "split": 0.3
+  }
+ },
+ "paths": {
+  "road": {
+   "polyline": {
+    "points": [
+     [
+      2.0,
+      0,
+      0.0
+     ],
+     [
+      2.0,
+      0,
+      -380
+     ]
+    ]
+   }
+  }
+ },
+ "materials": {
+  "asphalt": {
+   "color": "#0a0c0f",
+   "roughness": 0.25,
+   "water": {
+    "waves": 0.12,
+    "scale": 0.7,
+    "speed": 0.0,
+    "reflect": 0.85
+   }
+  },
+  "snow": {
+   "color": "#c4ccd8",
+   "roughness": 0.85,
+   "surface": {
+    "pattern": "noise",
+    "color": "#9aa4b4",
+    "scale": 1.5,
+    "contrast": 0.4,
+    "bump": 0.5
+   }
+  },
+  "fresh": {
+   "color": "#d6dce6",
+   "roughness": 0.8,
+   "surface": {
+    "pattern": "noise",
+    "color": "#b0b8c6",
+    "scale": 0.6,
+    "contrast": 0.35,
+    "bump": 0.6
+   }
+  },
+  "slush": {
+   "color": "#6a6258",
+   "roughness": 0.6,
+   "surface": {
+    "pattern": "gravel",
+    "color": "#a59a8c",
+    "scale": 0.15,
+    "contrast": 0.5,
+    "bump": 0.6
+   }
+  },
+  "paint_line": {
+   "color": "#d8d8d0",
+   "roughness": 0.5
+  },
+  "orange": {
+   "color": "#ff6a0a",
+   "roughness": 0.45,
+   "metalness": 0.2
+  },
+  "hopper": {
+   "color": "#ffb000",
+   "roughness": 0.5,
+   "metalness": 0.15
+  },
+  "chassis": {
+   "color": "#7a1410",
+   "roughness": 0.55,
+   "metalness": 0.3
+  },
+  "dark": {
+   "color": "#121417",
+   "roughness": 0.6
+  },
+  "glass": {
+   "color": "#05080c",
+   "roughness": 0.08,
+   "metalness": 0.6
+  },
+  "tyre": {
+   "color": "#0c0c0c",
+   "roughness": 0.9
+  },
+  "blade": {
+   "color": "#f2c230",
+   "roughness": 0.5,
+   "metalness": 0.2
+  },
+  "white": {
+   "color": "#e8e8e8",
+   "roughness": 0.5
+  },
+  "red": {
+   "color": "#c8141a",
+   "roughness": 0.5
+  },
+  "headlight": {
+   "color": "#ffffff",
+   "emissive": "#fff4dc",
+   "emissive_intensity": 9
+  },
+  "taillight": {
+   "color": "#ff2010",
+   "emissive": "#ff1a08",
+   "emissive_intensity": 7
+  },
+  "beacon": {
+   "color": "#ffa000",
+   "emissive": "#ff9000",
+   "emissive_intensity": 10
+  },
+  "spreader_glow": {
+   "color": "#ffb040",
+   "emissive": "#ff9a30",
+   "emissive_intensity": 5
+  },
+  "lamp": {
+   "color": "#fff0d0",
+   "emissive": "#ffd9a0",
+   "emissive_intensity": 12
+  },
+  "metal": {
+   "color": "#8a9096",
+   "roughness": 0.45,
+   "metalness": 0.8
+  },
+  "pine": {
+   "color": "#0b1a12",
+   "roughness": 0.9
+  },
+  "pine_snow": {
+   "color": "#aab4c2",
+   "roughness": 0.85
+  },
+  "sign": {
+   "color": "#e8e8e8",
+   "roughness": 0.5,
+   "emissive": "#ffffff",
+   "emissive_intensity": 0.25
+  },
+  "sign_red": {
+   "color": "#d01818",
+   "roughness": 0.5,
+   "emissive": "#ff2020",
+   "emissive_intensity": 0.4
+  }
+ },
+ "nodes": {
+  "road": {
+   "transform": {
+    "position": [
+     0,
+     0,
+     -180
+    ],
+    "rotation": [
+     -90,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "plane": {
+      "size": [
+       9.0,
+       440.0
+      ]
+     }
+    },
+    "material": "asphalt",
+    "cast_shadows": false
+   }
+  },
+  "shoulder_l": {
+   "transform": {
+    "position": [
+     -5.6,
+     0.03,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.2,
+       0.06,
+       440.0
+      ]
+     }
+    },
+    "material": "slush",
+    "cast_shadows": false
+   }
+  },
+  "edge_l": {
+   "transform": {
+    "position": [
+     -4.35,
+     0.012,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.15,
+       0.02,
+       440.0
+      ]
+     }
+    },
+    "material": "paint_line",
+    "cast_shadows": false
+   }
+  },
+  "shoulder_r": {
+   "transform": {
+    "position": [
+     5.6,
+     0.03,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.2,
+       0.06,
+       440.0
+      ]
+     }
+    },
+    "material": "slush",
+    "cast_shadows": false
+   }
+  },
+  "edge_r": {
+   "transform": {
+    "position": [
+     4.35,
+     0.012,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.15,
+       0.02,
+       440.0
+      ]
+     }
+    },
+    "material": "paint_line",
+    "cast_shadows": false
+   }
+  },
+  "centre_dashes": {
+   "transform": {
+    "position": [
+     0,
+     0.012,
+     20
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.15,
+       0.02,
+       3.0
+      ]
+     }
+    },
+    "material": "paint_line",
+    "instances": {
+     "array": {
+      "count": 50,
+      "step": [
+       0,
+       0,
+       -9
+      ]
+     }
+    },
+    "cast_shadows": false
+   }
+  },
+  "fresh_snow": {
+   "transform": {
+    "position": [
+     2.0,
+     0.04,
+     -202.7
+    ],
+    "scale": [
+     1,
+     1,
+     394.6
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       4.2,
+       0.08,
+       1.0
+      ]
+     }
+    },
+    "material": "fresh",
+    "cast_shadows": false
+   }
+  },
+  "windrow": {
+   "transform": {
+    "position": [
+     4.9,
+     0.12,
+     27.3
+    ],
+    "scale": [
+     1,
+     1,
+     65.4
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1.2,
+       0.35,
+       1.0
+      ],
+      "radius": 0.15
+     }
+    },
+    "material": "fresh",
+    "cast_shadows": false
+   }
+  },
+  "bank_l": {
+   "transform": {
+    "position": [
+     -62,
+     -0.3,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "terrain": {
+      "size": [
+       100,
+       440.0
+      ],
+      "resolution": 160,
+      "height": 4.5,
+      "scale": 28,
+      "seed": 5
+     }
+    },
+    "material": "snow",
+    "cast_shadows": false
+   }
+  },
+  "bank_l_pines": {
+   "parent": "bank_l",
+   "mesh": {
+    "geometry": {
+     "cone": {
+      "radius": 1.6,
+      "height": 7.0,
+      "segments": 7
+     }
+    },
+    "material": "pine",
+    "instances": {
+     "on_terrain": {
+      "terrain": "bank_l",
+      "count": 1100,
+      "area": [
+       84,
+       440.0
+      ],
+      "scale": [
+       0.7,
+       1.6
+      ],
+      "squash": 0.3,
+      "clump": 0.55,
+      "max_slope": 40,
+      "sink": -3.2,
+      "colors": [
+       "#ffffff",
+       "#c8d0c8",
+       "#8aa090"
+      ],
+      "seed": 21
+     }
+    }
+   }
+  },
+  "bank_l_caps": {
+   "parent": "bank_l",
+   "mesh": {
+    "geometry": {
+     "cone": {
+      "radius": 0.9,
+      "height": 3.2,
+      "segments": 7
+     }
+    },
+    "material": "pine_snow",
+    "instances": {
+     "on_terrain": {
+      "terrain": "bank_l",
+      "count": 1100,
+      "area": [
+       84,
+       440.0
+      ],
+      "scale": [
+       0.7,
+       1.6
+      ],
+      "squash": 0.3,
+      "clump": 0.55,
+      "max_slope": 40,
+      "sink": -6.4,
+      "colors": [
+       "#ffffff",
+       "#d0d8e0"
+      ],
+      "seed": 21
+     }
+    }
+   }
+  },
+  "bank_r": {
+   "transform": {
+    "position": [
+     62,
+     -0.3,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "terrain": {
+      "size": [
+       100,
+       440.0
+      ],
+      "resolution": 160,
+      "height": 4.5,
+      "scale": 28,
+      "seed": 9
+     }
+    },
+    "material": "snow",
+    "cast_shadows": false
+   }
+  },
+  "bank_r_pines": {
+   "parent": "bank_r",
+   "mesh": {
+    "geometry": {
+     "cone": {
+      "radius": 1.6,
+      "height": 7.0,
+      "segments": 7
+     }
+    },
+    "material": "pine",
+    "instances": {
+     "on_terrain": {
+      "terrain": "bank_r",
+      "count": 1100,
+      "area": [
+       84,
+       440.0
+      ],
+      "scale": [
+       0.7,
+       1.6
+      ],
+      "squash": 0.3,
+      "clump": 0.55,
+      "max_slope": 40,
+      "sink": -3.2,
+      "colors": [
+       "#ffffff",
+       "#c8d0c8",
+       "#8aa090"
+      ],
+      "seed": 33
+     }
+    }
+   }
+  },
+  "bank_r_caps": {
+   "parent": "bank_r",
+   "mesh": {
+    "geometry": {
+     "cone": {
+      "radius": 0.9,
+      "height": 3.2,
+      "segments": 7
+     }
+    },
+    "material": "pine_snow",
+    "instances": {
+     "on_terrain": {
+      "terrain": "bank_r",
+      "count": 1100,
+      "area": [
+       84,
+       440.0
+      ],
+      "scale": [
+       0.7,
+       1.6
+      ],
+      "squash": 0.3,
+      "clump": 0.55,
+      "max_slope": 40,
+      "sink": -6.4,
+      "colors": [
+       "#ffffff",
+       "#d0d8e0"
+      ],
+      "seed": 33
+     }
+    }
+   }
+  },
+  "rail_l": {
+   "transform": {
+    "position": [
+     -7.0,
+     0.75,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.08,
+       0.32,
+       440.0
+      ]
+     }
+    },
+    "material": "metal"
+   }
+  },
+  "rail_l_posts": {
+   "transform": {
+    "position": [
+     -7.12,
+     0.45,
+     40
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.12,
+       0.9,
+       0.12
+      ]
+     }
+    },
+    "material": "metal",
+    "instances": {
+     "array": {
+      "count": 110,
+      "step": [
+       0,
+       0,
+       -4
+      ]
+     }
+    }
+   }
+  },
+  "rail_r": {
+   "transform": {
+    "position": [
+     7.0,
+     0.75,
+     -180
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.08,
+       0.32,
+       440.0
+      ]
+     }
+    },
+    "material": "metal"
+   }
+  },
+  "rail_r_posts": {
+   "transform": {
+    "position": [
+     7.12,
+     0.45,
+     40
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.12,
+       0.9,
+       0.12
+      ]
+     }
+    },
+    "material": "metal",
+    "instances": {
+     "array": {
+      "count": 110,
+      "step": [
+       0,
+       0,
+       -4
+      ]
+     }
+    }
+   }
+  },
+  "lamp_poles": {
+   "transform": {
+    "position": [
+     -7.8,
+     4.5,
+     20
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.1,
+      "height": 9,
+      "segments": 6
+     }
+    },
+    "material": "metal",
+    "instances": {
+     "array": {
+      "count": 12,
+      "step": [
+       0,
+       0,
+       -36
+      ]
+     }
+    }
+   }
+  },
+  "lamp_arms": {
+   "transform": {
+    "position": [
+     -6.4,
+     8.9,
+     20
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.8,
+       0.1,
+       0.1
+      ]
+     }
+    },
+    "material": "metal",
+    "instances": {
+     "array": {
+      "count": 12,
+      "step": [
+       0,
+       0,
+       -36
+      ]
+     }
+    }
+   }
+  },
+  "lamp_heads": {
+   "transform": {
+    "position": [
+     -5.0,
+     8.8,
+     20
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.7,
+       0.12,
+       0.35
+      ]
+     }
+    },
+    "material": "lamp",
+    "instances": {
+     "array": {
+      "count": 12,
+      "step": [
+       0,
+       0,
+       -36
+      ]
+     }
+    },
+    "cast_shadows": false
+   }
+  },
+  "sign_post": {
+   "transform": {
+    "position": [
+     5.9,
+     1.1,
+     -98
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.05,
+      "height": 2.2,
+      "segments": 6
+     }
+    },
+    "material": "metal"
+   }
+  },
+  "sign": {
+   "transform": {
+    "position": [
+     5.9,
+     2.4,
+     -98
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.55,
+      "height": 0.04,
+      "segments": 3
+     }
+    },
+    "material": "sign_red"
+   }
+  },
+  "sign_face": {
+   "transform": {
+    "position": [
+     5.9,
+     2.4,
+     -97.97
+    ],
+    "rotation": [
+     90,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.42,
+      "height": 0.04,
+      "segments": 3
+     }
+    },
+    "material": "sign"
+   }
+  },
+  "truck": {
+   "follow": {
+    "path": "road",
+    "speed": 9.0,
+    "orient": true,
+    "end": "hold"
+   }
+  },
+  "chassis": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.95,
+     -0.2
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.3,
+       0.45,
+       8.6
+      ]
+     }
+    },
+    "material": "chassis"
+   }
+  },
+  "cab": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     2.2,
+     -3.05
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       2.5,
+       2.1,
+       2.3
+      ],
+      "radius": 0.18
+     }
+    },
+    "material": "orange"
+   }
+  },
+  "cab_roof": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     3.35,
+     -3.0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       2.4,
+       0.3,
+       2.0
+      ],
+      "radius": 0.1
+     }
+    },
+    "material": "orange"
+   }
+  },
+  "windshield": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     2.65,
+     -4.21
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.2,
+       0.85,
+       0.06
+      ]
+     }
+    },
+    "material": "glass"
+   }
+  },
+  "side_win_l": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     -1.26,
+     2.6,
+     -3.3
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.06,
+       0.7,
+       1.1
+      ]
+     }
+    },
+    "material": "glass"
+   }
+  },
+  "side_win_r": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     1.26,
+     2.6,
+     -3.3
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.06,
+       0.7,
+       1.1
+      ]
+     }
+    },
+    "material": "glass"
+   }
+  },
+  "grille": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     1.65,
+     -4.21
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1.7,
+       0.7,
+       0.06
+      ]
+     }
+    },
+    "material": "dark"
+   }
+  },
+  "bumper": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     1.05,
+     -4.3
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.5,
+       0.3,
+       0.25
+      ]
+     }
+    },
+    "material": "dark"
+   }
+  },
+  "headlights": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     1.42,
+     -4.25
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.4,
+       0.18,
+       0.05
+      ]
+     }
+    },
+    "material": "headlight",
+    "instances": {
+     "list": [
+      {
+       "position": [
+        -0.95,
+        0,
+        0
+       ]
+      },
+      {
+       "position": [
+        0.95,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "cast_shadows": false
+   }
+  },
+  "roof_lamps": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     3.35,
+     -4.03
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.25,
+       0.12,
+       0.05
+      ]
+     }
+    },
+    "material": "headlight",
+    "instances": {
+     "list": [
+      {
+       "position": [
+        -0.5,
+        0,
+        0
+       ]
+      },
+      {
+       "position": [
+        0.5,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "cast_shadows": false
+   }
+  },
+  "beacons": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     3.6,
+     -2.4
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "sphere": {
+      "radius": 0.17,
+      "segments": 10
+     }
+    },
+    "material": "beacon",
+    "instances": {
+     "list": [
+      {
+       "position": [
+        -0.9,
+        0,
+        0
+       ]
+      },
+      {
+       "position": [
+        0.9,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "cast_shadows": false
+   }
+  },
+  "blade": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.62,
+     -5.4
+    ],
+    "rotation": [
+     0,
+     -18,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       3.3,
+       1.05,
+       0.18
+      ]
+     }
+    },
+    "material": "blade"
+   }
+  },
+  "blade_edge": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.1,
+     -5.45
+    ],
+    "rotation": [
+     0,
+     -18,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       3.3,
+       0.12,
+       0.25
+      ]
+     }
+    },
+    "material": "dark"
+   }
+  },
+  "blade_arms": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.8,
+     -4.8
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.15,
+       0.15,
+       1.1
+      ]
+     }
+    },
+    "material": "dark",
+    "instances": {
+     "list": [
+      {
+       "position": [
+        -0.7,
+        0,
+        0
+       ]
+      },
+      {
+       "position": [
+        0.7,
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "hopper_low": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     1.75,
+     1.35
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.3,
+       1.0,
+       4.8
+      ]
+     }
+    },
+    "material": "hopper"
+   }
+  },
+  "hopper_bin": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     2.75,
+     1.35
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.6,
+       1.0,
+       4.9
+      ]
+     }
+    },
+    "material": "hopper"
+   }
+  },
+  "hopper_rim": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     3.27,
+     1.35
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.7,
+       0.08,
+       5.0
+      ]
+     }
+    },
+    "material": "hopper"
+   }
+  },
+  "hopper_slats": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     3.3,
+     -0.9
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.5,
+       0.06,
+       0.12
+      ]
+     }
+    },
+    "material": "dark",
+    "instances": {
+     "array": {
+      "count": 10,
+      "step": [
+       0,
+       0,
+       0.5
+      ]
+     }
+    }
+   }
+  },
+  "rear_plate": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     2.75,
+     3.82
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.5,
+       1.0,
+       0.04
+      ]
+     }
+    },
+    "material": "white"
+   }
+  },
+  "chevrons": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     2.75,
+     3.85
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.18,
+       0.8,
+       0.03
+      ]
+     }
+    },
+    "material": "red",
+    "instances": {
+     "list": [
+      {
+       "position": [
+        -1.05,
+        0,
+        0
+       ],
+       "rotation": [
+        0,
+        0,
+        40
+       ]
+      },
+      {
+       "position": [
+        -0.6300000000000001,
+        0,
+        0
+       ],
+       "rotation": [
+        0,
+        0,
+        40
+       ]
+      },
+      {
+       "position": [
+        -0.21000000000000008,
+        0,
+        0
+       ],
+       "rotation": [
+        0,
+        0,
+        40
+       ]
+      },
+      {
+       "position": [
+        0.20999999999999996,
+        0,
+        0
+       ],
+       "rotation": [
+        0,
+        0,
+        -40
+       ]
+      },
+      {
+       "position": [
+        0.6299999999999999,
+        0,
+        0
+       ],
+       "rotation": [
+        0,
+        0,
+        -40
+       ]
+      },
+      {
+       "position": [
+        1.05,
+        0,
+        0
+       ],
+       "rotation": [
+        0,
+        0,
+        -40
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "taillights": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     1.05,
+     4.12
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.32,
+       0.2,
+       0.05
+      ]
+     }
+    },
+    "material": "taillight",
+    "instances": {
+     "list": [
+      {
+       "position": [
+        -1.0,
+        0,
+        0
+       ]
+      },
+      {
+       "position": [
+        1.0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "cast_shadows": false
+   }
+  },
+  "rear_bar": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.85,
+     4.05
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       2.4,
+       0.25,
+       0.2
+      ]
+     }
+    },
+    "material": "dark"
+   }
+  },
+  "spreader": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.6,
+     4.4
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.35,
+      "height": 0.18,
+      "segments": 16
+     }
+    },
+    "material": "dark"
+   }
+  },
+  "spreader_lamp": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.85,
+     4.45
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "sphere": {
+      "radius": 0.12,
+      "segments": 8
+     }
+    },
+    "material": "spreader_glow",
+    "cast_shadows": false
+   }
+  },
+  "wheels": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.56,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.56,
+      "height": 0.5,
+      "segments": 18
+     }
+    },
+    "material": "tyre",
+    "instances": {
+     "list": [
+      {
+       "position": [
+        -1.2,
+        0,
+        -3.0
+       ],
+       "rotation": [
+        0,
+        0,
+        90
+       ]
+      },
+      {
+       "position": [
+        -1.2,
+        0,
+        0.9
+       ],
+       "rotation": [
+        0,
+        0,
+        90
+       ]
+      },
+      {
+       "position": [
+        -1.2,
+        0,
+        2.5
+       ],
+       "rotation": [
+        0,
+        0,
+        90
+       ]
+      },
+      {
+       "position": [
+        1.2,
+        0,
+        -3.0
+       ],
+       "rotation": [
+        0,
+        0,
+        90
+       ]
+      },
+      {
+       "position": [
+        1.2,
+        0,
+        0.9
+       ],
+       "rotation": [
+        0,
+        0,
+        90
+       ]
+      },
+      {
+       "position": [
+        1.2,
+        0,
+        2.5
+       ],
+       "rotation": [
+        0,
+        0,
+        90
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "salt": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     0.5,
+     4.5
+    ]
+   },
+   "particles": {
+    "preset": "spray",
+    "count": 700,
+    "lifetime": 0.9,
+    "speed": 5,
+    "size": 0.05,
+    "direction": [
+     0,
+     -0.2,
+     1
+    ],
+    "spread": 70,
+    "drag": 1.5,
+    "gravity": [
+     0,
+     -6,
+     0
+    ],
+    "colors": [
+     "#ffd8a0",
+     "#fff2dc",
+     "#ff9a40"
+    ],
+    "glow": 2.5,
+    "trail": true,
+    "emitter": "point"
+   }
+  },
+  "plow_spray": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     2.1,
+     0.5,
+     -5.1000000000000005
+    ]
+   },
+   "particles": {
+    "preset": "spray",
+    "count": 700,
+    "lifetime": 1.1,
+    "speed": 4.5,
+    "size": 0.12,
+    "direction": [
+     1,
+     0.7,
+     0.2
+    ],
+    "spread": 30,
+    "drag": 1.2,
+    "gravity": [
+     0,
+     -7,
+     0
+    ],
+    "grow": 0.35,
+    "colors": [
+     "#e8eef8",
+     "#c8d0dc"
+    ],
+    "trail": true,
+    "emitter": "point"
+   }
+  },
+  "snowfall": {
+   "parent": "truck",
+   "transform": {
+    "position": [
+     0,
+     14,
+     -8
+    ]
+   },
+   "particles": {
+    "preset": "snow",
+    "count": 14000,
+    "lifetime": 3.2,
+    "speed": 0.6,
+    "size": 0.075,
+    "gravity": [
+     0.6,
+     -4.5,
+     0
+    ],
+    "emitter": {
+     "box": {
+      "size": [
+       46,
+       4,
+       70
+      ]
+     }
+    },
+    "trail": true,
+    "colors": [
+     "#ffffff",
+     "#dfe8f4"
+    ]
+   }
+  }
+ },
+ "timeline": {
+  "duration": 18.0,
+  "loop": "once",
+  "tracks": {
+   "fresh_snow_position": {
+    "target": "fresh_snow",
+    "property": "position",
+    "keyframes": [
+     {
+      "t": 0,
+      "value": [
+       2.0,
+       0.04,
+       -202.7
+      ],
+      "easing": "linear"
+     },
+     {
+      "t": 18.0,
+      "value": [
+       2.0,
+       0.04,
+       -283.7
+      ]
+     }
+    ]
+   },
+   "fresh_snow_scale": {
+    "target": "fresh_snow",
+    "property": "scale",
+    "keyframes": [
+     {
+      "t": 0,
+      "value": [
+       1,
+       1,
+       394.6
+      ],
+      "easing": "linear"
+     },
+     {
+      "t": 18.0,
+      "value": [
+       1,
+       1,
+       232.6
+      ]
+     }
+    ]
+   },
+   "windrow_position": {
+    "target": "windrow",
+    "property": "position",
+    "keyframes": [
+     {
+      "t": 0,
+      "value": [
+       4.9,
+       0.12,
+       27.3
+      ],
+      "easing": "linear"
+     },
+     {
+      "t": 18.0,
+      "value": [
+       4.9,
+       0.12,
+       -53.7
+      ]
+     }
+    ]
+   },
+   "windrow_scale": {
+    "target": "windrow",
+    "property": "scale",
+    "keyframes": [
+     {
+      "t": 0,
+      "value": [
+       1,
+       1,
+       65.4
+      ],
+      "easing": "linear"
+     },
+     {
+      "t": 18.0,
+      "value": [
+       1,
+       1,
+       227.4
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "exports": {
+  "x": {
+   "preset": "x_16x9",
+   "fps": 30,
+   "duration": 18.0,
+   "seamless_loop": false
+  },
+  "poster": {
+   "preset": "x_image",
+   "frame_time": 12.5
+  }
+ }
+}
