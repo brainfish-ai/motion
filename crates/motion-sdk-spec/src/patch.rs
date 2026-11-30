@@ -487,6 +487,13 @@ impl ChangeSet {
 // Streaming
 // ---------------------------------------------------------------------------
 
+/// Canonical JSON for a scene. Goes through text so `f32` values keep their
+/// shortest form (`0.1`, not `0.10000000149011612`).
+fn canonical(scene: &Scene) -> Value {
+    let text = serde_json::to_string(scene).expect("scene serializes");
+    serde_json::from_str(&text).expect("serialized scene parses")
+}
+
 /// Result of a committed patch.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Applied {
@@ -499,6 +506,10 @@ pub struct Applied {
 
 /// Holds the current document and the last renderable scene while an agent
 /// streams patches.
+///
+/// After every committed patch the document is re-serialized from the typed
+/// scene, so defaults are materialized: an agent can `replace`
+/// `/nodes/<id>/transform/position` right after adding an empty node.
 #[derive(Debug, Clone)]
 pub struct SceneStream {
     doc: Value,
@@ -519,7 +530,7 @@ impl SceneStream {
     pub fn new() -> Self {
         let scene = Scene::default();
         Self {
-            doc: serde_json::to_value(&scene).expect("scene serializes"),
+            doc: canonical(&scene),
             scene,
             mode: Mode::Streaming,
             revision: 0,
@@ -532,7 +543,7 @@ impl SceneStream {
         let v = validate_value(value, Mode::Streaming);
         match (v.scene, v.report.is_ok()) {
             (Some(scene), true) => Ok(Self {
-                doc: serde_json::to_value(&scene).expect("scene serializes"),
+                doc: canonical(&scene),
                 scene,
                 mode: Mode::Streaming,
                 revision: 0,
@@ -571,7 +582,7 @@ impl SceneStream {
         let v = validate_value(&next, self.mode);
         match v.scene {
             Some(scene) if v.report.is_ok() => {
-                self.doc = next;
+                self.doc = canonical(&scene);
                 self.scene = scene;
                 self.revision += 1;
                 Ok(Applied {
@@ -733,6 +744,21 @@ mod tests {
             .unwrap();
         assert!(a.report.is_clean(), "{}", a.report);
         assert!(s.finalize().is_clean());
+    }
+
+    #[test]
+    fn defaults_are_patchable_after_commit() {
+        let mut s = SceneStream::new();
+        s.apply_str(r#"{"op":"add","path":"/nodes/a","value":{}}"#)
+            .unwrap();
+        let a = s
+            .apply_str(r#"{"op":"replace","path":"/nodes/a/transform/scale","value":[2,2,2]}"#)
+            .unwrap();
+        assert_eq!(a.changes.dirty, Dirty::TRANSFORM);
+        assert_eq!(s.scene().nodes["a"].transform.scale, [2.0; 3]);
+        s.apply_str(r#"{"op":"replace","path":"/post/bloom","value":0.1}"#)
+            .unwrap();
+        assert_eq!(s.document()["post"]["bloom"], json!(0.1));
     }
 
     #[test]
