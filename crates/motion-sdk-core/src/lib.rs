@@ -11,6 +11,8 @@
 
 pub mod camera;
 pub mod eval;
+#[cfg(feature = "physics")]
+mod flood;
 pub mod follow;
 pub mod graph;
 #[cfg(feature = "physics")]
@@ -19,7 +21,7 @@ pub mod runtime;
 pub mod state_machine;
 
 pub use camera::{CameraState, Projection};
-pub use eval::{Evaluator, FrameState, NodeAnim};
+pub use eval::{Evaluator, FloodFrame, FrameState, NodeAnim};
 pub use follow::Traffic;
 pub use graph::{NodeIndex, SceneGraph};
 pub use motion_sdk_spec as spec;

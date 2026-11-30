@@ -72,6 +72,9 @@ mod tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../schema")
     }
 
+    /// The committed schemas describe the full (authoring) spec; player
+    /// builds leave authoring-only fields out.
+    #[cfg(feature = "authoring")]
     #[test]
     fn schema_files_are_up_to_date() {
         let update = std::env::var_os("UPDATE_SCHEMA").is_some();

@@ -42,7 +42,9 @@ pub struct Scene {
     pub prefabs: BTreeMap<String, Prefab>,
     /// Paths that nodes `follow` and path instances ride.
     pub paths: BTreeMap<String, crate::Path>,
-    /// Gravity and floor for rigid bodies (nodes with `body`).
+    /// Gravity and floor for rigid bodies (nodes with `body`). Physics is
+    /// authoring-only: the lean player does not parse it.
+    #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "crate::Physics::is_default")]
     pub physics: crate::Physics,
     /// Cycling signals (traffic lights) for stop lines and `show_when`.
@@ -75,6 +77,7 @@ impl Default for Scene {
             textures: BTreeMap::new(),
             prefabs: BTreeMap::new(),
             paths: BTreeMap::new(),
+            #[cfg(feature = "authoring")]
             physics: crate::Physics::default(),
             signals: BTreeMap::new(),
             nodes: BTreeMap::new(),
