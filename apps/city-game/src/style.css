@@ -225,3 +225,16 @@ kbd {
   opacity: 0.4;
   pointer-events: none;
 }
+#arrow {
+  position: absolute;
+  left: 50%;
+  top: 70px;
+  display: none;
+  font-size: 34px;
+  color: #3dff8b;
+  transform-origin: 50% 60px;
+  text-shadow: 0 0 12px rgba(61, 255, 139, 0.8), 0 2px 0 #000;
+}
+#mission {
+  white-space: normal;
+}

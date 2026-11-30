@@ -6,6 +6,7 @@
 import type { Game } from "./game";
 import { BRAKE, ENTER, RUN, type Sample } from "./input";
 import { forwardSpeed } from "./physics";
+import { roadRoute } from "./routing";
 
 export type Step =
   | { walk: [number, number]; run?: boolean }
@@ -18,7 +19,9 @@ export type Step =
   /** Demo setup: start with this much heat (wanted level). */
   | { heat: number }
   /** Hold the brakes and sit still. */
-  | { stop: number };
+  | { stop: number }
+  /** Play the current job to the end: drive the road grid to each target. */
+  | { job: true; speed?: number };
 
 const NONE: Sample = { buttons: 0, x: 0, y: 0 };
 
@@ -27,6 +30,10 @@ export function autopilot(game: Game, steps: Step[]): (tick: number) => Sample {
   let wp = 0;
   let since = 0;
   let tapped = false;
+  let path: [number, number][] = [];
+  let pathFor = -1;
+  let stuck = 0;
+  let backing = 0;
   return () => {
     const s = steps[i];
     if (!s) return NONE;
@@ -56,6 +63,63 @@ export function autopilot(game: Game, steps: Step[]): (tick: number) => Sample {
       if ("exit" in s && h.car && Math.abs(forwardSpeed(h.car)) > 6) return { buttons: BRAKE, x: 0, y: -1 };
       if (since % 20 === 0) tapped = false;
       return { buttons: 0, x: 0, y: "exit" in s ? -0.3 : 0 };
+    }
+    if ("job" in s) {
+      const job = game.missions.job;
+      if (!job) {
+        next();
+        return NONE;
+      }
+      const target = job.targets[job.idx];
+      if (job.needsCar && h.state === "foot") {
+        // Take the nearest car: walk up to it and get in.
+        const c = game.nearestCar(60);
+        if (!c) return NONE;
+        if (Math.hypot(c.x - h.x, c.z - h.z) < 4.2) return since % 10 === 0 ? { buttons: ENTER, x: 0, y: 0 } : NONE;
+        const [dx, dz] = [c.x - h.x, c.z - h.z];
+        const d = Math.hypot(dx, dz);
+        return { buttons: RUN, x: dx / d, y: -dz / d };
+      }
+      if (h.state === "foot") {
+        const [dx, dz] = [target[0] - h.x, target[1] - h.z];
+        const d = Math.hypot(dx, dz) || 1;
+        return { buttons: RUN, x: dx / d, y: -dz / d };
+      }
+      const c = h.car;
+      if (!c || h.state !== "driving") return NONE;
+      const key = job.idx * 1000 + job.started;
+      if (pathFor !== key || since % 90 === 0) {
+        pathFor = key;
+        path = roadRoute(c.x, c.z, target[0], target[1]);
+      }
+      // Drop waypoints we have reached or left behind.
+      while (path.length > 1) {
+        const [px, pz] = path[0];
+        const ahead = (px - c.x) * Math.sin(c.h) + (pz - c.z) * Math.cos(c.h);
+        if (Math.hypot(px - c.x, pz - c.z) < 7 || ahead < -2) path.shift();
+        else break;
+      }
+      const [tx, tz] = path[0];
+      let a = Math.atan2(tx - c.x, tz - c.z) - c.h;
+      a = Math.atan2(Math.sin(a), Math.cos(a));
+      const v = forwardSpeed(c);
+      // Wedged on a wall: back out, steering the other way.
+      if (backing > 0) {
+        backing--;
+        return { buttons: 0, x: a > 0 ? 1 : -1, y: -1 };
+      }
+      stuck = Math.abs(v) < 1.2 ? stuck + 1 : 0;
+      if (stuck > 50) {
+        stuck = 0;
+        backing = 45;
+      }
+      const dist = Math.hypot(tx - c.x, tz - c.z);
+      // Corner speed: slow enough to make the turn before the waypoint.
+      const turn = Math.abs(a);
+      const want = turn > 0.35 ? 8 + dist * (turn > 1.2 ? 0.15 : 0.45) : (s.speed ?? 30);
+      const drift = turn > 0.9 && v > 16;
+      const y = v < want ? 1 : v > want + 4 ? -0.7 : 0.1;
+      return { buttons: drift ? BRAKE : 0, x: Math.max(-1, Math.min(1, -a * 2.2)), y };
     }
     if ("heat" in s) {
       game.police.crime(s.heat);
