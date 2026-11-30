@@ -20,7 +20,9 @@ schemars = "1"
 serde_path_to_error = "0.1"
 glam = { version = "0.34", features = ["bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }
-wgpu = "30"
+# Backends are picked per target: native backends in motion-sdk-render,
+# webgpu / webgl in motion-sdk-wasm (two browser bundles).
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl"] }
 pollster = "1"
 png = "0.18"
 ab_glyph = "0.2"
