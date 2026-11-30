@@ -291,7 +291,7 @@ impl Renderer {
         };
         let composite = CompositePass::new(&gpu.device, format);
         let evaluator = Evaluator::new(scene);
-        let mut meshes = MeshPass::new(&gpu.device, gpu.sample_count(scene.post.msaa));
+        let mut meshes = MeshPass::new(&gpu.device, &gpu.queue, gpu.sample_count(scene.post.msaa));
         meshes.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
         meshes.set_lighting(scene);
         let mut sprites = SpritePass::new(
@@ -381,6 +381,68 @@ impl Renderer {
             self.evaluator.graph(),
         );
         Ok(())
+    }
+
+    /// Textures the scene's materials map that are not loaded yet, as
+    /// `(name, src)`. Until loaded, those maps draw as plain colour.
+    pub fn missing_textures(&self) -> Vec<(String, String)> {
+        self.meshes
+            .missing_textures()
+            .map(|(n, s)| (n.to_string(), s.to_string()))
+            .collect()
+    }
+
+    /// Whether any mapped texture still needs [`Renderer::load_texture`].
+    /// Allocation-free, for per-frame polling.
+    pub fn has_missing_textures(&self) -> bool {
+        self.meshes.missing_textures().next().is_some()
+    }
+
+    /// Load decoded RGBA8 pixels for texture `name` (see
+    /// [`Renderer::missing_textures`]).
+    pub fn load_texture(
+        &mut self,
+        scene: &Scene,
+        name: &str,
+        image: &Image,
+    ) -> Result<(), RenderError> {
+        let scene = &*scene.expanded();
+        let src = scene
+            .textures
+            .get(name)
+            .map(|t| t.src.as_str())
+            .ok_or_else(|| {
+                RenderError::Texture(format!("`{name}` is not in the scene's textures"))
+            })?;
+        self.meshes
+            .insert_texture(&self.gpu.device, &self.gpu.queue, name, src, image)?;
+        self.meshes.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            scene,
+            self.evaluator.graph(),
+        );
+        Ok(())
+    }
+
+    /// Decode and load every missing texture: data URIs, and file paths
+    /// relative to `base` (the scene's folder). Returns one error per
+    /// texture that failed; those keep drawing as plain colour.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn load_textures(&mut self, scene: &Scene, base: &std::path::Path) -> Vec<RenderError> {
+        let mut errors = Vec::new();
+        for (name, src) in self.missing_textures() {
+            let loaded = crate::texture::decode(&src, base)
+                .and_then(|img| self.load_texture(scene, &name, &img));
+            match loaded {
+                Err(RenderError::Texture(m)) => {
+                    errors.push(RenderError::Texture(format!("`{name}`: {m}")))
+                }
+                Err(e) => errors.push(e),
+                Ok(()) => {}
+            }
+        }
+        errors
     }
 
     /// Apply a committed patch's change set.

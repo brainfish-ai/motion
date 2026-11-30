@@ -21,6 +21,7 @@ ab_glyph.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan", "gles"] }
 pollster.workspace = true
+jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
 default = ["embedded-fonts"]
