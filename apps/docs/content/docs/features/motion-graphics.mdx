@@ -3,7 +3,7 @@ title: 2D Motion Graphics
 description: Flat, fast-cut launch promos and UI animations with an orthographic camera.
 ---
 
-Motion SDK started in 3D, and 2D motion graphics are landing now. Today you can build flat scenes with an orthographic camera, unlit or flat-shaded planes and rounded boxes, gradient fills, image textures, 3D text with entrances, springs and hard cuts between shots.
+Motion SDK started in 3D, and it now does 2D motion graphics too. Build flat scenes with an orthographic camera, unlit materials, gradient fills, vector shapes stacked by layer, dynamic text, text entrances, springs and cuts between shots. In the browser, these 2D features load the authoring bundle automatically.
 
 ```json
 {
@@ -40,9 +40,43 @@ A `shape` geometry (`mesh.geometry.shape`) draws a flat rectangle, circle, ellip
 
 <SchemaTable def="Shape" />
 
-## Coming Soon
+## Layers
 
-<Callout type="todo">Dynamic text: counters, scrambles and word swaps that change over time.</Callout>
+Order 2D art with the node `layer` field rather than z. Each layer sits 0.01 units nearer the camera, and children inherit their parent's layer. Higher layers draw on top, including see-through shapes and text.
+
+```json
+{
+  "nodes": {
+    "card": { "mesh": { "geometry": { "shape": { "rect": [4, 2.4], "radius": 0.3 } }, "material": "card" } },
+    "ring": { "layer": 1, "mesh": { "geometry": { "shape": { "circle": 0.6, "stroke": 0.08 } }, "material": "ink" } }
+  }
+}
+```
+
+## Dynamic Text
+
+`text.dynamic` changes a text node's string over time. All times are in scene seconds.
+- `counter` counts between two numbers, with `prefix`, `suffix`, `decimals` and a thousands `separator`.
+- `scramble` flickers random characters that settle into `content` from left to right. `glitch` keeps a share of them flickering forever, which suits tickers.
+- `swap` cycles whole strings, and the entrance animation replays on each one.
+
+The layout is sized from `content`, so make `content` the longest form.
+
+```json
+{
+  "nodes": {
+    "price": { "text": { "content": "$347", "size": 2, "dynamic": { "counter": { "from": 0, "to": 347, "duration": 0.6, "prefix": "$" } } } },
+    "tag": { "transform": { "position": [0, -2, 0] }, "text": { "content": "skip the hassle", "size": 0.6, "dynamic": { "swap": { "words": ["skip the math", "skip the hassle"], "every": 0.7 } } } }
+  }
+}
+```
+
+<SchemaTable def="TextDynamic" />
+<SchemaTable def="Counter" />
+<SchemaTable def="Scramble" />
+<SchemaTable def="Swap" />
+
+## Coming Soon
 
 <Callout type="todo">Masks: reveal one layer through another.</Callout>
 
