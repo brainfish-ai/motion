@@ -27,11 +27,14 @@ pub enum TextDynamic {
     Swap(Swap),
 }
 
+/// A number counting from `from` to `to`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Counter {
+    /// Starting value.
     #[serde(default)]
     pub from: f64,
+    /// Final value, held once the count ends.
     pub to: f64,
     /// Seconds.
     #[serde(default)]
@@ -39,6 +42,7 @@ pub struct Counter {
     /// Seconds.
     #[serde(default = "one")]
     pub duration: f64,
+    /// How the count speeds up and slows down (ease-out by default).
     #[serde(default = "ease_out")]
     pub easing: Easing,
     /// Digits after the decimal point.
@@ -47,12 +51,15 @@ pub struct Counter {
     /// Put this between thousands, e.g. `","` for `12,500`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub separator: String,
+    /// Text before the number, e.g. `"$"`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub prefix: String,
+    /// Text after the number, e.g. `"%"`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub suffix: String,
 }
 
+/// Random characters resolving into `content`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Scramble {
@@ -74,9 +81,11 @@ pub struct Scramble {
     pub glitch: f32,
 }
 
+/// Whole strings shown one after another.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Swap {
+    /// The strings, in order (the first shows from `start`).
     pub words: Vec<String>,
     /// Seconds when the second word appears is `start + every`.
     #[serde(default)]
