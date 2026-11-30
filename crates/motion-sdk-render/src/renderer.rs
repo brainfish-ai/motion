@@ -251,6 +251,8 @@ impl Renderer {
 
     /// Create a renderer for `scene` on an existing device.
     pub fn with_gpu(gpu: Gpu, scene: &Scene, output: Output) -> Self {
+        // Everything below works on plain nodes: prefabs and repeats expanded.
+        let scene = &*scene.expanded();
         let format = match output {
             Output::Headless => crate::OUTPUT_FORMAT,
             Output::View(f) => f,
@@ -335,6 +337,7 @@ impl Renderer {
         font: motion_sdk_spec::Font,
         data: Vec<u8>,
     ) -> Result<(), RenderError> {
+        let scene = &*scene.expanded();
         self.sprites
             .atlas_mut()
             .insert_font(font, data)
@@ -350,6 +353,8 @@ impl Renderer {
 
     /// Apply a committed patch's change set.
     pub fn sync(&mut self, scene: &Scene, changes: &ChangeSet) {
+        let changes = &*changes.for_expanded(scene);
+        let scene = &*scene.expanded();
         self.evaluator.sync(scene, changes);
         if changes.dirty.contains(Dirty::ENVIRONMENT) {
             self.settings.environment = scene.environment.clone();
