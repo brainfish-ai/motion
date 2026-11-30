@@ -14,6 +14,27 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # Docs-only changes (apps/docs, docs/, agent notes) skip the Rust and browser
+  # jobs; pushes to main always run everything.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ github.event_name == 'push' || steps.filter.outputs.code == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!apps/docs/**'
+              - '!docs/**'
+              - '!AGENTS.md'
+              - '!CLAUDE.md'
+
   fmt:
     name: rustfmt
     runs-on: ubuntu-latest
@@ -26,6 +47,8 @@ jobs:
 
   clippy:
     name: clippy
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +62,8 @@ jobs:
 
   test:
     name: test (lavapipe)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
       # Render tests must not silently skip in CI.
@@ -63,6 +88,8 @@ jobs:
 
   export:
     name: export (viral loop mp4 + gif)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
       WGPU_BACKEND: vulkan
@@ -98,9 +125,17 @@ jobs:
           path: exports/
           if-no-files-found: ignore
 
-  web:
-    name: web (wasm, sizes, playwright)
+  # Browser checks: one job builds the wasm bundles and apps (with the size
+  # budget, typecheck and unit tests), then the Playwright smoke tests run as
+  # parallel shards on the built apps (scripts/e2e-shards.sh).
+  web-build:
+    name: web build (wasm, sizes, unit)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    env:
+      # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
+      MOTION_TOOLS: ${{ github.workspace }}/.web-tools
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -108,10 +143,19 @@ jobs:
           targets: wasm32-unknown-unknown
           components: clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm
+      - uses: actions/cache@v4
+        with:
+          path: .web-tools
+          key: web-tools-${{ runner.os }}-${{ hashFiles('scripts/build-wasm.sh') }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - run: npm ci
+      - name: Check the e2e shards cover every Playwright test
+        run: scripts/e2e-shards.sh check
       - name: Clippy (wasm32, every bundle)
         run: |
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --locked -- -D warnings
@@ -119,29 +163,82 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl --locked -- -D warnings
       - name: Build wasm bundles (wasm-bindgen + wasm-opt)
         run: scripts/build-wasm.sh
-      - run: npm ci
       - run: npm run typecheck
       - name: City game unit tests (Vitest)
         run: npm run test:unit
       - name: Bundle sizes vs size-budget.json
         run: npm run size -- --json size-report.json
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: |
+            packages/core/wasm/
+            apps/playground/dist/
+            apps/city-game/dist/
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: size-report
+          path: size-report.json
+          if-no-files-found: ignore
+
+  e2e:
+    name: e2e (${{ matrix.shard }})
+    needs: web-build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in sync with `scripts/e2e-shards.sh list` (web-build checks coverage).
+        shard:
+          - playground-webgpu-renders
+          - playground-webgpu-rest
+          - playground-webgl2-renders
+          - playground-webgl2-patches
+          - playground-webgl2-rest
+          - city-drive
+          - city-webgl2
+          - city-webgpu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install headless Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
-      - name: Playwright smoke test (WebGPU on SwiftShader, WebGL2 fallback)
-        run: npm run test:e2e
+      - name: Install Chromium system deps (browser from cache)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Playwright smoke test (${{ matrix.shard }})
+        run: scripts/e2e-shards.sh ${{ matrix.shard }}
         env:
           SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
-      - name: Upload screenshots, size report and Playwright report
+      - name: Upload screenshots and Playwright reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: web-artifacts
+          name: e2e-${{ matrix.shard }}
           path: |
             screenshots/
-            size-report.json
             apps/playground/playwright-report/
             apps/playground/test-results/
+            apps/city-game/playwright-report/
+            apps/city-game/test-results/
           if-no-files-found: ignore
 
   docs:
@@ -156,3 +253,35 @@ jobs:
       - run: npm ci
       - name: Build the docs site (static export)
         run: npm run build -w @motion-sdk/docs
+
+  # Same name as the old single web job: passes when every browser job passed,
+  # or when they were skipped for a docs-only change.
+  web:
+    name: web (wasm, sizes, playwright)
+    needs: [changes, web-build, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the browser jobs
+        run: |
+          echo "changes=${{ needs.changes.result }} web-build=${{ needs.web-build.result }} e2e=${{ needs.e2e.result }}"
+          test "${{ needs.changes.result }}" = success
+          if [ "${{ needs.changes.outputs.code }}" = true ]; then
+            test "${{ needs.web-build.result }}" = success
+            test "${{ needs.e2e.result }}" = success
+          fi
+
+  # One check to require in branch protection: every job passed or was
+  # skipped for a docs-only change.
+  ci-ok:
+    name: ci ok
+    needs: [changes, fmt, clippy, test, export, web, docs]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every job
+        run: |
+          results='${{ toJSON(needs) }}'
+          echo "$results"
+          if echo "$results" | grep -Eq '"result": "(failure|cancelled)"'; then exit 1; fi
+          if [ "${{ needs.changes.outputs.code }}" = true ] && echo "$results" | grep -q '"result": "skipped"'; then exit 1; fi
