@@ -107,8 +107,16 @@ pub fn build(g: &Geometry) -> MeshData {
                 (Vec3::new(-w + u * 2.0 * w, h - v * 2.0 * h, 0.0), Vec3::Z)
             });
         }
-        Geometry::Cylinder { radius, height } => lathe(&mut m, radius, radius, height, true),
-        Geometry::Cone { radius, height } => lathe(&mut m, radius, 0.0, height, true),
+        Geometry::Cylinder {
+            radius,
+            height,
+            segments,
+        } => lathe(&mut m, radius, radius, height, segments, true),
+        Geometry::Cone {
+            radius,
+            height,
+            segments,
+        } => lathe(&mut m, radius, 0.0, height, segments, true),
         Geometry::Capsule { radius, length } => {
             let half = length / 2.0;
             // One continuous surface: bottom hemisphere, cylinder, top hemisphere.
@@ -188,10 +196,11 @@ pub fn build(g: &Geometry) -> MeshData {
     m.finish()
 }
 
-fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, caps: bool) {
+fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, segments: u32, caps: bool) {
+    let seg = segments.clamp(3, 64);
     let half = height / 2.0;
     let slope = (r_bottom - r_top) / height.max(1e-6);
-    m.surface(64, 1, |u, v| {
+    m.surface(seg, 1, |u, v| {
         let theta = u * TAU;
         let r = r_top + (r_bottom - r_top) * v;
         let dir = Vec3::new(-theta.cos(), 0.0, theta.sin());
@@ -202,9 +211,9 @@ fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, caps: bool) {
     });
     if caps {
         if r_top > 0.0 {
-            m.disk(half, r_top, 64, true);
+            m.disk(half, r_top, seg, true);
         }
-        m.disk(-half, r_bottom, 64, false);
+        m.disk(-half, r_bottom, seg, false);
     }
 }
 
@@ -334,6 +343,7 @@ mod tests {
             r#"{"icosahedron":{"detail":0}}"#,
             r#"{"icosahedron":{"detail":3}}"#,
             r#"{"terrain":{"resolution":16}}"#,
+            r#"{"cone":{"segments":5}}"#,
             r#"{"terrain":{"resolution":16,"ridged":true,"height":30,"flat":{"radius":20}}}"#,
         ]
         .iter()
