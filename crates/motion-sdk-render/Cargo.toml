@@ -1,6 +1,6 @@
 [package]
 name = "motion-sdk-render"
-description = "Motion SDK lean wgpu renderer (planned)."
+description = "Motion SDK lean wgpu renderer: PBR, light rigs, instancing, batching, culling, headless PNG."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,22 @@ publish = false
 
 [dependencies]
 motion-sdk-core.workspace = true
+motion-sdk-spec.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+wgpu.workspace = true
+pollster.workspace = true
+png.workspace = true
+ab_glyph.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+allocation-counter.workspace = true
+criterion.workspace = true
+serde_json.workspace = true
+
+[[bench]]
+name = "frame"
+harness = false

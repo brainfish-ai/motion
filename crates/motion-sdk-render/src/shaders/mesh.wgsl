@@ -1,0 +1,341 @@
+// PBR mesh pass: GGX direct lighting, procedural studio environments,
+// clearcoat, thin-film iridescence and transmission approximations.
+// WebGL2-compatible: uniform buffers only, no storage buffers.
+
+const PI: f32 = 3.14159265;
+const MAX_LIGHTS: u32 = 8u;
+const MAX_MATERIALS: u32 = 128u;
+const EMISSIVE_SCALE: f32 = 0.22;
+
+struct Light {
+    pos_type: vec4<f32>,  // xyz position, w type (1 directional, 2 point, 3 spot)
+    dir_range: vec4<f32>, // xyz direction of travel, w range (0 = infinite)
+    color: vec4<f32>,     // rgb linear * intensity
+    cone: vec4<f32>,      // cos outer, cos inner
+};
+
+struct Frame {
+    view_proj: mat4x4<f32>,
+    cam_pos: vec4<f32>,   // xyz, time
+    ambient: vec4<f32>,   // rgb ambient irradiance, env kind
+    env: vec4<f32>,       // env intensity, light count, fog density, light scale
+    fog_color: vec4<f32>,
+    shadow_mat: mat4x4<f32>,
+    shadow: vec4<f32>,    // enabled, light index, texel size, depth bias
+    lights: array<Light, MAX_LIGHTS>,
+};
+
+struct Material {
+    base: vec4<f32>,     // linear rgb, opacity
+    pbr: vec4<f32>,      // metalness, roughness, transmission, ior
+    extra: vec4<f32>,    // clearcoat, iridescence, unlit, _
+    emissive: vec4<f32>, // linear rgb, intensity
+};
+
+struct Materials {
+    m: array<Material, MAX_MATERIALS>,
+};
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var<uniform> materials: Materials;
+@group(0) @binding(2) var shadow_map: texture_depth_2d;
+@group(0) @binding(3) var shadow_samp: sampler_comparison;
+
+struct VsIn {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) m0: vec4<f32>,
+    @location(4) m1: vec4<f32>,
+    @location(5) m2: vec4<f32>,
+    @location(6) m3: vec4<f32>,
+    @location(7) tint: vec4<f32>,   // rgb, opacity
+    @location(8) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, shadow flags (1 cast, 2 receive)
+};
+
+struct VsOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world_pos: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) @interpolate(flat) tint: vec4<f32>,
+    @location(4) @interpolate(flat) params: vec4<f32>,
+};
+
+@vertex
+fn vs_mesh(v: VsIn) -> VsOut {
+    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    let world = model * vec4<f32>(v.position, 1.0);
+    // Inverse-transpose for TRS without shear: divide by squared axis scale.
+    let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
+    let n = mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
+    var out: VsOut;
+    out.clip = frame.view_proj * world;
+    out.world_pos = world.xyz;
+    out.normal = n;
+    out.uv = v.uv;
+    out.tint = v.tint;
+    out.params = v.params;
+    return out;
+}
+
+@vertex
+fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
+    let flags = u32(v.params.w + 0.5);
+    if ((flags & 1u) == 0u) {
+        // Not a caster: collapse outside the clip volume.
+        return vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    }
+    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    return frame.shadow_mat * model * vec4<f32>(v.position, 1.0);
+}
+
+fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
+    let texel = frame.shadow.z;
+    let p = frame.shadow_mat * vec4<f32>(world_pos + n * 0.02, 1.0);
+    let ndc = p.xyz / p.w;
+    let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+    let depth = ndc.z - frame.shadow.w;
+    var sum = 0.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let o = vec2<f32>(f32(x), f32(y)) * texel * 1.5;
+            sum = sum + textureSampleCompareLevel(shadow_map, shadow_samp, uv + o, depth);
+        }
+    }
+    let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && ndc.z <= 1.0 && p.w > 0.0;
+    return select(1.0, sum / 9.0, inside);
+}
+
+// ---------------------------------------------------------------- environment
+
+fn lobe(d: vec3<f32>, l: vec3<f32>, sharp: f32, rough: f32) -> f32 {
+    // Glossy lobe that widens and dims with roughness (roughly energy-preserving).
+    let k = mix(sharp, 2.5, sqrt(rough));
+    let peak = k / sharp;
+    return exp(k * (dot(d, normalize(l)) - 1.0)) * mix(1.0, peak * 6.0, sqrt(rough)) ;
+}
+
+fn strip(d: vec3<f32>, l: vec3<f32>, rough: f32) -> f32 {
+    // Soft rectangular softbox: tight vertically elongated highlight.
+    let ln = normalize(l);
+    let side = normalize(cross(ln, vec3<f32>(0.0, 1.0, 0.0)));
+    let up = cross(side, ln);
+    let x = dot(d, side);
+    let y = dot(d, up);
+    let z = dot(d, ln);
+    let w = mix(0.06, 0.9, rough);
+    let h = mix(0.35, 1.2, rough);
+    let m = smoothstep(w, w * 0.5, abs(x)) * smoothstep(h, h * 0.6, abs(y)) * step(0.0, z);
+    return m * mix(1.0, 0.25, rough);
+}
+
+fn env_radiance(d: vec3<f32>, rough: f32) -> vec3<f32> {
+    let kind = i32(frame.ambient.w + 0.5);
+    let y = d.y;
+    if (kind == 1) {
+        // Studio: soft gray cyclorama, two strip boxes and an overhead key.
+        var c = mix(vec3<f32>(0.10, 0.10, 0.11), vec3<f32>(0.55, 0.57, 0.62), smoothstep(-0.4, 0.8, y));
+        c = c + vec3<f32>(3.2) * strip(d, vec3<f32>(-0.8, 0.25, 0.55), rough);
+        c = c + vec3<f32>(2.4, 2.5, 2.8) * strip(d, vec3<f32>(0.85, 0.15, 0.5), rough);
+        c = c + vec3<f32>(2.0) * lobe(d, vec3<f32>(0.0, 1.0, 0.2), 40.0, rough);
+        return c;
+    }
+    if (kind == 2) {
+        // Sunset: warm horizon, purple zenith, low sun.
+        var c = mix(vec3<f32>(1.1, 0.45, 0.2), vec3<f32>(0.18, 0.12, 0.35), smoothstep(0.0, 0.7, y));
+        c = mix(vec3<f32>(0.08, 0.05, 0.06), c, smoothstep(-0.15, 0.02, y));
+        c = c + vec3<f32>(9.0, 5.0, 2.2) * lobe(d, vec3<f32>(0.6, 0.12, -0.8), 900.0, rough);
+        return c;
+    }
+    if (kind == 3) {
+        // City: cool overcast sky, bright horizon band, warm street glow.
+        var c = mix(vec3<f32>(0.12, 0.12, 0.14), vec3<f32>(0.45, 0.52, 0.62), smoothstep(-0.2, 0.6, y));
+        c = c + vec3<f32>(0.9, 0.95, 1.0) * smoothstep(0.25, 0.0, abs(y - 0.05)) * mix(1.0, 0.5, rough);
+        c = c + vec3<f32>(1.6, 1.0, 0.5) * lobe(d, vec3<f32>(-0.7, -0.05, 0.7), 120.0, rough);
+        return c;
+    }
+    if (kind == 4) {
+        // Night: deep navy with magenta and cyan neon reflections.
+        var c = mix(vec3<f32>(0.01, 0.01, 0.02), vec3<f32>(0.03, 0.035, 0.08), smoothstep(-0.3, 0.8, y));
+        c = c + vec3<f32>(3.0, 0.4, 2.2) * strip(d, vec3<f32>(-0.9, 0.2, 0.4), rough);
+        c = c + vec3<f32>(0.3, 2.2, 3.0) * strip(d, vec3<f32>(0.9, 0.1, 0.3), rough);
+        c = c + vec3<f32>(0.8, 0.8, 1.2) * lobe(d, vec3<f32>(0.0, 1.0, -0.3), 60.0, rough);
+        return c;
+    }
+    // None: a dim neutral ambience so metals are not black.
+    return mix(vec3<f32>(0.05), vec3<f32>(0.2), smoothstep(-0.5, 0.8, y));
+}
+
+// ---------------------------------------------------------------- BRDF
+
+fn d_ggx(nh: f32, a: f32) -> f32 {
+    let a2 = a * a;
+    let d = nh * nh * (a2 - 1.0) + 1.0;
+    return a2 / (PI * d * d);
+}
+
+fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
+    // Height-correlated Smith visibility (includes the 1/(4 nl nv) term).
+    let a2 = a * a;
+    let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
+    let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
+    return 0.5 / max(gv + gl, 1e-5);
+}
+
+fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
+    return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
+}
+
+fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
+    // Karis' analytic fit of the split-sum BRDF.
+    let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
+    let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
+    let r = rough * c0 + c1;
+    let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+    let ab = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
+    return f0 * ab.x + ab.y;
+}
+
+fn thin_film(nv: f32) -> vec3<f32> {
+    let phase = 1.6 * (1.0 - nv) + 0.15;
+    return 0.5 + 0.5 * cos(2.0 * PI * (vec3<f32>(0.0, 0.33, 0.67) + phase));
+}
+
+fn luminance(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+@fragment
+fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let mat = materials.m[u32(in.params.x + 0.5)];
+    var base = mat.base.rgb;
+    if (in.params.z > 0.5) {
+        base = in.tint.rgb;
+    } else {
+        base = base * in.tint.rgb;
+    }
+    let opacity = clamp(mat.base.a * in.tint.a, 0.0, 1.0);
+    var emissive_k = mat.emissive.w;
+    if (in.params.y >= 0.0) {
+        emissive_k = in.params.y;
+    }
+    let emissive = mat.emissive.rgb * emissive_k;
+
+    if (mat.extra.z > 0.5) {
+        let c = base + emissive * EMISSIVE_SCALE;
+        return vec4<f32>(c * opacity, opacity);
+    }
+
+    let v = normalize(frame.cam_pos.xyz - in.world_pos);
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
+    let metal = clamp(mat.pbr.x, 0.0, 1.0);
+    let rough = clamp(mat.pbr.y, 0.03, 1.0);
+    let a = rough * rough;
+    let transmission = clamp(mat.pbr.z, 0.0, 1.0);
+    let ior = max(mat.pbr.w, 1.0);
+    let clearcoat = clamp(mat.extra.x, 0.0, 1.0);
+    let irid = clamp(mat.extra.y, 0.0, 1.0);
+
+    let dielectric = pow((ior - 1.0) / (ior + 1.0), 2.0);
+    var f0 = mix(vec3<f32>(dielectric), base, metal);
+    f0 = mix(f0, thin_film(nv) * mix(0.6, 1.0, metal), irid * 0.85);
+    let diffuse_color = base * (1.0 - metal) * (1.0 - transmission);
+    let light_scale = frame.env.w;
+
+    var direct = vec3<f32>(0.0);
+    var spec_sum = vec3<f32>(0.0);
+    let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
+    let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
+    var shadow = 1.0;
+    if (frame.shadow.x > 0.5 && receives) {
+        shadow = shadow_factor(in.world_pos, n);
+    }
+    let shadow_light = u32(frame.shadow.y + 0.5);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let li = frame.lights[i];
+        let kind = i32(li.pos_type.w + 0.5);
+        var l: vec3<f32>;
+        var atten = 1.0;
+        if (kind == 1) {
+            l = -normalize(li.dir_range.xyz);
+        } else {
+            let to = li.pos_type.xyz - in.world_pos;
+            let dist = length(to);
+            l = to / max(dist, 1e-4);
+            atten = 1.0 / (1.0 + 0.08 * dist * dist);
+            if (li.dir_range.w > 0.0) {
+                atten = atten * pow(clamp(1.0 - pow(dist / li.dir_range.w, 4.0), 0.0, 1.0), 2.0);
+            }
+            if (kind == 3) {
+                atten = atten * smoothstep(li.cone.x, li.cone.y, dot(-l, normalize(li.dir_range.xyz)));
+            }
+        }
+        if (i == shadow_light) {
+            atten = atten * shadow;
+        }
+        let nl = dot(n, l);
+        if (nl <= 0.0 || atten <= 0.0) {
+            continue;
+        }
+        let h = normalize(v + l);
+        let nh = max(dot(n, h), 0.0);
+        let vh = max(dot(v, h), 0.0);
+        let f = f_schlick(f0, vh);
+        let spec = f * d_ggx(nh, a) * v_smith(nv, nl, a);
+        var cc = 0.0;
+        if (clearcoat > 0.0) {
+            let fc = 0.04 + 0.96 * pow(1.0 - vh, 5.0);
+            cc = clearcoat * fc * d_ggx(nh, 0.0025) * v_smith(nv, nl, 0.0025);
+        }
+        let radiance = li.color.rgb * atten * nl * light_scale;
+        let kd = (vec3<f32>(1.0) - f);
+        direct = direct + kd * diffuse_color / PI * radiance;
+        spec_sum = spec_sum + (spec + vec3<f32>(cc)) * radiance;
+    }
+
+    let env_k = frame.env.x;
+    let r = reflect(-v, n);
+    let spec_env = env_radiance(r, rough) * env_brdf(f0, rough, nv) * env_k;
+    let irradiance = env_radiance(n, 1.0) * env_k * 0.6 + frame.ambient.rgb;
+    var color = direct + diffuse_color * irradiance;
+    spec_sum = spec_sum + spec_env;
+    if (clearcoat > 0.0) {
+        let fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+        spec_sum = spec_sum + env_radiance(r, 0.05) * fc * clearcoat * env_k;
+    }
+
+    var alpha = opacity;
+    if (transmission > 0.0) {
+        // See-through body: refracted environment tinted by the base color,
+        // with coverage rising toward grazing angles (Fresnel).
+        let fres = dielectric + (1.0 - dielectric) * pow(1.0 - nv, 5.0);
+        let refr = refract(-v, n, 1.0 / ior);
+        let body = env_radiance(refr, rough) * base * env_k * (1.0 - fres);
+        let coverage = mix(0.06 + 0.25 * rough, 1.0, fres);
+        color = color + body * transmission * coverage;
+        alpha = alpha * mix(1.0, coverage, transmission);
+    }
+
+    // Emission reads as a glowing tube: brightest facing the camera, falling
+    // off toward silhouettes so shape survives tone mapping.
+    color = color + emissive * (0.3 + 0.7 * sqrt(nv)) * EMISSIVE_SCALE;
+    // Premultiplied output; bright reflections count as coverage so glass
+    // highlights survive compositing over any background.
+    var premul = color * alpha + spec_sum;
+    alpha = clamp(max(alpha, luminance(spec_sum)), 0.0, 1.0);
+
+    if (frame.env.z > 0.0) {
+        let dist = length(frame.cam_pos.xyz - in.world_pos);
+        // Squared exponential (like three.js FogExp2), starting at the
+        // camera's focus distance (fog_color.w): crisp subject, soft horizon.
+        let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
+        let fog = 1.0 - exp(-fd * fd);
+        premul = mix(premul, frame.fog_color.rgb * alpha, fog);
+    }
+    return vec4<f32>(premul, alpha);
+}

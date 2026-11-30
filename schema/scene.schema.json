@@ -184,7 +184,7 @@
       "properties": {
         "amount": {
           "default": 1.0,
-          "description": "Strength of the move (1 = tuned default).",
+          "description": "Strength of the move (1 = tuned default). For `orbit` it is the number\nof full turns (rounded, at least 1) so loops stay seamless; for the\nother presets it scales distance/angle.",
           "format": "float",
           "maximum": 10.0,
           "minimum": 0.0,
@@ -744,7 +744,7 @@
     },
     "Fog": {
       "additionalProperties": false,
-      "description": "Exponential distance fog.",
+      "description": "Squared-exponential distance fog that starts at the camera's target\ndistance: the subject stays crisp while the background and horizon fade\ninto `color`.",
       "properties": {
         "color": {
           "$ref": "#/$defs/Color"
@@ -2008,7 +2008,7 @@
         },
         "tone_mapping": {
           "$ref": "#/$defs/ToneMapping",
-          "default": "agx"
+          "default": "neutral"
         },
         "vignette": {
           "default": 0.20000000298023224,
@@ -2352,12 +2352,28 @@
       "type": "object"
     },
     "ToneMapping": {
-      "enum": [
-        "none",
-        "aces",
-        "agx"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "No tone mapping (values above 1 clip).",
+          "type": "string"
+        },
+        {
+          "const": "neutral",
+          "description": "Khronos PBR Neutral: leaves colors below ~0.76 untouched so brand and\nUI colors render exactly, and only rolls off highlights (default).",
+          "type": "string"
+        },
+        {
+          "const": "aces",
+          "description": "ACES filmic (contrasty, saturated highlights shift).",
+          "type": "string"
+        },
+        {
+          "const": "agx",
+          "description": "AgX: filmic with graceful desaturation of very bright colors (neon).",
+          "type": "string"
+        }
+      ]
     },
     "Track": {
       "additionalProperties": false,
@@ -2741,7 +2757,7 @@
         "chromatic_aberration": 0.0,
         "grain": 0.0,
         "msaa": 4,
-        "tone_mapping": "agx",
+        "tone_mapping": "neutral",
         "vignette": 0.20000000298023224
       }
     },

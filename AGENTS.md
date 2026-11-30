@@ -5,10 +5,11 @@ Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timel
 ## How it fits together
 
 - **Spec** (`crates/motion-sdk-spec`): the JSON document agents write. Scene, nodes, materials and light rigs, camera moves, timeline with easing and springs, state machines, export presets, JSON Schema, validation with suggested fixes, and RFC 6902 patch streaming. Implemented.
-- **Core** (`crates/motion-sdk-core`): scene graph, deterministic timeline evaluation and the state machine runtime. Planned.
-- **Render** (`crates/motion-sdk-render`): the wgpu renderer. Planned.
+- **Core** (`crates/motion-sdk-core`): flat scene graph, allocation-free timeline evaluation at any time `t`, camera moves and the state machine runtime. Implemented.
+- **Render** (`crates/motion-sdk-render`): the wgpu renderer. WebGL2-compatible limits (uniform material table, no storage buffers); one instanced draw per unique geometry; CPU frustum culling; transparent sorting; incremental updates from patch `ChangeSet`s; PCF shadows, procedural environments, bloom, tone mapping, MSAA; text from a glyph atlas over bundled OFL fonts; closed-form particles. Implemented natively; wasm next.
 - **Wasm** (`crates/motion-sdk-wasm`): browser bindings behind `@motion-sdk/core` and `@motion-sdk/react`. Planned.
-- **CLI** (`crates/motion-sdk-cli`, binary `motion-sdk`): validate and render headless. Planned.
+- **TypeScript authoring** (`@motion-sdk/core`, planned): a typed API (`defineScene`, `createSpring`, `createOrbit`, `defineStateMachine`, ...) that compiles to the JSON spec. The JSON patch spec remains the engine's format (streaming, live agent UIs, validation, determinism). The skill teaches the typed API first and the JSON spec for live and streaming use.
+- **CLI** (`crates/motion-sdk-cli`, binary `motion-sdk`): `render scene.json --t 1.5 -o out.png` and `validate`. MP4/GIF export planned.
 - **Agents** get the `motion-sdk` skill (`skills/motion-sdk`), AI SDK tools and an MCP server (`@motion-sdk/mcp`, planned), and a self-review render tool that returns key frames.
 
 ## Principles
@@ -24,6 +25,8 @@ Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timel
 
 - `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` must pass. CI runs all three.
 - After changing spec types, regenerate the schema: `UPDATE_SCHEMA=1 cargo test -p motion-sdk-spec schema`, and commit `schema/`.
+- Rendering changes must keep the golden images within tolerance (`crates/motion-sdk-render/tests/golden.rs`); regenerate with `UPDATE_GOLDEN=1` only for intentional visual changes and look at the result.
+- The per-frame CPU path must stay allocation-free (`tests/no_alloc.rs`).
 - Every example in `examples/` must validate with zero issues and stream patch by patch (`crates/motion-sdk-spec/tests/examples.rs`).
 - New validation rules come with a `suggested_fix` and a test.
 - **Discuss first** before renaming or reshaping a public spec field, adding a dependency to `motion-sdk-spec`, or changing a principle.

@@ -397,6 +397,11 @@ impl Dirty {
         self.0 & other.0 == other.0
     }
 
+    /// True if any flag in `other` is set.
+    pub fn intersects(self, other: Dirty) -> bool {
+        self.0 & other.0 != 0
+    }
+
     pub fn is_empty(self) -> bool {
         self.0 == 0
     }

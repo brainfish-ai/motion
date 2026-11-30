@@ -2,70 +2,268 @@
   "version": "0.1",
   "meta": {
     "title": "Slide hero: product reveal",
-    "description": "A keynote-style title slide: a ceramic and gold product shape rises into frame on a camera push-in while the headline fades up. Ships as a 16:9 slide video, a poster still and a live web embed."
+    "description": "A keynote-style title slide: a glossy midnight product shape with a gold halo and orbiting gold beads rises into frame on a camera push-in while the headline fades up. Soft key shadow, cool rim light. Ships as a 16:9 slide video, a poster still and a live web embed."
   },
   "seed": 1,
-  "canvas": { "width": 1920, "height": 1080, "fps": 30 },
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
   "camera": {
-    "position": [0, 0.6, 9],
-    "target": [0, 0.2, 0],
+    "position": [
+      0,
+      0.6,
+      9
+    ],
+    "target": [
+      0,
+      0.2,
+      0
+    ],
     "fov": 32,
-    "move": { "preset": "dolly_in", "start": 0, "duration": 4, "amount": 0.6, "easing": "ease_out_cubic" }
+    "move": {
+      "preset": "dolly_in",
+      "start": 0,
+      "duration": 4,
+      "amount": 0.6,
+      "easing": "ease_out_cubic"
+    }
   },
   "lighting": {
-    "rig": "high_key",
+    "rig": "studio_soft",
+    "rig_intensity": 1.1,
     "lights": {
-      "accent": { "spot": { "color": "#ffd18a", "intensity": 2.5, "position": [3, 4, 3], "target": [1.8, 0, 0], "angle": 28, "penumbra": 0.6, "cast_shadows": true } }
+      "rim": {
+        "spot": {
+          "color": "#a5c8ff",
+          "intensity": 7,
+          "position": [
+            3.5,
+            2.5,
+            -3.5
+          ],
+          "target": [
+            2.1,
+            0.2,
+            0
+          ],
+          "angle": 30,
+          "penumbra": 0.6
+        }
+      },
+      "accent": {
+        "spot": {
+          "color": "#ffd18a",
+          "intensity": 3,
+          "position": [
+            0,
+            4,
+            4
+          ],
+          "target": [
+            2.1,
+            0,
+            0
+          ],
+          "angle": 25,
+          "penumbra": 0.7
+        }
+      }
     }
   },
   "environment": {
-    "background": { "linear_gradient": { "from": "#f8fafc", "to": "#e2e8f0", "angle": 90 } },
+    "background": {
+      "linear_gradient": {
+        "from": "#f8fafc",
+        "to": "#dfe5ee",
+        "angle": 0
+      }
+    },
+    "fog": {
+      "color": "#e6ebf2",
+      "density": 0.09
+    },
     "reflections": "studio"
   },
-  "post": { "bloom": 0.2, "vignette": 0.1, "grain": 0, "chromatic_aberration": 0, "tone_mapping": "agx", "msaa": 8 },
-  "materials": {
-    "body": { "preset": "ceramic" },
-    "trim": { "preset": "gold" },
-    "headline": { "unlit": true, "color": "#0f172a" },
-    "subhead": { "unlit": true, "color": "#475569" }
+  "post": {
+    "bloom": 0.25,
+    "vignette": 0.15,
+    "grain": 0,
+    "chromatic_aberration": 0,
+    "tone_mapping": "neutral",
+    "msaa": 8
   },
-  "nodes": {
-    "product": { "transform": { "position": [2.2, -3, 0] } },
+  "materials": {
     "body": {
-      "parent": "product",
-      "mesh": { "geometry": { "rounded_box": { "size": [1.6, 2.4, 0.5], "radius": 0.2 } }, "material": "body" }
+      "preset": "glossy_plastic",
+      "color": "#111827",
+      "roughness": 0.22,
+      "clearcoat": 1
     },
-    "ring": {
-      "parent": "product",
-      "transform": { "rotation": [90, 0, 0], "position": [0, 0, 0.3] },
-      "mesh": { "geometry": { "torus": { "radius": 0.5, "tube": 0.06 } }, "material": "trim" }
+    "trim": {
+      "preset": "gold"
+    },
+    "beads": {
+      "preset": "gold",
+      "roughness": 0.12
     },
     "floor": {
-      "transform": { "position": [0, -1.4, 0], "rotation": [-90, 0, 0] },
+      "preset": "matte_clay",
+      "color": "#e9edf3"
+    },
+    "headline": {
+      "unlit": true,
+      "color": "#0f172a"
+    },
+    "subhead": {
+      "unlit": true,
+      "color": "#475569"
+    }
+  },
+  "nodes": {
+    "product": {
+      "transform": {
+        "position": [
+          2.1,
+          -3,
+          0
+        ]
+      }
+    },
+    "body": {
+      "parent": "product",
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              1.6,
+              2.4,
+              0.5
+            ],
+            "radius": 0.2
+          }
+        },
+        "material": "body"
+      }
+    },
+    "floor": {
+      "transform": {
+        "position": [
+          0,
+          -1.4,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
       "interactive": false,
-      "mesh": { "geometry": { "plane": { "size": [40, 40] } }, "material": "preset:matte_clay", "cast_shadows": false }
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              40,
+              40
+            ]
+          }
+        },
+        "material": "floor",
+        "cast_shadows": false
+      }
     },
     "title": {
-      "transform": { "position": [-1.6, 0.5, 0] },
+      "transform": {
+        "position": [
+          -3.3,
+          0.45,
+          0
+        ]
+      },
       "text": {
         "content": "Motion SDK",
         "font": "display_black",
-        "size": 0.8,
+        "size": 0.55,
         "align": "left",
         "material": "headline",
-        "animate_in": { "preset": "fade_up", "start": 0.6, "stagger": 0.04 }
+        "animate_in": {
+          "preset": "fade_up",
+          "start": 0.6,
+          "stagger": 0.04
+        }
       }
     },
     "subtitle": {
-      "transform": { "position": [-1.6, -0.4, 0] },
+      "transform": {
+        "position": [
+          -3.3,
+          -0.3,
+          0
+        ]
+      },
       "text": {
         "content": "3D motion your agents can write",
         "font": "inter",
-        "size": 0.26,
+        "size": 0.2,
         "align": "left",
-        "max_width": 4.5,
+        "max_width": 4.2,
         "material": "subhead",
-        "animate_in": { "preset": "blur_in", "start": 1.4, "stagger": 0.015 }
+        "animate_in": {
+          "preset": "blur_in",
+          "start": 1.4,
+          "stagger": 0.015
+        }
+      }
+    },
+    "halo": {
+      "parent": "product",
+      "transform": {
+        "rotation": [
+          90,
+          0,
+          0
+        ],
+        "position": [
+          0,
+          0.35,
+          0.28
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "torus": {
+            "radius": 0.48,
+            "tube": 0.07
+          }
+        },
+        "material": "trim"
+      }
+    },
+    "beads": {
+      "parent": "product",
+      "transform": {
+        "rotation": [
+          18,
+          0,
+          -10
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.07,
+            "segments": 24
+          }
+        },
+        "material": "beads",
+        "instances": {
+          "ring": {
+            "count": 16,
+            "radius": 1.2
+          }
+        }
       }
     }
   },
@@ -77,31 +275,106 @@
         "target": "product",
         "property": "position",
         "keyframes": [
-          { "t": 0, "value": [2.2, -3, 0], "easing": "spring_gentle" },
-          { "t": 1.8, "value": [2.2, 0.1, 0] }
+          {
+            "t": 0,
+            "value": [
+              2.1,
+              -3,
+              0
+            ],
+            "easing": "spring_gentle"
+          },
+          {
+            "t": 1.8,
+            "value": [
+              2.1,
+              0.1,
+              0
+            ]
+          }
         ]
       },
       "turn": {
         "target": "product",
         "property": "rotation",
         "keyframes": [
-          { "t": 0, "value": [0, -60, 0], "easing": { "cubic_bezier": [0.16, 1, 0.3, 1] } },
-          { "t": 2.5, "value": [0, -18, 0] }
+          {
+            "t": 0,
+            "value": [
+              0,
+              -60,
+              0
+            ],
+            "easing": {
+              "cubic_bezier": [
+                0.16,
+                1,
+                0.3,
+                1
+              ]
+            }
+          },
+          {
+            "t": 2.5,
+            "value": [
+              0,
+              -18,
+              0
+            ]
+          }
         ]
       },
       "title_fade": {
         "target": "title",
         "property": "opacity",
         "keyframes": [
-          { "t": 0, "value": 0, "easing": "ease_out_expo" },
-          { "t": 1.2, "value": 1 }
+          {
+            "t": 0,
+            "value": 0,
+            "easing": "ease_out_expo"
+          },
+          {
+            "t": 1.2,
+            "value": 1
+          }
+        ]
+      },
+      "beads_spin": {
+        "target": "beads",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              18,
+              0,
+              -10
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 5,
+            "value": [
+              18,
+              90,
+              -10
+            ]
+          }
         ]
       }
     }
   },
   "exports": {
-    "slide": { "preset": "slide_16x9", "seamless_loop": false },
-    "poster": { "preset": "slide_still", "frame_time": 4.5 },
-    "embed": { "preset": "web_embed" }
+    "slide": {
+      "preset": "slide_16x9",
+      "seamless_loop": false
+    },
+    "poster": {
+      "preset": "slide_still",
+      "frame_time": 4.5
+    },
+    "embed": {
+      "preset": "web_embed"
+    }
   }
 }
