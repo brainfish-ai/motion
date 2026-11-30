@@ -9,6 +9,7 @@
 use glam::{Mat3, Mat4, Quat, Vec3};
 use motion_sdk_spec::{BodyShape, BodyType, Geometry, Physics, Scene};
 
+use crate::flood::{BakedFlood, Sim, Solid};
 use crate::graph::{NodeIndex, SceneGraph};
 
 /// Simulation steps per second, and how often poses are recorded.
@@ -24,6 +25,7 @@ pub struct Baked {
     /// Index into `bodies` per graph node.
     by_node: Vec<Option<u32>>,
     bodies: Vec<BakedBody>,
+    floods: Vec<BakedFlood>,
 }
 
 #[derive(Debug, Clone)]
@@ -55,7 +57,15 @@ impl Baked {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.bodies.is_empty()
+        self.bodies.is_empty() && self.floods.is_empty()
+    }
+
+    /// Every flood's surface at timeline time `t`, reusing `out`.
+    pub fn floods_at(&self, t: f64, out: &mut Vec<crate::eval::FloodFrame>) {
+        out.resize_with(self.floods.len(), Default::default);
+        for (f, o) in self.floods.iter().zip(out.iter_mut()) {
+            f.surface(t, RATE, o);
+        }
     }
 }
 
@@ -84,6 +94,9 @@ struct Rb {
     scale: Vec3,
     still: f32,
     asleep: bool,
+    buoyancy: f32,
+    /// Water surface under it when last awake (NaN: none).
+    water: f32,
     poses: Vec<(Vec3, Quat)>,
 }
 
@@ -217,14 +230,21 @@ pub fn bake(
             scale: Vec3::ONE,
             still: 0.0,
             asleep: false,
+            buoyancy: body.buoyancy.max(0.0),
+            water: f32::NAN,
             poses: Vec::new(),
         });
     }
     let mut baked = Baked {
         by_node: vec![None; graph.len()],
         bodies: Vec::new(),
+        floods: Vec::new(),
     };
-    if !rbs.iter().any(|b| b.kind == BodyType::Dynamic) {
+    let flooded = graph
+        .ids
+        .iter()
+        .any(|id| scene.nodes.get(id).is_some_and(|n| n.flood.is_some()));
+    if !flooded && !rbs.iter().any(|b| b.kind == BodyType::Dynamic) {
         return baked;
     }
     let dt = 1.0 / RATE;
@@ -263,6 +283,28 @@ pub fn bake(
         };
         rb.inv_inertia = Vec3::ONE / i.max(Vec3::splat(1e-6));
     }
+    // Static bodies hold water back.
+    let solids: Vec<Solid> = rbs
+        .iter()
+        .filter(|b| b.kind == BodyType::Static)
+        .map(|b| match b.shape {
+            Shape::Sphere(radius) => Solid::Sphere { pos: b.pos, radius },
+            Shape::Box(half) => Solid::Box {
+                pos: b.pos,
+                rot: b.rot,
+                half,
+            },
+        })
+        .collect();
+    let mut sims: Vec<Sim> = graph
+        .ids
+        .iter()
+        .enumerate()
+        .filter_map(|(i, id)| {
+            let f = scene.nodes.get(id)?.flood.as_ref()?;
+            Some(Sim::new(scene, graph, i as NodeIndex, f, &w, &solids))
+        })
+        .collect();
     let mut contacts: Vec<Contact> = Vec::new();
     let mut pts: Vec<Vec3> = Vec::new();
     for step in 0..=steps {
@@ -300,12 +342,20 @@ pub fn bake(
                 rb.poses.push((rb.pos, rb.rot));
             }
         }
+        if step % crate::flood::RECORD_EVERY == 0 {
+            for sim in &mut sims {
+                sim.record();
+            }
+        }
         if step == steps {
             break;
         }
         // Gravity, then contacts.
         for rb in rbs.iter_mut().filter(|b| b.moving()) {
             rb.vel += g * dt as f32;
+        }
+        if !sims.is_empty() {
+            float(&mut rbs, &sims, g, dt as f32);
         }
         contacts.clear();
         collide(&rbs, phys, &mut contacts, &mut pts);
@@ -328,7 +378,11 @@ pub fn bake(
                 rb.still = 0.0;
             }
         }
+        for sim in &mut sims {
+            sim.step(t, dt as f32);
+        }
     }
+    baked.floods = sims.into_iter().map(Sim::finish).collect();
     for rb in rbs {
         if rb.kind == BodyType::Dynamic && rb.release < f64::INFINITY {
             baked.by_node[rb.node as usize] = Some(baked.bodies.len() as u32);
@@ -344,6 +398,86 @@ pub fn bake(
         }
     }
     baked
+}
+
+/// Water drag on a submerged body, per second.
+const DRAG: f32 = 2.5;
+
+/// Buoyancy and drag from the floods on released dynamic bodies. Each box
+/// floats as eight sub-boxes so it rights itself and tilts with the waves.
+fn float(rbs: &mut [Rb], sims: &[Sim], g: Vec3, dt: f32) {
+    let weight = g.length();
+    let up = if weight > 0.0 { -g / weight } else { Vec3::Y };
+    let water_at = |x: f32, z: f32| sims.iter().find_map(|s| s.water_at(x, z));
+    for rb in rbs.iter_mut() {
+        if rb.kind != BodyType::Dynamic || !rb.released {
+            continue;
+        }
+        let here = water_at(rb.pos.x, rb.pos.z);
+        if rb.asleep {
+            // Wake when the water under it rises, falls or flows.
+            let wake = match (here, rb.water.is_nan()) {
+                (Some((h, v)), false) => (h - rb.water).abs() > 0.02 || v.length() > 0.15,
+                (Some((h, v)), true) => {
+                    let (lo, _) = aabb(rb);
+                    h > lo.y || v.length() > 0.15
+                }
+                (None, false) => true,
+                (None, true) => false,
+            };
+            if !wake {
+                continue;
+            }
+            rb.asleep = false;
+            rb.still = 0.0;
+        }
+        rb.water = here.map_or(f32::NAN, |(h, _)| h);
+        let m = 1.0 / rb.inv_mass;
+        let rm = Mat3::from_quat(rb.rot);
+        let mut parts = [(Vec3::ZERO, 0.0f32); 8];
+        let count = match rb.shape {
+            Shape::Sphere(r) => {
+                parts[0] = (rb.pos, r);
+                1
+            }
+            Shape::Box(h) => {
+                let q = h * 0.5;
+                let e = Vec3::new(
+                    rm.row(0).abs().dot(q),
+                    rm.row(1).abs().dot(q),
+                    rm.row(2).abs().dot(q),
+                );
+                for (k, p) in parts.iter_mut().enumerate() {
+                    let s = Vec3::new(
+                        if k & 1 == 0 { -1.0 } else { 1.0 },
+                        if k & 2 == 0 { -1.0 } else { 1.0 },
+                        if k & 4 == 0 { -1.0 } else { 1.0 },
+                    );
+                    *p = (rb.pos + rm * (q * s), e.dot(up.abs()));
+                }
+                8
+            }
+        };
+        let share = 1.0 / count as f32;
+        let inv_i = rb.inv_i_world();
+        let mut wet = 0.0;
+        for &(c, e) in &parts[..count] {
+            let Some((h, flow)) = water_at(c.x, c.z) else {
+                continue;
+            };
+            let under = ((h - (c.dot(up) - e)) / (2.0 * e.max(1e-3))).clamp(0.0, 1.0);
+            if under <= 0.0 {
+                continue;
+            }
+            wet += under * share;
+            let lift = up * (rb.buoyancy * 2.0 * m * weight * share * under);
+            let drag = (flow - rb.vel_at(c)) * (DRAG * m * share * under);
+            let j = (lift + drag) * dt;
+            rb.vel += j * rb.inv_mass;
+            rb.ang += inv_i * (c - rb.pos).cross(j);
+        }
+        rb.ang *= 1.0 - (2.0 * wet * dt).min(0.5);
+    }
 }
 
 fn aabb(rb: &Rb) -> (Vec3, Vec3) {

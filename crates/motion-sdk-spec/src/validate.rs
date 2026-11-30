@@ -1389,6 +1389,13 @@ fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
         10.0,
     );
     cx.range(format!("{base}/start"), "start", b.start, 0.0, 1e6);
+    cx.range(
+        format!("{base}/buoyancy"),
+        "buoyancy",
+        b.buoyancy as f64,
+        0.0,
+        10.0,
+    );
     match b.shape {
         Some(crate::BodyShape::Sphere { radius }) => cx.positive(
             format!("{base}/shape/sphere/radius"),
@@ -1401,6 +1408,66 @@ fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
             size.iter().copied().fold(f32::INFINITY, f32::min) as f64,
         ),
         None => {}
+    }
+}
+
+fn check_flood(cx: &mut Ctx, f: &crate::Flood, base: String) {
+    for (k, v) in f.size.iter().enumerate() {
+        cx.range(
+            format!("{base}/size/{k}"),
+            "flood size",
+            *v as f64,
+            0.1,
+            1e4,
+        );
+    }
+    cx.range(
+        format!("{base}/cells"),
+        "flood cells",
+        f.cells as f64,
+        8.0,
+        160.0,
+    );
+    if let Some(l) = f.level {
+        cx.range(format!("{base}/level"), "flood level", l as f64, 0.0, 1e3);
+    }
+    for (i, b) in f.fill.iter().enumerate() {
+        let p = format!("{base}/fill/{i}");
+        cx.range(
+            format!("{p}/height"),
+            "fill height",
+            b.height as f64,
+            0.0,
+            1e3,
+        );
+        for k in 0..2 {
+            if b.from[k] >= b.to[k] {
+                cx.report.error(
+                    "fill_empty",
+                    format!("{p}/to/{k}"),
+                    "a fill block needs `to` past `from` on both axes",
+                    "swap the corners or widen the block",
+                );
+            }
+        }
+    }
+    for (i, src) in f.sources.iter().enumerate() {
+        let p = format!("{base}/sources/{i}");
+        cx.positive(format!("{p}/radius"), "source radius", src.radius as f64);
+        cx.range(
+            format!("{p}/rate"),
+            "source rate",
+            src.rate as f64,
+            0.0,
+            1e4,
+        );
+        cx.range(format!("{p}/start"), "source start", src.start, 0.0, 1e6);
+        if let Some(d) = src.duration {
+            cx.range(format!("{p}/duration"), "source duration", d, 0.0, 1e6);
+        }
+    }
+    if let Some(m) = &f.material {
+        check_material_ref(cx, m, format!("{base}/material"));
     }
 }
 
@@ -1509,6 +1576,9 @@ fn check_nodes(cx: &mut Ctx) {
         }
         if let Some(b) = &node.body {
             check_body(cx, b, format!("{base}/body"));
+        }
+        if let Some(f) = &node.flood {
+            check_flood(cx, f, format!("{base}/flood"));
         }
         if let Some(f) = &node.follow {
             let fb = format!("{base}/follow");

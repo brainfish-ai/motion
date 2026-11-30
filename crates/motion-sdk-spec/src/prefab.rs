@@ -329,6 +329,8 @@ fn shatter(ex: &mut Expander, seed: u64, id: &str, mut node: Node) {
                         velocity: v,
                         spin,
                         start: sh.start,
+                        // Rubble sinks unless the whole was set to float.
+                        buoyancy: node.body.as_ref().map_or(0.3, |b| b.buoyancy),
                     }),
                     ..Node::default()
                 };
