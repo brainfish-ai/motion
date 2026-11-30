@@ -89,32 +89,52 @@ struct Voronoi {
     to: vec3<f32>,
 };
 
-fn voronoi(p: vec3<f32>) -> Voronoi {
-    let i = floor(p);
-    let f = fract(p);
+// 2D voronoi on the plane facing the normal's dominant axis (9 cells, a
+// third of the 3D version's cost); `to` comes back in 3D.
+fn voronoi_planar(p: vec3<f32>, n: vec3<f32>) -> Voronoi {
+    let an = abs(n);
+    var uv = p.xz;
+    var w = p.y;
+    if (an.x > an.y && an.x > an.z) {
+        uv = p.zy;
+        w = p.x;
+    } else if (an.z > an.y) {
+        uv = p.xy;
+        w = p.z;
+    }
+    let i = floor(uv);
+    let f = fract(uv);
+    let layer = floor(w * 0.5);
     var r: Voronoi;
     r.f1 = 8.0;
     r.f2 = 8.0;
-    for (var z = -1; z <= 1; z = z + 1) {
-        for (var y = -1; y <= 1; y = y + 1) {
-            for (var x = -1; x <= 1; x = x + 1) {
-                let g = vec3<f32>(f32(x), f32(y), f32(z));
-                let o = sh3(i + g) * 0.85 + 0.075;
-                let dv = g + o - f;
-                let d = dot(dv, dv);
-                if (d < r.f1) {
-                    r.f2 = r.f1;
-                    r.f1 = d;
-                    r.id = sh(i + g + vec3<f32>(41.0, 7.0, 3.0));
-                    r.to = -dv;
-                } else if (d < r.f2) {
-                    r.f2 = d;
-                }
+    var to = vec2<f32>(0.0);
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let g = vec2<f32>(f32(x), f32(y));
+            let cell = vec3<f32>(i + g, layer);
+            let o = sh3(cell).xy * 0.85 + 0.075;
+            let dv = g + o - f;
+            let d = dot(dv, dv);
+            if (d < r.f1) {
+                r.f2 = r.f1;
+                r.f1 = d;
+                r.id = sh(cell + vec3<f32>(41.0, 7.0, 3.0));
+                to = -dv;
+            } else if (d < r.f2) {
+                r.f2 = d;
             }
         }
     }
     r.f1 = sqrt(r.f1);
     r.f2 = sqrt(r.f2);
+    if (an.x > an.y && an.x > an.z) {
+        r.to = vec3<f32>(0.0, to.y, to.x);
+    } else if (an.z > an.y) {
+        r.to = vec3<f32>(to.x, to.y, 0.0);
+    } else {
+        r.to = vec3<f32>(to.x, 0.0, to.y);
+    }
     return r;
 }
 
@@ -150,7 +170,7 @@ fn surface(mi: u32, world: vec3<f32>, origin: vec3<f32>, n: vec3<f32>, base: vec
         out.rough = 1.0 + rv * (f.x - 0.5) * 2.0;
     } else if (kind == 2) {
         // Gravel: domed pebbles of varied size and tint on gritty dirt.
-        let v = voronoi(p);
+        let v = voronoi_planar(p, n);
         let r = mix(0.28, 0.48, sh(vec3<f32>(v.id * 53.0, 1.0, 7.0))) * mix(0.8, 1.15, contrast);
         let stone = 1.0 - smoothstep(r - 0.06, r, v.f1);
         let grain = fbmd(p * 2.7, 4, lod * 2.7);
