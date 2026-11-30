@@ -1,0 +1,1490 @@
+{
+ "version": "0.1",
+ "meta": {
+  "title": "Flash flood",
+  "description": "Simulated water: a reservoir bursts through its wall and the wave runs down a street, lifting crates, barrels and a van and carrying them along. Water and bodies are simulated together once on load, so every frame scrubs."
+ },
+ "canvas": {
+  "width": 1920,
+  "height": 1080,
+  "fps": 30
+ },
+ "camera": {
+  "position": [
+   11,
+   1.8,
+   1.2
+  ],
+  "target": [
+   -12,
+   1.6,
+   -0.3
+  ],
+  "fov": 44
+ },
+ "shots": [
+  {
+   "duration": 3.0,
+   "camera": {
+    "position": [
+     11,
+     1.8,
+     1.2
+    ],
+    "target": [
+     -12,
+     1.6,
+     -0.3
+    ],
+    "fov": 44
+   },
+   "to": {
+    "position": [
+     12,
+     2.6,
+     1.0
+    ],
+    "target": [
+     -8,
+     0.8,
+     -0.2
+    ],
+    "fov": 46
+   },
+   "easing": "ease_in_out_sine"
+  },
+  {
+   "duration": 6.0,
+   "camera": {
+    "position": [
+     12,
+     2.6,
+     1.0
+    ],
+    "target": [
+     -8,
+     0.8,
+     -0.2
+    ],
+    "fov": 46
+   },
+   "to": {
+    "position": [
+     15,
+     9,
+     0.3
+    ],
+    "target": [
+     2,
+     0,
+     0
+    ],
+    "fov": 50
+   },
+   "easing": "ease_in_out_sine"
+  }
+ ],
+ "lighting": {
+  "rig": "three_point",
+  "rig_intensity": 1.0,
+  "lights": {
+   "sun": {
+    "directional": {
+     "direction": [
+      0.5,
+      -0.8,
+      0.35
+     ],
+     "color": "#ffe2c0",
+     "intensity": 2.2,
+     "cast_shadows": true
+    }
+   }
+  },
+  "shadows": {
+   "softness": 1.2,
+   "strength": 0.75
+  }
+ },
+ "environment": {
+  "background": {
+   "linear_gradient": {
+    "from": "#b7c3cf",
+    "to": "#5d6a7a",
+    "angle": 0
+   }
+  },
+  "fog": {
+   "color": "#a9b4c0",
+   "density": 0.025
+  },
+  "reflections": "studio"
+ },
+ "materials": {
+  "tarmac": {
+   "color": "#3d3d40",
+   "roughness": 0.85
+  },
+  "concrete": {
+   "color": "#a7a39a",
+   "roughness": 0.9
+  },
+  "plaster": {
+   "color": "#d9c7a8",
+   "roughness": 0.9
+  },
+  "brick": {
+   "color": "#9c4f38",
+   "roughness": 0.85
+  },
+  "stone": {
+   "color": "#8e8a82",
+   "roughness": 0.9
+  },
+  "wood": {
+   "color": "#b5814a",
+   "roughness": 0.7
+  },
+  "barrel": {
+   "color": "#c23b22",
+   "roughness": 0.5,
+   "metalness": 0.3
+  },
+  "van": {
+   "color": "#e8e4dc",
+   "roughness": 0.35,
+   "metalness": 0.2
+  },
+  "flood": {
+   "color": "#5a4a32",
+   "roughness": 0.12,
+   "water": {
+    "waves": 0.5,
+    "scale": 2.5,
+    "speed": 2,
+    "reflect": 0.45
+   }
+  }
+ },
+ "nodes": {
+  "ground": {
+   "transform": {
+    "rotation": [
+     -90,
+     0,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "plane": {
+      "size": [
+       80,
+       80
+      ]
+     }
+    },
+    "material": "tarmac"
+   }
+  },
+  "bldg0": {
+   "transform": {
+    "position": [
+     -29.176167235166837,
+     2.0894106413301294,
+     -6.150934473039854
+    ],
+    "scale": [
+     3.348,
+     4.179,
+     5.302
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg1": {
+   "transform": {
+    "position": [
+     -25.031060178342365,
+     1.9617925943642858,
+     -6.082788005903355
+    ],
+    "scale": [
+     4.343,
+     3.924,
+     5.166
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg2": {
+   "transform": {
+    "position": [
+     -20.995087705515395,
+     1.9433812758006364,
+     -5.91817215137076
+    ],
+    "scale": [
+     3.129,
+     3.887,
+     4.836
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg3": {
+   "transform": {
+    "position": [
+     -17.68967651133587,
+     2.7051681755706563,
+     -6.326852124672039
+    ],
+    "scale": [
+     2.881,
+     5.41,
+     5.654
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg4": {
+   "transform": {
+    "position": [
+     -13.651513797284515,
+     3.168908310396408,
+     -6.0829969044604075
+    ],
+    "scale": [
+     4.595,
+     6.338,
+     5.166
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg5": {
+   "transform": {
+    "position": [
+     -9.126961147959529,
+     2.6425310679642555,
+     -6.47625510559292
+    ],
+    "scale": [
+     3.854,
+     5.285,
+     5.953
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg6": {
+   "transform": {
+    "position": [
+     -4.993193301404938,
+     2.0496433369936113,
+     -5.919139043571465
+    ],
+    "scale": [
+     3.813,
+     4.099,
+     4.838
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg7": {
+   "transform": {
+    "position": [
+     -1.3187361653894767,
+     2.4440841042293524,
+     -6.316126359120031
+    ],
+    "scale": [
+     2.936,
+     4.888,
+     5.632
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg8": {
+   "transform": {
+    "position": [
+     1.902111785132483,
+     3.0352098806765326,
+     -5.6878710267871435
+    ],
+    "scale": [
+     2.906,
+     6.07,
+     4.376
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg9": {
+   "transform": {
+    "position": [
+     5.5529119632856325,
+     1.891275193689977,
+     -5.559601169966233
+    ],
+    "scale": [
+     3.795,
+     3.783,
+     4.119
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg10": {
+   "transform": {
+    "position": [
+     9.597070924108682,
+     2.9463705548054175,
+     -6.277228774980808
+    ],
+    "scale": [
+     3.693,
+     5.893,
+     5.554
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "brick"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg11": {
+   "transform": {
+    "position": [
+     13.679047282729812,
+     2.7696648468342446,
+     -5.799766996863682
+    ],
+    "scale": [
+     3.871,
+     5.539,
+     4.6
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg12": {
+   "transform": {
+    "position": [
+     17.96360357996702,
+     2.299217149124844,
+     -6.074423710258671
+    ],
+    "scale": [
+     4.098,
+     4.598,
+     5.149
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg13": {
+   "transform": {
+    "position": [
+     -29.004883640444746,
+     2.52282030240634,
+     5.948834190427793
+    ],
+    "scale": [
+     3.69,
+     5.046,
+     4.898
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg14": {
+   "transform": {
+    "position": [
+     -24.529592433396907,
+     2.015648001073665,
+     5.918122821785227
+    ],
+    "scale": [
+     4.66,
+     4.031,
+     4.836
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "brick"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg15": {
+   "transform": {
+    "position": [
+     -20.397433051243816,
+     2.850166976070563,
+     5.539207257047438
+    ],
+    "scale": [
+     3.004,
+     5.7,
+     4.078
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg16": {
+   "transform": {
+    "position": [
+     -17.16782803440252,
+     3.005670443470093,
+     6.289094171490355
+    ],
+    "scale": [
+     2.855,
+     6.011,
+     5.578
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "brick"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg17": {
+   "transform": {
+    "position": [
+     -13.750085190030527,
+     2.537901372368129,
+     5.996674795298988
+    ],
+    "scale": [
+     3.38,
+     5.076,
+     4.993
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "brick"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg18": {
+   "transform": {
+    "position": [
+     -10.341199878432471,
+     1.960590991195533,
+     5.769939277128118
+    ],
+    "scale": [
+     2.838,
+     3.921,
+     4.54
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg19": {
+   "transform": {
+    "position": [
+     -6.608284723550935,
+     1.8865062120937444,
+     6.201492021304424
+    ],
+    "scale": [
+     4.028,
+     3.773,
+     5.403
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg20": {
+   "transform": {
+    "position": [
+     -2.3661862873585426,
+     3.282783643151304,
+     5.9456407672509215
+    ],
+    "scale": [
+     3.856,
+     6.566,
+     4.891
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg21": {
+   "transform": {
+    "position": [
+     1.5975513858058863,
+     3.2544686107394236,
+     5.522562928055589
+    ],
+    "scale": [
+     3.472,
+     6.509,
+     4.045
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "brick"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg22": {
+   "transform": {
+    "position": [
+     5.338806937792944,
+     3.124568972836923,
+     5.993692994556982
+    ],
+    "scale": [
+     3.411,
+     6.249,
+     4.987
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "plaster"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg23": {
+   "transform": {
+    "position": [
+     9.46250403580581,
+     2.0410154995420395,
+     5.747614833696915
+    ],
+    "scale": [
+     4.236,
+     4.082,
+     4.495
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "brick"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg24": {
+   "transform": {
+    "position": [
+     14.147553250458394,
+     2.8671400728174143,
+     5.6663662824719205
+    ],
+    "scale": [
+     4.534,
+     5.734,
+     4.333
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "brick"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "bldg25": {
+   "transform": {
+    "position": [
+     18.613809385782492,
+     3.737613609493403,
+     6.319279837835741
+    ],
+    "scale": [
+     3.799,
+     7.475,
+     5.639
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "material": "stone"
+   },
+   "body": {
+    "type": "static"
+   }
+  },
+  "dam": {
+   "transform": {
+    "position": [
+     -12.3,
+     2.3,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "box": {
+      "size": [
+       0.5,
+       4.6,
+       7
+      ]
+     }
+    },
+    "material": "concrete"
+   },
+   "shatter": {
+    "start": 0.6,
+    "pieces": [
+     1,
+     4,
+     6
+    ],
+    "speed": 3,
+    "from": [
+     -0.4,
+     -0.6,
+     0
+    ]
+   }
+  },
+  "barrel0": {
+   "transform": {
+    "position": [
+     -2.542119024030754,
+     0.45,
+     1.9978027014307282
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.3,
+      "height": 0.9
+     }
+    },
+    "material": "barrel"
+   },
+   "body": {
+    "buoyancy": 1.5
+   }
+  },
+  "crate1": {
+   "transform": {
+    "position": [
+     8.239161671351841,
+     0.3264326592735555,
+     -1.8152112898862334
+    ],
+    "rotation": [
+     0,
+     20.87611801375822,
+     0
+    ],
+    "scale": [
+     0.653,
+     0.653,
+     0.653
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "crate2": {
+   "transform": {
+    "position": [
+     -4.7999504937445,
+     0.38836852555983836,
+     -0.07819380222494576
+    ],
+    "rotation": [
+     0,
+     23.647195736868415,
+     0
+    ],
+    "scale": [
+     0.777,
+     0.777,
+     0.777
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "barrel3": {
+   "transform": {
+    "position": [
+     -8.92631513906885,
+     0.45,
+     -0.4214781941482948
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.3,
+      "height": 0.9
+     }
+    },
+    "material": "barrel"
+   },
+   "body": {
+    "buoyancy": 1.5
+   }
+  },
+  "crate4": {
+   "transform": {
+    "position": [
+     8.155762659451717,
+     0.3773237149606168,
+     0.9905670171070851
+    ],
+    "rotation": [
+     0,
+     55.58334744682149,
+     0
+    ],
+    "scale": [
+     0.755,
+     0.755,
+     0.755
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "crate5": {
+   "transform": {
+    "position": [
+     3.171601484091024,
+     0.43492995150869285,
+     -2.319236955236291
+    ],
+    "rotation": [
+     0,
+     70.19725416354655,
+     0
+    ],
+    "scale": [
+     0.87,
+     0.87,
+     0.87
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "barrel6": {
+   "transform": {
+    "position": [
+     -7.136332313214163,
+     0.45,
+     0.698305741565687
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.3,
+      "height": 0.9
+     }
+    },
+    "material": "barrel"
+   },
+   "body": {
+    "buoyancy": 1.5
+   }
+  },
+  "crate7": {
+   "transform": {
+    "position": [
+     -7.879539210863624,
+     0.3313144778169247,
+     -2.249792397616271
+    ],
+    "rotation": [
+     0,
+     14.607286899488766,
+     0
+    ],
+    "scale": [
+     0.663,
+     0.663,
+     0.663
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "crate8": {
+   "transform": {
+    "position": [
+     -8.540984040009377,
+     0.39211034816827184,
+     1.9465283623438618
+    ],
+    "rotation": [
+     0,
+     13.369543679780229,
+     0
+    ],
+    "scale": [
+     0.784,
+     0.784,
+     0.784
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "barrel9": {
+   "transform": {
+    "position": [
+     6.28086467672307,
+     0.45,
+     2.5641341528645127
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "cylinder": {
+      "radius": 0.3,
+      "height": 0.9
+     }
+    },
+    "material": "barrel"
+   },
+   "body": {
+    "buoyancy": 1.5
+   }
+  },
+  "crate10": {
+   "transform": {
+    "position": [
+     -0.6121897351211931,
+     0.3128826992334248,
+     -0.08405978663539893
+    ],
+    "rotation": [
+     0,
+     9.19688550733516,
+     0
+    ],
+    "scale": [
+     0.626,
+     0.626,
+     0.626
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "crate11": {
+   "transform": {
+    "position": [
+     5.9193968061880895,
+     0.30346435815678724,
+     -1.7605192252625563
+    ],
+    "rotation": [
+     0,
+     85.58870155872319,
+     0
+    ],
+    "scale": [
+     0.607,
+     0.607,
+     0.607
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.04
+     }
+    },
+    "material": "wood"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    "buoyancy": 1.2
+   }
+  },
+  "van": {
+   "transform": {
+    "position": [
+     -3,
+     0.9,
+     -1.6
+    ],
+    "rotation": [
+     0,
+     8,
+     0
+    ]
+   },
+   "mesh": {
+    "geometry": {
+     "rounded_box": {
+      "size": [
+       4.2,
+       1.8,
+       1.9
+      ],
+      "radius": 0.15
+     }
+    },
+    "material": "van"
+   },
+   "body": {
+    "shape": {
+     "box": {
+      "size": [
+       4.2,
+       1.8,
+       1.9
+      ]
+     }
+    },
+    "mass": 6,
+    "buoyancy": 0.7
+   }
+  },
+  "water": {
+   "transform": {
+    "position": [
+     -6,
+     0,
+     0
+    ]
+   },
+   "flood": {
+    "size": [
+     50,
+     7.4
+    ],
+    "cells": 150,
+    "material": "flood",
+    "fill": [
+     {
+      "from": [
+       -25,
+       -3.7
+      ],
+      "to": [
+       -6.6,
+       3.7
+      ],
+      "height": 4.2
+     }
+    ]
+   }
+  }
+ },
+ "timeline": {
+  "duration": 9,
+  "loop": "once"
+ }
+}

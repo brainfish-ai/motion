@@ -188,6 +188,9 @@ struct Deform {
     kind: DeformKind,
     /// This frame's vertices, uploaded over the mesh's.
     out: Vec<Vertex>,
+    /// This frame's triangles, when they change (floods draw only where
+    /// there is water); empty to keep the mesh's.
+    tris: Vec<u32>,
 }
 
 enum DeformKind {
@@ -199,6 +202,15 @@ enum DeformKind {
         bones: Vec<(u32, Mat4)>,
         rest: Vec<Vertex>,
         weights: Vec<([u8; 4], [f32; 4])>,
+    },
+    /// A `flood` node's water surface: a grid of `nx` x `nz` points
+    /// `cell` apart, lifted to this frame's heights.
+    #[cfg(feature = "physics")]
+    Flood {
+        node: u32,
+        nx: u32,
+        nz: u32,
+        cell: f32,
     },
     #[cfg(feature = "models")]
     Clip {
@@ -1143,6 +1155,7 @@ impl MeshPass {
                 anim: anim.clone(),
             },
             out: Vec::with_capacity(data.vertices.len()),
+            tris: Vec::new(),
         });
         Some(mesh)
     }
@@ -1279,15 +1292,30 @@ impl MeshPass {
                 weights,
             },
             out: Vec::with_capacity(data.vertices.len()),
+            tris: Vec::new(),
         });
         Some(idx)
     }
 
     /// Pose every deforming mesh for this frame (`time` in seconds).
     #[cfg_attr(not(feature = "models"), allow(unused_variables))]
-    fn pose(&mut self, world: &[Mat4], time: f32) {
+    fn pose(&mut self, frame: &FrameState, time: f32) {
+        let world = &frame.world;
         for d in &mut self.deforms {
             match &d.kind {
+                #[cfg(feature = "physics")]
+                DeformKind::Flood { node, nx, nz, cell } => {
+                    let Some(f) = frame.floods.iter().find(|f| f.node == *node) else {
+                        continue;
+                    };
+                    if (f.nx, f.nz) != (*nx, *nz) {
+                        continue;
+                    }
+                    flood_surface(f, *cell, &mut d.out, &mut d.tris);
+                    if let Some(m) = self.meshes.get_mut(d.mesh as usize) {
+                        m.index_count = d.tris.len() as u32;
+                    }
+                }
                 DeformKind::Rig {
                     node,
                     bones,
@@ -1332,6 +1360,105 @@ impl MeshPass {
         }
     }
 
+    /// A draw item and deforming grid for every `flood` node.
+    #[cfg(feature = "physics")]
+    fn add_floods(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        graph: &SceneGraph,
+        mats: &BTreeMap<String, ResolvedMat>,
+    ) {
+        for (i, id) in graph.ids.iter().enumerate() {
+            let Some(flood) = scene.nodes.get(id).and_then(|n| n.flood.as_ref()) else {
+                continue;
+            };
+            let (nx, nz, cell) = flood.grid();
+            let mut vertices = Vec::with_capacity(nx * nz);
+            let (x0, z0) = (
+                -(nx as f32 - 1.0) * 0.5 * cell,
+                -(nz as f32 - 1.0) * 0.5 * cell,
+            );
+            for j in 0..nz {
+                for k in 0..nx {
+                    vertices.push(Vertex {
+                        position: [x0 + k as f32 * cell, -0.05, z0 + j as f32 * cell],
+                        normal: [0.0, 1.0, 0.0],
+                        uv: [k as f32 / (nx - 1) as f32, j as f32 / (nz - 1) as f32],
+                    });
+                }
+            }
+            let mut indices: Vec<u32> = Vec::with_capacity((nx - 1) * (nz - 1) * 6);
+            for j in 0..nz - 1 {
+                for k in 0..nx - 1 {
+                    let a = (j * nx + k) as u32;
+                    let (b, d) = (a + 1, a + nx as u32);
+                    indices.extend_from_slice(&[a, d, b, b, d, d + 1]);
+                }
+            }
+            let vbuf = upload_buffer(
+                device,
+                queue,
+                "flood vertices",
+                bytemuck::cast_slice(&vertices),
+                wgpu::BufferUsages::VERTEX,
+            );
+            let ibuf = upload_buffer(
+                device,
+                queue,
+                "flood indices",
+                bytemuck::cast_slice(&indices),
+                wgpu::BufferUsages::INDEX,
+            );
+            let half = Vec3::new(flood.size[0], 0.0, flood.size[1]).length() * 0.5;
+            self.meshes.push(GpuMesh {
+                geometry: Geometry::Plane { size: flood.size },
+                vertices: vbuf,
+                indices: ibuf,
+                index_count: indices.len() as u32,
+                radius: half + 10.0,
+                owned: true,
+            });
+            let mesh = (self.meshes.len() - 1) as u32;
+            self.deforms.push(Deform {
+                mesh,
+                kind: DeformKind::Flood {
+                    node: i as u32,
+                    nx: nx as u32,
+                    nz: nz as u32,
+                    cell,
+                },
+                out: Vec::with_capacity(nx * nz),
+                tris: Vec::with_capacity(indices.len()),
+            });
+            let mat = flood
+                .material
+                .as_deref()
+                .and_then(|m| mats.get(m))
+                .or_else(|| mats.get(""))
+                .copied()
+                .unwrap_or(ResolvedMat {
+                    index: 0,
+                    transparent: false,
+                    variant: Variant::Pbr,
+                    water: false,
+                });
+            self.items.push(Item {
+                node: i as u32,
+                mesh,
+                material: mat.index,
+                transparent: mat.transparent,
+                variant: mat.variant,
+                // Takes shadows, casts none.
+                shadow_flags: 2.0,
+                interactive: false,
+                water: mat.water,
+                instances: vec![(Mat4::IDENTITY, [1.0; 3])],
+            });
+        }
+    }
+
     /// Rebuild draw items from the scene (on structure/geometry/material
     /// changes). Geometry buffers are cached by value and reused.
     pub fn rebuild(
@@ -1373,6 +1500,14 @@ impl MeshPass {
             }
         }
         let mut used = vec![false; self.meshes.len()];
+        #[cfg(feature = "physics")]
+        {
+            self.add_floods(device, queue, scene, graph, &mats);
+            used.resize(self.meshes.len(), false);
+            for it in &self.items {
+                used[it.mesh as usize] = true;
+            }
+        }
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
@@ -1685,7 +1820,7 @@ impl MeshPass {
         self.frame.cam_pos = [cam_pos.x, cam_pos.y, cam_pos.z, time];
         self.frame.fog_color[3] = focus;
         if !self.deforms.is_empty() {
-            self.pose(&frame.world, time);
+            self.pose(frame, time);
         }
         for &(slot, node, pos, target) in &self.attached {
             let Some(m) = frame.world.get(node as usize) else {
@@ -1756,7 +1891,13 @@ impl MeshPass {
                     caster_max = caster_max.max(center + Vec3::splat(radius * scale));
                 }
                 if item.water && self.water_level.is_none() {
-                    self.water_level = Some(center.y);
+                    // A flood mirrors about its mean surface.
+                    let lift = frame
+                        .floods
+                        .iter()
+                        .find(|f| f.node == item.node)
+                        .map_or(0.0, |f| f.level);
+                    self.water_level = Some(center.y + lift);
                 }
                 if cull && !frustum.sphere_visible(center, radius * scale) {
                     culled += 1;
@@ -1833,6 +1974,9 @@ impl MeshPass {
             if let Some(m) = self.meshes.get(d.mesh as usize) {
                 if !d.out.is_empty() {
                     queue.write_buffer(&m.vertices, 0, bytemuck::cast_slice(&d.out));
+                }
+                if !d.tris.is_empty() {
+                    queue.write_buffer(&m.indices, 0, bytemuck::cast_slice(&d.tris));
                 }
             }
         }
@@ -2210,6 +2354,48 @@ fn light_raw(
         dir_range: [d.x, d.y, d.z, range],
         color: [c[0] * intensity, c[1] * intensity, c[2] * intensity, 0.0],
         cone: [cone[0], cone[1], 0.0, 0.0],
+    }
+}
+
+/// A flood's grid at this frame's heights, with normals from the slopes,
+/// and the triangles that touch water.
+#[cfg(feature = "physics")]
+fn flood_surface(
+    f: &motion_sdk_core::FloodFrame,
+    cell: f32,
+    out: &mut Vec<Vertex>,
+    tris: &mut Vec<u32>,
+) {
+    let (nx, nz) = (f.nx as usize, f.nz as usize);
+    let (x0, z0) = (
+        -(nx as f32 - 1.0) * 0.5 * cell,
+        -(nz as f32 - 1.0) * 0.5 * cell,
+    );
+    let h = |i: usize, j: usize| f.heights[j * nx + i];
+    out.clear();
+    for j in 0..nz {
+        for i in 0..nx {
+            let (l, r) = (i.saturating_sub(1), (i + 1).min(nx - 1));
+            let (b, t) = (j.saturating_sub(1), (j + 1).min(nz - 1));
+            let dx = (h(r, j) - h(l, j)) / ((r - l).max(1) as f32 * cell);
+            let dz = (h(i, t) - h(i, b)) / ((t - b).max(1) as f32 * cell);
+            out.push(Vertex {
+                position: [x0 + i as f32 * cell, h(i, j), z0 + j as f32 * cell],
+                normal: Vec3::new(-dx, 1.0, -dz).normalize().into(),
+                uv: [i as f32 / (nx - 1) as f32, j as f32 / (nz - 1) as f32],
+            });
+        }
+    }
+    tris.clear();
+    for j in 0..nz - 1 {
+        for i in 0..nx - 1 {
+            let a = j * nx + i;
+            let (b, d, e) = (a + 1, a + nx, a + nx + 1);
+            if f.wet[a] || f.wet[b] || f.wet[d] || f.wet[e] {
+                let [a, b, d, e] = [a, b, d, e].map(|v| v as u32);
+                tris.extend_from_slice(&[a, d, b, b, d, e]);
+            }
+        }
     }
 }
 
