@@ -47,7 +47,7 @@ const player = await createPlayer(canvas, scene); // scene object or JSON text
 player.patch({ op: "replace", path: "/nodes/orb/transform/position", value: [0, 1, 0] });
 ```
 
-The default WebGPU bundle is the lean player: plain scenes only. Scenes with `prefabs` or `repeat` load the lazily fetched authoring bundle instead (prefab expansion and full validation with JSON Pointer paths). `createPlayer` picks it from the scene, or pass `{ authoring: true }` when you will stream templated patches later, as the playground does. To ship a templated scene on the lean player, expand it first:
+The default WebGPU bundle is the lean player: plain scenes only. Scenes with `prefabs`, `repeat` or glTF `model` geometry load the lazily fetched authoring bundle instead (prefab expansion, glTF import and full validation with JSON Pointer paths). `createPlayer` picks it from the scene, or pass `{ authoring: true }` when you will stream templated patches or models later, as the playground does. To ship a templated scene on the lean player, expand it first:
 
 ```bash
 cargo run --release -p motion-sdk-cli -- expand scene.json -o scene.player.json
