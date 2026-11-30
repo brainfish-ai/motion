@@ -426,6 +426,9 @@ impl Scene {
                 let geo = serde_json::to_string(&m.geometry).unwrap_or_default();
                 batches.insert((geo, m.material.as_deref().unwrap_or("")));
             }
+            if let Some(f) = &node.flood {
+                batches.insert(("flood".into(), f.material.as_deref().unwrap_or("")));
+            }
             if node.text.is_some() {
                 s.text_nodes += 1;
             }

@@ -98,11 +98,7 @@ impl Sim {
         let origin = worlds
             .get(node as usize)
             .map_or(Vec3::ZERO, |m| m.w_axis.truncate());
-        let (sx, sz) = (f.size[0].max(0.1), f.size[1].max(0.1));
-        let cells = f.cells.clamp(8, 160) as f32;
-        let dx = sx.max(sz) / cells;
-        let nx = ((sx / dx).round() as usize).max(2);
-        let nz = ((sz / dx).round() as usize).max(2);
+        let (nx, nz, dx) = f.grid();
         let floor = scene.physics.ground.unwrap_or(origin.y);
         let terrains: Vec<(Mat4, Mat4, &motion_sdk_spec::Terrain)> = graph
             .ids
@@ -525,6 +521,7 @@ impl BakedFlood {
         out.level = if wet > 0 { sum / wet as f32 } else { 0.0 };
         // Dry cells next to water take its level (hidden inside whatever
         // keeps the water out), the rest sink just under the floor.
+        // (Wet flags are final before this pass, so order does not matter.)
         let (nx, nz) = (self.nx as usize, self.nz as usize);
         for jj in 0..nz {
             for ii in 0..nx {
@@ -532,22 +529,28 @@ impl BakedFlood {
                 if out.wet[c] {
                     continue;
                 }
-                let (mut s, mut k) = (0.0, 0u32);
+                let (mut s, mut k, mut low) = (0.0, 0u32, self.bed[c]);
                 for (ok, nb) in [
                     (ii > 0, c.wrapping_sub(1)),
                     (ii + 1 < nx, c + 1),
                     (jj > 0, c.wrapping_sub(nx)),
                     (jj + 1 < nz, c + nx),
                 ] {
-                    if ok && out.wet[nb] {
-                        s += self.bed[nb] + (out.heights[nb] - self.bed[nb]);
+                    if !ok {
+                        continue;
+                    }
+                    low = low.min(self.bed[nb]);
+                    if out.wet[nb] {
+                        s += out.heights[nb];
                         k += 1;
                     }
                 }
+                // Below the lowest floor around, so the grid never slopes up
+                // a wall into view.
                 out.heights[c] = if k > 0 {
                     (s / k as f32).min(self.bed[c] - 0.01)
                 } else {
-                    self.bed[c] - 0.05
+                    low - 0.05
                 };
             }
         }
