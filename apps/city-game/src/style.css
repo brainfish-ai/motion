@@ -1,0 +1,227 @@
+:root {
+  --ink: #f4f1ea;
+  --neon: #ff2bd6;
+  --cyan: #22e6ff;
+  --amber: #ffd21f;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #05060b;
+  color: var(--ink);
+  overflow: hidden;
+}
+#stage {
+  position: fixed;
+  inset: 0;
+}
+#view {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 2px 0 #000, 0 0 12px rgba(0, 0, 0, 0.8);
+}
+#top-right {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  text-align: right;
+}
+#cash {
+  font: 800 34px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color: #7dff4a;
+  letter-spacing: 1px;
+}
+#wanted {
+  margin-top: 6px;
+  font-size: 26px;
+  letter-spacing: 3px;
+  min-height: 30px;
+}
+#wanted .on {
+  color: var(--amber);
+}
+#wanted .off {
+  color: rgba(255, 255, 255, 0.18);
+}
+#wanted.flash .on {
+  animation: flash 0.5s steps(2) infinite;
+}
+@keyframes flash {
+  50% {
+    color: #ff3355;
+  }
+}
+#top-left {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  max-width: 46ch;
+}
+#mission {
+  font: 700 18px/1.35 inherit;
+  color: var(--amber);
+}
+#mission .timer {
+  display: block;
+  font: 800 30px/1.1 ui-monospace, Menlo, monospace;
+  color: var(--ink);
+}
+#minimap {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.6), 0 8px 30px rgba(0, 0, 0, 0.6);
+  background: rgba(10, 12, 22, 0.85);
+  display: none;
+}
+#speedo {
+  position: absolute;
+  right: 26px;
+  bottom: 22px;
+  font: 800 44px/1 ui-monospace, Menlo, monospace;
+  text-align: right;
+}
+#speedo small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 3px;
+  opacity: 0.7;
+}
+#radio {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%) skewX(-8deg);
+  padding: 10px 22px 12px;
+  background: linear-gradient(90deg, rgba(255, 43, 214, 0.92), rgba(34, 230, 255, 0.92));
+  color: #fff;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  opacity: 0;
+  transition: opacity 0.4s;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+#radio.show {
+  opacity: 1;
+}
+#radio .freq {
+  font-size: 30px;
+  display: block;
+}
+#radio .name {
+  font-size: 14px;
+  opacity: 0.95;
+}
+#toast {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  font: 900 64px/1 inherit;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+}
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.04);
+}
+#prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  font-weight: 700;
+  font-size: 16px;
+  opacity: 0.85;
+}
+#title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center, rgba(5, 6, 11, 0.25), rgba(5, 6, 11, 0.85));
+  transition: opacity 0.6s;
+}
+#title.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+#title .logo {
+  font-weight: 900;
+  font-size: clamp(54px, 11vw, 140px);
+  line-height: 0.9;
+  letter-spacing: -2px;
+  transform: skewX(-10deg);
+  text-align: center;
+}
+#title .logo span {
+  display: block;
+  color: var(--ink);
+  -webkit-text-stroke: 2px var(--neon);
+  text-shadow: 0 0 30px rgba(255, 43, 214, 0.8);
+}
+#title .logo b {
+  display: block;
+  color: var(--amber);
+  text-shadow: 0 6px 0 #a3360f, 0 0 40px rgba(255, 210, 31, 0.6);
+}
+#title .tag {
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  font-size: 14px;
+  color: var(--cyan);
+}
+#title .keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  justify-content: center;
+  max-width: 760px;
+  font-size: 14px;
+  opacity: 0.9;
+}
+kbd {
+  font: 700 12px ui-monospace, Menlo, monospace;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+#title .start {
+  margin-top: 12px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  animation: flash 1.2s steps(2) infinite;
+}
+#status {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  font: 11px ui-monospace, monospace;
+  opacity: 0.4;
+  pointer-events: none;
+}
