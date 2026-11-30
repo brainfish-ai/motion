@@ -11,8 +11,9 @@ use crate::{Color, Vec3};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Lighting {
-    /// Curated multi-light setup. Defaults to `studio_soft`.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Curated multi-light setup. Defaults to `studio_soft`; `null` for
+    /// none (kept as `null` when serialized, so it doesn't revert to the
+    /// default on a round trip).
     pub rig: Option<LightRig>,
     /// Multiplier applied to every rig light.
     #[schemars(range(min = 0.0, max = 10.0))]
@@ -357,6 +358,13 @@ pub enum ToneMapping {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_rig_survives_a_round_trip() {
+        let l: Lighting = serde_json::from_str(r#"{"rig": null}"#).unwrap();
+        let back: Lighting = serde_json::from_value(serde_json::to_value(&l).unwrap()).unwrap();
+        assert_eq!(back.rig, None);
+    }
 
     #[test]
     fn every_rig_expands_to_lights() {
