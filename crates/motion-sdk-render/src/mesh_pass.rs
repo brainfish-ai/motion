@@ -1539,7 +1539,7 @@ impl MeshPass {
             let Some(text) = scene.nodes.get(id).and_then(|n| n.text.as_ref()) else {
                 continue;
             };
-            if text.depth <= 0.0 {
+            if !crate::text3d::extruded(text) {
                 continue;
             }
             let Some(font) = self.fonts.face(text.font) else {
