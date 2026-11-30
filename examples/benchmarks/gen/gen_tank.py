@@ -174,8 +174,8 @@ assert abs(sum(s["duration"] for s in shots) - DUR) < 1e-6
 
 scene = {
     "version": "0.1",
-    "meta": {"title": "Benchmark: Abrams tank (@vib3coded, Claude Opus 5.6 Three.js artifact)",
-             "description": "Recreation of x.com/vib3coded/status/2125313222488252689: a procedural M1A2 Abrams in the desert. Turntable orbit, the main gun firing (flash, recoil, smoke and blast dust), rolling out with a dust trail, and close-ups (17 s at 30 fps)."},
+    "meta": {"title": "Benchmark: Abrams tank (Claude Opus 5.6 Three.js artifact)",
+             "description": "Recreation of a viral AI-generated animation: a procedural M1A2 Abrams in the desert. Turntable orbit, the main gun firing (flash, recoil, smoke and blast dust), rolling out with a dust trail, and close-ups (17 s at 30 fps)."},
     "seed": 3,
     "canvas": {"width": 1920, "height": 1080, "fps": 30},
     "camera": {"fov": 40, "near": 0.1, "far": 2000},

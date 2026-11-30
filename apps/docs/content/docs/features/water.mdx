@@ -1,0 +1,49 @@
+---
+title: Water and Floods
+description: Rolling waves and a real planar reflection for seas, lakes and wet roads, plus simulated flood water that flows and floats things.
+---
+
+Add `water` to the material of a flat plane. It ripples and mirrors the scene above it.
+
+<Example name="water" caption="A calm sea reflecting a sunset sky and a lit tower." />
+
+## Settings
+
+- `waves`: ripple strength. `0` is a still mirror, for wet tarmac or a calm pond.
+- `scale`: the wavelength of the biggest waves, in world units. Large for open sea.
+- `speed`: how fast the waves roll.
+- `reflect`: how much it mirrors, 0 to 1.
+
+Give the material a dark `color` and `roughness` 0.2 to 0.4. Where nothing is mirrored, the water shows the horizon or fog colour.
+
+## Limits
+
+- One water level per scene: the first water plane's height.
+- Reflections cost a second, half-resolution render pass. Use them where they matter.
+
+## Flood Water
+
+`water` on a material is a surface. `flood` on a node is simulated water that moves. It pours in from `sources`, spills from `fill` blocks like a breaking dam, or starts still at `level`. It runs downhill over terrain, piles up against `static` bodies, and floats `dynamic` ones.
+
+<Example name="flood" caption="A dam breaks. Water floods round a static block and carries a floating crate." />
+
+- The area is `size` wide on x and z, centred on the node and aligned with the world. Put the node at the floor's height. The basin floor is the physics `ground`.
+- `cells` sets the detail along the longer side, from 8 to 160. The default is 64. More is finer and slower.
+- `edges: "open"` drains water at the border. The default `closed` keeps it in.
+- A dynamic body's `buoyancy` sets how it floats. 1 rides half under, 2 bobs high, and below 0.5 sinks.
+- Give the surface a `water` material.
+- Like [physics](/docs/features/physics), the flood is simulated once when the scene loads, so it scrubs like keyframes. In the browser it needs the authoring bundle.
+
+See `examples/physics-flood.json` for a flash flood through a street.
+
+## API Reference
+
+<SchemaTable def="Water" />
+
+<SchemaTable def="Flood" />
+
+<SchemaTable def="FloodFill" />
+
+<SchemaTable def="FloodSource" />
+
+<SchemaTable def="FloodEdges" />

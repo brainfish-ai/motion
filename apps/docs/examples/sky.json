@@ -1,0 +1,31 @@
+{
+  "camera": { "position": [0, 1.5, 8], "target": [0, 2, -10], "fov": 60 },
+  "lighting": { "rig": "golden_hour" },
+  "environment": {
+    "background": {
+      "sky": {
+        "sun": { "azimuth": -10, "elevation": 4 },
+        "clouds": { "coverage": 0.5 },
+        "glow": {
+          "color": "#ff8a3d",
+          "intensity": 1.4,
+          "azimuth": 40,
+          "width": 90,
+          "height": 6
+        }
+      }
+    }
+  },
+  "post": { "bloom": 0.6, "tone_mapping": "agx" },
+  "materials": { "ground": { "color": "#3b2c3a", "roughness": 0.9 } },
+  "nodes": {
+    "ground": {
+      "mesh": {
+        "geometry": { "plane": { "size": [400, 400] } },
+        "material": "ground"
+      },
+      "transform": { "rotation": [-90, 0, 0] }
+    }
+  },
+  "timeline": { "duration": 4, "loop": "loop" }
+}

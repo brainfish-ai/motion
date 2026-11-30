@@ -1,0 +1,30 @@
+{
+  "camera": { "position": [0, 7, 12], "target": [0, 0, 0], "fov": 40 },
+  "lighting": { "rig": "golden_hour" },
+  "environment": {
+    "background": {
+      "radial_gradient": { "inner": "#1b2233", "outer": "#07090f" }
+    }
+  },
+  "nodes": {
+    "cubes": {
+      "mesh": {
+        "geometry": {
+          "rounded_box": { "size": [0.8, 0.8, 0.8], "radius": 0.12 }
+        },
+        "material": "preset:ceramic",
+        "instances": {
+          "grid": { "count": [12, 1, 8], "spacing": [1.1, 1, 1.1] }
+        }
+      }
+    },
+    "ring": {
+      "transform": { "position": [0, 1.5, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.25 } },
+        "material": "preset:chrome",
+        "instances": { "ring": { "count": 24, "radius": 5 } }
+      }
+    }
+  }
+}

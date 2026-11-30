@@ -1,0 +1,39 @@
+---
+title: Post Effects
+description: Bloom, mist, exposure, tone mapping, colour grading, depth of field, grain and vignette.
+---
+
+`post` is the lens and the grade. The defaults are tuned, so add effects only to get a look.
+
+<Example name="post" caption="Neon rings with wide bloom, mist, a split-tone grade, shallow depth of field and grain." />
+
+## Glow
+
+- `bloom`: strength (0.4 by default).
+- `bloom_threshold`: the HDR brightness that starts glowing (1.2).
+- `bloom_radius`: 0 is a tight halo, 1 a wide haze.
+- `mist`: a soft, wide haze around everything bright. 0.2 to 0.4 is plenty.
+
+## Exposure and Tone Mapping
+
+`exposure` is in stops: +1 doubles the light. `tone_mapping` maps HDR to the screen: `neutral` (default, keeps brand colours exact), `aces` (filmic), `agx` (graceful on neon) or `none`.
+
+## Grade
+
+`grade` sets `contrast`, `saturation`, `temperature` (+ is warmer), `tint`, and split-tones `shadows` and `highlights` colours with `split`.
+
+## Depth of Field
+
+`dof: {"focus": "hero", "aperture": 1.8}` keeps a node sharp and blurs what's nearer or farther. Use `distance` in metres instead of a node. `max_blur` caps the blur as a fraction of frame height. It's physical, so wide shots stay mostly sharp: pair it with a long lens (fov 15 to 30).
+
+## Finishing
+
+`grain`, `vignette` and `chromatic_aberration` finish the image. `msaa` sets antialiasing samples. `color_management: "legacy"` reproduces old three.js colour handling.
+
+## API Reference
+
+<SchemaTable def="PostFx" />
+<SchemaTable def="ToneMapping" />
+<SchemaTable def="ColorManagement" />
+<SchemaTable def="Grade" />
+<SchemaTable def="Dof" />

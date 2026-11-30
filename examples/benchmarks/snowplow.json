@@ -1,8 +1,8 @@
 {
  "version": "0.1",
  "meta": {
-  "title": "Benchmark: snowplow (@pr0mptcat, Claude Opus 5.6 Three.js artifact)",
-  "description": "Recreation of x.com/pr0mptcat/status/2127084673738133825: a snowplow clears a dark forest highway in falling snow, leaving wet, salted asphalt behind it. Six chase shots with hard cuts (18 s at 30 fps)."
+  "title": "Benchmark: snowplow (Claude Opus 5.6 Three.js artifact)",
+  "description": "Recreation of a viral AI-generated animation: a snowplow clears a dark forest highway in falling snow, leaving wet, salted asphalt behind it. Six chase shots with hard cuts (18 s at 30 fps)."
  },
  "seed": 7,
  "canvas": {

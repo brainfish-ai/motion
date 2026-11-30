@@ -1,7 +1,9 @@
 import Link from "next/link"
 import type { ComponentProps, ReactNode } from "react"
+import { ErrorCode } from "./error-code"
 import { Example } from "./example"
 import { SchemaTable } from "./schema-table"
+import { TypeIndex } from "./type-index"
 
 function heading(Tag: "h2" | "h3" | "h4", className: string) {
   return function Heading({ id, children, ...props }: ComponentProps<"h2">) {
@@ -110,5 +112,7 @@ export function getMDXComponents() {
     Steps,
     Example,
     SchemaTable,
+    ErrorCode,
+    TypeIndex,
   }
 }

@@ -1,0 +1,26 @@
+---
+title: Scene
+description: The top-level scene document and an index of every type in the schema.
+---
+
+A scene is one JSON object. Every top-level field is optional. An empty object `{}` is a valid, empty scene. Unknown keys are rejected, including `$schema`.
+
+The full JSON Schema is `schema/scene.schema.json`. It's generated from the Rust types and a test keeps it current. Point your editor at it by file pattern instead of a `$schema` key.
+
+```json title=".vscode/settings.json"
+{
+  "json.schemas": [
+    { "fileMatch": ["*.scene.json"], "url": "./schema/scene.schema.json" }
+  ]
+}
+```
+
+<SchemaTable def="Scene" />
+
+## Color
+
+<SchemaTable def="Color" />
+
+## All Types
+
+<TypeIndex />

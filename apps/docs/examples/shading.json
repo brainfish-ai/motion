@@ -1,0 +1,41 @@
+{
+  "camera": { "position": [0, 1.5, 7], "target": [0, 0.3, 0], "fov": 40 },
+  "lighting": {
+    "rig": "golden_hour",
+    "shadows": { "softness": 2, "strength": 0.6 }
+  },
+  "environment": { "background": { "solid": "#9fc6e8" } },
+  "materials": {
+    "flat": { "color": "#e07a5f", "shading": "flat" },
+    "toon": {
+      "color": "#3d85c6",
+      "shading": "toon",
+      "bands": 3,
+      "outline": { "color": "#111111", "width": 0.04 }
+    },
+    "ground": { "color": "#81b29a", "shading": "flat" }
+  },
+  "nodes": {
+    "ground": {
+      "mesh": {
+        "geometry": { "plane": { "size": [20, 20] } },
+        "material": "ground"
+      },
+      "transform": { "rotation": [-90, 0, 0] }
+    },
+    "rock": {
+      "transform": { "position": [-1.4, 0.8, 0] },
+      "mesh": {
+        "geometry": { "icosahedron": { "radius": 0.9 } },
+        "material": "flat"
+      }
+    },
+    "blob": {
+      "transform": { "position": [1.4, 1.1, 0], "rotation": [0, 0, 20] },
+      "mesh": {
+        "geometry": { "capsule": { "radius": 0.55, "length": 0.7 } },
+        "material": "toon"
+      }
+    }
+  }
+}

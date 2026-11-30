@@ -1,0 +1,25 @@
+---
+title: Geometry
+description: Ten procedural shapes, plus glTF models, drawn with a material.
+---
+
+A mesh is a `geometry` and a `material`. Geometries are single-key variants: `{"sphere": {"radius": 1}}`.
+
+<Example name="geometry" caption="Every built-in geometry, in clay." />
+
+## Shapes
+
+`box`, `rounded_box`, `sphere`, `plane`, `cylinder`, `cone`, `capsule`, `torus`, `torus_knot` and `icosahedron`. Every size has a default, so `{"sphere": {}}` works. Cylinders, cones, capsules and spheres stand along +y. A plane faces +z: rotate it `[-90, 0, 0]` to make a floor.
+
+For imported meshes use `{"model": {...}}`; see [Models](/docs/features/models). For a heightfield use `{"terrain": {...}}`; see [Terrain](/docs/features/terrain).
+
+## Tips
+
+- For thousands of thin copies, like stems or posts, give cylinders and cones `"segments": 5` to `8`.
+- Geometry that differs per copy, like a different cylinder height, can't be instanced. Scale a unit mesh instead.
+- `cast_shadows` and `receive_shadows` are on by default. Turn them off for sky domes, glows and distant scenery.
+
+## API Reference
+
+<SchemaTable def="Mesh" />
+<SchemaTable def="Geometry" />

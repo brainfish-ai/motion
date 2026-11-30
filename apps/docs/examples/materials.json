@@ -1,0 +1,95 @@
+{
+  "camera": { "position": [0, 0, 9], "target": [0, 0, 0], "fov": 40 },
+  "lighting": { "rig": "studio_soft" },
+  "environment": {
+    "background": { "solid": "#20242c" },
+    "reflections": "studio"
+  },
+  "post": { "bloom": 0.6 },
+  "nodes": {
+    "matte_clay": {
+      "transform": { "position": [-3.75, 0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:matte_clay"
+      }
+    },
+    "glossy_plastic": {
+      "transform": { "position": [-2.25, 0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:glossy_plastic"
+      }
+    },
+    "chrome": {
+      "transform": { "position": [-0.75, 0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:chrome"
+      }
+    },
+    "brushed_metal": {
+      "transform": { "position": [0.75, 0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:brushed_metal"
+      }
+    },
+    "gold": {
+      "transform": { "position": [2.25, 0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:gold"
+      }
+    },
+    "glass": {
+      "transform": { "position": [3.75, 0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:glass"
+      }
+    },
+    "frosted_glass": {
+      "transform": { "position": [-3.75, -0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:frosted_glass"
+      }
+    },
+    "ceramic": {
+      "transform": { "position": [-2.25, -0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:ceramic"
+      }
+    },
+    "velvet": {
+      "transform": { "position": [-0.75, -0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:velvet"
+      }
+    },
+    "neon": {
+      "transform": { "position": [0.75, -0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:neon"
+      }
+    },
+    "holographic": {
+      "transform": { "position": [2.25, -0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:holographic"
+      }
+    },
+    "toon": {
+      "transform": { "position": [3.75, -0.8, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "preset:toon"
+      }
+    }
+  }
+}

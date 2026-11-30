@@ -1,0 +1,82 @@
+{
+  "camera": { "position": [0, 0, 10], "target": [0, 0, 0], "fov": 40 },
+  "lighting": { "rig": "three_point" },
+  "environment": {
+    "background": {
+      "radial_gradient": { "inner": "#1b2233", "outer": "#07090f" }
+    }
+  },
+  "materials": { "clay": { "preset": "matte_clay", "color": "#d9d4cc" } },
+  "nodes": {
+    "box": {
+      "transform": { "position": [-3.8, 1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "box": { "size": [1, 1, 1] } },
+        "material": "clay"
+      }
+    },
+    "rounded_box": {
+      "transform": { "position": [-1.9, 1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "rounded_box": { "size": [1, 1, 1], "radius": 0.2 } },
+        "material": "clay"
+      }
+    },
+    "sphere": {
+      "transform": { "position": [0, 1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "clay"
+      }
+    },
+    "cylinder": {
+      "transform": { "position": [1.9, 1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "cylinder": { "radius": 0.5, "height": 1.1 } },
+        "material": "clay"
+      }
+    },
+    "cone": {
+      "transform": { "position": [3.8, 1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "cone": { "radius": 0.5, "height": 1.1 } },
+        "material": "clay"
+      }
+    },
+    "capsule": {
+      "transform": { "position": [-3.8, -1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "capsule": { "radius": 0.35, "length": 0.6 } },
+        "material": "clay"
+      }
+    },
+    "torus": {
+      "transform": { "position": [-1.9, -1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "torus": { "radius": 0.5, "tube": 0.18 } },
+        "material": "clay"
+      }
+    },
+    "torus_knot": {
+      "transform": { "position": [0, -1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "torus_knot": { "radius": 0.45, "tube": 0.15 } },
+        "material": "clay"
+      }
+    },
+    "icosahedron": {
+      "transform": { "position": [1.9, -1, 0], "rotation": [20, 30, 0] },
+      "mesh": {
+        "geometry": { "icosahedron": { "radius": 0.6 } },
+        "material": "clay"
+      }
+    },
+    "plane": {
+      "transform": { "position": [3.8, -1, 0], "rotation": [70, 0, 0] },
+      "mesh": {
+        "geometry": { "plane": { "size": [1.6, 1.6] } },
+        "material": "clay"
+      }
+    }
+  }
+}

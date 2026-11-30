@@ -1,0 +1,68 @@
+---
+title: Export
+description: MP4, GIF and PNG from the CLI, with social presets, safe areas, captions, seamless loops and motion blur.
+---
+
+`exports` is a map of named targets. `motion-sdk render scene.json --export <name>` renders one; its format decides the output.
+
+<Example name="export" caption="A seamless 4 second loop with captions, exported for X, as a GIF, a TikTok and a poster." />
+
+```bash
+motion-sdk render scene.json --export x                       # MP4
+motion-sdk render scene.json --export gif --dither fs         # GIF, Floyd-Steinberg
+motion-sdk render scene.json --preset slide_16x9 --format png-sequence -o frames/
+motion-sdk render scene.json --export x --motion-blur 8       # 8 subframes, 180° shutter
+motion-sdk render scene.json --export x --require-seamless    # fail on a loop seam
+motion-sdk render scene.json --export x --encoder ffmpeg      # libx264 from PATH
+```
+
+## Presets
+
+A preset fixes size, fps, format, the loop default, the platform's duration limit and a safe area.
+
+| Preset | Size | Format | Safe area (top, right, bottom, left) |
+| --- | --- | --- | --- |
+| `x_16x9`, `x_1x1`, `x_9x16` | 1920x1080, 1080x1080, 1080x1920 @ 30 | MP4 | 5%, 5%, 10%, 5% |
+| `x_gif` | 480x480 @ 15 | GIF | 5% |
+| `x_image` | 1600x900 | PNG | 5% |
+| `linkedin` | 1080x1080 @ 30 | MP4 | 5%, 5%, 10%, 5% |
+| `instagram_reel` | 1080x1920 @ 30 | MP4 | 13%, 10%, 22%, 6% |
+| `tiktok` | 1080x1920 @ 30 | MP4 | 8%, 12%, 20%, 6% |
+| `slide_16x9`, `slide_4x3` | 1920x1080, 1440x1080 @ 30 | MP4 | 5% |
+| `slide_still` | 1920x1080 | PNG | 5% |
+| `web_embed` | 1920x1080 @ 60 | HTML (browser player, not rendered by the CLI) | none |
+
+The older names `x_landscape`, `x_square` and `x_portrait` still work. Override any field per export, including `width`, `height`, `fps`, `safe_area` and `framing` (`contain` keeps the whole design visible; `cover` crops to fill).
+
+## Captions
+
+`captions` are burned in with `bold_pop`, `minimal`, `karaoke` or `boxed` styles, wrapped to the safe width and kept inside the safe area. X autoplays muted, so caption X exports.
+
+## Frames and Loops
+
+- Frame `i` is at `start + i / fps`, independent of anything rendered before it.
+- For looping exports, the frame after the last is compared with the first, and the wrap step with an ordinary step. `--require-seamless` fails the export on a seam.
+- `motion_blur: {"samples": 8, "shutter": 0.5}` averages subframes in linear light.
+
+## Formats
+
+- **MP4**: H.264 4:2:0, BT.709, fast start, a keyframe every 2 s. Width and height must be even.
+- **GIF**: one global palette, ordered or Floyd-Steinberg dithering, frame-difference transparency, infinite loop.
+- **PNG** and **PNG sequences**: lossless.
+
+## Licensing
+
+H.264 is covered by patents. The default encoder is [OpenH264](https://github.com/cisco/openh264) (BSD-2-Clause), compiled from source. Cisco pays the royalties only for its own prebuilt binaries, so if you ship MP4 export in a product, check whether you need an H.264 patent licence, or build without the `openh264` feature and use `--encoder ffmpeg`. The ffmpeg path links nothing: it runs an `ffmpeg` binary from PATH. GIF and PNG have no such constraints.
+
+## API Reference
+
+<SchemaTable def="ExportTarget" />
+<SchemaTable def="ExportPreset" />
+<SchemaTable def="ExportFormat" />
+<SchemaTable def="Framing" />
+<SchemaTable def="SafeArea" />
+<SchemaTable def="Quality" />
+<SchemaTable def="MotionBlur" />
+<SchemaTable def="Caption" />
+<SchemaTable def="CaptionStyle" />
+<SchemaTable def="CaptionPosition" />
