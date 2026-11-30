@@ -1,0 +1,84 @@
+// Depth of field at half resolution: a 24-tap golden-angle gather whose taps
+// count when their own circle of confusion reaches the centre. Farther taps
+// are clipped to the centre's blur, so a blurry background never smears
+// over a sharp subject, while a blurry foreground still spreads over what
+// is behind it. Writes the blurred colour and how much of it to use.
+
+struct Dof {
+    a: vec4<f32>, // near, far, perspective (1) or orthographic (0), CoC px per |z - s| / z
+    b: vec4<f32>, // focus distance, max CoC px (full resolution), _, _
+};
+
+@group(0) @binding(0) var<uniform> dof: Dof;
+@group(0) @binding(1) var color_tex: texture_2d<f32>;
+@group(0) @binding(2) var depth_tex: texture_depth_2d;
+
+struct VsOut {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+};
+
+@vertex
+fn vs_fullscreen(@builtin(vertex_index) i: u32) -> VsOut {
+    let uv = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
+    var out: VsOut;
+    out.pos = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+    out.uv = uv;
+    return out;
+}
+
+// (CoC in full-resolution pixels, linear depth) at a pixel.
+fn coc_at(p: vec2<i32>) -> vec2<f32> {
+    let d = textureLoad(depth_tex, p, 0);
+    let n = dof.a.x;
+    let f = dof.a.y;
+    let z = select(n + d * (f - n), n * f / (f - d * (f - n)), dof.a.z > 0.5);
+    let c = clamp(dof.a.w * abs(z - dof.b.x) / max(z, 1e-4), 0.0, dof.b.y);
+    return vec2<f32>(c, z);
+}
+
+struct Out {
+    @location(0) color: vec4<f32>,
+    @location(1) blend: vec4<f32>,
+};
+
+@fragment
+fn fs_dof(in: VsOut) -> Out {
+    let full = vec2<f32>(textureDimensions(depth_tex));
+    let hi = vec2<i32>(full) - vec2<i32>(1);
+    let p0 = clamp(vec2<i32>(in.uv * full), vec2<i32>(0), hi);
+    let c0 = coc_at(p0);
+    // Point loads at the texel each CoC comes from: a filtered read would
+    // mix a sharp foreground edge into the blurred background beside it.
+    var sum = textureLoad(color_tex, p0, 0);
+    var wsum = 1.0;
+    // Own blur: the sharpest texel around (the composite upsamples the blend,
+    // so this keeps blurred background from bleeding over a sharp edge).
+    var own = c0.x;
+    for (var j = 0; j < 16; j = j + 1) {
+        let q = clamp(p0 + vec2<i32>(j % 4 - 1, j / 4 - 1), vec2<i32>(0), hi);
+        own = min(own, coc_at(q).x);
+    }
+    var spread = own;
+    let radius = dof.b.y;
+    for (var i = 0; i < 24; i = i + 1) {
+        let fi = f32(i) + 0.5;
+        let r = sqrt(fi / 24.0) * radius;
+        let ang = fi * 2.39996323;
+        let uv = in.uv + vec2<f32>(cos(ang), sin(ang)) * r / full;
+        let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
+        let ci = coc_at(pi);
+        let nearer = ci.y < c0.y;
+        let coc = select(min(ci.x, c0.x), ci.x, nearer);
+        let w = clamp(coc - r + 1.0, 0.0, 1.0);
+        sum = sum + textureLoad(color_tex, pi, 0) * w;
+        wsum = wsum + w;
+        if (nearer) {
+            spread = max(spread, coc * w);
+        }
+    }
+    var out: Out;
+    out.color = sum / wsum;
+    out.blend = vec4<f32>(smoothstep(0.5, 2.0, spread));
+    return out;
+}

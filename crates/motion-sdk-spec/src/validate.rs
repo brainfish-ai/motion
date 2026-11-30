@@ -181,12 +181,12 @@ pub fn validate_str(json: &str, mode: Mode) -> Validated {
 /// Validate a JSON value (structural + semantic).
 pub fn validate_value(value: &Value, mode: Mode) -> Validated {
     #[cfg(feature = "authoring")]
-    let parsed =
-        serde_path_to_error::deserialize::<_, Scene>(value).map_err(|err| structural_issue(&err));
+    let parsed = serde_path_to_error::deserialize::<_, Scene>(crate::value_de::Objects(value))
+        .map_err(|err| structural_issue(&err));
     // Player builds: plain serde (no JSON Pointer to the bad value, but a
     // fraction of the code size).
     #[cfg(not(feature = "authoring"))]
-    let parsed = <Scene as Deserialize>::deserialize(value).map_err(|err| Issue {
+    let parsed = crate::value_de::from_value::<Scene>(value).map_err(|err| Issue {
         severity: Severity::Error,
         code: "invalid_scene".into(),
         path: String::new(),
@@ -968,6 +968,89 @@ fn check_post(cx: &mut Ctx) {
         0.0,
         1.0,
     );
+    cx.range(
+        "/post/bloom_threshold".into(),
+        "bloom_threshold",
+        p.bloom_threshold as f64,
+        0.0,
+        16.0,
+    );
+    cx.range(
+        "/post/bloom_radius".into(),
+        "bloom_radius",
+        p.bloom_radius as f64,
+        0.0,
+        1.0,
+    );
+    cx.range("/post/mist".into(), "mist", p.mist as f64, 0.0, 1.0);
+    cx.range(
+        "/post/exposure".into(),
+        "exposure",
+        p.exposure as f64,
+        -8.0,
+        8.0,
+    );
+    if let Some(g) = p.grade {
+        let unit = |v: f32| v as f64;
+        cx.range(
+            "/post/grade/contrast".into(),
+            "contrast",
+            unit(g.contrast),
+            0.5,
+            2.0,
+        );
+        cx.range(
+            "/post/grade/saturation".into(),
+            "saturation",
+            unit(g.saturation),
+            0.0,
+            2.0,
+        );
+        cx.range(
+            "/post/grade/temperature".into(),
+            "temperature",
+            unit(g.temperature),
+            -1.0,
+            1.0,
+        );
+        cx.range("/post/grade/tint".into(), "tint", unit(g.tint), -1.0, 1.0);
+        cx.range("/post/grade/split".into(), "split", unit(g.split), 0.0, 1.0);
+    }
+    if let Some(d) = &p.dof {
+        cx.range(
+            "/post/dof/distance".into(),
+            "distance",
+            d.distance as f64,
+            0.01,
+            1e6,
+        );
+        cx.range(
+            "/post/dof/aperture".into(),
+            "aperture",
+            d.aperture as f64,
+            0.5,
+            32.0,
+        );
+        cx.range(
+            "/post/dof/max_blur".into(),
+            "max_blur",
+            d.max_blur as f64,
+            0.0,
+            0.05,
+        );
+        if let Some(id) = &d.focus {
+            if !cx.scene.nodes.contains_key(id) {
+                cx.dangling(
+                    "/post/dof/focus".into(),
+                    format!("focus node `{id}` does not exist (`distance` is used meanwhile)"),
+                    match did_you_mean(id, cx.scene.nodes.keys().map(String::as_str)) {
+                        Some(s) => format!("did you mean `{s}`?"),
+                        None => "name a node id, or remove focus and set distance".into(),
+                    },
+                );
+            }
+        }
+    }
     if ![1, 2, 4, 8].contains(&p.msaa) {
         cx.report.error(
             "out_of_range",
@@ -2286,6 +2369,42 @@ mod tests {
         let v = validate_str("{}", Mode::Final);
         assert!(v.report.is_clean(), "{}", v.report);
         assert!(v.renderable().is_some());
+    }
+
+    #[test]
+    fn post_fx_ranges_and_dof_focus() {
+        let v = json!({
+            "nodes": {"hero": {}},
+            "post": {"bloom_radius": 2, "mist": -1, "exposure": 9,
+                     "grade": {"saturation": 5},
+                     "dof": {"focus": "heor", "aperture": 0.1}}
+        });
+        let found = issues(v, Mode::Final);
+        let at = |p: &str| found.iter().find(|i| i.path == p);
+        for p in [
+            "/post/bloom_radius",
+            "/post/mist",
+            "/post/exposure",
+            "/post/grade/saturation",
+            "/post/dof/aperture",
+        ] {
+            assert_eq!(
+                at(p).map(|i| i.code.as_str()),
+                Some("out_of_range"),
+                "{p}: {found:?}"
+            );
+        }
+        let focus = at("/post/dof/focus").expect("dangling focus");
+        assert_eq!(focus.code, "dangling_ref");
+        assert!(
+            focus.suggested_fix.contains("`hero`"),
+            "{}",
+            focus.suggested_fix
+        );
+
+        let ok = json!({"nodes": {"hero": {}}, "post": {"mist": 0.3, "exposure": -1,
+            "grade": {"contrast": 1.1, "shadows": "#203040"}, "dof": {"focus": "hero"}}});
+        assert!(issues(ok, Mode::Final).is_empty());
     }
 
     #[test]

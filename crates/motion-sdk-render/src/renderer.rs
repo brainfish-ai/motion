@@ -7,7 +7,8 @@ use motion_sdk_spec::{
     Background, ChangeSet, Dirty, Environment, Framing, PostFx, Scene, Sky, ToneMapping,
 };
 
-use crate::bloom::{BloomPass, BloomTargets};
+use crate::bloom::{BloomParams, BloomPass, BloomTargets};
+use crate::dof::{DofParams, DofPass, DofTargets};
 use crate::gpu::{Gpu, RenderError};
 use crate::image::Image;
 use crate::mesh_pass::MeshPass;
@@ -69,6 +70,11 @@ struct PostUniform {
     cam: [f32; 4],
     /// Sky parameters (see `sky_uniform`).
     sky: [[f32; 4]; 9],
+    /// Grade: (contrast, saturation, temperature, tint), (shadows, split),
+    /// (highlights, _); colours linear.
+    grade: [[f32; 4]; 3],
+    /// DOF on, grade on, exposure multiplier, _.
+    extra: [f32; 4],
 }
 
 /// Pack a [`Sky`] for composite.wgsl. Colours stay sRGB; the shader
@@ -109,7 +115,7 @@ impl CompositePass {
     fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("composite"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/composite.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(crate::shader!("composite.wgsl").into()),
         });
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -142,6 +148,8 @@ impl CompositePass {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                tex_entry(4),
+                tex_entry(5),
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -212,6 +220,7 @@ impl CompositePass {
         device: &wgpu::Device,
         hdr: &wgpu::TextureView,
         bloom: &wgpu::TextureView,
+        dof: Option<&DofTargets>,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("composite"),
@@ -233,6 +242,18 @@ impl CompositePass {
                     binding: 3,
                     resource: wgpu::BindingResource::Sampler(&self.sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(
+                        dof.map_or(&self.black, |d| &d.color),
+                    ),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(
+                        dof.map_or(&self.black, |d| &d.blend),
+                    ),
+                },
             ],
         })
     }
@@ -242,6 +263,7 @@ impl CompositePass {
 struct SizedState {
     targets: Targets,
     bloom: Option<BloomTargets>,
+    dof: Option<DofTargets>,
     composite_group: wgpu::BindGroup,
 }
 
@@ -272,6 +294,11 @@ pub struct Renderer {
     /// View-projection of the last prepared frame (for picking).
     view_proj: Mat4,
     post: PostUniform,
+    /// Built when a scene first asks for depth of field.
+    dof: Option<DofPass>,
+    dof_params: DofParams,
+    /// The node `post.dof.focus` names, if it exists.
+    dof_focus: Option<motion_sdk_core::graph::NodeIndex>,
 }
 
 impl Renderer {
@@ -321,8 +348,34 @@ impl Renderer {
             stats: FrameStats::default(),
             view_proj: Mat4::IDENTITY,
             post: PostUniform::zeroed(),
+            dof: None,
+            dof_params: DofParams::default(),
+            dof_focus: None,
             gpu,
         }
+        .with_focus(scene)
+    }
+
+    /// Resolve `post.dof.focus` to a node.
+    fn with_focus(mut self, scene: &Scene) -> Self {
+        self.resolve_focus(scene);
+        self
+    }
+
+    fn resolve_focus(&mut self, scene: &Scene) {
+        self.dof_focus = scene
+            .post
+            .dof
+            .as_ref()
+            .and_then(|d| d.focus.as_deref())
+            .and_then(|id| self.evaluator.graph().index_of(id));
+    }
+
+    /// Depth of field runs: asked for, and the depth buffer can be read
+    /// (WebGL2 cannot sample multisampled depth).
+    fn dof_enabled(&self, samples: u32) -> bool {
+        self.settings.post.dof.is_some()
+            && (samples == 1 || self.gpu.adapter.get_info().backend != wgpu::Backend::Gl)
     }
 
     pub fn gpu(&self) -> &Gpu {
@@ -456,6 +509,9 @@ impl Renderer {
             self.sized = None;
         }
         let d = changes.dirty;
+        if d.intersects(Dirty::STRUCTURE | Dirty::ENVIRONMENT) {
+            self.resolve_focus(scene);
+        }
         if d.intersects(Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL) {
             self.meshes.rebuild(
                 &self.gpu.device,
@@ -490,22 +546,39 @@ impl Renderer {
         if !ok {
             self.meshes.ensure_samples(&self.gpu.device, samples);
             self.sprites.ensure_samples(&self.gpu.device, samples);
+            let dof_on = self.dof_enabled(samples);
             let targets = Targets::new(
                 &self.gpu.device,
                 w,
                 h,
                 samples,
                 self.output == Output::Headless,
+                dof_on,
             );
-            let bloom = (self.settings.post.bloom > 0.0)
+            let p = &self.settings.post;
+            let bloom = (p.bloom > 0.0 || p.mist > 0.0)
                 .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, w, h));
-            let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.a);
+            let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.out);
+            let dof = dof_on.then(|| {
+                let ms = samples > 1;
+                if self.dof.as_ref().is_none_or(|d| d.multisampled() != ms) {
+                    self.dof = Some(DofPass::new(&self.gpu.device, ms));
+                }
+                self.dof.as_ref().unwrap().targets(
+                    &self.gpu.device,
+                    &targets.hdr,
+                    &targets.depth,
+                    w,
+                    h,
+                )
+            });
             let composite_group =
                 self.composite
-                    .bind_group(&self.gpu.device, &targets.hdr, bloom_view);
+                    .bind_group(&self.gpu.device, &targets.hdr, bloom_view, dof.as_ref());
             self.sized = Some(SizedState {
                 targets,
                 bloom,
+                dof,
                 composite_group,
             });
         }
@@ -541,6 +614,31 @@ impl Renderer {
         self.view_proj = view_proj;
         self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
         self.post.cam[..3].copy_from_slice(&cam.position.to_array());
+        if let Some(d) = &self.settings.post.dof {
+            let forward = (cam.target - cam.position).normalize_or(glam::Vec3::NEG_Z);
+            let focus = self
+                .dof_focus
+                .and_then(|i| self.frame.world.get(i as usize))
+                .map_or(d.distance, |m| {
+                    (m.w_axis.truncate() - cam.position).dot(forward).max(0.01)
+                });
+            let h = opts.height as f32;
+            let perspective = cam.projection == motion_sdk_core::camera::Projection::Perspective;
+            let scale = if perspective {
+                crate::dof::coc_scale(cam.fov, d.aperture, focus, h)
+            } else {
+                0.0
+            };
+            self.dof_params = DofParams {
+                a: [
+                    cam.near,
+                    cam.far,
+                    if perspective { 1.0 } else { 0.0 },
+                    scale,
+                ],
+                b: [focus, (d.max_blur * h).max(0.0), 0.0, 0.0],
+            };
+        }
         let (draw_calls, instances, culled) = self.meshes.build(
             &self.frame,
             view_proj,
@@ -562,6 +660,20 @@ impl Renderer {
     fn upload(&self) {
         let q = &self.gpu.queue;
         q.write_buffer(&self.composite.uniform, 0, bytemuck::bytes_of(&self.post));
+        let p = &self.settings.post;
+        let bloom = BloomParams {
+            a: [
+                p.bloom_threshold,
+                0.25 * p.bloom_threshold + 1e-3,
+                p.bloom,
+                p.mist,
+            ],
+            b: [p.bloom_radius, p.exposure.exp2(), 0.0, 0.0],
+        };
+        q.write_buffer(&self.bloom.params, 0, bytemuck::bytes_of(&bloom));
+        if let Some(dof) = &self.dof {
+            q.write_buffer(&dof.params, 0, bytemuck::bytes_of(&self.dof_params));
+        }
         self.meshes.upload(q);
         self.sprites.upload(q);
     }
@@ -593,11 +705,41 @@ impl Renderer {
             ToneMapping::Agx => 3.0,
         };
         let frame = (t * self.settings.fps as f64).floor() as f32;
+        let legacy = p.color_management == motion_sdk_spec::ColorManagement::Legacy;
+        let lin = |c: Option<motion_sdk_spec::Color>| {
+            let [r, g, b, _] = c.map_or([1.0; 4], |c| crate::working(c, legacy));
+            [r, g, b]
+        };
+        let (grade, grade_on) = match &p.grade {
+            Some(g) => {
+                let [sr, sg, sb] = lin(g.shadows);
+                let [hr, hg, hb] = lin(g.highlights);
+                (
+                    [
+                        [g.contrast, g.saturation, g.temperature, g.tint],
+                        [sr, sg, sb, g.split],
+                        [hr, hg, hb, 0.0],
+                    ],
+                    1.0,
+                )
+            }
+            None => ([[0.0; 4]; 3], 0.0),
+        };
+        let dof_on = self.sized.as_ref().is_some_and(|s| s.dof.is_some());
+        let bloom_on = p.bloom > 0.0 || p.mist > 0.0;
         PostUniform {
+            grade,
+            extra: [
+                if dof_on { 1.0 } else { 0.0 },
+                grade_on,
+                p.exposure.exp2(),
+                0.0,
+            ],
             bg_a: a,
             bg_b: b,
             bg_params: params,
-            tm: [tm, p.bloom, p.vignette, p.grain],
+            // Bloom strength is applied in the prefilter.
+            tm: [tm, if bloom_on { 1.0 } else { 0.0 }, p.vignette, p.grain],
             fx: [
                 p.chromatic_aberration,
                 (self.settings.seed % 9973) as f32,
@@ -701,7 +843,12 @@ impl Renderer {
                     view: &t.depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Discard,
+                        // Depth of field reads it afterwards.
+                        store: if sized.dof.is_some() {
+                            wgpu::StoreOp::Store
+                        } else {
+                            wgpu::StoreOp::Discard
+                        },
                     }),
                     stencil_ops: None,
                 }),
@@ -712,6 +859,9 @@ impl Renderer {
             self.meshes.draw_opaque(&mut pass);
             self.sprites.draw(&mut pass);
             self.meshes.draw_transparent(&mut pass);
+        }
+        if let (Some(dof), Some(pass)) = (&sized.dof, &self.dof) {
+            pass.encode(enc, dof);
         }
         if let Some(bloom) = &sized.bloom {
             self.bloom.encode(enc, bloom);

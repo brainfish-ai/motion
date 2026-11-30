@@ -1,7 +1,19 @@
-// Quarter-resolution bloom: soft-threshold prefilter, then separable blur.
+// Bloom pyramid: a soft-threshold prefilter into half resolution, 13-tap
+// downsamples to about 1/64, then tent upsamples that blend each level with
+// the wider one below (`radius`), so glows have a tight core and long tails.
+// The prefilter also adds `mist`, a little of the whole image, for a
+// diffusion-filter haze.
+
+struct Params {
+    a: vec4<f32>, // threshold, knee, bloom strength, mist
+    b: vec4<f32>, // radius, exposure multiplier, _, _
+};
 
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
+@group(0) @binding(2) var<uniform> params: Params;
+// The level being upsampled into (upsample passes only).
+@group(0) @binding(3) var base: texture_2d<f32>;
 
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
@@ -17,45 +29,63 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> VsOut {
     return out;
 }
 
+fn tap(uv: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(src, samp, uv, 0.0).rgb;
+}
+
+// Jimenez's 13-tap downsample (Call of Duty: AW): a 4x4 box made of five
+// overlapping 2x2 boxes, which stops aliasing and shimmer as things move.
+fn down13(uv: vec2<f32>) -> vec3<f32> {
+    let t = 1.0 / vec2<f32>(textureDimensions(src));
+    let a = tap(uv + t * vec2<f32>(-2.0, -2.0));
+    let b = tap(uv + t * vec2<f32>(0.0, -2.0));
+    let c = tap(uv + t * vec2<f32>(2.0, -2.0));
+    let d = tap(uv + t * vec2<f32>(-1.0, -1.0));
+    let e = tap(uv + t * vec2<f32>(1.0, -1.0));
+    let f = tap(uv + t * vec2<f32>(-2.0, 0.0));
+    let g = tap(uv);
+    let h = tap(uv + t * vec2<f32>(2.0, 0.0));
+    let i = tap(uv + t * vec2<f32>(-1.0, 1.0));
+    let j = tap(uv + t * vec2<f32>(1.0, 1.0));
+    let k = tap(uv + t * vec2<f32>(-2.0, 2.0));
+    let l = tap(uv + t * vec2<f32>(0.0, 2.0));
+    let m = tap(uv + t * vec2<f32>(2.0, 2.0));
+    return (d + e + i + j) * 0.125 + (a + b + f + g) * 0.03125 + (b + c + g + h) * 0.03125
+        + (f + g + k + l) * 0.03125 + (g + h + l + m) * 0.03125;
+}
+
 @fragment
 fn fs_prefilter(in: VsOut) -> @location(0) vec4<f32> {
-    // 4 bilinear taps cover the 4x4 source block (box downsample).
-    let texel = 1.0 / vec2<f32>(textureDimensions(src));
-    var c = vec3<f32>(0.0);
-    c = c + textureSample(src, samp, in.uv + texel * vec2<f32>(-1.0, -1.0)).rgb;
-    c = c + textureSample(src, samp, in.uv + texel * vec2<f32>(1.0, -1.0)).rgb;
-    c = c + textureSample(src, samp, in.uv + texel * vec2<f32>(-1.0, 1.0)).rgb;
-    c = c + textureSample(src, samp, in.uv + texel * vec2<f32>(1.0, 1.0)).rgb;
-    c = c * 0.25;
-    // Soft knee around 1.0 so only genuinely bright pixels glow.
-    let threshold = 1.2;
-    let knee = 0.3;
+    let c = min(down13(in.uv) * params.b.y, vec3<f32>(64.0));
+    // Soft knee so only genuinely bright pixels glow.
+    let threshold = params.a.x;
+    let knee = max(params.a.y, 1e-4);
     let br = max(c.r, max(c.g, c.b));
     var soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
-    soft = soft * soft / (4.0 * knee + 1e-4);
+    soft = soft * soft / (4.0 * knee);
     let contrib = max(soft, br - threshold) / max(br, 1e-4);
-    return vec4<f32>(min(c * contrib, vec3<f32>(16.0)), 1.0);
-}
-
-fn blur(uv: vec2<f32>, dir: vec2<f32>) -> vec4<f32> {
-    // 9-tap Gaussian folded into 5 bilinear fetches, two passes give a wide, smooth glow.
-    let texel = dir / vec2<f32>(textureDimensions(src));
-    var c = textureSample(src, samp, uv).rgb * 0.2270270270;
-    let o1 = 1.3846153846;
-    let o2 = 3.2307692308;
-    c = c + textureSample(src, samp, uv + texel * o1).rgb * 0.3162162162;
-    c = c + textureSample(src, samp, uv - texel * o1).rgb * 0.3162162162;
-    c = c + textureSample(src, samp, uv + texel * o2).rgb * 0.0702702703;
-    c = c + textureSample(src, samp, uv - texel * o2).rgb * 0.0702702703;
-    return vec4<f32>(c, 1.0);
+    // Mist takes the whole image, highlights compressed so lights halo
+    // without blowing out.
+    let mist = c / (1.0 + br * 0.5) * params.a.w * 0.6;
+    return vec4<f32>(min(c * contrib * params.a.z * 1.2 + mist, vec3<f32>(16.0)), 1.0);
 }
 
 @fragment
-fn fs_blur_h(in: VsOut) -> @location(0) vec4<f32> {
-    return blur(in.uv, vec2<f32>(1.0, 0.0));
+fn fs_down(in: VsOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(down13(in.uv), 1.0);
 }
 
 @fragment
-fn fs_blur_v(in: VsOut) -> @location(0) vec4<f32> {
-    return blur(in.uv, vec2<f32>(0.0, 1.0));
+fn fs_up(in: VsOut) -> @location(0) vec4<f32> {
+    // 3x3 tent over the smaller level, blended with this level's own blur.
+    let t = 1.0 / vec2<f32>(textureDimensions(src));
+    var c = tap(in.uv) * 4.0;
+    c = c + (tap(in.uv + vec2<f32>(t.x, 0.0)) + tap(in.uv - vec2<f32>(t.x, 0.0))
+        + tap(in.uv + vec2<f32>(0.0, t.y)) + tap(in.uv - vec2<f32>(0.0, t.y))) * 2.0;
+    c = c + tap(in.uv + t) + tap(in.uv - t) + tap(in.uv + vec2<f32>(t.x, -t.y))
+        + tap(in.uv + vec2<f32>(-t.x, t.y));
+    // Additive: every level keeps its energy, wider levels weighted by
+    // radius, so the core stays and the tails grow with radius.
+    let own = textureSampleLevel(base, samp, in.uv, 0.0).rgb;
+    return vec4<f32>(own + c / 16.0 * params.b.x, 1.0);
 }

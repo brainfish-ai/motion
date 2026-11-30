@@ -13,12 +13,42 @@ struct Post {
     // sun color+glow, cloud color+coverage, shade+scale, underlight+speed,
     // (sun intensity, layers, seed, _).
     sky: array<vec4<f32>, 9>,
+    // Grade: (contrast, saturation, temperature, tint), (shadows rgb,
+    // split), (highlights rgb, _).
+    grade: array<vec4<f32>, 3>,
+    extra: vec4<f32>,     // dof on, grade on, exposure multiplier, _
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
 @group(0) @binding(1) var hdr_tex: texture_2d<f32>;
 @group(0) @binding(2) var bloom_tex: texture_2d<f32>;
 @group(0) @binding(3) var samp: sampler;
+@group(0) @binding(4) var dof_tex: texture_2d<f32>;
+@group(0) @binding(5) var dof_blend: texture_2d<f32>;
+
+fn luma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// Colour grade in display-linear space (after tone mapping).
+fn grade(c_in: vec3<f32>) -> vec3<f32> {
+    let g = post.grade[0];
+    // White balance, normalised so brightness holds.
+    let wb = vec3<f32>(1.0 + 0.2 * g.z, 1.0 - 0.12 * g.w, 1.0 - 0.2 * g.z);
+    var c = c_in * wb / luma(wb);
+    c = 0.18 * pow(max(c, vec3<f32>(1e-6)) / 0.18, vec3<f32>(g.x));
+    var l = luma(c);
+    c = max(mix(vec3<f32>(l), c, g.y), vec3<f32>(0.0));
+    // Split toning: shadows and highlights take on their hues.
+    let sh = post.grade[1];
+    let hi = post.grade[2];
+    l = luma(c);
+    let ws = (1.0 - smoothstep(0.0, 0.45, l)) * sh.w;
+    let wh = smoothstep(0.3, 1.0, l) * sh.w;
+    c = c * mix(vec3<f32>(1.0), sh.rgb / max(luma(sh.rgb), 1e-3), ws);
+    c = c * mix(vec3<f32>(1.0), hi.rgb / max(luma(hi.rgb), 1e-3), wh);
+    return c;
+}
 
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
@@ -240,8 +270,11 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         hdr.r = textureSample(hdr_tex, samp, uv + dir).r;
         hdr.b = textureSample(hdr_tex, samp, uv - dir).b;
     }
+    if (post.extra.x > 0.5) {
+        hdr = mix(hdr, textureSample(dof_tex, samp, uv), textureSample(dof_blend, samp, uv).r);
+    }
     let a = clamp(hdr.a, 0.0, 1.0);
-    let scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4);
+    let scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4) * post.extra.z;
     let mapped = tonemap(scene);
     let transparent = i32(post.bg_params.x + 0.5) == 3;
     var color: vec3<f32>;
@@ -257,6 +290,9 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     color = color + glow * (vec3<f32>(1.0) - color);
     if (transparent) {
         alpha = clamp(max(alpha, max(glow.r, max(glow.g, glow.b))), 0.0, 1.0);
+    }
+    if (post.extra.y > 0.5) {
+        color = grade(color);
     }
     let d = length((uv - 0.5) * vec2<f32>(post.size.x * post.size.w, 1.0)) / length(vec2<f32>(post.size.x * post.size.w, 1.0) * 0.5);
     color = color * mix(1.0, 1.0 - smoothstep(0.35, 1.15, d) * 0.85, post.tm.z);
