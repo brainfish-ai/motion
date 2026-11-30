@@ -1416,6 +1416,19 @@
             "terrain"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A glTF 2.0 model (`.glb`, or `.gltf` with embedded buffers). Nothing\ndraws until it loads.",
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/Model"
+            }
+          },
+          "required": [
+            "model"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2371,6 +2384,35 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "Model": {
+      "additionalProperties": false,
+      "description": "Triangles from a glTF file, with its node transforms applied. The node's\nmaterial shades it: give each part of a multi-material model its own\nnode with `mesh` and `material`.",
+      "properties": {
+        "fit": {
+          "description": "Scale it so its largest side is this long, centred on the node with\nits base at y = 0 (default: the file's own units, metres in glTF).\nglTF models face +z.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mesh": {
+          "description": "Only the glTF meshes or nodes with this name (default: all of them).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "A data URI, a path next to the scene, or (in the browser) a URL.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src"
+      ],
       "type": "object"
     },
     "MotionBlur": {
