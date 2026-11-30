@@ -1,0 +1,451 @@
+//! The renderer: owns GPU resources and turns a scene + time into pixels.
+
+use bytemuck::{Pod, Zeroable};
+use motion_sdk_core::{Evaluator, FrameState};
+use motion_sdk_spec::{Background, ChangeSet, Dirty, Environment, PostFx, Scene, ToneMapping};
+
+use crate::gpu::{Gpu, RenderError};
+use crate::image::Image;
+use crate::targets::Targets;
+use crate::{HDR_FORMAT, OUTPUT_FORMAT};
+
+/// Output size for a frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RenderOptions {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Counters for the last prepared frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FrameStats {
+    pub draw_calls: u32,
+    pub instances: u32,
+    pub culled: u32,
+    pub particles: u32,
+    pub text_nodes: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct PostUniform {
+    bg_a: [f32; 4],
+    bg_b: [f32; 4],
+    bg_params: [f32; 4],
+    tm: [f32; 4],
+    fx: [f32; 4],
+    size: [f32; 4],
+}
+
+struct CompositePass {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    uniform: wgpu::Buffer,
+    black: wgpu::TextureView,
+}
+
+impl CompositePass {
+    fn new(device: &wgpu::Device) -> Self {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("composite"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/composite.wgsl").into()),
+        });
+        let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("composite"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                tex_entry(1),
+                tex_entry(2),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("composite"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("composite"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_fullscreen"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_composite"),
+                compilation_options: Default::default(),
+                targets: &[Some(OUTPUT_FORMAT.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("linear-clamp"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("post"),
+            size: std::mem::size_of::<PostUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let black = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("black"),
+                size: wgpu::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: HDR_FORMAT,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        Self {
+            pipeline,
+            layout,
+            sampler,
+            uniform,
+            black,
+        }
+    }
+
+    fn bind_group(
+        &self,
+        device: &wgpu::Device,
+        hdr: &wgpu::TextureView,
+        bloom: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("composite"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(hdr),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(bloom),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        })
+    }
+}
+
+/// Size-dependent GPU state.
+struct SizedState {
+    targets: Targets,
+    composite_group: wgpu::BindGroup,
+}
+
+/// Scene-level settings the renderer keeps between patches.
+struct Settings {
+    environment: Environment,
+    post: PostFx,
+    seed: u64,
+    fps: u32,
+}
+
+/// Headless renderer. Load a scene once, then apply patch change sets with
+/// [`Renderer::sync`] and render any time `t`.
+pub struct Renderer {
+    gpu: Gpu,
+    evaluator: Evaluator,
+    frame: FrameState,
+    settings: Settings,
+    composite: CompositePass,
+    sized: Option<SizedState>,
+    stats: FrameStats,
+}
+
+impl Renderer {
+    /// Create a headless renderer for `scene`.
+    pub fn new(scene: &Scene) -> Result<Self, RenderError> {
+        let gpu = Gpu::new()?;
+        let composite = CompositePass::new(&gpu.device);
+        Ok(Self {
+            evaluator: Evaluator::new(scene),
+            frame: FrameState::default(),
+            settings: Settings {
+                environment: scene.environment.clone(),
+                post: scene.post.clone(),
+                seed: scene.seed,
+                fps: scene.canvas.fps,
+            },
+            composite,
+            sized: None,
+            stats: FrameStats::default(),
+            gpu,
+        })
+    }
+
+    pub fn gpu(&self) -> &Gpu {
+        &self.gpu
+    }
+
+    pub fn stats(&self) -> FrameStats {
+        self.stats
+    }
+
+    pub fn evaluator(&self) -> &Evaluator {
+        &self.evaluator
+    }
+
+    /// Apply a committed patch's change set.
+    pub fn sync(&mut self, scene: &Scene, changes: &ChangeSet) {
+        self.evaluator.sync(scene, changes);
+        if changes.dirty.contains(Dirty::ENVIRONMENT) {
+            self.settings.environment = scene.environment.clone();
+            self.settings.post = scene.post.clone();
+            self.sized = None;
+        }
+        self.settings.seed = scene.seed;
+        self.settings.fps = scene.canvas.fps;
+    }
+
+    fn ensure_size(&mut self, w: u32, h: u32) {
+        let samples = self.gpu.sample_count(self.settings.post.msaa);
+        let ok = self.sized.as_ref().is_some_and(|s| {
+            s.targets.width == w && s.targets.height == h && s.targets.samples == samples
+        });
+        if !ok {
+            let targets = Targets::new(&self.gpu.device, w, h, samples);
+            let composite_group =
+                self.composite
+                    .bind_group(&self.gpu.device, &targets.hdr, &self.composite.black);
+            self.sized = Some(SizedState {
+                targets,
+                composite_group,
+            });
+        }
+    }
+
+    /// CPU work for a frame: evaluate the scene at `t` and fill GPU upload
+    /// buffers. Allocation-free after the first frame at a given size.
+    pub fn prepare(&mut self, t: f64, opts: RenderOptions) -> FrameStats {
+        self.ensure_size(opts.width, opts.height);
+        self.evaluator.evaluate_into(t, &mut self.frame);
+        self.write_post_uniform(t, opts);
+        self.stats = FrameStats::default();
+        self.stats
+    }
+
+    fn write_post_uniform(&self, t: f64, opts: RenderOptions) {
+        let env = &self.settings.environment;
+        let p = &self.settings.post;
+        let c = |c: motion_sdk_spec::Color| [c.r, c.g, c.b, c.a];
+        let aspect = opts.width as f32 / opts.height as f32;
+        let (a, b, params) = match &env.background {
+            Background::Solid(col) => (c(*col), c(*col), [0.0, 0.0, aspect, 0.0]),
+            Background::LinearGradient { from, to, angle } => {
+                (c(*from), c(*to), [1.0, angle.to_radians(), aspect, 0.0])
+            }
+            Background::RadialGradient { inner, outer } => {
+                (c(*inner), c(*outer), [2.0, 0.0, aspect, 0.0])
+            }
+            Background::Transparent => ([0.0; 4], [0.0; 4], [3.0, 0.0, aspect, 0.0]),
+        };
+        let tm = match p.tone_mapping {
+            ToneMapping::None => 0.0,
+            ToneMapping::Neutral => 1.0,
+            ToneMapping::Aces => 2.0,
+            ToneMapping::Agx => 3.0,
+        };
+        let frame = (t * self.settings.fps as f64).floor() as f32;
+        let u = PostUniform {
+            bg_a: a,
+            bg_b: b,
+            bg_params: params,
+            tm: [tm, p.bloom, p.vignette, p.grain],
+            fx: [
+                p.chromatic_aberration,
+                (self.settings.seed % 9973) as f32,
+                frame % 4096.0,
+                0.0,
+            ],
+            size: [
+                opts.width as f32,
+                opts.height as f32,
+                1.0 / opts.width as f32,
+                1.0 / opts.height as f32,
+            ],
+        };
+        self.gpu
+            .queue
+            .write_buffer(&self.composite.uniform, 0, bytemuck::bytes_of(&u));
+    }
+
+    /// Record and submit the GPU work for the prepared frame, including the
+    /// copy into the readback buffer.
+    pub fn encode(&mut self) -> wgpu::SubmissionIndex {
+        let sized = self.sized.as_ref().expect("prepare() first");
+        let t = &sized.targets;
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("frame"),
+            });
+        {
+            let (view, resolve) = match &t.msaa {
+                Some(msaa) => (msaa, Some(&t.hdr)),
+                None => (&t.hdr, None),
+            };
+            let _scene = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: resolve,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &t.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+        }
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("composite"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &t.output_view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.composite.pipeline);
+            pass.set_bind_group(0, &sized.composite_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        enc.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &t.output,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &t.readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(t.padded_row),
+                    rows_per_image: Some(t.height),
+                },
+            },
+            wgpu::Extent3d {
+                width: t.width,
+                height: t.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.gpu.queue.submit(Some(enc.finish()))
+    }
+
+    /// Wait for the submitted frame and copy it out.
+    pub fn read_back(&mut self) -> Result<Image, RenderError> {
+        let t = &self.sized.as_ref().expect("encode() first").targets;
+        let slice = t.readback.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        self.gpu
+            .device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: None,
+            })
+            .map_err(|e| RenderError::Readback(e.to_string()))?;
+        rx.recv()
+            .map_err(|e| RenderError::Readback(e.to_string()))?
+            .map_err(|e| RenderError::Readback(e.to_string()))?;
+        let mut data = Vec::with_capacity((t.width * t.height * 4) as usize);
+        {
+            let view = slice
+                .get_mapped_range()
+                .map_err(|e| RenderError::Readback(format!("{e:?}")))?;
+            for row in 0..t.height {
+                let start = (row * t.padded_row) as usize;
+                data.extend_from_slice(&view[start..start + (t.width * 4) as usize]);
+            }
+        }
+        t.readback.unmap();
+        Ok(Image {
+            width: t.width,
+            height: t.height,
+            data,
+        })
+    }
+
+    /// Render one frame at `t` seconds.
+    pub fn render(&mut self, t: f64, opts: RenderOptions) -> Result<Image, RenderError> {
+        self.prepare(t, opts);
+        self.encode();
+        self.read_back()
+    }
+}

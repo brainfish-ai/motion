@@ -14,6 +14,9 @@ motion-sdk-core.workspace = true
 motion-sdk-spec.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
+wgpu.workspace = true
+pollster.workspace = true
+png.workspace = true
 
 [lints]
 workspace = true
