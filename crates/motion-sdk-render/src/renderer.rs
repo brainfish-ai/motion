@@ -478,6 +478,80 @@ impl Renderer {
         Ok(())
     }
 
+    /// glTF models the scene uses that are not loaded yet (their `src`s).
+    /// Until loaded, those nodes draw nothing.
+    pub fn missing_models(&self) -> &[String] {
+        self.meshes.missing_models()
+    }
+
+    /// Load a model from its `.glb` / `.gltf` bytes (see
+    /// [`Renderer::missing_models`]). A `.gltf` whose buffers live in other
+    /// files needs [`Renderer::load_models`] (native) to find them.
+    #[cfg(feature = "models")]
+    pub fn load_model(
+        &mut self,
+        scene: &Scene,
+        src: &str,
+        bytes: &[u8],
+    ) -> Result<(), RenderError> {
+        let mut no_files = |uri: &str| Err(format!("buffer `{uri}`: embed buffers (use .glb)"));
+        let model = crate::model::Model::parse(bytes, &mut no_files).map_err(RenderError::Model)?;
+        self.insert_model(scene, src, model);
+        Ok(())
+    }
+
+    /// Without the `models` feature (the lean browser player), models
+    /// cannot load: the loader picks the authoring bundle for them.
+    #[cfg(not(feature = "models"))]
+    pub fn load_model(&mut self, _: &Scene, src: &str, _: &[u8]) -> Result<(), RenderError> {
+        Err(RenderError::Model(format!(
+            "`{src}`: this bundle has no glTF import (load the authoring bundle)"
+        )))
+    }
+
+    #[cfg(feature = "models")]
+    fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
+        self.meshes.insert_model(src, model);
+        self.meshes.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            &scene.expanded(),
+            self.evaluator.graph(),
+        );
+    }
+
+    /// Load every missing model: data URIs, and files relative to `base`
+    /// (the scene's folder), including a `.gltf`'s separate buffers.
+    /// Returns one error per model that failed; those draw nothing.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "models"))]
+    pub fn load_models(&mut self, scene: &Scene, base: &std::path::Path) -> Vec<RenderError> {
+        let mut errors = Vec::new();
+        for src in self.missing_models().to_vec() {
+            let err = |m: String| RenderError::Model(format!("`{src}`: {m}"));
+            let path = base.join(src.trim());
+            let bytes = match src.trim().strip_prefix("data:") {
+                Some(rest) => rest
+                    .split_once(";base64,")
+                    .and_then(|(_, d)| crate::texture::base64(d))
+                    .ok_or_else(|| "data URI is not base64".to_string()),
+                None if src.starts_with("http://") || src.starts_with("https://") => {
+                    Err("URLs load in the browser only; download the model and use a path".into())
+                }
+                None => std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display())),
+            };
+            let dir = path.parent().unwrap_or(base).to_path_buf();
+            let mut files = |uri: &str| {
+                std::fs::read(dir.join(uri))
+                    .map_err(|e| format!("{}: {e}", dir.join(uri).display()))
+            };
+            match bytes.and_then(|b| crate::model::Model::parse(&b, &mut files)) {
+                Ok(model) => self.insert_model(scene, &src, model),
+                Err(m) => errors.push(err(m)),
+            }
+        }
+        errors
+    }
+
     /// Decode and load every missing texture: data URIs, and file paths
     /// relative to `base` (the scene's folder). Returns one error per
     /// texture that failed; those keep drawing as plain colour.

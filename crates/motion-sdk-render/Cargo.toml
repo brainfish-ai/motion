@@ -17,6 +17,7 @@ bytemuck.workspace = true
 wgpu.workspace = true
 png.workspace = true
 ab_glyph.workspace = true
+serde_json = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan", "gles"] }
@@ -24,10 +25,13 @@ pollster.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
-default = ["embedded-fonts"]
+default = ["embedded-fonts", "models"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
+# glTF import (`model` geometry). The lean browser player leaves it out; the
+# authoring and WebGL bundles have it.
+models = ["dep:serde_json"]
 
 [lints]
 workspace = true
