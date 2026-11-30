@@ -1,0 +1,19 @@
+[package]
+name = "motion-sdk-spec"
+description = "Declarative, agent-facing scene + timeline spec for Motion SDK (types, JSON Schema, validation, JSON patches)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+serde_path_to_error.workspace = true
+
+[lints]
+workspace = true

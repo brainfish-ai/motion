@@ -1,0 +1,49 @@
+//! # motion-sdk-spec
+//!
+//! The declarative, agent-facing scene + timeline specification for Motion SDK.
+//! Agents write (or stream, as small JSON patches) a JSON document conforming to
+//! this spec; the runtime renders it deterministically.
+
+pub mod camera;
+pub mod color;
+pub mod easing;
+pub mod export;
+pub mod instancing;
+pub mod light;
+pub mod material;
+pub mod node;
+pub mod patch;
+pub mod scene;
+pub mod schema;
+pub mod state_machine;
+pub mod timeline;
+pub mod validate;
+
+pub use camera::*;
+pub use color::*;
+pub use easing::*;
+pub use export::*;
+pub use instancing::*;
+pub use light::*;
+pub use material::*;
+pub use node::*;
+pub use patch::*;
+pub use scene::*;
+pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
+pub use state_machine::*;
+pub use timeline::*;
+pub use validate::{
+    did_you_mean, validate_scene, validate_str, validate_value, Issue, Mode, Report, Severity,
+    Validated,
+};
+
+/// Version of the scene spec understood by this crate.
+pub const SPEC_VERSION: &str = "0.1";
+
+/// A 3D vector `[x, y, z]`.
+pub type Vec3 = [f32; 3];
+
+/// Compiles and runs the Rust snippets in the repository README.
+#[doc = include_str!("../../../README.md")]
+#[cfg(doctest)]
+pub struct ReadmeDoctests;

@@ -1,0 +1,16 @@
+[package]
+name = "motion-sdk-render"
+description = "Motion SDK lean wgpu renderer (planned)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-core.workspace = true
+
+[lints]
+workspace = true

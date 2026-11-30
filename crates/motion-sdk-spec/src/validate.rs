@@ -1,0 +1,1708 @@
+//! Validation with agent-friendly, structured issues.
+//!
+//! Every issue carries a JSON Pointer `path`, a human `message` and a concrete
+//! `suggested_fix` an agent can apply directly (often a ready-made JSON patch
+//! or a "did you mean" correction).
+//!
+//! Validation runs in two phases:
+//! 1. **Structural** - typed deserialization with path tracking. Typos, wrong
+//!    types and unknown enum values are reported with did-you-mean fixes.
+//!    This phase stops at the first structural error.
+//! 2. **Semantic** - references, ranges, ordering, hierarchy cycles, loop
+//!    seams, export constraints. All issues are collected.
+//!
+//! In [`Mode::Streaming`] dangling references (a node using a material the
+//! agent hasn't written yet, a transition to a state not yet declared, ...)
+//! are warnings, so partially streamed scenes stay renderable. In
+//! [`Mode::Final`] they are errors.
+
+use std::fmt;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::*;
+
+/// How strict validation is about not-yet-written references.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    /// While an agent is streaming patches: dangling references are warnings.
+    #[default]
+    Streaming,
+    /// Finished document: dangling references are errors.
+    Final,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    /// The scene cannot be rendered as written.
+    Error,
+    /// Renders, but probably not what was intended.
+    Warning,
+}
+
+/// A single validation finding.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Issue {
+    pub severity: Severity,
+    /// Stable machine-readable code, e.g. `unknown_field`, `dangling_ref`.
+    pub code: String,
+    /// JSON Pointer (RFC 6901) to the offending value; `""` is the root.
+    pub path: String,
+    pub message: String,
+    /// A concrete correction the agent can apply.
+    pub suggested_fix: String,
+}
+
+impl fmt::Display for Issue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sev = match self.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        let path = if self.path.is_empty() {
+            "/"
+        } else {
+            &self.path
+        };
+        write!(
+            f,
+            "{sev}[{}] {path}: {} (fix: {})",
+            self.code, self.message, self.suggested_fix
+        )
+    }
+}
+
+/// All findings for a document.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Report {
+    pub issues: Vec<Issue>,
+}
+
+impl Report {
+    pub fn errors(&self) -> impl Iterator<Item = &Issue> {
+        self.issues.iter().filter(|i| i.severity == Severity::Error)
+    }
+
+    pub fn warnings(&self) -> impl Iterator<Item = &Issue> {
+        self.issues
+            .iter()
+            .filter(|i| i.severity == Severity::Warning)
+    }
+
+    /// No errors (warnings allowed): the scene can be rendered.
+    pub fn is_ok(&self) -> bool {
+        self.errors().next().is_none()
+    }
+
+    /// No issues at all.
+    pub fn is_clean(&self) -> bool {
+        self.issues.is_empty()
+    }
+
+    fn push(&mut self, severity: Severity, code: &str, path: String, message: String, fix: String) {
+        self.issues.push(Issue {
+            severity,
+            code: code.to_string(),
+            path,
+            message,
+            suggested_fix: fix,
+        });
+    }
+
+    fn error(
+        &mut self,
+        code: &str,
+        path: String,
+        message: impl Into<String>,
+        fix: impl Into<String>,
+    ) {
+        self.push(Severity::Error, code, path, message.into(), fix.into());
+    }
+
+    fn warn(
+        &mut self,
+        code: &str,
+        path: String,
+        message: impl Into<String>,
+        fix: impl Into<String>,
+    ) {
+        self.push(Severity::Warning, code, path, message.into(), fix.into());
+    }
+}
+
+impl fmt::Display for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for i in &self.issues {
+            writeln!(f, "{i}")?;
+        }
+        Ok(())
+    }
+}
+
+/// Result of validating a document: the typed scene (when it parsed) and the
+/// report.
+#[derive(Debug, Clone)]
+pub struct Validated {
+    pub scene: Option<Scene>,
+    pub report: Report,
+}
+
+impl Validated {
+    /// The scene, only if it parsed and has no errors.
+    pub fn renderable(&self) -> Option<&Scene> {
+        self.scene.as_ref().filter(|_| self.report.is_ok())
+    }
+}
+
+/// Validate JSON text.
+pub fn validate_str(json: &str, mode: Mode) -> Validated {
+    match serde_json::from_str::<Value>(json) {
+        Ok(v) => validate_value(&v, mode),
+        Err(e) => {
+            let mut report = Report::default();
+            report.error(
+                "invalid_json",
+                String::new(),
+                format!("not valid JSON: {e}"),
+                "send a single complete JSON object; check for trailing commas, unquoted keys or truncated output",
+            );
+            Validated {
+                scene: None,
+                report,
+            }
+        }
+    }
+}
+
+/// Validate a JSON value (structural + semantic).
+pub fn validate_value(value: &Value, mode: Mode) -> Validated {
+    match serde_path_to_error::deserialize::<_, Scene>(value) {
+        Ok(scene) => {
+            let report = validate_scene(&scene, mode);
+            Validated {
+                scene: Some(scene),
+                report,
+            }
+        }
+        Err(err) => {
+            let mut report = Report::default();
+            report.issues.push(structural_issue(&err));
+            Validated {
+                scene: None,
+                report,
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Structural errors
+// ---------------------------------------------------------------------------
+
+fn pointer_from_path(path: &serde_path_to_error::Path) -> String {
+    use serde_path_to_error::Segment;
+    let mut out = String::new();
+    for seg in path.iter() {
+        match seg {
+            Segment::Seq { index } => {
+                out.push('/');
+                out.push_str(&index.to_string());
+            }
+            Segment::Map { key } => {
+                out.push('/');
+                out.push_str(&escape_pointer(key));
+            }
+            Segment::Enum { variant } => {
+                out.push('/');
+                out.push_str(&escape_pointer(variant));
+            }
+            Segment::Unknown => {}
+        }
+    }
+    out
+}
+
+/// Escape a single JSON Pointer reference token.
+pub fn escape_pointer(token: &str) -> String {
+    token.replace('~', "~0").replace('/', "~1")
+}
+
+/// Build a JSON Pointer from raw tokens.
+pub fn pointer<I, S>(tokens: I) -> String
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    tokens
+        .into_iter()
+        .map(|t| format!("/{}", escape_pointer(t.as_ref())))
+        .collect()
+}
+
+/// Extract backtick-quoted words from a serde message.
+fn backticked(msg: &str) -> Vec<&str> {
+    msg.split('`').skip(1).step_by(2).collect()
+}
+
+fn structural_issue(err: &serde_path_to_error::Error<serde_json::Error>) -> Issue {
+    let path = pointer_from_path(err.path());
+    let msg = err.inner().to_string();
+    let words = backticked(&msg);
+    let (code, fix) = if msg.starts_with("unknown field") {
+        let bad = words.first().copied().unwrap_or("");
+        let expected: Vec<&str> = words.iter().skip(1).copied().collect();
+        let parent = path.rsplit_once('/').map(|(p, _)| p).unwrap_or("");
+        let fix = match did_you_mean(bad, expected.iter().copied()) {
+            Some(s) => format!(
+                "did you mean `{s}`? rename the key: {{\"op\":\"move\",\"from\":\"{path}\",\"path\":\"{parent}/{}\"}}",
+                escape_pointer(s)
+            ),
+            None if expected.is_empty() => format!("remove `{bad}`: this object takes no fields"),
+            None => format!("remove `{bad}`; allowed fields: {}", expected.join(", ")),
+        };
+        ("unknown_field", fix)
+    } else if msg.starts_with("unknown variant") {
+        let bad = words.first().copied().unwrap_or("");
+        let expected: Vec<&str> = words.iter().skip(1).copied().collect();
+        let fix = if matches!(bad, "type" | "kind") {
+            format!(
+                "variants are written as a single key, e.g. {{\"{}\": {{...}}}} instead of {{\"{bad}\": \"...\"}}; options: {}",
+                expected.first().copied().unwrap_or("name"),
+                expected.join(", ")
+            )
+        } else {
+            match did_you_mean(bad, expected.iter().copied()) {
+                Some(s) => format!("did you mean `{s}`?"),
+                None => format!("use one of: {}", expected.join(", ")),
+            }
+        };
+        ("unknown_variant", fix)
+    } else if msg.starts_with("missing field") {
+        let field = words.first().copied().unwrap_or("");
+        (
+            "missing_field",
+            format!("add the required field `{field}` at {path}/{field}"),
+        )
+    } else if msg.starts_with("invalid type") {
+        let expected = msg
+            .rsplit_once("expected ")
+            .map(|(_, e)| e)
+            .unwrap_or("another type");
+        (
+            "invalid_type",
+            format!("replace the value with {}", humanize_expected(expected)),
+        )
+    } else if msg.starts_with("invalid length") {
+        let expected = msg.rsplit_once("expected ").map(|(_, e)| e).unwrap_or("");
+        (
+            "invalid_length",
+            format!(
+                "use {}, e.g. [0, 1, 0] for a vector",
+                humanize_expected(expected)
+            ),
+        )
+    } else if msg.starts_with("invalid color") {
+        (
+            "invalid_color",
+            "use a hex string like \"#ff3366\" (or \"#ff336680\" with alpha)".to_string(),
+        )
+    } else if msg.contains("untagged enum AnimValue") {
+        (
+            "invalid_value",
+            "a keyframe/state value must be a number, an [x, y, z] array, or a hex color like \"#ff3366\"".to_string(),
+        )
+    } else {
+        (
+            "invalid_value",
+            "check the value against schema/scene.schema.json".to_string(),
+        )
+    };
+    Issue {
+        severity: Severity::Error,
+        code: code.to_string(),
+        path,
+        message: msg,
+        suggested_fix: fix,
+    }
+}
+
+fn humanize_expected(e: &str) -> String {
+    match e {
+        "f32" | "f64" => "a number".to_string(),
+        "u32" | "u64" | "u8" => "a non-negative integer".to_string(),
+        "a boolean" | "a string" | "a sequence" | "a map" => e.to_string(),
+        other => other.trim_end_matches('.').to_string(),
+    }
+}
+
+/// Closest candidate by edit distance (or prefix), if reasonably close.
+pub fn did_you_mean<'a>(
+    input: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
+    let input_l = input.to_ascii_lowercase();
+    let mut best: Option<(&str, usize)> = None;
+    for c in candidates {
+        let cl = c.to_ascii_lowercase();
+        let mut d = levenshtein(&input_l, &cl);
+        if !input_l.is_empty() && (cl.starts_with(&input_l) || input_l.starts_with(&cl)) {
+            d = d.min(1);
+        }
+        if best.is_none_or(|(_, bd)| d < bd) {
+            best = Some((c, d));
+        }
+    }
+    let limit = (input.chars().count() / 3).max(2);
+    best.filter(|(_, d)| *d <= limit).map(|(c, _)| c)
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut cur = vec![0; b.len() + 1];
+    for (i, ca) in a.chars().enumerate() {
+        cur[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cost = usize::from(ca != *cb);
+            cur[j + 1] = (prev[j] + cost).min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    prev[b.len()]
+}
+
+// ---------------------------------------------------------------------------
+// Semantic validation
+// ---------------------------------------------------------------------------
+
+struct Ctx<'a> {
+    scene: &'a Scene,
+    mode: Mode,
+    report: Report,
+}
+
+impl Ctx<'_> {
+    /// Missing reference: warning while streaming, error when final.
+    fn dangling(&mut self, path: String, message: String, fix: String) {
+        let sev = match self.mode {
+            Mode::Streaming => Severity::Warning,
+            Mode::Final => Severity::Error,
+        };
+        self.report.push(sev, "dangling_ref", path, message, fix);
+    }
+
+    fn range(&mut self, path: String, what: &str, v: f64, min: f64, max: f64) {
+        if !(v >= min && v <= max) {
+            let clamped = v.clamp(min, max);
+            self.report.error(
+                "out_of_range",
+                path.clone(),
+                format!("{what} is {v}, must be between {min} and {max}"),
+                format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":{clamped}}}"),
+            );
+        }
+    }
+
+    fn positive(&mut self, path: String, what: &str, v: f64) {
+        if v <= 0.0 {
+            self.report.error(
+                "out_of_range",
+                path.clone(),
+                format!("{what} must be greater than 0 (got {v})"),
+                format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":1}}"),
+            );
+        }
+    }
+
+    fn node_ids(&self) -> impl Iterator<Item = &str> {
+        self.scene.nodes.keys().map(String::as_str)
+    }
+
+    fn suggest_node(&self, missing: &str) -> String {
+        match did_you_mean(missing, self.node_ids()) {
+            Some(s) => format!("did you mean node `{s}`? otherwise add it: {{\"op\":\"add\",\"path\":\"/nodes/{}\",\"value\":{{}}}}", escape_pointer(missing)),
+            None => format!("add the node first: {{\"op\":\"add\",\"path\":\"/nodes/{}\",\"value\":{{}}}}", escape_pointer(missing)),
+        }
+    }
+}
+
+/// Semantic validation of an already-parsed scene.
+pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
+    let mut cx = Ctx {
+        scene,
+        mode,
+        report: Report::default(),
+    };
+    if scene.version != SPEC_VERSION {
+        cx.report.warn(
+            "version_mismatch",
+            "/version".into(),
+            format!(
+                "document targets spec {}, this runtime implements {SPEC_VERSION}",
+                scene.version
+            ),
+            format!("{{\"op\":\"replace\",\"path\":\"/version\",\"value\":\"{SPEC_VERSION}\"}}"),
+        );
+    }
+    check_canvas(&mut cx);
+    check_camera(&mut cx);
+    check_lighting(&mut cx);
+    check_post(&mut cx);
+    check_materials(&mut cx);
+    check_nodes(&mut cx);
+    check_timeline(&mut cx, &scene.timeline, "/timeline".to_string());
+    for (name, clip) in &scene.clips {
+        check_timeline(&mut cx, clip, pointer(["clips", name]));
+    }
+    check_state_machines(&mut cx);
+    check_exports(&mut cx);
+    cx.report
+}
+
+fn check_canvas(cx: &mut Ctx) {
+    let c = &cx.scene.canvas;
+    cx.range(
+        "/canvas/width".into(),
+        "canvas width",
+        c.width as f64,
+        16.0,
+        8192.0,
+    );
+    cx.range(
+        "/canvas/height".into(),
+        "canvas height",
+        c.height as f64,
+        16.0,
+        8192.0,
+    );
+    cx.range("/canvas/fps".into(), "fps", c.fps as f64, 1.0, 120.0);
+}
+
+fn check_camera(cx: &mut Ctx) {
+    let c = cx.scene.camera.clone();
+    cx.range("/camera/fov".into(), "fov", c.fov as f64, 1.0, 179.0);
+    cx.positive("/camera/near".into(), "near plane", c.near as f64);
+    cx.positive(
+        "/camera/ortho_height".into(),
+        "ortho_height",
+        c.ortho_height as f64,
+    );
+    if c.far <= c.near {
+        cx.report.error(
+            "out_of_range",
+            "/camera/far".into(),
+            format!("far ({}) must be greater than near ({})", c.far, c.near),
+            format!(
+                "{{\"op\":\"replace\",\"path\":\"/camera/far\",\"value\":{}}}",
+                (c.near * 1000.0).max(100.0)
+            ),
+        );
+    }
+    if c.position == c.target {
+        cx.report.error(
+            "degenerate_camera",
+            "/camera/target".into(),
+            "camera position and target are the same point, so the view direction is undefined",
+            "move the camera back, e.g. {\"op\":\"replace\",\"path\":\"/camera/position\",\"value\":[0,0,6]}",
+        );
+    }
+    if let Some(m) = &c.camera_move {
+        cx.range(
+            "/camera/move/amount".into(),
+            "camera move amount",
+            m.amount as f64,
+            0.0,
+            10.0,
+        );
+        if let Some(d) = m.duration {
+            cx.positive("/camera/move/duration".into(), "camera move duration", d);
+        }
+        check_easing(cx, &m.easing, "/camera/move/easing".into());
+    }
+}
+
+fn check_lighting(cx: &mut Ctx) {
+    let l = cx.scene.lighting.clone();
+    cx.range(
+        "/lighting/rig_intensity".into(),
+        "rig_intensity",
+        l.rig_intensity as f64,
+        0.0,
+        10.0,
+    );
+    if l.rig.is_none() && l.lights.is_empty() {
+        cx.report.warn(
+            "no_lights",
+            "/lighting".into(),
+            "the scene has no lights; lit materials will render black",
+            "{\"op\":\"replace\",\"path\":\"/lighting/rig\",\"value\":\"studio_soft\"}",
+        );
+    }
+    for (id, light) in &l.lights {
+        let base = pointer(["lighting", "lights", id]);
+        if light.intensity() < 0.0 {
+            cx.report.error(
+                "out_of_range",
+                base.clone(),
+                "light intensity must be >= 0",
+                "set intensity to a positive number such as 1",
+            );
+        }
+        if let Light::Spot {
+            angle, penumbra, ..
+        } = light
+        {
+            cx.range(
+                format!("{base}/spot/angle"),
+                "spot angle",
+                *angle as f64,
+                0.1,
+                89.0,
+            );
+            cx.range(
+                format!("{base}/spot/penumbra"),
+                "penumbra",
+                *penumbra as f64,
+                0.0,
+                1.0,
+            );
+        }
+        if let Light::Directional { direction, .. } = light {
+            if direction.iter().all(|v| *v == 0.0) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/directional/direction"),
+                    "direction must not be [0,0,0]",
+                    "point it down and forward, e.g. [-0.4, -1, -0.6]",
+                );
+            }
+        }
+    }
+    if let Some(f) = &cx.scene.environment.fog {
+        let d = f.density as f64;
+        cx.range(
+            "/environment/fog/density".into(),
+            "fog density",
+            d,
+            0.0,
+            1.0,
+        );
+    }
+}
+
+fn check_post(cx: &mut Ctx) {
+    let p = cx.scene.post.clone();
+    cx.range("/post/bloom".into(), "bloom", p.bloom as f64, 0.0, 2.0);
+    cx.range(
+        "/post/vignette".into(),
+        "vignette",
+        p.vignette as f64,
+        0.0,
+        1.0,
+    );
+    cx.range("/post/grain".into(), "grain", p.grain as f64, 0.0, 1.0);
+    cx.range(
+        "/post/chromatic_aberration".into(),
+        "chromatic_aberration",
+        p.chromatic_aberration as f64,
+        0.0,
+        1.0,
+    );
+    if ![1, 2, 4, 8].contains(&p.msaa) {
+        cx.report.error(
+            "out_of_range",
+            "/post/msaa".into(),
+            format!("msaa must be 1, 2, 4 or 8 (got {})", p.msaa),
+            "{\"op\":\"replace\",\"path\":\"/post/msaa\",\"value\":4}",
+        );
+    }
+}
+
+fn check_materials(cx: &mut Ctx) {
+    for (name, m) in &cx.scene.materials.clone() {
+        let base = pointer(["materials", name]);
+        check_id(cx, name, &base, "material");
+        let unit = [
+            ("metalness", m.metalness),
+            ("roughness", m.roughness),
+            ("transmission", m.transmission),
+            ("clearcoat", m.clearcoat),
+            ("iridescence", m.iridescence),
+            ("opacity", m.opacity),
+        ];
+        for (field, v) in unit {
+            if let Some(v) = v {
+                cx.range(format!("{base}/{field}"), field, v as f64, 0.0, 1.0);
+            }
+        }
+        if let Some(v) = m.ior {
+            cx.range(format!("{base}/ior"), "ior", v as f64, 1.0, 3.0);
+        }
+        if let Some(v) = m.emissive_intensity {
+            cx.range(
+                format!("{base}/emissive_intensity"),
+                "emissive_intensity",
+                v as f64,
+                0.0,
+                100.0,
+            );
+        }
+        if cx.mode == Mode::Final
+            && !cx
+                .scene
+                .nodes
+                .values()
+                .any(|n| n.material() == Some(name.as_str()))
+        {
+            cx.report.warn(
+                "unused",
+                base,
+                format!("material `{name}` is not used by any node"),
+                "remove it or reference it from a mesh/text node via \"material\"",
+            );
+        }
+    }
+}
+
+fn check_id(cx: &mut Ctx, id: &str, path: &str, what: &str) {
+    let ok = !id.is_empty()
+        && id.len() <= 64
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        && !id.starts_with('$');
+    if !ok {
+        let fixed: String = id
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .take(64)
+            .collect();
+        let fixed = if fixed.is_empty() {
+            format!("{what}_1")
+        } else {
+            fixed
+        };
+        cx.report.error(
+            "invalid_id",
+            path.to_string(),
+            format!("{what} id `{id}` must be 1-64 chars of [A-Za-z0-9_-] (ids are used in JSON Pointer paths)"),
+            format!("rename it to `{fixed}`"),
+        );
+    }
+}
+
+fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
+    if let Some(preset) = r.strip_prefix(PRESET_REF_PREFIX) {
+        if MaterialPreset::from_name(preset).is_none() {
+            let names = MaterialPreset::ALL.map(MaterialPreset::name);
+            let fix = match did_you_mean(preset, names) {
+                Some(s) => format!("did you mean \"preset:{s}\"?"),
+                None => format!(
+                    "use one of: {}",
+                    names.map(|n| format!("preset:{n}")).join(", ")
+                ),
+            };
+            cx.report.error(
+                "unknown_preset",
+                path,
+                format!("unknown material preset `{preset}`"),
+                fix,
+            );
+        }
+        return;
+    }
+    if cx.scene.materials.contains_key(r) {
+        return;
+    }
+    let fix = if MaterialPreset::from_name(r).is_some() {
+        format!("to use the built-in preset write \"preset:{r}\", or define it: {{\"op\":\"add\",\"path\":\"/materials/{r}\",\"value\":{{\"preset\":\"{r}\"}}}}")
+    } else if let Some(s) = did_you_mean(r, cx.scene.materials.keys().map(String::as_str)) {
+        format!("did you mean material `{s}`?")
+    } else {
+        format!("define it: {{\"op\":\"add\",\"path\":\"/materials/{}\",\"value\":{{\"preset\":\"glossy_plastic\"}}}}", escape_pointer(r))
+    };
+    cx.dangling(
+        path,
+        format!("material `{r}` is not defined (the default material is used meanwhile)"),
+        fix,
+    );
+}
+
+fn check_nodes(cx: &mut Ctx) {
+    let scene = cx.scene;
+    for (id, node) in &scene.nodes {
+        let base = pointer(["nodes", id]);
+        check_id(cx, id, &base, "node");
+        if node.content_count() > 1 {
+            cx.report.error(
+                "multiple_content",
+                base.clone(),
+                "a node can carry only one of `mesh`, `text`, `particles`",
+                "keep one and move the others into child nodes with \"parent\": \"<this id>\"",
+            );
+        }
+        if let Some(p) = &node.parent {
+            if p == id {
+                cx.report.error(
+                    "cycle",
+                    format!("{base}/parent"),
+                    "a node cannot be its own parent",
+                    format!("{{\"op\":\"remove\",\"path\":\"{base}/parent\"}}"),
+                );
+            } else if !scene.nodes.contains_key(p) {
+                let fix = cx.suggest_node(p);
+                cx.dangling(
+                    format!("{base}/parent"),
+                    format!("parent node `{p}` does not exist (rendered as a root node meanwhile)"),
+                    fix,
+                );
+            } else if scene.ancestors(id).contains(&id.as_str()) || has_cycle(scene, id) {
+                cx.report.error(
+                    "cycle",
+                    format!("{base}/parent"),
+                    format!("parent chain of `{id}` loops back on itself"),
+                    format!("{{\"op\":\"remove\",\"path\":\"{base}/parent\"}}"),
+                );
+            }
+        }
+        cx.range(
+            format!("{base}/opacity"),
+            "opacity",
+            node.opacity as f64,
+            0.0,
+            1.0,
+        );
+        if node.transform.scale.contains(&0.0) {
+            cx.report.warn(
+                "zero_scale",
+                format!("{base}/transform/scale"),
+                "a zero scale component makes the node invisible",
+                "use a small positive value such as 0.001 if you want to animate it in",
+            );
+        }
+        if let Some(m) = &node.mesh {
+            check_geometry(cx, &m.geometry, format!("{base}/mesh/geometry"));
+            if let Some(r) = &m.material {
+                check_material_ref(cx, r, format!("{base}/mesh/material"));
+            }
+            if let Some(inst) = &m.instances {
+                check_instances(cx, inst, format!("{base}/mesh/instances"));
+            }
+        }
+        if let Some(t) = &node.text {
+            if t.content.trim().is_empty() {
+                cx.report.warn(
+                    "empty_text",
+                    format!("{base}/text/content"),
+                    "text content is empty",
+                    "set \"content\" to the words to display",
+                );
+            }
+            cx.positive(format!("{base}/text/size"), "text size", t.size as f64);
+            if t.depth < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/text/depth"),
+                    "depth must be >= 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/text/depth\",\"value\":0}}"),
+                );
+            }
+            if let Some(r) = &t.material {
+                check_material_ref(cx, r, format!("{base}/text/material"));
+            }
+        }
+        if let Some(p) = &node.particles {
+            cx.range(
+                format!("{base}/particles/count"),
+                "particle count",
+                p.count as f64,
+                1.0,
+                100_000.0,
+            );
+            cx.positive(
+                format!("{base}/particles/lifetime"),
+                "particle lifetime",
+                p.lifetime,
+            );
+            cx.positive(
+                format!("{base}/particles/size"),
+                "particle size",
+                p.size as f64,
+            );
+            if let Emitter::Surface { node: src } = &p.emitter {
+                if !scene.nodes.get(src).is_some_and(|n| n.mesh.is_some()) {
+                    let fix = cx.suggest_node(src);
+                    cx.dangling(
+                        format!("{base}/particles/emitter/surface/node"),
+                        format!("surface emitter node `{src}` does not exist or has no mesh"),
+                        fix,
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
+    let n = inst.count();
+    if n == 0 {
+        cx.report.warn(
+            "empty_instances",
+            base.clone(),
+            "instances expand to zero copies, so nothing is drawn",
+            "use a count of at least 1 or remove `instances`",
+        );
+    }
+    if n > MAX_INSTANCES as u64 {
+        cx.report.error(
+            "over_budget",
+            base.clone(),
+            format!("{n} instances exceeds the limit of {MAX_INSTANCES}"),
+            "reduce the count, or use particles for very large point clouds",
+        );
+    }
+    match inst {
+        Instances::Ring { radius, .. } => {
+            cx.positive(format!("{base}/ring/radius"), "ring radius", *radius as f64)
+        }
+        Instances::Scatter {
+            radius,
+            scale_jitter,
+            ..
+        } => {
+            cx.positive(
+                format!("{base}/scatter/radius"),
+                "scatter radius",
+                *radius as f64,
+            );
+            cx.range(
+                format!("{base}/scatter/scale_jitter"),
+                "scale_jitter",
+                *scale_jitter as f64,
+                0.0,
+                1.0,
+            );
+        }
+        _ => {}
+    }
+}
+
+fn has_cycle(scene: &Scene, start: &str) -> bool {
+    let mut cur = scene.nodes.get(start).and_then(|n| n.parent.as_deref());
+    let mut steps = 0;
+    while let Some(p) = cur {
+        if p == start {
+            return true;
+        }
+        steps += 1;
+        if steps > scene.nodes.len() {
+            return true;
+        }
+        cur = scene.nodes.get(p).and_then(|n| n.parent.as_deref());
+    }
+    false
+}
+
+fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
+    let pos = |cx: &mut Ctx, variant: &str, field: &str, v: f32| {
+        cx.positive(format!("{base}/{variant}/{field}"), field, v as f64)
+    };
+    match g {
+        Geometry::Box { size } | Geometry::RoundedBox { size, .. } => {
+            let variant = if matches!(g, Geometry::Box { .. }) {
+                "box"
+            } else {
+                "rounded_box"
+            };
+            if size.iter().any(|v| *v <= 0.0) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/{variant}/size"),
+                    "box size components must be > 0",
+                    "use e.g. [1, 1, 1]",
+                );
+            }
+            if let Geometry::RoundedBox { radius, size } = g {
+                let max = size.iter().cloned().fold(f32::MAX, f32::min) / 2.0;
+                cx.range(
+                    format!("{base}/rounded_box/radius"),
+                    "corner radius",
+                    *radius as f64,
+                    0.0,
+                    max as f64,
+                );
+            }
+        }
+        Geometry::Sphere { radius, segments } => {
+            pos(cx, "sphere", "radius", *radius);
+            cx.range(
+                format!("{base}/sphere/segments"),
+                "segments",
+                *segments as f64,
+                3.0,
+                256.0,
+            );
+        }
+        Geometry::Plane { size } => {
+            if size.iter().any(|v| *v <= 0.0) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/plane/size"),
+                    "plane size must be > 0",
+                    "use e.g. [4, 4]",
+                );
+            }
+        }
+        Geometry::Cylinder { radius, height } => {
+            pos(cx, "cylinder", "radius", *radius);
+            pos(cx, "cylinder", "height", *height);
+        }
+        Geometry::Cone { radius, height } => {
+            pos(cx, "cone", "radius", *radius);
+            pos(cx, "cone", "height", *height);
+        }
+        Geometry::Capsule { radius, length } => {
+            pos(cx, "capsule", "radius", *radius);
+            if *length < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/capsule/length"),
+                    "capsule length must be >= 0",
+                    "use e.g. 1",
+                );
+            }
+        }
+        Geometry::Torus { radius, tube } => {
+            pos(cx, "torus", "radius", *radius);
+            pos(cx, "torus", "tube", *tube);
+        }
+        Geometry::TorusKnot { radius, tube, p, q } => {
+            pos(cx, "torus_knot", "radius", *radius);
+            pos(cx, "torus_knot", "tube", *tube);
+            if *p == 0 || *q == 0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/torus_knot"),
+                    "p and q must be >= 1",
+                    "use the classic trefoil: p = 2, q = 3",
+                );
+            }
+        }
+        Geometry::Icosahedron { radius, detail } => {
+            pos(cx, "icosahedron", "radius", *radius);
+            cx.range(
+                format!("{base}/icosahedron/detail"),
+                "detail",
+                *detail as f64,
+                0.0,
+                6.0,
+            );
+        }
+    }
+}
+
+fn check_easing(cx: &mut Ctx, e: &Easing, path: String) {
+    match e {
+        Easing::Spring(s) => {
+            cx.positive(
+                format!("{path}/spring/stiffness"),
+                "spring stiffness",
+                s.stiffness as f64,
+            );
+            cx.positive(format!("{path}/spring/mass"), "spring mass", s.mass as f64);
+            if s.damping < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{path}/spring/damping"),
+                    "spring damping must be >= 0",
+                    "use e.g. 12 for bouncy, 26 for smooth",
+                );
+            }
+        }
+        Easing::CubicBezier([x1, _, x2, _]) => {
+            cx.range(
+                format!("{path}/cubic_bezier/0"),
+                "bezier x1",
+                *x1 as f64,
+                0.0,
+                1.0,
+            );
+            cx.range(
+                format!("{path}/cubic_bezier/2"),
+                "bezier x2",
+                *x2 as f64,
+                0.0,
+                1.0,
+            );
+        }
+        Easing::Steps(n) if *n == 0 => {
+            cx.report.error(
+                "out_of_range",
+                format!("{path}/steps"),
+                "steps must be >= 1",
+                "use e.g. {\"steps\": 4}",
+            );
+        }
+        _ => {}
+    }
+}
+
+/// Check that `target`/`property`/`value` agree. Returns false if the target
+/// is unknown.
+fn check_target(cx: &mut Ctx, target: &str, property: Property, base: &str) -> bool {
+    if target == CAMERA_TARGET {
+        if !property.applies_to_camera() {
+            cx.report.error(
+                "invalid_property",
+                format!("{base}/property"),
+                format!("`{}` cannot be animated on the camera", property.name()),
+                "camera supports position, look_at and fov",
+            );
+        }
+        return true;
+    }
+    if !cx.scene.nodes.contains_key(target) {
+        let fix = if target.eq_ignore_ascii_case("camera") {
+            "use the reserved target \"$camera\"".to_string()
+        } else {
+            cx.suggest_node(target)
+        };
+        cx.dangling(
+            format!("{base}/target"),
+            format!("target `{target}` is not a node (ignored meanwhile)"),
+            fix,
+        );
+        return false;
+    }
+    if !property.applies_to_node() {
+        cx.report.error("invalid_property", format!("{base}/property"), format!("`{}` only applies to the camera", property.name()), "set \"target\": \"$camera\" or use position/rotation/scale/opacity/color/emissive_intensity");
+    }
+    true
+}
+
+fn check_value(cx: &mut Ctx, property: Property, value: &AnimValue, path: String) {
+    let want = property.value_kind();
+    if value.kind() != want {
+        cx.report.error(
+            "type_mismatch",
+            path,
+            format!(
+                "`{}` needs {} but got {}",
+                property.name(),
+                want.describe(),
+                value.kind().describe()
+            ),
+            format!("write the value as {}", want.describe()),
+        );
+        return;
+    }
+    if let AnimValue::Scalar(v) = value {
+        match property {
+            Property::Opacity => cx.range(path, "opacity", *v as f64, 0.0, 1.0),
+            Property::Fov => cx.range(path, "fov", *v as f64, 1.0, 179.0),
+            Property::EmissiveIntensity => {
+                cx.range(path, "emissive_intensity", *v as f64, 0.0, 100.0)
+            }
+            _ => {}
+        }
+    }
+}
+
+fn check_timeline(cx: &mut Ctx, tl: &Timeline, base: String) {
+    if tl.duration <= 0.0 && !tl.tracks.is_empty() {
+        cx.report.error(
+            "out_of_range",
+            format!("{base}/duration"),
+            "timeline duration must be > 0",
+            format!("{{\"op\":\"replace\",\"path\":\"{base}/duration\",\"value\":5}}"),
+        );
+    }
+    for (tid, track) in &tl.tracks {
+        let tb = format!("{base}/tracks/{}", escape_pointer(tid));
+        check_id(cx, tid, &tb, "track");
+        check_target(cx, &track.target, track.property, &tb);
+        if track.keyframes.is_empty() {
+            cx.report.warn("empty_track", format!("{tb}/keyframes"), "track has no keyframes and is ignored", format!("add keyframes: {{\"op\":\"add\",\"path\":\"{tb}/keyframes/-\",\"value\":{{\"t\":0,\"value\":...}}}}"));
+        }
+        let mut prev_t = f64::NEG_INFINITY;
+        for (i, kf) in track.keyframes.iter().enumerate() {
+            let kb = format!("{tb}/keyframes/{i}");
+            if kf.t < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{kb}/t"),
+                    "keyframe time must be >= 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{kb}/t\",\"value\":0}}"),
+                );
+            }
+            if kf.t < prev_t {
+                cx.report.error(
+                    "unsorted_keyframes",
+                    format!("{kb}/t"),
+                    format!(
+                        "keyframe at t={} comes after t={prev_t}; keyframes must be sorted by time",
+                        kf.t
+                    ),
+                    "reorder keyframes so `t` increases",
+                );
+            }
+            if kf.t > tl.duration && tl.duration > 0.0 {
+                cx.report.warn(
+                    "beyond_duration",
+                    format!("{kb}/t"),
+                    format!(
+                        "keyframe at t={} is after the timeline end ({}s) and never plays",
+                        kf.t, tl.duration
+                    ),
+                    format!(
+                        "{{\"op\":\"replace\",\"path\":\"{base}/duration\",\"value\":{}}}",
+                        kf.t
+                    ),
+                );
+            }
+            prev_t = kf.t;
+            check_value(cx, track.property, &kf.value, format!("{kb}/value"));
+            check_easing(cx, &kf.easing, format!("{kb}/easing"));
+        }
+    }
+}
+
+fn check_state_machines(cx: &mut Ctx) {
+    let scene = cx.scene;
+    for (name, sm) in &scene.state_machines {
+        let base = pointer(["state_machines", name]);
+        if !sm.states.contains_key(&sm.initial) {
+            let fix = match did_you_mean(&sm.initial, sm.states.keys().map(String::as_str)) {
+                Some(s) => format!("did you mean state `{s}`?"),
+                None => format!(
+                    "add it: {{\"op\":\"add\",\"path\":\"{base}/states/{}\",\"value\":{{}}}}",
+                    escape_pointer(&sm.initial)
+                ),
+            };
+            cx.dangling(
+                format!("{base}/initial"),
+                format!("initial state `{}` is not declared", sm.initial),
+                fix,
+            );
+        }
+        for (sname, state) in &sm.states {
+            let sb = format!("{base}/states/{}", escape_pointer(sname));
+            if let Some(clip) = &state.clip {
+                if !scene.clips.contains_key(clip) {
+                    let fix = match did_you_mean(clip, scene.clips.keys().map(String::as_str)) {
+                        Some(s) => format!("did you mean clip `{s}`?"),
+                        None => format!("add it: {{\"op\":\"add\",\"path\":\"/clips/{}\",\"value\":{{\"duration\":1,\"tracks\":{{}}}}}}", escape_pointer(clip)),
+                    };
+                    cx.dangling(
+                        format!("{sb}/clip"),
+                        format!("clip `{clip}` is not defined"),
+                        fix,
+                    );
+                }
+            } else if state.scrub.is_some() {
+                cx.report.error(
+                    "missing_clip",
+                    format!("{sb}/scrub"),
+                    "`scrub` needs a `clip` to scrub",
+                    format!("add \"clip\" to state `{sname}`"),
+                );
+            }
+            for (i, set) in state.set.iter().enumerate() {
+                let pb = format!("{sb}/set/{i}");
+                if check_target(cx, &set.target, set.property, &pb) {
+                    check_value(cx, set.property, &set.value, format!("{pb}/value"));
+                }
+            }
+        }
+        for (i, tr) in sm.transitions.iter().enumerate() {
+            let tb = format!("{base}/transitions/{i}");
+            for (field, state) in [("from", &tr.from), ("to", &tr.to)] {
+                if (field == "to" || state != ANY_STATE) && !sm.states.contains_key(state) {
+                    let fix = match did_you_mean(state, sm.states.keys().map(String::as_str)) {
+                        Some(s) => format!("did you mean state `{s}`?"),
+                        None => format!("declare it: {{\"op\":\"add\",\"path\":\"{base}/states/{}\",\"value\":{{}}}}", escape_pointer(state)),
+                    };
+                    cx.dangling(
+                        format!("{tb}/{field}"),
+                        format!("state `{state}` is not declared"),
+                        fix,
+                    );
+                }
+            }
+            if tr.duration < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{tb}/duration"),
+                    "transition duration must be >= 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{tb}/duration\",\"value\":0.35}}"),
+                );
+            }
+            check_easing(cx, &tr.easing, format!("{tb}/easing"));
+            if let Some(node) = tr.trigger.node() {
+                if !scene.nodes.contains_key(node) {
+                    let fix = cx.suggest_node(node);
+                    cx.dangling(
+                        format!("{tb}/trigger"),
+                        format!("trigger node `{node}` does not exist"),
+                        fix,
+                    );
+                }
+            }
+            match &tr.trigger {
+                Trigger::Scroll { min, max } => {
+                    cx.range(
+                        format!("{tb}/trigger/scroll/min"),
+                        "scroll min",
+                        *min as f64,
+                        0.0,
+                        1.0,
+                    );
+                    cx.range(
+                        format!("{tb}/trigger/scroll/max"),
+                        "scroll max",
+                        *max as f64,
+                        0.0,
+                        1.0,
+                    );
+                    if min > max {
+                        cx.report.error(
+                            "out_of_range",
+                            format!("{tb}/trigger/scroll"),
+                            "scroll min must be <= max",
+                            "swap min and max",
+                        );
+                    }
+                }
+                Trigger::After { seconds } if *seconds < 0.0 => {
+                    cx.report.error(
+                        "out_of_range",
+                        format!("{tb}/trigger/after/seconds"),
+                        "seconds must be >= 0",
+                        "use e.g. 2",
+                    );
+                }
+                _ => {}
+            }
+        }
+        if sm.states.contains_key(&sm.initial) {
+            let reachable = sm.reachable_states();
+            for sname in sm.states.keys() {
+                if !reachable.contains(&sname.as_str()) {
+                    cx.report.warn(
+                        "unreachable_state",
+                        format!("{base}/states/{}", escape_pointer(sname)),
+                        format!("state `{sname}` can never be entered"),
+                        format!("add a transition with \"to\": \"{sname}\""),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Angles that differ by whole turns are the same pose.
+fn same_pose(property: Property, a: &AnimValue, b: &AnimValue) -> bool {
+    let close = |x: f32, y: f32| {
+        if property == Property::Rotation {
+            ((x - y).rem_euclid(360.0)).min((y - x).rem_euclid(360.0)) < 1e-3
+        } else {
+            (x - y).abs() < 1e-4
+        }
+    };
+    match (a, b) {
+        (AnimValue::Scalar(x), AnimValue::Scalar(y)) => close(*x, *y),
+        (AnimValue::Vec3(x), AnimValue::Vec3(y)) => (0..3).all(|i| close(x[i], y[i])),
+        (AnimValue::Color(x), AnimValue::Color(y)) => x.to_hex() == y.to_hex(),
+        _ => false,
+    }
+}
+
+fn check_exports(cx: &mut Ctx) {
+    let scene = cx.scene;
+    let tl = &scene.timeline;
+    for (name, target) in &scene.exports {
+        let base = pointer(["exports", name]);
+        let r = target.resolve(&scene.canvas, tl.duration);
+        if r.format.is_video() {
+            cx.positive(format!("{base}/duration"), "export duration", r.duration);
+        }
+        if let Some(max) = r.max_duration {
+            if r.duration > max {
+                cx.report.warn(
+                    "platform_limit",
+                    format!("{base}/duration"),
+                    format!("{}s exceeds the {max}s limit for this preset", r.duration),
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/duration\",\"value\":{max}}}"),
+                );
+            }
+        }
+        if matches!(r.format, ExportFormat::Mp4 | ExportFormat::Webm)
+            && (r.width % 2 == 1 || r.height % 2 == 1)
+        {
+            cx.report.error(
+                "odd_dimensions",
+                base.clone(),
+                format!(
+                    "video size {}x{} must have even width and height",
+                    r.width, r.height
+                ),
+                format!("use {}x{}", r.width + r.width % 2, r.height + r.height % 2),
+            );
+        }
+        if r.seamless_loop && r.format.is_video() {
+            if tl.loop_mode != LoopMode::Loop {
+                cx.report.warn(
+                    "loop_seam",
+                    format!("{base}/seamless_loop"),
+                    "seamless_loop is set but the main timeline does not loop",
+                    "{\"op\":\"replace\",\"path\":\"/timeline/loop\",\"value\":\"loop\"}",
+                );
+            } else if (r.duration - tl.duration).abs() > 1e-6
+                && tl.duration > 0.0
+                && (r.duration / tl.duration).fract().abs() > 1e-6
+            {
+                cx.report.warn("loop_seam", format!("{base}/duration"), format!("export duration {}s is not a whole multiple of the {}s timeline, so the loop will jump", r.duration, tl.duration), format!("{{\"op\":\"remove\",\"path\":\"{base}/duration\"}}"));
+            }
+            if tl.loop_mode == LoopMode::Loop {
+                for (tid, track) in &tl.tracks {
+                    let (Some(a), Some(b)) = (track.sample(0.0), track.sample(tl.duration)) else {
+                        continue;
+                    };
+                    if !same_pose(track.property, &a, &b) {
+                        let tb = format!("/timeline/tracks/{}", escape_pointer(tid));
+                        cx.report.warn("loop_seam", tb.clone(), format!("track `{tid}` ends at a different value than it starts, so the loop visibly jumps"), format!("add a final keyframe equal to the first: {{\"op\":\"add\",\"path\":\"{tb}/keyframes/-\",\"value\":{{\"t\":{},\"value\":{}}}}}", tl.duration, serde_json::to_string(&a).unwrap_or_default()));
+                    }
+                }
+            }
+        }
+        for (i, c) in target.captions.iter().enumerate() {
+            let cb = format!("{base}/captions/{i}");
+            if c.end <= c.start {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{cb}/end"),
+                    "caption end must be after start",
+                    format!(
+                        "{{\"op\":\"replace\",\"path\":\"{cb}/end\",\"value\":{}}}",
+                        c.start + 1.5
+                    ),
+                );
+            }
+            if c.text.trim().is_empty() {
+                cx.report.warn(
+                    "empty_text",
+                    format!("{cb}/text"),
+                    "caption text is empty",
+                    "write the caption or remove it",
+                );
+            }
+            if c.start >= r.start + r.duration {
+                cx.report.warn(
+                    "beyond_duration",
+                    format!("{cb}/start"),
+                    "caption starts after the export ends",
+                    "move it earlier or extend the export duration",
+                );
+            }
+        }
+        if let Some(t) = target.frame_time {
+            if t < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/frame_time"),
+                    "frame_time must be >= 0",
+                    "use e.g. 1.5",
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn issues(v: Value, mode: Mode) -> Vec<Issue> {
+        validate_value(&v, mode).report.issues
+    }
+
+    #[test]
+    fn empty_scene_is_clean() {
+        let v = validate_str("{}", Mode::Final);
+        assert!(v.report.is_clean(), "{}", v.report);
+        assert!(v.renderable().is_some());
+    }
+
+    #[test]
+    fn invalid_json_is_reported() {
+        let v = validate_str("{\"nodes\": {", Mode::Streaming);
+        assert_eq!(v.report.issues[0].code, "invalid_json");
+    }
+
+    #[test]
+    fn typo_gets_did_you_mean_and_move_patch() {
+        let i = &issues(
+            json!({"nodes": {"orb": {"transform": {"postion": [0, 1, 0]}}}}),
+            Mode::Streaming,
+        )[0];
+        assert_eq!(i.code, "unknown_field");
+        assert_eq!(i.path, "/nodes/orb/transform/postion");
+        assert!(
+            i.suggested_fix.contains("did you mean `position`"),
+            "{}",
+            i.suggested_fix
+        );
+        assert!(i
+            .suggested_fix
+            .contains("\"path\":\"/nodes/orb/transform/position\""));
+    }
+
+    #[test]
+    fn unknown_variant_and_tagged_form_hint() {
+        let i = &issues(
+            json!({"nodes": {"a": {"mesh": {"geometry": {"spere": {}}}}}}),
+            Mode::Streaming,
+        )[0];
+        assert_eq!(i.code, "unknown_variant");
+        assert!(i.suggested_fix.contains("`sphere`"));
+        let i = &issues(
+            json!({"nodes": {"a": {"mesh": {"geometry": {"type": "sphere"}}}}}),
+            Mode::Streaming,
+        )[0];
+        assert!(
+            i.suggested_fix.contains("single key"),
+            "{}",
+            i.suggested_fix
+        );
+        let i = &issues(
+            json!({"timeline": {"tracks": {"t": {"target": "a", "property": "position", "keyframes": [{"t": 0, "value": [0,0,0], "easing": "ease_out_cubc"}]}}}}),
+            Mode::Streaming,
+        )[0];
+        assert_eq!(i.path, "/timeline/tracks/t/keyframes/0/easing");
+        assert!(i.suggested_fix.contains("ease_out_cubic"));
+    }
+
+    #[test]
+    fn wrong_type_missing_field_and_bad_color() {
+        let i = &issues(json!({"camera": {"fov": "wide"}}), Mode::Streaming)[0];
+        assert_eq!(
+            (i.code.as_str(), i.path.as_str()),
+            ("invalid_type", "/camera/fov")
+        );
+        assert!(i.suggested_fix.contains("a number"));
+        let i = &issues(json!({"nodes": {"a": {"mesh": {}}}}), Mode::Streaming)[0];
+        assert_eq!(i.code, "missing_field");
+        assert!(i.suggested_fix.contains("geometry"));
+        let i = &issues(
+            json!({"materials": {"m": {"color": "red"}}}),
+            Mode::Streaming,
+        )[0];
+        assert_eq!(
+            (i.code.as_str(), i.path.as_str()),
+            ("invalid_color", "/materials/m/color")
+        );
+    }
+
+    #[test]
+    fn dangling_refs_depend_on_mode() {
+        let doc =
+            json!({"nodes": {"orb": {"mesh": {"geometry": {"sphere": {}}, "material": "glow"}}}});
+        let s = issues(doc.clone(), Mode::Streaming);
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].severity, Severity::Warning);
+        assert_eq!(s[0].path, "/nodes/orb/mesh/material");
+        let f = validate_value(&doc, Mode::Final);
+        assert!(!f.report.is_ok());
+        assert!(f.renderable().is_none());
+    }
+
+    #[test]
+    fn preset_refs() {
+        let ok = issues(
+            json!({"nodes": {"orb": {"mesh": {"geometry": {"sphere": {}}, "material": "preset:chrome"}}}}),
+            Mode::Final,
+        );
+        assert!(ok.is_empty(), "{ok:?}");
+        let bad = issues(
+            json!({"nodes": {"orb": {"mesh": {"geometry": {"sphere": {}}, "material": "preset:crome"}}}}),
+            Mode::Final,
+        );
+        assert!(bad[0].suggested_fix.contains("preset:chrome"));
+        let bare = issues(
+            json!({"nodes": {"orb": {"mesh": {"geometry": {"sphere": {}}, "material": "chrome"}}}}),
+            Mode::Streaming,
+        );
+        assert!(bare[0].suggested_fix.contains("\"preset:chrome\""));
+    }
+
+    #[test]
+    fn ranges_carry_replace_patches() {
+        let i = issues(json!({"camera": {"fov": 400}}), Mode::Final);
+        assert_eq!(i[0].code, "out_of_range");
+        assert_eq!(
+            i[0].suggested_fix,
+            "{\"op\":\"replace\",\"path\":\"/camera/fov\",\"value\":179}"
+        );
+    }
+
+    #[test]
+    fn hierarchy_cycles_and_multiple_content() {
+        let i = issues(
+            json!({"nodes": {"a": {"parent": "b"}, "b": {"parent": "a"}}}),
+            Mode::Final,
+        );
+        assert!(i.iter().filter(|i| i.code == "cycle").count() >= 1);
+        let i = issues(
+            json!({"nodes": {"a": {"mesh": {"geometry": {"box": {}}}, "text": {"content": "hi"}}}}),
+            Mode::Final,
+        );
+        assert_eq!(i[0].code, "multiple_content");
+    }
+
+    #[test]
+    fn invalid_ids() {
+        let i = issues(json!({"nodes": {"my node": {}}}), Mode::Final);
+        assert_eq!(i[0].code, "invalid_id");
+        assert!(i[0].suggested_fix.contains("my_node"));
+    }
+
+    #[test]
+    fn track_checks() {
+        let doc = json!({
+            "nodes": {"orb": {}},
+            "timeline": {"duration": 2, "tracks": {
+                "fade": {"target": "orb", "property": "opacity", "keyframes": [{"t": 1, "value": [1, 1, 1]}, {"t": 0.5, "value": 0.5}]},
+                "cam": {"target": "camera", "property": "fov", "keyframes": [{"t": 0, "value": 40}]},
+                "late": {"target": "orb", "property": "scale", "keyframes": [{"t": 3, "value": [1, 1, 1]}]}
+            }}
+        });
+        let i = issues(doc, Mode::Final);
+        let codes: Vec<&str> = i.iter().map(|i| i.code.as_str()).collect();
+        assert!(codes.contains(&"type_mismatch"), "{codes:?}");
+        assert!(codes.contains(&"unsorted_keyframes"), "{codes:?}");
+        assert!(codes.contains(&"beyond_duration"), "{codes:?}");
+        let cam = i
+            .iter()
+            .find(|i| i.path == "/timeline/tracks/cam/target")
+            .unwrap();
+        assert!(cam.suggested_fix.contains("$camera"));
+    }
+
+    #[test]
+    fn state_machine_checks() {
+        let doc = json!({
+            "nodes": {"btn": {}},
+            "state_machines": {"ui": {
+                "initial": "idel",
+                "states": {"idle": {}, "hover": {"clip": "pulse"}, "orphan": {}},
+                "transitions": [
+                    {"from": "idle", "to": "hover", "trigger": {"hover_enter": {"node": "buton"}}},
+                    {"from": "hover", "to": "gone", "trigger": "clip_end"}
+                ]
+            }}
+        });
+        let i = issues(doc, Mode::Final);
+        let find = |p: &str| {
+            i.iter()
+                .find(|i| i.path == p)
+                .unwrap_or_else(|| panic!("no issue at {p}: {i:#?}"))
+        };
+        assert!(find("/state_machines/ui/initial")
+            .suggested_fix
+            .contains("`idle`"));
+        assert!(find("/state_machines/ui/transitions/0/trigger")
+            .suggested_fix
+            .contains("`btn`"));
+        assert_eq!(
+            find("/state_machines/ui/transitions/1/to").code,
+            "dangling_ref"
+        );
+        assert_eq!(
+            find("/state_machines/ui/states/hover/clip").code,
+            "dangling_ref"
+        );
+    }
+
+    #[test]
+    fn unreachable_states_warn() {
+        let doc = json!({"state_machines": {"m": {"initial": "a", "states": {"a": {}, "b": {}}}}});
+        let i = issues(doc, Mode::Final);
+        assert_eq!(i[0].code, "unreachable_state");
+        assert_eq!(i[0].severity, Severity::Warning);
+    }
+
+    #[test]
+    fn loop_seam_detection_understands_full_turns() {
+        let doc = |end: f32| {
+            json!({
+                "nodes": {"orb": {}},
+                "timeline": {"duration": 4, "tracks": {"spin": {"target": "orb", "property": "rotation",
+                    "keyframes": [{"t": 0, "value": [0, 0, 0], "easing": "linear"}, {"t": 4, "value": [0, end, 0]}]}}},
+                "exports": {"x": {"preset": "x_square"}}
+            })
+        };
+        assert!(issues(doc(360.0), Mode::Final).is_empty());
+        let i = issues(doc(90.0), Mode::Final);
+        assert_eq!(i[0].code, "loop_seam");
+        assert!(i[0].suggested_fix.contains("keyframes/-"));
+    }
+
+    #[test]
+    fn export_checks() {
+        let doc = json!({"exports": {
+            "odd": {"format": "mp4", "width": 1081, "height": 1080},
+            "long": {"preset": "x_gif", "duration": 30},
+            "cap": {"preset": "x_landscape", "captions": [{"start": 2, "end": 1, "text": "hi"}]}
+        }});
+        let codes: Vec<String> = issues(doc, Mode::Final)
+            .into_iter()
+            .map(|i| i.code)
+            .collect();
+        assert!(codes.contains(&"odd_dimensions".to_string()), "{codes:?}");
+        assert!(codes.contains(&"platform_limit".to_string()), "{codes:?}");
+        assert!(codes.contains(&"out_of_range".to_string()), "{codes:?}");
+    }
+
+    #[test]
+    fn instance_checks() {
+        let i = issues(
+            json!({"nodes": {"f": {"mesh": {"geometry": {"box": {}}, "instances": {"grid": {"count": [2000, 1000, 1]}}}}}}),
+            Mode::Final,
+        );
+        assert_eq!(i[0].code, "over_budget");
+        let i = issues(
+            json!({"nodes": {"f": {"mesh": {"geometry": {"box": {}}, "instances": {"ring": {"count": 0}}}}}}),
+            Mode::Final,
+        );
+        assert_eq!(i[0].code, "empty_instances");
+    }
+
+    #[test]
+    fn did_you_mean_basics() {
+        assert_eq!(
+            did_you_mean("postion", ["position", "rotation"]),
+            Some("position")
+        );
+        assert_eq!(did_you_mean("xyz", ["position", "rotation"]), None);
+        assert_eq!(did_you_mean("Sphere", ["sphere"]), Some("sphere"));
+    }
+
+    #[test]
+    fn issues_serialize_with_required_keys() {
+        let i = &issues(json!({"camera": {"fov": 0}}), Mode::Final)[0];
+        let v = serde_json::to_value(i).unwrap();
+        for k in ["path", "message", "suggested_fix", "severity", "code"] {
+            assert!(v.get(k).is_some(), "missing {k}");
+        }
+    }
+}
