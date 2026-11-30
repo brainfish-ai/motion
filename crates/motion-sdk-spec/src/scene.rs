@@ -6,8 +6,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Camera, Environment, ExportTarget, Lighting, Material, Node, PostFx, StateMachine, Timeline,
-    SPEC_VERSION,
+    Camera, Environment, ExportTarget, Lighting, Material, Node, PostFx, Prefab, StateMachine,
+    Timeline, SPEC_VERSION,
 };
 
 /// A complete Motion SDK scene.
@@ -27,11 +27,21 @@ pub struct Scene {
     pub seed: u64,
     pub canvas: Canvas,
     pub camera: Camera,
+    /// The edit: camera setups played back to back with hard cuts. When
+    /// set, shots drive the camera instead of `camera` (whose values fill
+    /// anything a shot leaves out).
+    pub shots: Vec<crate::Shot>,
     pub lighting: Lighting,
     pub environment: Environment,
     pub post: PostFx,
     /// Named materials referenced by nodes (`"material": "<name>"`).
     pub materials: BTreeMap<String, Material>,
+    /// Reusable node templates, placed with `{"use": "<prefab>"}`.
+    pub prefabs: BTreeMap<String, Prefab>,
+    /// Paths that nodes `follow` and path instances ride.
+    pub paths: BTreeMap<String, crate::Path>,
+    /// Cycling signals (traffic lights) for stop lines and `show_when`.
+    pub signals: BTreeMap<String, crate::Signal>,
     /// Scene nodes keyed by id. Hierarchy via `parent`.
     pub nodes: BTreeMap<String, Node>,
     /// The main timeline (autoplays; loops by default).
@@ -52,10 +62,14 @@ impl Default for Scene {
             seed: 0,
             canvas: Canvas::default(),
             camera: Camera::default(),
+            shots: Vec::new(),
             lighting: Lighting::default(),
             environment: Environment::default(),
             post: PostFx::default(),
             materials: BTreeMap::new(),
+            prefabs: BTreeMap::new(),
+            paths: BTreeMap::new(),
+            signals: BTreeMap::new(),
             nodes: BTreeMap::new(),
             timeline: Timeline::default(),
             clips: BTreeMap::new(),

@@ -2,7 +2,8 @@
 
 use glam::{Mat4, Vec3};
 use motion_sdk_spec::{
-    AnimValue, Camera, ChangeSet, Color, Dirty, Property, Scene, Timeline, Track, CAMERA_TARGET,
+    shot_at, AnimValue, Camera, ChangeSet, Color, Dirty, Property, Scene, Shot, Timeline, Track,
+    CAMERA_TARGET,
 };
 
 use std::collections::BTreeMap;
@@ -10,6 +11,7 @@ use std::collections::BTreeMap;
 use motion_sdk_spec::InputEvent;
 
 use crate::camera::CameraState;
+use crate::follow::Traffic;
 use crate::graph::{trs, NodeIndex, SceneGraph};
 use crate::state_machine::{compile_clips, Clip, Inputs, MachineRuntime};
 
@@ -155,6 +157,8 @@ pub struct FrameState {
     /// False if the node or any ancestor is hidden.
     pub world_visible: Vec<bool>,
     pub camera: Option<CameraState>,
+    /// Per-copy local transforms of path-instanced nodes, sorted by node.
+    pub paths: Vec<(NodeIndex, Vec<Mat4>)>,
 }
 
 impl FrameState {
@@ -165,6 +169,14 @@ impl FrameState {
             self.world_opacity.resize(n, 1.0);
             self.world_visible.resize(n, true);
         }
+    }
+
+    /// This frame's copy transforms for a path-instanced node.
+    pub fn path_instances(&self, node: NodeIndex) -> Option<&[Mat4]> {
+        self.paths
+            .binary_search_by_key(&node, |(n, _)| *n)
+            .ok()
+            .map(|i| self.paths[i].1.as_slice())
     }
 }
 
@@ -183,6 +195,10 @@ pub struct Evaluator {
     inputs: Inputs,
     scratch_a: Vec<NodeAnim>,
     scratch_b: Vec<NodeAnim>,
+    traffic: Traffic,
+    scratch_vis: Vec<bool>,
+    shots: Vec<Shot>,
+    shot_follow: Vec<Option<NodeIndex>>,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -191,7 +207,7 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
         rotation: n.transform.rotation.into(),
         scale: n.transform.scale.into(),
         opacity: n.opacity,
-        color: None,
+        color: n.color,
         emissive_intensity: None,
     }
 }
@@ -211,6 +227,10 @@ impl Evaluator {
             inputs: Inputs::default(),
             scratch_a: Vec::new(),
             scratch_b: Vec::new(),
+            traffic: Traffic::default(),
+            scratch_vis: Vec::new(),
+            shots: Vec::new(),
+            shot_follow: Vec::new(),
         };
         e.sync(
             scene,
@@ -229,6 +249,9 @@ impl Evaluator {
     /// Bring the evaluator up to date after a committed patch, doing only the
     /// work its change set requires.
     pub fn sync(&mut self, scene: &Scene, changes: &ChangeSet) {
+        // Prefabs and repeats are evaluated as the plain nodes they expand to.
+        let changes = changes.for_expanded(scene);
+        let scene = &*scene.expanded();
         let d = changes.dirty;
         if d.contains(Dirty::STRUCTURE) {
             self.graph = SceneGraph::build(scene);
@@ -264,8 +287,19 @@ impl Evaluator {
                 .filter_map(|(name, sm)| MachineRuntime::new(name, sm, &self.graph))
                 .collect();
         }
+        if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::GEOMETRY) {
+            self.traffic = Traffic::compile(scene, &self.graph);
+        }
         if d.contains(Dirty::CAMERA) {
             self.camera = scene.camera.clone();
+            self.shots = scene.shots.clone();
+        }
+        if d.intersects(Dirty::CAMERA | Dirty::STRUCTURE) {
+            self.shot_follow = self
+                .shots
+                .iter()
+                .map(|s| s.follow.as_deref().and_then(|id| self.graph.index_of(id)))
+                .collect();
         }
         self.seed = scene.seed;
         let n = self.graph.len();
@@ -331,7 +365,57 @@ impl Evaluator {
         }
         cam.apply_move(&self.camera, self.timeline.duration, self.seed, t);
         out.camera = Some(cam);
+        self.scratch_vis.clone_from(&self.visible);
+        if !self.traffic.is_empty() {
+            let shape_ok = out.paths.len() == self.traffic.instanced_nodes().count()
+                && out
+                    .paths
+                    .iter()
+                    .zip(self.traffic.instanced_nodes())
+                    .all(|((a, v), (b, c))| *a == b && v.len() == c);
+            if !shape_ok {
+                out.paths = self
+                    .traffic
+                    .instanced_nodes()
+                    .map(|(n, c)| (n, vec![Mat4::IDENTITY; c]))
+                    .collect();
+            }
+            self.traffic
+                .apply(lt, &mut out.local, &mut self.scratch_vis, &mut out.paths);
+        } else {
+            out.paths.clear();
+        }
         self.compose_world(out);
+        if let Some(cam) = self.shot_camera(lt, out) {
+            out.camera = Some(cam);
+        }
+    }
+
+    /// The shot list's camera at timeline time `lt`, if there are shots.
+    fn shot_camera(&self, lt: f64, out: &FrameState) -> Option<CameraState> {
+        let (k, u) = shot_at(&self.shots, lt)?;
+        let shot = &self.shots[k];
+        let a = shot.camera.resolve(&self.camera);
+        let mut cam = CameraState::from_spec(&a);
+        if let Some(to) = &shot.to {
+            let b = to.resolve(&a);
+            let e = shot
+                .easing
+                .eval((u / shot.duration.max(1e-9)).clamp(0.0, 1.0) as f32);
+            cam.position = Vec3::from(a.position).lerp(b.position.into(), e);
+            cam.target = Vec3::from(a.target).lerp(b.target.into(), e);
+            cam.fov = a.fov + (b.fov - a.fov) * e;
+            cam.ortho_height = a.ortho_height + (b.ortho_height - a.ortho_height) * e;
+        }
+        if let Some(n) = self.shot_follow.get(k).copied().flatten() {
+            let p = out.world[n as usize].w_axis.truncate();
+            cam.position += p;
+            cam.target += p;
+        }
+        if let Some(m) = &shot.camera_move {
+            cam.apply_preset(m, shot.duration, self.seed, u);
+        }
+        Some(cam)
     }
 
     fn compose_world(&self, out: &mut FrameState) {
@@ -343,12 +427,12 @@ impl Evaluator {
                     let p = p as usize;
                     out.world[i] = out.world[p] * local;
                     out.world_opacity[i] = out.world_opacity[p] * a.opacity;
-                    out.world_visible[i] = out.world_visible[p] && self.visible[i];
+                    out.world_visible[i] = out.world_visible[p] && self.scratch_vis[i];
                 }
                 None => {
                     out.world[i] = local;
                     out.world_opacity[i] = a.opacity;
-                    out.world_visible[i] = self.visible[i];
+                    out.world_visible[i] = self.scratch_vis[i];
                 }
             }
         }
@@ -491,6 +575,92 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn node_color_seeds_the_animated_color() {
+        let s = scene(
+            r##"{"nodes": {"a": {"color": "#ff0000"}, "b": {}},
+                "timeline": {"tracks": {"c": {"target": "b", "property": "color",
+                    "keyframes": [{"t": 0, "value": "#00ff00"}]}}}}"##,
+        );
+        let mut e = Evaluator::new(&s);
+        let f = e.evaluate(0.0);
+        let (a, b) = (
+            e.graph().index_of("a").unwrap(),
+            e.graph().index_of("b").unwrap(),
+        );
+        assert_eq!(f.local[a as usize].color, Some(Color::from_rgb8(255, 0, 0)));
+        assert_eq!(f.local[b as usize].color, Some(Color::from_rgb8(0, 255, 0)));
+    }
+
+    #[test]
+    fn followers_and_signals_drive_the_frame() {
+        let mut e = Evaluator::new(&scene(
+            r#"{
+              "timeline": {"duration": 10, "loop": "loop"},
+              "paths": {"p": {"polyline": {"points": [[0,0,0],[10,0,0]], "closed": true}}},
+              "signals": {"s": {"phases": [{"state": "go", "duration": 5}, {"state": "stop", "duration": 5}]}},
+              "nodes": {
+                "car": {"transform": {"position": [0, 1, 0]}, "follow": {"path": "p", "speed": 2}},
+                "wheel": {"parent": "car", "transform": {"position": [0, 0, 1]}},
+                "lamp": {"show_when": {"signal": "s", "states": ["stop"]}},
+                "row": {"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "p", "count": 2}}}}
+              }
+            }"#,
+        ));
+        let g = e.graph().clone();
+        let f = e.evaluate(1.0);
+        let car = g.index_of("car").unwrap() as usize;
+        // Path point plus the node's own offset; heading +X is yaw -90.
+        assert!((f.world[car].w_axis.truncate() - Vec3::new(2.0, 1.0, 0.0)).length() < 1e-4);
+        assert!((f.local[car].rotation.y + 90.0).abs() < 1e-4);
+        let wheel = g.index_of("wheel").unwrap() as usize;
+        // Children ride along, turned with the parent (yaw -90 maps local
+        // +Z to world -X).
+        let off = f.world[wheel].w_axis.truncate() - f.world[car].w_axis.truncate();
+        assert!((off - Vec3::new(-1.0, 0.0, 0.0)).length() < 1e-4, "{off}");
+        let lamp = g.index_of("lamp").unwrap();
+        assert!(!f.world_visible[lamp as usize]);
+        assert!(e.evaluate(6.0).world_visible[lamp as usize]);
+        let row = g.index_of("row").unwrap();
+        assert_eq!(f.path_instances(row).map(<[Mat4]>::len), Some(2));
+        // Loops with the timeline.
+        assert_eq!(e.evaluate(11.0).world[car], f.world[car]);
+    }
+
+    #[test]
+    fn shots_cut_hard_and_track_nodes() {
+        let mut e = Evaluator::new(&scene(
+            r#"{
+              "canvas": {"fps": 24},
+              "camera": {"position": [0, 0, 10], "fov": 40},
+              "nodes": {"bus": {"transform": {"position": [5, 0, 0]}}},
+              "timeline": {"duration": 4, "tracks": {
+                "drive": {"target": "bus", "property": "position", "keyframes": [
+                  {"t": 0, "value": [0, 0, 0], "easing": "linear"}, {"t": 4, "value": [8, 0, 0]}]}}},
+              "shots": [
+                {"duration": 1.0, "camera": {"position": [0, 10, 0.01]}, "to": {"position": [0, 20, 0.01]}},
+                {"duration": 3.0, "follow": "bus", "camera": {"position": [0, 2, 6], "target": [0, 0, 0], "focal_length": 50}}
+              ]
+            }"#,
+        ));
+        let cam = |e: &mut Evaluator, t: f64| e.evaluate(t).camera.unwrap();
+        // Shot A eases from y 10 to y 20 (linear), with the scene fov.
+        assert!((cam(&mut e, 0.5).position.y - 15.0).abs() < 1e-4);
+        assert_eq!(cam(&mut e, 0.5).fov, 40.0);
+        // The last frame of A is still A; the cut frame is B, no blend.
+        let before = cam(&mut e, 23.0 / 24.0);
+        assert!(before.position.y > 19.0);
+        let after = cam(&mut e, 1.0);
+        assert!(
+            (after.position - Vec3::new(2.0, 2.0, 6.0)).length() < 1e-4,
+            "{after:?}"
+        );
+        // B tracks the bus and uses a 50 mm lens.
+        let b = cam(&mut e, 3.0);
+        assert!((b.target - Vec3::new(6.0, 0.0, 0.0)).length() < 1e-4);
+        assert!((b.fov - 26.991).abs() < 1e-2, "{}", b.fov);
     }
 
     #[test]

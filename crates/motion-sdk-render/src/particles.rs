@@ -192,6 +192,18 @@ impl System {
         }
     }
 
+    /// Use raw sRGB color values (legacy color management).
+    pub fn with_legacy_colors(mut self, legacy: bool) -> Self {
+        if legacy {
+            for c in &mut self.colors {
+                for v in &mut c[..3] {
+                    *v = crate::linear_to_srgb(*v);
+                }
+            }
+        }
+        self
+    }
+
     /// Repeat exactly every `period` seconds (a looping timeline's length).
     pub fn with_period(mut self, period: Option<f64>) -> Self {
         self.period = period.filter(|p| *p > 0.0);

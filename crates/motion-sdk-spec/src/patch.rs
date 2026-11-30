@@ -460,13 +460,23 @@ impl ChangeSet {
                     [] | ["parent", ..] => {
                         Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
                     }
-                    ["transform", ..] | ["visible", ..] | ["opacity", ..] | ["interactive", ..] => {
-                        Dirty::TRANSFORM
-                    }
+                    ["transform", ..]
+                    | ["visible", ..]
+                    | ["opacity", ..]
+                    | ["interactive", ..]
+                    | ["color", ..] => Dirty::TRANSFORM,
+                    ["follow" | "show_when", ..] => Dirty::TIMELINE | Dirty::TRANSFORM,
                     ["mesh" | "text", "material", ..] => Dirty::MATERIAL,
+                    ["use" | "params" | "with" | "repeat", ..] => {
+                        Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
+                    }
                     _ => Dirty::GEOMETRY,
                 }
             }
+            ["prefabs", ..] => {
+                Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
+            }
+            ["paths" | "signals", ..] => Dirty::TIMELINE,
             ["materials", rest @ ..] => {
                 if let Some(name) = rest.first() {
                     self.materials.insert(name.to_string());
@@ -474,7 +484,10 @@ impl ChangeSet {
                 Dirty::MATERIAL
             }
             ["camera", ..] => Dirty::CAMERA,
+            ["shots", ..] => Dirty::CAMERA,
             ["lighting", ..] => Dirty::LIGHTING,
+            // Changes how every color is read: rebuild everything.
+            ["post", "color_management", ..] => Dirty::ALL,
             ["environment", ..] | ["post", ..] => Dirty::ENVIRONMENT,
             ["timeline", ..] | ["clips", ..] => Dirty::TIMELINE,
             ["state_machines", ..] => Dirty::STATE_MACHINE,

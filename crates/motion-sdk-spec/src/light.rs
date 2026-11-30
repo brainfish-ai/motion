@@ -11,14 +11,39 @@ use crate::{Color, Vec3};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Lighting {
-    /// Curated multi-light setup. Defaults to `studio_soft`.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Curated multi-light setup. Defaults to `studio_soft`; `null` for
+    /// none (kept as `null` when serialized, so it doesn't revert to the
+    /// default on a round trip).
     pub rig: Option<LightRig>,
     /// Multiplier applied to every rig light.
     #[schemars(range(min = 0.0, max = 10.0))]
     pub rig_intensity: f32,
     /// Extra lights keyed by id (patch-friendly: `/lighting/lights/<id>`).
     pub lights: BTreeMap<String, Light>,
+    /// Shadow look for the shadow-casting light.
+    pub shadows: Shadows,
+}
+
+/// Shadow softness and darkness.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Shadows {
+    /// Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft;
+    /// above 2.5 a denser, slower kernel is used).
+    #[schemars(range(min = 0.0, max = 8.0))]
+    pub softness: f32,
+    /// How dark shadows get, 0..1 (1 = fully blocks the light).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub strength: f32,
+}
+
+impl Default for Shadows {
+    fn default() -> Self {
+        Self {
+            softness: 1.0,
+            strength: 1.0,
+        }
+    }
 }
 
 impl Default for Lighting {
@@ -27,6 +52,7 @@ impl Default for Lighting {
             rig: Some(LightRig::StudioSoft),
             rig_intensity: 1.0,
             lights: BTreeMap::new(),
+            shadows: Shadows::default(),
         }
     }
 }
@@ -287,6 +313,19 @@ pub struct PostFx {
     pub tone_mapping: ToneMapping,
     /// Multisample anti-aliasing sample count (1, 2, 4 or 8).
     pub msaa: u8,
+    /// `linear` (default): colors are sRGB and lighting is done in linear
+    /// light. `legacy`: colors are used as-is and output without decoding,
+    /// like three.js before r152 (washed-out, flat look); pair with
+    /// `"tone_mapping": "none"` to match it.
+    pub color_management: ColorManagement,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ColorManagement {
+    #[default]
+    Linear,
+    Legacy,
 }
 
 impl Default for PostFx {
@@ -298,6 +337,7 @@ impl Default for PostFx {
             chromatic_aberration: 0.0,
             tone_mapping: ToneMapping::Neutral,
             msaa: 4,
+            color_management: ColorManagement::Linear,
         }
     }
 }
@@ -319,6 +359,13 @@ pub enum ToneMapping {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_rig_survives_a_round_trip() {
+        let l: Lighting = serde_json::from_str(r#"{"rig": null}"#).unwrap();
+        let back: Lighting = serde_json::from_value(serde_json::to_value(&l).unwrap()).unwrap();
+        assert_eq!(back.rig, None);
+    }
 
     #[test]
     fn every_rig_expands_to_lights() {

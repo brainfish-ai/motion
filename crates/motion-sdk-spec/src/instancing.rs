@@ -29,6 +29,19 @@ pub enum Instances {
         #[serde(default = "unit3")]
         spacing: Vec3,
     },
+    /// A straight row of copies: copy `k` sits at `start + k * step` and is
+    /// rotated by `k * rotate` (degrees). Lane dashes, fence posts, windows.
+    Array {
+        count: u32,
+        #[serde(default = "unit_x")]
+        step: Vec3,
+        #[serde(default)]
+        start: Vec3,
+        #[serde(default)]
+        rotate: Vec3,
+    },
+    /// Copies riding a path (crowds, traffic); placed every frame.
+    Path(crate::PathInstances),
     /// Copies evenly spaced on a circle in the XZ plane.
     Ring {
         count: u32,
@@ -57,6 +70,9 @@ pub enum Instances {
 
 fn unit3() -> Vec3 {
     [1.0; 3]
+}
+fn unit_x() -> Vec3 {
+    [1.0, 0.0, 0.0]
 }
 fn two() -> f32 {
     2.0
@@ -98,7 +114,10 @@ impl Instances {
         match self {
             Instances::List(v) => v.len() as u64,
             Instances::Grid { count, .. } => count.iter().map(|c| *c as u64).product(),
-            Instances::Ring { count, .. } | Instances::Scatter { count, .. } => *count as u64,
+            Instances::Ring { count, .. }
+            | Instances::Scatter { count, .. }
+            | Instances::Array { count, .. } => *count as u64,
+            Instances::Path(p) => p.count as u64,
         }
     }
 
@@ -113,6 +132,11 @@ impl Instances {
         out.reserve(self.count() as usize);
         match self {
             Instances::List(v) => out.extend(v.iter().cloned()),
+            // Positions come from the path each frame; only colors are static.
+            Instances::Path(p) => out.extend((0..p.count as usize).map(|k| Instance {
+                color: (!p.colors.is_empty()).then(|| p.colors[k % p.colors.len()]),
+                ..Instance::default()
+            })),
             Instances::Grid { count, spacing } => {
                 let half = |n: u32, s: f32| (n.saturating_sub(1)) as f32 * s / 2.0;
                 for z in 0..count[2] {
@@ -128,6 +152,21 @@ impl Instances {
                             });
                         }
                     }
+                }
+            }
+            Instances::Array {
+                count,
+                step,
+                start,
+                rotate,
+            } => {
+                for k in 0..*count {
+                    let k = k as f32;
+                    out.push(Instance {
+                        position: [0, 1, 2].map(|a| start[a] + step[a] * k),
+                        rotation: rotate.map(|r| r * k),
+                        ..Instance::default()
+                    });
                 }
             }
             Instances::Ring {
@@ -283,6 +322,14 @@ mod tests {
         r.expand_into(0, &mut buf);
         assert_eq!(buf.len(), 12);
         assert!((buf[0].position[0] - 3.0).abs() < 1e-5);
+        let a: Instances = serde_json::from_str(
+            r#"{"array":{"count":4,"step":[0,0,6],"start":[1,0,-9],"rotate":[0,90,0]}}"#,
+        )
+        .unwrap();
+        a.expand_into(0, &mut buf);
+        assert_eq!(a.count(), 4);
+        assert_eq!(buf[3].position, [1.0, 0.0, 9.0]);
+        assert_eq!(buf[2].rotation, [0.0, 180.0, 0.0]);
     }
 
     #[test]

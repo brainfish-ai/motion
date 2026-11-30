@@ -3,7 +3,11 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Instances, Vec3};
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
+use crate::{Color, Instances, Repeat, Vec3};
 
 /// A node in the scene graph.
 ///
@@ -27,12 +31,40 @@ pub struct Node {
     /// Whether pointer events (hover/click triggers) hit this node.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub interactive: bool,
+    /// Replaces the material's base color for this node only, so one
+    /// material can serve many differently colored nodes (animated `color`
+    /// tracks still win). Per-instance colors multiply it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mesh: Option<Mesh>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<Text>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub particles: Option<Particles>,
+    /// Ride a path from `paths` (adds to `transform.position`; turns to
+    /// face along the path).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow: Option<crate::Follow>,
+    /// Visible only while a signal shows one of these states.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_when: Option<crate::ShowWhen>,
+    /// Place a prefab here: its nodes become children of this node.
+    #[serde(rename = "use", default, skip_serializing_if = "Option::is_none")]
+    pub use_prefab: Option<String>,
+    /// Prefab parameter values for this placement (may be `=` expressions
+    /// using `i`, `n`, `ix`, `iy`, `iz` when repeated).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[schemars(with = "BTreeMap<String, Value>")]
+    pub params: BTreeMap<String, Value>,
+    /// Per-template overrides, keyed by the prefab's node ids and merged
+    /// into those templates (`{"body": {"visible": false}}`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[schemars(with = "BTreeMap<String, Value>")]
+    pub with: BTreeMap<String, Value>,
+    /// Stamp out copies of this node (and its prefab) as `<id>.<k>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<Repeat>,
 }
 
 fn yes() -> bool {
