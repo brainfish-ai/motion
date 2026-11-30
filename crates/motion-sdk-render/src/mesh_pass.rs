@@ -1615,6 +1615,7 @@ impl MeshPass {
                     shadow_flags: if mat.transparent { 2.0 } else { 3.0 },
                     interactive: false,
                     water: false,
+                    clip: crate::clip::find(scene, graph, i),
                     instances,
                     glyphs,
                 });
