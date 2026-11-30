@@ -107,6 +107,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 
 - `{"particles": {"preset": "sparks", "count": 300, "lifetime": 1.2, "speed": 6, "size": 0.06, "emitter": "point", "direction": [0, 1, 0], "spread": 40, "gravity": [0, -9, 0], "glow": 5}}`: `direction` + `spread` (half-angle, degrees) aim a cone; leave them out to emit every way.
 - `drag` slows particles after they shoot out, `grow` is the size at end of life (smoke and spray billow, sparks shrink), `glow` above 1 makes them bloom. Presets set sensible defaults for each.
+- `"stretch": 0.03` draws each particle as a streak over that many seconds of its travel: driving snow or rain in headlights (snow with `"gravity": [0, -7, 0]`, small `size`), tracer fire. Sparks streak by default (0.05); `0` makes them dots.
 - `"trail": true` leaves particles where they were born, so a moving emitter draws a wake: engine spray, exhaust, dust behind a car, snow streaming past a moving camera. Parent the emitter to the moving node.
 - Presets: `spray` (white water or runway spray: fast, billowing, fading), `sparks` (velocity-stretched streaks; add gravity), `smoke`, `snow` (gentle falling flakes; use a big `box` emitter around the action), `embers`, `sparkles`, `starfield`, `bokeh`, `confetti`.
 - Fade a whole system in or out with an `opacity` track on its node (spray only while on the ground).
