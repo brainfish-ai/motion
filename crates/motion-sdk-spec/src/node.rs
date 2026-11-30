@@ -398,6 +398,29 @@ pub struct Particles {
     /// Overrides the scene seed for this system.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
+    /// Emit in a cone around this direction (node-local) instead of every
+    /// way; `spread` is the cone's half-angle in degrees.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<Vec3>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0, max = 180))]
+    pub spread: Option<f32>,
+    /// Air drag per second: particles shoot out and slow down (spray, sparks).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0))]
+    pub drag: Option<f32>,
+    /// Size multiplier at the end of life (spray and smoke billow, sparks shrink).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0))]
+    pub grow: Option<f32>,
+    /// Brightness multiplier; above 1 the particles glow through bloom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0))]
+    pub glow: Option<f32>,
+    /// Leave particles where they were born when the node moves (engine
+    /// spray, exhaust, snow around a moving camera) instead of carrying them along.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trail: bool,
 }
 
 fn particle_count() -> u32 {
@@ -420,6 +443,10 @@ pub enum ParticlePreset {
     Starfield,
     Bokeh,
     Smoke,
+    /// White water or wheel spray: bursts out fast, billows and fades.
+    Spray,
+    /// Hot sparks: bright, fast, falling and shrinking.
+    Sparks,
 }
 
 /// Where particles spawn.
