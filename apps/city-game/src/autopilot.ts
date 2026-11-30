@@ -12,7 +12,9 @@ export type Step =
   | { enter: true }
   | { exit: true }
   | { drive: [number, number][]; speed?: number; drift?: boolean; reach?: number }
-  | { wait: number };
+  | { wait: number }
+  /** Walk up to the nearest moving AI car and take it. */
+  | { hijack: true };
 
 const NONE: Sample = { buttons: 0, x: 0, y: 0 };
 
@@ -50,6 +52,35 @@ export function autopilot(game: Game, steps: Step[]): (tick: number) => Sample {
       if ("exit" in s && h.car && Math.abs(forwardSpeed(h.car)) > 6) return { buttons: BRAKE, x: 0, y: -1 };
       if (since % 20 === 0) tapped = false;
       return { buttons: 0, x: 0, y: "exit" in s ? -0.3 : 0 };
+    }
+    if ("hijack" in s) {
+      if (h.state === "driving") {
+        next();
+        return NONE;
+      }
+      if (h.state !== "foot") return NONE;
+      // Pick a car coming toward us and step into its lane so it brakes.
+      let best = null;
+      let bd = 45;
+      for (const c of game.cars) {
+        if (!c.active || c.driver !== "ai") continue;
+        const d = Math.hypot(c.x - h.x, c.z - h.z);
+        const f = (h.x - c.x) * Math.sin(c.h) + (h.z - c.z) * Math.cos(c.h);
+        if (d < 4.3) return { buttons: ENTER, x: 0, y: 0 };
+        if (f > 2 && d < bd) {
+          bd = d;
+          best = c;
+        }
+      }
+      if (!best) return NONE;
+      const f = (h.x - best.x) * Math.sin(best.h) + (h.z - best.z) * Math.cos(best.h);
+      const stopped = Math.hypot(best.vx, best.vz) < 2;
+      const [tx, tz] = stopped ? game.door(best, 1) : [best.x + Math.sin(best.h) * Math.max(3, f), best.z + Math.cos(best.h) * Math.max(3, f)];
+      const dx = tx - h.x;
+      const dz = tz - h.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.5) return NONE;
+      return { buttons: RUN, x: dx / d, y: -dz / d };
     }
     if ("walk" in s) {
       const [tx, tz] = s.walk;

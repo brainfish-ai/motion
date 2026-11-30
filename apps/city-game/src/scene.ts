@@ -12,12 +12,13 @@ type V3 = [number, number, number];
 type Json = Record<string, unknown>;
 
 export const POOLS = {
-  cars: 40,
+  cars: 46,
   police: 6,
   peds: 64,
   skids: 160,
   sparks: 48,
   markers: 1,
+  splats: 16,
 } as const;
 
 /** Car paint, picked per car. */
@@ -168,6 +169,8 @@ export function buildScene(city: City, seed = city.seed): Json {
   nodes["me_halo"] = { ...n([0, 0.05, 0], [1.6, 0.02, 1.6], "halo", { mesh: mesh("halo", { cylinder: { radius: 0.5, height: 1 } }, false) }), parent: "me" };
   for (let i = 0; i < POOLS.skids; i++)
     nodes[`skid${i}`] = { ...n([0, -100, 0], [0.35, 0.01, 0.9], "skid", { mesh: mesh("skid", BOX, false) }) };
+  for (let i = 0; i < POOLS.splats; i++)
+    nodes[`splat${i}`] = n([0, -100, 0], [2.2, 0.02, 1.6], "splat", { mesh: mesh("splat", { cylinder: { radius: 0.5, height: 1 } }, false) });
   for (let i = 0; i < POOLS.sparks; i++) nodes[`spark${i}`] = n([0, -100, 0], [0.25, 0.25, 0.25], "spark", { mesh: mesh("spark", BOX, false) });
   for (let i = 0; i < POOLS.markers; i++) {
     nodes[`marker${i}`] = group();
@@ -212,6 +215,7 @@ export function buildScene(city: City, seed = city.seed): Json {
     skin: mat("#ffffff", { shading: "flat" }),
     halo: glow("#ffd21f", 1.6),
     skid: mat("#08080a", { opacity: 0.55, shading: "flat" }),
+    splat: mat("#5a0710", { roughness: 0.3, opacity: 0.9 }),
     spark: glow("#ffb347", 5),
     marker: { ...glow("#3dff8b", 2.2), opacity: 0.45 },
   };

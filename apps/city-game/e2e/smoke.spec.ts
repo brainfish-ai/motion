@@ -50,6 +50,15 @@ test.describe("motion city", () => {
     expect(errors).toEqual([]);
   });
 
+  test("traffic drives and people walk", async ({ page }, info) => {
+    const errors = await open(page, info.project.metadata.backend as string);
+    const s = (await page.evaluate(() => window.game.state()))!;
+    expect(s.traffic).toBeGreaterThan(12);
+    expect(s.trafficMiles).toBeGreaterThan(30);
+    expect(s.people).toBeGreaterThan(15);
+    expect(errors).toEqual([]);
+  });
+
   test("a car can be entered, driven and left", async ({ page }, info) => {
     const errors = await open(page, info.project.metadata.backend as string);
     const near = (await page.evaluate(() => window.game.state()))!;
