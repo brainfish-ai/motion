@@ -1730,6 +1730,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "A flat 2D vector shape in the XY plane (rect, circle, ellipse,\npolygon or Bézier; filled, or stroked with `stroke`). Authoring\nbuilds only (the browser loads the authoring bundle for it).",
+          "properties": {
+            "shape": {
+              "$ref": "#/$defs/Shape"
+            }
+          },
+          "required": [
+            "shape"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A glTF 2.0 model (`.glb`, or `.gltf` with embedded buffers). Nothing\ndraws until it loads.",
           "properties": {
             "model": {
@@ -2920,6 +2933,13 @@
           "description": "Whether pointer events (hover/click triggers) hit this node.",
           "type": "boolean"
         },
+        "layer": {
+          "description": "2D stacking order: each layer sits 0.01 world units nearer the\nviewer (+Z), so with an orthographic camera looking down -Z higher\nlayers draw on top. Inherited by children (a group's layer lifts\neverything in it).\nAuthoring builds only (the browser loads the authoring bundle for it).",
+          "format": "int32",
+          "maximum": 1000,
+          "minimum": -1000,
+          "type": "integer"
+        },
         "mesh": {
           "anyOf": [
             {
@@ -3832,6 +3852,109 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "Shape": {
+      "additionalProperties": false,
+      "description": "A 2D vector shape (see the module docs).",
+      "properties": {
+        "bezier": {
+          "description": "Cubic Bézier chain `[p0, c0, c1, p1, c2, c3, p2, ...]` (3k+1 points).\nFilled shapes close back to `p0`; strokes stay open unless `closed`.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "circle": {
+          "description": "Circle radius, centred on the node.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "closed": {
+          "description": "Close an open `bezier` stroke back to its start.",
+          "type": "boolean"
+        },
+        "ellipse": {
+          "description": "Ellipse `[width, height]`, centred on the node.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "polygon": {
+          "description": "Closed polygon through these `[x, y]` points (any simple polygon,\nconvex or not).",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "radius": {
+          "description": "Corner radius for `rect` and `polygon` corners.",
+          "format": "float",
+          "type": "number"
+        },
+        "rect": {
+          "description": "Rectangle `[width, height]`, centred on the node.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stroke": {
+          "description": "Draw only the outline, this wide (world units), centred on the edge.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "trim": {
+          "description": "Draw only this part of the outline, as fractions of its length\n`[start, end]` (stroke draw-on effects; fills ignore it).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
         }
       },
       "type": "object"

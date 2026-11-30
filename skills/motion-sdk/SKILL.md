@@ -106,6 +106,10 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - Beams in fog: `"fog": {"density": 0.012, "scatter": 1}` makes point and spot lights glow through the fog and spots throw visible beams (night roads, snow, mist). Native renders and the authoring/WebGL bundles draw it; the lean WebGPU player skips it.
 - Water: add `"water": {"waves": 0.35, "scale": 3, "speed": 1, "reflect": 1}` to the material of a flat plane (rotate it to lie flat) for a sea, lake, river or puddle that mirrors the scene above it. `waves` is ripple strength (0 a still mirror), `scale` the wave length in world units (big for open sea), `speed` how fast they roll, `reflect` how much it mirrors. Give it a dark `color` and `roughness` 0.2 to 0.4; where nothing is mirrored it shows the horizon (fog) colour. One water level per scene (the first water plane's height); it costs a second, half-resolution pass, so use it where the reflection matters.
 
+## 2D motion graphics
+
+Flat promos, launch videos and UI animation (orthographic camera, gradients, vector shapes, layers, dynamic text, clip masks, shot transitions): see the `motion-sdk-motion-graphics` skill.
+
 ## Particles
 
 - `{"particles": {"preset": "sparks", "count": 300, "lifetime": 1.2, "speed": 6, "size": 0.06, "emitter": "point", "direction": [0, 1, 0], "spread": 40, "gravity": [0, -9, 0], "glow": 5}}`: `direction` + `spread` (half-angle, degrees) aim a cone; leave them out to emit every way.
