@@ -8,11 +8,12 @@ use std::path::PathBuf;
 use motion_sdk_spec::{validate_str, Mode, PatchOp, Scene, SceneStream};
 use serde_json::{json, Map, Value};
 
-const EXAMPLES: [&str; 4] = [
+const EXAMPLES: [&str; 5] = [
     "viral-x-loop.json",
     "interactive-state-machine.json",
     "slide-hero.json",
     "rig-octopus.json",
+    "physics-demolition.json",
 ];
 
 fn load(name: &str) -> String {
