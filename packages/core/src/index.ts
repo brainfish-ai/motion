@@ -27,6 +27,11 @@ export interface PlayerOptions {
   maxPixelRatio?: number;
   /** Map page scroll to the scene's scroll input (default true). */
   trackScroll?: boolean;
+  /**
+   * Called every animation frame before the engine renders, with the frame's
+   * elapsed time in seconds. Games and simulations update overrides here.
+   */
+  onFrame?: (dt: number, player: Player) => void;
   /** Called for rejected patches/messages with the engine's explanation. */
   onError?: (message: string) => void;
 }
@@ -49,6 +54,9 @@ export interface FrameStats {
 }
 
 type Patch = object | object[] | string;
+
+/** Floats per transform override record: node, position xyz, rotation xyz (degrees), scale xyz. */
+export const OVERRIDE_LEN = 10;
 
 const KIND_MOVE = 1;
 const KIND_CLICK = 2;
@@ -163,6 +171,9 @@ export class Player {
   private statsPtr = 0;
   private inputView = new Float32Array(0);
   private statsView = new Float32Array(0);
+  private overridePtr = 0;
+  private overrideCapacity = 0;
+  private overrideView = new Float32Array(0);
   private revisionBase = 0;
   private recovering = false;
   private raf = 0;
@@ -189,6 +200,9 @@ export class Player {
     this.capacity = this.engine.input_capacity();
     this.inputPtr = this.engine.input_ptr();
     this.statsPtr = this.engine.stats_ptr();
+    this.overridePtr = this.engine.override_ptr();
+    this.overrideCapacity = this.engine.override_capacity();
+    this.overrideView = new Float32Array(0);
     this.inputView = new Float32Array(0);
     this.statsView = new Float32Array(0);
     this.loadingFonts = 0;
@@ -226,6 +240,41 @@ export class Player {
   /** Queue a JSON patch (op object, array of ops, or JSON text). Applied atomically on the next frame. */
   patch(patch: Patch): void {
     this.messages.push(typeof patch === "string" ? patch.replace(/\n/g, " ") : JSON.stringify(patch));
+  }
+
+  /**
+   * Index of node `id` (after prefab/repeat expansion, e.g. `"car.3"`) for
+   * {@link Player.setTransforms}, or -1. Look indices up again after a
+   * structural patch.
+   */
+  nodeIndex(id: string): number {
+    return this.recovering ? -1 : this.engine.node_index(id);
+  }
+
+  /**
+   * Set node transforms directly for this and later frames, bypassing patches.
+   * `records` holds `count` records of {@link OVERRIDE_LEN} floats:
+   * `[node, px, py, pz, rx, ry, rz, sx, sy, sz]` (rotation in degrees). A NaN
+   * `px` clears that node's override. Overrides win over the timeline and
+   * state machines and never change the scene document.
+   */
+  setTransforms(records: Float32Array, count = records.length / OVERRIDE_LEN): void {
+    if (this.recovering) return;
+    let done = 0;
+    while (done < count) {
+      const n = Math.min(count - done, this.overrideCapacity);
+      this.views();
+      this.overrideView.set(records.subarray(done * OVERRIDE_LEN, (done + n) * OVERRIDE_LEN));
+      this.engine.apply_overrides(n);
+      done += n;
+    }
+  }
+
+  /** Place the camera directly (replaces the scene camera, moves and shots); `null` restores it. */
+  setCamera(position: [number, number, number] | null, target: [number, number, number] = [0, 0, 0], fov = 45): void {
+    if (this.recovering) return;
+    if (!position) this.engine.clear_camera();
+    else this.engine.set_camera(position[0], position[1], position[2], target[0], target[1], target[2], fov);
   }
 
   /** Send a key press to the scene's state machines (e.g. "Escape"). */
@@ -325,6 +374,9 @@ export class Player {
       this.inputView = new Float32Array(buf, this.inputPtr, this.capacity * 3);
       this.statsView = new Float32Array(buf, this.statsPtr, 9);
     }
+    if (this.overrideView.buffer !== buf || this.overrideView.length === 0) {
+      this.overrideView = new Float32Array(buf, this.overridePtr, this.overrideCapacity * OVERRIDE_LEN);
+    }
   }
 
   private readonly tick = (now: number): void => {
@@ -333,6 +385,8 @@ export class Player {
     const dt = this.last ? Math.min(now - this.last, 250) : 16.7;
     this.last = now;
     if (this.playing) this.time += dt / 1000;
+    this.options.onFrame?.(dt / 1000, this);
+    if (this.recovering) return;
 
     const [w, h] = sizeCanvas(this.canvas, this.options.maxPixelRatio ?? 2);
     this.views();
