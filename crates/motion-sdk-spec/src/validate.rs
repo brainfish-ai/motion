@@ -496,6 +496,7 @@ fn validate_scene_full(scene: &Scene, mode: Mode) -> Report {
     check_shots(&mut cx);
     check_lighting(&mut cx);
     check_post(&mut cx);
+    check_textures(&mut cx);
     check_materials(&mut cx);
     check_nodes(&mut cx);
     check_paths(&mut cx);
@@ -1044,6 +1045,19 @@ fn check_materials(cx: &mut Ctx) {
                 1.0,
             );
         }
+        for (field, map) in [("map", &m.map), ("emissive_map", &m.emissive_map)] {
+            if let Some(map) = map {
+                check_texture_map(cx, map, format!("{base}/{field}"));
+            }
+        }
+        if m.emissive_map.is_some() && m.emissive.is_none() && m.emissive_intensity.is_none() {
+            cx.report.warn(
+                "emissive_map_dark",
+                format!("{base}/emissive_map"),
+                "`emissive_map` is multiplied by `emissive`, which is black here",
+                format!("{{\"op\":\"add\",\"path\":\"{base}/emissive\",\"value\":\"#ffffff\"}}"),
+            );
+        }
         if let Some(v) = m.emissive_intensity {
             cx.range(
                 format!("{base}/emissive_intensity"),
@@ -1101,6 +1115,70 @@ fn check_id(cx: &mut Ctx, id: &str, path: &str, what: &str) {
             format!("rename it to `{fixed}`"),
         );
     }
+}
+
+fn check_textures(cx: &mut Ctx) {
+    for (name, t) in &cx.scene.textures.clone() {
+        let base = pointer(["textures", name]);
+        check_id(cx, name, &base, "texture");
+        let src = t.src.trim();
+        let problem = if let Some(rest) = src.strip_prefix("data:") {
+            let (head, data) = rest.split_once(',').unwrap_or((rest, ""));
+            if !head.starts_with("image/") || !head.ends_with(";base64") {
+                Some("a data URI must be `data:image/png;base64,...` (or image/jpeg)")
+            } else if data.is_empty() {
+                Some("the data URI has no image data after the comma")
+            } else {
+                None
+            }
+        } else if src.is_empty() {
+            Some("`src` is empty")
+        } else if src.contains("://") && !src.starts_with("https://") && !src.starts_with("http://")
+        {
+            Some("only https:// URLs, data URIs and relative file paths load")
+        } else {
+            None
+        };
+        if let Some(why) = problem {
+            cx.report.error(
+                "invalid_texture",
+                format!("{base}/src"),
+                format!("texture `{name}`: {why}"),
+                "embed a PNG or JPEG as data:image/png;base64,<data>, or give a path next to the scene",
+            );
+        }
+    }
+}
+
+fn check_texture_map(cx: &mut Ctx, map: &crate::TextureMap, base: String) {
+    for (i, r) in map.repeat.iter().enumerate() {
+        if !r.is_finite() || *r == 0.0 {
+            cx.report.error(
+                "invalid_value",
+                format!("{base}/repeat/{i}"),
+                "repeat must be a finite, non-zero tile count",
+                "use 1 for one copy of the image across the surface",
+            );
+        }
+    }
+    if cx.scene.textures.contains_key(&map.texture) {
+        return;
+    }
+    let fix = match did_you_mean(&map.texture, cx.scene.textures.keys().map(String::as_str)) {
+        Some(s) => format!("did you mean texture `{s}`?"),
+        None => format!(
+            "define it: {{\"op\":\"add\",\"path\":\"/textures/{}\",\"value\":{{\"src\":\"data:image/png;base64,...\"}}}}",
+            escape_pointer(&map.texture)
+        ),
+    };
+    cx.dangling(
+        format!("{base}/texture"),
+        format!(
+            "texture `{}` is not defined (the plain colour is used meanwhile)",
+            map.texture
+        ),
+        fix,
+    );
 }
 
 fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
@@ -2334,6 +2412,38 @@ mod tests {
             Mode::Final,
         );
         assert_eq!(i[0].code, "multiple_content");
+    }
+
+    #[test]
+    fn texture_checks() {
+        let ok = json!({
+            "textures": {"logo": {"src": "data:image/png;base64,iVBORw0KGgo="}, "wall": {"src": "img/wall.jpg"}},
+            "materials": {"m": {"map": {"texture": "logo", "repeat": [2, 1]}, "emissive": "#fff", "emissive_map": {"texture": "wall"}}},
+            "nodes": {"a": {"mesh": {"geometry": {"box": {}}, "material": "m"}}}
+        });
+        let v = validate_value(&ok, Mode::Final);
+        assert!(v.report.is_clean(), "{}", v.report);
+
+        let bad = json!({
+            "textures": {"a": {"src": "data:text/plain,hi"}, "b": {"src": "ftp://x/y.png"}, "c": {"src": ""}},
+            "materials": {"m": {"map": {"texture": "logo", "repeat": [0, 1]}, "emissive_map": {"texture": "a"}}},
+            "nodes": {"n": {"mesh": {"geometry": {"box": {}}, "material": "m"}}}
+        });
+        let i = issues(bad.clone(), Mode::Final);
+        let has = |code: &str, path: &str| i.iter().any(|x| x.code == code && x.path == path);
+        assert!(has("invalid_texture", "/textures/a/src"), "{i:?}");
+        assert!(has("invalid_texture", "/textures/b/src"));
+        assert!(has("invalid_texture", "/textures/c/src"));
+        assert!(has("invalid_value", "/materials/m/map/repeat/0"));
+        assert!(has("emissive_map_dark", "/materials/m/emissive_map"));
+        assert!(i
+            .iter()
+            .any(|x| x.path == "/materials/m/map/texture" && x.severity == Severity::Error));
+        // Streaming: an undefined texture is a warning (it may arrive next).
+        let s = issues(bad, Mode::Streaming);
+        assert!(s
+            .iter()
+            .any(|x| x.path == "/materials/m/map/texture" && x.severity == Severity::Warning));
     }
 
     #[test]

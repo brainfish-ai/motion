@@ -13,6 +13,10 @@ use crate::input::{Interaction, MAX_RECORDS, RECORD_LEN};
 use crate::messages::apply_batch;
 use crate::overrides::{apply_records, MAX_OVERRIDES, OVERRIDE_LEN};
 
+/// Bit of [`Engine::frame`]'s result: some mapped texture is not loaded
+/// (see [`Engine::missing_textures`]). Font slots use the low bits.
+pub const TEXTURES_MISSING: u32 = 1 << 30;
+
 /// Floats in the shared stats array (see [`Engine::stats_ptr`]).
 const STATS_LEN: usize = 9;
 
@@ -169,7 +173,9 @@ impl Engine {
     /// shared input buffer and the optional NDJSON `messages` batch.
     ///
     /// Returns a bit mask of fonts the scene needs but that are not loaded
-    /// (see [`Engine::font_file`] / [`Engine::load_font`]); usually 0.
+    /// (see [`Engine::font_file`] / [`Engine::load_font`]), plus
+    /// [`TEXTURES_MISSING`] while mapped textures wait for
+    /// [`Engine::load_texture`]; usually 0.
     pub fn frame(
         &mut self,
         t: f64,
@@ -237,7 +243,7 @@ impl Engine {
                     self.surface
                         .configure(&self.renderer.gpu().device, &self.config);
                 }
-                return self.renderer.missing_fonts();
+                return self.missing_mask();
             }
         };
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor {
@@ -259,7 +265,7 @@ impl Engine {
             f32::from(u8::from(self.interaction.is_hovering())),
             0.0,
         ];
-        self.renderer.missing_fonts()
+        self.missing_mask()
     }
 
     /// Pointer to the shared input buffer (`Float32Array` over wasm memory,
@@ -337,6 +343,47 @@ impl Engine {
     /// lost (0/1).
     pub fn stats_ptr(&self) -> *const f32 {
         self.stats.as_ptr()
+    }
+
+    fn missing_mask(&self) -> u32 {
+        let textures = if self.renderer.has_missing_textures() {
+            TEXTURES_MISSING
+        } else {
+            0
+        };
+        self.renderer.missing_fonts() | textures
+    }
+
+    /// Textures to load, one `name\tsrc` per line: the loader fetches and
+    /// decodes each `src` and calls [`Engine::load_texture`].
+    pub fn missing_textures(&self) -> String {
+        let mut out = String::new();
+        for (name, src) in self.renderer.missing_textures() {
+            out.push_str(&name);
+            out.push('\t');
+            out.push_str(src.trim());
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Load decoded, non-premultiplied RGBA8 pixels for texture `name`,
+    /// resized to [`motion_sdk_render::texture::LAYER`] square.
+    pub fn load_texture(
+        &mut self,
+        name: &str,
+        width: u32,
+        height: u32,
+        data: Vec<u8>,
+    ) -> Result<(), JsError> {
+        let image = motion_sdk_render::Image {
+            width,
+            height,
+            data,
+        };
+        self.renderer
+            .load_texture(self.stream.scene(), name, &image)
+            .map_err(|e| JsError::new(&e.to_string()))
     }
 
     /// Number of fonts slots (for [`Engine::font_file`]).

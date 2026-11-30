@@ -14,6 +14,7 @@ mod renderer;
 mod sprites;
 mod targets;
 pub mod text;
+pub mod texture;
 
 pub use gpu::{Gpu, RenderError};
 pub use image::{Diff, Image};

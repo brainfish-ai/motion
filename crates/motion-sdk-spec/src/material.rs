@@ -75,6 +75,75 @@ pub struct Material {
     /// (gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<Surface>,
+    /// Image multiplied into `color` (sRGB; its alpha multiplies opacity).
+    /// Mapped with the geometry's UVs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<TextureMap>,
+    /// Image multiplied into `emissive` (signs, screens, lit windows).
+    /// Set `emissive` (white is fine) for it to glow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_map: Option<TextureMap>,
+}
+
+/// An image the scene loads once and materials map by name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Texture {
+    /// PNG or JPEG: a `data:image/...;base64,` URI, an `https://` URL
+    /// (browser only; the CLI reads data URIs and files), or a file path
+    /// relative to the scene.
+    pub src: String,
+}
+
+/// Where a texture lands on a surface: `uv' = rotate(uv * repeat) + offset`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextureMap {
+    /// Name in the scene's `textures`.
+    pub texture: String,
+    /// Tiles across U and V (images wrap).
+    #[serde(default = "one2", skip_serializing_if = "is_one2")]
+    pub repeat: [f32; 2],
+    /// Shift in UV units, applied after repeat and rotation.
+    #[serde(default, skip_serializing_if = "is_zero2")]
+    pub offset: [f32; 2],
+    /// Rotation in degrees, counter-clockwise around UV (0, 0).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation: f32,
+}
+
+fn one2() -> [f32; 2] {
+    [1.0, 1.0]
+}
+fn is_one2(v: &[f32; 2]) -> bool {
+    *v == [1.0, 1.0]
+}
+fn is_zero2(v: &[f32; 2]) -> bool {
+    *v == [0.0, 0.0]
+}
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
+impl TextureMap {
+    pub fn new(texture: impl Into<String>) -> Self {
+        Self {
+            texture: texture.into(),
+            repeat: one2(),
+            offset: [0.0; 2],
+            rotation: 0.0,
+        }
+    }
+
+    /// The UV transform as two rows of a 2x3 matrix: `u' = r0 . (u, v, 1)`.
+    pub fn uv_rows(&self) -> [[f32; 3]; 2] {
+        let (s, c) = self.rotation.to_radians().sin_cos();
+        let [ru, rv] = self.repeat;
+        [
+            [c * ru, -s * rv, self.offset[0]],
+            [s * ru, c * rv, self.offset[1]],
+        ]
+    }
 }
 
 /// Procedural surface detail on top of a PBR material. `color` is the

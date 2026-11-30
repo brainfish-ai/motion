@@ -2048,6 +2048,17 @@
             "null"
           ]
         },
+        "emissive_map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Image multiplied into `emissive` (signs, screens, lit windows).\nSet `emissive` (white is fine) for it to glow."
+        },
         "ior": {
           "description": "Index of refraction used with transmission.",
           "format": "float",
@@ -2067,6 +2078,17 @@
             "number",
             "null"
           ]
+        },
+        "map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Image multiplied into `color` (sRGB; its alpha multiplies opacity).\nMapped with the geometry's UVs."
         },
         "metalness": {
           "description": "0 = dielectric, 1 = metal.",
@@ -3825,6 +3847,59 @@
       ],
       "type": "string"
     },
+    "Texture": {
+      "additionalProperties": false,
+      "description": "An image the scene loads once and materials map by name.",
+      "properties": {
+        "src": {
+          "description": "PNG or JPEG: a `data:image/...;base64,` URI, an `https://` URL\n(browser only; the CLI reads data URIs and files), or a file path\nrelative to the scene.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "type": "object"
+    },
+    "TextureMap": {
+      "additionalProperties": false,
+      "description": "Where a texture lands on a surface: `uv' = rotate(uv * repeat) + offset`.",
+      "properties": {
+        "offset": {
+          "description": "Shift in UV units, applied after repeat and rotation.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "repeat": {
+          "description": "Tiles across U and V (images wrap).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "rotation": {
+          "description": "Rotation in degrees, counter-clockwise around UV (0, 0).",
+          "format": "float",
+          "type": "number"
+        },
+        "texture": {
+          "description": "Name in the scene's `textures`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "texture"
+      ],
+      "type": "object"
+    },
     "Timeline": {
       "additionalProperties": false,
       "description": "A timeline of keyframed property tracks.",
@@ -4317,6 +4392,13 @@
       },
       "default": {},
       "description": "Interactive state machines keyed by name (all run in parallel).",
+      "type": "object"
+    },
+    "textures": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Texture"
+      },
+      "description": "Named images that materials map (`\"map\": {\"texture\": \"<name>\"}`).",
       "type": "object"
     },
     "timeline": {

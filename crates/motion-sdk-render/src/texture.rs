@@ -1,0 +1,416 @@
+//! Image textures: one 2D array texture that holds every image the scene
+//! maps, each resized to [`LAYER`]² with a mip chain built on the CPU.
+//!
+//! Images arrive decoded (RGBA8): the browser loader decodes them with the
+//! platform's image codecs, and native builds use [`decode`] (PNG, JPEG).
+
+use crate::{Image, RenderError};
+
+/// Edge of every layer in pixels.
+pub const LAYER: u32 = 1024;
+const MIPS: u32 = LAYER.ilog2() + 1;
+/// Texture maps (material x map) the material table can reference.
+pub const MAX_SLOTS: usize = 64;
+
+/// One map's UV transform and layer (mesh.wgsl `TexSlot`).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct SlotRaw {
+    /// Row 0 of the 2x3 UV matrix, layer.
+    pub u: [f32; 4],
+    /// Row 1, legacy colour flag (1 = sample values as stored).
+    pub v: [f32; 4],
+}
+
+struct Entry {
+    name: String,
+    src: String,
+    layer: u32,
+    /// Some pixel is not fully opaque.
+    alpha: bool,
+}
+
+/// The texture array and what is in it.
+pub(crate) struct Textures {
+    texture: wgpu::Texture,
+    pub view: wgpu::TextureView,
+    pub sampler: wgpu::Sampler,
+    /// Resized level-0 pixels per layer, kept to refill a grown array.
+    levels: Vec<Vec<u8>>,
+    /// A handful at most: a Vec keeps map code out of the wasm player.
+    entries: Vec<Entry>,
+}
+
+/// Arrays always have at least two layers: GL backends treat a one-layer
+/// texture as plain 2D, which a `texture_2d_array` binding rejects.
+const MIN_LAYERS: u32 = 2;
+
+fn array(device: &wgpu::Device, layers: u32, mips: u32, size: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("textures"),
+        size: wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: layers.max(MIN_LAYERS),
+        },
+        mip_level_count: mips,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
+}
+
+fn array_view(texture: &wgpu::Texture) -> wgpu::TextureView {
+    texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    })
+}
+
+impl Textures {
+    /// An empty (tiny, white) array.
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        let texture = array(device, MIN_LAYERS, 1, 1);
+        for layer in 0..MIN_LAYERS {
+            write(queue, &texture, layer, 0, 1, &[255; 4]);
+        }
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("textures"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 1,
+            ..Default::default()
+        });
+        Self {
+            view: array_view(&texture),
+            texture,
+            sampler,
+            levels: Vec::new(),
+            entries: Vec::new(),
+        }
+    }
+
+    /// Layer and alpha flag of a loaded texture whose source is `src`.
+    pub fn get(&self, name: &str, src: &str) -> Option<(u32, bool)> {
+        self.entries
+            .iter()
+            .find(|e| e.name == name && e.src == src)
+            .map(|e| (e.layer, e.alpha))
+    }
+
+    /// Store `image` as texture `name`. Returns true when the array was
+    /// reallocated (bind groups must be rebuilt).
+    pub fn insert(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        name: &str,
+        src: &str,
+        image: &Image,
+    ) -> Result<bool, RenderError> {
+        let len = (image.width as usize) * (image.height as usize) * 4;
+        if image.width == 0 || image.height == 0 || image.data.len() != len {
+            return Err(RenderError::Texture(format!(
+                "`{name}`: expected {}x{} RGBA8 pixels",
+                image.width, image.height
+            )));
+        }
+        let pixels = if image.width == LAYER && image.height == LAYER {
+            image.data.clone()
+        } else {
+            resize(image, LAYER)?
+        };
+        let alpha = pixels.chunks_exact(4).any(|p| p[3] < 255);
+        let at = self.entries.iter().position(|e| e.name == name);
+        let (layer, grown) = match at {
+            Some(i) => (self.entries[i].layer, false),
+            None => {
+                let layer = self.levels.len() as u32;
+                (
+                    layer,
+                    self.texture.size().width != LAYER || layer >= self.capacity(),
+                )
+            }
+        };
+        if (layer as usize) < self.levels.len() {
+            self.levels[layer as usize] = pixels;
+        } else {
+            self.levels.push(pixels);
+        }
+        let entry = Entry {
+            name: name.to_string(),
+            src: src.to_string(),
+            layer,
+            alpha,
+        };
+        match at {
+            Some(i) => self.entries[i] = entry,
+            None => self.entries.push(entry),
+        }
+        if grown {
+            // Grow by doubling and refill every layer from the kept pixels.
+            let layers = (self.levels.len() as u32)
+                .next_power_of_two()
+                .max(MIN_LAYERS);
+            self.texture = array(device, layers, MIPS, LAYER);
+            self.view = array_view(&self.texture);
+            for (i, px) in self.levels.iter().enumerate() {
+                upload_mips(queue, &self.texture, i as u32, px);
+            }
+        } else {
+            upload_mips(queue, &self.texture, layer, &self.levels[layer as usize]);
+        }
+        Ok(grown)
+    }
+
+    fn capacity(&self) -> u32 {
+        self.texture.size().depth_or_array_layers
+    }
+}
+
+fn write(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, mip: u32, size: u32, px: &[u8]) {
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: mip,
+            origin: wgpu::Origin3d {
+                x: 0,
+                y: 0,
+                z: layer,
+            },
+            aspect: wgpu::TextureAspect::All,
+        },
+        px,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(size * 4),
+            rows_per_image: Some(size),
+        },
+        wgpu::Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 1,
+        },
+    );
+}
+
+/// Write level 0 and a box-filtered mip chain (averaged as stored, which
+/// darkens high-contrast detail slightly at a distance but stays cheap).
+fn upload_mips(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, level0: &[u8]) {
+    write(queue, texture, layer, 0, LAYER, level0);
+    let mut size = LAYER;
+    let mut cur = level0.to_vec();
+    for mip in 1..MIPS {
+        let half = size / 2;
+        let mut next = vec![0u8; (half * half * 4) as usize];
+        for y in 0..half {
+            for x in 0..half {
+                let o = ((y * half + x) * 4) as usize;
+                for c in 0..4 {
+                    let at = |dx: u32, dy: u32| {
+                        cur[(((2 * y + dy) * size + 2 * x + dx) * 4) as usize + c] as u32
+                    };
+                    next[o + c] = ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8;
+                }
+            }
+        }
+        write(queue, texture, layer, mip, half, &next);
+        cur = next;
+        size = half;
+    }
+}
+
+/// The browser loader hands over images already at [`LAYER`]² (the canvas
+/// resizes them), which keeps the resampler out of the wasm player.
+#[cfg(target_arch = "wasm32")]
+fn resize(image: &Image, _size: u32) -> Result<Vec<u8>, RenderError> {
+    Err(RenderError::Texture(format!(
+        "expected {LAYER}x{LAYER} pixels, got {}x{}",
+        image.width, image.height
+    )))
+}
+
+/// Bilinear resize to `size`² (the UV square covers the whole image).
+#[cfg(not(target_arch = "wasm32"))]
+fn resize(image: &Image, size: u32) -> Result<Vec<u8>, RenderError> {
+    let (w, h) = (image.width as f32, image.height as f32);
+    let mut out = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        let fy = ((y as f32 + 0.5) * h / size as f32 - 0.5).clamp(0.0, h - 1.0);
+        let (y0, ty) = (fy.floor() as u32, fy.fract());
+        let y1 = (y0 + 1).min(image.height - 1);
+        for x in 0..size {
+            let fx = ((x as f32 + 0.5) * w / size as f32 - 0.5).clamp(0.0, w - 1.0);
+            let (x0, tx) = (fx.floor() as u32, fx.fract());
+            let x1 = (x0 + 1).min(image.width - 1);
+            let (a, b) = (image.pixel(x0, y0), image.pixel(x1, y0));
+            let (c, d) = (image.pixel(x0, y1), image.pixel(x1, y1));
+            let o = ((y * size + x) * 4) as usize;
+            for k in 0..4 {
+                let top = a[k] as f32 + (b[k] as f32 - a[k] as f32) * tx;
+                let bot = c[k] as f32 + (d[k] as f32 - c[k] as f32) * tx;
+                out[o + k] = (top + (bot - top) * ty + 0.5) as u8;
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Decode a texture `src` (data URI or file path relative to `base`) to
+/// RGBA8. PNG and JPEG. URLs are left to the browser loader.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn decode(src: &str, base: &std::path::Path) -> Result<Image, RenderError> {
+    let src = src.trim();
+    let bytes = if let Some(rest) = src.strip_prefix("data:") {
+        let (_, data) = rest
+            .split_once(";base64,")
+            .ok_or_else(|| RenderError::Texture("data URI is not base64".into()))?;
+        base64(data).ok_or_else(|| RenderError::Texture("invalid base64 in data URI".into()))?
+    } else if src.starts_with("http://") || src.starts_with("https://") {
+        return Err(RenderError::Texture(format!(
+            "{src}: URLs load in the browser only; download the image and use a path"
+        )));
+    } else {
+        std::fs::read(base.join(src))
+            .map_err(|e| RenderError::Texture(format!("{}: {e}", base.join(src).display())))?
+    };
+    decode_bytes(&bytes)
+}
+
+/// Decode PNG or JPEG bytes to RGBA8.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn decode_bytes(bytes: &[u8]) -> Result<Image, RenderError> {
+    let err = |e: &dyn std::fmt::Display| RenderError::Texture(e.to_string());
+    if bytes.starts_with(b"\x89PNG") {
+        let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+        dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+        let mut reader = dec.read_info().map_err(|e| err(&e))?;
+        let mut buf = vec![0; reader.output_buffer_size().unwrap_or(0)];
+        let info = reader.next_frame(&mut buf).map_err(|e| err(&e))?;
+        buf.truncate(info.buffer_size());
+        let data = match info.color_type {
+            png::ColorType::Rgba => buf,
+            png::ColorType::Rgb => buf
+                .chunks_exact(3)
+                .flat_map(|p| [p[0], p[1], p[2], 255])
+                .collect(),
+            png::ColorType::GrayscaleAlpha => buf
+                .chunks_exact(2)
+                .flat_map(|p| [p[0], p[0], p[0], p[1]])
+                .collect(),
+            png::ColorType::Grayscale => buf.iter().flat_map(|&g| [g, g, g, 255]).collect(),
+            png::ColorType::Indexed => return Err(err(&"unexpanded indexed PNG")),
+        };
+        return Ok(Image {
+            width: info.width,
+            height: info.height,
+            data,
+        });
+    }
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        let mut dec = jpeg_decoder::Decoder::new(bytes);
+        let px = dec.decode().map_err(|e| err(&e))?;
+        let info = dec.info().ok_or_else(|| err(&"JPEG without a header"))?;
+        let data = match info.pixel_format {
+            jpeg_decoder::PixelFormat::RGB24 => px
+                .chunks_exact(3)
+                .flat_map(|p| [p[0], p[1], p[2], 255])
+                .collect(),
+            jpeg_decoder::PixelFormat::L8 => px.iter().flat_map(|&g| [g, g, g, 255]).collect(),
+            other => return Err(err(&format!("unsupported JPEG pixel format {other:?}"))),
+        };
+        return Ok(Image {
+            width: info.width as u32,
+            height: info.height as u32,
+            data,
+        });
+    }
+    Err(err(&"not a PNG or JPEG image"))
+}
+
+/// Standard base64 (padding and whitespace tolerated).
+#[cfg(not(target_arch = "wasm32"))]
+fn base64(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            b'=' | b' ' | b'\n' | b'\r' | b'\t' => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_decodes() {
+        assert_eq!(base64("aGVsbG8=").unwrap(), b"hello");
+        assert_eq!(base64("aGVs\nbG8").unwrap(), b"hello");
+        assert!(base64("a*b").is_none());
+    }
+
+    #[test]
+    fn png_data_uri_roundtrips() {
+        let img = Image {
+            width: 2,
+            height: 1,
+            data: vec![255, 0, 0, 255, 0, 0, 255, 128],
+        };
+        let png = img.encode_png();
+        let b64: String = {
+            const T: &[u8; 64] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            png.chunks(3)
+                .flat_map(|c| {
+                    let n = (c[0] as u32) << 16
+                        | (*c.get(1).unwrap_or(&0) as u32) << 8
+                        | *c.get(2).unwrap_or(&0) as u32;
+                    (0..4).map(move |i| {
+                        if i <= c.len() {
+                            T[(n >> (18 - 6 * i) & 63) as usize] as char
+                        } else {
+                            '='
+                        }
+                    })
+                })
+                .collect()
+        };
+        let back = decode(
+            &format!("data:image/png;base64,{b64}"),
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        assert_eq!(back, img);
+    }
+
+    #[test]
+    fn resize_keeps_flat_colour() {
+        let img = Image {
+            width: 3,
+            height: 5,
+            data: [10, 20, 30, 255].repeat(15),
+        };
+        let out = resize(&img, 8).unwrap();
+        assert!(out.chunks_exact(4).all(|p| p == [10, 20, 30, 255]));
+    }
+}

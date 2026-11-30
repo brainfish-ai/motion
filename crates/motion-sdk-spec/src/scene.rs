@@ -36,6 +36,9 @@ pub struct Scene {
     pub post: PostFx,
     /// Named materials referenced by nodes (`"material": "<name>"`).
     pub materials: BTreeMap<String, Material>,
+    /// Named images that materials map (`"map": {"texture": "<name>"}`).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub textures: BTreeMap<String, crate::Texture>,
     /// Reusable node templates, placed with `{"use": "<prefab>"}`.
     pub prefabs: BTreeMap<String, Prefab>,
     /// Paths that nodes `follow` and path instances ride.
@@ -67,6 +70,7 @@ impl Default for Scene {
             environment: Environment::default(),
             post: PostFx::default(),
             materials: BTreeMap::new(),
+            textures: BTreeMap::new(),
             prefabs: BTreeMap::new(),
             paths: BTreeMap::new(),
             signals: BTreeMap::new(),
