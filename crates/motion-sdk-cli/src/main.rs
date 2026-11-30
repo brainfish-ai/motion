@@ -287,6 +287,10 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
 
     let start = Instant::now();
     let mut renderer = Renderer::new(scene)?;
+    let base = args.scene.parent().unwrap_or(Path::new("."));
+    for err in renderer.load_textures(scene, base) {
+        eprintln!("warning: {err} (drawing it as plain colour)");
+    }
     let init = start.elapsed();
     if still {
         let output = args

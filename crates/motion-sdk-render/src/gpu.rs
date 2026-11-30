@@ -10,6 +10,7 @@ pub enum RenderError {
     Device(String),
     Readback(String),
     Font(String),
+    Texture(String),
     Io(std::io::Error),
 }
 
@@ -23,6 +24,7 @@ impl fmt::Display for RenderError {
             RenderError::Device(e) => write!(f, "could not create GPU device: {e}"),
             RenderError::Readback(e) => write!(f, "could not read back the frame: {e}"),
             RenderError::Font(e) => write!(f, "invalid font: {e}"),
+            RenderError::Texture(e) => write!(f, "texture: {e}"),
             RenderError::Io(e) => write!(f, "{e}"),
         }
     }
