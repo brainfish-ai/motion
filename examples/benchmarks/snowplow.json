@@ -195,6 +195,70 @@
      "cast_shadows": true
     }
    },
+   "head_l": {
+    "spot": {
+     "color": "#fff1d8",
+     "intensity": 90,
+     "position": [
+      -0.95,
+      1.42,
+      -4.4
+     ],
+     "target": [
+      -1.6,
+      0,
+      -26
+     ],
+     "angle": 24,
+     "penumbra": 0.5,
+     "parent": "truck"
+    }
+   },
+   "head_r": {
+    "spot": {
+     "color": "#fff1d8",
+     "intensity": 90,
+     "position": [
+      0.95,
+      1.42,
+      -4.4
+     ],
+     "target": [
+      1.8,
+      0,
+      -26
+     ],
+     "angle": 24,
+     "penumbra": 0.5,
+     "parent": "truck"
+    }
+   },
+   "beacon": {
+    "point": {
+     "color": "#ff9a20",
+     "intensity": 14,
+     "position": [
+      0,
+      3.9,
+      -2.4
+     ],
+     "range": 16,
+     "parent": "truck"
+    }
+   },
+   "spinner": {
+    "point": {
+     "color": "#ffb060",
+     "intensity": 6,
+     "position": [
+      0,
+      0.9,
+      4.8
+     ],
+     "range": 8,
+     "parent": "truck"
+    }
+   },
    "lamp0": {
     "point": {
      "color": "#ffcf94",
@@ -230,42 +294,6 @@
      ],
      "range": 26
     }
-   },
-   "lamp3": {
-    "point": {
-     "color": "#ffcf94",
-     "intensity": 55,
-     "position": [
-      -5.0,
-      8.4,
-      -88
-     ],
-     "range": 26
-    }
-   },
-   "lamp4": {
-    "point": {
-     "color": "#ffcf94",
-     "intensity": 55,
-     "position": [
-      -5.0,
-      8.4,
-      -124
-     ],
-     "range": 26
-    }
-   },
-   "lamp5": {
-    "point": {
-     "color": "#ffcf94",
-     "intensity": 55,
-     "position": [
-      -5.0,
-      8.4,
-      -160
-     ],
-     "range": 26
-    }
    }
   },
   "shadows": {
@@ -293,7 +321,8 @@
   },
   "fog": {
    "color": "#10141c",
-   "density": 0.012
+   "density": 0.012,
+   "scatter": 1.0
   },
   "reflections": "none"
  },

@@ -173,7 +173,7 @@ More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), a
 - **Nodes** in an id-keyed map with `parent` links: meshes (10 procedural geometries), 3D text with entrance animations, seeded particles (cones, drag, glowing sparks, and trails that stay where they were born behind a moving emitter), and groups.
 - **Instancing**: `mesh.instances` (`list`, `grid`, `ring`, `scatter`) draws any number of copies in one draw call.
 - **Materials**: PBR with 12 presets (`chrome`, `glass`, `neon`, `holographic`, ...), overridable field by field. Image textures (`textures` plus a material `map` or `emissive_map` with `repeat`, `offset` and `rotation`) cover logos, signs, screens and posters. Water (`material.water`) adds rolling waves and a planar reflection of the scene.
-- **Lighting**: 7 rigs (`studio_soft`, `neon_rim`, `golden_hour`, ...), custom lights, environment and post effects.
+- **Lighting**: 7 rigs (`studio_soft`, `neon_rim`, `golden_hour`, ...), custom lights (point and spot lights can ride on a node: headlights, beacons), fog that scatters light into beams, environment and post effects.
 - **Camera**: perspective or orthographic, with 8 move presets (`orbit`, `dolly_zoom`, `reveal_spin`, ...).
 - **Timeline**: keyframe tracks with 21 easings, spring presets, custom springs, cubic-bezier and steps; loop, once or ping-pong.
 - **State machines**: states that play or scroll-scrub clips and pin values; hover, click, scroll, in-view, timer, clip-end, key and custom triggers; spring transitions.

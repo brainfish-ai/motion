@@ -109,9 +109,25 @@ enum Variant {
     Surface = 2,
 }
 
+/// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
+/// the `fog-scatter` feature is on (kept out of the lean player).
+pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
+    #[cfg(feature = "fog-scatter")]
+    {
+        let src = crate::shader!("mesh.wgsl");
+        let from = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
+        debug_assert!(src.contains(from), "fog anchor missing from mesh.wgsl");
+        let to =
+            "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n";
+        std::borrow::Cow::Owned(src.replacen(from, to, 1) + crate::shader!("scatter.wgsl"))
+    }
+    #[cfg(not(feature = "fog-scatter"))]
+    std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"))
+}
+
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
 pub(crate) fn surface_source() -> String {
-    let mut src = crate::shader!("mesh.wgsl").to_owned();
+    let mut src = mesh_source().into_owned();
     // Whole lines of the minified source (see build.rs: no indentation, no
     // spaces beside punctuation).
     let edits = [
@@ -287,6 +303,9 @@ pub(crate) struct MeshPass {
     shadow_view: wgpu::TextureView,
     shadow_light: Option<ShadowLight>,
     shadow_enabled: bool,
+    /// Lights riding on nodes: light slot, node, local position and (spots)
+    /// local target, re-placed from the node's world transform every frame.
+    attached: Vec<(usize, u32, Vec3, Option<Vec3>)>,
 }
 
 /// A buffer filled through the queue rather than `mapped_at_creation`: some
@@ -395,7 +414,7 @@ impl MeshPass {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, samples: u32) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("mesh"),
-            source: wgpu::ShaderSource::Wgsl(crate::shader!("mesh.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(mesh_source()),
         });
         let uniform_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -615,6 +634,7 @@ impl MeshPass {
             shadow_view,
             shadow_light: None,
             shadow_enabled: false,
+            attached: Vec::new(),
         }
     }
 
@@ -1141,7 +1161,7 @@ impl MeshPass {
     }
 
     /// Fill the light rig part of the frame uniform (on lighting changes).
-    pub fn set_lighting(&mut self, scene: &Scene) {
+    pub fn set_lighting(&mut self, scene: &Scene, graph: &SceneGraph) {
         let legacy = scene.post.color_management == ColorManagement::Legacy;
         let sh = scene.lighting.shadows;
         self.frame.style = [
@@ -1153,7 +1173,14 @@ impl MeshPass {
         let mut ambient = Vec3::ZERO;
         let mut n = 0;
         self.shadow_light = None;
+        self.attached.clear();
         for l in scene.lighting.all_lights() {
+            let node = match &l {
+                Light::Point { parent, .. } | Light::Spot { parent, .. } => {
+                    parent.as_deref().and_then(|p| graph.index_of(p))
+                }
+                _ => None,
+            };
             match l {
                 Light::Ambient { color, intensity } => {
                     ambient += Vec3::from_slice(&working(color, legacy)[..3]) * intensity
@@ -1188,7 +1215,11 @@ impl MeshPass {
                     intensity,
                     position,
                     range,
+                    ..
                 } => {
+                    if let Some(i) = node {
+                        self.attached.push((n, i, position.into(), None));
+                    }
                     self.frame.lights[n] = light_raw(
                         2.0,
                         position.into(),
@@ -1209,7 +1240,12 @@ impl MeshPass {
                     angle,
                     penumbra,
                     cast_shadows,
+                    ..
                 } => {
+                    if let Some(i) = node {
+                        self.attached
+                            .push((n, i, position.into(), Some(target.into())));
+                    }
                     if cast_shadows && intensity > 0.0 && self.shadow_light.is_none() {
                         self.shadow_light = Some(ShadowLight::Spot {
                             index: n as u32,
@@ -1246,6 +1282,7 @@ impl MeshPass {
         };
         let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
+        self.frame.style[2] = env.fog.as_ref().map_or(0.0, |f| f.scatter);
         let (fog_density, fog_color) = match &env.fog {
             Some(f) => (
                 f.density,
@@ -1315,6 +1352,31 @@ impl MeshPass {
         self.frame.view_proj = view_proj.to_cols_array_2d();
         self.frame.cam_pos = [cam_pos.x, cam_pos.y, cam_pos.z, time];
         self.frame.fog_color[3] = focus;
+        for &(slot, node, pos, target) in &self.attached {
+            let Some(m) = frame.world.get(node as usize) else {
+                continue;
+            };
+            let p = m.transform_point3(pos);
+            let l = &mut self.frame.lights[slot];
+            l.pos_type[..3].copy_from_slice(&p.to_array());
+            if let Some(t) = target {
+                let t = m.transform_point3(t);
+                let d = (t - p).normalize_or(Vec3::NEG_Y);
+                l.dir_range[..3].copy_from_slice(&d.to_array());
+                if let Some(ShadowLight::Spot {
+                    index,
+                    position,
+                    target,
+                    ..
+                }) = &mut self.shadow_light
+                {
+                    if *index as usize == slot {
+                        *position = p;
+                        *target = t;
+                    }
+                }
+            }
+        }
         let mut caster_min = Vec3::splat(f32::MAX);
         let mut caster_max = Vec3::splat(f32::MIN);
 
@@ -1812,6 +1874,14 @@ fn light_raw(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(feature = "fog-scatter")]
+    fn fog_scatter_is_spliced_into_the_mesh_shader() {
+        let src = mesh_source();
+        assert!(src.contains("+fog_scatter(world_pos)*alpha;"));
+        assert!(surface_source().contains("+fog_scatter(world_pos)*alpha;"));
+    }
 
     #[test]
     fn frustum_culls_spheres_behind_and_beside() {
