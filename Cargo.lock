@@ -69,7 +69,11 @@ dependencies = [
 name = "motion-sdk-render"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
+ "glam",
  "motion-sdk-core",
+ "motion-sdk-spec",
+ "serde_json",
 ]
 
 [[package]]
