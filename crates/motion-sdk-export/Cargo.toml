@@ -25,6 +25,7 @@ openh264 = ["dep:openh264"]
 
 [dev-dependencies]
 serde_json.workspace = true
+gif.workspace = true
 
 [lints]
 workspace = true
