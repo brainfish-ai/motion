@@ -1,0 +1,16 @@
+[package]
+name = "motion-sdk-wasm"
+description = "Motion SDK WebAssembly bindings for the browser (WebGPU with WebGL2 fallback) (planned)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-render.workspace = true
+
+[lints]
+workspace = true

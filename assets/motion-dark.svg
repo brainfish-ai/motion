@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="240" viewBox="0 0 960 240" font-family="Inter, -apple-system, Segoe UI, sans-serif">
+  <rect width="960" height="240" rx="16" fill="#0b0f1a"/>
+  <g fill="none" stroke="#e2e8f0" stroke-width="2">
+    <rect x="32" y="80" width="190" height="80" rx="12"/>
+    <rect x="328" y="60" width="300" height="120" rx="12" fill="#1e293b"/>
+    <rect x="740" y="28" width="190" height="52" rx="10"/>
+    <rect x="740" y="94" width="190" height="52" rx="10"/>
+    <rect x="740" y="160" width="190" height="52" rx="10"/>
+    <path d="M222 120 H320 M314 114 l8 6 -8 6"/>
+    <path d="M628 120 H690 V54 H732 M628 120 H732 M690 120 V186 H732"/>
+  </g>
+  <g fill="#f8fafc" text-anchor="middle">
+    <text x="127" y="114" font-size="18" font-weight="700">Agent</text>
+    <text x="127" y="138" font-size="13" fill="#94a3b8">prompt → JSON</text>
+    <text x="271" y="108" font-size="12" fill="#94a3b8">patches</text>
+    <text x="478" y="108" font-size="22" font-weight="800">Motion SDK</text>
+    <text x="478" y="134" font-size="13" fill="#94a3b8">validate · stream · render (wgpu)</text>
+    <text x="835" y="59" font-size="15" font-weight="600">Website embed</text>
+    <text x="835" y="125" font-size="15" font-weight="600">X video / GIF</text>
+    <text x="835" y="191" font-size="15" font-weight="600">Slide deck</text>
+  </g>
+</svg>

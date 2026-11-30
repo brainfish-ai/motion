@@ -1,0 +1,35 @@
+# motion-sdk
+
+Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timeline and state-machine spec that agents write (or stream as small JSON patches), rendered deterministically by a lean wgpu renderer in the browser (WebGPU, WebGL2 fallback) and headless (PNG, MP4, GIF). It is an agent-native alternative to Three.js, not a port of it.
+
+## How it fits together
+
+- **Spec** (`crates/motion-sdk-spec`): the JSON document agents write. Scene, nodes, materials and light rigs, camera moves, timeline with easing and springs, state machines, export presets, JSON Schema, validation with suggested fixes, and RFC 6902 patch streaming. Implemented.
+- **Core** (`crates/motion-sdk-core`): scene graph, deterministic timeline evaluation and the state machine runtime. Planned.
+- **Render** (`crates/motion-sdk-render`): the wgpu renderer. Planned.
+- **Wasm** (`crates/motion-sdk-wasm`): browser bindings behind `@motion-sdk/core` and `@motion-sdk/react`. Planned.
+- **CLI** (`crates/motion-sdk-cli`, binary `motion-sdk`): validate and render headless. Planned.
+- **Agents** get the `motion-sdk` skill (`skills/motion-sdk`), AI SDK tools and an MCP server (`@motion-sdk/mcp`, planned), and a self-review render tool that returns key frames.
+
+## Principles
+
+- **Valid at every step.** Every field has a default, so `{}` renders. A streamed scene is renderable after every patch.
+- **Errors an agent can act on.** Every issue has a JSON Pointer `path`, a `message` and a concrete `suggested_fix`, often a ready-made patch.
+- **Deterministic.** Same spec, same seed, same pixels. No wall clock, no unseeded randomness, fixed-iteration math.
+- **Fast by construction.** Stable ids so patches update GPU state incrementally, instancing in the spec, no per-frame allocation. We benchmark against Three.js on identical scenes (`benchmarks/`).
+- **Beautiful by default.** Presets for materials, light rigs, camera moves, easing, particles and text are tuned so the default output already looks good.
+- **Small, predictable shapes** so a model writes them correctly in few tokens: id-keyed maps, single-key variants (`{"sphere": {}}`), snake_case names.
+
+## Rules
+
+- `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` must pass. CI runs all three.
+- After changing spec types, regenerate the schema: `UPDATE_SCHEMA=1 cargo test -p motion-sdk-spec schema`, and commit `schema/`.
+- Every example in `examples/` must validate with zero issues and stream patch by patch (`crates/motion-sdk-spec/tests/examples.rs`).
+- New validation rules come with a `suggested_fix` and a test.
+- **Discuss first** before renaming or reshaping a public spec field, adding a dependency to `motion-sdk-spec`, or changing a principle.
+- **Commits** are small, conventional, with a lowercase subject. Each commit builds and passes tests.
+- Comments are rare: explain why, not what.
+
+## Skills
+
+- `skills/motion-sdk` ships to people using Motion SDK with their agents. `skills.sh.json` points `npx skills add brainfish-ai/motion` at it.

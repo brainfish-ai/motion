@@ -1,0 +1,16 @@
+[package]
+name = "motion-sdk-core"
+description = "Motion SDK runtime core: scene graph, deterministic timeline evaluation and state machine runtime (planned)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-spec.workspace = true
+
+[lints]
+workspace = true

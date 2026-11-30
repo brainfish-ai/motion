@@ -1,0 +1,7 @@
+{
+  "@motion-sdk/core (js, gzip)": 12000,
+  "@motion-sdk/core (wasm, webgpu, brotli)": 300000,
+  "@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)": 450000,
+  "@motion-sdk/react (js, gzip)": 4000,
+  "motion-sdk-spec (wasm, brotli)": 120000
+}
