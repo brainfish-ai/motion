@@ -3,7 +3,7 @@ title: Introduction
 description: Why Motion SDK exists, and how the spec, the renderer and the exports fit together.
 ---
 
-Agents are good at 3D now. The viral Claude Opus 5.6 animations on X show it. But they get there by writing a whole Three.js program, and that has three problems:
+Agents are good at 3D now. The viral Claude Opus 5.6 animations show it. But they get there by writing a whole Three.js program, and that has three problems:
 
 - **It costs a lot of tokens.** Every scene is hundreds of lines of setup: renderer, loaders, materials, render loop, resizing, post passes. To change one thing, the agent rewrites most of it.
 - **It isn't deterministic.** Frame timing, `Math.random()` and the browser decide what you see. The same code makes a different video every run, so you can't diff it, test it or export it reliably.

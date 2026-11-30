@@ -252,8 +252,8 @@ shots = [
 
 scene = {
     "version": "0.1",
-    "meta": {"title": "Benchmark: live city (@RezAIT00, Claude Opus 5.6 one-shot)",
-             "description": "Recreation of x.com/RezAIT00/status/2125584762710466881 in six beats (30 s at 30 fps): a golden-hour harbour city, a kaiju rising out of the sea, a flood charging up the avenue, the creature among the towers, a mech firing its beam, and traffic carrying on at street level."},
+    "meta": {"title": "Benchmark: live city (Claude Opus 5.6 one-shot)",
+             "description": "Recreation of a viral AI-generated animation in six beats (30 s at 30 fps): a golden-hour harbour city, a kaiju rising out of the sea, a flood charging up the avenue, the creature among the towers, a mech firing its beam, and traffic carrying on at street level."},
     "seed": 11,
     "canvas": {"width": 1920, "height": 1080, "fps": 30},
     "camera": {"fov": 50, "near": 0.2, "far": 3000},
