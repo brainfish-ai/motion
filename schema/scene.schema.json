@@ -5266,7 +5266,7 @@
     },
     "physics": {
       "$ref": "#/$defs/Physics",
-      "description": "Gravity and floor for rigid bodies (nodes with `body`)."
+      "description": "Gravity and floor for rigid bodies (nodes with `body`). Physics is\nauthoring-only: the lean player does not parse it."
     },
     "post": {
       "$ref": "#/$defs/PostFx",

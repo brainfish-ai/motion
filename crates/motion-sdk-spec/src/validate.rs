@@ -1574,9 +1574,11 @@ fn check_nodes(cx: &mut Ctx) {
                 check_skin(cx, id, skin, format!("{base}/mesh/skin"));
             }
         }
+        #[cfg(feature = "authoring")]
         if let Some(b) = &node.body {
             check_body(cx, b, format!("{base}/body"));
         }
+        #[cfg(feature = "authoring")]
         if let Some(f) = &node.flood {
             check_flood(cx, f, format!("{base}/flood"));
         }

@@ -16,7 +16,7 @@ glam.workspace = true
 [features]
 # Rigid-body physics (`body` on nodes). The lean browser player leaves it
 # out; authoring, WebGL and native builds have it.
-physics = []
+physics = ["motion-sdk-spec/authoring"]
 
 [dev-dependencies]
 motion-sdk-spec = { workspace = true, features = ["authoring"] }
