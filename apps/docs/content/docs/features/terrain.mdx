@@ -1,0 +1,25 @@
+---
+title: Terrain
+description: Seeded heightfields for ground, hills and mountains, with flat areas for lots and roads.
+---
+
+`{"terrain": {...}}` is a geometry: a seeded noise heightfield. Put a surface material on it.
+
+<Example name="terrain" caption="A level lot inside rolling hills, and ridged mountains on the horizon." />
+
+## Shape
+
+- `size`: the area in world units.
+- `height` and `scale`: how tall the features are and how wide.
+- `octaves`: detail. `ridged: true` makes sharp mountain crests.
+- `flat`: a level region with a `center`, `radius` and `falloff`, for a parking lot, a road or a stage.
+- `resolution`: grid vertices per side.
+
+## Mountains on the Horizon
+
+Use a second, larger terrain far away with `ridged: true`, a big `height`, and a large `flat` radius so it only rises in the distance. Sink it slightly below the ground so the two flat areas don't overlap.
+
+## API Reference
+
+<SchemaTable def="Terrain" />
+<SchemaTable def="FlatArea" />

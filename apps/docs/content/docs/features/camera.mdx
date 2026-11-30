@@ -1,0 +1,29 @@
+---
+title: Camera
+description: Perspective or orthographic, a target to look at, and eight move presets.
+---
+
+`camera` is the default camera: where it is, what it looks at, and its lens. For an edit with cuts, use [shots](/docs/features/shots).
+
+<Example name="camera" caption="A gold knot with the orbit move." />
+
+## Lens
+
+- `fov`: vertical field of view in degrees. 15 to 30 is a long lens, 50+ is wide.
+- `projection`: `perspective`, or `orthographic` with `ortho_height` for flat 2D and isometric looks.
+- `near` and `far`: clip distances.
+
+## Moves
+
+`move` plays a preset over the timeline: `orbit`, `arc`, `dolly_in`, `dolly_out`, `crane_up`, `dolly_zoom`, `handheld_drift` and `reveal_spin`. `amount` scales it, `easing` times it, and `start` and `duration` limit it to part of the timeline.
+
+## Animating the Camera
+
+Tracks can target `"$camera"` with `position`, `look_at` and `fov`. Don't combine camera tracks with shots: shots win, and the validator warns.
+
+## API Reference
+
+<SchemaTable def="Camera" />
+<SchemaTable def="Projection" />
+<SchemaTable def="CameraMove" />
+<SchemaTable def="CameraMovePreset" />

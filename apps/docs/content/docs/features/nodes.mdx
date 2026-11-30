@@ -1,0 +1,32 @@
+---
+title: Nodes
+description: The scene graph, a map of nodes keyed by id, with parents, transforms, visibility and tints.
+---
+
+A node is anything in the scene: a mesh, a text, a particle emitter, or a group. Nodes live in one map keyed by id, and `parent` links build the hierarchy.
+
+<Example name="nodes" caption="A car body with a glass cab and wheels as children." />
+
+## Hierarchy
+
+Set `parent` to another node's id. A child's `transform` is relative to its parent, so moving `car` moves `cab` and `wheels` with it. A node with no `mesh`, `text` or `particles` is a group: use one to move several nodes together. A node has at most one of those three.
+
+## Transforms
+
+`position` is in world units, `rotation` in Euler degrees applied X, then Y, then Z, and `scale` multiplies the geometry. Rotate twice in a row, like tilt then spin, with two nested nodes.
+
+## Tint, Opacity and Visibility
+
+- `color` tints one node without declaring a new material. Copies made from one prefab can each have their own.
+- `opacity` fades a node and its children. Animate it with an `opacity` track.
+- `visible: false` hides a node and its children.
+- `interactive: true` makes a node pickable for hover and click [triggers](/docs/features/state-machines).
+
+The other node fields are documented with their features: [`follow`](/docs/features/paths), [`show_when`](/docs/features/paths#signals), [`use`, `params`, `with` and `repeat`](/docs/features/prefabs), [`body` and `shatter`](/docs/features/physics).
+
+## API Reference
+
+<SchemaTable def="Node" />
+<SchemaTable def="Transform" />
+<SchemaTable def="Canvas" />
+<SchemaTable def="Meta" />

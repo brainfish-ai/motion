@@ -1,0 +1,42 @@
+---
+title: Timeline and Keyframes
+description: Tracks of keyframes on any property, smooth curves, spring follow-through and loop modes.
+---
+
+`timeline.tracks` animate properties over `duration` seconds. Each track targets one node (or `"$camera"`) and one property, with keyframes sorted by `t`.
+
+<Example name="timeline" caption="A ball moving with ease_in_out_cubic, changing colour, and squashing on a smooth curve, ping-ponging." />
+
+## Properties
+
+`position`, `rotation`, `scale`, `opacity`, `color`, `emissive_intensity`, and on the camera `look_at` and `fov`. Values are a number, `[x, y, z]` or a hex colour, matching the property.
+
+## Easing Between Keys
+
+Each keyframe's `easing` shapes the timing to the next key. See [Easing and Springs](/docs/features/easing).
+
+## Smooth Curves
+
+`"curve": "smooth"` draws one flowing curve through every key, with no stop or corner at each one. It eases in at the first key and out at the last, and loops seamlessly when the first and last values match. Keys' easings are ignored. Use it for swaying, floating and hand-drawn paths: a few keys, no per-key easing.
+
+## Spring Follow-Through
+
+`"spring": {"stiffness": 120, "damping": 8}` on a track makes the value chase the keyed curve like a mass on a spring, so it overshoots and settles after each change. Lower `damping` wobbles more; `2 * sqrt(stiffness * mass)` is critical damping. Pair it with `{"steps": 1}` or quick keys for a snappy pop that settles.
+
+## Loops
+
+`loop` is `loop` (default, restarts from 0), `once` (holds the last frame) or `ping_pong`. For a seamless loop, end every track where it starts; rotations may end a full turn later. The validator flags loop seams.
+
+## Clips
+
+`clips` are named timelines that [state machines](/docs/features/state-machines) play. They have the same shape as `timeline`.
+
+## API Reference
+
+<SchemaTable def="Timeline" />
+<SchemaTable def="Track" />
+<SchemaTable def="Keyframe" />
+<SchemaTable def="Property" />
+<SchemaTable def="AnimValue" />
+<SchemaTable def="Curve" />
+<SchemaTable def="LoopMode" />

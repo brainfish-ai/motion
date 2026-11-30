@@ -1,0 +1,35 @@
+---
+title: Expressions
+description: A small, deterministic expression language for prefab parameters and copies.
+---
+
+Inside a prefab or a repeat, any string that starts with `=` is an expression. It's evaluated when the scene is expanded, so the renderer only ever sees plain values.
+
+<Example name="expressions" caption="81 bars from one prefab, heights from sin and cos of the grid indices, colours picked per copy." />
+
+## Variables
+
+- Every prefab parameter by name, like `h` or `c`.
+- `i`: the copy's index. `n`: the number of copies.
+- `ix`, `iy`, `iz`: the copy's grid indices.
+
+## Operators and Values
+
+`+ - * / %`, comparisons `== != < <= > >=`, `&& || !`, `[arrays]` and `'strings'`.
+
+## Functions
+
+| Function | Result |
+| --- | --- |
+| `floor(x)`, `ceil(x)`, `round(x)`, `abs(x)`, `sqrt(x)` | Rounding and roots |
+| `pow(x, y)`, `min(a, b)`, `max(a, b)`, `clamp(x, lo, hi)`, `lerp(a, b, t)` | Arithmetic |
+| `sin(x)`, `cos(x)` | Trigonometry, in radians |
+| `pick(i, a, b, c, ...)` | The `i`-th choice (from 0), wrapping around |
+| `if(cond, a, b)` | `a` when `cond` is true, else `b` |
+| `len(list)` | Length of an array or string |
+| `rand()`, `rand(k)`, `rand(lo, hi)`, `rand(lo, hi, k)` | A seeded random number in [0, 1) or [lo, hi). Vary `k` for independent streams |
+| `str(x)` | A number as a string |
+
+## Nested Prefabs
+
+Expressions in a nested prefab's `params` are evaluated with the outer copy's `i`. Write `==` instead of `=` to defer one to the inner prefab.

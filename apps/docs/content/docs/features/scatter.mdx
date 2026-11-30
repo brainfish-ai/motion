@@ -1,0 +1,23 @@
+---
+title: Scatter
+description: Thousands of rocks, bushes or trees on a terrain in one instanced draw.
+---
+
+A child mesh of a terrain node with `"instances": {"on_terrain": {...}}` scatters copies on the terrain's surface.
+
+<Example name="scatter" caption="600 rocks and 900 bushes: two draw calls." />
+
+## Controls
+
+- `count`, `scale` (a `[min, max]` range) and `seed`.
+- `clump`: 0 is even, 1 grows in patches.
+- `squash`, `tilt` and `sink` vary the shape and how it sits in the ground. `align` tilts copies to the slope.
+- `max_slope`: degrees. Nothing grows on steeper ground.
+- `exclude`: circles that stay empty, like a parking lot.
+- `area`: limit scattering to part of the terrain.
+- `colors`: per-copy tints.
+
+## API Reference
+
+<SchemaTable def="TerrainScatter" />
+<SchemaTable def="Exclusion" />

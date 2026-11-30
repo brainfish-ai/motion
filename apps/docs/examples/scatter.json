@@ -1,0 +1,56 @@
+{
+  "camera": { "position": [0, 6, 24], "target": [0, 1, 0], "fov": 45 },
+  "lighting": { "rig": "golden_hour" },
+  "environment": { "background": { "sky": {} } },
+  "materials": {
+    "dirt": { "preset": "gravel", "color": "#9c7656" },
+    "stone": { "preset": "rock" },
+    "brush": { "color": "#7a7a3a", "shading": "flat" }
+  },
+  "nodes": {
+    "ground": {
+      "mesh": {
+        "geometry": {
+          "terrain": { "size": [120, 120], "height": 3, "scale": 20 }
+        },
+        "material": "dirt"
+      }
+    },
+    "rocks": {
+      "parent": "ground",
+      "mesh": {
+        "geometry": { "icosahedron": { "radius": 0.5 } },
+        "material": "stone",
+        "instances": {
+          "on_terrain": {
+            "terrain": "ground",
+            "count": 600,
+            "scale": [0.3, 1.2],
+            "squash": 0.4,
+            "tilt": 15,
+            "sink": 0.1,
+            "clump": 0.5,
+            "exclude": [{ "center": [0, 12], "radius": 5 }],
+            "colors": ["#8a7060", "#6a5a50"]
+          }
+        }
+      }
+    },
+    "bushes": {
+      "parent": "ground",
+      "mesh": {
+        "geometry": { "cone": { "radius": 0.4, "height": 0.9, "segments": 6 } },
+        "material": "brush",
+        "instances": {
+          "on_terrain": {
+            "terrain": "ground",
+            "count": 900,
+            "scale": [0.6, 1.4],
+            "max_slope": 30,
+            "clump": 0.7
+          }
+        }
+      }
+    }
+  }
+}

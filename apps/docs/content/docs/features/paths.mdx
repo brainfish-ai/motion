@@ -1,0 +1,44 @@
+---
+title: Paths and Signals
+description: Curves for nodes to follow, traffic that queues at lights, crowds, and cycling signals.
+---
+
+`paths` holds curves. Nodes `follow` them, and path instances ride them. `signals` are cycling states, like traffic lights, that stop followers and show or hide nodes.
+
+<Example name="paths" caption="Six cars on a rounded loop that queue at a red light, a crowd on a bezier, and lamps driven by the signal." />
+
+## Paths
+
+- `polyline`: `points`, `closed`, and `corner_radius` to round each corner.
+- `bezier`: `[p0, c0, c1, p1, ...]` control points.
+
+## Follow
+
+`follow` on a node moves it along a path.
+
+- `speed` in units per second, or `duration` with an `easing`.
+- `offset` or `phase` to start part-way along. `start` waits before moving.
+- `lateral` shifts sideways, for lanes (+ is right).
+- `orient` faces along the path. Nodes face -z.
+- `end`: `wrap` around a closed path, or `hold` at the end.
+- `stops`, `brake` and `gap`: stop lines that wait for a signal, how long braking takes, and queue spacing. Followers on the same path queue behind each other at red lights.
+
+## Crowds and Traffic
+
+`"instances": {"path": {...}}` puts `count` copies on one path in a single draw call, with `speed`, `speed_jitter`, `spread`, `lateral`, per-copy `colors` and the same `stops`.
+
+## Signals
+
+A signal cycles through `go`, `caution` and `stop` phases, each with a `duration`, starting `offset` seconds in. `show_when: {"signal": "light", "states": ["stop"]}` shows a node only in those states, like a red lamp.
+
+## API Reference
+
+<SchemaTable def="Path" />
+<SchemaTable def="Follow" />
+<SchemaTable def="PathEnd" />
+<SchemaTable def="Stop" />
+<SchemaTable def="PathInstances" />
+<SchemaTable def="Signal" />
+<SchemaTable def="SignalPhase" />
+<SchemaTable def="SignalState" />
+<SchemaTable def="ShowWhen" />
