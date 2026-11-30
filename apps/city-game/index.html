@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motion City · a Motion SDK game</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="view"></canvas>
+      <div id="hud">
+        <div id="top-left">
+          <div id="mission"></div>
+        </div>
+        <div id="top-right">
+          <div id="cash">$0</div>
+          <div id="wanted"></div>
+        </div>
+        <canvas id="minimap" width="200" height="200"></canvas>
+        <div id="speedo"></div>
+        <div id="radio"><span class="freq"></span><span class="name"></span></div>
+        <div id="toast"></div>
+        <div id="prompt"></div>
+      </div>
+      <div id="title">
+        <div class="logo"><span>MOTION</span><b>CITY</b></div>
+        <div class="tag">an open city built on Motion SDK</div>
+        <div class="keys">
+          <span><kbd>W A S D</kbd>/<kbd>arrows</kbd> move · drive</span>
+          <span><kbd>E</kbd>/<kbd>Enter</kbd> get in · out</span>
+          <span><kbd>Space</kbd> handbrake</span>
+          <span><kbd>Shift</kbd> sprint</span>
+        </div>
+        <div class="start">press any key</div>
+      </div>
+      <div id="status">Loading the city…</div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

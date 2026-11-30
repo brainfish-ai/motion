@@ -1,0 +1,16 @@
+{
+  "name": "@motion-sdk/city-game",
+  "private": true,
+  "type": "module",
+  "description": "Motion City: an original top-down open-city driving game built on Motion SDK.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4174 --strictPort",
+    "replay": "esbuild tools/replay.ts --bundle --platform=node --format=esm --log-level=warning --outfile=dist-tools/replay.mjs && node dist-tools/replay.mjs",
+    "capture": "node e2e/capture.ts"
+  },
+  "dependencies": {
+    "@motion-sdk/core": "0.1.0"
+  }
+}

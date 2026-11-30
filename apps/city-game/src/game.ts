@@ -1,0 +1,307 @@
+/**
+ * The simulation: a fixed 60 Hz step over the player, cars and (later)
+ * traffic, people and police. Pure state plus a seeded RNG, so the same seed
+ * and input log replay the same run. Rendering reads this state once per
+ * frame (see `render.ts`).
+ */
+import { BLOCK, LANE, N, ROAD, SIZE, generateCity, type City } from "./city";
+import { BRAKE, DOWN, ENTER, LEFT, RIGHT, RUN, UP, type Sample } from "./input";
+import { CAR, DT, collideCars, forwardSpeed, makeCar, pushOut, speed, stepCar, type Car } from "./physics";
+import { Rng } from "./rng";
+import { POOLS } from "./scene";
+
+export type PlayerState = "foot" | "entering" | "driving" | "exiting";
+
+export interface Walker {
+  x: number;
+  z: number;
+  h: number;
+  vx: number;
+  vz: number;
+  /** Walk cycle phase, radians. */
+  phase: number;
+}
+
+export interface Hero extends Walker {
+  state: PlayerState;
+  car: Car | null;
+  /** Seconds into entering/exiting. */
+  t: number;
+  fromX: number;
+  fromZ: number;
+}
+
+export interface Camera {
+  x: number;
+  z: number;
+  height: number;
+  shake: number;
+}
+
+export interface GameEvent {
+  type: "enter" | "exit" | "crash" | "radio";
+  text?: string;
+  strength?: number;
+}
+
+export const STATIONS = [
+  "NEON 88.1 · synthwave after dark",
+  "KGRD 1290 · talk, traffic and complaints",
+  "BASS DISTRICT 104.9 · low end all night",
+  "HEAVY ROTATION 97.3 · guitars, loud",
+  "MOTION FM 101.1 · city pop forever",
+  "STATIC 76.0 · nothing but noise",
+];
+
+const PED_RADIUS = 0.42;
+
+export class Game {
+  readonly city: City;
+  readonly rng: Rng;
+  tick = 0;
+  readonly cars: Car[] = [];
+  readonly hero: Hero;
+  readonly cam: Camera;
+  events: GameEvent[] = [];
+  private prevButtons = 0;
+  private station = 0;
+
+  constructor(readonly seed = 2026) {
+    this.city = generateCity(seed);
+    this.rng = new Rng(seed ^ 0x9e3779b9);
+    for (let i = 0; i < POOLS.cars; i++) this.cars.push(makeCar(i, `car${i}`, false));
+    for (let i = 0; i < POOLS.police; i++) this.cars.push(makeCar(POOLS.cars + i, `cop${i}`, true));
+    // Start on the sidewalk by a junction near the middle of town, a car at the curb.
+    const sx = 4 * BLOCK + ROAD / 2 + 2;
+    const sz = 4 * BLOCK + ROAD / 2 + 9;
+    this.hero = { x: sx, z: sz, h: Math.PI / 2, vx: 0, vz: 0, phase: 0, state: "foot", car: null, t: 0, fromX: 0, fromZ: 0 };
+    this.cam = { x: sx, z: sz, height: 21, shake: 0 };
+    this.park(this.cars[0], 4 * BLOCK + ROAD / 2 - 1.5, sz + 1, Math.PI);
+    this.parkAround(13);
+  }
+
+  /** Put a car at the curb, engine off. */
+  park(c: Car, x: number, z: number, h: number): void {
+    Object.assign(c, { x, z, h, vx: 0, vz: 0, w: 0, active: true, driver: "none", throttle: 0, steer: 0, health: 100, wrecked: 0 });
+  }
+
+  private parkAround(count: number) {
+    let placed = 0;
+    for (let i = 1; placed < count && i < POOLS.cars; i++) {
+      const vertical = this.rng.chance(0.5);
+      const k = this.rng.int(N + 1);
+      const s = this.rng.int(N);
+      const along = s * BLOCK + ROAD / 2 + 4 + this.rng.range(0, BLOCK - ROAD - 8);
+      const side = this.rng.chance(0.5) ? 1 : -1;
+      const off = k * BLOCK + side * (ROAD / 2 - 1.5);
+      const h = vertical ? (side > 0 ? Math.PI : 0) : side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const [x, z] = vertical ? [off, along] : [along, off];
+      if (x < 0 || x > SIZE || z < 0 || z > SIZE) continue;
+      this.park(this.cars[i], x, z, h);
+      placed++;
+    }
+  }
+
+  /** Advance one fixed tick with this tick's input. */
+  step(input: Sample): void {
+    const pressed = input.buttons & ~this.prevButtons;
+    this.prevButtons = input.buttons;
+    const hero = this.hero;
+
+    if (pressed & ENTER) this.toggleCar();
+
+    if (hero.state === "foot") this.stepOnFoot(input);
+    else if (hero.state === "entering" || hero.state === "exiting") this.stepDoor();
+
+    for (const c of this.cars) {
+      if (!c.active) continue;
+      if (c === hero.car && hero.state === "driving") {
+        const steer = Math.abs(input.x) > 0 ? input.x : (input.buttons & RIGHT ? 1 : 0) - (input.buttons & LEFT ? 1 : 0);
+        c.steer = steer;
+        c.throttle = Math.abs(input.y) > 0 ? input.y : (input.buttons & UP ? 1 : 0) - (input.buttons & DOWN ? 1 : 0);
+        c.handbrake = (input.buttons & BRAKE) !== 0;
+      } else if (c.driver === "none") {
+        c.throttle = 0;
+        c.steer = 0;
+        c.handbrake = true;
+      }
+      stepCar(c, this.city);
+    }
+    for (let i = 0; i < this.cars.length; i++) {
+      const a = this.cars[i];
+      if (!a.active) continue;
+      for (let j = i + 1; j < this.cars.length; j++) {
+        const b = this.cars[j];
+        if (!b.active) continue;
+        if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) continue;
+        collideCars(a, b);
+      }
+    }
+    if (hero.car) {
+      hero.x = hero.car.x;
+      hero.z = hero.car.z;
+      hero.h = hero.car.h;
+      hero.vx = hero.car.vx;
+      hero.vz = hero.car.vz;
+      if (hero.car.impact > 5) {
+        this.cam.shake = Math.min(1, this.cam.shake + hero.car.impact / 25);
+        this.events.push({ type: "crash", strength: hero.car.impact });
+      }
+    }
+    this.stepCamera();
+    this.tick++;
+  }
+
+  private stepOnFoot(input: Sample) {
+    const hero = this.hero;
+    let mx = input.x;
+    let mz = -input.y;
+    const len = Math.hypot(mx, mz);
+    const run = input.buttons & RUN ? 9 : 6;
+    if (len > 1) {
+      mx /= len;
+      mz /= len;
+    }
+    const k = 1 - Math.exp(-14 * DT);
+    hero.vx += (mx * run - hero.vx) * k;
+    hero.vz += (mz * run - hero.vz) * k;
+    hero.x += hero.vx * DT;
+    hero.z += hero.vz * DT;
+    if (len > 0.1) {
+      const target = Math.atan2(mx, mz);
+      let d = target - hero.h;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      hero.h += d * Math.min(1, 16 * DT);
+    }
+    hero.phase += speed(hero) * DT * 2.2;
+    const hit = pushOut(this.city, hero.x, hero.z, PED_RADIUS);
+    if (hit) {
+      hero.x += hit.nx * hit.d;
+      hero.z += hit.nz * hit.d;
+    }
+    // Cars shove people out of the way (running people over comes with peds).
+    for (const c of this.cars) {
+      if (!c.active) continue;
+      for (const side of [1, -1]) {
+        const px = c.x + Math.sin(c.h) * CAR.axle * side;
+        const pz = c.z + Math.cos(c.h) * CAR.axle * side;
+        const dx = hero.x - px;
+        const dz = hero.z - pz;
+        const d = Math.hypot(dx, dz);
+        const min = CAR.radius + PED_RADIUS;
+        if (d < min && d > 0) {
+          hero.x += (dx / d) * (min - d);
+          hero.z += (dz / d) * (min - d);
+        }
+      }
+    }
+  }
+
+  /** The closest usable car within reach of the hero, if any. */
+  nearestCar(reach = 4.5): Car | null {
+    let best: Car | null = null;
+    let bd = reach;
+    for (const c of this.cars) {
+      if (!c.active || c.wrecked) continue;
+      const d = Math.hypot(c.x - this.hero.x, c.z - this.hero.z);
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  /** Driver's door (left side) of a car. */
+  door(c: Car, side = 1): [number, number] {
+    return [c.x + Math.cos(c.h) * 1.55 * side, c.z - Math.sin(c.h) * 1.55 * side];
+  }
+
+  private toggleCar() {
+    const hero = this.hero;
+    if (hero.state === "foot") {
+      const c = this.nearestCar();
+      if (!c) return;
+      hero.state = "entering";
+      hero.car = c;
+      hero.t = 0;
+      hero.fromX = hero.x;
+      hero.fromZ = hero.z;
+    } else if (hero.state === "driving" && hero.car && Math.abs(forwardSpeed(hero.car)) < 9) {
+      const c = hero.car;
+      let [x, z] = this.door(c, 1);
+      if (pushOut(this.city, x, z, PED_RADIUS)) [x, z] = this.door(c, -1);
+      c.driver = "none";
+      hero.state = "exiting";
+      hero.t = 0;
+      hero.fromX = x;
+      hero.fromZ = z;
+      this.events.push({ type: "exit" });
+    }
+  }
+
+  private stepDoor() {
+    const hero = this.hero;
+    const c = hero.car!;
+    hero.t += DT;
+    if (hero.state === "entering") {
+      const [dx, dz] = this.door(c, 1);
+      const k = Math.min(1, hero.t / 0.3);
+      hero.x = hero.fromX + (dx - hero.fromX) * k;
+      hero.z = hero.fromZ + (dz - hero.fromZ) * k;
+      hero.h = Math.atan2(c.x - hero.x, c.z - hero.z);
+      hero.phase += DT * 14;
+      if (hero.t >= 0.3) {
+        hero.state = "driving";
+        c.driver = "player";
+        c.handbrake = false;
+        this.station = (this.station + 1 + this.rng.int(STATIONS.length - 1)) % STATIONS.length;
+        this.events.push({ type: "enter" }, { type: "radio", text: STATIONS[this.station] });
+      }
+    } else {
+      hero.x = hero.fromX;
+      hero.z = hero.fromZ;
+      hero.h = c.h;
+      hero.vx = hero.vz = 0;
+      if (hero.t >= 0.15) {
+        hero.state = "foot";
+        hero.car = null;
+      }
+    }
+  }
+
+  private stepCamera() {
+    const hero = this.hero;
+    const cam = this.cam;
+    const v = speed(hero);
+    const look = hero.state === "driving" ? 0.55 : 0.25;
+    const tx = hero.x + hero.vx * look;
+    const tz = hero.z + hero.vz * look;
+    const kp = 1 - Math.exp(-5 * DT);
+    cam.x += (tx - cam.x) * kp;
+    cam.z += (tz - cam.z) * kp;
+    const want = hero.state === "driving" ? Math.min(58, 30 + v * 0.8) : 21;
+    cam.height += (want - cam.height) * (1 - Math.exp(-1.6 * DT));
+    cam.shake *= Math.exp(-5 * DT);
+  }
+
+  /** A compact snapshot for tests and the HUD. */
+  snapshot() {
+    const h = this.hero;
+    return {
+      tick: this.tick,
+      x: h.x,
+      z: h.z,
+      state: h.state,
+      speed: speed(h),
+      car: h.car?.rig ?? null,
+      nearestCar: this.nearestCar(1e9)?.rig ?? null,
+      nearestCarDistance: (() => {
+        const c = this.nearestCar(1e9);
+        return c ? Math.hypot(c.x - h.x, c.z - h.z) : Infinity;
+      })(),
+    };
+  }
+}
+
+export { LANE };
