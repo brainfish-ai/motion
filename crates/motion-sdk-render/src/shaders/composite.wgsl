@@ -18,6 +18,8 @@ struct Post {
     // split), (highlights rgb, _).
     grade: array<vec4<f32>, 3>,
     extra: vec4<f32>,     // dof on, grade on, exposure multiplier, _
+    trans: vec4<f32>,     // shot transition: kind (1 cover, 2 wipe on, 3 wipe off), amount, angle, _
+    trans_color: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -311,6 +313,24 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         color = color + n * post.tm.w * 0.12 * sqrt(max(color, vec3<f32>(0.0)) + 0.02);
     }
     color = max(color, vec3<f32>(0.0));
+    let tk = i32(post.trans.x + 0.5);
+    if (tk > 0) {
+        var cover = post.trans.y;
+        if (tk > 1) {
+            // Position along the sweep, 0..1 corner to corner.
+            let dir = vec2<f32>(cos(post.trans.z), sin(post.trans.z));
+            let s = dot(uv - 0.5, dir) / (abs(dir.x) + abs(dir.y)) + 0.5;
+            let edge = 0.004;
+            if (tk == 2) {
+                cover = 1.0 - smoothstep(post.trans.y - edge, post.trans.y + edge, s);
+            } else {
+                cover = smoothstep(post.trans.y - edge, post.trans.y + edge, s);
+            }
+        }
+        cover = cover * post.trans_color.a;
+        color = mix(color, post.trans_color.rgb, cover);
+        alpha = mix(alpha, 1.0, cover);
+    }
     if (post.fx.w > 0.5) {
         // Legacy (three.js before r152): values were already display values;
         // undo the sRGB encode the output target applies.
