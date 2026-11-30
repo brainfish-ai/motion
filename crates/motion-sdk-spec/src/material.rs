@@ -126,6 +126,9 @@ pub struct Texture {
     /// PNG or JPEG: a `data:image/...;base64,` URI, an `https://` URL
     /// (browser only; the CLI reads data URIs and files), or a file path
     /// relative to the scene.
+    /// Or a CSS-style gradient the renderer generates (no file):
+    /// `linear-gradient(90deg, #0a84ff, #ffffff00 80%)`,
+    /// `radial-gradient(at 50% 40%, #ffffff, #0a84ff)`.
     pub src: String,
 }
 

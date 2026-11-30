@@ -198,3 +198,39 @@ fn emissive_map_lights_only_its_pixels() {
     let tr = img.pixel(56, 8);
     assert!(tr[1] > 200 && tr[0] < 90 && tr[2] < 90, "green glow {tr:?}");
 }
+
+/// The quads scene with its texture's `src` swapped for a gradient.
+fn gradient_scene(src: &str) -> Scene {
+    let mut s = scene(json!({"map": {"texture": "quads"}}), &quads());
+    s.textures.get_mut("quads").unwrap().src = src.into();
+    s
+}
+
+#[test]
+fn css_gradients_generate_without_loading() {
+    let s = gradient_scene("linear-gradient(90deg, #ff0000, #0000ff)");
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    assert!(r.missing_textures().is_empty(), "gradients need no loading");
+    let img = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    assert!(
+        close(img.pixel(2, 32), [255, 0, 0]),
+        "{:?}",
+        img.pixel(2, 32)
+    );
+    assert!(
+        close(img.pixel(61, 32), [0, 0, 255]),
+        "{:?}",
+        img.pixel(61, 32)
+    );
+    let mid = img.pixel(32, 32);
+    assert!(mid[0] > 60 && mid[2] > 60, "blended in the middle {mid:?}");
+
+    // Radial fading to transparent: the black background shows at the corners.
+    let s = gradient_scene("radial-gradient(#ffffff, #ffffff 30%, #ffffff00 50%)");
+    let mut r = common::renderer(&s).unwrap();
+    let img = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    assert!(close(img.pixel(32, 32), [255, 255, 255]));
+    assert!(close(img.pixel(2, 2), [0, 0, 0]), "{:?}", img.pixel(2, 2));
+}

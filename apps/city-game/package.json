@@ -8,9 +8,13 @@
     "build": "vite build",
     "preview": "vite preview --port 4174 --strictPort",
     "replay": "esbuild tools/replay.ts --bundle --platform=node --format=esm --log-level=warning --outfile=dist-tools/replay.mjs && node dist-tools/replay.mjs",
-    "capture": "node e2e/capture.ts"
+    "capture": "node e2e/capture.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@motion-sdk/core": "0.1.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }
