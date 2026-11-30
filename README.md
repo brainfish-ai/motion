@@ -1,38 +1,85 @@
 # Motion SDK
 
-A library of motion for agents to build and drive the next generation of 3D and animated interfaces.
+An agent-native alternative to Three.js, written in Rust on WebGPU.
 
-Scenes, materials, light rigs, camera moves, keyframes, springs, particles, text and interactive state machines live in one declarative JSON spec. Agents write it, or stream it as small JSON patches, and a lean Rust renderer built on wgpu draws it the same way every time: live in the browser on WebGPU (WebGL2 fallback), or headless to PNG, MP4 and GIF for X posts and slide decks.
+Agents describe a scene as JSON, or stream it as small patches. Motion SDK validates every step, returns errors with ready-made fixes, and renders the same pixels every time: live in the browser on WebGPU (WebGL2 fallback), or headless to MP4, GIF and PNG.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/motion-dark.svg">
   <img alt="An agent streams JSON patches into Motion SDK, which validates and renders them to a website embed, an X video or GIF, and a slide deck." src="./assets/motion-light.svg">
 </picture>
 
-**[Read the docs](https://motion-sdk.dev/docs)** (coming soon)
+**[Read the docs](apps/docs)** · **[Agent skills](skills)** · **[Benchmarks](examples/benchmarks)**
 
-## Install
+## Why
 
-Motion SDK is pre-alpha. The spec (types, JSON Schema, validation, patch streaming), the native renderer, the browser engine and headless export are in; the typed TypeScript API, React bindings and the MCP server come next ([roadmap](#roadmap)).
+Agents are good at 3D now. The viral Claude Opus 5.6 animations on X are proof. But they get there by writing a whole Three.js program, and that has three problems:
 
-Export a scene headless from source (any GPU, or a software Vulkan driver such as Mesa lavapipe):
+- **It costs a lot of tokens.** Every scene is hundreds of lines of imperative setup: renderer, loaders, materials, render loop, resize handling, post passes. An agent rewrites most of it to change one thing.
+- **It isn't deterministic.** Frame timing, `Math.random()` and the browser decide what you see. The same code gives a different video on every run, so you can't diff, test or export it reliably.
+- **Nothing checks it.** A typo in a property name fails silently, and the agent only finds out by looking at a black screen.
+
+Motion SDK is a declarative spec and a renderer built for that loop.
+
+## What's Different
+
+- **A JSON scene spec.** Nodes, materials, lights, camera shots, keyframes, springs, particles, terrain, water, text and state machines live in one document. Every field has a default, so `{}` is already a valid scene.
+- **Streamed patches.** Agents send [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902) patches. Every accepted patch leaves a renderable scene, so viewers see it build while the agent writes, and a transform patch updates one instance slot.
+- **Errors with fixes.** Validation returns `{severity, code, path, message, suggested_fix}`, with a JSON Pointer path and often a patch the agent can apply as is.
+- **Deterministic renders.** A scene `seed`, a portable PRNG and fixed-step evaluation give the same pixels on every run, which is what makes golden-image tests and exports possible.
+- **One small runtime.** The WebGPU player is about 289 kB brotli, with the timeline, state machines, text, particles and post effects included. Three.js r187's WebGPU build is about 247 kB brotli before any of those add-ons.
+- **Native and headless.** The same renderer runs in the browser, natively, and in CI on a software GPU. `motion-sdk render` exports MP4, GIF and PNG sequences with social presets, captions and seamless-loop checks.
+
+## Proof
+
+We rebuilt the most-liked Opus 5.6 Three.js animations on X as Motion SDK scenes. Left is the original, right is ours.
+
+| Scene | Original | Scene size (cl100k tokens) | Render (ms/frame) |
+| --- | --- | --- | --- |
+| [Desert gas station](examples/benchmarks/gas-station.json) | [@N1njaCodex](https://x.com/N1njaCodex/status/2125285452274126856), 3.3k likes | 402 lines, ~5.8k (4.1k minified) | 217 at 1080x1920 |
+| [Night airport](examples/benchmarks/night-airport.json) | [@pr0mptcat](https://x.com/pr0mptcat/status/2126790233543123361) | 177 lines, ~7.8k (5.9k minified) | 106 at 1920x1080 |
+| [Snowplow](examples/benchmarks/snowplow.json) | [@pr0mptcat](https://x.com/pr0mptcat/status/2127084673738133825) | ~10.8k (5.8k minified) | 220 at 1920x1080 |
+| [Abrams tank](examples/benchmarks/tank.json) | [@vib3coded](https://x.com/vib3coded/status/2125313222488252689) | ~15.3k (8.0k minified) | ~196 at 1920x1080 |
+| [Live city](examples/benchmarks/live-city.json) | [@RezAIT00](https://x.com/RezAIT00/status/2125584762710466881) | ~31k, most of it four facade PNGs as data URIs | 365 at 1920x1080 |
+| [City block](examples/benchmarks/city-block.json) | [@bilawalsidhu](https://x.com/bilawalsidhu/status/1896682628050514362), Claude 3.7 | 146 lines, ~4.7k (3.5k minified) | 79 at 1920x1080 |
+
+<img alt="Night airport: the Opus 5.6 original on the left, Motion SDK on the right" src="./assets/benchmarks/night-airport.jpg">
+<img alt="Snowplow: the Opus 5.6 original on the left, Motion SDK on the right" src="./assets/benchmarks/snowplow.jpg">
+<img alt="Abrams tank: the Opus 5.6 original on the left, Motion SDK on the right" src="./assets/benchmarks/tank.jpg">
+<img alt="Live city: the Opus 5.6 original on the left, Motion SDK on the right" src="./assets/benchmarks/live-city.jpg">
+<img alt="Desert gas station: the Opus 5.6 original on the left, Motion SDK on the right" width="480" src="./assets/benchmarks/gas-station.jpg">
+
+How to read these numbers:
+
+- **Tokens** are the committed scene, counted with cl100k. The originals didn't publish their Three.js source, so there's no token count to put next to ours yet.
+- **Render times** are full 1080p MP4 exports on a CPU-only machine (Mesa llvmpipe, 8 shared cores). They compare our runs with each other, not with a real GPU. A browser benchmark against Three.js on identical scenes is [planned](benchmarks/README.md).
+- **Fidelity** is judged by eye. We're close on composition, lighting and motion, and still behind on modelling detail. Each scene's notes in [examples/benchmarks](examples/benchmarks) list where it falls short.
+
+## Quickstart
+
+You need Rust (`rustup`) and any GPU, or a software Vulkan driver like Mesa lavapipe.
 
 ```bash
-cargo run --release -p motion-sdk-cli -- render examples/viral-x-loop.json --export x_square   # MP4, seam-checked loop
-cargo run --release -p motion-sdk-cli -- render examples/viral-x-loop.json --export gif        # looping GIF
-cargo run --release -p motion-sdk-cli -- render examples/viral-x-loop.json --preset tiktok -o reel.mp4
-cargo run --release -p motion-sdk-cli -- render examples/slide-hero.json --export poster -o poster.png
-cargo run --release -p motion-sdk-cli -- validate examples/slide-hero.json --final
+git clone https://github.com/brainfish-ai/motion && cd motion
+cargo install --locked --path crates/motion-sdk-cli
+motion-sdk render examples/viral-x-loop.json --export x_square   # MP4, seam-checked loop
 ```
 
-Use the spec crate from Rust:
+Write your own scene, check it and render one frame:
 
-```toml
-[dependencies]
-motion-sdk-spec = { git = "https://github.com/brainfish-ai/motion" }
+```bash
+echo '{"nodes":{"knot":{"mesh":{"geometry":{"torus_knot":{}},"material":"preset:neon"}}}}' > hello.json
+motion-sdk validate hello.json --final
+motion-sdk render hello.json --t 0 -o hello.png
 ```
 
-Run it in the browser (WebGPU, with a lazily loaded WebGL2 fallback):
+Then give your agent the skills:
+
+```bash
+npx skills@latest add brainfish-ai/motion
+```
+
+In the browser, the loader picks WebGPU and fetches the WebGL2 fallback only when it's needed:
 
 ```bash
 npm install
@@ -41,31 +88,17 @@ npm run dev          # playground at http://localhost:5173
 ```
 
 ```ts
-import { createPlayer } from "@motion-sdk/core";
+import { createPlayer } from "@motion-sdk/core"
 
-const player = await createPlayer(canvas, scene); // scene object or JSON text
-player.patch({ op: "replace", path: "/nodes/orb/transform/position", value: [0, 1, 0] });
+const player = await createPlayer(canvas, scene) // a scene object or JSON text
+player.patch({ op: "replace", path: "/nodes/orb/transform/position", value: [0, 1, 0] })
 ```
 
-The default WebGPU bundle is the lean player: plain scenes only. Scenes with `prefabs`, `repeat` or glTF `model` geometry load the lazily fetched authoring bundle instead (prefab expansion, glTF import and full validation with JSON Pointer paths). `createPlayer` picks it from the scene, or pass `{ authoring: true }` when you will stream templated patches or models later, as the playground does. To ship a templated scene on the lean player, expand it first:
-
-```bash
-cargo run --release -p motion-sdk-cli -- expand scene.json -o scene.player.json
-```
-
-`@motion-sdk/core` and `@motion-sdk/react` are not on npm yet.
-
-Then give your agent the Motion SDK skill:
-
-```bash
-npx skills@latest add brainfish-ai/motion --skill motion-sdk
-```
+`@motion-sdk/core` isn't on npm yet. Scenes with `prefabs`, `repeat` or glTF models load the lazily fetched authoring bundle; `motion-sdk expand` turns them into plain scenes for the lean player.
 
 ## Example
 
-Every scene is one JSON document. Everything is optional, so `{}` is already a valid scene.
-
-Don't worry, you don't need to learn how to write this. Your agents will. The [skill](skills/motion-sdk/SKILL.md), the [JSON Schema](schema/scene.schema.json) and validation errors that come with fixes make them good at it.
+Every scene is one JSON document. You don't need to learn to write it. Your agents will, and the skills, the [JSON Schema](schema/scene.schema.json) and errors that come with fixes make them good at it.
 
 ```json
 {
@@ -166,19 +199,34 @@ assert!(issue.suggested_fix.contains("did you mean `position`"));
 
 The validator also catches dangling references, out-of-range values, hierarchy cycles, unsorted keyframes, wrong value types, unreachable states, loops that visibly jump, and export limits such as odd video sizes or X's duration cap.
 
-More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), an [interactive state machine](examples/interactive-state-machine.json) and a [slide hero](examples/slide-hero.json).
+More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), an [interactive state machine](examples/interactive-state-machine.json), a [slide hero](examples/slide-hero.json), a [rigged octopus](examples/rig-octopus.json) and the [benchmark scenes](examples/benchmarks).
 
-## What's in the spec
+## Features
 
-- **Nodes** in an id-keyed map with `parent` links: meshes (10 procedural geometries), 3D text with entrance animations, seeded particles (cones, drag, glowing sparks, motion streaks, and trails that stay where they were born behind a moving emitter), and groups.
-- **Instancing**: `mesh.instances` (`list`, `grid`, `ring`, `scatter`) draws any number of copies in one draw call.
-- **Materials**: PBR with 12 presets (`chrome`, `glass`, `neon`, `holographic`, ...), overridable field by field. Image textures (`textures` plus a material `map` or `emissive_map` with `repeat`, `offset` and `rotation`) cover logos, signs, screens and posters. Water (`material.water`) adds rolling waves and a planar reflection of the scene.
-- **Lighting**: 7 rigs (`studio_soft`, `neon_rim`, `golden_hour`, ...), custom lights (point and spot lights can ride on a node: headlights, beacons), fog that scatters light into beams, environment and post effects.
-- **Camera**: perspective or orthographic, with 8 move presets (`orbit`, `dolly_zoom`, `reveal_spin`, ...).
-- **Timeline**: keyframe tracks with 21 easings, spring presets, custom springs, cubic-bezier and steps; loop, once or ping-pong.
-- **State machines**: states that play or scroll-scrub clips and pin values; hover, click, scroll, in-view, timer, clip-end, key and custom triggers; spring transitions.
-- **Exports**: MP4 (H.264), GIF and PNG sequences headless. Presets for X (`x_16x9`, `x_1x1`, `x_9x16`, `x_gif`, `x_image`), LinkedIn, Instagram Reels, TikTok and slides (`slide_16x9`, `slide_4x3`, `slide_still`), plus web embeds. Captions are burned in inside each platform's safe area, loops are verified seamless, and motion blur is optional.
-- **Determinism**: a scene `seed`, a portable PRNG and fixed-iteration math, so the same spec gives the same pixels.
+Each feature has a docs page with a minimal scene, a render and every property.
+
+| Area | What's in it | Docs |
+| --- | --- | --- |
+| Scene | Id-keyed nodes, `parent` hierarchy, groups, 10 procedural geometries, instancing in one draw call | [Nodes](apps/docs/content/docs/features/nodes.mdx), [Geometry](apps/docs/content/docs/features/geometry.mdx), [Instancing](apps/docs/content/docs/features/instancing.mdx) |
+| Look | PBR with 12 presets, flat and toon shading with outlines, image textures, weathered surface patterns, water with reflections | [Materials](apps/docs/content/docs/features/materials.mdx), [Textures](apps/docs/content/docs/features/textures.mdx), [Water](apps/docs/content/docs/features/water.mdx) |
+| Light | 7 light rigs, custom lights, lights that ride on nodes, PCF shadows, fog that scatters light into beams | [Lighting](apps/docs/content/docs/features/lighting.mdx), [Fog](apps/docs/content/docs/features/fog.mdx) |
+| World | Procedural sky with sun and clouds, terrain heightfields, scatter on terrain | [Sky](apps/docs/content/docs/features/sky.mdx), [Terrain](apps/docs/content/docs/features/terrain.mdx), [Scatter](apps/docs/content/docs/features/scatter.mdx) |
+| Camera | Perspective or orthographic, 8 move presets, waypoint paths, a shot list with hard cuts | [Camera](apps/docs/content/docs/features/camera.mdx), [Shots](apps/docs/content/docs/features/shots.mdx) |
+| Motion | Keyframes, 21 easings, cubic-bezier, steps, smooth curves, springs, paths, `follow` and signals | [Timeline](apps/docs/content/docs/features/timeline.mdx), [Easing](apps/docs/content/docs/features/easing.mdx), [Paths](apps/docs/content/docs/features/paths.mdx) |
+| Authoring | Prefabs, `repeat`, an expression language for copies | [Prefabs](apps/docs/content/docs/features/prefabs.mdx), [Expressions](apps/docs/content/docs/features/expressions.mdx) |
+| Effects | Seeded particles (sparks, snow, smoke, spray, trails, streaks), bloom, ACES/AgX, depth of field, grain, colour grade | [Particles](apps/docs/content/docs/features/particles.mdx), [Post FX](apps/docs/content/docs/features/post.mdx) |
+| Models | glTF import, built-in animation clips, skinned rigs | [Models](apps/docs/content/docs/features/models.mdx) |
+| Text | 3D text from bundled fonts, entrance animations | [Text](apps/docs/content/docs/features/text.mdx) |
+| Interaction | State machines with hover, click, scroll, key and timer triggers; runtime overrides for games | [State machines](apps/docs/content/docs/features/state-machines.mdx), [Player API](apps/docs/content/docs/reference/player.mdx) |
+| Export | MP4, GIF and PNG sequences, social presets with safe areas, captions, seamless loops, motion blur | [Export](apps/docs/content/docs/features/export.mdx), [CLI](apps/docs/content/docs/reference/cli.mdx) |
+
+## Agent Skills
+
+The [`skills/`](skills) folder holds [Agent Skills](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills) that teach an agent to use Motion SDK. Install them all with `npx skills@latest add brainfish-ai/motion`, or point your agent at a `SKILL.md`.
+
+- [`motion-sdk`](skills/motion-sdk/SKILL.md): write, stream and fix scenes. Start here.
+
+The docs site also serves [`/llms.txt`](apps/docs) and `/llms-full.txt` for agents that read docs directly.
 
 ## Export
 
@@ -220,15 +268,9 @@ H.264 is covered by patents. The default encoder is [OpenH264](https://github.co
 
 ## Roadmap
 
-1. **Spec** (done): types, JSON Schema, validation with fixes, patch streaming, examples.
-2. **Renderer core** (done): deterministic scene graph and timeline evaluation, wgpu PBR renderer (light rigs, material presets, procedural environments, soft shadows, bloom, tone mapping, MSAA), instancing and batching, frustum culling, text and particles, native headless PNG, golden-image tests and benchmarks.
-3. **Web** (done): wasm engine on WebGPU with a lazily loaded WebGL2 fallback, one wasm call per frame (batched patches and input), pointer hover/click into state machines, the `@motion-sdk/core` loader, a playground that streams examples patch by patch, bundle-size budgets and Playwright smoke tests.
-4. **Headless export** (this milestone): MP4 (built-in OpenH264, or ffmpeg), GIF and PNG sequences from the `motion-sdk` CLI; deterministic frame stepping, social presets with safe areas, burned-in captions, seamless-loop verification, motion blur, golden frame tests and a CI export job.
-5. **State machine runtime**: pointer, scroll and keyboard input in the browser.
-6. **`@motion-sdk/core` and `@motion-sdk/react`**, then Vue, Svelte, Solid and web components. `@motion-sdk/core` adds a typed TypeScript authoring API (`defineScene`, `createSpring`, `createOrbit`, `defineStateMachine`, ...) that compiles down to the JSON spec. The JSON patch spec stays the engine's format for streaming, live agent UIs, validation and determinism; the `motion-sdk` skill will teach the typed API first and the JSON spec for live and streaming use.
-7. **Agents**: Vercel AI SDK tools, `@motion-sdk/mcp`, and a self-review render tool that returns key frames.
-8. **Benchmarks** against Three.js on identical scenes ([plan](benchmarks/README.md)).
-9. **Polished demo**: one prompt to an X clip, a hero section and a slide.
+Done: the spec, the renderer, the browser engine, headless export, authoring (prefabs, paths, shots), surfaces (sky, terrain, scatter), textures, post FX, glTF, particles, water, node lights, skeletal animation and smooth curves.
+
+Next: physics, simulated water, cascaded shadows, shot transitions, 3D and kinetic text, audio beat sync, 2D motion graphics (gradients, shapes, dynamic text, masks), the typed TypeScript API and React bindings, an MCP server, and the browser benchmark against Three.js.
 
 ## Repository
 
