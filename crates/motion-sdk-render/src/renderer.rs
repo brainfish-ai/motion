@@ -129,6 +129,18 @@ impl CompositePass {
     fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("composite"),
+            #[cfg(feature = "motion-graphics")]
+            source: wgpu::ShaderSource::Wgsl(
+                crate::splice_stub(
+                    crate::shader!("composite.wgsl"),
+                    "fn transition(",
+                    "return c;",
+                    "return transition_overlay(uv,c);",
+                    crate::shader!("transition.wgsl"),
+                )
+                .into(),
+            ),
+            #[cfg(not(feature = "motion-graphics"))]
             source: wgpu::ShaderSource::Wgsl(crate::shader!("composite.wgsl").into()),
         });
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
