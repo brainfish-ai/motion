@@ -23,6 +23,8 @@ mod mesh_pass;
 pub mod model;
 pub mod particles;
 mod renderer;
+#[cfg(feature = "motion-graphics")]
+pub mod shape2d;
 mod sprites;
 mod targets;
 pub mod text;

@@ -1,0 +1,270 @@
+{
+  "bands_ignored": {
+    "description": "`bands` only applies to toon shading.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"bands\": 3}}}"
+  },
+  "beyond_duration": {
+    "description": "A keyframe or caption after the end.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"duration\": 2, \"loop\": \"once\", \"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"opacity\", \"keyframes\": [{\"t\": 0, \"value\": 0}, {\"t\": 5, \"value\": 1}]}}}}"
+  },
+  "camera_move_ignored": {
+    "description": "`camera.move` does nothing when there are shots.",
+    "mode": "final",
+    "scene": "{\"timeline\": {\"duration\": 2}, \"camera\": {\"move\": {\"preset\": \"orbit\"}}, \"shots\": [{\"duration\": 2, \"camera\": {\"position\": [0, 0, 6]}}]}"
+  },
+  "camera_tracks_overridden": {
+    "description": "Camera tracks do nothing when there are shots.",
+    "mode": "final",
+    "scene": "{\"timeline\": {\"duration\": 2, \"tracks\": {\"c\": {\"target\": \"$camera\", \"property\": \"fov\", \"keyframes\": [{\"t\": 0, \"value\": 40}, {\"t\": 2, \"value\": 30}]}}}, \"shots\": [{\"duration\": 2, \"camera\": {\"position\": [0, 0, 6]}}]}"
+  },
+  "cut_between_frames": {
+    "description": "A shot cut that doesn't land on a frame.",
+    "mode": "final",
+    "scene": "{\"canvas\": {\"fps\": 30}, \"timeline\": {\"duration\": 2}, \"shots\": [{\"duration\": 1.01, \"camera\": {\"position\": [0, 0, 6]}}, {\"duration\": 0.99, \"camera\": {\"position\": [0, 1, 6]}}]}"
+  },
+  "cycle": {
+    "description": "Parents form a loop.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {\"parent\": \"b\"}, \"b\": {\"parent\": \"a\"}}}"
+  },
+  "dangling_ref": {
+    "description": "A reference to an id that isn't defined. A warning while streaming, since it may arrive in a later patch, and an error in final mode.",
+    "mode": "streaming",
+    "scene": "{\"nodes\": {\"a\": {\"parent\": \"later\"}}}"
+  },
+  "degenerate_camera": {
+    "description": "The camera's position and target are the same point.",
+    "mode": "final",
+    "scene": "{\"camera\": {\"position\": [0, 0, 0], \"target\": [0, 0, 0]}}"
+  },
+  "emissive_map_dark": {
+    "description": "An emissive map on a material with no emissive colour shows nothing.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"emissive_map\": {\"texture\": \"t\"}}}}"
+  },
+  "empty_instances": {
+    "description": "A repeat or instance layout that makes no copies.",
+    "mode": "final",
+    "scene": "{\"prefabs\": {\"p\": {\"nodes\": {\"a\": {}}}}, \"nodes\": {\"r\": {\"use\": \"p\", \"repeat\": {\"count\": 0}}}}"
+  },
+  "empty_text": {
+    "description": "Text with no content.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"t\": {\"text\": {\"content\": \"\"}}}}"
+  },
+  "empty_track": {
+    "description": "A track with no keyframes.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"position\", \"keyframes\": []}}}}"
+  },
+  "fill_empty": {
+    "description": "A flood `fill` block whose `to` corner isn't past `from` on both axes, so it holds no water.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"water\": {\"flood\": {\"size\": [20, 10], \"fill\": [{\"from\": [-5, -5], \"to\": [-8, 5], \"height\": 2}]}}}}"
+  },
+  "invalid_color": {
+    "description": "A colour that isn't sRGB hex.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"color\": \"red\"}}}"
+  },
+  "invalid_gradient": {
+    "description": "A `linear-gradient(...)` or `radial-gradient(...)` texture source that doesn't parse.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"fade\": {\"src\": \"linear-gradient(90deg, blue, #fff)\"}}, \"materials\": {\"m\": {\"map\": {\"texture\": \"fade\"}}}, \"nodes\": {\"card\": {\"mesh\": {\"geometry\": {\"plane\": {}}, \"material\": \"m\"}}}}"
+  },
+  "invalid_id": {
+    "description": "An id with characters outside `[A-Za-z0-9_-]`.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"my node\": {}}}"
+  },
+  "invalid_json": {
+    "description": "The document isn't valid JSON.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {},}}"
+  },
+  "invalid_length": {
+    "description": "An array with the wrong number of items.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"orb\": {\"transform\": {\"position\": [0, 1]}}}}"
+  },
+  "invalid_path": {
+    "description": "A path with too few points, or a reference to a missing path.",
+    "mode": "final",
+    "scene": "{\"paths\": {\"p\": {\"polyline\": {\"points\": [[0, 0, 0]]}}}}"
+  },
+  "invalid_property": {
+    "description": "A property the target can't animate.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"tracks\": {\"t\": {\"target\": \"$camera\", \"property\": \"color\", \"keyframes\": [{\"t\": 0, \"value\": \"#fff\"}]}}}}"
+  },
+  "invalid_ref": {
+    "description": "A reference that points at the wrong kind of thing, like scatter on a node that isn't a terrain.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"g\": {\"mesh\": {\"geometry\": {\"sphere\": {}}}}, \"r\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"instances\": {\"on_terrain\": {\"terrain\": \"g\", \"count\": 10}}}}}}"
+  },
+  "invalid_scene": {
+    "description": "The lean player build couldn't parse the document as a scene. It has no JSON Pointer path; the authoring build reports the precise issue instead.",
+    "player_only": true,
+    "message": "<the parser's message>",
+    "suggested_fix": "validate with the authoring build or `motion-sdk validate` for the exact path"
+  },
+  "invalid_signal": {
+    "description": "A signal with no phases, or a reference to a missing signal.",
+    "mode": "final",
+    "scene": "{\"signals\": {\"s\": {\"phases\": []}}}"
+  },
+  "invalid_texture": {
+    "description": "A texture source that can't be used.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"\"}}}"
+  },
+  "invalid_type": {
+    "description": "A value of the wrong JSON type.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"orb\": {\"transform\": {\"position\": \"up\"}}}}"
+  },
+  "invalid_value": {
+    "description": "A value the field doesn't accept, like a texture repeat of 0.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"map\": {\"texture\": \"t\", \"repeat\": [0, 1]}}}, \"nodes\": {\"a\": {\"mesh\": {\"geometry\": {\"plane\": {}}, \"material\": \"m\"}}}}"
+  },
+  "loop_seam": {
+    "description": "A looping export that would visibly jump.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"duration\": 2, \"loop\": \"loop\", \"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"opacity\", \"keyframes\": [{\"t\": 0, \"value\": 0}, {\"t\": 2, \"value\": 1}]}}}, \"exports\": {\"x\": {\"preset\": \"x_1x1\"}}}"
+  },
+  "missing_clip": {
+    "description": "A state scrubs a clip but names none.",
+    "mode": "final",
+    "scene": "{\"state_machines\": {\"m\": {\"initial\": \"a\", \"states\": {\"a\": {\"scrub\": \"scroll\"}}}}}"
+  },
+  "missing_field": {
+    "description": "A required field is missing.",
+    "mode": "final",
+    "scene": "{\"timeline\": {\"tracks\": {\"spin\": {\"target\": \"orb\", \"property\": \"rotation\"}}}}"
+  },
+  "multiple_content": {
+    "description": "A node has more than one of `mesh`, `text` and `particles`.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {\"mesh\": {\"geometry\": {\"sphere\": {}}}, \"text\": {\"content\": \"hi\"}}}}"
+  },
+  "needs_authoring": {
+    "description": "A scene with prefabs, repeats or shatter was loaded by the lean player, which can't expand them.",
+    "player_only": true,
+    "path": "/nodes/<id>",
+    "message": "this player build cannot expand prefabs, repeats or shatter",
+    "suggested_fix": "load it with the authoring bundle (createPlayer(..., { authoring: true })), or expand it first: motion-sdk expand scene.json -o scene.player.json"
+  },
+  "never_go": {
+    "description": "A signal that never turns `go`, so followers wait forever.",
+    "mode": "final",
+    "scene": "{\"signals\": {\"s\": {\"phases\": [{\"state\": \"stop\", \"duration\": 1}]}}, \"nodes\": {\"a\": {\"show_when\": {\"signal\": \"s\", \"states\": [\"stop\"]}}}}"
+  },
+  "never_visible": {
+    "description": "A `show_when` with no states, so the node never shows.",
+    "mode": "final",
+    "scene": "{\"signals\": {\"s\": {\"phases\": [{\"state\": \"go\", \"duration\": 1}]}}, \"nodes\": {\"a\": {\"show_when\": {\"signal\": \"s\", \"states\": []}}}}"
+  },
+  "no_lights": {
+    "description": "Nothing lights the scene, so lit materials render black.",
+    "mode": "final",
+    "scene": "{\"lighting\": {\"rig\": null}, \"nodes\": {\"orb\": {\"mesh\": {\"geometry\": {\"sphere\": {}}}}}}"
+  },
+  "odd_dimensions": {
+    "description": "An MP4 with an odd width or height.",
+    "mode": "final",
+    "scene": "{\"exports\": {\"x\": {\"preset\": \"x_16x9\", \"width\": 1001, \"height\": 563}}}"
+  },
+  "out_of_range": {
+    "description": "A number outside its allowed range.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"roughness\": 3}}}"
+  },
+  "over_budget": {
+    "description": "More than the engine's per-scene limit, like a million instances.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"f\": {\"mesh\": {\"geometry\": {\"box\": {}}, \"instances\": {\"grid\": {\"count\": [2000, 1000, 1]}}}}}}"
+  },
+  "patch_failed": {
+    "description": "A JSON Patch op couldn't be applied, like replacing a path that doesn't exist. The scene is left unchanged.",
+    "mode": "streaming",
+    "patch": "[{\"op\":\"replace\",\"path\":\"/nodes/ghost/transform\",\"value\":{}}]"
+  },
+  "platform_limit": {
+    "description": "An export longer than the platform allows.",
+    "mode": "final",
+    "scene": "{\"timeline\": {\"duration\": 200}, \"exports\": {\"x\": {\"preset\": \"x_gif\", \"duration\": 200}}}"
+  },
+  "repeat_layout": {
+    "description": "`repeat` needs exactly one of `count`, `grid` or `each`.",
+    "mode": "final",
+    "scene": "{\"prefabs\": {\"p\": {\"nodes\": {\"a\": {}}}}, \"nodes\": {\"r\": {\"use\": \"p\", \"repeat\": {}}}}"
+  },
+  "shots_length": {
+    "description": "The shots' total differs from the timeline's duration.",
+    "mode": "final",
+    "scene": "{\"timeline\": {\"duration\": 5}, \"shots\": [{\"duration\": 2, \"camera\": {\"position\": [0, 0, 6]}}]}"
+  },
+  "stops_ignored": {
+    "description": "Stop lines only work in speed mode.",
+    "mode": "final",
+    "scene": "{\"paths\": {\"p\": {\"polyline\": {\"points\": [[0, 0, 0], [10, 0, 0]]}}}, \"signals\": {\"s\": {\"phases\": [{\"state\": \"go\", \"duration\": 1}]}}, \"nodes\": {\"a\": {\"follow\": {\"path\": \"p\", \"duration\": 3, \"stops\": [{\"at\": 5, \"signal\": \"s\"}]}}}}"
+  },
+  "type_mismatch": {
+    "description": "A keyframe value of the wrong shape for its property.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"position\", \"keyframes\": [{\"t\": 0, \"value\": 1}]}}}}"
+  },
+  "unknown_field": {
+    "description": "A key that isn't part of the spec, usually a typo.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"orb\": {\"transform\": {\"postion\": [0, 1, 0]}}}}"
+  },
+  "unknown_preset": {
+    "description": "A material preset name that doesn't exist.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"preset:shiny\"}}}}"
+  },
+  "unknown_variant": {
+    "description": "A variant or preset name that doesn't exist.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"orb\": {\"mesh\": {\"geometry\": {\"sphre\": {}}}}}}"
+  },
+  "unreachable_state": {
+    "description": "A state no transition leads to.",
+    "mode": "final",
+    "scene": "{\"state_machines\": {\"m\": {\"initial\": \"a\", \"states\": {\"a\": {}, \"b\": {}}}}}"
+  },
+  "unsorted_keyframes": {
+    "description": "Keyframes out of time order.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"opacity\", \"keyframes\": [{\"t\": 2, \"value\": 1}, {\"t\": 1, \"value\": 0}]}}}}"
+  },
+  "unused": {
+    "description": "Something defined but never used, like a prefab nobody places.",
+    "mode": "final",
+    "scene": "{\"prefabs\": {\"car\": {\"nodes\": {\"body\": {}}}}}"
+  },
+  "unused_path": {
+    "description": "A path nothing follows.",
+    "mode": "final",
+    "scene": "{\"paths\": {\"p\": {\"polyline\": {\"points\": [[0, 0, 0], [1, 0, 0]]}}}}"
+  },
+  "unused_signal": {
+    "description": "A signal nothing uses.",
+    "mode": "final",
+    "scene": "{\"signals\": {\"s\": {\"phases\": [{\"state\": \"go\", \"duration\": 1}]}}}"
+  },
+  "version_mismatch": {
+    "description": "The document targets a different spec version.",
+    "mode": "final",
+    "scene": "{\"version\": \"9.0\"}"
+  },
+  "zero_scale": {
+    "description": "A zero scale hides the node.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {\"transform\": {\"scale\": [0, 1, 1]}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}"
+  }
+}

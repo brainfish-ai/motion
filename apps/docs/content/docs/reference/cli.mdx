@@ -1,0 +1,110 @@
+---
+title: CLI
+description: Validate, expand and render scenes from the terminal with motion-sdk.
+---
+
+`motion-sdk` is the native, headless side of Motion SDK. It validates a scene, expands templates for the lean player, and renders stills, GIFs and MP4s on the GPU or on a software adapter.
+
+```bash title="Terminal"
+cargo install --locked --path crates/motion-sdk-cli
+motion-sdk --version
+```
+
+Every command takes a scene file. Each one exits `0` on success and `1` on any error, so you can use it in scripts and CI.
+
+## `validate`
+
+Check a scene. Prints each issue with its JSON Pointer path and a suggested fix.
+
+```bash title="Terminal"
+motion-sdk validate scene.json
+motion-sdk validate scene.json --final --json
+```
+
+| Flag | Description |
+| --- | --- |
+| `--final` | Treat dangling references as errors. Use it on a finished document. |
+| `--json` | Print the machine-readable report, `{"issues": [...]}`. |
+
+The exit code is `1` only when there's an error. Warnings print but still exit `0`. See [Error Codes](/docs/reference/errors) for every code.
+
+## `expand`
+
+Expand prefabs, repeats and shatter into plain nodes. The output is the scene the lean browser player loads without the authoring bundle.
+
+```bash title="Terminal"
+motion-sdk expand scene.json -o scene.player.json
+```
+
+| Flag | Description |
+| --- | --- |
+| `-o`, `--output <FILE>` | Write here. The default is stdout. |
+
+Expanded copies keep dotted ids such as `lamps.3.bulb`, which authored ids can't use. Treat the output as a build artifact. Edit and validate the original.
+
+## `render`
+
+Render headless. With no `-t` it renders a whole export: MP4, GIF or a PNG sequence. With `-t` it renders one PNG frame.
+
+```bash title="Terminal"
+motion-sdk render scene.json -t 1.5 -o frame.png
+motion-sdk render scene.json --export x_square
+motion-sdk render scene.json --preset tiktok -o reel.mp4
+motion-sdk render scene.json --preset x_gif --width 480 --fps 15 --gif-colors 64
+```
+
+The scene is validated in final mode first. Warnings print to stderr. Errors stop the render.
+
+### Target
+
+| Flag | Description |
+| --- | --- |
+| `--export <NAME>` | Render this entry of `exports`. Its format decides the output. |
+| `--preset <PRESET>` | Use a preset directly, such as `x_16x9`, `x_1x1`, `x_9x16`, `x_gif`, `linkedin`, `instagram_reel`, `tiktok` or `slide_16x9`. Can't be combined with `--export`. |
+| `-t`, `--t <SECONDS>` | Render one PNG frame at this time instead of the whole export. |
+| `-o`, `--output <PATH>` | The output file, or a directory for `png-sequence`. The default is `<scene>-<export>.<ext>` next to the scene, or `out.png` for one frame. |
+
+With neither `--export` nor `--preset`, the render uses the scene's `canvas` size and the timeline's duration. See [Export](/docs/features/export) for every preset.
+
+### Overrides
+
+| Flag | Description |
+| --- | --- |
+| `--format <FORMAT>` | `mp4`, `gif`, `png-sequence` or `png`. |
+| `--width <PX>` | Width in pixels, up to 8192. |
+| `--height <PX>` | Height in pixels, up to 8192. MP4 needs even sizes. |
+| `--fps <FPS>` | Frames per second. |
+| `--start <SECONDS>` | Start time. |
+| `--duration <SECONDS>` | How many seconds to export. |
+| `--cover` | Crop to fill the frame instead of keeping the whole design visible. |
+
+### Quality
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--motion-blur <SAMPLES>` | off | Subframes averaged per frame, 2 to 64. |
+| `--shutter <FRACTION>` | `0.5` | Shutter as a fraction of the frame interval. Used with `--motion-blur`. |
+| `--encoder <ENCODER>` | `auto` | MP4 encoder. `auto` and `openh264` use the built-in OpenH264. `ffmpeg` uses libx264 from `ffmpeg` on your `PATH`. |
+| `--dither <DITHER>` | `ordered` | GIF dithering. `ordered`, `fs` (Floyd-Steinberg) or `none`. |
+| `--gif-colors <N>` | from quality | GIF palette size, 2 to 255. |
+
+### Loops
+
+Exports with `seamless_loop` are checked after rendering. The first and last frames are compared and the result prints as `loop: ...`.
+
+| Flag | Description |
+| --- | --- |
+| `--require-seamless` | Exit `1` if a seamless-loop export doesn't loop cleanly. Use it in CI. |
+| `--no-loop-check` | Skip the check. |
+
+A GIF over 15 MB prints a warning, since X rejects it. Lower `--width`, `--fps` or `--gif-colors`.
+
+## Headless GPUs
+
+The CLI uses wgpu. On a machine without a GPU it runs on a software Vulkan adapter such as llvmpipe.
+
+```bash title="Terminal"
+WGPU_BACKEND=vulkan motion-sdk render scene.json -t 0 -o frame.png
+```
+
+Renders are deterministic for a given adapter. See [Determinism](/docs/concepts/determinism).

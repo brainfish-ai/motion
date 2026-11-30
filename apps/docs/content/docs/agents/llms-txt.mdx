@@ -1,0 +1,27 @@
+---
+title: llms.txt
+description: Every docs page as Markdown, in one file or one page at a time, for any model.
+---
+
+The docs are published as plain Markdown for models, following the [llms.txt](https://llmstxt.org) convention.
+
+| URL | What it has |
+| --- | --- |
+| `/llms.txt` | An index of every page with a one-line summary and a link to its Markdown. |
+| `/llms-full.txt` | Every page in one file. Paste it into a model's context. |
+| `/docs/<section>/llms.txt` | Every page in one section, such as `/docs/features/llms.txt`. |
+| `/docs/<page>.md` | One page, such as `/docs/features/camera.md`. |
+
+Every page also has a **View as Markdown** link at the top.
+
+The Markdown is generated from the same source as the site. Property tables come from the schema and examples are the real scene files, so they're never out of date.
+
+```bash title="Terminal"
+curl -s https://<docs-host>/llms-full.txt > motion-sdk.md
+```
+
+## Which to Use
+
+- **Building a scene:** install the [skills](/docs/agents/skills). They're shorter and say when to read which page.
+- **A model with a big context:** `/llms-full.txt`.
+- **A tool that fetches on demand:** `/llms.txt`, then the pages it needs.

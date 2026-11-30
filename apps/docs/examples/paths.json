@@ -1,0 +1,84 @@
+{
+  "camera": { "position": [0, 22, 20], "target": [0, 0, 0], "fov": 40 },
+  "lighting": { "rig": "golden_hour" },
+  "environment": { "background": { "solid": "#20262e" } },
+  "materials": {
+    "road": { "color": "#2b2f36" },
+    "car": { "preset": "glossy_plastic" },
+    "red": { "preset": "neon", "color": "#ff2a2a" },
+    "green": { "preset": "neon", "color": "#2aff6a" }
+  },
+  "paths": {
+    "loop": {
+      "polyline": {
+        "points": [[-10, 0, -6], [10, 0, -6], [10, 0, 6], [-10, 0, 6]],
+        "closed": true,
+        "corner_radius": 3
+      }
+    },
+    "walk": {
+      "bezier": { "points": [[-12, 0, 9], [-4, 0, 12], [4, 0, 6], [12, 0, 9]] }
+    }
+  },
+  "signals": {
+    "light": {
+      "phases": [
+        { "state": "go", "duration": 3 },
+        { "state": "caution", "duration": 1 },
+        { "state": "stop", "duration": 3 }
+      ]
+    }
+  },
+  "nodes": {
+    "road": {
+      "mesh": {
+        "geometry": { "plane": { "size": [30, 24] } },
+        "material": "road"
+      },
+      "transform": { "rotation": [-90, 0, 0] }
+    },
+    "cars": {
+      "transform": { "position": [0, 0.4, 0] },
+      "mesh": {
+        "geometry": { "box": { "size": [1.6, 0.8, 3] } },
+        "material": "car",
+        "instances": {
+          "path": {
+            "path": "loop",
+            "count": 6,
+            "speed": 6,
+            "stops": [{ "at": 10, "signal": "light" }],
+            "colors": ["#f2c230", "#d23a33", "#3d85c6"]
+          }
+        }
+      }
+    },
+    "walkers": {
+      "transform": { "position": [0, 0.5, 0] },
+      "mesh": {
+        "geometry": { "capsule": { "radius": 0.2, "length": 0.6 } },
+        "material": "preset:matte_clay",
+        "instances": {
+          "path": { "path": "walk", "count": 10, "speed": 1.4, "spread": 0.8 }
+        }
+      }
+    },
+    "red": {
+      "transform": { "position": [10, 2, -8] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.35 } },
+        "material": "red"
+      },
+      "show_when": { "signal": "light", "states": ["stop", "caution"] }
+    },
+    "green": {
+      "transform": { "position": [10, 1.2, -8] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.35 } },
+        "material": "green"
+      },
+      "show_when": { "signal": "light", "states": ["go"] }
+    }
+  },
+  "timeline": { "duration": 7, "loop": "loop" }
+}

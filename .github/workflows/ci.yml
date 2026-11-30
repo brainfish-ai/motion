@@ -251,8 +251,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check the docs cover the spec, CLI and error codes
+        run: npm run check -w @motion-sdk/docs
       - name: Build the docs site (static export)
         run: npm run build -w @motion-sdk/docs
+      - name: Check llms.txt and the Markdown pages were generated
+        run: test -s apps/docs/out/llms.txt && test -s apps/docs/out/llms-full.txt && test -s apps/docs/out/docs/features/camera.md
 
   # Same name as the old single web job: passes when every browser job passed,
   # or when they were skipped for a docs-only change.

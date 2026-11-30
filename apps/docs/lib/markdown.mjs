@@ -5,7 +5,8 @@
 
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
-import { contentFiles, describeDef, docsRoot, urlOf } from "./schema.mjs"
+import { prettyJson } from "./json.mjs"
+import { contentFiles, defPages, describeDef, docsRoot, sceneSchema, urlOf } from "./schema.mjs"
 
 export function frontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n?/)
@@ -63,6 +64,26 @@ function exampleMarkdown(name, site) {
   ].filter(Boolean).join("\n\n")
 }
 
+function errorMarkdown(code) {
+  const e = JSON.parse(readFileSync(path.join(docsRoot, "reference/errors.json"), "utf8"))[code]
+  const src = e.patch ?? e.scene
+  const pretty = prettyJson(src ?? "")
+  return [
+    `**${e.severity}.** ${e.description}${e.player_only ? " Only the lean player build reports this." : ""}`,
+    src ? `\`\`\`json title="${e.patch ? "Patch" : `Scene (${e.mode} mode)`}"\n${pretty}\n\`\`\`` : "",
+    `- Path: \`${e.path || '""'}\`\n- Message: ${e.message}\n- Fix: ${e.suggested_fix}`,
+  ].filter(Boolean).join("\n\n")
+}
+
+function typeIndexMarkdown(site) {
+  const pages = defPages()
+  const rows = Object.keys(sceneSchema().$defs).sort().map((name) => {
+    const d = (describeDef(name).description ?? "").split(/(?<=\.)\s/)[0]
+    return `| [\`${name}\`](${site}${pages[name]}#${name.toLowerCase()}) | ${cell(d)} |`
+  })
+  return ["| Type | Description |", "| --- | --- |", ...rows].join("\n")
+}
+
 const attr = (tag, name) => tag.match(new RegExp(`${name}="([^"]*)"`))?.[1]
 
 /** An MDX page's body as Markdown. Links stay absolute paths unless `site` is set. */
@@ -74,6 +95,8 @@ export function toMarkdown(body, { site = "" } = {}) {
       if (i % 2) return part
       return part
         .replace(/<SchemaTable\s+([^>]*?)\/>/g, (_, a) => schemaMarkdown(attr(a, "def"), attr(a, "title")))
+        .replace(/<TypeIndex\s*\/>/g, () => typeIndexMarkdown(site))
+        .replace(/<ErrorCode\s+([^>]*?)\/>/g, (_, a) => errorMarkdown(attr(a, "code")))
         .replace(/<Example\s+([^>]*?)\/>/g, (_, a) => exampleMarkdown(attr(a, "name"), site))
         .replace(/<Card\s+([\s\S]*?)\/>/g, (_, a) => {
           const d = attr(a, "description")
