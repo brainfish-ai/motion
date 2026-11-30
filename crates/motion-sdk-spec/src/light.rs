@@ -270,6 +270,137 @@ pub enum Background {
     },
     /// Fully transparent (for web embeds and overlays).
     Transparent,
+    /// Procedural sky dome seen through the camera: gradient, sun disc,
+    /// sunset scattering, layered clouds and horizon haze.
+    Sky(Sky),
+}
+
+impl Background {
+    /// Colour the fog takes when the scene doesn't set one: the sky's
+    /// horizon, or the background colour nearest the horizon.
+    pub fn horizon(&self) -> Color {
+        match self {
+            Background::Solid(c) => *c,
+            Background::LinearGradient { from, to, .. } => from.lerp(*to, 0.5),
+            Background::RadialGradient { outer, .. } => *outer,
+            Background::Transparent => Color::BLACK,
+            Background::Sky(s) => s.horizon,
+        }
+    }
+}
+
+/// Procedural sky. Every field has a sunset-friendly default, so
+/// `{"sky": {}}` is a valid golden-hour sky.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Sky {
+    /// Colour straight up.
+    pub zenith: Color,
+    /// Colour at the horizon.
+    pub horizon: Color,
+    /// Colour below the horizon.
+    pub ground: Color,
+    /// Sun disc and the warm scattering around it. `null` for no sun.
+    pub sun: Option<Sun>,
+    /// Layered procedural clouds. `null` for a clear sky.
+    pub clouds: Option<Clouds>,
+    /// Horizon haze, 0..1: a bright band that also softens the clouds.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub haze: f32,
+}
+
+impl Default for Sky {
+    fn default() -> Self {
+        Self {
+            zenith: Color::from_rgb8(0x3a, 0x3d, 0x8f),
+            horizon: Color::from_rgb8(0xff, 0x9e, 0x6b),
+            ground: Color::from_rgb8(0x3b, 0x2c, 0x3a),
+            sun: Some(Sun::default()),
+            clouds: Some(Clouds::default()),
+            haze: 0.4,
+        }
+    }
+}
+
+/// The sun on the sky dome.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Sun {
+    /// Degrees clockwise from straight ahead (-z, the default view
+    /// direction): 90 is +x, 180 is behind the camera.
+    pub azimuth: f32,
+    /// Degrees above the horizon (negative sets it below).
+    #[schemars(range(min = -90.0, max = 90.0))]
+    pub elevation: f32,
+    pub color: Color,
+    /// Disc diameter in degrees.
+    #[schemars(range(min = 0.0, max = 20.0))]
+    pub size: f32,
+    /// Strength of the warm glow scattered around the sun, 0..2.
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub glow: f32,
+    /// HDR brightness of the disc (bloom picks it up above ~1).
+    #[schemars(range(min = 0.0, max = 50.0))]
+    pub intensity: f32,
+}
+
+impl Sun {
+    /// Unit vector pointing at the sun.
+    pub fn direction(&self) -> [f32; 3] {
+        let (az, el) = (self.azimuth.to_radians(), self.elevation.to_radians());
+        [az.sin() * el.cos(), el.sin(), -az.cos() * el.cos()]
+    }
+}
+
+impl Default for Sun {
+    fn default() -> Self {
+        Self {
+            azimuth: 0.0,
+            elevation: 6.0,
+            color: Color::from_rgb8(0xff, 0xd2, 0x8a),
+            size: 2.5,
+            glow: 0.8,
+            intensity: 6.0,
+        }
+    }
+}
+
+/// Procedural cloud layers, seeded by the scene seed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Clouds {
+    /// Fraction of the sky covered, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub coverage: f32,
+    /// Lit cloud tops.
+    pub color: Color,
+    /// Cloud undersides away from the sun.
+    pub shade: Color,
+    /// Warm light on the undersides near a low sun.
+    pub underlight: Color,
+    /// Feature size: larger is smaller, busier clouds.
+    #[schemars(range(min = 0.1, max = 10.0))]
+    pub scale: f32,
+    /// Drift speed (sky units per second).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub speed: f32,
+    /// Number of layers, 1..3 (higher layers are thinner and wispier).
+    #[schemars(range(min = 1, max = 3))]
+    pub layers: u32,
+}
+
+impl Default for Clouds {
+    fn default() -> Self {
+        Self {
+            coverage: 0.45,
+            color: Color::from_rgb8(0xff, 0xe6, 0xd2),
+            shade: Color::from_rgb8(0x7a, 0x5a, 0x8a),
+            underlight: Color::from_rgb8(0xff, 0x8a, 0x4c),
+            scale: 1.0,
+            speed: 0.02,
+            layers: 2,
+        }
+    }
 }
 
 /// Squared-exponential distance fog that starts at the camera's target
@@ -278,7 +409,9 @@ pub enum Background {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Fog {
-    pub color: Color,
+    /// Defaults to the background's horizon colour (the sky's `horizon`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
     #[schemars(range(min = 0.0, max = 1.0))]
     pub density: f32,
 }
@@ -403,5 +536,28 @@ mod tests {
         assert_eq!(b, Background::Solid(Color::BLACK));
         let b: Background = serde_json::from_str(r#""transparent""#).unwrap();
         assert_eq!(b, Background::Transparent);
+        let b: Background = serde_json::from_str(r#"{"sky":{}}"#).unwrap();
+        assert_eq!(b, Background::Sky(Sky::default()));
+        assert_eq!(b.horizon(), Sky::default().horizon);
+    }
+
+    #[test]
+    fn sky_round_trips_and_sun_points_where_asked() {
+        let b: Background = serde_json::from_str(
+            r##"{"sky":{"sun":{"azimuth":90,"elevation":0},"clouds":null,"haze":0.2}}"##,
+        )
+        .unwrap();
+        let Background::Sky(s) = &b else { panic!() };
+        assert!(s.clouds.is_none());
+        let d = s.sun.as_ref().unwrap().direction();
+        assert!((d[0] - 1.0).abs() < 1e-5 && d[1].abs() < 1e-5 && d[2].abs() < 1e-5);
+        let back: Background = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
+        assert_eq!(back, b);
+    }
+
+    #[test]
+    fn fog_color_is_optional() {
+        let f: Fog = serde_json::from_str(r#"{"density":0.1}"#).unwrap();
+        assert!(f.color.is_none());
     }
 }

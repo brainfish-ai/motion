@@ -107,8 +107,16 @@ pub fn build(g: &Geometry) -> MeshData {
                 (Vec3::new(-w + u * 2.0 * w, h - v * 2.0 * h, 0.0), Vec3::Z)
             });
         }
-        Geometry::Cylinder { radius, height } => lathe(&mut m, radius, radius, height, true),
-        Geometry::Cone { radius, height } => lathe(&mut m, radius, 0.0, height, true),
+        Geometry::Cylinder {
+            radius,
+            height,
+            segments,
+        } => lathe(&mut m, radius, radius, height, segments, true),
+        Geometry::Cone {
+            radius,
+            height,
+            segments,
+        } => lathe(&mut m, radius, 0.0, height, segments, true),
         Geometry::Capsule { radius, length } => {
             let half = length / 2.0;
             // One continuous surface: bottom hemisphere, cylinder, top hemisphere.
@@ -161,14 +169,38 @@ pub fn build(g: &Geometry) -> MeshData {
             });
         }
         Geometry::Icosahedron { radius, detail } => icosphere(&mut m, radius, detail.min(6)),
+        Geometry::Terrain(t) => {
+            let n = t.resolution.clamp(2, 512);
+            let [w, d] = t.size;
+            // UVs tile once per `scale` so textures keep a world-space size.
+            let (tu, tv) = (w / t.scale.max(1e-3), d / t.scale.max(1e-3));
+            let base = m.vertices.len() as u32;
+            for r in 0..=n {
+                for c in 0..=n {
+                    let (u, v) = (c as f32 / n as f32, r as f32 / n as f32);
+                    let (x, z) = ((u - 0.5) * w, (v - 0.5) * d);
+                    let p = Vec3::new(x, t.height_at(x, z), z);
+                    m.push(p, Vec3::from(t.normal_at(x, z)), [u * tu, v * tv]);
+                }
+            }
+            let stride = n + 1;
+            for r in 0..n {
+                for c in 0..n {
+                    let a = base + r * stride + c;
+                    let b = a + stride;
+                    m.indices.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
+                }
+            }
+        }
     }
     m.finish()
 }
 
-fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, caps: bool) {
+fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, segments: u32, caps: bool) {
+    let seg = segments.clamp(3, 64);
     let half = height / 2.0;
     let slope = (r_bottom - r_top) / height.max(1e-6);
-    m.surface(64, 1, |u, v| {
+    m.surface(seg, 1, |u, v| {
         let theta = u * TAU;
         let r = r_top + (r_bottom - r_top) * v;
         let dir = Vec3::new(-theta.cos(), 0.0, theta.sin());
@@ -179,9 +211,9 @@ fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, caps: bool) {
     });
     if caps {
         if r_top > 0.0 {
-            m.disk(half, r_top, 64, true);
+            m.disk(half, r_top, seg, true);
         }
-        m.disk(-half, r_bottom, 64, false);
+        m.disk(-half, r_bottom, seg, false);
     }
 }
 
@@ -310,6 +342,9 @@ mod tests {
             r#"{"torus_knot":{}}"#,
             r#"{"icosahedron":{"detail":0}}"#,
             r#"{"icosahedron":{"detail":3}}"#,
+            r#"{"terrain":{"resolution":16}}"#,
+            r#"{"cone":{"segments":5}}"#,
+            r#"{"terrain":{"resolution":16,"ridged":true,"height":30,"flat":{"radius":20}}}"#,
         ]
         .iter()
         .map(|j| serde_json::from_str(j).unwrap())
@@ -328,6 +363,23 @@ mod tests {
                 let n = Vec3::from(v.normal).length();
                 assert!((n - 1.0).abs() < 1e-3, "{g:?} normal len {n}");
             }
+        }
+    }
+
+    #[test]
+    fn terrain_faces_up_and_follows_the_heightfield() {
+        let t: motion_sdk_spec::Terrain =
+            serde_json::from_str(r#"{"resolution":8,"height":3,"size":[20,10]}"#).unwrap();
+        let m = build(&Geometry::Terrain(t));
+        assert_eq!(m.vertices.len(), 81);
+        for tri in m.indices.chunks(3) {
+            let p = |i: u32| Vec3::from(m.vertices[i as usize].position);
+            let n = (p(tri[1]) - p(tri[0])).cross(p(tri[2]) - p(tri[0]));
+            assert!(n.y > 0.0);
+        }
+        for v in &m.vertices {
+            let [x, y, z] = v.position;
+            assert!((y - t.height_at(x, z)).abs() < 1e-6);
         }
     }
 

@@ -882,6 +882,32 @@ fn check_lighting(cx: &mut Ctx) {
             }
         }
     }
+    if let Background::Sky(sky) = &cx.scene.environment.background {
+        let b = "/environment/background/sky";
+        cx.range(format!("{b}/haze"), "haze", sky.haze as f64, 0.0, 1.0);
+        if let Some(sun) = &sky.sun {
+            let r = [
+                ("elevation", "sun elevation", sun.elevation, -90.0, 90.0),
+                ("size", "sun size", sun.size, 0.0, 20.0),
+                ("glow", "sun glow", sun.glow, 0.0, 2.0),
+                ("intensity", "sun intensity", sun.intensity, 0.0, 50.0),
+            ];
+            for (k, what, v, lo, hi) in r {
+                cx.range(format!("{b}/sun/{k}"), what, v as f64, lo, hi);
+            }
+        }
+        if let Some(c) = &sky.clouds {
+            let r = [
+                ("coverage", "cloud coverage", c.coverage, 0.0, 1.0),
+                ("scale", "cloud scale", c.scale, 0.1, 10.0),
+                ("speed", "cloud speed", c.speed, 0.0, 2.0),
+                ("layers", "cloud layers", c.layers as f32, 1.0, 3.0),
+            ];
+            for (k, what, v, lo, hi) in r {
+                cx.range(format!("{b}/clouds/{k}"), what, v as f64, lo, hi);
+            }
+        }
+    }
     if let Some(f) = &cx.scene.environment.fog {
         let d = f.density as f64;
         cx.range(
@@ -941,6 +967,33 @@ fn check_materials(cx: &mut Ctx) {
         }
         if let Some(v) = m.ior {
             cx.range(format!("{base}/ior"), "ior", v as f64, 1.0, 3.0);
+        }
+        if let Some(sf) = &m.surface {
+            let b = format!("{base}/surface");
+            if let Some(sc) = sf.scale {
+                cx.range(
+                    format!("{b}/scale"),
+                    "surface scale",
+                    sc as f64,
+                    0.001,
+                    1000.0,
+                );
+            }
+            cx.range(
+                format!("{b}/contrast"),
+                "contrast",
+                sf.contrast as f64,
+                0.0,
+                1.0,
+            );
+            cx.range(format!("{b}/bump"), "bump", sf.bump as f64, 0.0, 2.0);
+            cx.range(
+                format!("{b}/roughness_variation"),
+                "roughness_variation",
+                sf.roughness_variation as f64,
+                0.0,
+                1.0,
+            );
         }
         if let Some(b) = m.bands {
             cx.range(format!("{base}/bands"), "bands", b as f64, 2.0, 8.0);
@@ -1265,6 +1318,46 @@ fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
             );
             check_motion(cx, &format!("{base}/path"), p.brake, p.gap, &p.stops, len);
         }
+        Instances::OnTerrain(t) => {
+            let b = format!("{base}/on_terrain");
+            let is_terrain = cx
+                .scene
+                .nodes
+                .get(&t.terrain)
+                .and_then(|n| n.mesh.as_ref())
+                .map(|m| matches!(m.geometry, Geometry::Terrain(_)));
+            match is_terrain {
+                None => cx.dangling(
+                    format!("{b}/terrain"),
+                    format!("no terrain node `{}`", t.terrain),
+                    "add a node with a `terrain` mesh, or point at an existing one".into(),
+                ),
+                Some(false) => cx.report.error(
+                    "invalid_ref",
+                    format!("{b}/terrain"),
+                    format!("node `{}` is not a terrain mesh", t.terrain),
+                    "point at a node whose geometry is `{\"terrain\": {...}}`",
+                ),
+                Some(true) => {}
+            }
+            if !(t.scale[0] > 0.0 && t.scale[1] >= t.scale[0]) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{b}/scale"),
+                    "scale must be [min, max] with 0 < min <= max",
+                    "use e.g. [0.6, 1.4]",
+                );
+            }
+            cx.range(format!("{b}/squash"), "squash", t.squash as f64, 0.0, 1.0);
+            cx.range(format!("{b}/clump"), "clump", t.clump as f64, 0.0, 1.0);
+            cx.range(
+                format!("{b}/max_slope"),
+                "max_slope",
+                t.max_slope as f64,
+                0.0,
+                90.0,
+            );
+        }
         _ => {}
     }
 }
@@ -1505,13 +1598,35 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 );
             }
         }
-        Geometry::Cylinder { radius, height } => {
+        Geometry::Cylinder {
+            radius,
+            height,
+            segments,
+        } => {
             pos(cx, "cylinder", "radius", *radius);
             pos(cx, "cylinder", "height", *height);
+            cx.range(
+                format!("{base}/cylinder/segments"),
+                "segments",
+                *segments as f64,
+                3.0,
+                64.0,
+            );
         }
-        Geometry::Cone { radius, height } => {
+        Geometry::Cone {
+            radius,
+            height,
+            segments,
+        } => {
             pos(cx, "cone", "radius", *radius);
             pos(cx, "cone", "height", *height);
+            cx.range(
+                format!("{base}/cone/segments"),
+                "segments",
+                *segments as f64,
+                3.0,
+                64.0,
+            );
         }
         Geometry::Capsule { radius, length } => {
             pos(cx, "capsule", "radius", *radius);
@@ -1549,6 +1664,35 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 0.0,
                 6.0,
             );
+        }
+        Geometry::Terrain(t) => {
+            pos(cx, "terrain", "size", t.size[0].min(t.size[1]));
+            pos(cx, "terrain", "scale", t.scale);
+            let b = format!("{base}/terrain");
+            cx.range(
+                format!("{b}/resolution"),
+                "terrain resolution",
+                t.resolution as f64,
+                2.0,
+                512.0,
+            );
+            cx.range(
+                format!("{b}/octaves"),
+                "terrain octaves",
+                t.octaves as f64,
+                1.0,
+                8.0,
+            );
+            if let Some(f) = &t.flat {
+                if f.radius < 0.0 {
+                    cx.report.error(
+                        "out_of_range",
+                        format!("{b}/flat/radius"),
+                        "flat radius must be >= 0",
+                        "use e.g. 20",
+                    );
+                }
+            }
         }
     }
 }
