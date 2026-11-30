@@ -68,6 +68,9 @@ pub struct Node {
     /// Make it a rigid body: it falls, tumbles and collides (see `physics`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<crate::Body>,
+    /// Break this box into chunks at a given time (see `Shatter`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shatter: Option<crate::Shatter>,
 }
 
 fn yes() -> bool {

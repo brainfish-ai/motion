@@ -139,3 +139,65 @@ fn a_stack_stays_standing_and_results_are_deterministic() {
         assert_eq!(pos(&mut a, "c2", t), pos(&mut b, "c2", t));
     }
 }
+
+#[test]
+fn a_shattered_wall_holds_then_bursts_into_chunks() {
+    let s = scene(
+        json!({"wall": {"transform": {"position": [0, 1, 0]},
+            "mesh": {"geometry": {"box": {"size": [2, 2, 0.4]}}},
+            "shatter": {"start": 1, "pieces": [2, 2, 1], "speed": 5, "from": [0, 0, -1]}}}),
+        json!({}),
+    );
+    let ex = s.expanded();
+    let chunks: Vec<&String> = ex.nodes.keys().filter(|k| k.contains(".chunk.")).collect();
+    assert_eq!(chunks.len(), 4);
+    assert!(
+        ex.nodes["wall"].mesh.is_none(),
+        "the whole wall gives way to chunks"
+    );
+    let mut e = Evaluator::new(&s);
+    // Before the blow the chunks tile the wall.
+    assert!(ex.nodes["wall.chunk.0"].visible && ex.nodes["wall.chunk.0"].opacity == 1.0);
+    let c0 = pos(&mut e, "wall.chunk.0", 0.5);
+    assert!((c0 - Vec3::new(-0.5, 0.5, 0.0)).length() < 1e-4, "{c0}");
+    // After, they fly away from the blow (+z) and land on the floor.
+    let mut sum_z = 0.0;
+    for k in 0..4 {
+        let p = pos(&mut e, &format!("wall.chunk.{k}"), 5.5);
+        assert!(p.y < 0.6, "chunk {k} at {p}");
+        sum_z += p.z;
+    }
+    assert!(sum_z / 4.0 > 1.0, "mean z {}", sum_z / 4.0);
+}
+
+#[test]
+fn a_sleeping_pile_wakes_when_hit() {
+    let mut nodes = serde_json::Map::new();
+    nodes.insert(
+        "ball".into(),
+        json!({"transform": {"position": [-6, 0.5, 0]},
+            "mesh": {"geometry": {"sphere": {"radius": 0.5}}},
+            "body": {"mass": 30, "velocity": [8, 0, 0], "start": 2}}),
+    );
+    for k in 0..3 {
+        nodes.insert(
+            format!("c{k}"),
+            json!({"transform": {"position": [k as f32 * 1.01, 0.5, 0]},
+                "mesh": {"geometry": {"box": {"size": [1, 1, 1]}}}, "body": {}}),
+        );
+    }
+    nodes.insert(
+        "top".into(),
+        json!({"transform": {"position": [0.5, 1.5, 0]},
+            "mesh": {"geometry": {"box": {"size": [1, 1, 1]}}}, "body": {}}),
+    );
+    let s = scene(Value::Object(nodes), json!({}));
+    let mut e = Evaluator::new(&s);
+    // Asleep and still before the hit.
+    assert_eq!(pos(&mut e, "c0", 1.5), pos(&mut e, "c0", 1.9));
+    // The heavy ball ploughs on, shoving the row and the crate on top.
+    let ball = pos(&mut e, "ball", 3.5).x;
+    assert!(ball > 0.0, "ball stopped at {ball}");
+    assert!(pos(&mut e, "c0", 3.5).x > 1.0, "{}", pos(&mut e, "c0", 3.5));
+    assert!(pos(&mut e, "top", 4.0) != pos(&mut e, "top", 1.9));
+}

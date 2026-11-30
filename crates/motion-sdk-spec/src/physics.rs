@@ -67,6 +67,39 @@ pub struct Body {
     pub start: f64,
 }
 
+/// Break a box into a grid of chunks that burst apart at `start` and fall
+/// as rigid bodies (a wall smashed, a crate blown open). Until then the
+/// chunks sit together and look like the whole box. Needs a `box` mesh.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Shatter {
+    /// Seconds into the timeline when it breaks.
+    pub start: f64,
+    /// Chunks along x, y and z (1 to 12 each).
+    #[serde(default = "pieces")]
+    pub pieces: [u32; 3],
+    /// Burst speed in m/s, away from `from`.
+    #[serde(default = "speed")]
+    pub speed: f32,
+    /// Where the blow lands, in the node's local space (default: its
+    /// centre, so it bursts evenly). Chunks fly away from it.
+    #[serde(default, skip_serializing_if = "is_zero3")]
+    pub from: Vec3,
+    /// Random tumble, degrees/s.
+    #[serde(default = "spin")]
+    pub spin: f32,
+}
+
+fn pieces() -> [u32; 3] {
+    [4, 3, 2]
+}
+fn speed() -> f32 {
+    4.0
+}
+fn spin() -> f32 {
+    240.0
+}
+
 /// How a body moves.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

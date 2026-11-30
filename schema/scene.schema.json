@@ -2799,6 +2799,17 @@
           ],
           "description": "Stamp out copies of this node (and its prefab) as `<id>.<k>`."
         },
+        "shatter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shatter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Break this box into chunks at a given time (see `Shatter`)."
+        },
         "show_when": {
           "anyOf": [
             {
@@ -3640,6 +3651,59 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Shatter": {
+      "additionalProperties": false,
+      "description": "Break a box into a grid of chunks that burst apart at `start` and fall\nas rigid bodies (a wall smashed, a crate blown open). Until then the\nchunks sit together and look like the whole box. Needs a `box` mesh.",
+      "properties": {
+        "from": {
+          "description": "Where the blow lands, in the node's local space (default: its\ncentre, so it bursts evenly). Chunks fly away from it.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "pieces": {
+          "default": [
+            4,
+            3,
+            2
+          ],
+          "description": "Chunks along x, y and z (1 to 12 each).",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "speed": {
+          "default": 4.0,
+          "description": "Burst speed in m/s, away from `from`.",
+          "format": "float",
+          "type": "number"
+        },
+        "spin": {
+          "default": 240.0,
+          "description": "Random tumble, degrees/s.",
+          "format": "float",
+          "type": "number"
+        },
+        "start": {
+          "description": "Seconds into the timeline when it breaks.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start"
+      ],
       "type": "object"
     },
     "Shot": {
