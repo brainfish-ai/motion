@@ -294,7 +294,7 @@ impl Default for PostFx {
             vignette: 0.2,
             grain: 0.0,
             chromatic_aberration: 0.0,
-            tone_mapping: ToneMapping::Agx,
+            tone_mapping: ToneMapping::Neutral,
             msaa: 4,
         }
     }
@@ -303,8 +303,14 @@ impl Default for PostFx {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ToneMapping {
+    /// No tone mapping (values above 1 clip).
     None,
+    /// Khronos PBR Neutral: leaves colors below ~0.76 untouched so brand and
+    /// UI colors render exactly, and only rolls off highlights (default).
+    Neutral,
+    /// ACES filmic (contrasty, saturated highlights shift).
     Aces,
+    /// AgX: filmic with graceful desaturation of very bright colors (neon).
     Agx,
 }
 
