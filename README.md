@@ -13,7 +13,7 @@ Agents describe a scene as JSON, or stream it as small patches. Motion SDK valid
 
 ## Why
 
-Agents are good at 3D now. The viral Claude Opus 5.6 animations on X are proof. But they get there by writing a whole Three.js program, and that has three problems:
+Agents are good at 3D now. The viral Claude Opus 5.6 animations are proof. But they get there by writing a whole Three.js program, and that has three problems:
 
 - **It costs a lot of tokens.** Every scene is hundreds of lines of imperative setup: renderer, loaders, materials, render loop, resize handling, post passes. An agent rewrites most of it to change one thing.
 - **It isn't deterministic.** Frame timing, `Math.random()` and the browser decide what you see. The same code gives a different video on every run, so you can't diff, test or export it reliably.
@@ -32,16 +32,16 @@ Motion SDK is a declarative spec and a renderer built for that loop.
 
 ## Proof
 
-We rebuilt the most-liked Opus 5.6 Three.js animations on X as Motion SDK scenes. Left is the original, right is ours.
+We rebuilt popular AI-generated Opus 5.6 Three.js animations as Motion SDK scenes. Left is the original, right is ours.
 
-| Scene | Original | Scene size (cl100k tokens) | Render (ms/frame) |
-| --- | --- | --- | --- |
-| [Desert gas station](examples/benchmarks/gas-station.json) | [@N1njaCodex](https://x.com/N1njaCodex/status/2125285452274126856), 3.3k likes | 402 lines, ~5.8k (4.1k minified) | 217 at 1080x1920 |
-| [Night airport](examples/benchmarks/night-airport.json) | [@pr0mptcat](https://x.com/pr0mptcat/status/2126790233543123361) | 177 lines, ~7.8k (5.9k minified) | 106 at 1920x1080 |
-| [Snowplow](examples/benchmarks/snowplow.json) | [@pr0mptcat](https://x.com/pr0mptcat/status/2127084673738133825) | ~10.8k (5.8k minified) | 220 at 1920x1080 |
-| [Abrams tank](examples/benchmarks/tank.json) | [@vib3coded](https://x.com/vib3coded/status/2125313222488252689) | ~15.3k (8.0k minified) | ~196 at 1920x1080 |
-| [Live city](examples/benchmarks/live-city.json) | [@RezAIT00](https://x.com/RezAIT00/status/2125584762710466881) | ~31k, most of it four facade PNGs as data URIs | 365 at 1920x1080 |
-| [City block](examples/benchmarks/city-block.json) | [@bilawalsidhu](https://x.com/bilawalsidhu/status/1896682628050514362), Claude 3.7 | 146 lines, ~4.7k (3.5k minified) | 79 at 1920x1080 |
+| Scene | Scene size (cl100k tokens) | Render (ms/frame) |
+| --- | --- | --- |
+| [Desert gas station](examples/benchmarks/gas-station.json) | 402 lines, ~5.8k (4.1k minified) | 217 at 1080x1920 |
+| [Night airport](examples/benchmarks/night-airport.json) | 177 lines, ~7.8k (5.9k minified) | 106 at 1920x1080 |
+| [Snowplow](examples/benchmarks/snowplow.json) | ~10.8k (5.8k minified) | 220 at 1920x1080 |
+| [Abrams tank](examples/benchmarks/tank.json) | ~15.3k (8.0k minified) | ~196 at 1920x1080 |
+| [Live city](examples/benchmarks/live-city.json) | ~31k, most of it four facade PNGs as data URIs | 365 at 1920x1080 |
+| [City block](examples/benchmarks/city-block.json) | 146 lines, ~4.7k (3.5k minified) | 79 at 1920x1080 |
 
 <img alt="Night airport: the Opus 5.6 original on the left, Motion SDK on the right" src="./assets/benchmarks/night-airport.jpg">
 <img alt="Snowplow: the Opus 5.6 original on the left, Motion SDK on the right" src="./assets/benchmarks/snowplow.jpg">
