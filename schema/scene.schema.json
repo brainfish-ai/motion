@@ -440,6 +440,43 @@
       ],
       "type": "string"
     },
+    "Dof": {
+      "additionalProperties": false,
+      "description": "Depth of field. Blur grows with distance from the focus plane, with a\nlonger lens (narrower `fov`) and a wider aperture (smaller f-number).",
+      "properties": {
+        "aperture": {
+          "default": 2.799999952316284,
+          "description": "Aperture as an f-number: 1.4 is very shallow, 2.8 cinematic, 8 deep.",
+          "format": "float",
+          "maximum": 32.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "distance": {
+          "default": 10.0,
+          "description": "Focus distance from the camera in world units (metres).",
+          "format": "float",
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "focus": {
+          "description": "Keep this node in focus (follows it as it moves). Overrides\n`distance`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_blur": {
+          "default": 0.014999999664723873,
+          "description": "Largest blur radius as a fraction of the frame height.",
+          "format": "float",
+          "maximum": 0.05,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Easing": {
       "description": "An easing curve. Most are plain strings (`\"ease_out_cubic\"`); parametric\nones are objects: `{\"spring\": {\"stiffness\": 170, \"damping\": 12}}`,\n`{\"cubic_bezier\": [0.2, 0.8, 0.2, 1]}`, `{\"steps\": 4}`.",
       "oneOf": [
@@ -1381,6 +1418,75 @@
           "type": "object"
         }
       ]
+    },
+    "Grade": {
+      "additionalProperties": false,
+      "description": "A colour grade, applied after tone mapping.",
+      "properties": {
+        "contrast": {
+          "default": 1.0,
+          "description": "Contrast around mid grey, 0.5..2 (1 = unchanged).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "highlights": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Split toning: the hue pushed into the highlights (e.g. orange)."
+        },
+        "saturation": {
+          "default": 1.0,
+          "description": "0 is greyscale, 1 unchanged, 2 vivid.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "shadows": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Split toning: the hue pushed into the shadows (e.g. teal)."
+        },
+        "split": {
+          "default": 0.30000001192092896,
+          "description": "Strength of the split toning, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "temperature": {
+          "default": 0.0,
+          "description": "White balance: -1 cool (blue) .. 1 warm (orange).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": -1.0,
+          "type": "number"
+        },
+        "tint": {
+          "default": 0.0,
+          "description": "-1 green .. 1 magenta.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": -1.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "Instance": {
       "additionalProperties": false,
@@ -2730,6 +2836,20 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "bloom_radius": {
+          "description": "How far bloom spreads: 0 is a tight halo, 1 a wide haze (default\n0.5). Neon tubes look best around 0.6-0.8.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "bloom_threshold": {
+          "description": "Linear brightness above which pixels bloom (default 1.2: only\nemissives and hot highlights). Lower it for a dreamier glow.",
+          "format": "float",
+          "maximum": 16.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "chromatic_aberration": {
           "default": 0.0,
           "description": "Chromatic aberration, 0..1.",
@@ -2743,9 +2863,45 @@
           "default": "linear",
           "description": "`linear` (default): colors are sRGB and lighting is done in linear\nlight. `legacy`: colors are used as-is and output without decoding,\nlike three.js before r152 (washed-out, flat look); pair with\n`\"tone_mapping\": \"none\"` to match it."
         },
+        "dof": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dof"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Depth of field from a physical lens (36x24 mm sensor)."
+        },
+        "exposure": {
+          "description": "Exposure in stops applied to the scene before tone mapping (the\nbackground colour is left exact).",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": -8.0,
+          "type": "number"
+        },
+        "grade": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Grade"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Colour grade after tone mapping."
+        },
         "grain": {
           "default": 0.0,
           "description": "Deterministic film grain (seeded), 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "mist": {
+          "description": "Diffusion-filter mist, 0..1: a soft glow of the whole image that\nlifts shadows and haloes lights (painterly, dreamy).",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
