@@ -104,6 +104,10 @@ pub enum Light {
         /// Distance where the light fades out (0 = infinite).
         #[serde(default)]
         range: f32,
+        /// Node the light rides on: `position` is then in that node's
+        /// space and moves with it (headlights, beacons, a torch).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<String>,
     },
     /// Cone light at `position` aimed at `target`.
     Spot {
@@ -122,6 +126,10 @@ pub enum Light {
         penumbra: f32,
         #[serde(default)]
         cast_shadows: bool,
+        /// Node the light rides on: `position` and `target` are then in
+        /// that node's space and move with it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<String>,
     },
 }
 
@@ -197,13 +205,13 @@ impl LightRig {
             ],
             LightRig::ThreePoint => vec![
                 Ambient { color: Color::WHITE, intensity: 0.15 },
-                Spot { color: Color::WHITE, intensity: 3.0, position: [-4.0, 4.0, 4.0], target: [0.0; 3], angle: 35.0, penumbra: 0.3, cast_shadows: true },
-                Point { color: c(0xbf, 0xd4, 0xff), intensity: 1.0, position: [4.0, 2.0, 3.0], range: 0.0 },
-                Spot { color: Color::WHITE, intensity: 2.0, position: [0.0, 3.0, -5.0], target: [0.0; 3], angle: 40.0, penumbra: 0.5, cast_shadows: false },
+                Spot { color: Color::WHITE, intensity: 3.0, position: [-4.0, 4.0, 4.0], target: [0.0; 3], angle: 35.0, penumbra: 0.3, cast_shadows: true, parent: None },
+                Point { color: c(0xbf, 0xd4, 0xff), intensity: 1.0, position: [4.0, 2.0, 3.0], range: 0.0, parent: None },
+                Spot { color: Color::WHITE, intensity: 2.0, position: [0.0, 3.0, -5.0], target: [0.0; 3], angle: 40.0, penumbra: 0.5, cast_shadows: false, parent: None },
             ],
             LightRig::DramaticNoir => vec![
                 Ambient { color: c(0x40, 0x48, 0x60), intensity: 0.05 },
-                Spot { color: c(0xff, 0xf1, 0xdc), intensity: 5.0, position: [-3.0, 5.0, 2.0], target: [0.0; 3], angle: 22.0, penumbra: 0.15, cast_shadows: true },
+                Spot { color: c(0xff, 0xf1, 0xdc), intensity: 5.0, position: [-3.0, 5.0, 2.0], target: [0.0; 3], angle: 22.0, penumbra: 0.15, cast_shadows: true, parent: None },
             ],
             LightRig::GoldenHour => vec![
                 Ambient { color: c(0x9f, 0xb8, 0xff), intensity: 0.3 },
@@ -212,8 +220,8 @@ impl LightRig {
             ],
             LightRig::NeonRim => vec![
                 Ambient { color: c(0x1a, 0x10, 0x33), intensity: 0.2 },
-                Point { color: c(0xff, 0x2e, 0xc4), intensity: 4.0, position: [-3.0, 1.5, -2.0], range: 12.0 },
-                Point { color: c(0x00, 0xe5, 0xff), intensity: 4.0, position: [3.0, -1.0, -2.0], range: 12.0 },
+                Point { color: c(0xff, 0x2e, 0xc4), intensity: 4.0, position: [-3.0, 1.5, -2.0], range: 12.0, parent: None },
+                Point { color: c(0x00, 0xe5, 0xff), intensity: 4.0, position: [3.0, -1.0, -2.0], range: 12.0, parent: None },
                 Directional { color: Color::WHITE, intensity: 0.5, direction: [0.0, -0.5, -1.0], cast_shadows: false },
             ],
             LightRig::HighKey => vec![
@@ -224,7 +232,7 @@ impl LightRig {
             LightRig::Moonlight => vec![
                 Ambient { color: c(0x30, 0x40, 0x70), intensity: 0.25 },
                 Directional { color: c(0xa8, 0xc0, 0xff), intensity: 1.5, direction: [0.4, -1.0, -0.5], cast_shadows: true },
-                Point { color: c(0xff, 0xa0, 0x50), intensity: 2.0, position: [1.5, 0.5, 2.0], range: 6.0 },
+                Point { color: c(0xff, 0xa0, 0x50), intensity: 2.0, position: [1.5, 0.5, 2.0], range: 6.0, parent: None },
             ],
         }
     }
@@ -448,6 +456,13 @@ pub struct Fog {
     pub color: Option<Color>,
     #[schemars(range(min = 0.0, max = 1.0))]
     pub density: f32,
+    /// Light scattered by the fog: point and spot lights glow through it
+    /// and spots show their beams (headlights in snow, torches in mist).
+    /// 0 is off; 1 is a clear beam. Drawn by the authoring and WebGL
+    /// bundles and native renders; the lean WebGPU player skips it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 10.0))]
+    pub scatter: f32,
 }
 
 /// Built-in environment maps (no external assets, fully deterministic).

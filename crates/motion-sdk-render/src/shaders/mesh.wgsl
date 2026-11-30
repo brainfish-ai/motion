@@ -23,7 +23,7 @@ struct Frame {
     fog_color: vec4<f32>,
     shadow_mat: mat4x4<f32>,
     shadow: vec4<f32>,    // enabled, light index, texel size, depth bias
-    style: vec4<f32>,     // shadow softness, shadow strength, _, _
+    style: vec4<f32>,     // shadow softness, shadow strength, fog scatter, _
     lights: array<Light, MAX_LIGHTS>,
     water: vec4<f32>,     // 1/width, 1/height, mode (1 reflect, 2 mirrored pass), level
 };

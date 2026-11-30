@@ -21,7 +21,11 @@ webgpu = ["wgpu/webgpu"]
 webgl = ["wgpu/webgl"]
 # Prefabs, repeats, glTF import and full validation (the lazily loaded
 # authoring bundle).
-authoring = ["motion-sdk-spec/authoring", "motion-sdk-render/models"]
+authoring = [
+    "motion-sdk-spec/authoring",
+    "motion-sdk-render/models",
+    "motion-sdk-render/fog-scatter",
+]
 
 [dependencies]
 motion-sdk-spec.workspace = true
