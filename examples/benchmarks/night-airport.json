@@ -1,8 +1,8 @@
 {
   "version": "0.1",
   "meta": {
-    "title": "Benchmark: night airport (@pr0mptcat, Claude Opus 5.6 Three.js artifact)",
-    "description": "Recreation of x.com/pr0mptcat/status/2126790233543123361: an airliner rolls down a lit runway past the terminal, lifts off and climbs out over a moonlit sea toward a coastal city. Five shots with hard cuts: cockpit, ground chase, side fly-by, wide over the sea, tail cam (26 s at 30 fps)."
+    "title": "Benchmark: night airport (Claude Opus 5.6 Three.js artifact)",
+    "description": "Recreation of a viral AI-generated animation: an airliner rolls down a lit runway past the terminal, lifts off and climbs out over a moonlit sea toward a coastal city. Five shots with hard cuts: cockpit, ground chase, side fly-by, wide over the sea, tail cam (26 s at 30 fps)."
   },
   "seed": 11,
   "canvas": {"width": 1920, "height": 1080, "fps": 30},

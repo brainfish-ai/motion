@@ -1,8 +1,8 @@
 {
   "version": "0.1",
   "meta": {
-            "title": "Benchmark: desert gas station at sunset (@N1njaCodex, Claude Opus 5.6)",
-            "description": "Hand-written recreation of the Opus 5.6 half of x.com/N1njaCodex/status/2125285452274126856: a neon-lit desert gas station and diner at dusk, a two-tone van, purple mountains, drifting pink clouds and a slow camera drift (11 s, 9:16)."
+            "title": "Benchmark: desert gas station at sunset (Claude Opus 5.6)",
+            "description": "Hand-written recreation of the Opus 5.6 half of a viral AI-generated animation: a neon-lit desert gas station and diner at dusk, a two-tone van, purple mountains, drifting pink clouds and a slow camera drift (11 s, 9:16)."
           },
   "seed": 11,
   "canvas": {"width": 1080, "height": 1920, "fps": 30},

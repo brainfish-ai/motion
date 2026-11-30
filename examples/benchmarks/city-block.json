@@ -1,8 +1,8 @@
 {
   "version": "0.1",
   "meta": {
-    "title": "Benchmark: 3D city block (@bilawalsidhu, Claude 3.7 artifact)",
-    "description": "Hand-written recreation of the Three.js city-block artifact from x.com/bilawalsidhu/status/1896682628050514362: prefab buildings, cars that queue and turn at cycling traffic lights, pedestrians on sidewalk paths, and the original's five shots with hard cuts (13.3 s at 24 fps)."
+    "title": "Benchmark: 3D city block (Claude 3.7 artifact)",
+    "description": "Hand-written recreation of the Three.js city-block artifact from a viral AI-generated animation: prefab buildings, cars that queue and turn at cycling traffic lights, pedestrians on sidewalk paths, and the original's five shots with hard cuts (13.3 s at 24 fps)."
   },
   "seed": 7,
   "canvas": {"width": 1920, "height": 1080, "fps": 24},
