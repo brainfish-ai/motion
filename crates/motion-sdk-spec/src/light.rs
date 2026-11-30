@@ -434,6 +434,32 @@ pub struct PostFx {
     /// Glow around emissive/bright areas, 0..2.
     #[schemars(range(min = 0.0, max = 2.0))]
     pub bloom: f32,
+    /// Linear brightness above which pixels bloom (default 1.2: only
+    /// emissives and hot highlights). Lower it for a dreamier glow.
+    #[serde(skip_serializing_if = "is_default_threshold")]
+    #[schemars(range(min = 0.0, max = 16.0))]
+    pub bloom_threshold: f32,
+    /// How far bloom spreads: 0 is a tight halo, 1 a wide haze (default
+    /// 0.5). Neon tubes look best around 0.6-0.8.
+    #[serde(skip_serializing_if = "is_default_radius")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub bloom_radius: f32,
+    /// Diffusion-filter mist, 0..1: a soft glow of the whole image that
+    /// lifts shadows and haloes lights (painterly, dreamy).
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub mist: f32,
+    /// Exposure in stops applied to the scene before tone mapping (the
+    /// background colour is left exact).
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = -8.0, max = 8.0))]
+    pub exposure: f32,
+    /// Colour grade after tone mapping.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grade: Option<Grade>,
+    /// Depth of field from a physical lens (36x24 mm sensor).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dof: Option<Dof>,
     /// Edge darkening, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub vignette: f32,
@@ -453,6 +479,88 @@ pub struct PostFx {
     pub color_management: ColorManagement,
 }
 
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+fn is_default_threshold(v: &f32) -> bool {
+    *v == 1.2
+}
+fn is_default_radius(v: &f32) -> bool {
+    *v == 0.5
+}
+
+/// A colour grade, applied after tone mapping.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Grade {
+    /// Contrast around mid grey, 0.5..2 (1 = unchanged).
+    #[schemars(range(min = 0.5, max = 2.0))]
+    pub contrast: f32,
+    /// 0 is greyscale, 1 unchanged, 2 vivid.
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub saturation: f32,
+    /// White balance: -1 cool (blue) .. 1 warm (orange).
+    #[schemars(range(min = -1.0, max = 1.0))]
+    pub temperature: f32,
+    /// -1 green .. 1 magenta.
+    #[schemars(range(min = -1.0, max = 1.0))]
+    pub tint: f32,
+    /// Split toning: the hue pushed into the shadows (e.g. teal).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadows: Option<Color>,
+    /// Split toning: the hue pushed into the highlights (e.g. orange).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub highlights: Option<Color>,
+    /// Strength of the split toning, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub split: f32,
+}
+
+impl Default for Grade {
+    fn default() -> Self {
+        Self {
+            contrast: 1.0,
+            saturation: 1.0,
+            temperature: 0.0,
+            tint: 0.0,
+            shadows: None,
+            highlights: None,
+            split: 0.3,
+        }
+    }
+}
+
+/// Depth of field. Blur grows with distance from the focus plane, with a
+/// longer lens (narrower `fov`) and a wider aperture (smaller f-number).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Dof {
+    /// Keep this node in focus (follows it as it moves). Overrides
+    /// `distance`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus: Option<String>,
+    /// Focus distance from the camera in world units (metres).
+    #[schemars(range(min = 0.01))]
+    pub distance: f32,
+    /// Aperture as an f-number: 1.4 is very shallow, 2.8 cinematic, 8 deep.
+    #[schemars(range(min = 0.5, max = 32.0))]
+    pub aperture: f32,
+    /// Largest blur radius as a fraction of the frame height.
+    #[schemars(range(min = 0.0, max = 0.05))]
+    pub max_blur: f32,
+}
+
+impl Default for Dof {
+    fn default() -> Self {
+        Self {
+            focus: None,
+            distance: 10.0,
+            aperture: 2.8,
+            max_blur: 0.015,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ColorManagement {
@@ -465,6 +573,12 @@ impl Default for PostFx {
     fn default() -> Self {
         Self {
             bloom: 0.4,
+            bloom_threshold: 1.2,
+            bloom_radius: 0.5,
+            mist: 0.0,
+            exposure: 0.0,
+            grade: None,
+            dof: None,
             vignette: 0.2,
             grain: 0.0,
             chromatic_aberration: 0.0,
