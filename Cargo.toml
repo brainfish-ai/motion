@@ -15,6 +15,7 @@ motion-sdk-spec = { path = "crates/motion-sdk-spec" }
 motion-sdk-core = { path = "crates/motion-sdk-core" }
 # Without `embedded-fonts` (the browser loads fonts on demand); native users enable it.
 motion-sdk-render = { path = "crates/motion-sdk-render", default-features = false }
+motion-sdk-export = { path = "crates/motion-sdk-export" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
