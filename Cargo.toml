@@ -24,6 +24,7 @@ wgpu = "30"
 pollster = "1"
 png = "0.18"
 ab_glyph = "0.2"
+allocation-counter = "0.8"
 clap = { version = "4", features = ["derive"] }
 
 [workspace.lints.rust]

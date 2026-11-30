@@ -226,6 +226,7 @@ pub struct Renderer {
     sprites: SpritePass,
     sized: Option<SizedState>,
     stats: FrameStats,
+    post: PostUniform,
 }
 
 impl Renderer {
@@ -261,6 +262,7 @@ impl Renderer {
             composite,
             sized: None,
             stats: FrameStats::default(),
+            post: PostUniform::zeroed(),
             gpu,
         })
     }
@@ -339,8 +341,17 @@ impl Renderer {
     /// buffers. Allocation-free after the first frame at a given size.
     pub fn prepare(&mut self, t: f64, opts: RenderOptions) -> FrameStats {
         self.ensure_size(opts.width, opts.height);
+        let stats = self.prepare_cpu(t, opts);
+        self.upload();
+        stats
+    }
+
+    /// The CPU half of [`Renderer::prepare`]: evaluation, culling, batching,
+    /// text animation and particles, without GPU uploads. Allocation-free
+    /// once the scene has been prepared at this size.
+    pub fn prepare_cpu(&mut self, t: f64, opts: RenderOptions) -> FrameStats {
         self.evaluator.evaluate_into(t, &mut self.frame);
-        self.write_post_uniform(t, opts);
+        self.post = self.post_uniform(t, opts);
         let aspect = opts.width as f32 / opts.height as f32;
         let mut cam = self
             .frame
@@ -350,15 +361,14 @@ impl Renderer {
             cam.fov = cam.contain_fov(self.settings.design_aspect, aspect);
         }
         let view_proj: Mat4 = cam.projection(aspect) * cam.view();
-        let (draw_calls, instances, culled) = self.meshes.prepare(
-            &self.gpu.queue,
+        let (draw_calls, instances, culled) = self.meshes.build(
             &self.frame,
             view_proj,
             cam.position,
             cam.position.distance(cam.target),
             t as f32,
         );
-        let (text_nodes, particles) = self.sprites.prepare(&self.gpu.queue, &self.frame, t);
+        let (text_nodes, particles) = self.sprites.build(&self.frame, t);
         self.stats = FrameStats {
             draw_calls: draw_calls + self.sprites.draw_calls(),
             instances,
@@ -369,7 +379,14 @@ impl Renderer {
         self.stats
     }
 
-    fn write_post_uniform(&self, t: f64, opts: RenderOptions) {
+    fn upload(&self) {
+        let q = &self.gpu.queue;
+        q.write_buffer(&self.composite.uniform, 0, bytemuck::bytes_of(&self.post));
+        self.meshes.upload(q);
+        self.sprites.upload(q);
+    }
+
+    fn post_uniform(&self, t: f64, opts: RenderOptions) -> PostUniform {
         let env = &self.settings.environment;
         let p = &self.settings.post;
         let c = |c: motion_sdk_spec::Color| [c.r, c.g, c.b, c.a];
@@ -391,7 +408,7 @@ impl Renderer {
             ToneMapping::Agx => 3.0,
         };
         let frame = (t * self.settings.fps as f64).floor() as f32;
-        let u = PostUniform {
+        PostUniform {
             bg_a: a,
             bg_b: b,
             bg_params: params,
@@ -408,15 +425,18 @@ impl Renderer {
                 1.0 / opts.width as f32,
                 1.0 / opts.height as f32,
             ],
-        };
-        self.gpu
-            .queue
-            .write_buffer(&self.composite.uniform, 0, bytemuck::bytes_of(&u));
+        }
     }
 
     /// Record and submit the GPU work for the prepared frame, including the
     /// copy into the readback buffer.
     pub fn encode(&mut self) -> wgpu::SubmissionIndex {
+        let commands = self.encode_commands();
+        self.gpu.queue.submit(Some(commands))
+    }
+
+    /// Record (without submitting) the command buffer for the prepared frame.
+    pub fn encode_commands(&mut self) -> wgpu::CommandBuffer {
         let sized = self.sized.as_ref().expect("prepare() first");
         let t = &sized.targets;
         let mut enc = self
@@ -503,7 +523,7 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-        self.gpu.queue.submit(Some(enc.finish()))
+        enc.finish()
     }
 
     /// Wait for the submitted frame and copy it out.
