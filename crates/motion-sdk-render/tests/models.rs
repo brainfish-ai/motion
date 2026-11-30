@@ -357,3 +357,30 @@ fn skinned_clip_bends_the_mesh() {
     assert!(top(&out).distance(want) < 1e-4, "{:?}", top(&out));
     assert_eq!(out[0].position, [-0.1, 0.0, 0.0]);
 }
+
+#[test]
+fn playing_clip_bends_the_rendered_model() {
+    let src = "arm.gltf";
+    let anim = json!({"animation": {"clip": "wave", "loop": false}});
+    let s = scene(src, anim);
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    r.load_model(&s, src, skinned_arm().as_bytes()).unwrap();
+    let opts = RenderOptions::new(96, 96);
+    let left = |img: &motion_sdk_render::Image| {
+        (0..img.height)
+            .flat_map(|y| (0..44).map(move |x| (x, y)))
+            .filter(|&(x, y)| img.pixel(x, y)[0] > 128)
+            .count()
+    };
+    let rest = r.render(0.0, opts).unwrap();
+    let bent = r.render(1.0, opts).unwrap();
+    assert!(lit(&rest) > 40, "the arm draws: {} px", lit(&rest));
+    assert_eq!(left(&rest), 0, "upright at the start");
+    // At 1 s the forearm points along -x, into the left of the frame.
+    assert!(left(&bent) > 8, "forearm swung left: {} px", left(&bent));
+    // Held after the clip ends; scrubbing back restores the rest pose.
+    assert_eq!(left(&r.render(3.0, opts).unwrap()), left(&bent));
+    assert_eq!(left(&r.render(0.0, opts).unwrap()), 0);
+}

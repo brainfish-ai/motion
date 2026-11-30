@@ -2463,6 +2463,17 @@
       "additionalProperties": false,
       "description": "Triangles from a glTF file, with its node transforms applied. The node's\nmaterial shades it: give each part of a multi-material model its own\nnode with `mesh` and `material`.",
       "properties": {
+        "animation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelAnimation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Play one of the file's animation clips: skinned characters bend\nwith their skeleton, and animated parts move with their nodes. The\nclip runs on scene time, so it scrubs and loops with the timeline."
+        },
         "fit": {
           "description": "Scale it so its largest side is this long, centred on the node with\nits base at y = 0 (default: the file's own units, metres in glTF).\nglTF models face +z.",
           "format": "float",
@@ -2486,6 +2497,37 @@
       "required": [
         "src"
       ],
+      "type": "object"
+    },
+    "ModelAnimation": {
+      "additionalProperties": false,
+      "description": "Which glTF clip a model plays, and how fast.",
+      "properties": {
+        "clip": {
+          "description": "The clip's name in the file (default: its first clip).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "loop": {
+          "default": true,
+          "description": "Repeat the clip (default); `false` plays it once and holds the last\npose.",
+          "type": "boolean"
+        },
+        "offset": {
+          "default": 0.0,
+          "description": "Clip time, in seconds, at scene time 0 (offset copies so they don't\nmove in step).",
+          "format": "float",
+          "type": "number"
+        },
+        "speed": {
+          "default": 1.0,
+          "description": "Playback rate: 2 is double speed, negative plays backwards.",
+          "format": "float",
+          "type": "number"
+        }
+      },
       "type": "object"
     },
     "MotionBlur": {
