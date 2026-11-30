@@ -132,3 +132,39 @@ fn bloom_spills_light_around_emissive_objects() {
     assert!(halo(&a) < 3, "no glow without bloom: {}", halo(&a));
     assert!(halo(&b) > halo(&a) + 5, "glow with bloom: {}", halo(&b));
 }
+
+#[test]
+fn text_and_particles_render() {
+    let s = scene(
+        r##"{"camera": {"position": [0, 0, 5]}, "environment": {"background": {"solid": "#000000"}},
+            "post": {"vignette": 0, "bloom": 0},
+            "materials": {"ink": {"unlit": true, "color": "#ffffff"}},
+            "nodes": {
+                "title": {"text": {"content": "HELLO", "size": 0.6, "material": "ink"}},
+                "dust": {"transform": {"position": [0, 1.5, 0]}, "particles": {"preset": "sparkles", "count": 200, "emitter": {"sphere": {"radius": 0.5}}, "size": 0.05}}
+            }}"##,
+    );
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(1.0, RenderOptions::new(160, 120)).unwrap();
+    let stats = r.stats();
+    assert_eq!(stats.text_nodes, 1);
+    assert!(stats.particles > 50, "{stats:?}");
+    let bright = |y0: u32, y1: u32| {
+        (y0..y1)
+            .flat_map(|y| (0..160).map(move |x| (x, y)))
+            .filter(|&(x, y)| img.pixel(x, y)[0] > 128)
+            .count()
+    };
+    assert!(
+        bright(50, 70) > 150,
+        "text band has ink: {}",
+        bright(50, 70)
+    );
+    let lit = (5..40)
+        .flat_map(|y| (0..160).map(move |x| (x, y)))
+        .filter(|&(x, y)| img.pixel(x, y)[0] > 24)
+        .count();
+    assert!(lit > 3, "particles visible: {lit}");
+}

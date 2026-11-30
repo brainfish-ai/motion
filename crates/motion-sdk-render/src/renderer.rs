@@ -11,6 +11,7 @@ use crate::bloom::{BloomPass, BloomTargets};
 use crate::gpu::{Gpu, RenderError};
 use crate::image::Image;
 use crate::mesh_pass::MeshPass;
+use crate::sprites::SpritePass;
 use crate::targets::Targets;
 use crate::{HDR_FORMAT, OUTPUT_FORMAT};
 
@@ -222,6 +223,7 @@ pub struct Renderer {
     composite: CompositePass,
     meshes: MeshPass,
     bloom: BloomPass,
+    sprites: SpritePass,
     sized: Option<SizedState>,
     stats: FrameStats,
 }
@@ -235,7 +237,15 @@ impl Renderer {
         let mut meshes = MeshPass::new(&gpu.device, gpu.sample_count(scene.post.msaa));
         meshes.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
         meshes.set_lighting(scene);
+        let mut sprites = SpritePass::new(
+            &gpu.device,
+            &gpu.queue,
+            &meshes.frame_buf,
+            gpu.sample_count(scene.post.msaa),
+        );
+        sprites.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
         Ok(Self {
+            sprites,
             bloom: BloomPass::new(&gpu.device),
             evaluator,
             meshes,
@@ -283,6 +293,12 @@ impl Renderer {
                 scene,
                 self.evaluator.graph(),
             );
+            self.sprites.rebuild(
+                &self.gpu.device,
+                &self.gpu.queue,
+                scene,
+                self.evaluator.graph(),
+            );
         }
         if d.intersects(Dirty::LIGHTING | Dirty::ENVIRONMENT) {
             self.meshes.set_lighting(scene);
@@ -303,6 +319,7 @@ impl Renderer {
         });
         if !ok {
             self.meshes.ensure_samples(&self.gpu.device, samples);
+            self.sprites.ensure_samples(&self.gpu.device, samples);
             let targets = Targets::new(&self.gpu.device, w, h, samples);
             let bloom = (self.settings.post.bloom > 0.0)
                 .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, w, h));
@@ -340,11 +357,13 @@ impl Renderer {
             cam.position,
             t as f32,
         );
+        let (text_nodes, particles) = self.sprites.prepare(&self.gpu.queue, &self.frame, t);
         self.stats = FrameStats {
-            draw_calls,
+            draw_calls: draw_calls + self.sprites.draw_calls(),
             instances,
             culled,
-            ..Default::default()
+            particles,
+            text_nodes,
         };
         self.stats
     }
@@ -434,6 +453,7 @@ impl Renderer {
                 multiview_mask: None,
             });
             self.meshes.draw_opaque(&mut pass);
+            self.sprites.draw(&mut pass);
             self.meshes.draw_transparent(&mut pass);
         }
         if let Some(bloom) = &sized.bloom {

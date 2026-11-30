@@ -9,8 +9,11 @@ pub mod geometry;
 pub mod gpu;
 pub mod image;
 mod mesh_pass;
+pub mod particles;
 mod renderer;
+mod sprites;
 mod targets;
+pub mod text;
 
 pub use gpu::{Gpu, RenderError};
 pub use image::{Diff, Image};
