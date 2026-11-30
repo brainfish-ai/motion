@@ -180,7 +180,21 @@ pub fn validate_str(json: &str, mode: Mode) -> Validated {
 
 /// Validate a JSON value (structural + semantic).
 pub fn validate_value(value: &Value, mode: Mode) -> Validated {
-    match serde_path_to_error::deserialize::<_, Scene>(value) {
+    #[cfg(feature = "authoring")]
+    let parsed =
+        serde_path_to_error::deserialize::<_, Scene>(value).map_err(|err| structural_issue(&err));
+    // Player builds: plain serde (no JSON Pointer to the bad value, but a
+    // fraction of the code size).
+    #[cfg(not(feature = "authoring"))]
+    let parsed = <Scene as Deserialize>::deserialize(value).map_err(|err| Issue {
+        severity: Severity::Error,
+        code: "invalid_scene".into(),
+        path: String::new(),
+        message: err.to_string(),
+        suggested_fix: "validate with an authoring build (the CLI) for the exact path and a fix"
+            .into(),
+    });
+    match parsed {
         Ok(scene) => {
             let report = validate_scene(&scene, mode);
             Validated {
@@ -188,9 +202,9 @@ pub fn validate_value(value: &Value, mode: Mode) -> Validated {
                 report,
             }
         }
-        Err(err) => {
+        Err(issue) => {
             let mut report = Report::default();
-            report.issues.push(structural_issue(&err));
+            report.issues.push(issue);
             Validated {
                 scene: None,
                 report,
@@ -444,6 +458,21 @@ impl Ctx<'_> {
 
 /// Semantic validation of an already-parsed scene.
 pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
+    #[cfg(not(feature = "authoring"))]
+    {
+        // Player builds trust scenes checked at authoring time; they only
+        // refuse templates they cannot expand.
+        let _ = mode;
+        Report {
+            issues: crate::prefab::expand(scene).issues,
+        }
+    }
+    #[cfg(feature = "authoring")]
+    validate_scene_full(scene, mode)
+}
+
+#[cfg(feature = "authoring")]
+fn validate_scene_full(scene: &Scene, mode: Mode) -> Report {
     let ex = crate::prefab::expand(scene);
     let mut cx = Ctx {
         scene: &ex.scene,
@@ -2127,7 +2156,45 @@ fn check_exports(cx: &mut Ctx) {
     }
 }
 
-#[cfg(test)]
+/// The lean player build: plain parsing, no semantic checks, no templates.
+#[cfg(all(test, not(feature = "authoring")))]
+mod player_tests {
+    use super::*;
+
+    const PLAIN: &str = r#"{"nodes":{"a":{"mesh":{"geometry":{"box":{}}}}}}"#;
+
+    #[test]
+    fn plain_scene_is_renderable() {
+        let v = validate_str(PLAIN, Mode::Final);
+        assert!(v.report.is_ok(), "{:?}", v.report.issues);
+        assert!(v.renderable().is_some());
+    }
+
+    #[test]
+    fn structural_errors_still_fail_without_a_path() {
+        let v = validate_str(
+            r#"{"nodes":{"a":{"mesh":{"geometry":{"boxx":{}}}}}}"#,
+            Mode::Final,
+        );
+        assert!(v.renderable().is_none());
+        assert_eq!(v.report.issues[0].code, "invalid_scene");
+        assert_eq!(v.report.issues[0].path, "");
+    }
+
+    #[test]
+    fn templates_ask_for_the_authoring_bundle() {
+        let json = r#"{
+            "prefabs":{"p":{"nodes":{"m":{"mesh":{"geometry":{"box":{}}}}}}},
+            "nodes":{"a":{"use":"p"}}}"#;
+        let v = validate_str(json, Mode::Final);
+        assert!(v.renderable().is_none());
+        let issue = &v.report.issues[0];
+        assert_eq!(issue.code, "needs_authoring");
+        assert_eq!(issue.path, "/nodes/a");
+    }
+}
+
+#[cfg(all(test, feature = "authoring"))]
 mod tests {
     use super::*;
     use serde_json::json;
