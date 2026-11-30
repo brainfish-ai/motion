@@ -466,8 +466,14 @@ impl ChangeSet {
                     | ["interactive", ..]
                     | ["color", ..] => Dirty::TRANSFORM,
                     ["mesh" | "text", "material", ..] => Dirty::MATERIAL,
+                    ["use" | "params" | "with" | "repeat", ..] => {
+                        Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
+                    }
                     _ => Dirty::GEOMETRY,
                 }
+            }
+            ["prefabs", ..] => {
+                Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
             }
             ["materials", rest @ ..] => {
                 if let Some(name) = rest.first() {

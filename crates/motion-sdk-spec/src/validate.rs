@@ -16,6 +16,7 @@
 //! are warnings, so partially streamed scenes stay renderable. In
 //! [`Mode::Final`] they are errors.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use schemars::JsonSchema;
@@ -248,7 +249,16 @@ fn backticked(msg: &str) -> Vec<&str> {
 }
 
 fn structural_issue(err: &serde_path_to_error::Error<serde_json::Error>) -> Issue {
-    let path = pointer_from_path(err.path());
+    structural_issue_at(err, "")
+}
+
+/// A structural (serde) error for a value that lives at `base` in the
+/// document, e.g. a prefab template.
+pub(crate) fn structural_issue_at(
+    err: &serde_path_to_error::Error<serde_json::Error>,
+    base: &str,
+) -> Issue {
+    let path = format!("{base}{}", pointer_from_path(err.path()));
     let msg = err.inner().to_string();
     let words = backticked(&msg);
     let (code, fix) = if msg.starts_with("unknown field") {
@@ -379,9 +389,12 @@ fn levenshtein(a: &str, b: &str) -> usize {
 // ---------------------------------------------------------------------------
 
 struct Ctx<'a> {
+    /// The expanded scene (prefabs and repeats flattened).
     scene: &'a Scene,
     mode: Mode,
     report: Report,
+    /// Generated node ids and where they came from.
+    origins: &'a BTreeMap<String, Origin>,
 }
 
 impl Ctx<'_> {
@@ -431,10 +444,12 @@ impl Ctx<'_> {
 
 /// Semantic validation of an already-parsed scene.
 pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
+    let ex = crate::prefab::expand(scene);
     let mut cx = Ctx {
-        scene,
+        scene: &ex.scene,
         mode,
         report: Report::default(),
+        origins: &ex.origins,
     };
     if scene.version != SPEC_VERSION {
         cx.report.warn(
@@ -459,7 +474,163 @@ pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
     }
     check_state_machines(&mut cx);
     check_exports(&mut cx);
-    cx.report
+    check_templates(&mut cx, scene);
+    let mut report = cx.report;
+    remap_generated(&mut report, &ex.origins);
+    report.issues.splice(
+        0..0,
+        ex.issues.iter().cloned().map(|mut i| {
+            if i.code == "dangling_ref" && mode == Mode::Final {
+                i.severity = Severity::Error;
+            }
+            i
+        }),
+    );
+    let mut seen = std::collections::BTreeSet::new();
+    report
+        .issues
+        .retain(|i| seen.insert((i.code.clone(), i.path.clone())));
+    report
+}
+
+/// Point issues found on generated nodes (`/nodes/cars.3.body/...`) back at
+/// the authored JSON they came from (`/prefabs/car/nodes/body/...`),
+/// including the pointers inside suggested fixes.
+fn remap_generated(report: &mut Report, origins: &BTreeMap<String, Origin>) {
+    if origins.is_empty() {
+        return;
+    }
+    for issue in &mut report.issues {
+        let Some(rest) = issue.path.strip_prefix("/nodes/") else {
+            continue;
+        };
+        let (tok, tail) = rest.split_once('/').map_or((rest, ""), |(a, b)| (a, b));
+        let id = tok.replace("~1", "/").replace("~0", "~");
+        let Some(origin) = origins.get(&id) else {
+            continue;
+        };
+        let from = format!("/nodes/{tok}");
+        issue.path = if tail.is_empty() {
+            origin.path.clone()
+        } else {
+            format!("{}/{tail}", origin.path)
+        };
+        for end in ['/', '"'] {
+            issue.suggested_fix = issue
+                .suggested_fix
+                .replace(&format!("{from}{end}"), &format!("{}{end}", origin.path));
+        }
+        if !issue.message.contains(&id) {
+            issue.message = format!("{} (in `{id}`)", issue.message);
+        }
+    }
+}
+
+/// Checks on the authored prefab / repeat structure (the expansion itself
+/// reports template errors).
+fn check_templates(cx: &mut Ctx, authored: &Scene) {
+    for (name, prefab) in &authored.prefabs {
+        let base = pointer(["prefabs", name]);
+        check_id(cx, name, &base, "prefab");
+        for tid in prefab.nodes.keys() {
+            check_id(
+                cx,
+                tid,
+                &format!("{base}/nodes/{}", escape_pointer(tid)),
+                "template node",
+            );
+        }
+        for p in prefab.params.keys() {
+            let ok = p
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+                && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            let reserved = crate::prefab::COPY_VARS.contains(&p.as_str());
+            if !ok || reserved {
+                let why = if reserved {
+                    "is reserved (a copy variable: i, n, ix, iy, iz)"
+                } else {
+                    "must be a name like `width` or `lane_2` (letters, digits, _)"
+                };
+                cx.report.error(
+                    "invalid_id",
+                    format!("{base}/params/{}", escape_pointer(p)),
+                    format!("param `{p}` {why}"),
+                    format!(
+                        "rename it, e.g. to `{}_value`",
+                        p.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
+                    ),
+                );
+            }
+        }
+        if cx.mode == Mode::Final
+            && !authored
+                .nodes
+                .values()
+                .any(|n| n.use_prefab.as_deref() == Some(name.as_str()))
+            && !authored.prefabs.values().any(|p| {
+                p.nodes
+                    .values()
+                    .any(|t| t.get("use").and_then(Value::as_str) == Some(name.as_str()))
+            })
+        {
+            cx.report.warn(
+                "unused",
+                base,
+                format!("prefab `{name}` is not placed anywhere"),
+                format!("place it with {{\"op\":\"add\",\"path\":\"/nodes/{name}_1\",\"value\":{{\"use\":\"{name}\"}}}} or remove it"),
+            );
+        }
+    }
+    for (id, node) in &authored.nodes {
+        let base = pointer(["nodes", id]);
+        if node.use_prefab.is_some() || node.repeat.is_some() {
+            check_id(cx, id, &base, "node");
+        }
+        if let Some(r) = &node.repeat {
+            if r.layouts() != 1 {
+                cx.report.error(
+                    "repeat_layout",
+                    format!("{base}/repeat"),
+                    "`repeat` needs exactly one of `count`, `grid` or `each`",
+                    format!("e.g. {{\"op\":\"replace\",\"path\":\"{base}/repeat\",\"value\":{{\"count\":3,\"step\":[2,0,0]}}}}"),
+                );
+            } else if r.copies() == 0 {
+                cx.report.warn(
+                    "empty_instances",
+                    format!("{base}/repeat"),
+                    "`repeat` creates no copies, so nothing is drawn",
+                    "use a count of at least 1",
+                );
+            }
+            if !r.each.is_empty() && node.use_prefab.is_none() {
+                cx.report.warn(
+                    "unused",
+                    format!("{base}/repeat/each"),
+                    "`each` sets prefab params, but this node does not `use` a prefab",
+                    "add \"use\": \"<prefab>\" or switch to `count`",
+                );
+            }
+        }
+        if node.use_prefab.is_none() {
+            for field in ["params", "with"] {
+                let empty = if field == "params" {
+                    node.params.is_empty()
+                } else {
+                    node.with.is_empty()
+                };
+                if !empty {
+                    cx.report.warn(
+                        "unused",
+                        format!("{base}/{field}"),
+                        format!("`{field}` only applies to prefab placements"),
+                        format!("add \"use\": \"<prefab>\" or remove it: {{\"op\":\"remove\",\"path\":\"{base}/{field}\"}}"),
+                    );
+                }
+            }
+        }
+    }
 }
 
 fn check_canvas(cx: &mut Ctx) {
@@ -741,7 +912,9 @@ fn check_nodes(cx: &mut Ctx) {
     let scene = cx.scene;
     for (id, node) in &scene.nodes {
         let base = pointer(["nodes", id]);
-        check_id(cx, id, &base, "node");
+        if !cx.origins.contains_key(id) {
+            check_id(cx, id, &base, "node");
+        }
         if node.content_count() > 1 {
             cx.report.error(
                 "multiple_content",
