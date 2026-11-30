@@ -10,9 +10,11 @@
     "build:wasm": "scripts/build-wasm.sh",
     "dev": "npm run dev -w @motion-sdk/playground",
     "build": "npm run build -w @motion-sdk/playground",
-    "typecheck": "tsc -p packages/core && tsc -p apps/playground"
+    "typecheck": "tsc -p packages/core && tsc -p apps/playground",
+    "test:e2e": "npm exec -w @motion-sdk/playground -- playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.10.0",
     "@webgpu/types": "^0.1.60",
     "typescript": "~5.9.3",
