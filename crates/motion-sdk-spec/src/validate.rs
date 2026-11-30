@@ -16,6 +16,7 @@
 //! are warnings, so partially streamed scenes stay renderable. In
 //! [`Mode::Final`] they are errors.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use schemars::JsonSchema;
@@ -248,7 +249,16 @@ fn backticked(msg: &str) -> Vec<&str> {
 }
 
 fn structural_issue(err: &serde_path_to_error::Error<serde_json::Error>) -> Issue {
-    let path = pointer_from_path(err.path());
+    structural_issue_at(err, "")
+}
+
+/// A structural (serde) error for a value that lives at `base` in the
+/// document, e.g. a prefab template.
+pub(crate) fn structural_issue_at(
+    err: &serde_path_to_error::Error<serde_json::Error>,
+    base: &str,
+) -> Issue {
+    let path = format!("{base}{}", pointer_from_path(err.path()));
     let msg = err.inner().to_string();
     let words = backticked(&msg);
     let (code, fix) = if msg.starts_with("unknown field") {
@@ -379,9 +389,12 @@ fn levenshtein(a: &str, b: &str) -> usize {
 // ---------------------------------------------------------------------------
 
 struct Ctx<'a> {
+    /// The expanded scene (prefabs and repeats flattened).
     scene: &'a Scene,
     mode: Mode,
     report: Report,
+    /// Generated node ids and where they came from.
+    origins: &'a BTreeMap<String, Origin>,
 }
 
 impl Ctx<'_> {
@@ -431,10 +444,12 @@ impl Ctx<'_> {
 
 /// Semantic validation of an already-parsed scene.
 pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
+    let ex = crate::prefab::expand(scene);
     let mut cx = Ctx {
-        scene,
+        scene: &ex.scene,
         mode,
         report: Report::default(),
+        origins: &ex.origins,
     };
     if scene.version != SPEC_VERSION {
         cx.report.warn(
@@ -449,17 +464,175 @@ pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
     }
     check_canvas(&mut cx);
     check_camera(&mut cx);
+    check_shots(&mut cx);
     check_lighting(&mut cx);
     check_post(&mut cx);
     check_materials(&mut cx);
     check_nodes(&mut cx);
+    check_paths(&mut cx);
     check_timeline(&mut cx, &scene.timeline, "/timeline".to_string());
     for (name, clip) in &scene.clips {
         check_timeline(&mut cx, clip, pointer(["clips", name]));
     }
     check_state_machines(&mut cx);
     check_exports(&mut cx);
-    cx.report
+    check_templates(&mut cx, scene);
+    let mut report = cx.report;
+    remap_generated(&mut report, &ex.origins);
+    report.issues.splice(
+        0..0,
+        ex.issues.iter().cloned().map(|mut i| {
+            if i.code == "dangling_ref" && mode == Mode::Final {
+                i.severity = Severity::Error;
+            }
+            i
+        }),
+    );
+    let mut seen = std::collections::BTreeSet::new();
+    report
+        .issues
+        .retain(|i| seen.insert((i.code.clone(), i.path.clone())));
+    report
+}
+
+/// Point issues found on generated nodes (`/nodes/cars.3.body/...`) back at
+/// the authored JSON they came from (`/prefabs/car/nodes/body/...`),
+/// including the pointers inside suggested fixes.
+fn remap_generated(report: &mut Report, origins: &BTreeMap<String, Origin>) {
+    if origins.is_empty() {
+        return;
+    }
+    for issue in &mut report.issues {
+        let Some(rest) = issue.path.strip_prefix("/nodes/") else {
+            continue;
+        };
+        let (tok, tail) = rest.split_once('/').map_or((rest, ""), |(a, b)| (a, b));
+        let id = tok.replace("~1", "/").replace("~0", "~");
+        let Some(origin) = origins.get(&id) else {
+            continue;
+        };
+        let from = format!("/nodes/{tok}");
+        issue.path = if tail.is_empty() {
+            origin.path.clone()
+        } else {
+            format!("{}/{tail}", origin.path)
+        };
+        for end in ['/', '"'] {
+            issue.suggested_fix = issue
+                .suggested_fix
+                .replace(&format!("{from}{end}"), &format!("{}{end}", origin.path));
+        }
+        if !issue.message.contains(&id) {
+            issue.message = format!("{} (in `{id}`)", issue.message);
+        }
+    }
+}
+
+/// Checks on the authored prefab / repeat structure (the expansion itself
+/// reports template errors).
+fn check_templates(cx: &mut Ctx, authored: &Scene) {
+    for (name, prefab) in &authored.prefabs {
+        let base = pointer(["prefabs", name]);
+        check_id(cx, name, &base, "prefab");
+        for tid in prefab.nodes.keys() {
+            check_id(
+                cx,
+                tid,
+                &format!("{base}/nodes/{}", escape_pointer(tid)),
+                "template node",
+            );
+        }
+        for p in prefab.params.keys() {
+            let ok = p
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+                && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            let reserved = crate::prefab::COPY_VARS.contains(&p.as_str());
+            if !ok || reserved {
+                let why = if reserved {
+                    "is reserved (a copy variable: i, n, ix, iy, iz)"
+                } else {
+                    "must be a name like `width` or `lane_2` (letters, digits, _)"
+                };
+                cx.report.error(
+                    "invalid_id",
+                    format!("{base}/params/{}", escape_pointer(p)),
+                    format!("param `{p}` {why}"),
+                    format!(
+                        "rename it, e.g. to `{}_value`",
+                        p.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
+                    ),
+                );
+            }
+        }
+        if cx.mode == Mode::Final
+            && !authored
+                .nodes
+                .values()
+                .any(|n| n.use_prefab.as_deref() == Some(name.as_str()))
+            && !authored.prefabs.values().any(|p| {
+                p.nodes
+                    .values()
+                    .any(|t| t.get("use").and_then(Value::as_str) == Some(name.as_str()))
+            })
+        {
+            cx.report.warn(
+                "unused",
+                base,
+                format!("prefab `{name}` is not placed anywhere"),
+                format!("place it with {{\"op\":\"add\",\"path\":\"/nodes/{name}_1\",\"value\":{{\"use\":\"{name}\"}}}} or remove it"),
+            );
+        }
+    }
+    for (id, node) in &authored.nodes {
+        let base = pointer(["nodes", id]);
+        if node.use_prefab.is_some() || node.repeat.is_some() {
+            check_id(cx, id, &base, "node");
+        }
+        if let Some(r) = &node.repeat {
+            if r.layouts() != 1 {
+                cx.report.error(
+                    "repeat_layout",
+                    format!("{base}/repeat"),
+                    "`repeat` needs exactly one of `count`, `grid` or `each`",
+                    format!("e.g. {{\"op\":\"replace\",\"path\":\"{base}/repeat\",\"value\":{{\"count\":3,\"step\":[2,0,0]}}}}"),
+                );
+            } else if r.copies() == 0 {
+                cx.report.warn(
+                    "empty_instances",
+                    format!("{base}/repeat"),
+                    "`repeat` creates no copies, so nothing is drawn",
+                    "use a count of at least 1",
+                );
+            }
+            if !r.each.is_empty() && node.use_prefab.is_none() {
+                cx.report.warn(
+                    "unused",
+                    format!("{base}/repeat/each"),
+                    "`each` sets prefab params, but this node does not `use` a prefab",
+                    "add \"use\": \"<prefab>\" or switch to `count`",
+                );
+            }
+        }
+        if node.use_prefab.is_none() {
+            for field in ["params", "with"] {
+                let empty = if field == "params" {
+                    node.params.is_empty()
+                } else {
+                    node.with.is_empty()
+                };
+                if !empty {
+                    cx.report.warn(
+                        "unused",
+                        format!("{base}/{field}"),
+                        format!("`{field}` only applies to prefab placements"),
+                        format!("add \"use\": \"<prefab>\" or remove it: {{\"op\":\"remove\",\"path\":\"{base}/{field}\"}}"),
+                    );
+                }
+            }
+        }
+    }
 }
 
 fn check_canvas(cx: &mut Ctx) {
@@ -479,6 +652,120 @@ fn check_canvas(cx: &mut Ctx) {
         8192.0,
     );
     cx.range("/canvas/fps".into(), "fps", c.fps as f64, 1.0, 120.0);
+}
+
+fn check_shots(cx: &mut Ctx) {
+    let scene = cx.scene;
+    if scene.shots.is_empty() {
+        return;
+    }
+    let fps = f64::from(scene.canvas.fps.max(1));
+    let mut start = 0.0;
+    for (k, shot) in scene.shots.iter().enumerate() {
+        let base = format!("/shots/{k}");
+        cx.positive(format!("{base}/duration"), "shot duration", shot.duration);
+        for (key, c) in
+            std::iter::once(("camera", Some(&shot.camera))).chain([("to", shot.to.as_ref())])
+        {
+            let Some(c) = c else { continue };
+            if let Some(f) = c.fov {
+                cx.range(format!("{base}/{key}/fov"), "fov", f as f64, 1.0, 179.0);
+            }
+            if let Some(f) = c.focal_length {
+                cx.positive(
+                    format!("{base}/{key}/focal_length"),
+                    "focal_length",
+                    f as f64,
+                );
+            }
+            if let Some(h) = c.ortho_height {
+                cx.positive(
+                    format!("{base}/{key}/ortho_height"),
+                    "ortho_height",
+                    h as f64,
+                );
+            }
+        }
+        let first = shot.camera.resolve(&scene.camera);
+        if shot.follow.is_none() && first.position == first.target {
+            cx.report.error(
+                "degenerate_camera",
+                format!("{base}/camera/target"),
+                "shot camera position and target are the same point",
+                format!("move the camera back: {{\"op\":\"add\",\"path\":\"{base}/camera/position\",\"value\":[0,0,6]}}"),
+            );
+        }
+        if let Some(n) = &shot.follow {
+            if !scene.nodes.contains_key(n) {
+                let fix = cx.suggest_node(n);
+                cx.dangling(
+                    format!("{base}/follow"),
+                    format!("shot follows node `{n}`, which does not exist (offsets are used as world positions meanwhile)"),
+                    fix,
+                );
+            }
+        }
+        if let Some(m) = &shot.camera_move {
+            check_easing(cx, &m.easing, format!("{base}/move/easing"));
+        }
+        start += shot.duration.max(0.0);
+        let frames = start * fps;
+        if k + 1 < scene.shots.len() && (frames - frames.round()).abs() > 1e-3 {
+            let fixed = (frames.round() / fps) - (start - shot.duration);
+            cx.report.warn(
+                "cut_between_frames",
+                format!("{base}/duration"),
+                format!(
+                    "the cut after shot {k} falls between frames ({frames:.3} at {fps} fps), so exports would show it a frame early or late"
+                ),
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/duration\",\"value\":{fixed}}}"),
+            );
+        }
+    }
+    let total = start;
+    let d = scene.timeline.duration;
+    if d > 0.0 && (total - d).abs() > 1e-3 {
+        let k = scene.shots.len() - 1;
+        let last = scene.shots[k].duration + (d - total);
+        cx.report.warn(
+            "shots_length",
+            format!("/shots/{k}/duration"),
+            format!(
+                "shots last {total:.3}s but the timeline is {d}s ({})",
+                if total < d {
+                    "the last shot holds its end frame"
+                } else {
+                    "later shots are never seen"
+                }
+            ),
+            if last > 0.0 {
+                format!("{{\"op\":\"replace\",\"path\":\"/shots/{k}/duration\",\"value\":{last}}}")
+            } else {
+                "shorten the shots to fit the timeline".to_string()
+            },
+        );
+    }
+    if scene.camera.camera_move.is_some() {
+        cx.report.warn(
+            "camera_move_ignored",
+            "/camera/move".into(),
+            "with `shots`, the camera follows the shots and `camera.move` is ignored",
+            "move it into a shot: {\"op\":\"move\",\"from\":\"/camera/move\",\"path\":\"/shots/0/move\"}",
+        );
+    }
+    if let Some((k, _)) = scene
+        .timeline
+        .tracks
+        .iter()
+        .find(|(_, t)| t.target == CAMERA_TARGET)
+    {
+        cx.report.warn(
+            "camera_tracks_overridden",
+            pointer(["timeline", "tracks", k]),
+            "with `shots`, shots set the camera and camera tracks have no effect",
+            format!("use a shot's `to` for moves, or remove the track: {{\"op\":\"remove\",\"path\":\"{}\"}}", pointer(["timeline", "tracks", k])),
+        );
+    }
 }
 
 fn check_camera(cx: &mut Ctx) {
@@ -532,6 +819,20 @@ fn check_lighting(cx: &mut Ctx) {
         l.rig_intensity as f64,
         0.0,
         10.0,
+    );
+    cx.range(
+        "/lighting/shadows/softness".into(),
+        "shadow softness",
+        l.shadows.softness as f64,
+        0.0,
+        8.0,
+    );
+    cx.range(
+        "/lighting/shadows/strength".into(),
+        "shadow strength",
+        l.shadows.strength as f64,
+        0.0,
+        1.0,
     );
     if l.rig.is_none() && l.lights.is_empty() {
         cx.report.warn(
@@ -641,6 +942,26 @@ fn check_materials(cx: &mut Ctx) {
         if let Some(v) = m.ior {
             cx.range(format!("{base}/ior"), "ior", v as f64, 1.0, 3.0);
         }
+        if let Some(b) = m.bands {
+            cx.range(format!("{base}/bands"), "bands", b as f64, 2.0, 8.0);
+            if m.resolve().shading != crate::Shading::Toon {
+                cx.report.warn(
+                    "bands_ignored",
+                    format!("{base}/bands"),
+                    "`bands` only affects `toon` shading",
+                    format!("{{\"op\":\"add\",\"path\":\"{base}/shading\",\"value\":\"toon\"}}"),
+                );
+            }
+        }
+        if let Some(o) = m.outline {
+            cx.range(
+                format!("{base}/outline/width"),
+                "outline width",
+                o.width as f64,
+                0.0,
+                1.0,
+            );
+        }
         if let Some(v) = m.emissive_intensity {
             cx.range(
                 format!("{base}/emissive_intensity"),
@@ -741,7 +1062,9 @@ fn check_nodes(cx: &mut Ctx) {
     let scene = cx.scene;
     for (id, node) in &scene.nodes {
         let base = pointer(["nodes", id]);
-        check_id(cx, id, &base, "node");
+        if !cx.origins.contains_key(id) {
+            check_id(cx, id, &base, "node");
+        }
         if node.content_count() > 1 {
             cx.report.error(
                 "multiple_content",
@@ -796,6 +1119,37 @@ fn check_nodes(cx: &mut Ctx) {
             }
             if let Some(inst) = &m.instances {
                 check_instances(cx, inst, format!("{base}/mesh/instances"));
+            }
+        }
+        if let Some(f) = &node.follow {
+            let fb = format!("{base}/follow");
+            let len = check_path_ref(cx, &f.path, format!("{fb}/path"));
+            match f.duration {
+                Some(d) => {
+                    cx.positive(format!("{fb}/duration"), "follow duration", d);
+                    if !f.stops.is_empty() {
+                        cx.report.warn(
+                            "stops_ignored",
+                            format!("{fb}/stops"),
+                            "stops only apply when following at a `speed`, not over a `duration`",
+                            format!("{{\"op\":\"remove\",\"path\":\"{fb}/duration\"}}"),
+                        );
+                    }
+                }
+                None => cx.positive(format!("{fb}/speed"), "follow speed", f.speed as f64),
+            }
+            check_motion(cx, &fb, f.brake, f.gap, &f.stops, len);
+            check_easing(cx, &f.easing, format!("{fb}/easing"));
+        }
+        if let Some(sw) = &node.show_when {
+            check_signal_ref(cx, &sw.signal, format!("{base}/show_when/signal"));
+            if sw.states.is_empty() {
+                cx.report.warn(
+                    "never_visible",
+                    format!("{base}/show_when/states"),
+                    "with no states the node is never shown",
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/show_when/states\",\"value\":[\"go\"]}}"),
+                );
             }
         }
         if let Some(t) = &node.text {
@@ -892,7 +1246,196 @@ fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
                 1.0,
             );
         }
+        Instances::Path(p) => {
+            let len = check_path_ref(cx, &p.path, format!("{base}/path/path"));
+            cx.positive(
+                format!("{base}/path/speed"),
+                "path instance speed",
+                p.speed as f64,
+            );
+            if let Some(sp) = p.spacing {
+                cx.positive(format!("{base}/path/spacing"), "spacing", sp as f64);
+            }
+            cx.range(
+                format!("{base}/path/speed_jitter"),
+                "speed_jitter",
+                p.speed_jitter as f64,
+                0.0,
+                0.9,
+            );
+            check_motion(cx, &format!("{base}/path"), p.brake, p.gap, &p.stops, len);
+        }
         _ => {}
+    }
+}
+
+/// A `paths` reference; returns the path length when it resolves.
+fn check_path_ref(cx: &mut Ctx, id: &str, path: String) -> Option<f32> {
+    if let Some(p) = cx.scene.paths.get(id) {
+        return p.problem().is_none().then(|| p.flatten().length());
+    }
+    let fix = match did_you_mean(id, cx.scene.paths.keys().map(String::as_str)) {
+        Some(s) => format!("did you mean path `{s}`?"),
+        None => format!(
+            "define it: {{\"op\":\"add\",\"path\":\"/paths/{}\",\"value\":{{\"polyline\":{{\"points\":[[0,0,0],[10,0,0]]}}}}}}",
+            escape_pointer(id)
+        ),
+    };
+    cx.dangling(
+        path,
+        format!("path `{id}` is not defined (the follower stays put meanwhile)"),
+        fix,
+    );
+    None
+}
+
+fn check_signal_ref(cx: &mut Ctx, id: &str, path: String) {
+    if cx.scene.signals.contains_key(id) {
+        return;
+    }
+    let fix = match did_you_mean(id, cx.scene.signals.keys().map(String::as_str)) {
+        Some(s) => format!("did you mean signal `{s}`?"),
+        None => format!(
+            "define it: {{\"op\":\"add\",\"path\":\"/signals/{}\",\"value\":{{\"phases\":[{{\"state\":\"go\",\"duration\":5}},{{\"state\":\"caution\",\"duration\":1}},{{\"state\":\"stop\",\"duration\":5}}]}}}}",
+            escape_pointer(id)
+        ),
+    };
+    cx.dangling(
+        path,
+        format!("signal `{id}` is not defined (ignored meanwhile)"),
+        fix,
+    );
+}
+
+/// Shared checks for speed-mode followers.
+fn check_motion(
+    cx: &mut Ctx,
+    base: &str,
+    brake: f32,
+    gap: f32,
+    stops: &[crate::Stop],
+    len: Option<f32>,
+) {
+    if brake < 0.0 {
+        cx.report.error(
+            "out_of_range",
+            format!("{base}/brake"),
+            "brake must be >= 0 seconds",
+            format!("{{\"op\":\"replace\",\"path\":\"{base}/brake\",\"value\":1}}"),
+        );
+    }
+    if gap < 0.0 {
+        cx.report.error(
+            "out_of_range",
+            format!("{base}/gap"),
+            "gap must be >= 0",
+            format!("{{\"op\":\"replace\",\"path\":\"{base}/gap\",\"value\":6}}"),
+        );
+    }
+    for (k, st) in stops.iter().enumerate() {
+        check_signal_ref(cx, &st.signal, format!("{base}/stops/{k}/signal"));
+        if let Some(len) = len {
+            cx.range(
+                format!("{base}/stops/{k}/at"),
+                "stop distance",
+                st.at as f64,
+                0.0,
+                len as f64,
+            );
+        }
+    }
+}
+
+fn check_paths(cx: &mut Ctx) {
+    let scene = cx.scene;
+    let mut used_paths = std::collections::BTreeSet::new();
+    let mut used_signals = std::collections::BTreeSet::new();
+    for n in scene.nodes.values() {
+        let mut stops: &[crate::Stop] = &[];
+        if let Some(f) = &n.follow {
+            used_paths.insert(f.path.as_str());
+            stops = &f.stops;
+        }
+        for st in stops {
+            used_signals.insert(st.signal.as_str());
+        }
+        if let Some(Instances::Path(p)) = n.mesh.as_ref().and_then(|m| m.instances.as_ref()) {
+            used_paths.insert(p.path.as_str());
+            for st in &p.stops {
+                used_signals.insert(st.signal.as_str());
+            }
+        }
+        if let Some(sw) = &n.show_when {
+            used_signals.insert(sw.signal.as_str());
+        }
+    }
+    for (id, p) in &scene.paths {
+        let base = pointer(["paths", id]);
+        check_id(cx, id, &base, "path");
+        if let Some(msg) = p.problem() {
+            cx.report.error(
+                "invalid_path",
+                base.clone(),
+                format!("path `{id}`: {msg}"),
+                "fix the point count, e.g. {\"polyline\":{\"points\":[[0,0,0],[10,0,0]]}}",
+            );
+        }
+        if let crate::Path::Polyline { corner_radius, .. } = p {
+            if *corner_radius < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/polyline/corner_radius"),
+                    "corner_radius must be >= 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/polyline/corner_radius\",\"value\":0}}"),
+                );
+            }
+        }
+        if !used_paths.contains(id.as_str()) {
+            cx.report.warn(
+                "unused_path",
+                base.clone(),
+                format!("path `{id}` is not used by any `follow` or path instances"),
+                format!("use it with \"follow\": {{\"path\": \"{id}\"}} or remove it: {{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+            );
+        }
+    }
+    for (id, sg) in &scene.signals {
+        let base = pointer(["signals", id]);
+        check_id(cx, id, &base, "signal");
+        if sg.phases.is_empty() || sg.cycle() <= 0.0 {
+            cx.report.error(
+                "invalid_signal",
+                format!("{base}/phases"),
+                format!("signal `{id}` needs at least one phase with a positive duration"),
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/phases\",\"value\":[{{\"state\":\"go\",\"duration\":5}},{{\"state\":\"stop\",\"duration\":5}}]}}"),
+            );
+        }
+        for (k, ph) in sg.phases.iter().enumerate() {
+            if ph.duration < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/phases/{k}/duration"),
+                    "phase duration must be >= 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/phases/{k}/duration\",\"value\":1}}"),
+                );
+            }
+        }
+        if !sg.phases.is_empty() && !sg.phases.iter().any(|p| p.state == crate::SignalState::Go) {
+            cx.report.warn(
+                "never_go",
+                format!("{base}/phases"),
+                format!("signal `{id}` never shows `go`, so followers would wait forever (they pass instead)"),
+                "add a {\"state\":\"go\",\"duration\":5} phase",
+            );
+        }
+        if !used_signals.contains(id.as_str()) {
+            cx.report.warn(
+                "unused_signal",
+                base.clone(),
+                format!("signal `{id}` is not used by any stop or `show_when`"),
+                format!("remove it: {{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+            );
+        }
     }
 }
 
@@ -1697,6 +2240,127 @@ mod tests {
         assert!(codes.contains(&"odd_dimensions".to_string()), "{codes:?}");
         assert!(codes.contains(&"platform_limit".to_string()), "{codes:?}");
         assert!(codes.contains(&"out_of_range".to_string()), "{codes:?}");
+    }
+
+    #[test]
+    fn path_and_signal_checks() {
+        let ok = json!({
+            "paths": {"road": {"polyline": {"points": [[0,0,0],[0,0,-50]], "corner_radius": 2}}},
+            "signals": {"light": {"phases": [{"state": "go", "duration": 4}, {"state": "stop", "duration": 4}]}},
+            "nodes": {
+                "car": {"follow": {"path": "road", "speed": 8, "stops": [{"at": 20, "signal": "light"}]}},
+                "lamp": {"show_when": {"signal": "light", "states": ["stop"]}},
+                "crowd": {"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "road", "count": 5}}}}
+            }
+        });
+        assert!(issues(ok, Mode::Final).is_empty());
+        let i = issues(
+            json!({
+                "paths": {"road": {"bezier": {"points": [[0,0,0],[1,0,0]]}}, "spare": {"polyline": {"points": [[0,0,0],[1,0,0]]}}},
+                "signals": {"red": {"phases": [{"state": "stop", "duration": 2}]}},
+                "nodes": {
+                    "car": {"follow": {"path": "raod", "speed": 0, "stops": [{"at": 5, "signal": "rde"}]}}
+                }
+            }),
+            Mode::Final,
+        );
+        let find = |code: &str, path: &str| {
+            i.iter()
+                .find(|x| x.code == code && x.path == path)
+                .unwrap_or_else(|| panic!("no {code} at {path}: {i:#?}"))
+        };
+        assert!(find("dangling_ref", "/nodes/car/follow/path")
+            .suggested_fix
+            .contains("`road`"));
+        assert!(find("dangling_ref", "/nodes/car/follow/stops/0/signal")
+            .suggested_fix
+            .contains("`red`"));
+        find("out_of_range", "/nodes/car/follow/speed");
+        assert!(find("invalid_path", "/paths/road").message.contains("3k+1"));
+        find("unused_path", "/paths/spare");
+        find("never_go", "/signals/red/phases");
+        // A stop beyond the end of the path.
+        let i = issues(
+            json!({
+                "paths": {"p": {"polyline": {"points": [[0,0,0],[10,0,0]]}}},
+                "signals": {"s": {"phases": [{"state": "go", "duration": 1}]}},
+                "nodes": {"n": {"follow": {"path": "p", "stops": [{"at": 30, "signal": "s"}]}}}
+            }),
+            Mode::Final,
+        );
+        assert_eq!(i[0].code, "out_of_range");
+        assert_eq!(i[0].path, "/nodes/n/follow/stops/0/at");
+    }
+
+    #[test]
+    fn shot_checks() {
+        let ok = json!({
+            "canvas": {"fps": 24},
+            "timeline": {"duration": 5},
+            "nodes": {"bus": {}},
+            "shots": [
+                {"duration": 2.5, "camera": {"position": [0, 5, 10], "target": [0, 0, 0], "focal_length": 35}},
+                {"duration": 2.5, "follow": "bus", "camera": {"position": [0, 2, 6]}, "to": {"fov": 30}}
+            ]
+        });
+        assert!(issues(ok, Mode::Final).is_empty());
+        let i = issues(
+            json!({
+                "canvas": {"fps": 24},
+                "timeline": {"duration": 5},
+                "camera": {"move": {"preset": "orbit"}},
+                "shots": [
+                    {"duration": 1.01, "camera": {"fov": 500}},
+                    {"duration": 1, "follow": "bsu"}
+                ]
+            }),
+            Mode::Final,
+        );
+        let find = |code: &str, path: &str| {
+            i.iter()
+                .find(|x| x.code == code && x.path == path)
+                .unwrap_or_else(|| panic!("no {code} at {path}: {i:#?}"))
+        };
+        assert!(find("cut_between_frames", "/shots/0/duration")
+            .suggested_fix
+            .contains("\"value\":1"));
+        find("out_of_range", "/shots/0/camera/fov");
+        find("dangling_ref", "/shots/1/follow");
+        assert!(find("shots_length", "/shots/1/duration")
+            .suggested_fix
+            .contains("\"value\":3.9"));
+        find("camera_move_ignored", "/camera/move");
+    }
+
+    #[test]
+    fn stylised_shading_checks() {
+        let ok = json!({
+            "post": {"color_management": "legacy", "tone_mapping": "none"},
+            "lighting": {"shadows": {"softness": 3, "strength": 0.5}},
+            "materials": {"m": {"shading": "toon", "bands": 4, "outline": {"width": 0.05}}},
+            "nodes": {"n": {"mesh": {"geometry": {"box": {}}, "material": "m"}}}
+        });
+        assert!(issues(ok, Mode::Final).is_empty());
+        let i = issues(
+            json!({
+                "lighting": {"shadows": {"softness": 20}},
+                "materials": {"m": {"bands": 12, "outline": {"width": 3}}},
+                "nodes": {"n": {"mesh": {"geometry": {"box": {}}, "material": "m"}}}
+            }),
+            Mode::Final,
+        );
+        let codes: Vec<(&str, &str)> = i
+            .iter()
+            .map(|x| (x.code.as_str(), x.path.as_str()))
+            .collect();
+        for want in [
+            ("out_of_range", "/lighting/shadows/softness"),
+            ("out_of_range", "/materials/m/bands"),
+            ("bands_ignored", "/materials/m/bands"),
+            ("out_of_range", "/materials/m/outline/width"),
+        ] {
+            assert!(codes.contains(&want), "{want:?} not in {codes:?}");
+        }
     }
 
     #[test]

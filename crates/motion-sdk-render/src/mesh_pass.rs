@@ -12,11 +12,12 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
 use motion_sdk_core::{FrameState, SceneGraph};
 use motion_sdk_spec::{
-    EnvironmentMap, Geometry, Instance, Light, Material, MaterialPreset, Scene, PRESET_REF_PREFIX,
+    ColorManagement, EnvironmentMap, Geometry, Instance, Light, Material, MaterialPreset, Scene,
+    Shading, PRESET_REF_PREFIX,
 };
 
 use crate::geometry::{self, Vertex};
-use crate::{linear, DEPTH_FORMAT, HDR_FORMAT};
+use crate::{working, DEPTH_FORMAT, HDR_FORMAT};
 
 pub const MAX_LIGHTS: usize = 8;
 pub const MAX_MATERIALS: usize = 128;
@@ -57,6 +58,8 @@ pub(crate) struct FrameRaw {
     pub fog_color: [f32; 4],
     pub shadow_mat: [[f32; 4]; 4],
     pub shadow: [f32; 4],
+    /// Shadow softness, shadow strength, _, _.
+    pub style: [f32; 4],
     pub lights: [LightRaw; MAX_LIGHTS],
 }
 
@@ -65,8 +68,12 @@ pub(crate) struct FrameRaw {
 struct MaterialRaw {
     base: [f32; 4],
     pbr: [f32; 4],
+    /// Clearcoat, iridescence, unlit, shading (0 pbr, 1 flat, n >= 2 toon
+    /// with n bands).
     extra: [f32; 4],
     emissive: [f32; 4],
+    /// Outline color, width (0 = none).
+    outline: [f32; 4],
 }
 
 /// Per-instance vertex data (96 bytes).
@@ -96,6 +103,8 @@ struct GpuMesh {
 struct ResolvedMat {
     index: u32,
     transparent: bool,
+    /// Flat or toon: drawn with the matte pipelines.
+    matte: bool,
 }
 
 /// One mesh node, resolved at sync time.
@@ -104,6 +113,7 @@ struct Item {
     mesh: u32,
     material: u32,
     transparent: bool,
+    matte: bool,
     /// Shadow flags: 1 = casts, 2 = receives.
     shadow_flags: f32,
     /// Hit-testable by pointer input.
@@ -118,6 +128,8 @@ struct Draw {
     mesh: u32,
     first: u32,
     count: u32,
+    /// Flat/toon material: drawn with `fs_matte` instead of `fs_mesh`.
+    matte: bool,
 }
 
 /// Frustum planes (xyz normal, w distance), extracted from view-projection.
@@ -149,6 +161,16 @@ pub(crate) struct MeshPass {
     samples: u32,
     opaque_pipeline: wgpu::RenderPipeline,
     blend_pipeline: wgpu::RenderPipeline,
+    outline_pipeline: wgpu::RenderPipeline,
+    /// Opaque and blended pipelines for flat/toon materials, built on first
+    /// use so PBR-only scenes neither compile nor pay for them.
+    matte_pipelines: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
+    /// Some material is flat or toon.
+    has_matte: bool,
+    /// Some material has an outline: run the outline pass.
+    has_outline: bool,
+    /// Legacy color management: colors are used as-is.
+    legacy: bool,
     pub frame_buf: wgpu::Buffer,
     material_buf: wgpu::Buffer,
     pub bind_group: wgpu::BindGroup,
@@ -157,7 +179,7 @@ pub(crate) struct MeshPass {
     materials: Vec<MaterialRaw>,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
-    blend_scratch: Vec<(f32, u32, InstanceRaw)>,
+    blend_scratch: Vec<(f32, u32, bool, InstanceRaw)>,
     draws: Vec<Draw>,
     opaque_draws: usize,
     instance_buf: wgpu::Buffer,
@@ -312,7 +334,8 @@ impl MeshPass {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let (opaque_pipeline, blend_pipeline) = build_pipelines(device, &module, &pl, samples);
+        let (opaque_pipeline, blend_pipeline, outline_pipeline) =
+            build_pipelines(device, &module, &pl, samples);
         let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("shadow"),
             entries: &[uniform_entry(0)],
@@ -337,6 +360,11 @@ impl MeshPass {
             samples,
             opaque_pipeline,
             blend_pipeline,
+            outline_pipeline,
+            matte_pipelines: None,
+            has_matte: false,
+            has_outline: false,
+            legacy: false,
             frame_buf,
             material_buf,
             bind_group,
@@ -362,9 +390,20 @@ impl MeshPass {
     /// Recreate pipelines when the MSAA sample count changes.
     pub fn ensure_samples(&mut self, device: &wgpu::Device, samples: u32) {
         if samples != self.samples {
-            (self.opaque_pipeline, self.blend_pipeline) =
-                build_pipelines(device, &self.module, &self.layout, samples);
+            (
+                self.opaque_pipeline,
+                self.blend_pipeline,
+                self.outline_pipeline,
+            ) = build_pipelines(device, &self.module, &self.layout, samples);
             self.samples = samples;
+            if self.matte_pipelines.is_some() {
+                self.matte_pipelines = Some(build_matte_pipelines(
+                    device,
+                    &self.module,
+                    &self.layout,
+                    samples,
+                ));
+            }
         }
     }
 
@@ -376,16 +415,33 @@ impl MeshPass {
     ) -> BTreeMap<String, ResolvedMat> {
         let mut map = BTreeMap::new();
         self.materials.clear();
+        let legacy = scene.post.color_management == ColorManagement::Legacy;
+        self.legacy = legacy;
+        let mut has_outline = false;
+        let mut has_matte = false;
         let mut push = |name: String, m: &Material, materials: &mut Vec<MaterialRaw>| {
             if materials.len() >= MAX_MATERIALS {
                 return;
             }
             let r = m.resolve();
-            let base = linear(r.color);
-            let em = linear(r.emissive);
+            let base = working(r.color, legacy);
+            let em = working(r.emissive, legacy);
+            let outline = r.outline.filter(|o| o.width > 0.0).map_or([0.0; 4], |o| {
+                let c = working(o.color, legacy);
+                [c[0], c[1], c[2], o.width]
+            });
+            has_outline |= outline[3] > 0.0;
+            let shading = match r.shading {
+                Shading::Pbr => 0.0,
+                Shading::Flat => 1.0,
+                Shading::Toon => r.bands.clamp(2, 8) as f32,
+            };
+            let matte = r.shading != Shading::Pbr && !r.unlit;
+            has_matte |= matte;
             map.insert(
                 name,
                 ResolvedMat {
+                    matte,
                     index: materials.len() as u32,
                     transparent: r.opacity < 1.0 || r.transmission > 0.0,
                 },
@@ -397,9 +453,10 @@ impl MeshPass {
                     r.clearcoat,
                     r.iridescence,
                     if r.unlit { 1.0 } else { 0.0 },
-                    0.0,
+                    shading,
                 ],
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
+                outline,
             });
         };
         push(String::new(), &Material::default(), &mut self.materials);
@@ -418,6 +475,8 @@ impl MeshPass {
             push(id.clone(), m, &mut self.materials);
         }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
+        self.has_outline = has_outline;
+        self.has_matte = has_matte;
         map
     }
 
@@ -460,6 +519,14 @@ impl MeshPass {
         graph: &SceneGraph,
     ) {
         let mats = self.rebuild_materials(queue, scene);
+        if self.has_matte && self.matte_pipelines.is_none() {
+            self.matte_pipelines = Some(build_matte_pipelines(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
         self.items.clear();
         let mut used = vec![false; self.meshes.len()];
         for (i, id) in graph.ids.iter().enumerate() {
@@ -483,13 +550,17 @@ impl MeshPass {
             let mat = mat.unwrap_or(ResolvedMat {
                 index: 0,
                 transparent: false,
+                matte: false,
             });
             let mut instances = Vec::new();
             match &mesh.instances {
                 Some(inst) => {
                     inst.expand_into(scene.seed, &mut self.expand_scratch);
                     instances.extend(self.expand_scratch.iter().map(|it| {
-                        let tint = it.color.map(linear).unwrap_or([1.0; 4]);
+                        let tint = it
+                            .color
+                            .map(|c| working(c, self.legacy))
+                            .unwrap_or([1.0; 4]);
                         (
                             motion_sdk_core::graph::trs(
                                 it.position.into(),
@@ -502,13 +573,17 @@ impl MeshPass {
                 }
                 None => instances.push((Mat4::IDENTITY, [1.0; 3])),
             }
+            // Flags: 1 casts, 2 receives, 4 hard-edged box (outlines push
+            // corners out along the box axes so they stay closed).
             let shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
-                + 2.0 * f32::from(u8::from(mesh.receive_shadows));
+                + 2.0 * f32::from(u8::from(mesh.receive_shadows))
+                + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
             self.items.push(Item {
                 node: i as u32,
                 mesh: mesh_idx,
                 material: mat.index,
                 transparent: mat.transparent,
+                matte: mat.matte,
                 shadow_flags,
                 interactive: node.interactive,
                 instances,
@@ -532,7 +607,7 @@ impl MeshPass {
         }
         // State sorting: opaque first, grouped by mesh (one draw per mesh).
         self.items
-            .sort_by_key(|it| (it.transparent, it.mesh, it.material, it.node));
+            .sort_by_key(|it| (it.transparent, it.matte, it.mesh, it.material, it.node));
         let total: usize = self.items.iter().map(|it| it.instances.len()).sum();
         self.instance_data
             .reserve(total.saturating_sub(self.instance_data.len()));
@@ -548,13 +623,21 @@ impl MeshPass {
 
     /// Fill the light rig part of the frame uniform (on lighting changes).
     pub fn set_lighting(&mut self, scene: &Scene) {
+        let legacy = scene.post.color_management == ColorManagement::Legacy;
+        let sh = scene.lighting.shadows;
+        self.frame.style = [
+            sh.softness.clamp(0.0, 8.0),
+            sh.strength.clamp(0.0, 1.0),
+            0.0,
+            0.0,
+        ];
         let mut ambient = Vec3::ZERO;
         let mut n = 0;
         self.shadow_light = None;
         for l in scene.lighting.all_lights() {
             match l {
                 Light::Ambient { color, intensity } => {
-                    ambient += Vec3::from_slice(&linear(color)[..3]) * intensity
+                    ambient += Vec3::from_slice(&working(color, legacy)[..3]) * intensity
                 }
                 _ if n >= MAX_LIGHTS => {}
                 Light::Directional {
@@ -577,6 +660,7 @@ impl MeshPass {
                         color,
                         intensity,
                         [0.0; 2],
+                        legacy,
                     );
                     n += 1;
                 }
@@ -594,6 +678,7 @@ impl MeshPass {
                         color,
                         intensity,
                         [0.0; 2],
+                        legacy,
                     );
                     n += 1;
                 }
@@ -618,8 +703,16 @@ impl MeshPass {
                     let outer = angle.clamp(1.0, 89.0).to_radians();
                     let inner = outer * (1.0 - penumbra.clamp(0.0, 1.0));
                     let cone = [outer.cos(), inner.cos().max(outer.cos() + 1e-4)];
-                    self.frame.lights[n] =
-                        light_raw(3.0, p, Vec3::from(target) - p, 0.0, color, intensity, cone);
+                    self.frame.lights[n] = light_raw(
+                        3.0,
+                        p,
+                        Vec3::from(target) - p,
+                        0.0,
+                        color,
+                        intensity,
+                        cone,
+                        legacy,
+                    );
                     n += 1;
                 }
             }
@@ -635,7 +728,7 @@ impl MeshPass {
         let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
         let (fog_density, fog_color) = match &env.fog {
-            Some(f) => (f.density, linear(f.color)),
+            Some(f) => (f.density, working(f.color, legacy)),
             None => (0.0, [0.0; 4]),
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
@@ -656,7 +749,9 @@ impl MeshPass {
                 continue;
             }
             let radius = self.meshes[item.mesh as usize].radius;
-            for (local, _) in &item.instances {
+            let moving = frame.path_instances(item.node);
+            for (k, (local, _)) in item.instances.iter().enumerate() {
+                let local = moving.and_then(|m| m.get(k)).unwrap_or(local);
                 let model = frame.world[n] * *local;
                 let center = model.w_axis.truncate();
                 let scale = model
@@ -715,10 +810,16 @@ impl MeshPass {
             let opacity = frame.world_opacity[n];
             let radius = self.meshes[item.mesh as usize].radius;
             let replace = anim.color.is_some();
-            let override_color = anim.color.map(linear).unwrap_or([1.0; 4]);
+            let override_color = anim
+                .color
+                .map(|c| working(c, self.legacy))
+                .unwrap_or([1.0; 4]);
             let emissive = anim.emissive_intensity.unwrap_or(-1.0);
             let transparent = item.transparent || opacity < 1.0;
-            for (local, tint) in &item.instances {
+            // Path instances move every frame; others keep their layout.
+            let moving = frame.path_instances(item.node);
+            for (k, (local, tint)) in item.instances.iter().enumerate() {
+                let local = moving.and_then(|m| m.get(k)).unwrap_or(local);
                 let model = world * *local;
                 let center = model.w_axis.truncate();
                 let scale = model
@@ -751,10 +852,19 @@ impl MeshPass {
                     ],
                 };
                 if transparent {
-                    self.blend_scratch
-                        .push((center.distance_squared(cam_pos), item.mesh, raw));
+                    self.blend_scratch.push((
+                        center.distance_squared(cam_pos),
+                        item.mesh,
+                        item.matte,
+                        raw,
+                    ));
                 } else {
-                    push_draw(&mut self.draws, item.mesh, self.instance_data.len() as u32);
+                    push_draw(
+                        &mut self.draws,
+                        item.mesh,
+                        item.matte,
+                        self.instance_data.len() as u32,
+                    );
                     self.instance_data.push(raw);
                 }
             }
@@ -762,15 +872,21 @@ impl MeshPass {
         self.opaque_draws = self.draws.len();
         self.blend_scratch
             .sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
-        for (_, mesh, raw) in &self.blend_scratch {
+        for (_, mesh, matte, raw) in &self.blend_scratch {
             if self.draws.len() == self.opaque_draws {
                 self.draws.push(Draw {
                     mesh: *mesh,
                     first: self.instance_data.len() as u32,
                     count: 1,
+                    matte: *matte,
                 });
             } else {
-                push_draw(&mut self.draws, *mesh, self.instance_data.len() as u32);
+                push_draw(
+                    &mut self.draws,
+                    *mesh,
+                    *matte,
+                    self.instance_data.len() as u32,
+                );
             }
             self.instance_data.push(*raw);
         }
@@ -864,6 +980,7 @@ impl MeshPass {
         self.draw_range(
             &mut pass,
             &self.shadow_pipeline,
+            None,
             &self.shadow_group,
             0..self.opaque_draws,
         );
@@ -873,15 +990,28 @@ impl MeshPass {
         self.draw_range(
             pass,
             &self.opaque_pipeline,
+            Some(self.matte_pipelines.as_ref().map(|m| &m.0)),
             &self.bind_group,
             0..self.opaque_draws,
         );
+        if self.has_outline {
+            // Inverted hulls: back faces pushed outward, so only the rim
+            // around each silhouette survives the depth test.
+            self.draw_range(
+                pass,
+                &self.outline_pipeline,
+                None,
+                &self.bind_group,
+                0..self.opaque_draws,
+            );
+        }
     }
 
     pub fn draw_transparent<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         self.draw_range(
             pass,
             &self.blend_pipeline,
+            Some(self.matte_pipelines.as_ref().map(|m| &m.1)),
             &self.bind_group,
             self.opaque_draws..self.draws.len(),
         );
@@ -891,6 +1021,10 @@ impl MeshPass {
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
         pipeline: &'a wgpu::RenderPipeline,
+        // `Some`: switch to this pipeline for matte draws (`Some(None)` if
+        // it isn't built, which can't happen once a matte material exists).
+        // `None`: one pipeline for every draw (shadows, outlines).
+        matte: Option<Option<&'a wgpu::RenderPipeline>>,
         group: &'a wgpu::BindGroup,
         range: std::ops::Range<usize>,
     ) {
@@ -901,7 +1035,18 @@ impl MeshPass {
         pass.set_bind_group(0, group, &[]);
         pass.set_vertex_buffer(1, self.instance_buf.slice(..));
         let mut bound = u32::MAX;
+        let mut matte_bound = false;
         for d in &self.draws[range] {
+            if let Some(matte) = matte {
+                if d.matte != matte_bound {
+                    match (d.matte, matte) {
+                        (true, Some(m)) => pass.set_pipeline(m),
+                        (true, None) => continue,
+                        (false, _) => pass.set_pipeline(pipeline),
+                    }
+                    matte_bound = d.matte;
+                }
+            }
             let m = &self.meshes[d.mesh as usize];
             if bound != d.mesh {
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
@@ -918,15 +1063,58 @@ fn build_pipelines(
     module: &wgpu::ShaderModule,
     pl: &wgpu::PipelineLayout,
     samples: u32,
+) -> (
+    wgpu::RenderPipeline,
+    wgpu::RenderPipeline,
+    wgpu::RenderPipeline,
+) {
+    let pipeline = |blend: bool, outline: bool| {
+        mesh_pipeline(device, module, pl, samples, blend, outline, false)
+    };
+    (
+        pipeline(false, false),
+        pipeline(true, false),
+        pipeline(false, true),
+    )
+}
+
+/// Opaque and blended pipelines for flat/toon materials (`fs_matte`).
+fn build_matte_pipelines(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    (
+        mesh_pipeline(device, module, pl, samples, false, false, true),
+        mesh_pipeline(device, module, pl, samples, true, false, true),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn mesh_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+    blend: bool,
+    outline: bool,
+    matte: bool,
+) -> wgpu::RenderPipeline {
     let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
-    let pipeline = |blend: bool| {
+    {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(if blend { "mesh-blend" } else { "mesh-opaque" }),
+            label: Some(match (blend, outline, matte) {
+                (_, true, _) => "mesh-outline",
+                (true, _, true) => "mesh-blend-matte",
+                (true, _, _) => "mesh-blend",
+                (_, _, true) => "mesh-opaque-matte",
+                _ => "mesh-opaque",
+            }),
             layout: Some(pl),
             vertex: wgpu::VertexState {
                 module,
-                entry_point: Some("vs_mesh"),
+                entry_point: Some(if outline { "vs_outline" } else { "vs_mesh" }),
                 compilation_options: Default::default(),
                 buffers: &[
                     Some(wgpu::VertexBufferLayout {
@@ -942,7 +1130,11 @@ fn build_pipelines(
                 ],
             },
             primitive: wgpu::PrimitiveState {
-                cull_mode: if blend { None } else { Some(wgpu::Face::Back) },
+                cull_mode: match (blend, outline) {
+                    (_, true) => Some(wgpu::Face::Front),
+                    (true, _) => None,
+                    _ => Some(wgpu::Face::Back),
+                },
                 ..Default::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {
@@ -958,7 +1150,11 @@ fn build_pipelines(
             },
             fragment: Some(wgpu::FragmentState {
                 module,
-                entry_point: Some("fs_mesh"),
+                entry_point: Some(match (outline, matte) {
+                    (true, _) => "fs_outline",
+                    (_, true) => "fs_matte",
+                    _ => "fs_mesh",
+                }),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: HDR_FORMAT,
@@ -969,8 +1165,7 @@ fn build_pipelines(
             multiview_mask: None,
             cache: None,
         })
-    };
-    (pipeline(false), pipeline(true))
+    }
 }
 
 fn build_shadow_pipeline(
@@ -1024,17 +1219,19 @@ const LIGHT_SCALE: f32 = 1.0;
 /// Ambient lights fill gently; the environment carries most indirect light.
 const AMBIENT_SCALE: f32 = 0.5;
 
-fn push_draw(draws: &mut Vec<Draw>, mesh: u32, first: u32) {
+fn push_draw(draws: &mut Vec<Draw>, mesh: u32, matte: bool, first: u32) {
     match draws.last_mut() {
-        Some(d) if d.mesh == mesh && d.first + d.count == first => d.count += 1,
+        Some(d) if d.mesh == mesh && d.matte == matte && d.first + d.count == first => d.count += 1,
         _ => draws.push(Draw {
             mesh,
             first,
             count: 1,
+            matte,
         }),
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn light_raw(
     kind: f32,
     pos: Vec3,
@@ -1043,8 +1240,9 @@ fn light_raw(
     color: motion_sdk_spec::Color,
     intensity: f32,
     cone: [f32; 2],
+    legacy: bool,
 ) -> LightRaw {
-    let c = linear(color);
+    let c = working(color, legacy);
     let d = dir.normalize_or(Vec3::NEG_Y);
     LightRaw {
         pos_type: [pos.x, pos.y, pos.z, kind],

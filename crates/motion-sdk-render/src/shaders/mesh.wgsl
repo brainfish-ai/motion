@@ -22,14 +22,16 @@ struct Frame {
     fog_color: vec4<f32>,
     shadow_mat: mat4x4<f32>,
     shadow: vec4<f32>,    // enabled, light index, texel size, depth bias
+    style: vec4<f32>,     // shadow softness, shadow strength, _, _
     lights: array<Light, MAX_LIGHTS>,
 };
 
 struct Material {
     base: vec4<f32>,     // linear rgb, opacity
     pbr: vec4<f32>,      // metalness, roughness, transmission, ior
-    extra: vec4<f32>,    // clearcoat, iridescence, unlit, _
+    extra: vec4<f32>,    // clearcoat, iridescence, unlit, shading (0 pbr, 1 flat, n>=2 toon bands)
     emissive: vec4<f32>, // linear rgb, intensity
+    outline: vec4<f32>,  // rgb, width (0 = none)
 };
 
 struct Materials {
@@ -92,19 +94,106 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
 
 fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let texel = frame.shadow.z;
+    let soft = frame.style.x;
     let p = frame.shadow_mat * vec4<f32>(world_pos + n * 0.02, 1.0);
     let ndc = p.xyz / p.w;
     let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
     let depth = ndc.z - frame.shadow.w;
     var sum = 0.0;
-    for (var y = -1; y <= 1; y = y + 1) {
-        for (var x = -1; x <= 1; x = x + 1) {
-            let o = vec2<f32>(f32(x), f32(y)) * texel * 1.5;
-            sum = sum + textureSampleCompareLevel(shadow_map, shadow_samp, uv + o, depth);
+    var taps = 0.0;
+    if (soft <= 2.5) {
+        // 3x3 bilinear PCF, spread with softness (the default look at 1).
+        for (var y = -1; y <= 1; y = y + 1) {
+            for (var x = -1; x <= 1; x = x + 1) {
+                let o = vec2<f32>(f32(x), f32(y)) * texel * 1.5 * soft;
+                sum = sum + textureSampleCompareLevel(shadow_map, shadow_samp, uv + o, depth);
+            }
         }
+        taps = 9.0;
+    } else {
+        // Very soft: a wider, denser 5x5 kernel so the penumbra stays smooth.
+        for (var y = -2; y <= 2; y = y + 1) {
+            for (var x = -2; x <= 2; x = x + 1) {
+                let o = vec2<f32>(f32(x), f32(y)) * texel * 0.75 * soft;
+                sum = sum + textureSampleCompareLevel(shadow_map, shadow_samp, uv + o, depth);
+            }
+        }
+        taps = 25.0;
     }
     let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && ndc.z <= 1.0 && p.w > 0.0;
-    return select(1.0, sum / 9.0, inside);
+    return select(1.0, mix(1.0, sum / taps, frame.style.y), inside);
+}
+
+// Direction to light `li` (xyz) and its attenuation (w) at `pos`.
+fn light_at(li: Light, pos: vec3<f32>) -> vec4<f32> {
+    let kind = i32(li.pos_type.w + 0.5);
+    if (kind == 1) {
+        return vec4<f32>(-normalize(li.dir_range.xyz), 1.0);
+    }
+    let to = li.pos_type.xyz - pos;
+    let dist = length(to);
+    let l = to / max(dist, 1e-4);
+    var atten = 1.0 / (1.0 + 0.08 * dist * dist);
+    if (li.dir_range.w > 0.0) {
+        atten = atten * pow(clamp(1.0 - pow(dist / li.dir_range.w, 4.0), 0.0, 1.0), 2.0);
+    }
+    if (kind == 3) {
+        atten = atten * smoothstep(li.cone.x, li.cone.y, dot(-l, normalize(li.dir_range.xyz)));
+    }
+    return vec4<f32>(l, atten);
+}
+
+fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
+    if (frame.env.z <= 0.0) {
+        return premul;
+    }
+    let dist = length(frame.cam_pos.xyz - world_pos);
+    // Squared exponential (like three.js FogExp2), starting at the
+    // camera's focus distance (fog_color.w): crisp subject, soft horizon.
+    let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
+    let fog = 1.0 - exp(-fd * fd);
+    return mix(premul, frame.fog_color.rgb * alpha, fog);
+}
+
+// ---------------------------------------------------------------- outlines
+
+struct OutlineOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world_pos: vec3<f32>,
+    @location(1) @interpolate(flat) color: vec3<f32>,
+};
+
+@vertex
+fn vs_outline(v: VsIn) -> OutlineOut {
+    var out: OutlineOut;
+    let mat = materials.m[u32(v.params.x + 0.5)];
+    let w = mat.outline.w;
+    if (w <= 0.0) {
+        out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+        return out;
+    }
+    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    var world = (model * vec4<f32>(v.position, 1.0)).xyz;
+    let flags = u32(v.params.w + 0.5);
+    if ((flags & 4u) != 0u) {
+        // Box: push along the box axes by the signs of the corner, so every
+        // face moves out by `w` and the corners stay welded.
+        let s = sign(v.position);
+        world = world + (normalize(v.m0.xyz) * s.x + normalize(v.m1.xyz) * s.y + normalize(v.m2.xyz) * s.z) * w;
+    } else {
+        let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
+        let n = normalize(mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz) * (v.normal / max(s2, vec3<f32>(1e-12))));
+        world = world + n * w;
+    }
+    out.clip = frame.view_proj * vec4<f32>(world, 1.0);
+    out.world_pos = world;
+    out.color = mat.outline.rgb;
+    return out;
+}
+
+@fragment
+fn fs_outline(in: OutlineOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(apply_fog(in.color, 1.0, in.world_pos), 1.0);
 }
 
 // ---------------------------------------------------------------- environment
@@ -206,6 +295,74 @@ fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
+// Matte shading: `flat` (one normal per face) or `toon` (banded light).
+fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: vec3<f32>, shading: f32) -> vec4<f32> {
+    let n = n_in;
+    let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
+    let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
+    var shadow = 1.0;
+    if (frame.shadow.x > 0.5 && receives) {
+        shadow = shadow_factor(in.world_pos, n);
+    }
+    let shadow_light = u32(frame.shadow.y + 0.5);
+    let bands = shading;
+    var direct = vec3<f32>(0.0);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let li = frame.lights[i];
+        let la = light_at(li, in.world_pos);
+        var k = max(dot(n, la.xyz), 0.0) * la.w;
+        if (i == shadow_light) {
+            k = k * shadow;
+        }
+        if (bands >= 2.0) {
+            k = min(floor(k * bands) / (bands - 1.0), 1.0);
+        }
+        direct = direct + base / PI * li.color.rgb * k * frame.env.w;
+    }
+    var sky = env_radiance(n, 1.0);
+    if (bands >= 2.0) {
+        // Toon: one flat ambient level (average of sky and ground) so only
+        // the light bands shape the form.
+        sky = 0.5 * (env_radiance(vec3<f32>(0.0, 1.0, 0.0), 1.0) + env_radiance(vec3<f32>(0.0, -1.0, 0.0), 1.0));
+    }
+    let irradiance = sky * frame.env.x * 0.6 + frame.ambient.rgb;
+    let color = direct + base * irradiance + emissive * EMISSIVE_SCALE;
+    return vec4<f32>(apply_fog(color * opacity, opacity, in.world_pos), opacity);
+}
+
+// Flat/toon materials get their own entry point (and pipelines), so the
+// PBR path in fs_mesh pays nothing for them.
+@fragment
+fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    // Face normal from screen-space derivatives (must run in uniform
+    // control flow, so before any branching).
+    let face = cross(dpdx(in.world_pos), dpdy(in.world_pos));
+    let mat = materials.m[u32(in.params.x + 0.5)];
+    var base = mat.base.rgb;
+    if (in.params.z > 0.5) {
+        base = in.tint.rgb;
+    } else {
+        base = base * in.tint.rgb;
+    }
+    let opacity = clamp(mat.base.a * in.tint.a, 0.0, 1.0);
+    var emissive_k = mat.emissive.w;
+    if (in.params.y >= 0.0) {
+        emissive_k = in.params.y;
+    }
+    let emissive = mat.emissive.rgb * emissive_k;
+    let v = normalize(frame.cam_pos.xyz - in.world_pos);
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    let shading = mat.extra.w;
+    if (shading < 1.5) {
+        let fl = normalize(face);
+        n = select(-fl, fl, dot(fl, v) >= 0.0);
+    }
+    return matte(in, n, base, opacity, emissive, max(shading, 1.0));
+}
+
 @fragment
 fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let mat = materials.m[u32(in.params.x + 0.5)];
@@ -258,23 +415,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let shadow_light = u32(frame.shadow.y + 0.5);
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
-        let kind = i32(li.pos_type.w + 0.5);
-        var l: vec3<f32>;
-        var atten = 1.0;
-        if (kind == 1) {
-            l = -normalize(li.dir_range.xyz);
-        } else {
-            let to = li.pos_type.xyz - in.world_pos;
-            let dist = length(to);
-            l = to / max(dist, 1e-4);
-            atten = 1.0 / (1.0 + 0.08 * dist * dist);
-            if (li.dir_range.w > 0.0) {
-                atten = atten * pow(clamp(1.0 - pow(dist / li.dir_range.w, 4.0), 0.0, 1.0), 2.0);
-            }
-            if (kind == 3) {
-                atten = atten * smoothstep(li.cone.x, li.cone.y, dot(-l, normalize(li.dir_range.xyz)));
-            }
-        }
+        let la = light_at(li, in.world_pos);
+        let l = la.xyz;
+        var atten = la.w;
         if (i == shadow_light) {
             atten = atten * shadow;
         }
@@ -329,13 +472,6 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     var premul = color * alpha + spec_sum;
     alpha = clamp(max(alpha, luminance(spec_sum)), 0.0, 1.0);
 
-    if (frame.env.z > 0.0) {
-        let dist = length(frame.cam_pos.xyz - in.world_pos);
-        // Squared exponential (like three.js FogExp2), starting at the
-        // camera's focus distance (fog_color.w): crisp subject, soft horizon.
-        let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
-        let fog = 1.0 - exp(-fd * fd);
-        premul = mix(premul, frame.fog_color.rgb * alpha, fog);
-    }
+    premul = apply_fog(premul, alpha, in.world_pos);
     return vec4<f32>(premul, alpha);
 }

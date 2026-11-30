@@ -366,6 +366,13 @@
       "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
       "type": "string"
     },
+    "ColorManagement": {
+      "enum": [
+        "linear",
+        "legacy"
+      ],
+      "type": "string"
+    },
     "Easing": {
       "description": "An easing curve. Most are plain strings (`\"ease_out_cubic\"`); parametric\nones are objects: `{\"spring\": {\"stiffness\": 170, \"damping\": 12}}`,\n`{\"cubic_bezier\": [0.2, 0.8, 0.2, 1]}`, `{\"steps\": 4}`.",
       "oneOf": [
@@ -811,6 +818,90 @@
       "required": [
         "color",
         "density"
+      ],
+      "type": "object"
+    },
+    "Follow": {
+      "additionalProperties": false,
+      "description": "Ride a path. The node sits at the path point, shifted `lateral` to the\nright of travel, plus its own position; with `orient` it turns to face\nalong the path (models face -Z, like the camera).",
+      "properties": {
+        "brake": {
+          "default": 1.0,
+          "description": "Seconds to brake to a stop and to pull away again.",
+          "format": "float",
+          "type": "number"
+        },
+        "duration": {
+          "description": "Travel the whole path in this many seconds with `easing`, instead of\nat a speed (stops are ignored then).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "linear"
+        },
+        "end": {
+          "$ref": "#/$defs/PathEnd",
+          "default": "wrap"
+        },
+        "gap": {
+          "default": 6.0,
+          "description": "Queue spacing behind followers already waiting at the same stop.",
+          "format": "float",
+          "type": "number"
+        },
+        "lateral": {
+          "default": 0.0,
+          "description": "Sideways shift, positive = right of the travel direction (lanes).",
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": 0.0,
+          "description": "Starting distance along the path.",
+          "format": "float",
+          "type": "number"
+        },
+        "orient": {
+          "default": true,
+          "description": "Face along the path.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "Id of an entry in `paths`.",
+          "type": "string"
+        },
+        "phase": {
+          "default": 0.0,
+          "description": "Starting point as a fraction of the path length (added to `offset`).",
+          "format": "float",
+          "type": "number"
+        },
+        "speed": {
+          "default": 1.0,
+          "description": "World units per second (ignored when `duration` is set).",
+          "format": "float",
+          "type": "number"
+        },
+        "start": {
+          "default": 0.0,
+          "description": "Seconds before moving (the follower waits at its start point).",
+          "format": "double",
+          "type": "number"
+        },
+        "stops": {
+          "description": "Stop lines (speed mode only).",
+          "items": {
+            "$ref": "#/$defs/Stop"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path"
       ],
       "type": "object"
     },
@@ -1261,6 +1352,85 @@
         },
         {
           "additionalProperties": false,
+          "description": "A straight row of copies: copy `k` sits at `start + k * step` and is\nrotated by `k * rotate` (degrees). Lane dashes, fence posts, windows.",
+          "properties": {
+            "array": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "rotate": {
+                  "default": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "start": {
+                  "default": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "step": {
+                  "default": [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "array"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Copies riding a path (crowds, traffic); placed every frame.",
+          "properties": {
+            "path": {
+              "$ref": "#/$defs/PathInstances"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Copies evenly spaced on a circle in the XZ plane.",
           "properties": {
             "ring": {
@@ -1613,7 +1783,7 @@
             }
           ],
           "default": "studio_soft",
-          "description": "Curated multi-light setup. Defaults to `studio_soft`."
+          "description": "Curated multi-light setup. Defaults to `studio_soft`; `null` for\nnone (kept as `null` when serialized, so it doesn't revert to the\ndefault on a round trip)."
         },
         "rig_intensity": {
           "default": 1.0,
@@ -1622,6 +1792,14 @@
           "maximum": 10.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "shadows": {
+          "$ref": "#/$defs/Shadows",
+          "default": {
+            "softness": 1.0,
+            "strength": 1.0
+          },
+          "description": "Shadow look for the shadow-casting light."
         }
       },
       "type": "object"
@@ -1649,6 +1827,16 @@
       "additionalProperties": false,
       "description": "A physically based material. Start from a `preset` and override any field.",
       "properties": {
+        "bands": {
+          "description": "Number of light bands for `toon` shading (2-8, default 3).",
+          "format": "uint32",
+          "maximum": 8,
+          "minimum": 2,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "clearcoat": {
           "description": "Clear lacquer layer strength, 0..1.",
           "format": "float",
@@ -1731,6 +1919,17 @@
             "null"
           ]
         },
+        "outline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Draw a solid silhouette outline around meshes using this material."
+        },
         "preset": {
           "anyOf": [
             {
@@ -1751,6 +1950,17 @@
             "number",
             "null"
           ]
+        },
+        "shading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shading"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lighting model: `pbr` (default), `flat` (faceted matte, like\nthree.js flatShading) or `toon` (banded matte)."
         },
         "transmission": {
           "description": "Glass-like light transmission, 0..1.",
@@ -1878,6 +2088,28 @@
       "additionalProperties": false,
       "description": "A node in the scene graph.\n\nNodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON\npatches short and stable. Hierarchy is expressed with `parent`. A node with\nnone of `mesh`, `text` or `particles` is a plain group/empty.",
       "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Replaces the material's base color for this node only, so one\nmaterial can serve many differently colored nodes (animated `color`\ntracks still win). Per-instance colors multiply it."
+        },
+        "follow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Follow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ride a path from `paths` (adds to `transform.position`; turns to\nface along the path)."
+        },
         "interactive": {
           "description": "Whether pointer events (hover/click triggers) hit this node.",
           "type": "boolean"
@@ -1899,6 +2131,11 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "params": {
+          "additionalProperties": true,
+          "description": "Prefab parameter values for this placement (may be `=` expressions\nusing `i`, `n`, `ix`, `iy`, `iz` when repeated).",
+          "type": "object"
+        },
         "parent": {
           "description": "Id of the parent node. Omit for root nodes.",
           "type": [
@@ -1915,6 +2152,28 @@
               "type": "null"
             }
           ]
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Repeat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stamp out copies of this node (and its prefab) as `<id>.<k>`."
+        },
+        "show_when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowWhen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Visible only while a signal shows one of these states."
         },
         "text": {
           "anyOf": [
@@ -1946,8 +2205,39 @@
             ]
           }
         },
+        "use": {
+          "description": "Place a prefab here: its nodes become children of this node.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "visible": {
           "type": "boolean"
+        },
+        "with": {
+          "additionalProperties": true,
+          "description": "Per-template overrides, keyed by the prefab's node ids and merged\ninto those templates (`{\"body\": {\"visible\": false}}`).",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "Outline": {
+      "additionalProperties": false,
+      "description": "A silhouette outline (inverted hull), in world units.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#1a1a1a"
+        },
+        "width": {
+          "default": 0.029999999329447746,
+          "description": "Thickness in world units.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"
@@ -2045,6 +2335,183 @@
       },
       "type": "object"
     },
+    "Path": {
+      "description": "A path shape. Written as `{\"polyline\": {...}}` or `{\"bezier\": {...}}`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Straight segments through `points`; `corner_radius` rounds corners so\nfollowers turn smoothly.",
+          "properties": {
+            "polyline": {
+              "additionalProperties": false,
+              "properties": {
+                "closed": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "corner_radius": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "points": {
+                  "items": {
+                    "items": {
+                      "format": "float",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "points"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "polyline"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cubic Bézier chain: `[p0, c0, c1, p1, c2, c3, p2, ...]` (3k+1 points;\n3k when `closed`, the last segment returning to `p0`).",
+          "properties": {
+            "bezier": {
+              "additionalProperties": false,
+              "properties": {
+                "closed": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "points": {
+                  "items": {
+                    "items": {
+                      "format": "float",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "points"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "bezier"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PathEnd": {
+      "description": "What a follower does at the end of an open path.",
+      "oneOf": [
+        {
+          "const": "wrap",
+          "description": "Start over from the beginning (closed paths always wrap).",
+          "type": "string"
+        },
+        {
+          "const": "hold",
+          "description": "Stay at the end.",
+          "type": "string"
+        }
+      ]
+    },
+    "PathInstances": {
+      "additionalProperties": false,
+      "description": "Copies spread along a path, each riding it (crowds, traffic). Copy `k`\nstarts `k * spacing` behind the first (default: evenly around the path).",
+      "properties": {
+        "brake": {
+          "default": 1.0,
+          "format": "float",
+          "type": "number"
+        },
+        "colors": {
+          "description": "Per-copy colors, cycled.",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gap": {
+          "default": 6.0,
+          "format": "float",
+          "type": "number"
+        },
+        "lateral": {
+          "default": 0.0,
+          "description": "Sideways shift of every copy.",
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": 0.0,
+          "format": "float",
+          "type": "number"
+        },
+        "orient": {
+          "default": true,
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "spacing": {
+          "description": "Distance between consecutive copies (default: path length / count).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "speed": {
+          "default": 1.0,
+          "format": "float",
+          "type": "number"
+        },
+        "speed_jitter": {
+          "default": 0.0,
+          "description": "Random speed variation as a fraction (0.2 = +-20%), seeded per copy.",
+          "format": "float",
+          "type": "number"
+        },
+        "spread": {
+          "default": 0.0,
+          "description": "Random sideways spread (+-), seeded per copy.",
+          "format": "float",
+          "type": "number"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/Stop"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "count"
+      ],
+      "type": "object"
+    },
     "PostFx": {
       "additionalProperties": false,
       "description": "Post-processing. Defaults are subtle and cinematic.",
@@ -2064,6 +2531,11 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "color_management": {
+          "$ref": "#/$defs/ColorManagement",
+          "default": "linear",
+          "description": "`linear` (default): colors are sRGB and lighting is done in linear\nlight. `legacy`: colors are used as-is and output without decoding,\nlike three.js before r152 (washed-out, flat look); pair with\n`\"tone_mapping\": \"none\"` to match it."
         },
         "grain": {
           "default": 0.0,
@@ -2094,6 +2566,29 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Prefab": {
+      "additionalProperties": false,
+      "description": "A reusable group of nodes with parameters.",
+      "properties": {
+        "nodes": {
+          "additionalProperties": true,
+          "description": "Template nodes keyed by id, written like scene nodes (any field may be\nan `=` expression). Templates without `parent` hang under the placed\nnode; `parent` may name another template node. A template may itself\n`use` a prefab.",
+          "type": "object"
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "Parameters with their default values. Templates read them in `=`\nexpressions (`\"size\": \"=[w, h, d]\"`); placements override them in\n`params`. Defaults may use literals and `i`/`n`/`ix`/`iy`/`iz`.",
+          "type": "object"
+        },
+        "root": {
+          "description": "Fields for the placed node itself (e.g. a `follow` that reads\nparams). The placement's own fields win; a root `transform` is added\nto the placement's (positions and rotations add, scales multiply)."
+        }
+      },
+      "required": [
+        "nodes"
+      ],
       "type": "object"
     },
     "Projection": {
@@ -2185,6 +2680,64 @@
         }
       ]
     },
+    "Repeat": {
+      "additionalProperties": false,
+      "description": "Copies of a node or prefab placement. Use exactly one of `count`, `grid`\nor `each`. Copy `k` gets the id `<id>.<k>`.",
+      "properties": {
+        "count": {
+          "description": "Number of copies; copy `i` is offset by `i * step`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "each": {
+          "description": "One copy per entry; each entry's keys override the prefab params for\nthat copy (values may be `=` expressions).",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "grid": {
+          "description": "Copies along x, y, z, offset by `[ix, iy, iz] * spacing`.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "spacing": {
+          "description": "Grid cell size for `grid`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "step": {
+          "description": "Position offset per copy for `count` and `each`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "SafeArea": {
       "additionalProperties": false,
       "description": "Fractions of the frame (0..0.5) kept clear on each side, e.g. of a\nplatform's overlaid buttons and captions. Burned-in captions stay inside.",
@@ -2238,6 +2791,256 @@
         {
           "const": "pointer_y",
           "description": "Vertical pointer position over the canvas.",
+          "type": "string"
+        }
+      ]
+    },
+    "Shading": {
+      "description": "How a material responds to light.",
+      "oneOf": [
+        {
+          "const": "pbr",
+          "description": "Physically based (metalness/roughness, reflections).",
+          "type": "string"
+        },
+        {
+          "const": "flat",
+          "description": "Matte, one normal per face: low-poly, faceted look.",
+          "type": "string"
+        },
+        {
+          "const": "toon",
+          "description": "Matte with hard light bands (cel shading).",
+          "type": "string"
+        }
+      ]
+    },
+    "Shadows": {
+      "additionalProperties": false,
+      "description": "Shadow softness and darkness.",
+      "properties": {
+        "softness": {
+          "default": 1.0,
+          "description": "Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft;\nabove 2.5 a denser, slower kernel is used).",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "strength": {
+          "default": 1.0,
+          "description": "How dark shadows get, 0..1 (1 = fully blocks the light).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "Shot": {
+      "additionalProperties": false,
+      "description": "One camera setup in the edit.",
+      "properties": {
+        "camera": {
+          "$ref": "#/$defs/ShotCamera",
+          "default": {},
+          "description": "Camera at the start of the shot."
+        },
+        "duration": {
+          "description": "Seconds. The next shot starts with a hard cut.",
+          "format": "double",
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "linear",
+          "description": "Easing of the start→end move."
+        },
+        "follow": {
+          "description": "Track this node: `position` and `target` are offsets from its world\nposition.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "move": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraMove"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cinematic preset layered on the shot (`start` is relative to the\nshot; `duration` defaults to the shot's)."
+        },
+        "name": {
+          "description": "Label for humans and error messages.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShotCamera"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Camera at the end of the shot (unset fields stay as at the start)."
+        }
+      },
+      "required": [
+        "duration"
+      ],
+      "type": "object"
+    },
+    "ShotCamera": {
+      "additionalProperties": false,
+      "description": "Camera settings for a shot. Anything omitted comes from the scene\n`camera`.",
+      "properties": {
+        "focal_length": {
+          "description": "Lens focal length in mm (full-frame); overrides `fov`.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fov": {
+          "description": "Vertical field of view, degrees.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ortho_height": {
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "position": {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "projection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Projection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ShowWhen": {
+      "additionalProperties": false,
+      "description": "Show a node only while a signal is in one of `states` (traffic light\nlamps).",
+      "properties": {
+        "signal": {
+          "type": "string"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/SignalState"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "signal",
+        "states"
+      ],
+      "type": "object"
+    },
+    "Signal": {
+      "additionalProperties": false,
+      "description": "A cycling signal such as a traffic light. Followers stop for it at\n`follow.stops`; nodes can show or hide with it (`show_when`).",
+      "properties": {
+        "offset": {
+          "default": 0.0,
+          "description": "Seconds into the cycle at t = 0 (use to offset crossing directions).",
+          "format": "double",
+          "type": "number"
+        },
+        "phases": {
+          "description": "The cycle, repeated forever.",
+          "items": {
+            "$ref": "#/$defs/SignalPhase"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "phases"
+      ],
+      "type": "object"
+    },
+    "SignalPhase": {
+      "additionalProperties": false,
+      "description": "One step of a signal cycle.",
+      "properties": {
+        "duration": {
+          "description": "Seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "state": {
+          "$ref": "#/$defs/SignalState"
+        }
+      },
+      "required": [
+        "state",
+        "duration"
+      ],
+      "type": "object"
+    },
+    "SignalState": {
+      "description": "What a signal currently shows.",
+      "oneOf": [
+        {
+          "const": "go",
+          "description": "Followers pass.",
+          "type": "string"
+        },
+        {
+          "const": "caution",
+          "description": "Followers that have not started braking stop (amber).",
+          "type": "string"
+        },
+        {
+          "const": "stop",
+          "description": "Followers stop at the line.",
           "type": "string"
         }
       ]
@@ -2324,6 +3127,26 @@
       },
       "required": [
         "initial"
+      ],
+      "type": "object"
+    },
+    "Stop": {
+      "additionalProperties": false,
+      "description": "A stop line on a path, honored while its signal is not `go`.",
+      "properties": {
+        "at": {
+          "description": "Distance along the path (world units).",
+          "format": "float",
+          "type": "number"
+        },
+        "signal": {
+          "description": "Id of an entry in `signals`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "signal"
       ],
       "type": "object"
     },
@@ -2833,7 +3656,11 @@
       "default": {
         "lights": {},
         "rig": "studio_soft",
-        "rig_intensity": 1.0
+        "rig_intensity": 1.0,
+        "shadows": {
+          "softness": 1.0,
+          "strength": 1.0
+        }
       }
     },
     "materials": {
@@ -2862,16 +3689,33 @@
       "description": "Scene nodes keyed by id. Hierarchy via `parent`.",
       "type": "object"
     },
+    "paths": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Path"
+      },
+      "default": {},
+      "description": "Paths that nodes `follow` and path instances ride.",
+      "type": "object"
+    },
     "post": {
       "$ref": "#/$defs/PostFx",
       "default": {
         "bloom": 0.4000000059604645,
         "chromatic_aberration": 0.0,
+        "color_management": "linear",
         "grain": 0.0,
         "msaa": 4,
         "tone_mapping": "neutral",
         "vignette": 0.20000000298023224
       }
+    },
+    "prefabs": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Prefab"
+      },
+      "default": {},
+      "description": "Reusable node templates, placed with `{\"use\": \"<prefab>\"}`.",
+      "type": "object"
     },
     "seed": {
       "default": 0,
@@ -2879,6 +3723,22 @@
       "format": "uint64",
       "minimum": 0,
       "type": "integer"
+    },
+    "shots": {
+      "default": [],
+      "description": "The edit: camera setups played back to back with hard cuts. When\nset, shots drive the camera instead of `camera` (whose values fill\nanything a shot leaves out).",
+      "items": {
+        "$ref": "#/$defs/Shot"
+      },
+      "type": "array"
+    },
+    "signals": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Signal"
+      },
+      "default": {},
+      "description": "Cycling signals (traffic lights) for stop lines and `show_when`.",
+      "type": "object"
     },
     "state_machines": {
       "additionalProperties": {

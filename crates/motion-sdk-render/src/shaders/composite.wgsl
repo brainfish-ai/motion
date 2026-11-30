@@ -5,7 +5,7 @@ struct Post {
     bg_b: vec4<f32>,      // sRGB
     bg_params: vec4<f32>, // kind (0 solid, 1 linear, 2 radial, 3 transparent), angle (rad), aspect, _
     tm: vec4<f32>,        // tone map (0 none, 1 neutral, 2 aces, 3 agx), bloom, vignette, grain
-    fx: vec4<f32>,        // chromatic aberration, seed, frame, _
+    fx: vec4<f32>,        // chromatic aberration, seed, frame, legacy color management
     size: vec4<f32>,      // width, height, 1/width, 1/height
 };
 
@@ -100,7 +100,12 @@ fn background(uv: vec2<f32>) -> vec3<f32> {
         let p = (uv - 0.5) * vec2<f32>(aspect, 1.0);
         t = clamp(length(p) / (0.5 * length(vec2<f32>(aspect, 1.0))), 0.0, 1.0);
     }
-    return srgb_to_linear(mix(post.bg_a.rgb, post.bg_b.rgb, t));
+    let c = mix(post.bg_a.rgb, post.bg_b.rgb, t);
+    if (post.fx.w > 0.5) {
+        // Legacy: the scene works in raw sRGB values too.
+        return c;
+    }
+    return srgb_to_linear(c);
 }
 
 fn hash(p: vec2<f32>, seed: f32) -> f32 {
@@ -143,5 +148,11 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         let n = hash(floor(in.pos.xy), post.fx.y + post.fx.z * 7.0) - 0.5;
         color = color + n * post.tm.w * 0.12 * sqrt(max(color, vec3<f32>(0.0)) + 0.02);
     }
-    return vec4<f32>(max(color, vec3<f32>(0.0)), alpha);
+    color = max(color, vec3<f32>(0.0));
+    if (post.fx.w > 0.5) {
+        // Legacy (three.js before r152): values were already display values;
+        // undo the sRGB encode the output target applies.
+        color = srgb_to_linear(min(color, vec3<f32>(1.0)));
+    }
+    return vec4<f32>(color, alpha);
 }
