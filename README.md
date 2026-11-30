@@ -13,7 +13,15 @@ Scenes, materials, light rigs, camera moves, keyframes, springs, particles, text
 
 ## Install
 
-Motion SDK is pre-alpha. Milestone 1 ships the spec: types, JSON Schema, validation and patch streaming. The renderer, the web packages and the MCP server come next ([roadmap](#roadmap)).
+Motion SDK is pre-alpha. The spec (types, JSON Schema, validation, patch streaming) and the native renderer core are in; the web packages and the MCP server come next ([roadmap](#roadmap)).
+
+Render a scene to PNG from source (any GPU, or a software Vulkan driver such as Mesa lavapipe):
+
+```bash
+cargo run --release -p motion-sdk-cli -- render examples/viral-x-loop.json --t 1.5 -o out.png
+cargo run --release -p motion-sdk-cli -- render examples/slide-hero.json --export poster -o poster.png
+cargo run --release -p motion-sdk-cli -- validate examples/slide-hero.json --final
+```
 
 Use the spec crate from Rust:
 
@@ -155,8 +163,8 @@ More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), a
 
 ## Roadmap
 
-1. **Spec** (this milestone): types, JSON Schema, validation with fixes, patch streaming, examples.
-2. **Renderer core**: deterministic scene graph and timeline evaluation, wgpu PBR renderer, instancing and batching, native headless PNG.
+1. **Spec** (done): types, JSON Schema, validation with fixes, patch streaming, examples.
+2. **Renderer core** (this milestone): deterministic scene graph and timeline evaluation, wgpu PBR renderer (light rigs, material presets, procedural environments, soft shadows, bloom, tone mapping, MSAA), instancing and batching, frustum culling, text and particles, native headless PNG, golden-image tests and benchmarks.
 3. **Web**: wasm build on WebGPU with WebGL2 fallback, and a live web demo that renders patches as they stream.
 4. **Headless export**: MP4, GIF and PNG sequences with X presets, captions and seamless loops, from the `motion-sdk` CLI.
 5. **State machine runtime**: pointer, scroll and keyboard input in the browser.
@@ -170,10 +178,10 @@ More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), a
 | Path | What |
 | --- | --- |
 | `crates/motion-sdk-spec` | The spec: types, schema, validation, patches |
-| `crates/motion-sdk-core` | Runtime core (planned) |
-| `crates/motion-sdk-render` | wgpu renderer (planned) |
+| `crates/motion-sdk-core` | Scene graph, deterministic timeline, camera moves, state machine runtime |
+| `crates/motion-sdk-render` | wgpu renderer: PBR, shadows, text, particles, post, headless PNG |
 | `crates/motion-sdk-wasm` | Browser bindings (planned) |
-| `crates/motion-sdk-cli` | `motion-sdk` CLI (planned) |
+| `crates/motion-sdk-cli` | `motion-sdk` CLI: `render` (PNG) and `validate` |
 | `schema/` | Generated JSON Schemas for scenes, patches and reports |
 | `examples/` | Example scenes, validated in CI |
 | `skills/motion-sdk` | The agent skill |
@@ -188,6 +196,14 @@ cargo test --workspace
 
 # after changing spec types
 UPDATE_SCHEMA=1 cargo test -p motion-sdk-spec schema
+
+# after an intentional visual change
+UPDATE_GOLDEN=1 cargo test -p motion-sdk-render --test golden
+
+# micro-benchmarks (frame prepare, encode, headless render, patch-apply)
+cargo bench -p motion-sdk-render
 ```
+
+GPU tests skip when no adapter exists; set `MOTION_SDK_REQUIRE_GPU=1` (CI does, on Mesa lavapipe) to make that a failure.
 
 See [AGENTS.md](AGENTS.md) for principles and rules.
