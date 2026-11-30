@@ -57,3 +57,38 @@ fn extruded_glyphs_keep_their_entrance() {
         "letters pop in one by one: {during} of {after}"
     );
 }
+
+/// Mean row of the lit pixels.
+fn ink_row(img: &Image) -> f32 {
+    let (mut sum, mut n) = (0.0f32, 0.0f32);
+    for y in 0..img.height {
+        for x in 0..img.width {
+            if img.pixel(x, y)[0] > 128 {
+                sum += y as f32;
+                n += 1.0;
+            }
+        }
+    }
+    sum / n.max(1.0)
+}
+
+#[test]
+fn dropped_letters_fall_into_place() {
+    let anim = r#", "animate_in": {"preset": "drop_in", "start": 0, "stagger": 0}"#;
+    let Some(mut r) = common::renderer(&text_scene(0.3, anim)) else {
+        return;
+    };
+    let opts = RenderOptions::new(160, 120);
+    let (early, rest) = (r.render(0.15, opts).unwrap(), r.render(2.0, opts).unwrap());
+    assert!(ink(&early) > 0);
+    assert!(
+        ink_row(&early) + 8.0 < ink_row(&rest),
+        "{} vs {}",
+        ink_row(&early),
+        ink_row(&rest)
+    );
+    // Seeded: the same frame twice is identical.
+    let mut t = common::renderer(&text_scene(0.3, &anim.replace("drop_in", "tumble_in"))).unwrap();
+    let (a, b) = (t.render(0.2, opts).unwrap(), t.render(0.2, opts).unwrap());
+    assert_eq!(a.data, b.data);
+}
