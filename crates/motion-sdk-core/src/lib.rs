@@ -12,8 +12,10 @@
 pub mod camera;
 pub mod eval;
 pub mod graph;
+pub mod state_machine;
 
 pub use camera::{CameraState, Projection};
 pub use eval::{Evaluator, FrameState, NodeAnim};
 pub use graph::{NodeIndex, SceneGraph};
 pub use motion_sdk_spec as spec;
+pub use state_machine::{Inputs, MachineRuntime};

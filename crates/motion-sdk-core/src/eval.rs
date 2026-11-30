@@ -5,8 +5,13 @@ use motion_sdk_spec::{
     AnimValue, Camera, ChangeSet, Color, Dirty, Property, Scene, Timeline, Track, CAMERA_TARGET,
 };
 
+use std::collections::BTreeMap;
+
+use motion_sdk_spec::InputEvent;
+
 use crate::camera::CameraState;
 use crate::graph::{trs, NodeIndex, SceneGraph};
+use crate::state_machine::{compile_clips, Clip, Inputs, MachineRuntime};
 
 /// Animated local properties of one node.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -173,6 +178,11 @@ pub struct Evaluator {
     timeline: Timeline,
     camera: Camera,
     seed: u64,
+    clips: BTreeMap<String, Clip>,
+    machines: Vec<MachineRuntime>,
+    inputs: Inputs,
+    scratch_a: Vec<NodeAnim>,
+    scratch_b: Vec<NodeAnim>,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -196,6 +206,11 @@ impl Evaluator {
             timeline: Timeline::default(),
             camera: Camera::default(),
             seed: 0,
+            clips: BTreeMap::new(),
+            machines: Vec::new(),
+            inputs: Inputs::default(),
+            scratch_a: Vec::new(),
+            scratch_b: Vec::new(),
         };
         e.sync(
             scene,
@@ -239,10 +254,48 @@ impl Evaluator {
             };
             self.tracks = compile_tracks(&self.graph, &scene.timeline);
         }
+        if d.contains(Dirty::STRUCTURE) || d.contains(Dirty::TIMELINE) {
+            self.clips = compile_clips(&self.graph, &scene.clips);
+        }
+        if d.contains(Dirty::STRUCTURE) || d.contains(Dirty::STATE_MACHINE) {
+            self.machines = scene
+                .state_machines
+                .iter()
+                .filter_map(|(name, sm)| MachineRuntime::new(name, sm, &self.graph))
+                .collect();
+        }
         if d.contains(Dirty::CAMERA) {
             self.camera = scene.camera.clone();
         }
         self.seed = scene.seed;
+        let n = self.graph.len();
+        self.scratch_a.resize(n, NodeAnim::default());
+        self.scratch_b.resize(n, NodeAnim::default());
+    }
+
+    /// State machine runtimes, in name order.
+    pub fn machines(&self) -> &[MachineRuntime] {
+        &self.machines
+    }
+
+    pub fn inputs(&self) -> Inputs {
+        self.inputs
+    }
+
+    /// Deliver an input event at time `at` to every machine. Scroll and
+    /// pointer events also update the scrub inputs.
+    pub fn send(&mut self, event: &InputEvent<'_>, at: f64) {
+        if let InputEvent::Scroll(p) = event {
+            self.inputs.scroll = *p;
+        }
+        for m in &mut self.machines {
+            m.advance(at, &self.clips);
+            m.send(event, at);
+        }
+    }
+
+    pub fn set_pointer(&mut self, x: f32, y: f32) {
+        self.inputs.pointer = (x, y);
     }
 
     /// Evaluate at `t` seconds into `out`. Allocation-free once `out` has the
@@ -255,6 +308,20 @@ impl Evaluator {
         let mut cam = CameraState::from_spec(&self.camera);
         let lt = self.timeline.local_time(t);
         apply_tracks(&self.tracks, lt, &mut out.local, &mut cam);
+        for m in &mut self.machines {
+            m.advance(t, &self.clips);
+        }
+        for m in &self.machines {
+            m.apply(
+                t,
+                &self.inputs,
+                &self.clips,
+                &mut out.local,
+                &mut cam,
+                &mut self.scratch_a,
+                &mut self.scratch_b,
+            );
+        }
         cam.apply_move(&self.camera, self.timeline.duration, self.seed, t);
         out.camera = Some(cam);
         self.compose_world(out);
@@ -352,6 +419,71 @@ mod tests {
                 "after {patch}"
             );
         }
+    }
+
+    const BUTTON: &str = r#"{
+        "nodes": {"btn": {}},
+        "clips": {
+            "pulse": {"duration": 1, "loop": "once", "tracks": {"s": {"target": "btn", "property": "scale",
+                "keyframes": [{"t": 0, "value": [2, 2, 2], "easing": "linear"}, {"t": 1, "value": [1, 1, 1]}]}}},
+            "scroll": {"duration": 1, "loop": "once", "tracks": {"y": {"target": "btn", "property": "position",
+                "keyframes": [{"t": 0, "value": [0, 0, 0], "easing": "linear"}, {"t": 1, "value": [0, 10, 0]}]}}}
+        },
+        "state_machines": {
+            "ui": {"initial": "idle", "states": {
+                "idle": {},
+                "hover": {"set": [{"target": "btn", "property": "opacity", "value": 0.5}]},
+                "pressed": {"clip": "pulse"}
+            }, "transitions": [
+                {"from": "idle", "to": "hover", "trigger": {"hover_enter": {"node": "btn"}}, "duration": 1, "easing": "linear"},
+                {"from": "hover", "to": "pressed", "trigger": {"click": {"node": "btn"}}, "duration": 0},
+                {"from": "pressed", "to": "idle", "trigger": "clip_end", "duration": 0},
+                {"from": "idle", "to": "hover", "trigger": {"after": {"seconds": 10}}, "duration": 0}
+            ]},
+            "page": {"initial": "track", "states": {"track": {"clip": "scroll", "scrub": "scroll"}}}
+        }
+    }"#;
+
+    #[test]
+    fn state_machine_blends_and_fires_time_triggers() {
+        let s = scene(BUTTON);
+        let mut e = Evaluator::new(&s);
+        let btn = e.graph().index_of("btn").unwrap() as usize;
+        assert_eq!(e.evaluate(0.5).local[btn].opacity, 1.0);
+        e.send(&InputEvent::HoverEnter("btn"), 1.0);
+        assert!((e.evaluate(1.5).local[btn].opacity - 0.75).abs() < 1e-6);
+        assert_eq!(e.evaluate(2.5).local[btn].opacity, 0.5);
+        e.send(&InputEvent::Click("btn"), 3.0);
+        assert_eq!(e.machines()[1].current_state(), "pressed");
+        assert!((e.evaluate(3.5).local[btn].scale.x - 1.5).abs() < 1e-6);
+        // clip_end fires exactly at 4.0, back to idle; `after 10s` then fires at 14.0.
+        e.evaluate(5.0);
+        assert_eq!(e.machines()[1].current_state(), "idle");
+        e.evaluate(14.0);
+        assert_eq!(e.machines()[1].current_state(), "hover");
+    }
+
+    #[test]
+    fn scroll_scrubs_clips() {
+        let s = scene(BUTTON);
+        let mut e = Evaluator::new(&s);
+        let btn = e.graph().index_of("btn").unwrap() as usize;
+        e.send(&InputEvent::Scroll(0.25), 0.0);
+        assert!((e.evaluate(0.0).local[btn].position.y - 2.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn replaying_events_is_deterministic() {
+        let s = scene(BUTTON);
+        let run = || {
+            let mut e = Evaluator::new(&s);
+            e.send(&InputEvent::HoverEnter("btn"), 0.2);
+            e.send(&InputEvent::Click("btn"), 0.9);
+            (0..30)
+                .map(|i| e.evaluate(i as f64 / 10.0).world)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(run(), run());
     }
 
     #[test]
