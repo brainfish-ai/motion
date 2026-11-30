@@ -2821,7 +2821,7 @@
       "properties": {
         "softness": {
           "default": 1.0,
-          "description": "Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft).",
+          "description": "Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft;\nabove 2.5 a denser, slower kernel is used).",
           "format": "float",
           "maximum": 8.0,
           "minimum": 0.0,

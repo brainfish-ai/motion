@@ -101,8 +101,8 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let depth = ndc.z - frame.shadow.w;
     var sum = 0.0;
     var taps = 0.0;
-    if (soft <= 1.0) {
-        // 3x3 PCF (the default look).
+    if (soft <= 2.5) {
+        // 3x3 bilinear PCF, spread with softness (the default look at 1).
         for (var y = -1; y <= 1; y = y + 1) {
             for (var x = -1; x <= 1; x = x + 1) {
                 let o = vec2<f32>(f32(x), f32(y)) * texel * 1.5 * soft;
@@ -111,7 +111,7 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
         }
         taps = 9.0;
     } else {
-        // Wider, denser 5x5 kernel for soft shadows.
+        // Very soft: a wider, denser 5x5 kernel so the penumbra stays smooth.
         for (var y = -2; y <= 2; y = y + 1) {
             for (var x = -2; x <= 2; x = x + 1) {
                 let o = vec2<f32>(f32(x), f32(y)) * texel * 0.75 * soft;
