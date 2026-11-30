@@ -1206,6 +1206,12 @@
                   "default": 0.5,
                   "format": "float",
                   "type": "number"
+                },
+                "segments": {
+                  "description": "Sides around the axis (3..=64). Use 5-8 for thin stems and\nscattered copies: far fewer triangles.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "type": "object"
@@ -1231,6 +1237,12 @@
                   "default": 0.5,
                   "format": "float",
                   "type": "number"
+                },
+                "segments": {
+                  "description": "Sides around the axis (3..=64). Use 5-8 for thin stems and\nscattered copies: far fewer triangles.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "type": "object"

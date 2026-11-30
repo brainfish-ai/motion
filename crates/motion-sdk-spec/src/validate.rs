@@ -1598,13 +1598,35 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 );
             }
         }
-        Geometry::Cylinder { radius, height } => {
+        Geometry::Cylinder {
+            radius,
+            height,
+            segments,
+        } => {
             pos(cx, "cylinder", "radius", *radius);
             pos(cx, "cylinder", "height", *height);
+            cx.range(
+                format!("{base}/cylinder/segments"),
+                "segments",
+                *segments as f64,
+                3.0,
+                64.0,
+            );
         }
-        Geometry::Cone { radius, height } => {
+        Geometry::Cone {
+            radius,
+            height,
+            segments,
+        } => {
             pos(cx, "cone", "radius", *radius);
             pos(cx, "cone", "height", *height);
+            cx.range(
+                format!("{base}/cone/segments"),
+                "segments",
+                *segments as f64,
+                3.0,
+                64.0,
+            );
         }
         Geometry::Capsule { radius, length } => {
             pos(cx, "capsule", "radius", *radius);

@@ -85,6 +85,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - Ground: `{"terrain": {"size": [400, 400], "height": 3, "scale": 25, "flat": {"center": [0, -40], "radius": 30, "falloff": 40}}}` (a level lot inside rolling hills). Mountains: a second, larger terrain far away with `"ridged": true, "height": 60` and a big `flat` radius so they only rise on the horizon.
 - Scatter on it with one instanced draw: a child mesh of the terrain node with `"instances": {"on_terrain": {"terrain": "ground", "count": 800, "scale": [0.2, 0.8], "squash": 0.4, "tilt": 15, "sink": 0.05, "clump": 0.5, "max_slope": 35, "exclude": [{"center": [0, -40], "radius": 18}], "colors": ["#8a7060", "#6a5a50"]}}`.
 - Surfaces: `"surface": {"pattern": "gravel", "color": "#5a3c50", "scale": 0.1, "contrast": 0.6, "bump": 0.8}` on any material adds procedural colour, roughness and bump detail. Patterns: `noise` (dirt, stains), `gravel`, `rock` (strata), `rust` (rust eating through paint; `color` is the rust), `stucco`. `scale` is the feature size in world units; patterns are solid 3D noise, so no UVs or seams, and they fade out with distance. Presets: `gravel`, `rock`, `weathered_paint`, `stucco`.
+- Thousands of thin copies (stems, posts): give cylinders and cones `"segments": 5` to 8 instead of the default 64.
 - Leave `fog.color` out and fog takes the sky's horizon colour, so distant geometry melts into the sky.
 
 ## Presets
