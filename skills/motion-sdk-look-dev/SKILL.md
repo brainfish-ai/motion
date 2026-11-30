@@ -33,7 +33,7 @@ motion-sdk render scene.json -t 1 -o look.png
 | `neon_rim` | Dark scene, coloured edges. Pair with neon materials and bloom. |
 | `moonlight` | Cool night |
 
-Add up to 8 lights in total, rig included, in `lighting.lights`: `directional`, `point`, `spot` or `ambient`. Give a point or spot light `"parent": "<node>"` and it travels with that node. `lighting.shadows` takes `softness` and `strength`. A scene with no rig and no lights renders lit materials black (`no_lights`).
+Add up to 8 lights in total, rig included, in `lighting.lights`: `directional`, `point`, `spot` or `ambient`. Give a point or spot light `"parent": "<node>"` and it travels with that node. `lighting.shadows` takes `softness`, `strength`, and `cascades` (2 to 4 for streets and landscapes, so sun shadows stay crisp near and far; 0 picks automatically). A scene with no rig and no lights renders lit materials black (`no_lights`).
 
 ## Materials
 
