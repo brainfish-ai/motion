@@ -106,30 +106,31 @@ enum Variant {
 
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
 pub(crate) fn surface_source() -> String {
-    let mut src = include_str!("shaders/mesh.wgsl").to_owned();
+    let mut src = crate::shader!("mesh.wgsl").to_owned();
+    // Whole lines of the minified source (no indentation).
     let edits = [
         (
-            "    @location(4) @interpolate(flat) params: vec4<f32>,\n",
-            "    @location(4) @interpolate(flat) params: vec4<f32>,\n    @location(5) @interpolate(flat) origin: vec3<f32>,\n",
+            "\n@location(4) @interpolate(flat) params: vec4<f32>,\n",
+            "\n@location(4) @interpolate(flat) params: vec4<f32>,\n@location(5) @interpolate(flat) origin: vec3<f32>,\n",
         ),
         (
-            "    out.params = v.params;\n",
-            "    out.params = v.params;\n    out.origin = v.m3.xyz;\n",
+            "\nout.params = v.params;\n",
+            "\nout.params = v.params;\nout.origin = v.m3.xyz;\n",
         ),
         (
-            "    let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
-            "    let sf = surface(u32(in.params.x + 0.5), in.world_pos, in.origin, n, base);\n    base = sf.base;\n    n = sf.n;\n    let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
+            "\nlet nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
+            "\nlet sf = surface(u32(in.params.x + 0.5), in.world_pos, in.origin, n, base);\nbase = sf.base;\nn = sf.n;\nlet nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
         ),
         (
-            "    let rough = clamp(mat.pbr.y, 0.03, 1.0);\n",
-            "    let rough = clamp(mat.pbr.y * sf.rough, 0.03, 1.0);\n",
+            "\nlet rough = clamp(mat.pbr.y, 0.03, 1.0);\n",
+            "\nlet rough = clamp(mat.pbr.y * sf.rough, 0.03, 1.0);\n",
         ),
     ];
     for (from, to) in edits {
-        debug_assert_eq!(src.matches(from).count(), 1, "surface hook {from:?}");
+        assert_eq!(src.matches(from).count(), 1, "surface hook {from:?}");
         src = src.replacen(from, to, 1);
     }
-    src.push_str(include_str!("shaders/surface.wgsl"));
+    src.push_str(crate::shader!("surface.wgsl"));
     src
 }
 
@@ -357,7 +358,7 @@ impl MeshPass {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, samples: u32) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("mesh"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/mesh.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(crate::shader!("mesh.wgsl").into()),
         });
         let uniform_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,

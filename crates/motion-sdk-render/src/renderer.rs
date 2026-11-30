@@ -109,7 +109,7 @@ impl CompositePass {
     fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("composite"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/composite.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(crate::shader!("composite.wgsl").into()),
         });
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
