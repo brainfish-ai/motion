@@ -794,6 +794,9 @@ fn check_nodes(cx: &mut Ctx) {
             if let Some(r) = &m.material {
                 check_material_ref(cx, r, format!("{base}/mesh/material"));
             }
+            if let Some(inst) = &m.instances {
+                check_instances(cx, inst, format!("{base}/mesh/instances"));
+            }
         }
         if let Some(t) = &node.text {
             if t.content.trim().is_empty() {
@@ -846,6 +849,50 @@ fn check_nodes(cx: &mut Ctx) {
                 }
             }
         }
+    }
+}
+
+fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
+    let n = inst.count();
+    if n == 0 {
+        cx.report.warn(
+            "empty_instances",
+            base.clone(),
+            "instances expand to zero copies, so nothing is drawn",
+            "use a count of at least 1 or remove `instances`",
+        );
+    }
+    if n > MAX_INSTANCES as u64 {
+        cx.report.error(
+            "over_budget",
+            base.clone(),
+            format!("{n} instances exceeds the limit of {MAX_INSTANCES}"),
+            "reduce the count, or use particles for very large point clouds",
+        );
+    }
+    match inst {
+        Instances::Ring { radius, .. } => {
+            cx.positive(format!("{base}/ring/radius"), "ring radius", *radius as f64)
+        }
+        Instances::Scatter {
+            radius,
+            scale_jitter,
+            ..
+        } => {
+            cx.positive(
+                format!("{base}/scatter/radius"),
+                "scatter radius",
+                *radius as f64,
+            );
+            cx.range(
+                format!("{base}/scatter/scale_jitter"),
+                "scale_jitter",
+                *scale_jitter as f64,
+                0.0,
+                1.0,
+            );
+        }
+        _ => {}
     }
 }
 
@@ -1624,6 +1671,20 @@ mod tests {
         assert!(codes.contains(&"odd_dimensions".to_string()), "{codes:?}");
         assert!(codes.contains(&"platform_limit".to_string()), "{codes:?}");
         assert!(codes.contains(&"out_of_range".to_string()), "{codes:?}");
+    }
+
+    #[test]
+    fn instance_checks() {
+        let i = issues(
+            json!({"nodes": {"f": {"mesh": {"geometry": {"box": {}}, "instances": {"grid": {"count": [2000, 1000, 1]}}}}}}),
+            Mode::Final,
+        );
+        assert_eq!(i[0].code, "over_budget");
+        let i = issues(
+            json!({"nodes": {"f": {"mesh": {"geometry": {"box": {}}, "instances": {"ring": {"count": 0}}}}}}),
+            Mode::Final,
+        );
+        assert_eq!(i[0].code, "empty_instances");
     }
 
     #[test]
