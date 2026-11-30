@@ -4308,10 +4308,12 @@
               "properties": {
                 "color": {
                   "$ref": "#/$defs/Color",
-                  "default": "#ffffff"
+                  "default": "#ffffff",
+                  "description": "Flash colour (white by default)."
                 },
                 "duration": {
                   "default": 0.25,
+                  "description": "Seconds, centred on the cut (0.25 by default).",
                   "format": "double",
                   "type": "number"
                 }
@@ -4333,10 +4335,12 @@
               "properties": {
                 "color": {
                   "$ref": "#/$defs/Color",
-                  "default": "#000000"
+                  "default": "#000000",
+                  "description": "Colour faded through (black by default)."
                 },
                 "duration": {
                   "default": 0.5,
+                  "description": "Seconds, centred on the cut (0.5 by default).",
                   "format": "double",
                   "type": "number"
                 }
@@ -4358,15 +4362,18 @@
               "properties": {
                 "angle": {
                   "default": 0.0,
+                  "description": "Sweep direction in degrees: 0 left to right, 90 top to bottom.",
                   "format": "float",
                   "type": "number"
                 },
                 "color": {
                   "$ref": "#/$defs/Color",
-                  "default": "#ffffff"
+                  "default": "#ffffff",
+                  "description": "Panel colour (white by default)."
                 },
                 "duration": {
                   "default": 0.5,
+                  "description": "Seconds, centred on the cut (0.5 by default).",
                   "format": "double",
                   "type": "number"
                 }
