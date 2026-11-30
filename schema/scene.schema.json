@@ -2119,6 +2119,17 @@
           ],
           "description": "Lighting model: `pbr` (default), `flat` (faceted matte, like\nthree.js flatShading) or `toon` (banded matte)."
         },
+        "surface": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Surface"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Procedural surface detail: noise-driven colour, roughness and bump\n(gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams."
+        },
         "transmission": {
           "description": "Glass-like light transmission, 0..1.",
           "format": "float",
@@ -2160,7 +2171,11 @@
         "velvet",
         "neon",
         "holographic",
-        "toon"
+        "toon",
+        "gravel",
+        "rock",
+        "weathered_paint",
+        "stucco"
       ],
       "type": "string"
     },
@@ -3424,6 +3439,100 @@
         }
       },
       "type": "object"
+    },
+    "Surface": {
+      "additionalProperties": false,
+      "description": "Procedural surface detail on top of a PBR material. `color` is the\nsecond colour the pattern mixes in (stones, rust, stains).",
+      "properties": {
+        "bump": {
+          "default": 0.5,
+          "description": "Bump strength, 0..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Second colour (defaults to a darker, warmer take on the base colour)."
+        },
+        "contrast": {
+          "default": 0.5,
+          "description": "How sharply the two colours separate, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "pattern": {
+          "$ref": "#/$defs/SurfacePattern"
+        },
+        "roughness_variation": {
+          "default": 0.30000001192092896,
+          "description": "How much roughness varies with the pattern, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "scale": {
+          "description": "Feature size in world units (default per pattern).",
+          "format": "float",
+          "maximum": 1000.0,
+          "minimum": 0.001,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "seed": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "type": "object"
+    },
+    "SurfacePattern": {
+      "description": "Built-in procedural patterns.",
+      "oneOf": [
+        {
+          "const": "noise",
+          "description": "Soft fbm blotches: dirt, stains, sand.",
+          "type": "string"
+        },
+        {
+          "const": "gravel",
+          "description": "Packed pebbles with dark gaps (voronoi): gravel lots, desert floor.",
+          "type": "string"
+        },
+        {
+          "const": "rock",
+          "description": "Layered, ridged stone with strata: cliffs, boulders.",
+          "type": "string"
+        },
+        {
+          "const": "rust",
+          "description": "Rust patches and streaks eating through paint: weathered metal.",
+          "type": "string"
+        },
+        {
+          "const": "stucco",
+          "description": "Fine bumpy plaster: walls.",
+          "type": "string"
+        }
+      ]
     },
     "Terrain": {
       "additionalProperties": false,

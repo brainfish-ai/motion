@@ -71,6 +71,95 @@ pub struct Material {
     /// Draw a solid silhouette outline around meshes using this material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<Outline>,
+    /// Procedural surface detail: noise-driven colour, roughness and bump
+    /// (gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<Surface>,
+}
+
+/// Procedural surface detail on top of a PBR material. `color` is the
+/// second colour the pattern mixes in (stones, rust, stains).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Surface {
+    pub pattern: SurfacePattern,
+    /// Second colour (defaults to a darker, warmer take on the base colour).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// Feature size in world units (default per pattern).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.001, max = 1000.0))]
+    pub scale: Option<f32>,
+    /// How sharply the two colours separate, 0..1.
+    #[serde(default = "half")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub contrast: f32,
+    /// Bump strength, 0..2.
+    #[serde(default = "half")]
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub bump: f32,
+    /// How much roughness varies with the pattern, 0..1.
+    #[serde(default = "rough_var")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub roughness_variation: f32,
+    #[serde(default)]
+    pub seed: u32,
+}
+
+fn half() -> f32 {
+    0.5
+}
+fn rough_var() -> f32 {
+    0.3
+}
+
+impl Surface {
+    pub fn new(pattern: SurfacePattern) -> Self {
+        Self {
+            pattern,
+            color: None,
+            scale: None,
+            contrast: 0.5,
+            bump: 0.5,
+            roughness_variation: 0.3,
+            seed: 0,
+        }
+    }
+
+    /// Feature size, falling back to the pattern's default.
+    pub fn scale(&self) -> f32 {
+        self.scale.unwrap_or(match self.pattern {
+            SurfacePattern::Noise => 1.0,
+            SurfacePattern::Gravel => 0.12,
+            SurfacePattern::Rock => 1.5,
+            SurfacePattern::Rust => 0.6,
+            SurfacePattern::Stucco => 0.08,
+        })
+    }
+
+    /// Second colour, falling back to a darker, warmer version of `base`.
+    pub fn second_color(&self, base: Color) -> Color {
+        self.color.unwrap_or(match self.pattern {
+            SurfacePattern::Rust => Color::from_rgb8(0x8a, 0x3b, 0x1c),
+            _ => Color::rgb(base.r * 0.55, base.g * 0.5, base.b * 0.45),
+        })
+    }
+}
+
+/// Built-in procedural patterns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfacePattern {
+    /// Soft fbm blotches: dirt, stains, sand.
+    Noise,
+    /// Packed pebbles with dark gaps (voronoi): gravel lots, desert floor.
+    Gravel,
+    /// Layered, ridged stone with strata: cliffs, boulders.
+    Rock,
+    /// Rust patches and streaks eating through paint: weathered metal.
+    Rust,
+    /// Fine bumpy plaster: walls.
+    Stucco,
 }
 
 /// How a material responds to light.
@@ -131,10 +220,14 @@ pub enum MaterialPreset {
     Neon,
     Holographic,
     Toon,
+    Gravel,
+    Rock,
+    WeatheredPaint,
+    Stucco,
 }
 
 impl MaterialPreset {
-    pub const ALL: [MaterialPreset; 12] = [
+    pub const ALL: [MaterialPreset; 16] = [
         MaterialPreset::MatteClay,
         MaterialPreset::GlossyPlastic,
         MaterialPreset::Chrome,
@@ -147,6 +240,10 @@ impl MaterialPreset {
         MaterialPreset::Neon,
         MaterialPreset::Holographic,
         MaterialPreset::Toon,
+        MaterialPreset::Gravel,
+        MaterialPreset::Rock,
+        MaterialPreset::WeatheredPaint,
+        MaterialPreset::Stucco,
     ];
 
     /// The snake_case name used in JSON.
@@ -164,6 +261,10 @@ impl MaterialPreset {
             MaterialPreset::Neon => "neon",
             MaterialPreset::Holographic => "holographic",
             MaterialPreset::Toon => "toon",
+            MaterialPreset::Gravel => "gravel",
+            MaterialPreset::Rock => "rock",
+            MaterialPreset::WeatheredPaint => "weathered_paint",
+            MaterialPreset::Stucco => "stucco",
         }
     }
 
@@ -249,6 +350,36 @@ impl MaterialPreset {
                 unlit: true,
                 ..base
             },
+            MaterialPreset::Gravel => ResolvedMaterial {
+                color: Color::from_rgb8(0xb8, 0x9a, 0x7e),
+                roughness: 0.95,
+                surface: Some(Surface::new(SurfacePattern::Gravel)),
+                ..base
+            },
+            MaterialPreset::Rock => ResolvedMaterial {
+                color: Color::from_rgb8(0x9a, 0x7c, 0x6a),
+                roughness: 0.9,
+                surface: Some(Surface {
+                    bump: 0.8,
+                    ..Surface::new(SurfacePattern::Rock)
+                }),
+                ..base
+            },
+            MaterialPreset::WeatheredPaint => ResolvedMaterial {
+                color: Color::from_rgb8(0xd8, 0xd0, 0xc0),
+                roughness: 0.55,
+                surface: Some(Surface::new(SurfacePattern::Rust)),
+                ..base
+            },
+            MaterialPreset::Stucco => ResolvedMaterial {
+                color: Color::from_rgb8(0xe9, 0xdc, 0xc6),
+                roughness: 0.92,
+                surface: Some(Surface {
+                    contrast: 0.2,
+                    ..Surface::new(SurfacePattern::Stucco)
+                }),
+                ..base
+            },
         }
     }
 }
@@ -271,6 +402,7 @@ pub struct ResolvedMaterial {
     pub shading: Shading,
     pub bands: u32,
     pub outline: Option<Outline>,
+    pub surface: Option<Surface>,
 }
 
 impl Default for ResolvedMaterial {
@@ -292,6 +424,7 @@ impl Default for ResolvedMaterial {
             shading: Shading::Pbr,
             bands: 3,
             outline: None,
+            surface: None,
         }
     }
 }
@@ -348,6 +481,9 @@ impl Material {
         if self.outline.is_some() {
             m.outline = self.outline;
         }
+        if self.surface.is_some() {
+            m.surface = self.surface;
+        }
         m
     }
 }
@@ -374,6 +510,24 @@ mod tests {
         assert_eq!(r.metalness, 1.0);
         assert_eq!(r.roughness, 0.3);
         assert_eq!(r.color, Color::rgb(1.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn surface_presets_and_overrides() {
+        let r = MaterialPreset::Gravel.params();
+        let s = r.surface.unwrap();
+        assert_eq!(s.pattern, SurfacePattern::Gravel);
+        assert!(s.scale() > 0.0);
+        let m: Material = serde_json::from_str(
+            r##"{"preset":"gravel","surface":{"pattern":"rust","color":"#ff0000","scale":2}}"##,
+        )
+        .unwrap();
+        let s = m.resolve().surface.unwrap();
+        assert_eq!(
+            (s.pattern, s.scale(), s.bump),
+            (SurfacePattern::Rust, 2.0, 0.5)
+        );
+        assert_eq!(s.second_color(Color::WHITE), Color::rgb(1.0, 0.0, 0.0));
     }
 
     #[test]

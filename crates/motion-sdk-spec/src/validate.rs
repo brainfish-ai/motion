@@ -968,6 +968,33 @@ fn check_materials(cx: &mut Ctx) {
         if let Some(v) = m.ior {
             cx.range(format!("{base}/ior"), "ior", v as f64, 1.0, 3.0);
         }
+        if let Some(sf) = &m.surface {
+            let b = format!("{base}/surface");
+            if let Some(sc) = sf.scale {
+                cx.range(
+                    format!("{b}/scale"),
+                    "surface scale",
+                    sc as f64,
+                    0.001,
+                    1000.0,
+                );
+            }
+            cx.range(
+                format!("{b}/contrast"),
+                "contrast",
+                sf.contrast as f64,
+                0.0,
+                1.0,
+            );
+            cx.range(format!("{b}/bump"), "bump", sf.bump as f64, 0.0, 2.0);
+            cx.range(
+                format!("{b}/roughness_variation"),
+                "roughness_variation",
+                sf.roughness_variation as f64,
+                0.0,
+                1.0,
+            );
+        }
         if let Some(b) = m.bands {
             cx.range(format!("{base}/bands"), "bands", b as f64, 2.0, 8.0);
             if m.resolve().shading != crate::Shading::Toon {
