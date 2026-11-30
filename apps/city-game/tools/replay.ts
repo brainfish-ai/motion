@@ -150,7 +150,7 @@ for (let tick = 0; tick <= total; tick++) {
     hud.hold("Cash", `$${game.cash.toLocaleString("en-US")}`, t);
     const stars = game.police.stars;
     hud.hold("Stars", stars ? "★".repeat(stars) + "{\\c&H40FFFFFF&}" + "★".repeat(5 - stars) : "", t);
-    hud.hold("Speed", h.state === "driving" ? `${Math.round(Math.hypot(h.vx, h.vz) * 3.6)}{\\fs16} KM/H` : "", t);
+    hud.hold("Speed", h.state === "driving" && !game.down ? `${Math.round(Math.hypot(h.vx, h.vz) * 3.6)}{\\fs16} KM/H` : "", t);
     const m = game.missions.text().split("\n");
     hud.hold("Mission", m[0] ? `{\\c&H8BFF3D&}${m[0]}{\\r}\\N${m[1]}  {\\c&H1FD2FF&}${m[2]}` : "", t);
     hud.hold("Brand", "MOTION CITY · rendered with Motion SDK", t);
