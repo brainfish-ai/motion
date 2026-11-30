@@ -16,7 +16,7 @@ You describe a scene as JSON. Motion SDK renders it in the browser or headless, 
   "materials": { "glow": { "preset": "neon", "color": "#ff2ec4" } },
   "nodes": {
     "knot": { "mesh": { "geometry": { "torus_knot": {} }, "material": "glow" } },
-    "title": { "transform": { "position": [0, -2, 0] }, "text": { "content": "Hello", "animate_in": { "preset": "pop_in" } } }
+    "title": { "transform": { "position": [0, -2, 0] }, "text": { "content": "Hello" } }
   },
   "timeline": {
     "duration": 6,
@@ -27,7 +27,7 @@ You describe a scene as JSON. Motion SDK renders it in the browser or headless, 
       ] }
     }
   },
-  "exports": { "x": { "preset": "x_square" } }
+  "exports": { "x": { "preset": "x_1x1" } }
 }
 ```
 
@@ -47,7 +47,8 @@ You describe a scene as JSON. Motion SDK renders it in the browser or headless, 
 - Camera moves: `orbit`, `arc`, `dolly_in`, `dolly_out`, `crane_up`, `dolly_zoom`, `handheld_drift`, `reveal_spin`.
 - Easing: `linear`, `ease_{in,out,in_out}_{sine,quad,cubic,quart,expo,back}`, `ease_out_elastic`, `ease_out_bounce`, `spring_gentle`, `spring_bouncy`, `spring_snappy`, `{"spring": {...}}`, `{"cubic_bezier": [...]}`, `{"steps": n}`.
 - Particles: `confetti`, `sparkles`, `embers`, `snow`, `starfield`, `bokeh`, `smoke`.
-- Exports: `x_landscape` (16:9), `x_square` (1:1), `x_portrait` (9:16), `x_gif`, `x_image`, `slide_16x9`, `slide_4x3`, `slide_still`, `web_embed`.
+- Exports: `x_16x9`, `x_1x1`, `x_9x16`, `x_gif`, `x_image`, `linkedin`, `instagram_reel`, `tiktok`, `slide_16x9`, `slide_4x3`, `slide_still`, `web_embed` (`x_landscape`, `x_square`, `x_portrait` still work). Captions stay inside each preset's safe area; override with `"safe_area": {"top": 0.1, "right": 0.1, "bottom": 0.2, "left": 0.1}`. Optional `"motion_blur": {"samples": 8}`.
+- Render: `motion-sdk render scene.json --export <name>` writes the export (MP4, GIF or PNG sequence) and checks loop seams; `--t 1.5 -o frame.png` renders one frame to review.
 
 ## Streaming
 
@@ -77,6 +78,6 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 
 - Start from a rig and material presets, then adjust colors.
 - Loops for X: `"loop": "loop"` on the timeline and make every track end where it starts (rotations may end a full turn later). The validator flags loop seams.
-- Put the hook in the first second: text `animate_in` starting before `t = 0.5`.
+- Put the hook in the first second. In a seamless loop keep it on screen from frame 0 (no `animate_in`, which would pop in again on every loop); use entrances in one-shot slides and clips.
 - Add captions on X exports. X autoplays muted.
 - Prefer springs for interactive transitions and `ease_out_*` for entrances.

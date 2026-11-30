@@ -10,7 +10,8 @@ Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timel
 - **Wasm** (`crates/motion-sdk-wasm`): the browser engine. One `frame(t, w, h, inputs, messages)` call per animation frame: pointer/scroll records come through a shared `Float32Array`, patches and key/event inputs as an NDJSON batch. Hover/click are picked against interactive meshes and bubble to ancestors. Two bundles from `scripts/build-wasm.sh`: WebGPU (default) and a WebGL2 fallback the loader fetches only when WebGPU is unavailable. Input and message handling is platform independent and tested natively.
 - **Web loader** (`packages/core`, `@motion-sdk/core`): backend detection, canvas sizing, input, font loading, patch batching. **Playground** (`apps/playground`): examples, patch streaming, frame stats, Playwright smoke tests.
 - **TypeScript authoring** (`@motion-sdk/core`, planned): a typed API (`defineScene`, `createSpring`, `createOrbit`, `defineStateMachine`, ...) that compiles to the JSON spec. The JSON patch spec remains the engine's format (streaming, live agent UIs, validation, determinism). The skill teaches the typed API first and the JSON spec for live and streaming use.
-- **CLI** (`crates/motion-sdk-cli`, binary `motion-sdk`): `render scene.json --t 1.5 -o out.png` and `validate`. MP4/GIF export planned.
+- **Export** (`crates/motion-sdk-export`): headless export. Deterministic frame stepping at the export fps, linear-light motion blur, captions burned in inside preset safe areas, MP4 (own fast-start muxer; built-in OpenH264 or an `ffmpeg` binary on PATH), GIF (global palette, dithering, frame-difference transparency) and PNG sequences, seamless-loop verification. Implemented.
+- **CLI** (`crates/motion-sdk-cli`, binary `motion-sdk`): `render scene.json --export <name>` (MP4, GIF, PNG sequence), `render --t 1.5 -o out.png` (one frame) and `validate`.
 - **Agents** get the `motion-sdk` skill (`skills/motion-sdk`), AI SDK tools and an MCP server (`@motion-sdk/mcp`, planned), and a self-review render tool that returns key frames.
 
 ## Principles
@@ -27,6 +28,8 @@ Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timel
 - `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` must pass. CI runs all three.
 - After changing spec types, regenerate the schema: `UPDATE_SCHEMA=1 cargo test -p motion-sdk-spec schema`, and commit `schema/`.
 - Rendering changes must keep the golden images within tolerance (`crates/motion-sdk-render/tests/golden.rs`); regenerate with `UPDATE_GOLDEN=1` only for intentional visual changes and look at the result.
+- Export changes must keep the viral loop's frame signatures within tolerance (`crates/motion-sdk-export/tests/golden.rs`, `UPDATE_GOLDEN=1` to regenerate) and the CI export job's loop seamless.
+- Don't link GPL or patent-encumbered encoders by default: OpenH264 stays behind the `openh264` feature and ffmpeg is only ever run as an external binary.
 - The per-frame CPU path must stay allocation-free (`tests/no_alloc.rs`).
 - Shaders must pass both naga and Chrome's Tint (WebGPU uniformity rules): the Playwright smoke test fails on any WebGPU validation message. Keep the `webgpu` wasm bundle within `size-budget.json` (`npm run size`).
 - Every example in `examples/` must validate with zero issues and stream patch by patch (`crates/motion-sdk-spec/tests/examples.rs`).
