@@ -11,6 +11,7 @@ use web_sys::HtmlCanvasElement;
 
 use crate::input::{Interaction, MAX_RECORDS, RECORD_LEN};
 use crate::messages::apply_batch;
+use crate::overrides::{apply_records, MAX_OVERRIDES, OVERRIDE_LEN};
 
 /// Floats in the shared stats array (see [`Engine::stats_ptr`]).
 const STATS_LEN: usize = 9;
@@ -45,6 +46,7 @@ pub struct Engine {
     stream: SceneStream,
     interaction: Interaction,
     input: Vec<f32>,
+    overrides: Vec<f32>,
     stats: [f32; STATS_LEN],
     rejected: u32,
     last_error: String,
@@ -140,6 +142,7 @@ impl Engine {
             stream,
             interaction: Interaction::default(),
             input: vec![0.0; MAX_RECORDS * RECORD_LEN],
+            overrides: vec![0.0; MAX_OVERRIDES * OVERRIDE_LEN],
             stats: [0.0; STATS_LEN],
             rejected: 0,
             last_error: String::new(),
@@ -263,6 +266,65 @@ impl Engine {
     /// [`Engine::input_capacity`] records of `[kind, a, b]`).
     pub fn input_ptr(&mut self) -> *mut f32 {
         self.input.as_mut_ptr()
+    }
+
+    /// Index of node `id` (after prefab and repeat expansion, e.g. `"car.3"`)
+    /// for override records, or -1. Indices change when the scene's
+    /// structure changes.
+    pub fn node_index(&self, id: &str) -> i32 {
+        self.renderer
+            .evaluator()
+            .graph()
+            .index_of(id)
+            .map_or(-1, |i| i as i32)
+    }
+
+    /// Pointer to the shared override buffer (`Float32Array` over wasm
+    /// memory, [`Engine::override_capacity`] records of
+    /// `[node, px, py, pz, rx, ry, rz, sx, sy, sz]`).
+    pub fn override_ptr(&mut self) -> *mut f32 {
+        self.overrides.as_mut_ptr()
+    }
+
+    /// Override buffer capacity in records.
+    pub fn override_capacity(&self) -> u32 {
+        MAX_OVERRIDES as u32
+    }
+
+    /// Apply the first `count` override records. Overrides persist until
+    /// cleared (NaN `px`) or the scene's structure changes.
+    pub fn apply_overrides(&mut self, count: u32) -> u32 {
+        let n = (count as usize).min(MAX_OVERRIDES) * OVERRIDE_LEN;
+        apply_records(
+            &self.overrides[..n],
+            self.renderer.evaluator_mut().overrides_mut(),
+        )
+    }
+
+    /// Place the camera directly, replacing the scene camera, moves and shots.
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_camera(&mut self, px: f32, py: f32, pz: f32, tx: f32, ty: f32, tz: f32, fov: f32) {
+        self.renderer
+            .evaluator_mut()
+            .overrides_mut()
+            .set_camera(Some(motion_sdk_core::CameraOverride {
+                position: glam::Vec3::new(px, py, pz),
+                target: glam::Vec3::new(tx, ty, tz),
+                fov,
+            }));
+    }
+
+    /// Return the camera to the scene's.
+    pub fn clear_camera(&mut self) {
+        self.renderer
+            .evaluator_mut()
+            .overrides_mut()
+            .set_camera(None);
+    }
+
+    /// Clear every transform override and the camera override.
+    pub fn clear_overrides(&mut self) {
+        self.renderer.evaluator_mut().overrides_mut().clear();
     }
 
     /// Input buffer capacity in records.

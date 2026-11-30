@@ -23,6 +23,7 @@ webgl = ["wgpu/webgl"]
 motion-sdk-spec.workspace = true
 motion-sdk-core.workspace = true
 motion-sdk-render.workspace = true
+glam.workspace = true
 serde_json.workspace = true
 wgpu.workspace = true
 
