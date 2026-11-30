@@ -47,9 +47,19 @@ impl<'a> FrameRenderer<'a> {
 
     /// Frame `i` of the export, captions included.
     pub fn frame(&mut self, i: u64) -> Result<Image, ExportError> {
-        let mut img = self.scene_frame(i)?;
+        self.at(self.export.frame_time(i))
+    }
+
+    /// The frame shown at time `t` (motion blur and captions included), for
+    /// stills at arbitrary times.
+    pub fn at(&mut self, t: f64) -> Result<Image, ExportError> {
+        let times: Vec<f64> = match self.export.motion_blur {
+            Some(mb) => mb.offsets(self.export.fps).map(|o| t + o).collect(),
+            None => vec![t],
+        };
+        let mut img = self.blend(&times)?;
         if let Some(c) = &mut self.captions {
-            c.apply(&mut img, self.export.frame_time(i));
+            c.apply(&mut img, t);
         }
         Ok(img)
     }

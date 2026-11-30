@@ -1,6 +1,6 @@
 [package]
 name = "motion-sdk-cli"
-description = "Motion SDK command line: validate scenes and render headless PNG frames."
+description = "Motion SDK command line: validate scenes and export them headless to MP4, GIF, PNG sequences and PNG frames."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 motion-sdk-spec.workspace = true
 motion-sdk-render = { workspace = true, features = ["embedded-fonts"] }
+motion-sdk-export.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 
