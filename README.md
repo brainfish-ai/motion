@@ -42,7 +42,7 @@ Don't worry, you don't need to learn how to write this. Your agents will. The [s
 
 ```json
 {
-  "camera": { "position": [0, 1.2, 7], "move": { "preset": "orbit", "amount": 0.25 } },
+  "camera": { "position": [0, 1.2, 7], "move": { "preset": "orbit", "easing": "linear" } },
   "lighting": { "rig": "neon_rim" },
   "post": { "bloom": 1.2 },
   "materials": { "glow": { "preset": "neon", "color": "#ff2ec4" } },

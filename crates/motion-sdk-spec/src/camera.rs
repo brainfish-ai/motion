@@ -63,7 +63,9 @@ pub struct CameraMove {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
     pub duration: Option<f64>,
-    /// Strength of the move (1 = tuned default).
+    /// Strength of the move (1 = tuned default). For `orbit` it is the number
+    /// of full turns (rounded, at least 1) so loops stay seamless; for the
+    /// other presets it scales distance/angle.
     #[serde(default = "one")]
     #[schemars(range(min = 0.0, max = 10.0))]
     pub amount: f32,
