@@ -34,10 +34,6 @@ A `shape` geometry (`mesh.geometry.shape`) draws a flat rectangle, circle, ellip
 - `trim: [start, end]` draws only that part of a stroked outline, as fractions of its length. It's a fixed value, since timeline tracks can't animate it yet.
 - UVs span the shape's bounding box, so gradient and image maps fit it.
 
-## Layers
-
-`layer` on a node sets the 2D stacking order. Each layer sits 0.01 units nearer the camera on +z, so with an orthographic camera higher layers draw on top. Children inherit it, so a group's layer lifts everything in it. Use layers instead of nudging z by hand.
-
 <SchemaTable def="Shape" />
 
 ## Layers
@@ -56,6 +52,9 @@ Order 2D art with the node `layer` field rather than z. Each layer sits 0.01 uni
 ## Dynamic Text
 
 `text.dynamic` changes a text node's string over time. All times are in scene seconds.
+
+<Example name="dynamic-text" caption="A price counting up, a scramble settling into a word, and a word swap." />
+
 - `counter` counts between two numbers, with `prefix`, `suffix`, `decimals` and a thousands `separator`.
 - `scramble` flickers random characters that settle into `content` from left to right. `glitch` keeps a share of them flickering forever, which suits tickers.
 - `swap` cycles whole strings, and the entrance animation replays on each one.
