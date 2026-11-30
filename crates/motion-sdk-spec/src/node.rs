@@ -256,6 +256,31 @@ pub struct Model {
     /// glTF models face +z.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fit: Option<f32>,
+    /// Play one of the file's animation clips: skinned characters bend
+    /// with their skeleton, and animated parts move with their nodes. The
+    /// clip runs on scene time, so it scrubs and loops with the timeline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animation: Option<ModelAnimation>,
+}
+
+/// Which glTF clip a model plays, and how fast.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelAnimation {
+    /// The clip's name in the file (default: its first clip).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<String>,
+    /// Playback rate: 2 is double speed, negative plays backwards.
+    #[serde(default = "one")]
+    pub speed: f32,
+    /// Clip time, in seconds, at scene time 0 (offset copies so they don't
+    /// move in step).
+    #[serde(default)]
+    pub offset: f32,
+    /// Repeat the clip (default); `false` plays it once and holds the last
+    /// pose.
+    #[serde(default = "yes", rename = "loop")]
+    pub looped: bool,
 }
 
 fn unit3() -> Vec3 {

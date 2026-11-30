@@ -1951,6 +1951,15 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
             if let Some(f) = m.fit {
                 pos(cx, "model", "fit", f);
             }
+            if let Some(a) = &m.animation {
+                cx.range(
+                    format!("{base}/model/animation/speed"),
+                    "animation speed",
+                    a.speed as f64,
+                    -100.0,
+                    100.0,
+                );
+            }
         }
         Geometry::Terrain(t) => {
             pos(cx, "terrain", "size", t.size[0].min(t.size[1]));
