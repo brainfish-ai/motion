@@ -237,6 +237,8 @@ pub struct Renderer {
     sprites: SpritePass,
     sized: Option<SizedState>,
     stats: FrameStats,
+    /// View-projection of the last prepared frame (for picking).
+    view_proj: Mat4,
     post: PostUniform,
 }
 
@@ -283,6 +285,7 @@ impl Renderer {
             composite,
             sized: None,
             stats: FrameStats::default(),
+            view_proj: Mat4::IDENTITY,
             post: PostUniform::zeroed(),
             gpu,
         }
@@ -298,6 +301,20 @@ impl Renderer {
 
     pub fn evaluator(&self) -> &Evaluator {
         &self.evaluator
+    }
+
+    /// The interactive mesh node under a point of the last prepared frame,
+    /// given in normalized canvas coordinates (`x` right, `y` down, 0..1).
+    /// Hit-tests bounding spheres, nearest first.
+    pub fn pick(&self, x: f32, y: f32) -> Option<motion_sdk_core::graph::NodeIndex> {
+        let inv = self.view_proj.inverse();
+        let ndc = glam::Vec2::new(x * 2.0 - 1.0, 1.0 - y * 2.0);
+        let near = inv.project_point3(ndc.extend(0.0));
+        let far = inv.project_point3(ndc.extend(1.0));
+        let dir = (far - near).try_normalize()?;
+        self.meshes
+            .pick(&self.frame, near, dir)
+            .map(|(node, _)| node)
     }
 
     /// Bit mask (see [`crate::text::font_index`]) of fonts the scene's text
@@ -414,6 +431,7 @@ impl Renderer {
             cam.fov = cam.contain_fov(self.settings.design_aspect, aspect);
         }
         let view_proj: Mat4 = cam.projection(aspect) * cam.view();
+        self.view_proj = view_proj;
         let (draw_calls, instances, culled) = self.meshes.build(
             &self.frame,
             view_proj,
