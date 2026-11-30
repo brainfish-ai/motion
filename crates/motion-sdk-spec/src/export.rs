@@ -72,7 +72,8 @@ pub enum ExportPreset {
     XSquare,
     /// Same as `x_9x16` (older name).
     XPortrait,
-    /// Looping 1:1 GIF tuned for size, 720x720 @ 24fps.
+    /// Looping 1:1 GIF tuned for size, 480x480 @ 15fps (X takes GIFs up to
+    /// 15 MB).
     XGif,
     /// X link-card / post image, 1600x900 PNG.
     XImage,
@@ -352,7 +353,7 @@ impl ExportPreset {
             ExportPreset::X16x9 => p(1920, 1080, 30, Mp4, true, Some(140.0), feed),
             ExportPreset::X1x1 => p(1080, 1080, 30, Mp4, true, Some(140.0), feed),
             ExportPreset::X9x16 => p(1080, 1920, 30, Mp4, true, Some(140.0), feed),
-            ExportPreset::XGif => p(720, 720, 24, Gif, true, Some(15.0), title),
+            ExportPreset::XGif => p(480, 480, 15, Gif, true, Some(15.0), title),
             ExportPreset::XImage => p(1600, 900, 30, Png, false, None, title),
             ExportPreset::Linkedin => p(1080, 1080, 30, Mp4, true, Some(600.0), feed),
             ExportPreset::InstagramReel => p(

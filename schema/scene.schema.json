@@ -626,7 +626,7 @@
         },
         {
           "const": "x_gif",
-          "description": "Looping 1:1 GIF tuned for size, 720x720 @ 24fps.",
+          "description": "Looping 1:1 GIF tuned for size, 480x480 @ 15fps (X takes GIFs up to\n15 MB).",
           "type": "string"
         },
         {
