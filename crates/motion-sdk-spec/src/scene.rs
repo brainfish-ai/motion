@@ -42,6 +42,9 @@ pub struct Scene {
     pub prefabs: BTreeMap<String, Prefab>,
     /// Paths that nodes `follow` and path instances ride.
     pub paths: BTreeMap<String, crate::Path>,
+    /// Gravity and floor for rigid bodies (nodes with `body`).
+    #[serde(skip_serializing_if = "crate::Physics::is_default")]
+    pub physics: crate::Physics,
     /// Cycling signals (traffic lights) for stop lines and `show_when`.
     pub signals: BTreeMap<String, crate::Signal>,
     /// Scene nodes keyed by id. Hierarchy via `parent`.
@@ -72,6 +75,7 @@ impl Default for Scene {
             textures: BTreeMap::new(),
             prefabs: BTreeMap::new(),
             paths: BTreeMap::new(),
+            physics: crate::Physics::default(),
             signals: BTreeMap::new(),
             nodes: BTreeMap::new(),
             timeline: Timeline::default(),

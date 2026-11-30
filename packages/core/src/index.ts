@@ -22,7 +22,7 @@ export interface PlayerOptions {
   /** Force a backend; default picks WebGPU when an adapter is available. */
   backend?: "auto" | Backend;
   /**
-   * Load the authoring bundle (prefabs, repeats, glTF models, full
+   * Load the authoring bundle (prefabs, repeats, glTF models, rigid bodies, full
    * validation with JSON Pointer paths). `"auto"` (default) picks it when the
    * initial scene uses templates or models; pass `true` when you will stream
    * them in later (agents, editors). The WebGL2 fallback always includes
@@ -107,9 +107,9 @@ async function decodeImage(url: string) {
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
 }
 
-/** Whether a scene uses prefabs, repeats or glTF models (cheap, may over-report). */
+/** Whether a scene uses prefabs, repeats, glTF models or rigid bodies (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model)"\s*:/.test(json);
+  return /"(prefabs|use|repeat|model|body)"\s*:/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
