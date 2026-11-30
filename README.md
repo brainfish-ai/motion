@@ -160,7 +160,7 @@ More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), a
 3. **Web**: wasm build on WebGPU with WebGL2 fallback, and a live web demo that renders patches as they stream.
 4. **Headless export**: MP4, GIF and PNG sequences with X presets, captions and seamless loops, from the `motion-sdk` CLI.
 5. **State machine runtime**: pointer, scroll and keyboard input in the browser.
-6. **`@motion-sdk/core` and `@motion-sdk/react`**, then Vue, Svelte, Solid and web components.
+6. **`@motion-sdk/core` and `@motion-sdk/react`**, then Vue, Svelte, Solid and web components. `@motion-sdk/core` adds a typed TypeScript authoring API (`defineScene`, `createSpring`, `createOrbit`, `defineStateMachine`, ...) that compiles down to the JSON spec. The JSON patch spec stays the engine's format for streaming, live agent UIs, validation and determinism; the `motion-sdk` skill will teach the typed API first and the JSON spec for live and streaming use.
 7. **Agents**: Vercel AI SDK tools, `@motion-sdk/mcp`, and a self-review render tool that returns key frames.
 8. **Benchmarks** against Three.js on identical scenes ([plan](benchmarks/README.md)).
 9. **Polished demo**: one prompt to an X clip, a hero section and a slide.
