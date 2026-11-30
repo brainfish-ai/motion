@@ -18,6 +18,8 @@ export type Step =
   | { hijack: true }
   /** Demo setup: start with this much heat (wanted level). */
   | { heat: number }
+  /** Demo setup: the player's car is already beaten up (smokes, blows sooner). */
+  | { health: number }
   /** Hold the brakes and sit still. */
   | { stop: number }
   /** Play the current job to the end: drive the road grid to each target. */
@@ -120,6 +122,11 @@ export function autopilot(game: Game, steps: Step[]): (tick: number) => Sample {
       const drift = turn > 0.9 && v > 16;
       const y = v < want ? 1 : v > want + 4 ? -0.7 : 0.1;
       return { buttons: drift ? BRAKE : 0, x: Math.max(-1, Math.min(1, -a * 2.2)), y };
+    }
+    if ("health" in s) {
+      if (h.car) h.car.health = s.health;
+      next();
+      return NONE;
     }
     if ("heat" in s) {
       game.police.crime(s.heat);

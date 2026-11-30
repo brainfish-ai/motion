@@ -58,7 +58,7 @@ export class Hud {
     $("wanted").classList.toggle("flash", stars > 0 && g.police.seen);
     this.set("cash", "cash", `$${g.cash.toLocaleString("en-US")}`);
     const h = g.hero;
-    const kmh = h.state === "driving" ? `${Math.round(speed(h) * 3.6)}<small>KM/H</small>` : "";
+    const kmh = h.state === "driving" && !g.down ? `${Math.round(speed(h) * 3.6)}<small>KM/H</small>` : "";
     this.set("speed", "speedo", kmh);
     const booth = !g.missions.job && h.state === "foot" && g.city.booths.some(([x, z], i) => g.tick >= g.missions.ringsAt[i] && Math.hypot(x - h.x, z - h.z) < 9);
     const prompt = booth ? "The phone is ringing: walk in to answer" : h.state === "foot" && g.nearestCar() ? "<kbd>E</kbd> get in" : "";
