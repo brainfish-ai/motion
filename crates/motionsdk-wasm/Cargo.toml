@@ -1,6 +1,6 @@
 [package]
-name = "scenewright-cli"
-description = "Scenewright command line: validate specs and render headless PNG/MP4/GIF (planned)."
+name = "motionsdk-wasm"
+description = "MotionSDK WebAssembly bindings for the browser (WebGPU with WebGL2 fallback) (planned)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-scenewright-spec.workspace = true
+motionsdk-render.workspace = true
 
 [lints]
 workspace = true

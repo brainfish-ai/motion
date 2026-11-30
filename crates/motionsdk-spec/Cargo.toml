@@ -1,6 +1,6 @@
 [package]
-name = "scenewright-spec"
-description = "Declarative, agent-facing scene + timeline spec for Scenewright (types, JSON Schema, validation, JSON patches)."
+name = "motionsdk-spec"
+description = "Declarative, agent-facing scene + timeline spec for MotionSDK (types, JSON Schema, validation, JSON patches)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

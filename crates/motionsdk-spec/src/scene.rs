@@ -10,7 +10,7 @@ use crate::{
     SPEC_VERSION,
 };
 
-/// A complete Scenewright scene.
+/// A complete MotionSDK scene.
 ///
 /// Every field has a sensible default, so `{}` is a valid (empty, but
 /// renderable) scene. This is what lets agents stream a scene as a sequence of
