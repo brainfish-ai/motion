@@ -4,6 +4,15 @@
 //! natively and into canvas surfaces in the browser (WebGPU or WebGL2; device
 //! limits are WebGL2-compatible).
 
+/// A shader from `src/shaders`, minified by build.rs (no comments or
+/// indentation; one statement per line).
+macro_rules! shader {
+    ($name:literal) => {
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/", $name))
+    };
+}
+pub(crate) use shader;
+
 mod bloom;
 pub mod geometry;
 pub mod gpu;
