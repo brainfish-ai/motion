@@ -4,6 +4,7 @@
 //! natively today; the same pipelines target WebGPU and WebGL2 in the browser
 //! (device limits are WebGL2-compatible).
 
+mod bloom;
 pub mod geometry;
 pub mod gpu;
 pub mod image;

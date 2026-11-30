@@ -111,3 +111,24 @@ fn mesh_lit_and_tinted_by_material() {
     );
     assert_eq!(img.pixel(1, 1)[..3], [0, 0, 0]);
 }
+
+#[test]
+fn bloom_spills_light_around_emissive_objects() {
+    let make = |bloom: f32| {
+        scene(&format!(
+            r##"{{"camera": {{"position": [0, 0, 6]}}, "environment": {{"background": {{"solid": "#000000"}}, "reflections": "none"}},
+                "post": {{"vignette": 0, "bloom": {bloom}, "msaa": 1}},
+                "nodes": {{"orb": {{"mesh": {{"geometry": {{"sphere": {{"radius": 0.5}}}}, "material": "preset:neon"}}}}}}}}"##
+        ))
+    };
+    let Some(mut off) = common::renderer(&make(0.0)) else {
+        return;
+    };
+    let mut on = common::renderer(&make(1.0)).unwrap();
+    let a = off.render(0.0, RenderOptions::new(128, 128)).unwrap();
+    let b = on.render(0.0, RenderOptions::new(128, 128)).unwrap();
+    // Just outside the sphere's silhouette (radius ~ 20 px).
+    let halo = |img: &motion_sdk_render::Image| img.pixel(64 + 28, 64)[2];
+    assert!(halo(&a) < 3, "no glow without bloom: {}", halo(&a));
+    assert!(halo(&b) > halo(&a) + 5, "glow with bloom: {}", halo(&b));
+}

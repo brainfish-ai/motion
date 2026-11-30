@@ -7,6 +7,7 @@ use motion_sdk_spec::{
     Background, ChangeSet, Dirty, Environment, Framing, PostFx, Scene, ToneMapping,
 };
 
+use crate::bloom::{BloomPass, BloomTargets};
 use crate::gpu::{Gpu, RenderError};
 use crate::image::Image;
 use crate::mesh_pass::MeshPass;
@@ -197,6 +198,7 @@ impl CompositePass {
 /// Size-dependent GPU state.
 struct SizedState {
     targets: Targets,
+    bloom: Option<BloomTargets>,
     composite_group: wgpu::BindGroup,
 }
 
@@ -219,6 +221,7 @@ pub struct Renderer {
     settings: Settings,
     composite: CompositePass,
     meshes: MeshPass,
+    bloom: BloomPass,
     sized: Option<SizedState>,
     stats: FrameStats,
 }
@@ -233,6 +236,7 @@ impl Renderer {
         meshes.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
         meshes.set_lighting(scene);
         Ok(Self {
+            bloom: BloomPass::new(&gpu.device),
             evaluator,
             meshes,
             frame: FrameState::default(),
@@ -300,11 +304,15 @@ impl Renderer {
         if !ok {
             self.meshes.ensure_samples(&self.gpu.device, samples);
             let targets = Targets::new(&self.gpu.device, w, h, samples);
+            let bloom = (self.settings.post.bloom > 0.0)
+                .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, w, h));
+            let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.a);
             let composite_group =
                 self.composite
-                    .bind_group(&self.gpu.device, &targets.hdr, &self.composite.black);
+                    .bind_group(&self.gpu.device, &targets.hdr, bloom_view);
             self.sized = Some(SizedState {
                 targets,
+                bloom,
                 composite_group,
             });
         }
@@ -427,6 +435,9 @@ impl Renderer {
             });
             self.meshes.draw_opaque(&mut pass);
             self.meshes.draw_transparent(&mut pass);
+        }
+        if let Some(bloom) = &sized.bloom {
+            self.bloom.encode(&mut enc, bloom);
         }
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {

@@ -5,7 +5,7 @@
 const PI: f32 = 3.14159265;
 const MAX_LIGHTS: u32 = 8u;
 const MAX_MATERIALS: u32 = 128u;
-const EMISSIVE_SCALE: f32 = 0.4;
+const EMISSIVE_SCALE: f32 = 0.22;
 
 struct Light {
     pos_type: vec4<f32>,  // xyz position, w type (1 directional, 2 point, 3 spot)
