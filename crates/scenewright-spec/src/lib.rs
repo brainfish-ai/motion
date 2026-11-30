@@ -4,5 +4,22 @@
 //! Agents write (or stream, as small JSON patches) a JSON document conforming to
 //! this spec; the runtime renders it deterministically.
 
+pub mod camera;
+pub mod color;
+pub mod light;
+pub mod material;
+pub mod node;
+pub mod scene;
+
+pub use camera::*;
+pub use color::*;
+pub use light::*;
+pub use material::*;
+pub use node::*;
+pub use scene::*;
+
 /// Version of the scene spec understood by this crate.
 pub const SPEC_VERSION: &str = "0.1";
+
+/// A 3D vector `[x, y, z]`.
+pub type Vec3 = [f32; 3];
