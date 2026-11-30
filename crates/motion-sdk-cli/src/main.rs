@@ -41,9 +41,9 @@ enum Command {
     /// Render one frame to PNG, headless.
     Render {
         scene: PathBuf,
-        /// Time in seconds.
-        #[arg(long, short = 't', default_value_t = 0.0)]
-        t: f64,
+        /// Time in seconds (default: the export's `frame_time`, else 0).
+        #[arg(long, short = 't')]
+        t: Option<f64>,
         /// Output PNG path.
         #[arg(long, short = 'o', default_value = "out.png")]
         output: PathBuf,
@@ -122,6 +122,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
                 return Ok(ExitCode::FAILURE);
             };
             let mut opts = RenderOptions::new(scene.canvas.width, scene.canvas.height);
+            let mut time = t.unwrap_or(0.0);
             if let Some(name) = &export {
                 let target = scene.exports.get(name).ok_or_else(|| {
                     let names: Vec<_> = scene.exports.keys().map(String::as_str).collect();
@@ -133,6 +134,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
                     height: r.height,
                     framing: r.framing,
                 };
+                time = t.or(target.frame_time).unwrap_or(0.0);
             }
             if let Some(w) = width {
                 opts.width = w;
@@ -153,11 +155,11 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
             let start = Instant::now();
             let mut renderer = Renderer::new(scene)?;
             let init = start.elapsed();
-            let image = renderer.render(t, opts)?;
+            let image = renderer.render(time, opts)?;
             image.save_png(&output)?;
             let s = renderer.stats();
             eprintln!(
-                "{} -> {} ({}x{}, t={t}s) on {} | {} draws, {} instances, {} culled | init {:.0} ms, total {:.0} ms",
+                "{} -> {} ({}x{}, t={time}s) on {} | {} draws, {} instances, {} culled | init {:.0} ms, total {:.0} ms",
                 path.display(),
                 output.display(),
                 opts.width,
