@@ -160,6 +160,9 @@ pub struct System {
     pub colors: Vec<[f32; 4]>,
     /// Constant per-particle color variant (confetti, bokeh pick a palette entry).
     pub palette_pick: bool,
+    /// Loop length of a looping timeline: emission repeats exactly with
+    /// this period (lifetimes are fitted to divide it), so loops are seamless.
+    pub period: Option<f64>,
 }
 
 impl System {
@@ -185,7 +188,14 @@ impl System {
                 .unwrap_or(scene_seed ^ (node_index as u64).wrapping_mul(0xA24B_AED4_963E_E407)),
             colors,
             palette_pick,
+            period: None,
         }
+    }
+
+    /// Repeat exactly every `period` seconds (a looping timeline's length).
+    pub fn with_period(mut self, period: Option<f64>) -> Self {
+        self.period = period.filter(|p| *p > 0.0);
+        self
     }
 
     pub fn count(&self) -> u32 {
@@ -196,17 +206,29 @@ impl System {
     /// active). Returns `None` when invisible.
     pub fn eval(&self, i: u32, t: f64) -> Option<Particle> {
         let s = &self.spec;
-        let life = s.lifetime.max(1e-3);
+        let burst = matches!(s.preset, Some(ParticlePreset::Confetti));
+        let mut life = s.lifetime.max(1e-3);
+        let mut t = t;
+        // Cycles per loop: emission and twinkle repeat with the loop period.
+        let mut cycles = None;
+        if let Some(p) = self.period {
+            t = t.rem_euclid(p);
+            if !burst {
+                let n = (p / life).round().max(1.0);
+                life = p / n;
+                cycles = Some(n as u64);
+            }
+        }
         let mut rng = hash_seed(self.seed, i as u64, 0);
         let offset = rng.next_f32() as f64 * life;
         // Continuous emission: each particle restarts every `life` seconds,
-        // staggered by a random offset. Bursts (confetti) fire once.
-        let burst = matches!(s.preset, Some(ParticlePreset::Confetti));
+        // staggered by a random offset. Bursts (confetti) fire once (per loop).
         let (age, cycle) = if burst {
             (t - offset * 0.08, 0)
         } else {
             let x = t + offset;
-            (x.rem_euclid(life), (x / life).floor().max(0.0) as u64)
+            let cycle = (x / life).floor().max(0.0) as u64;
+            (x.rem_euclid(life), cycles.map_or(cycle, |n| cycle % n))
         };
         if age < 0.0 || age > life {
             return None;
@@ -237,7 +259,14 @@ impl System {
         }
         let phase = rng.next_f32() * std::f32::consts::TAU;
         if self.look.twinkle > 0.0 {
-            let tw = 0.5 + 0.5 * (t as f32 * 7.0 + phase * 3.0).sin();
+            // ~7 rad/s, rounded to whole cycles per loop when looping.
+            let w = match self.period {
+                Some(p) => {
+                    std::f64::consts::TAU * (7.0 * p / std::f64::consts::TAU).round().max(1.0) / p
+                }
+                None => 7.0,
+            };
+            let tw = 0.5 + 0.5 * ((t * w) as f32 + phase * 3.0).sin();
             alpha *= 1.0 - self.look.twinkle * (1.0 - tw);
         }
         let size = s.size * (0.6 + 0.8 * rng.next_f32()) * (1.0 + (self.look.grow - 1.0) * k);
@@ -268,6 +297,39 @@ mod tests {
 
     fn system(json: &str) -> System {
         System::new(&serde_json::from_str(json).unwrap(), 7, 0)
+    }
+
+    #[test]
+    fn periodic_systems_repeat_exactly() {
+        // Lifetime 1.7 does not divide 6: it is fitted to 1.5 (4 cycles).
+        let sys = system(
+            r#"{"preset": "sparkles", "count": 200, "emitter": {"sphere": {"radius": 2}}, "lifetime": 1.7, "speed": 0.3}"#,
+        )
+        .with_period(Some(6.0));
+        for i in 0..sys.count() {
+            for t in [0.0, 0.37, 2.9] {
+                let a = sys.eval(i, t);
+                let b = sys.eval(i, t + 6.0);
+                match (a, b) {
+                    (None, None) => {}
+                    (Some(a), Some(b)) => {
+                        assert!(
+                            (a.position - b.position).length() < 1e-4,
+                            "particle {i} at {t}"
+                        );
+                        assert!((a.color[3] - b.color[3]).abs() < 1e-3);
+                    }
+                    _ => panic!("particle {i} visibility differs at {t} vs {}", t + 6.0),
+                }
+            }
+            // Continuous across the wrap: just before the end ~ the start.
+            if let (Some(a), Some(b)) = (sys.eval(i, 6.0 - 1e-6), sys.eval(i, 0.0)) {
+                assert!(
+                    (a.position - b.position).length() < 1e-3,
+                    "particle {i} jumps at the seam"
+                );
+            }
+        }
     }
 
     #[test]
