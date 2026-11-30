@@ -1,7 +1,8 @@
 //! glTF 2.0 import: every triangle primitive with its node transforms
 //! applied, kept per (node, mesh) so a scene node can pick parts by name.
 //! Reads `.glb` and `.gltf` (buffers embedded as data URIs, or files that
-//! `resolve` loads). Materials, textures, skins and morph targets are
+//! `resolve` loads). Skins and animation clips are kept so a node can play
+//! a clip ([`Model::posed`]). Materials, textures and morph targets are
 //! ignored: the scene node's material shades the model.
 
 use glam::{Mat3, Mat4, Quat, Vec3};
@@ -13,14 +14,60 @@ use crate::geometry::{MeshData, Vertex};
 #[derive(Debug, Clone, Default)]
 pub struct Model {
     parts: Vec<Part>,
+    nodes: Vec<Joint>,
+    skins: Vec<Skin>,
+    clips: Vec<Clip>,
 }
 
 #[derive(Debug, Clone)]
 struct Part {
     node: String,
     mesh: String,
+    /// The glTF node that places it, and its skin if it has one.
+    at: usize,
+    skin: Option<usize>,
+    /// World-space vertices in the rest pose.
     vertices: Vec<Vertex>,
+    /// Mesh-space vertices (what poses transform) and, when skinned, each
+    /// vertex's four joints (indices into the skin) and weights.
+    local: Vec<Vertex>,
+    weights: Vec<([u16; 4], [f32; 4])>,
     indices: Vec<u32>,
+}
+
+/// A glTF node's parent and rest transform (what clips animate).
+#[derive(Debug, Clone)]
+struct Joint {
+    parent: Option<usize>,
+    t: Vec3,
+    r: Quat,
+    s: Vec3,
+}
+
+#[derive(Debug, Clone)]
+struct Skin {
+    joints: Vec<usize>,
+    inverse_bind: Vec<Mat4>,
+}
+
+/// An animation clip: channels that key one node's translation, rotation or
+/// scale.
+#[derive(Debug, Clone)]
+struct Clip {
+    name: String,
+    duration: f32,
+    channels: Vec<Channel>,
+}
+
+#[derive(Debug, Clone)]
+struct Channel {
+    node: usize,
+    /// 0 translation, 1 rotation, 2 scale.
+    path: u8,
+    /// 0 linear, 1 step, 2 cubic spline (three values per key).
+    interp: u8,
+    times: Vec<f32>,
+    values: Vec<f32>,
 }
 
 type Resolve<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
@@ -54,6 +101,93 @@ impl Model {
         let gl = Gltf { doc: &doc, buffers };
         let mut model = Model::default();
         let nodes = arr(&doc, "nodes");
+        for n in nodes {
+            let (s, r, t) = local(n).to_scale_rotation_translation();
+            model.nodes.push(Joint {
+                parent: None,
+                t,
+                r,
+                s,
+            });
+        }
+        for (i, n) in nodes.iter().enumerate() {
+            for c in arr(n, "children").iter().filter_map(index) {
+                if let Some(j) = model.nodes.get_mut(c) {
+                    j.parent = Some(i);
+                }
+            }
+        }
+        for s in arr(&doc, "skins") {
+            let joints: Vec<usize> = arr(s, "joints").iter().filter_map(index).collect();
+            if joints.iter().any(|&j| j >= nodes.len()) {
+                return Err("skin joint out of range".into());
+            }
+            let inverse_bind = match index(&s["inverseBindMatrices"]) {
+                Some(a) => gl
+                    .accessor(a)?
+                    .values
+                    .chunks_exact(16)
+                    .map(Mat4::from_cols_slice)
+                    .collect(),
+                None => vec![Mat4::IDENTITY; joints.len()],
+            };
+            if inverse_bind.len() < joints.len() {
+                return Err("skin has fewer inverse bind matrices than joints".into());
+            }
+            model.skins.push(Skin {
+                joints,
+                inverse_bind,
+            });
+        }
+        for (k, a) in arr(&doc, "animations").iter().enumerate() {
+            let mut clip = Clip {
+                name: a["name"]
+                    .as_str()
+                    .map_or_else(|| format!("{k}"), Into::into),
+                duration: 0.0,
+                channels: Vec::new(),
+            };
+            let samplers = arr(a, "samplers");
+            for c in arr(a, "channels") {
+                let target = &c["target"];
+                let path = match target["path"].as_str() {
+                    Some("translation") => 0,
+                    Some("rotation") => 1,
+                    Some("scale") => 2,
+                    _ => continue, // weights (morph targets)
+                };
+                let (Some(node), Some(sm)) = (
+                    index(&target["node"]).filter(|&n| n < nodes.len()),
+                    index(&c["sampler"]).and_then(|i| samplers.get(i)),
+                ) else {
+                    continue;
+                };
+                let (Some(input), Some(output)) = (index(&sm["input"]), index(&sm["output"]))
+                else {
+                    continue;
+                };
+                let times = gl.accessor(input)?.values;
+                let interp = match sm["interpolation"].as_str() {
+                    Some("STEP") => 1,
+                    Some("CUBICSPLINE") => 2,
+                    _ => 0,
+                };
+                let values = gl.accessor(output)?.values;
+                let n = if path == 1 { 4 } else { 3 } * if interp == 2 { 3 } else { 1 };
+                if times.is_empty() || values.len() < times.len() * n {
+                    return Err(format!("animation `{}` has a short channel", clip.name));
+                }
+                clip.duration = clip.duration.max(times[times.len() - 1]);
+                clip.channels.push(Channel {
+                    node,
+                    path,
+                    interp,
+                    times,
+                    values,
+                });
+            }
+            model.clips.push(clip);
+        }
         let roots: Vec<usize> = match doc["scenes"].get(doc["scene"].as_u64().unwrap_or(0) as usize)
         {
             Some(s) => arr(s, "nodes").iter().filter_map(index).collect(),
@@ -74,10 +208,26 @@ impl Model {
             }
             let m = parent * local(node);
             if let Some(mi) = index(&node["mesh"]) {
-                gl.mesh(&mut model, node, mi, m)?;
+                let skin = index(&node["skin"]).filter(|&s| s < model.skins.len());
+                gl.mesh(&mut model, (i, node, skin), mi, m)?;
             }
             for c in arr(node, "children").iter().filter_map(index) {
                 stack.push((c, m, depth + 1));
+            }
+        }
+        // Skinned parts rest in their bind pose (the mesh node's own
+        // transform doesn't apply to them).
+        let mut rest = Vec::new();
+        for k in 0..model.parts.len() {
+            if model.parts[k].skin.is_some() {
+                let one = Model {
+                    parts: vec![model.parts[k].clone()],
+                    nodes: model.nodes.clone(),
+                    skins: model.skins.clone(),
+                    clips: Vec::new(),
+                };
+                one.posed(None, None, 0, 0.0, false, &mut rest);
+                model.parts[k].vertices.clone_from(&rest);
             }
         }
         Ok(model)
@@ -87,21 +237,12 @@ impl Model {
     /// merged into one mesh, scaled to `fit` if given.
     pub fn select(&self, name: Option<&str>, fit: Option<f32>) -> MeshData {
         let mut out = MeshData::default();
-        for p in &self.parts {
-            if name.is_none_or(|n| n == p.node || n == p.mesh) {
-                let base = out.vertices.len() as u32;
-                out.vertices.extend_from_slice(&p.vertices);
-                out.indices.extend(p.indices.iter().map(|i| i + base));
-            }
+        for p in self.picked(name) {
+            let base = out.vertices.len() as u32;
+            out.vertices.extend_from_slice(&p.vertices);
+            out.indices.extend(p.indices.iter().map(|i| i + base));
         }
-        if let (Some(fit), false) = (fit, out.vertices.is_empty()) {
-            let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
-            for v in &out.vertices {
-                lo = lo.min(v.position.into());
-                hi = hi.max(v.position.into());
-            }
-            let s = fit / (hi - lo).max_element().max(1e-6);
-            let c = Vec3::new((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5);
+        if let Some((c, s)) = self.fitting(name, fit) {
             for v in &mut out.vertices {
                 v.position = ((Vec3::from(v.position) - c) * s).into();
             }
@@ -112,6 +253,137 @@ impl Model {
             .map(|v| Vec3::from(v.position).length())
             .fold(0.0, f32::max);
         out
+    }
+
+    fn picked<'a>(&'a self, name: Option<&'a str>) -> impl Iterator<Item = &'a Part> + 'a {
+        self.parts
+            .iter()
+            .filter(move |p| name.is_none_or(|n| n == p.node || n == p.mesh))
+    }
+
+    /// The offset and scale that `fit` applies, from the rest pose (so a
+    /// playing clip doesn't rescale the model every frame).
+    fn fitting(&self, name: Option<&str>, fit: Option<f32>) -> Option<(Vec3, f32)> {
+        let fit = fit?;
+        let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        for v in self.picked(name).flat_map(|p| &p.vertices) {
+            lo = lo.min(v.position.into());
+            hi = hi.max(v.position.into());
+        }
+        (lo.x <= hi.x).then(|| {
+            let s = fit / (hi - lo).max_element().max(1e-6);
+            (Vec3::new((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5), s)
+        })
+    }
+
+    /// Whether it has a clip named `clip` (the first clip when `None`).
+    pub fn clip(&self, clip: Option<&str>) -> Option<usize> {
+        match clip {
+            None => (!self.clips.is_empty()).then_some(0),
+            Some(c) => self.clips.iter().position(|k| k.name == c),
+        }
+    }
+
+    /// Names of its animation clips (for error messages).
+    pub fn clip_names(&self) -> Vec<&str> {
+        self.clips.iter().map(|c| c.name.as_str()).collect()
+    }
+
+    /// Length of clip `clip` in seconds.
+    pub fn clip_duration(&self, clip: usize) -> f32 {
+        self.clips.get(clip).map_or(0.0, |c| c.duration)
+    }
+
+    /// Write the vertices of [`Model::select`] posed by clip `clip` at
+    /// `time` seconds (looped when `looped`, else held at the ends) into
+    /// `out`. Skinned parts follow their joints; others follow their node.
+    pub fn posed(
+        &self,
+        name: Option<&str>,
+        fit: Option<f32>,
+        clip: usize,
+        time: f32,
+        looped: bool,
+        out: &mut Vec<Vertex>,
+    ) {
+        let world = self.pose(clip, time, looped);
+        let (c, s) = self.fitting(name, fit).unwrap_or((Vec3::ZERO, 1.0));
+        out.clear();
+        let mut mats: Vec<Mat4> = Vec::new();
+        for p in self.picked(name) {
+            mats.clear();
+            match p.skin.and_then(|k| self.skins.get(k)) {
+                Some(skin) => mats.extend(
+                    skin.joints
+                        .iter()
+                        .zip(&skin.inverse_bind)
+                        .map(|(&j, ib)| world[j] * *ib),
+                ),
+                None => mats.push(world[p.at]),
+            }
+            for (e, v) in p.local.iter().enumerate() {
+                let m = match p.weights.get(e) {
+                    Some((j, w)) if !p.weights.is_empty() => {
+                        let mut m = Mat4::ZERO;
+                        for k in 0..4 {
+                            if w[k] != 0.0 {
+                                m += *mats.get(j[k] as usize).unwrap_or(&Mat4::IDENTITY) * w[k];
+                            }
+                        }
+                        m
+                    }
+                    _ => mats[0],
+                };
+                let pos = (m.transform_point3(v.position.into()) - c) * s;
+                let n = Mat3::from_mat4(m).inverse().transpose() * Vec3::from(v.normal);
+                out.push(Vertex {
+                    position: pos.into(),
+                    normal: n.normalize_or_zero().into(),
+                    uv: v.uv,
+                });
+            }
+        }
+    }
+
+    /// World matrices of every glTF node with clip `clip` applied at `time`.
+    fn pose(&self, clip: usize, time: f32, looped: bool) -> Vec<Mat4> {
+        let mut nodes = self.nodes.clone();
+        if let Some(c) = self.clips.get(clip) {
+            let t = if looped && c.duration > 0.0 {
+                time.rem_euclid(c.duration)
+            } else {
+                time.clamp(0.0, c.duration)
+            };
+            for ch in &c.channels {
+                let v = ch.sample(t);
+                let j = &mut nodes[ch.node];
+                match ch.path {
+                    0 => j.t = Vec3::new(v[0], v[1], v[2]),
+                    1 => j.r = Quat::from_array(v).normalize(),
+                    _ => j.s = Vec3::new(v[0], v[1], v[2]),
+                }
+            }
+        }
+        let mut world: Vec<Option<Mat4>> = vec![None; nodes.len()];
+        for i in 0..nodes.len() {
+            // Walk up to the first placed ancestor, then back down.
+            let mut chain = vec![i];
+            while let Some(p) = nodes[*chain.last().unwrap_or(&i)].parent {
+                if world[p].is_some() || chain.len() > 64 {
+                    break;
+                }
+                chain.push(p);
+            }
+            for &k in chain.iter().rev() {
+                let j = &nodes[k];
+                let m = Mat4::from_scale_rotation_translation(j.s, j.r, j.t);
+                world[k] = Some(match j.parent.and_then(|p| world[p]) {
+                    Some(pm) => pm * m,
+                    None => m,
+                });
+            }
+        }
+        world.into_iter().map(|m| m.unwrap_or_default()).collect()
     }
 
     /// Names of the meshes and nodes it has (for error messages).
@@ -201,6 +473,7 @@ impl Gltf<'_> {
             Some("VEC2") => 2,
             Some("VEC3") => 3,
             Some("VEC4") => 4,
+            Some("MAT4") => 16,
             t => return Err(format!("unsupported accessor type {t:?}")),
         };
         let ctype = a["componentType"].as_u64().unwrap_or(0);
@@ -267,7 +540,13 @@ impl Gltf<'_> {
         Ok(self.accessor(i)?.values.iter().map(|&x| x as u32).collect())
     }
 
-    fn mesh(&self, model: &mut Model, node: &Value, mi: usize, m: Mat4) -> Result<(), String> {
+    fn mesh(
+        &self,
+        model: &mut Model,
+        (gnode, node, skin): (usize, &Value, Option<usize>),
+        mi: usize,
+        m: Mat4,
+    ) -> Result<(), String> {
         let mesh = self.doc["meshes"]
             .get(mi)
             .ok_or("mesh index out of range")?;
@@ -284,6 +563,12 @@ impl Gltf<'_> {
             let pos = self.accessor(pos)?;
             let count = pos.values.len() / pos.n.max(1);
             let normals = index(&at["NORMAL"]).map(|i| self.accessor(i)).transpose()?;
+            let joints = index(&at["JOINTS_0"])
+                .map(|i| self.accessor(i))
+                .transpose()?;
+            let wts = index(&at["WEIGHTS_0"])
+                .map(|i| self.accessor(i))
+                .transpose()?;
             let uvs = index(&at["TEXCOORD_0"])
                 .map(|i| self.accessor(i))
                 .transpose()?;
@@ -293,21 +578,28 @@ impl Gltf<'_> {
                     .copied()
                     .unwrap_or(0.0)
             };
-            let mut vertices: Vec<Vertex> = (0..count)
-                .map(|e| {
-                    let p = Vec3::from_slice(&pos.values[e * pos.n..e * pos.n + 3]);
-                    let n = Vec3::new(
-                        get(&normals, e, 0),
-                        get(&normals, e, 1),
-                        get(&normals, e, 2),
-                    );
-                    Vertex {
-                        position: m.transform_point3(p).into(),
-                        normal: (nm * n).normalize_or_zero().into(),
-                        uv: [get(&uvs, e, 0), get(&uvs, e, 1)],
-                    }
+            let mut local: Vec<Vertex> = (0..count)
+                .map(|e| Vertex {
+                    position: [0, 1, 2].map(|c| pos.values[e * pos.n + c]),
+                    normal: [0, 1, 2].map(|c| get(&normals, e, c)),
+                    uv: [get(&uvs, e, 0), get(&uvs, e, 1)],
                 })
                 .collect();
+            let weights: Vec<([u16; 4], [f32; 4])> = match (skin, &joints, &wts) {
+                (Some(_), Some(_), Some(_)) => (0..count)
+                    .map(|e| {
+                        let w = [0, 1, 2, 3].map(|c| get(&wts, e, c));
+                        let sum = w.iter().sum::<f32>();
+                        let w = if sum > 0.0 {
+                            w.map(|x| x / sum)
+                        } else {
+                            [1.0, 0.0, 0.0, 0.0]
+                        };
+                        ([0, 1, 2, 3].map(|c| get(&joints, e, c) as u16), w)
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
             let mut indices = match index(&p["indices"]) {
                 Some(i) => self.indices(i)?,
                 None => (0..count as u32).collect(),
@@ -316,18 +608,30 @@ impl Gltf<'_> {
             if indices.iter().any(|&i| i as usize >= count) {
                 return Err("index out of range of its vertices".into());
             }
-            if flip {
+            if normals.is_none() {
+                smooth_normals(&mut local, &indices);
+            }
+            if flip && weights.is_empty() {
                 for t in indices.chunks_exact_mut(3) {
                     t.swap(1, 2);
                 }
             }
-            if normals.is_none() {
-                smooth_normals(&mut vertices, &indices);
-            }
+            let vertices = local
+                .iter()
+                .map(|v| Vertex {
+                    position: m.transform_point3(v.position.into()).into(),
+                    normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
+                    uv: v.uv,
+                })
+                .collect();
             model.parts.push(Part {
                 node: node["name"].as_str().unwrap_or("").into(),
                 mesh: mesh["name"].as_str().unwrap_or("").into(),
+                at: gnode,
+                skin: if weights.is_empty() { None } else { skin },
                 vertices,
+                local,
+                weights,
                 indices,
             });
         }
@@ -347,5 +651,60 @@ fn smooth_normals(v: &mut [Vertex], indices: &[u32]) {
     }
     for (v, n) in v.iter_mut().zip(acc) {
         v.normal = n.normalize_or_zero().into();
+    }
+}
+
+impl Channel {
+    /// The keyed value at `t` (components beyond the path's are 0).
+    fn sample(&self, t: f32) -> [f32; 4] {
+        let n = if self.path == 1 { 4 } else { 3 };
+        let stride = if self.interp == 2 { n * 3 } else { n };
+        // The value of key `k` (the middle one of a spline's three).
+        let at = |k: usize, part: usize| {
+            let o = k * stride + if self.interp == 2 { part * n } else { 0 };
+            let mut v = [0.0; 4];
+            v[..n].copy_from_slice(&self.values[o..o + n]);
+            v
+        };
+        let last = self.times.len() - 1;
+        let k = self.times.partition_point(|&x| x <= t);
+        if k == 0 {
+            return at(0, 1);
+        }
+        if k > last {
+            return at(last, 1);
+        }
+        let (a, b) = (k - 1, k);
+        let dt = (self.times[b] - self.times[a]).max(1e-6);
+        let u = ((t - self.times[a]) / dt).clamp(0.0, 1.0);
+        let mut out = [0.0; 4];
+        match self.interp {
+            1 => return at(a, 1),
+            2 => {
+                let (p0, m0, p1, m1) = (at(a, 1), at(a, 2), at(b, 1), at(b, 0));
+                let (u2, u3) = (u * u, u * u * u);
+                let h = [
+                    2.0 * u3 - 3.0 * u2 + 1.0,
+                    (u3 - 2.0 * u2 + u) * dt,
+                    -2.0 * u3 + 3.0 * u2,
+                    (u3 - u2) * dt,
+                ];
+                for c in 0..n {
+                    out[c] = h[0] * p0[c] + h[1] * m0[c] + h[2] * p1[c] + h[3] * m1[c];
+                }
+            }
+            _ if n == 4 => {
+                let qa = Quat::from_array(at(a, 1));
+                let qb = Quat::from_array(at(b, 1));
+                return qa.slerp(qb, u).to_array();
+            }
+            _ => {
+                let (p0, p1) = (at(a, 1), at(b, 1));
+                for c in 0..n {
+                    out[c] = p0[c] + (p1[c] - p0[c]) * u;
+                }
+            }
+        }
+        out
     }
 }

@@ -156,6 +156,24 @@ pub struct Mesh {
     /// Draw many copies with a single instanced draw call.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instances: Option<Instances>,
+    /// Bend the mesh with a procedural rig: other nodes act as bones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<Skin>,
+}
+
+/// A procedural rig. Each vertex follows the bones nearest to it (weights
+/// blend smoothly across joints), measured in the bind pose: every node's
+/// `transform` without animation. Animate the bones (usually their
+/// rotation) and the mesh bends with them. A bone reaches from its origin
+/// to the origin of its first child in the list; the last bone in a chain
+/// is a point. Give the mesh enough rings to bend (capsules and cylinders
+/// have them).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Skin {
+    /// Node ids, root first, e.g. `["hip", "knee", "ankle"]` where each is a
+    /// child of the one before.
+    pub bones: Vec<String>,
 }
 
 /// Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
@@ -256,6 +274,31 @@ pub struct Model {
     /// glTF models face +z.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fit: Option<f32>,
+    /// Play one of the file's animation clips: skinned characters bend
+    /// with their skeleton, and animated parts move with their nodes. The
+    /// clip runs on scene time, so it scrubs and loops with the timeline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animation: Option<ModelAnimation>,
+}
+
+/// Which glTF clip a model plays, and how fast.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModelAnimation {
+    /// The clip's name in the file (default: its first clip).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<String>,
+    /// Playback rate: 2 is double speed, negative plays backwards.
+    #[serde(default = "one")]
+    pub speed: f32,
+    /// Clip time, in seconds, at scene time 0 (offset copies so they don't
+    /// move in step).
+    #[serde(default)]
+    pub offset: f32,
+    /// Repeat the clip (default); `false` plays it once and holds the last
+    /// pose.
+    #[serde(default = "yes", rename = "loop")]
+    pub looped: bool,
 }
 
 fn unit3() -> Vec3 {

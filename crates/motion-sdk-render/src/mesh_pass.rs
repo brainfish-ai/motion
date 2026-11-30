@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat3, Mat4, Vec3, Vec4};
 use motion_sdk_core::{FrameState, SceneGraph};
 use motion_sdk_spec::{
     ColorManagement, EnvironmentMap, Geometry, Instance, Light, Material, MaterialPreset, Scene,
@@ -177,6 +177,37 @@ struct GpuMesh {
     indices: wgpu::Buffer,
     index_count: u32,
     radius: f32,
+    /// Re-posed every frame for one node (a [`Deform`]), so never shared.
+    owned: bool,
+}
+
+/// A mesh whose vertices are recomputed every frame: a model playing a
+/// clip, or a mesh bent by a procedural rig.
+struct Deform {
+    mesh: u32,
+    kind: DeformKind,
+    /// This frame's vertices, uploaded over the mesh's.
+    out: Vec<Vertex>,
+}
+
+enum DeformKind {
+    /// `skin` bones: graph indices, each with the inverse of its bind-pose
+    /// world matrix; the mesh's own graph index; bind-pose world-space
+    /// vertices with four (bone slot, weight) pairs each.
+    Rig {
+        node: u32,
+        bones: Vec<(u32, Mat4)>,
+        rest: Vec<Vertex>,
+        weights: Vec<([u8; 4], [f32; 4])>,
+    },
+    #[cfg(feature = "models")]
+    Clip {
+        src: String,
+        name: Option<String>,
+        fit: Option<f32>,
+        clip: usize,
+        anim: motion_sdk_spec::ModelAnimation,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -287,6 +318,8 @@ pub(crate) struct MeshPass {
     /// World height of the first visible water surface this frame.
     water_level: Option<f32>,
     meshes: Vec<GpuMesh>,
+    deforms: Vec<Deform>,
+    rig_scratch: Vec<Mat4>,
     items: Vec<Item>,
     materials: Vec<MaterialRaw>,
     // Per-frame scratch, reused (allocation-free once warmed up).
@@ -619,6 +652,8 @@ impl MeshPass {
             has_water: false,
             water_level: None,
             meshes: Vec::new(),
+            deforms: Vec::new(),
+            rig_scratch: Vec::new(),
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
@@ -980,7 +1015,11 @@ impl MeshPass {
         queue: &wgpu::Queue,
         g: &Geometry,
     ) -> Option<u32> {
-        if let Some(i) = self.meshes.iter().position(|m| &m.geometry == g) {
+        if let Some(i) = self
+            .meshes
+            .iter()
+            .position(|m| !m.owned && &m.geometry == g)
+        {
             return Some(i as u32);
         }
         let data = match g {
@@ -1024,8 +1063,248 @@ impl MeshPass {
             indices,
             index_count: data.indices.len() as u32,
             radius: data.radius,
+            owned: false,
         });
         Some((self.meshes.len() - 1) as u32)
+    }
+
+    /// A model playing a clip gets its own mesh, posed every frame. `None`
+    /// for anything else (and while the model is loading).
+    #[cfg(feature = "models")]
+    fn deform_index(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        g: &Geometry,
+    ) -> Option<u32> {
+        let Geometry::Model(m) = g else {
+            return None;
+        };
+        let anim = m.animation.as_ref()?;
+        let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
+        let clip = model.clip(anim.clip.as_deref())?;
+        let data = model.select(m.mesh.as_deref(), m.fit);
+        let vertices = upload_buffer(
+            device,
+            queue,
+            "posed vertices",
+            bytemuck::cast_slice(&data.vertices),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let indices = upload_buffer(
+            device,
+            queue,
+            "indices",
+            bytemuck::cast_slice(&data.indices),
+            wgpu::BufferUsages::INDEX,
+        );
+        self.meshes.push(GpuMesh {
+            geometry: g.clone(),
+            vertices,
+            indices,
+            index_count: data.indices.len() as u32,
+            // Room for limbs to swing out of the rest pose's bounds.
+            radius: data.radius * 2.0,
+            owned: true,
+        });
+        let mesh = (self.meshes.len() - 1) as u32;
+        self.deforms.push(Deform {
+            mesh,
+            kind: DeformKind::Clip {
+                src: m.src.clone(),
+                name: m.mesh.clone(),
+                fit: m.fit,
+                clip,
+                anim: anim.clone(),
+            },
+            out: Vec::with_capacity(data.vertices.len()),
+        });
+        Some(mesh)
+    }
+
+    #[cfg(not(feature = "models"))]
+    fn deform_index(&mut self, _: &wgpu::Device, _: &wgpu::Queue, _: &Geometry) -> Option<u32> {
+        None
+    }
+
+    /// A mesh with a `skin` gets its own mesh, bent by its bones every
+    /// frame. `None` without valid bones (it draws unbent).
+    fn rig_index(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        (graph, rest): (&SceneGraph, &[Mat4]),
+        node: u32,
+        mesh: &motion_sdk_spec::Mesh,
+    ) -> Option<u32> {
+        let skin = mesh.skin.as_ref()?;
+        let bones: Vec<u32> = skin
+            .bones
+            .iter()
+            .filter_map(|b| graph.index_of(b))
+            .filter(|&b| b != node)
+            .take(255)
+            .collect();
+        if bones.is_empty() {
+            return None;
+        }
+        let data = match &mesh.geometry {
+            #[cfg(feature = "models")]
+            Geometry::Model(m) => {
+                let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
+                model.select(m.mesh.as_deref(), m.fit)
+            }
+            #[cfg(not(feature = "models"))]
+            Geometry::Model(_) => return None,
+            g => geometry::build(g),
+        };
+        let at = |i: u32| rest.get(i as usize).copied().unwrap_or_default();
+        // Each bone is a segment from its origin to its first child bone's.
+        // A last bone carries on in its parent bone's direction for the
+        // parent's length (a single bone is a point).
+        let heads: Vec<Vec3> = bones.iter().map(|&b| at(b).w_axis.truncate()).collect();
+        let parent_of = |b: u32| graph.parents.get(b as usize).copied().flatten();
+        let segs: Vec<(Vec3, Vec3)> = bones
+            .iter()
+            .enumerate()
+            .map(|(k, &b)| {
+                let child = bones.iter().position(|&c| parent_of(c) == Some(b));
+                let parent = bones.iter().position(|&p| Some(p) == parent_of(b));
+                let tail = match (child, parent) {
+                    (Some(c), _) => heads[c],
+                    (None, Some(p)) => heads[k] * 2.0 - heads[p],
+                    (None, None) => heads[k],
+                };
+                (heads[k], tail)
+            })
+            .collect();
+        // Blend width: a quarter of the average bone length.
+        let lens: Vec<f32> = segs
+            .iter()
+            .map(|(a, b)| a.distance(*b))
+            .filter(|l| *l > 1e-4)
+            .collect();
+        let blend = if lens.is_empty() {
+            data.radius.max(0.01)
+        } else {
+            lens.iter().sum::<f32>() / lens.len() as f32 / 4.0
+        };
+        let m = at(node);
+        let nm = Mat3::from_mat4(m).inverse().transpose();
+        let mut weights = Vec::with_capacity(data.vertices.len());
+        let rest_vs: Vec<Vertex> = data
+            .vertices
+            .iter()
+            .map(|v| {
+                let p = m.transform_point3(v.position.into());
+                let mut best = [(0u8, 0.0f32); 4];
+                for (k, (a, b)) in segs.iter().enumerate() {
+                    let ab = *b - *a;
+                    let u = ((p - *a).dot(ab) / ab.length_squared().max(1e-12)).clamp(0.0, 1.0);
+                    let d2 = p.distance_squared(*a + ab * u);
+                    let w = 1.0 / (d2 + blend * blend).powi(4);
+                    if let Some(slot) = (0..4).min_by(|&i, &j| best[i].1.total_cmp(&best[j].1)) {
+                        if w > best[slot].1 {
+                            best[slot] = (k as u8, w);
+                        }
+                    }
+                }
+                let sum: f32 = best.iter().map(|b| b.1).sum::<f32>().max(1e-30);
+                weights.push((best.map(|b| b.0), best.map(|b| b.1 / sum)));
+                Vertex {
+                    position: p.into(),
+                    normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
+                    uv: v.uv,
+                }
+            })
+            .collect();
+        let vertices = upload_buffer(
+            device,
+            queue,
+            "rigged vertices",
+            bytemuck::cast_slice(&data.vertices),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let indices = upload_buffer(
+            device,
+            queue,
+            "indices",
+            bytemuck::cast_slice(&data.indices),
+            wgpu::BufferUsages::INDEX,
+        );
+        let reach = segs
+            .iter()
+            .map(|(a, b)| a.distance(heads[0]).max(b.distance(heads[0])))
+            .fold(0.0, f32::max);
+        self.meshes.push(GpuMesh {
+            geometry: mesh.geometry.clone(),
+            vertices,
+            indices,
+            index_count: data.indices.len() as u32,
+            radius: data.radius + 2.0 * reach,
+            owned: true,
+        });
+        let idx = (self.meshes.len() - 1) as u32;
+        self.deforms.push(Deform {
+            mesh: idx,
+            kind: DeformKind::Rig {
+                node,
+                bones: bones.iter().map(|&b| (b, at(b).inverse())).collect(),
+                rest: rest_vs,
+                weights,
+            },
+            out: Vec::with_capacity(data.vertices.len()),
+        });
+        Some(idx)
+    }
+
+    /// Pose every deforming mesh for this frame (`time` in seconds).
+    #[cfg_attr(not(feature = "models"), allow(unused_variables))]
+    fn pose(&mut self, world: &[Mat4], time: f32) {
+        for d in &mut self.deforms {
+            match &d.kind {
+                DeformKind::Rig {
+                    node,
+                    bones,
+                    rest,
+                    weights,
+                } => {
+                    let get = |i: u32| world.get(i as usize).copied().unwrap_or_default();
+                    let inv = get(*node).inverse();
+                    self.rig_scratch.clear();
+                    self.rig_scratch
+                        .extend(bones.iter().map(|&(b, ib)| inv * get(b) * ib));
+                    d.out.clear();
+                    for (v, (j, w)) in rest.iter().zip(weights) {
+                        let mut m = Mat4::ZERO;
+                        for k in 0..4 {
+                            if w[k] > 0.0 {
+                                m += self.rig_scratch[j[k] as usize] * w[k];
+                            }
+                        }
+                        let n = Mat3::from_mat4(m).inverse().transpose() * Vec3::from(v.normal);
+                        d.out.push(Vertex {
+                            position: m.transform_point3(v.position.into()).into(),
+                            normal: n.normalize_or_zero().into(),
+                            uv: v.uv,
+                        });
+                    }
+                }
+                #[cfg(feature = "models")]
+                DeformKind::Clip {
+                    src,
+                    name,
+                    fit,
+                    clip,
+                    anim,
+                } => {
+                    if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
+                        let t = anim.offset + time * anim.speed;
+                        model.posed(name.as_deref(), *fit, *clip, t, anim.looped, &mut d.out);
+                    }
+                }
+            }
+        }
     }
 
     /// Rebuild draw items from the scene (on structure/geometry/material
@@ -1048,6 +1327,24 @@ impl MeshPass {
         }
         self.items.clear();
         self.wanted_models.clear();
+        self.meshes.retain(|m| !m.owned);
+        self.deforms.clear();
+        // Bind pose of rigs: every node's world matrix from its `transform`.
+        let mut rest: Vec<Mat4> = Vec::new();
+        if graph.ids.iter().any(|id| {
+            scene
+                .nodes
+                .get(id)
+                .is_some_and(|n| n.mesh.as_ref().is_some_and(|m| m.skin.is_some()))
+        }) {
+            for (i, id) in graph.ids.iter().enumerate() {
+                let local = scene.nodes.get(id).map_or(Mat4::IDENTITY, |n| {
+                    motion_sdk_core::graph::transform_matrix(&n.transform)
+                });
+                let parent = graph.parents[i].and_then(|p| rest.get(p as usize)).copied();
+                rest.push(parent.map_or(local, |p| p * local));
+            }
+        }
         let mut used = vec![false; self.meshes.len()];
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
@@ -1056,7 +1353,12 @@ impl MeshPass {
             let Some(mesh) = node.mesh.as_ref() else {
                 continue;
             };
-            let Some(mesh_idx) = self.mesh_index(device, queue, &mesh.geometry) else {
+            let rig = self.rig_index(device, queue, (graph, &rest), i as u32, mesh);
+            let mesh_idx = match rig.or_else(|| self.deform_index(device, queue, &mesh.geometry)) {
+                Some(m) => Some(m),
+                None => self.mesh_index(device, queue, &mesh.geometry),
+            };
+            let Some(mesh_idx) = mesh_idx else {
                 continue;
             };
             if mesh_idx as usize >= used.len() {
@@ -1143,6 +1445,9 @@ impl MeshPass {
         });
         for it in &mut self.items {
             it.mesh = remap[it.mesh as usize];
+        }
+        for d in &mut self.deforms {
+            d.mesh = remap[d.mesh as usize];
         }
         // State sorting: opaque first, grouped by mesh (one draw per mesh).
         self.items
@@ -1352,6 +1657,9 @@ impl MeshPass {
         self.frame.view_proj = view_proj.to_cols_array_2d();
         self.frame.cam_pos = [cam_pos.x, cam_pos.y, cam_pos.z, time];
         self.frame.fog_color[3] = focus;
+        if !self.deforms.is_empty() {
+            self.pose(&frame.world, time);
+        }
         for &(slot, node, pos, target) in &self.attached {
             let Some(m) = frame.world.get(node as usize) else {
                 continue;
@@ -1493,6 +1801,13 @@ impl MeshPass {
         queue.write_buffer(&self.frame_buf, 0, bytemuck::bytes_of(&self.frame));
         if self.water_level.is_some() {
             queue.write_buffer(&self.mirror_buf, 0, bytemuck::bytes_of(&self.mirror_frame));
+        }
+        for d in &self.deforms {
+            if let Some(m) = self.meshes.get(d.mesh as usize) {
+                if !d.out.is_empty() {
+                    queue.write_buffer(&m.vertices, 0, bytemuck::cast_slice(&d.out));
+                }
+            }
         }
         if !self.instance_data.is_empty() {
             queue.write_buffer(

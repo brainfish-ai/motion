@@ -1321,6 +1321,36 @@ fn check_texture_map(cx: &mut Ctx, map: &crate::TextureMap, base: String) {
     );
 }
 
+fn check_skin(cx: &mut Ctx, id: &str, skin: &crate::Skin, base: String) {
+    cx.range(
+        format!("{base}/bones"),
+        "bone count",
+        skin.bones.len() as f64,
+        1.0,
+        64.0,
+    );
+    for (i, b) in skin.bones.iter().enumerate() {
+        if b == id {
+            cx.report.error(
+                "out_of_range",
+                format!("{base}/bones/{i}"),
+                "a mesh can't be its own bone",
+                "add bone nodes (e.g. a chain of empty nodes) and list those",
+            );
+        } else if !cx.scene.nodes.contains_key(b) {
+            let fix = match did_you_mean(b, cx.scene.nodes.keys().map(String::as_str)) {
+                Some(s) => format!("did you mean node `{s}`?"),
+                None => "add a node with that id to act as the bone".into(),
+            };
+            cx.dangling(
+                format!("{base}/bones/{i}"),
+                format!("bone `{b}` is not a node (the mesh draws unbent)"),
+                fix,
+            );
+        }
+    }
+}
+
 fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     if let Some(preset) = r.strip_prefix(PRESET_REF_PREFIX) {
         if MaterialPreset::from_name(preset).is_none() {
@@ -1419,6 +1449,9 @@ fn check_nodes(cx: &mut Ctx) {
             }
             if let Some(inst) = &m.instances {
                 check_instances(cx, inst, format!("{base}/mesh/instances"));
+            }
+            if let Some(skin) = &m.skin {
+                check_skin(cx, id, skin, format!("{base}/mesh/skin"));
             }
         }
         if let Some(f) = &node.follow {
@@ -1950,6 +1983,15 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
             }
             if let Some(f) = m.fit {
                 pos(cx, "model", "fit", f);
+            }
+            if let Some(a) = &m.animation {
+                cx.range(
+                    format!("{base}/model/animation/speed"),
+                    "animation speed",
+                    a.speed as f64,
+                    -100.0,
+                    100.0,
+                );
             }
         }
         Geometry::Terrain(t) => {
@@ -2523,6 +2565,31 @@ mod tests {
         let ok = json!({"nodes": {"p": {"particles": {"preset": "sparks", "direction": [0, 1, 0],
             "spread": 40, "drag": 0.8, "glow": 5, "trail": true}}}});
         assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[test]
+    fn skin_bones_must_be_other_nodes() {
+        let leg = |bones: Value| {
+            json!({"nodes": {"hip": {}, "knee": {"parent": "hip"},
+                "leg": {"mesh": {"geometry": {"capsule": {}}, "skin": {"bones": bones}}}}})
+        };
+        assert!(issues(leg(json!(["hip", "knee"])), Mode::Final).is_empty());
+        let found = issues(leg(json!(["hip", "kne", "leg"])), Mode::Final);
+        let bad = found
+            .iter()
+            .find(|i| i.path == "/nodes/leg/mesh/skin/bones/1")
+            .expect("dangling bone");
+        assert_eq!(bad.code, "dangling_ref");
+        assert!(
+            bad.suggested_fix.contains("`knee`"),
+            "{}",
+            bad.suggested_fix
+        );
+        assert!(found
+            .iter()
+            .any(|i| i.path == "/nodes/leg/mesh/skin/bones/2" && i.code == "out_of_range"));
+        let found = issues(leg(json!([])), Mode::Final);
+        assert!(found.iter().any(|i| i.path == "/nodes/leg/mesh/skin/bones"));
     }
 
     #[test]
