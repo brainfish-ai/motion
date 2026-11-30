@@ -1321,6 +1321,36 @@ fn check_texture_map(cx: &mut Ctx, map: &crate::TextureMap, base: String) {
     );
 }
 
+fn check_skin(cx: &mut Ctx, id: &str, skin: &crate::Skin, base: String) {
+    cx.range(
+        format!("{base}/bones"),
+        "bone count",
+        skin.bones.len() as f64,
+        1.0,
+        64.0,
+    );
+    for (i, b) in skin.bones.iter().enumerate() {
+        if b == id {
+            cx.report.error(
+                "out_of_range",
+                format!("{base}/bones/{i}"),
+                "a mesh can't be its own bone",
+                "add bone nodes (e.g. a chain of empty nodes) and list those",
+            );
+        } else if !cx.scene.nodes.contains_key(b) {
+            let fix = match did_you_mean(b, cx.scene.nodes.keys().map(String::as_str)) {
+                Some(s) => format!("did you mean node `{s}`?"),
+                None => "add a node with that id to act as the bone".into(),
+            };
+            cx.dangling(
+                format!("{base}/bones/{i}"),
+                format!("bone `{b}` is not a node (the mesh draws unbent)"),
+                fix,
+            );
+        }
+    }
+}
+
 fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     if let Some(preset) = r.strip_prefix(PRESET_REF_PREFIX) {
         if MaterialPreset::from_name(preset).is_none() {
@@ -1419,6 +1449,9 @@ fn check_nodes(cx: &mut Ctx) {
             }
             if let Some(inst) = &m.instances {
                 check_instances(cx, inst, format!("{base}/mesh/instances"));
+            }
+            if let Some(skin) = &m.skin {
+                check_skin(cx, id, skin, format!("{base}/mesh/skin"));
             }
         }
         if let Some(f) = &node.follow {

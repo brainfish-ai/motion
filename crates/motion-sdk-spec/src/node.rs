@@ -156,6 +156,24 @@ pub struct Mesh {
     /// Draw many copies with a single instanced draw call.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instances: Option<Instances>,
+    /// Bend the mesh with a procedural rig: other nodes act as bones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<Skin>,
+}
+
+/// A procedural rig. Each vertex follows the bones nearest to it (weights
+/// blend smoothly across joints), measured in the bind pose: every node's
+/// `transform` without animation. Animate the bones (usually their
+/// rotation) and the mesh bends with them. A bone reaches from its origin
+/// to the origin of its first child in the list; the last bone in a chain
+/// is a point. Give the mesh enough rings to bend (capsules and cylinders
+/// have them).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Skin {
+    /// Node ids, root first, e.g. `["hip", "knee", "ankle"]` where each is a
+    /// child of the one before.
+    pub bones: Vec<String>,
 }
 
 /// Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.

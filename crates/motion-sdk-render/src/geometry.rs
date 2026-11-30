@@ -120,16 +120,20 @@ pub fn build(g: &Geometry) -> MeshData {
         } => lathe(&mut m, radius, 0.0, height, segments, true),
         Geometry::Capsule { radius, length } => {
             let half = length / 2.0;
-            // One continuous surface: bottom hemisphere, cylinder, top hemisphere.
-            let rows = 48;
+            // One continuous surface: top hemisphere, cylinder, bottom
+            // hemisphere (24 rows each end, 16 along the middle so a skinned
+            // capsule bends smoothly).
+            let (rows, a) = (64, 0.375);
             m.surface(64, rows, |u, v| {
                 let theta = u * TAU;
-                let (y, ring, ny) = if v < 0.5 {
-                    let phi = v * 2.0 * (PI / 2.0);
+                let (y, ring, ny) = if v <= a {
+                    let phi = v / a * (PI / 2.0);
                     let (s, c) = phi.sin_cos();
                     (half + c * radius, s * radius, c)
+                } else if v < 1.0 - a {
+                    (half - (v - a) / (1.0 - 2.0 * a) * length, radius, 0.0)
                 } else {
-                    let phi = PI / 2.0 + (v - 0.5) * 2.0 * (PI / 2.0);
+                    let phi = PI / 2.0 + (v - (1.0 - a)) / a * (PI / 2.0);
                     let (s, c) = phi.sin_cos();
                     (-half + c * radius, s * radius, c)
                 };
@@ -202,7 +206,8 @@ fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, segments: u32
     let seg = segments.clamp(3, 64);
     let half = height / 2.0;
     let slope = (r_bottom - r_top) / height.max(1e-6);
-    m.surface(seg, 1, |u, v| {
+    // Rings along the side so a skinned cylinder bends.
+    m.surface(seg, 8, |u, v| {
         let theta = u * TAU;
         let r = r_top + (r_bottom - r_top) * v;
         let dir = Vec3::new(-theta.cos(), 0.0, theta.sin());

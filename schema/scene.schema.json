@@ -2437,6 +2437,17 @@
         "receive_shadows": {
           "default": true,
           "type": "boolean"
+        },
+        "skin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Skin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Bend the mesh with a procedural rig: other nodes act as bones."
         }
       },
       "required": [
@@ -3640,6 +3651,23 @@
           "type": "string"
         }
       ]
+    },
+    "Skin": {
+      "additionalProperties": false,
+      "description": "A procedural rig. Each vertex follows the bones nearest to it (weights\nblend smoothly across joints), measured in the bind pose: every node's\n`transform` without animation. Animate the bones (usually their\nrotation) and the mesh bends with them. A bone reaches from its origin\nto the origin of its first child in the list; the last bone in a chain\nis a point. Give the mesh enough rings to bend (capsules and cylinders\nhave them).",
+      "properties": {
+        "bones": {
+          "description": "Node ids, root first, e.g. `[\"hip\", \"knee\", \"ankle\"]` where each is a\nchild of the one before.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "bones"
+      ],
+      "type": "object"
     },
     "Sky": {
       "additionalProperties": false,
