@@ -22,7 +22,7 @@
                             "dusk": {"ambient": {"color": "#a77bc4", "intensity": 0.75}},
                             "sun": {"directional": {"color": "#ff9a70", "intensity": 1.1, "direction": [0.29, -0.12, 0.95], "cast_shadows": true}},
                             "canopy": {"point": {"color": "#bfefff", "intensity": 30, "position": [3.6, 4.2, -44], "range": 18}},
-                            "shop": {"point": {"color": "#ffd59a", "intensity": 18, "position": [11, 2, -41], "range": 12}}
+                            "shop": {"point": {"color": "#ffd59a", "intensity": 9, "position": [11, 2, -41], "range": 12}}
                           },
                 "shadows": {"softness": 2, "strength": 0.5}
               },
@@ -48,12 +48,23 @@
                   "fog": {"density": 0.0011},
                   "reflections": "sunset"
                 },
-  "post": {"bloom": 0.9, "vignette": 0.25, "grain": 0.05, "tone_mapping": "agx", "msaa": 4},
+  "post": {
+            "bloom": 1.0,
+            "bloom_radius": 0.72,
+            "bloom_threshold": 1.5,
+            "mist": 0.18,
+            "vignette": 0.3,
+            "grain": 0.05,
+            "tone_mapping": "agx",
+            "grade": {"contrast": 1.08, "saturation": 1.15, "temperature": 0.15, "shadows": "#2a1838", "highlights": "#ffb070", "split": 0.25},
+            "msaa": 4
+          },
+  "textures": {"van_decal": {"src": "gas-station-van.png"}, "shop_inside": {"src": "gas-station-shop.png"}},
   "materials": {
                 "ground": {
                             "preset": "gravel",
-                            "color": "#9a7078",
-                            "surface": {"pattern": "gravel", "color": "#5a3c50", "scale": 0.09, "contrast": 0.6, "bump": 0.8}
+                            "color": "#62464a",
+                            "surface": {"pattern": "gravel", "color": "#2c1c24", "scale": 0.09, "contrast": 0.6, "bump": 0.8}
                           },
                 "rock": {"color": "#a88090", "roughness": 0.9, "surface": {"pattern": "rock", "color": "#5a4050", "scale": 0.15, "bump": 0.8}},
                 "scrub": {"color": "#8a6a58", "roughness": 1},
@@ -62,7 +73,7 @@
                               "roughness": 1,
                               "surface": {"pattern": "rock", "color": "#2e1e42", "scale": 14, "bump": 1.0, "contrast": 0.4}
                             },
-                "neon_cyan": {"color": "#40e0ff", "emissive": "#20d8ff", "emissive_intensity": 9},
+                "neon_cyan": {"color": "#40e0ff", "emissive": "#20d8ff", "emissive_intensity": 7},
                 "neon_pink": {"color": "#ff7fb0", "emissive": "#ff4f9a", "emissive_intensity": 4},
                 "canopy": {"preset": "weathered_paint", "color": "#e8e4ee", "surface": {"pattern": "rust", "contrast": 0.35, "scale": 0.8}},
                 "pole": {"color": "#d9d6df", "metalness": 0.6, "roughness": 0.4, "surface": {"pattern": "rust", "contrast": 0.5, "scale": 0.25}},
@@ -70,11 +81,12 @@
                 "pump_red": {"color": "#c8283a", "roughness": 0.5},
                 "shop_wall": {"preset": "stucco", "color": "#e88aa8"},
                 "shop_trim": {"color": "#4b8fd6", "roughness": 0.6},
-                "window": {"color": "#ffd88a", "emissive": "#ffc46a", "emissive_intensity": 3},
+                "window": {"color": "#ffd88a", "emissive": "#ffc46a", "emissive_intensity": 1.4, "emissive_map": {"texture": "shop_inside"}},
                 "sign": {"color": "#c8283a", "emissive": "#ff3040", "emissive_intensity": 1.5},
                 "sign_text": {"color": "#fff3c0", "emissive": "#fff0b0", "emissive_intensity": 5},
                 "van_body": {"color": "#3fb4b0", "roughness": 0.45, "clearcoat": 0.6},
                 "van_band": {"color": "#a8d05a", "roughness": 0.45},
+                "van_decal": {"color": "#ffffff", "roughness": 0.5, "map": {"texture": "van_decal"}},
                 "van_glass": {"color": "#1c2130", "metalness": 0.2, "roughness": 0.15},
                 "tyre": {"color": "#151515", "roughness": 0.9},
                 "headlight": {"color": "#fff8e0", "emissive": "#fff2c8", "emissive_intensity": 6},
@@ -331,6 +343,11 @@
                           "transform": {"position": [0, 0.95, 0]},
                           "mesh": {"geometry": {"box": {"size": [4.62, 0.5, 2.02]}}, "material": "van_band"}
                         },
+            "van_decal": {
+                           "parent": "van",
+                           "transform": {"position": [0.3, 0.98, 1.022]},
+                           "mesh": {"geometry": {"plane": {"size": [2.5, 0.9]}}, "material": "van_decal", "cast_shadows": false}
+                         },
             "van_glass": {
                             "parent": "van",
                             "transform": {"position": [0.1, 1.65, 0]},
