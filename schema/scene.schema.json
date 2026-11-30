@@ -654,6 +654,30 @@
       ],
       "type": "string"
     },
+    "Exclusion": {
+      "additionalProperties": false,
+      "description": "A circle on the ground (`[x, z]` in the terrain's local space).",
+      "properties": {
+        "center": {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "radius": {
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "center",
+        "radius"
+      ],
+      "type": "object"
+    },
     "ExportFormat": {
       "enum": [
         "mp4",
@@ -866,6 +890,39 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "FlatArea": {
+      "additionalProperties": false,
+      "description": "A flat region in a [`Terrain`].",
+      "properties": {
+        "center": {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "description": "Centre `[x, z]` in the terrain's local space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "falloff": {
+          "default": 10.0,
+          "format": "float",
+          "type": "number"
+        },
+        "radius": {
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "radius"
+      ],
       "type": "object"
     },
     "Fog": {
@@ -1297,6 +1354,19 @@
             "icosahedron"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seeded noise heightfield on the XZ plane: rolling ground, or ridged\nmountains with `\"ridged\": true`. Scatter rocks on it with the\n`on_terrain` instance layout.",
+          "properties": {
+            "terrain": {
+              "$ref": "#/$defs/Terrain"
+            }
+          },
+          "required": [
+            "terrain"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1534,6 +1604,19 @@
           },
           "required": [
             "ring"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Seeded placement on a `terrain` mesh node: rocks, pebbles, brush.\nMake this node a child of the terrain node (or give it the same\ntransform) so copies sit on the ground.",
+          "properties": {
+            "on_terrain": {
+              "$ref": "#/$defs/TerrainScatter"
+            }
+          },
+          "required": [
+            "on_terrain"
           ],
           "type": "object"
         },
@@ -3340,6 +3423,181 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Terrain": {
+      "additionalProperties": false,
+      "description": "A noise heightfield on the XZ plane, centred on the node.",
+      "properties": {
+        "flat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlatArea"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Keeps a flat area around `flat.center` and ramps the noise up past\n`radius` over `falloff`: a level lot with hills, or mountains only on\nthe horizon."
+        },
+        "height": {
+          "default": 2.0,
+          "description": "Peak height in world units.",
+          "format": "float",
+          "type": "number"
+        },
+        "octaves": {
+          "default": 5,
+          "description": "Noise octaves (1..8): more adds finer detail.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resolution": {
+          "default": 128,
+          "description": "Grid cells per side (2..512). Higher is smoother and heavier.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ridged": {
+          "default": false,
+          "description": "Sharp ridged crests (mountains) instead of rolling hills.",
+          "type": "boolean"
+        },
+        "scale": {
+          "default": 20.0,
+          "description": "Feature size in world units (distance between hills).",
+          "format": "float",
+          "type": "number"
+        },
+        "seed": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "size": {
+          "default": [
+            100.0,
+            100.0
+          ],
+          "description": "Width (x) and depth (z) in world units.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "TerrainScatter": {
+      "additionalProperties": false,
+      "description": "Seeded scatter on a terrain node (see [`Instances::OnTerrain`]).",
+      "properties": {
+        "align": {
+          "default": false,
+          "description": "Lean copies along the ground's slope.",
+          "type": "boolean"
+        },
+        "area": {
+          "description": "`[width, depth]` of the area to fill, centred on the terrain.\nDefaults to the whole terrain.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "clump": {
+          "default": 0.0,
+          "description": "Clumping 0..1: copies gather in noise-driven patches instead of\nspreading evenly.",
+          "format": "float",
+          "type": "number"
+        },
+        "colors": {
+          "description": "Random per-copy tint, picked from this list.",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "count": {
+          "description": "Copies to place (fewer when masks reject spots).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "exclude": {
+          "description": "Keep-out circles (the road, the lot, the building).",
+          "items": {
+            "$ref": "#/$defs/Exclusion"
+          },
+          "type": "array"
+        },
+        "max_slope": {
+          "default": 90.0,
+          "description": "Skip spots steeper than this many degrees.",
+          "format": "float",
+          "type": "number"
+        },
+        "scale": {
+          "default": [
+            0.699999988079071,
+            1.2999999523162842
+          ],
+          "description": "Uniform scale range `[min, max]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "seed": {
+          "description": "Overrides the scene seed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sink": {
+          "default": 0.0,
+          "description": "Push copies this far into the ground (half-buried rocks).",
+          "format": "float",
+          "type": "number"
+        },
+        "squash": {
+          "default": 0.0,
+          "description": "Extra random vertical squash/stretch, 0..1 (flat pebbles, tall brush).",
+          "format": "float",
+          "type": "number"
+        },
+        "terrain": {
+          "description": "Id of a node whose mesh geometry is a `terrain`.",
+          "type": "string"
+        },
+        "tilt": {
+          "default": 0.0,
+          "description": "Random tilt in degrees (rocks lean, brush sways).",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "terrain",
+        "count"
+      ],
       "type": "object"
     },
     "Text": {

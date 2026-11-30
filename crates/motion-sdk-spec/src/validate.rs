@@ -1291,6 +1291,46 @@ fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
             );
             check_motion(cx, &format!("{base}/path"), p.brake, p.gap, &p.stops, len);
         }
+        Instances::OnTerrain(t) => {
+            let b = format!("{base}/on_terrain");
+            let is_terrain = cx
+                .scene
+                .nodes
+                .get(&t.terrain)
+                .and_then(|n| n.mesh.as_ref())
+                .map(|m| matches!(m.geometry, Geometry::Terrain(_)));
+            match is_terrain {
+                None => cx.dangling(
+                    format!("{b}/terrain"),
+                    format!("no terrain node `{}`", t.terrain),
+                    "add a node with a `terrain` mesh, or point at an existing one".into(),
+                ),
+                Some(false) => cx.report.error(
+                    "invalid_ref",
+                    format!("{b}/terrain"),
+                    format!("node `{}` is not a terrain mesh", t.terrain),
+                    "point at a node whose geometry is `{\"terrain\": {...}}`",
+                ),
+                Some(true) => {}
+            }
+            if !(t.scale[0] > 0.0 && t.scale[1] >= t.scale[0]) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{b}/scale"),
+                    "scale must be [min, max] with 0 < min <= max",
+                    "use e.g. [0.6, 1.4]",
+                );
+            }
+            cx.range(format!("{b}/squash"), "squash", t.squash as f64, 0.0, 1.0);
+            cx.range(format!("{b}/clump"), "clump", t.clump as f64, 0.0, 1.0);
+            cx.range(
+                format!("{b}/max_slope"),
+                "max_slope",
+                t.max_slope as f64,
+                0.0,
+                90.0,
+            );
+        }
         _ => {}
     }
 }
@@ -1575,6 +1615,35 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 0.0,
                 6.0,
             );
+        }
+        Geometry::Terrain(t) => {
+            pos(cx, "terrain", "size", t.size[0].min(t.size[1]));
+            pos(cx, "terrain", "scale", t.scale);
+            let b = format!("{base}/terrain");
+            cx.range(
+                format!("{b}/resolution"),
+                "terrain resolution",
+                t.resolution as f64,
+                2.0,
+                512.0,
+            );
+            cx.range(
+                format!("{b}/octaves"),
+                "terrain octaves",
+                t.octaves as f64,
+                1.0,
+                8.0,
+            );
+            if let Some(f) = &t.flat {
+                if f.radius < 0.0 {
+                    cx.report.error(
+                        "out_of_range",
+                        format!("{b}/flat/radius"),
+                        "flat radius must be >= 0",
+                        "use e.g. 20",
+                    );
+                }
+            }
         }
     }
 }

@@ -223,6 +223,10 @@ pub enum Geometry {
         #[serde(default)]
         detail: u32,
     },
+    /// Seeded noise heightfield on the XZ plane: rolling ground, or ridged
+    /// mountains with `"ridged": true`. Scatter rocks on it with the
+    /// `on_terrain` instance layout.
+    Terrain(crate::Terrain),
 }
 
 fn unit3() -> Vec3 {
