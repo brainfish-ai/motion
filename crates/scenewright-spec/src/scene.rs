@@ -6,7 +6,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Camera, Environment, Lighting, Material, Node, PostFx, StateMachine, Timeline, SPEC_VERSION,
+    Camera, Environment, ExportTarget, Lighting, Material, Node, PostFx, StateMachine, Timeline,
+    SPEC_VERSION,
 };
 
 /// A complete Scenewright scene.
@@ -39,6 +40,8 @@ pub struct Scene {
     pub clips: BTreeMap<String, Timeline>,
     /// Interactive state machines keyed by name (all run in parallel).
     pub state_machines: BTreeMap<String, StateMachine>,
+    /// Named export targets (`x_square`, `slide`, ...).
+    pub exports: BTreeMap<String, ExportTarget>,
 }
 
 impl Default for Scene {
@@ -57,6 +60,7 @@ impl Default for Scene {
             timeline: Timeline::default(),
             clips: BTreeMap::new(),
             state_machines: BTreeMap::new(),
+            exports: BTreeMap::new(),
         }
     }
 }
