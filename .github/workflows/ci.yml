@@ -193,7 +193,14 @@ jobs:
       fail-fast: false
       matrix:
         # Keep in sync with `scripts/e2e-shards.sh list` (web-build checks coverage).
-        shard: [playground-webgpu, playground-webgl2-renders, playground-webgl2-rest, city-drive, city-webgpu]
+        shard:
+          - playground-webgpu-renders
+          - playground-webgpu-rest
+          - playground-webgl2-renders
+          - playground-webgl2-patches
+          - playground-webgl2-rest
+          - city-drive
+          - city-webgpu
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
