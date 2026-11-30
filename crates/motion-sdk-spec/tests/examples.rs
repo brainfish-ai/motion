@@ -20,7 +20,7 @@ fn load(name: &str) -> String {
 }
 
 /// Benchmark recreations of viral posts (examples/benchmarks/).
-const BENCHMARKS: [&str; 1] = ["benchmarks/city-block.json"];
+const BENCHMARKS: [&str; 2] = ["benchmarks/city-block.json", "benchmarks/gas-station.json"];
 
 fn esc(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
