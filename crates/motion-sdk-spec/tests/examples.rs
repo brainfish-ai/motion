@@ -153,7 +153,17 @@ fn viral_loop_has_every_x_aspect_ratio() {
         .map(|r| (r.width, r.height))
         .collect();
     ratios.sort();
+    ratios.dedup();
     assert_eq!(ratios, vec![(1080, 1080), (1080, 1920), (1920, 1080)]);
+    for p in ["tiktok", "instagram_reel", "linkedin"] {
+        assert!(
+            scene
+                .exports
+                .values()
+                .any(|e| e.preset.map(|x| x.name()) == Some(p)),
+            "{p} export"
+        );
+    }
     assert!(scene.stats().mesh_instances >= 25);
 }
 
