@@ -475,6 +475,7 @@ impl MeshPass {
             EnvironmentMap::City => 3.0,
             EnvironmentMap::Night => 4.0,
         };
+        let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
         let (fog_density, fog_color) = match &env.fog {
             Some(f) => (f.density, linear(f.color)),
@@ -679,8 +680,11 @@ fn build_pipelines(
     (pipeline(false), pipeline(true))
 }
 
-/// Scale from spec light intensities to shader radiance.
-const LIGHT_SCALE: f32 = std::f32::consts::PI;
+/// Scale from spec light intensities to shader radiance (Three.js-like:
+/// a white directional light of intensity 1 gives `base / PI` at normal incidence).
+const LIGHT_SCALE: f32 = 1.0;
+/// Ambient lights fill gently; the environment carries most indirect light.
+const AMBIENT_SCALE: f32 = 0.5;
 
 fn push_draw(draws: &mut Vec<Draw>, mesh: u32, first: u32) {
     match draws.last_mut() {
