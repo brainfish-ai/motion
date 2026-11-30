@@ -150,8 +150,13 @@ lights = {
     "night": {"ambient": {"color": "#33405a", "intensity": 0.35}},
     "moon": {"directional": {"color": "#8fa4cc", "intensity": 0.25, "direction": [0.3, -0.8, 0.5], "cast_shadows": True}},
 }
+# lights riding on the truck: two headlight spots, the amber beacons, the spinner glow
+lights["head_l"] = {"spot": {"color": "#fff1d8", "intensity": 90, "position": [-0.95, 1.42, -4.4], "target": [-1.6, 0, -26], "angle": 24, "penumbra": 0.5, "parent": T}}
+lights["head_r"] = {"spot": {"color": "#fff1d8", "intensity": 90, "position": [0.95, 1.42, -4.4], "target": [1.8, 0, -26], "angle": 24, "penumbra": 0.5, "parent": T}}
+lights["beacon"] = {"point": {"color": "#ff9a20", "intensity": 14, "position": [0, 3.9, -2.4], "range": 16, "parent": T}}
+lights["spinner"] = {"point": {"color": "#ffb060", "intensity": 6, "position": [0, 0.9, 4.8], "range": 8, "parent": T}}
 # lamps near where the shots are (truck centre z = -SPEED*t)
-for k, i in enumerate([0, 1, 2, 3, 4, 5]):
+for k, i in enumerate([0, 1, 2]):
     z = 20 - 36 * i
     lights[f"lamp{k}"] = {"point": {"color": "#ffcf94", "intensity": 55, "position": [-5.0, 8.4, z], "range": 26}}
 
@@ -196,7 +201,7 @@ scene = {
     "lighting": {"rig": None, "lights": lights, "shadows": {"softness": 2.0, "strength": 0.45}},
     "environment": {"background": {"sky": {"zenith": "#020306", "horizon": "#151a24", "ground": "#05060a", "sun": None, "clouds": None, "haze": 0.3,
                     "glow": {"color": "#ff9a50", "intensity": 0.35, "azimuth": 0, "width": 90, "height": 6}}},
-                    "fog": {"color": "#10141c", "density": 0.012}, "reflections": "none"},
+                    "fog": {"color": "#10141c", "density": 0.012, "scatter": 1.0}, "reflections": "none"},
     "post": {"bloom": 0.8, "bloom_radius": 0.65, "mist": 0.3, "vignette": 0.35, "grain": 0.05, "tone_mapping": "agx", "msaa": 4,
              "grade": {"contrast": 1.1, "saturation": 1.05, "temperature": 0.05, "shadows": "#0c1420", "highlights": "#ffd8a8", "split": 0.3}},
     "paths": {"road": {"polyline": {"points": [[LANE, 0, Z0], [LANE, 0, -380]]}}},
