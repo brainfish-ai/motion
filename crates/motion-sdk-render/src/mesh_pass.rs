@@ -107,23 +107,24 @@ enum Variant {
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
 pub(crate) fn surface_source() -> String {
     let mut src = crate::shader!("mesh.wgsl").to_owned();
-    // Whole lines of the minified source (no indentation).
+    // Whole lines of the minified source (see build.rs: no indentation, no
+    // spaces beside punctuation).
     let edits = [
         (
-            "\n@location(4) @interpolate(flat) params: vec4<f32>,\n",
-            "\n@location(4) @interpolate(flat) params: vec4<f32>,\n@location(5) @interpolate(flat) origin: vec3<f32>,\n",
+            "\n@location(4)@interpolate(flat)params:vec4<f32>,\n",
+            "\n@location(4)@interpolate(flat)params:vec4<f32>,\n@location(5)@interpolate(flat)origin:vec3<f32>,\n",
         ),
         (
-            "\nout.params = v.params;\n",
-            "\nout.params = v.params;\nout.origin = v.m3.xyz;\n",
+            "\nout.params=v.params;\n",
+            "\nout.params=v.params;\nout.origin=v.m3.xyz;\n",
         ),
         (
-            "\nlet nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
-            "\nlet sf = surface(u32(in.params.x + 0.5), in.world_pos, in.origin, n, base);\nbase = sf.base;\nn = sf.n;\nlet nv = clamp(abs(dot(n, v)), 1e-4, 1.0);\n",
+            "\nlet nv=clamp(abs(dot(n,v)),1e-4,1.0);\n",
+            "\nlet sf=surface(u32(in.params.x+0.5),in.world_pos,in.origin,n,base);\nbase=sf.base;\nn=sf.n;\nlet nv=clamp(abs(dot(n,v)),1e-4,1.0);\n",
         ),
         (
-            "\nlet rough = clamp(mat.pbr.y, 0.03, 1.0);\n",
-            "\nlet rough = clamp(mat.pbr.y * sf.rough, 0.03, 1.0);\n",
+            "\nlet rough=clamp(mat.pbr.y,0.03,1.0);\n",
+            "\nlet rough=clamp(mat.pbr.y*sf.rough,0.03,1.0);\n",
         ),
     ];
     for (from, to) in edits {
