@@ -4208,6 +4208,17 @@
           ],
           "description": "Camera at the end of the shot (unset fields stay as at the start)."
         },
+        "transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShotTransition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the cut into this shot looks (default: a hard cut). Centred on\nthe cut, half before it and half after. Authoring builds."
+        },
         "via": {
           "description": "Waypoints between `camera` and `to`: the camera flies one smooth\ncurve through each in order at an even speed (`easing` shapes the\nwhole flight). Unset fields carry over from the point before. Without\n`to`, the last waypoint is the end.",
           "items": {
@@ -4284,6 +4295,91 @@
         }
       },
       "type": "object"
+    },
+    "ShotTransition": {
+      "description": "A full-frame transition over a cut.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The frame flashes to `color` at the cut and quickly fades back.",
+          "properties": {
+            "flash": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#ffffff"
+                },
+                "duration": {
+                  "default": 0.25,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "flash"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fade through `color` (black by default).",
+          "properties": {
+            "fade": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#000000"
+                },
+                "duration": {
+                  "default": 0.5,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "fade"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A solid `color` panel sweeps across to cover the frame by the cut,\nthen sweeps on to uncover the new shot. `angle` is the sweep\ndirection in degrees (0 left to right, 90 top to bottom).",
+          "properties": {
+            "wipe": {
+              "additionalProperties": false,
+              "properties": {
+                "angle": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#ffffff"
+                },
+                "duration": {
+                  "default": 0.5,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "wipe"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ShowWhen": {
       "additionalProperties": false,

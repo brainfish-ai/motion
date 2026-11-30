@@ -75,6 +75,10 @@ struct PostUniform {
     grade: [[f32; 4]; 3],
     /// DOF on, grade on, exposure multiplier, _.
     extra: [f32; 4],
+    /// Shot transition: kind (0 none, 1 cover, 2 wipe on, 3 wipe off),
+    /// amount, angle (rad), _; then its linear colour + alpha.
+    trans: [f32; 4],
+    trans_color: [f32; 4],
 }
 
 /// Pack a [`Sky`] for composite.wgsl. Colours stay sRGB; the shader
@@ -285,6 +289,9 @@ struct Settings {
     fps: u32,
     design_aspect: f32,
     camera: motion_sdk_spec::Camera,
+    /// Shots, for their transitions.
+    #[cfg(feature = "motion-graphics")]
+    shots: Vec<motion_sdk_spec::Shot>,
 }
 
 /// Headless renderer. Load a scene once, then apply patch change sets with
@@ -355,6 +362,8 @@ impl Renderer {
                 fps: scene.canvas.fps,
                 design_aspect: scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32,
                 camera: scene.camera.clone(),
+                #[cfg(feature = "motion-graphics")]
+                shots: scene.shots.clone(),
             },
             composite,
             sized: None,
@@ -629,6 +638,10 @@ impl Renderer {
         }
         if d.contains(Dirty::CAMERA) {
             self.settings.camera = scene.camera.clone();
+            #[cfg(feature = "motion-graphics")]
+            {
+                self.settings.shots = scene.shots.clone();
+            }
         }
         self.settings.seed = scene.seed;
         self.settings.fps = scene.canvas.fps;
@@ -864,9 +877,20 @@ impl Renderer {
             }
             None => ([[0.0; 4]; 3], 0.0),
         };
+        #[allow(unused_mut)]
+        let (mut trans, mut trans_color) = ([0.0; 4], [0.0; 4]);
+        #[cfg(feature = "motion-graphics")]
+        if let Some(([kind, k, angle], col)) =
+            motion_sdk_spec::shot::transition_at(&self.settings.shots, t)
+        {
+            trans = [kind, k, angle, 0.0];
+            trans_color = crate::working(col, legacy);
+        }
         let dof_on = self.sized.as_ref().is_some_and(|s| s.dof.is_some());
         let bloom_on = p.bloom > 0.0 || p.mist > 0.0;
         PostUniform {
+            trans,
+            trans_color,
             grade,
             extra: [
                 if dof_on { 1.0 } else { 0.0 },
