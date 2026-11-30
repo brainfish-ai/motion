@@ -289,6 +289,14 @@ impl SpritePass {
         self.atlas.dirty = false;
     }
 
+    pub fn atlas_mut(&mut self) -> &mut Atlas {
+        &mut self.atlas
+    }
+
+    pub fn missing_fonts(&self) -> u32 {
+        self.atlas.missing
+    }
+
     /// Rebuild text layouts and particle systems (on structure/content changes).
     pub fn rebuild(
         &mut self,
@@ -299,6 +307,7 @@ impl SpritePass {
     ) {
         self.texts.clear();
         self.particles.clear();
+        self.atlas.missing = 0;
         let mut total = 0usize;
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {

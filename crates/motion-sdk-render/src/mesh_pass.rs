@@ -14,7 +14,6 @@ use motion_sdk_core::{FrameState, SceneGraph};
 use motion_sdk_spec::{
     EnvironmentMap, Geometry, Instance, Light, Material, MaterialPreset, Scene, PRESET_REF_PREFIX,
 };
-use wgpu::util::DeviceExt;
 
 use crate::geometry::{self, Vertex};
 use crate::{linear, DEPTH_FORMAT, HDR_FORMAT};
@@ -107,6 +106,8 @@ struct Item {
     transparent: bool,
     /// Shadow flags: 1 = casts, 2 = receives.
     shadow_flags: f32,
+    /// Hit-testable by pointer input.
+    interactive: bool,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -168,6 +169,36 @@ pub(crate) struct MeshPass {
     shadow_view: wgpu::TextureView,
     shadow_light: Option<ShadowLight>,
     shadow_enabled: bool,
+}
+
+/// A buffer filled through the queue rather than `mapped_at_creation`: some
+/// WebGPU implementations (e.g. Chrome on SwiftShader) refuse mapped-at-creation
+/// allocations, and the queue path behaves the same everywhere.
+fn upload_buffer(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    data: &[u8],
+    usage: wgpu::BufferUsages,
+) -> wgpu::Buffer {
+    let align = wgpu::COPY_BUFFER_ALIGNMENT as usize;
+    let size = data.len().div_ceil(align).max(1) * align;
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: size as u64,
+        usage: usage | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let whole = data.len() / align * align;
+    if whole > 0 {
+        queue.write_buffer(&buffer, 0, &data[..whole]);
+    }
+    if whole < data.len() {
+        let mut tail = [0u8; 4];
+        tail[..data.len() - whole].copy_from_slice(&data[whole..]);
+        queue.write_buffer(&buffer, whole as u64, &tail[..align]);
+    }
+    buffer
 }
 
 fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
@@ -390,21 +421,25 @@ impl MeshPass {
         map
     }
 
-    fn mesh_index(&mut self, device: &wgpu::Device, g: &Geometry) -> u32 {
+    fn mesh_index(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, g: &Geometry) -> u32 {
         if let Some(i) = self.meshes.iter().position(|m| &m.geometry == g) {
             return i as u32;
         }
         let data = geometry::build(g);
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("vertices"),
-            contents: bytemuck::cast_slice(&data.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("indices"),
-            contents: bytemuck::cast_slice(&data.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+        let vertices = upload_buffer(
+            device,
+            queue,
+            "vertices",
+            bytemuck::cast_slice(&data.vertices),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let indices = upload_buffer(
+            device,
+            queue,
+            "indices",
+            bytemuck::cast_slice(&data.indices),
+            wgpu::BufferUsages::INDEX,
+        );
         self.meshes.push(GpuMesh {
             geometry: g.clone(),
             vertices,
@@ -428,10 +463,13 @@ impl MeshPass {
         self.items.clear();
         let mut used = vec![false; self.meshes.len()];
         for (i, id) in graph.ids.iter().enumerate() {
-            let Some(mesh) = scene.nodes.get(id).and_then(|n| n.mesh.as_ref()) else {
+            let Some(node) = scene.nodes.get(id) else {
                 continue;
             };
-            let mesh_idx = self.mesh_index(device, &mesh.geometry);
+            let Some(mesh) = node.mesh.as_ref() else {
+                continue;
+            };
+            let mesh_idx = self.mesh_index(device, queue, &mesh.geometry);
             if mesh_idx as usize >= used.len() {
                 used.resize(mesh_idx as usize + 1, false);
             }
@@ -472,6 +510,7 @@ impl MeshPass {
                 material: mat.index,
                 transparent: mat.transparent,
                 shadow_flags,
+                interactive: node.interactive,
                 instances,
             });
         }
@@ -601,6 +640,48 @@ impl MeshPass {
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
+    }
+
+    /// Nearest interactive, visible mesh node hit by the ray (bounding-sphere
+    /// test per instance) and the hit distance along `dir` (normalized).
+    pub fn pick(&self, frame: &FrameState, origin: Vec3, dir: Vec3) -> Option<(u32, f32)> {
+        let mut best: Option<(u32, f32)> = None;
+        for item in &self.items {
+            let n = item.node as usize;
+            if !item.interactive
+                || n >= frame.world.len()
+                || !frame.world_visible[n]
+                || frame.world_opacity[n] <= 0.0
+            {
+                continue;
+            }
+            let radius = self.meshes[item.mesh as usize].radius;
+            for (local, _) in &item.instances {
+                let model = frame.world[n] * *local;
+                let center = model.w_axis.truncate();
+                let scale = model
+                    .x_axis
+                    .truncate()
+                    .length()
+                    .max(model.y_axis.truncate().length())
+                    .max(model.z_axis.truncate().length());
+                let r = radius * scale;
+                // Ray / sphere: |o + t d - c|^2 = r^2.
+                let oc = origin - center;
+                let b = oc.dot(dir);
+                let c = oc.length_squared() - r * r;
+                let disc = b * b - c;
+                if disc < 0.0 {
+                    continue;
+                }
+                let sq = disc.sqrt();
+                let t = if -b - sq >= 0.0 { -b - sq } else { -b + sq };
+                if t >= 0.0 && best.is_none_or(|(_, bt)| t < bt) {
+                    best = Some((item.node, t));
+                }
+            }
+        }
+        best
     }
 
     /// Per-frame CPU work: cull and batch instances (no allocation once

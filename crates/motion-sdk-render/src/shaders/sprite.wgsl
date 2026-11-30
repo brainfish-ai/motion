@@ -92,7 +92,7 @@ fn fs_sprite(in: VsOut) -> @location(0) vec4<f32> {
     let d = length(in.local) * 2.0;
     var cov = 1.0;
     if (kind == 0) {
-        cov = textureSample(atlas, samp, in.uv).r;
+        cov = textureSampleLevel(atlas, samp, in.uv, 0.0).r;
     } else if (kind == 1) {
         // Glow dot with a faint cross flare.
         let core = exp(-d * d * 60.0) + exp(-d * d * 12.0) * 0.25;

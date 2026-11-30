@@ -1,6 +1,6 @@
 [package]
 name = "motion-sdk-wasm"
-description = "Motion SDK WebAssembly bindings for the browser (WebGPU with WebGL2 fallback) (planned)."
+description = "Motion SDK in the browser: the renderer on WebGPU (or WebGL2) behind a one-call-per-frame API."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,8 +9,27 @@ repository.workspace = true
 authors.workspace = true
 publish = false
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["webgpu"]
+# Browser backends. Each build gets one: the small WebGPU bundle, and a WebGL2
+# fallback bundle (wgpu-core + naga) the loader fetches only when needed.
+webgpu = ["wgpu/webgpu"]
+webgl = ["wgpu/webgl"]
+
 [dependencies]
+motion-sdk-spec.workspace = true
+motion-sdk-core.workspace = true
 motion-sdk-render.workspace = true
+serde_json.workspace = true
+wgpu.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["HtmlCanvasElement", "console"] }
 
 [lints]
 workspace = true

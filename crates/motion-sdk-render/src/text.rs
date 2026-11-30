@@ -1,12 +1,14 @@
-//! Text: bundled fonts, a shared glyph atlas, and layout into glyph quads.
+//! Text: fonts, a shared glyph atlas, and layout into glyph quads.
 //!
-//! Glyphs are rasterized once (coverage masks at a fixed pixel size) into a
+//! Natively the six OFL fonts are compiled in (feature `embedded-fonts`); the
+//! browser build loads them on demand ([`Fonts::insert`]) so the wasm stays
+//! small. Glyphs are rasterized once (coverage masks at a fixed pixel size) into a
 //! single R8 atlas shared by all text nodes; each text node becomes a list of
 //! quads in node-local world units. Layout is deterministic.
 
 use std::collections::HashMap;
 
-use ab_glyph::{point, Font as _, FontRef, Glyph, GlyphId, PxScale, ScaleFont};
+use ab_glyph::{point, Font as _, FontArc, Glyph, GlyphId, PxScale, ScaleFont};
 use motion_sdk_spec::{Font, Text, TextAlign};
 
 /// Atlas edge in pixels (fits WebGL2's minimum max texture size).
@@ -15,6 +17,41 @@ pub const ATLAS_SIZE: u32 = 2048;
 const RASTER_PX: f32 = 112.0;
 const PAD: u32 = 2;
 
+/// Every spec font, in slot order.
+pub const ALL_FONTS: [Font; 6] = [
+    Font::Inter,
+    Font::InterBold,
+    Font::SpaceGrotesk,
+    Font::JetbrainsMono,
+    Font::PlayfairDisplay,
+    Font::DisplayBlack,
+];
+
+/// Font file name under `assets/fonts/` (also what the web loader fetches).
+pub fn font_file(f: Font) -> &'static str {
+    match f {
+        Font::Inter => "inter-regular.ttf",
+        Font::InterBold => "inter-bold.ttf",
+        Font::SpaceGrotesk => "space-grotesk-semibold.ttf",
+        Font::JetbrainsMono => "jetbrains-mono-regular.ttf",
+        Font::PlayfairDisplay => "playfair-display-bold.ttf",
+        Font::DisplayBlack => "inter-black.ttf",
+    }
+}
+
+/// Slot of a font in [`ALL_FONTS`] and in [`Fonts::missing`] bit masks.
+pub fn font_index(f: Font) -> usize {
+    match f {
+        Font::Inter => 0,
+        Font::InterBold => 1,
+        Font::SpaceGrotesk => 2,
+        Font::JetbrainsMono => 3,
+        Font::PlayfairDisplay => 4,
+        Font::DisplayBlack => 5,
+    }
+}
+
+#[cfg(feature = "embedded-fonts")]
 static FONT_DATA: [&[u8]; 6] = [
     include_bytes!("../assets/fonts/inter-regular.ttf"),
     include_bytes!("../assets/fonts/inter-bold.ttf"),
@@ -24,14 +61,44 @@ static FONT_DATA: [&[u8]; 6] = [
     include_bytes!("../assets/fonts/inter-black.ttf"),
 ];
 
-fn font_index(f: Font) -> usize {
-    match f {
-        Font::Inter => 0,
-        Font::InterBold => 1,
-        Font::SpaceGrotesk => 2,
-        Font::JetbrainsMono => 3,
-        Font::PlayfairDisplay => 4,
-        Font::DisplayBlack => 5,
+/// The loaded font faces, one optional slot per spec font.
+#[derive(Clone, Default)]
+pub struct Fonts {
+    faces: [Option<FontArc>; 6],
+}
+
+impl Fonts {
+    /// No fonts loaded; text using a font renders once it is inserted.
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    /// The compiled-in fonts.
+    #[cfg(feature = "embedded-fonts")]
+    pub fn bundled() -> Self {
+        let mut f = Self::empty();
+        for (slot, data) in FONT_DATA.iter().enumerate() {
+            f.faces[slot] = Some(FontArc::try_from_slice(data).expect("bundled font parses"));
+        }
+        f
+    }
+
+    /// Bundled fonts when compiled in, otherwise none.
+    pub fn default_set() -> Self {
+        #[cfg(feature = "embedded-fonts")]
+        return Self::bundled();
+        #[cfg(not(feature = "embedded-fonts"))]
+        Self::empty()
+    }
+
+    /// Load a TrueType/OpenType font into `font`'s slot.
+    pub fn insert(&mut self, font: Font, data: Vec<u8>) -> Result<(), ab_glyph::InvalidFont> {
+        self.faces[font_index(font)] = Some(FontArc::try_from_vec(data)?);
+        Ok(())
+    }
+
+    pub fn contains(&self, font: Font) -> bool {
+        self.faces[font_index(font)].is_some()
     }
 }
 
@@ -55,7 +122,10 @@ struct Entry {
 }
 
 pub struct Atlas {
-    fonts: Vec<FontRef<'static>>,
+    fonts: Fonts,
+    /// Bit mask (by [`font_index`]) of fonts that laid-out text needed but
+    /// that are not loaded.
+    pub missing: u32,
     pub data: Vec<u8>,
     entries: HashMap<(u8, u16), Option<Entry>>,
     cursor: [u32; 2],
@@ -72,13 +142,15 @@ impl Default for Atlas {
 }
 
 impl Atlas {
+    /// An atlas over [`Fonts::default_set`].
     pub fn new() -> Self {
-        let fonts = FONT_DATA
-            .iter()
-            .map(|d| FontRef::try_from_slice(d).expect("bundled font parses"))
-            .collect();
+        Self::with_fonts(Fonts::default_set())
+    }
+
+    pub fn with_fonts(fonts: Fonts) -> Self {
         Self {
             fonts,
+            missing: 0,
             data: vec![0; (ATLAS_SIZE * ATLAS_SIZE) as usize],
             entries: HashMap::new(),
             cursor: [PAD, PAD],
@@ -93,7 +165,7 @@ impl Atlas {
         if let Some(e) = self.entries.get(&key) {
             return *e;
         }
-        let f = &self.fonts[font];
+        let f = self.fonts.faces[font].as_ref()?;
         let glyph: Glyph = id.with_scale_and_position(PxScale::from(RASTER_PX), point(0.0, 0.0));
         let entry = f.outline_glyph(glyph).and_then(|og| {
             let b = og.px_bounds();
@@ -130,10 +202,25 @@ impl Atlas {
         entry
     }
 
-    /// Lay out a text node into quads (appended to `out`).
+    /// Load a font (glyphs of other fonts stay cached).
+    pub fn insert_font(&mut self, font: Font, data: Vec<u8>) -> Result<(), ab_glyph::InvalidFont> {
+        self.fonts.insert(font, data)?;
+        self.missing &= !(1 << font_index(font));
+        Ok(())
+    }
+
+    pub fn fonts(&self) -> &Fonts {
+        &self.fonts
+    }
+
+    /// Lay out a text node into quads (appended to `out`). Text whose font is
+    /// not loaded produces no quads and is recorded in [`Atlas::missing`].
     pub fn layout(&mut self, text: &Text, out: &mut Vec<GlyphQuad>) {
         let fi = font_index(text.font);
-        let font = self.fonts[fi].clone();
+        let Some(font) = self.fonts.faces[fi].clone() else {
+            self.missing |= 1 << fi;
+            return;
+        };
         let scaled = font.as_scaled(PxScale::from(RASTER_PX));
         let cap_px = font
             .outline_glyph(font.glyph_id('H').with_scale(PxScale::from(RASTER_PX)))
@@ -247,6 +334,26 @@ mod tests {
 
     fn text(json: &str) -> Text {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn missing_fonts_are_reported_then_loaded() {
+        let mut atlas = Atlas::with_fonts(Fonts::empty());
+        let t = text(r#"{"content": "Hi", "font": "space_grotesk"}"#);
+        let mut q = Vec::new();
+        atlas.layout(&t, &mut q);
+        assert!(q.is_empty());
+        assert_eq!(atlas.missing, 1 << font_index(Font::SpaceGrotesk));
+        let data = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/fonts/space-grotesk-semibold.ttf"
+        ))
+        .unwrap();
+        atlas.insert_font(Font::SpaceGrotesk, data).unwrap();
+        assert_eq!(atlas.missing, 0);
+        atlas.layout(&t, &mut q);
+        assert_eq!(q.len(), 2);
+        assert!(atlas.insert_font(Font::Inter, vec![1, 2, 3]).is_err());
     }
 
     #[test]
