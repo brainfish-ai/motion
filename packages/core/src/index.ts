@@ -212,6 +212,11 @@ export class Player {
     return this.engine.last_error();
   }
 
+  /** The first uncaptured GPU error or device loss, if any. */
+  gpuError(): string {
+    return this.engine.gpu_error();
+  }
+
   destroy(): void {
     cancelAnimationFrame(this.raf);
     for (const off of this.cleanup) off();

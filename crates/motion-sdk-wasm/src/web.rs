@@ -1,5 +1,7 @@
 //! wasm-bindgen glue: the [`Engine`] JavaScript drives once per frame.
 
+use std::sync::{Arc, Mutex};
+
 use motion_sdk_render::text::{font_file, ALL_FONTS};
 use motion_sdk_render::{Gpu, Output, RenderOptions, Renderer};
 use motion_sdk_spec::{ChangeSet, Dirty, Font, Report, SceneStream};
@@ -45,6 +47,9 @@ pub struct Engine {
     stats: [f32; STATS_LEN],
     rejected: u32,
     last_error: String,
+    surface_warned: bool,
+    /// First uncaptured GPU error or device loss.
+    gpu_error: Arc<Mutex<String>>,
 }
 
 #[wasm_bindgen]
@@ -67,6 +72,24 @@ impl Engine {
         let gpu = Gpu::request(&instance, Some(&surface))
             .await
             .map_err(|e| JsError::new(&e.to_string()))?;
+        let gpu_error = Arc::new(Mutex::new(String::new()));
+        let record = {
+            let gpu_error = gpu_error.clone();
+            move |msg: String| {
+                web_sys::console::error_1(&format!("motion-sdk: {msg}").into());
+                if let Ok(mut e) = gpu_error.lock() {
+                    if e.is_empty() {
+                        *e = msg;
+                    }
+                }
+            }
+        };
+        let on_error = record.clone();
+        gpu.device
+            .on_uncaptured_error(Arc::new(move |e| on_error(format!("GPU error: {e}"))));
+        gpu.device.set_device_lost_callback(move |reason, msg| {
+            record(format!("GPU device lost ({reason:?}): {msg}"));
+        });
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = caps
             .formats
@@ -113,6 +136,8 @@ impl Engine {
             stats: [0.0; STATS_LEN],
             rejected: 0,
             last_error: String::new(),
+            surface_warned: false,
+            gpu_error,
         })
     }
 
@@ -173,12 +198,25 @@ impl Engine {
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t)
             | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.surface
-                    .configure(&self.renderer.gpu().device, &self.config);
+            other => {
+                if !self.surface_warned {
+                    self.surface_warned = true;
+                    web_sys::console::warn_1(
+                        &format!(
+                            "motion-sdk: skipped a frame, canvas texture unavailable: {other:?}"
+                        )
+                        .into(),
+                    );
+                }
+                if matches!(
+                    other,
+                    wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost
+                ) {
+                    self.surface
+                        .configure(&self.renderer.gpu().device, &self.config);
+                }
                 return self.renderer.missing_fonts();
             }
-            _ => return self.renderer.missing_fonts(),
         };
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(self.view_format),
@@ -270,6 +308,11 @@ impl Engine {
     /// Committed patch count since the scene was loaded.
     pub fn revision(&self) -> u32 {
         self.stream.revision() as u32
+    }
+
+    /// The first uncaptured GPU error or device loss (empty if none).
+    pub fn gpu_error(&self) -> String {
+        self.gpu_error.lock().map(|e| e.clone()).unwrap_or_default()
     }
 
     /// The most recent rejected message's issues (empty if none).

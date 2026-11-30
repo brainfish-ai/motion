@@ -9,10 +9,21 @@ mkdirSync(outDir, { recursive: true });
 
 const EXAMPLES = ["viral-x-loop", "slide-hero", "interactive-state-machine"];
 
+const logs: string[] = [];
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) {
+    const gpu = await page.evaluate(() => window.motion?.player?.gpuError() ?? "").catch(() => "");
+    console.log(`--- browser console (${info.title}) ---\n${logs.join("\n")}\ngpuError: ${gpu}`);
+  }
+  logs.length = 0;
+});
+
 async function open(page: Page, backend: string, example: string, extra = "") {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
+    logs.push(`${m.type()}: ${m.text()}`);
     if (m.type() === "error" || /Invalid|error/i.test(m.text())) errors.push(m.text());
   });
   await page.goto(`/?example=${example}&backend=${backend}${extra}`);
