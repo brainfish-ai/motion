@@ -2724,6 +2724,131 @@
         }
       ]
     },
+    "Shot": {
+      "additionalProperties": false,
+      "description": "One camera setup in the edit.",
+      "properties": {
+        "camera": {
+          "$ref": "#/$defs/ShotCamera",
+          "default": {},
+          "description": "Camera at the start of the shot."
+        },
+        "duration": {
+          "description": "Seconds. The next shot starts with a hard cut.",
+          "format": "double",
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "linear",
+          "description": "Easing of the start→end move."
+        },
+        "follow": {
+          "description": "Track this node: `position` and `target` are offsets from its world\nposition.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "move": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraMove"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cinematic preset layered on the shot (`start` is relative to the\nshot; `duration` defaults to the shot's)."
+        },
+        "name": {
+          "description": "Label for humans and error messages.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShotCamera"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Camera at the end of the shot (unset fields stay as at the start)."
+        }
+      },
+      "required": [
+        "duration"
+      ],
+      "type": "object"
+    },
+    "ShotCamera": {
+      "additionalProperties": false,
+      "description": "Camera settings for a shot. Anything omitted comes from the scene\n`camera`.",
+      "properties": {
+        "focal_length": {
+          "description": "Lens focal length in mm (full-frame); overrides `fov`.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fov": {
+          "description": "Vertical field of view, degrees.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ortho_height": {
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "position": {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "projection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Projection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ShowWhen": {
       "additionalProperties": false,
       "description": "Show a node only while a signal is in one of `states` (traffic light\nlamps).",
@@ -3479,6 +3604,14 @@
       "format": "uint64",
       "minimum": 0,
       "type": "integer"
+    },
+    "shots": {
+      "default": [],
+      "description": "The edit: camera setups played back to back with hard cuts. When\nset, shots drive the camera instead of `camera` (whose values fill\nanything a shot leaves out).",
+      "items": {
+        "$ref": "#/$defs/Shot"
+      },
+      "type": "array"
     },
     "signals": {
       "additionalProperties": {

@@ -27,6 +27,10 @@ pub struct Scene {
     pub seed: u64,
     pub canvas: Canvas,
     pub camera: Camera,
+    /// The edit: camera setups played back to back with hard cuts. When
+    /// set, shots drive the camera instead of `camera` (whose values fill
+    /// anything a shot leaves out).
+    pub shots: Vec<crate::Shot>,
     pub lighting: Lighting,
     pub environment: Environment,
     pub post: PostFx,
@@ -58,6 +62,7 @@ impl Default for Scene {
             seed: 0,
             canvas: Canvas::default(),
             camera: Camera::default(),
+            shots: Vec::new(),
             lighting: Lighting::default(),
             environment: Environment::default(),
             post: PostFx::default(),
