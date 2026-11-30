@@ -65,6 +65,9 @@ pub struct Node {
     /// Stamp out copies of this node (and its prefab) as `<id>.<k>`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<Repeat>,
+    /// Make it a rigid body: it falls, tumbles and collides (see `physics`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<crate::Body>,
 }
 
 fn yes() -> bool {

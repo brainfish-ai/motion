@@ -25,7 +25,7 @@ pollster.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
-default = ["embedded-fonts", "models", "fog-scatter"]
+default = ["embedded-fonts", "models", "fog-scatter", "physics"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -35,6 +35,8 @@ models = ["dep:serde_json"]
 # Light scattered by fog (beams and glows): extra shader code, left out of
 # the lean browser player; native, authoring and WebGL builds have it.
 fog-scatter = []
+# Rigid-body physics (`body` on nodes), simulated by the core evaluator.
+physics = ["motion-sdk-core/physics"]
 
 [lints]
 workspace = true
