@@ -5,12 +5,13 @@
  * frame (see `render.ts`).
  */
 import { BLOCK, LANE, N, ROAD, SIZE, generateCity, type City } from "./city";
-import { BRAKE, DOWN, ENTER, LEFT, RIGHT, RUN, UP, type Sample } from "./input";
+import { BRAKE, DOWN, ENTER, HORN, LEFT, RIGHT, RUN, UP, type Sample } from "./input";
 import { CAR, DT, collideCars, forwardSpeed, makeCar, pushOut, speed, stepCar, type Car } from "./physics";
 import { Peds } from "./peds";
 import { Missions } from "./missions";
 import { CRIME, Police } from "./police";
 import { Rng } from "./rng";
+import { Fx } from "./fx";
 import { POOLS } from "./scene";
 import { Traffic } from "./traffic";
 
@@ -43,7 +44,7 @@ export interface Camera {
 }
 
 export interface GameEvent {
-  type: "enter" | "exit" | "crash" | "radio" | "splat" | "hijack" | "busted" | "wasted" | "explode" | "stars" | "toast" | "mission" | "checkpoint";
+  type: "enter" | "exit" | "crash" | "radio" | "splat" | "hijack" | "busted" | "wasted" | "explode" | "stars" | "toast" | "mission" | "checkpoint" | "horn";
   text?: string;
   strength?: number;
   x?: number;
@@ -82,6 +83,10 @@ export class Game {
   readonly splats: Splat[] = [];
   readonly police: Police;
   readonly missions: Missions;
+  readonly fx: Fx;
+  horn = false;
+  /** Pending respawn after busted or wasted. */
+  down: { until: number; at: [number, number] } | null = null;
   cash = 0;
   /** Current mission objective for the HUD (missions fill this in). */
   missionText?: () => string;
@@ -96,6 +101,7 @@ export class Game {
   constructor(readonly seed = 2026) {
     this.city = generateCity(seed);
     this.rng = new Rng(seed ^ 0x9e3779b9);
+    this.fx = new Fx(seed);
     for (let i = 0; i < POOLS.cars; i++) this.cars.push(makeCar(i, `car${i}`, false));
     for (let i = 0; i < POOLS.police; i++) this.cars.push(makeCar(POOLS.cars + i, `cop${i}`, true));
     // Start on the sidewalk by a junction near the middle of town, a car at the curb.
@@ -144,11 +150,23 @@ export class Game {
 
   /** Advance one fixed tick with this tick's input. */
   step(input: Sample): void {
+    // Busted or wasted: a beat on the scene before the respawn; controls are dead.
+    if (this.down) {
+      if (this.tick >= this.down.until) {
+        const at = this.down.at;
+        this.down = null;
+        this.respawn(at);
+      } else input = { buttons: 0, x: 0, y: 0 };
+    }
     const pressed = input.buttons & ~this.prevButtons;
     this.prevButtons = input.buttons;
     const hero = this.hero;
 
     if (pressed & ENTER) this.toggleCar();
+    /** Horn: held in a car, people jump out of the way. */
+    this.horn = (input.buttons & HORN) !== 0 && this.hero.state === "driving";
+    if (this.horn && pressed & HORN) this.events.push({ type: "horn" });
+    if (this.horn && this.tick % 20 === 0) this.peds.scare(this.hero.x, this.hero.z, 14, 2);
 
     if (hero.state === "foot") this.stepOnFoot(input);
     else if (hero.state === "entering" || hero.state === "exiting") this.stepDoor();
@@ -195,6 +213,7 @@ export class Game {
     this.peds.step();
     this.wrecks();
     this.missions.step();
+    this.fx.step(this.cars, this.tick);
     for (const e of this.events) {
       if (e.type === "hijack") {
         const seen = this.police.cops.some((c) => Math.hypot(c.x - hero.x, c.z - hero.z) < 60);
@@ -233,6 +252,7 @@ export class Game {
       c.wrecked = this.tick;
       c.driver = c === hero.car ? c.driver : "none";
       this.events.push({ type: "explode", x: c.x, z: c.z });
+      this.fx.explode(c.x, c.z);
       this.peds.scare(c.x, c.z, 22, 4);
       const d = Math.hypot(c.x - hero.x, c.z - hero.z);
       this.cam.shake = Math.min(1, this.cam.shake + Math.max(0, 1 - d / 40));
@@ -251,19 +271,21 @@ export class Game {
   }
 
   busted(): void {
+    if (this.down) return;
     this.missions.fail("JOB FAILED");
     const fine = Math.min(this.cash, 50 * Math.max(1, this.police.stars) * 10);
     this.cash -= fine;
     this.events.push({ type: "busted", strength: fine });
-    this.respawn(this.jail);
+    this.down = { until: this.tick + 120, at: this.jail };
   }
 
   wasted(): void {
+    if (this.down) return;
     this.missions.fail("JOB FAILED");
     const bill = Math.min(this.cash, 200);
     this.cash -= bill;
     this.events.push({ type: "wasted", strength: bill });
-    this.respawn(this.hospital);
+    this.down = { until: this.tick + 150, at: this.hospital };
   }
 
   private stepOnFoot(input: Sample) {

@@ -17,6 +17,8 @@ export const POOLS = {
   peds: 64,
   skids: 160,
   sparks: 48,
+  smoke: 40,
+  fires: 8,
   markers: 1,
   splats: 16,
 } as const;
@@ -179,6 +181,12 @@ export function buildScene(city: City, seed = city.seed): Json {
   for (let i = 0; i < POOLS.splats; i++)
     nodes[`splat${i}`] = n([0, -100, 0], [2.2, 0.02, 1.6], "splat", { mesh: mesh("splat", { cylinder: { radius: 0.5, height: 1 } }, false) });
   for (let i = 0; i < POOLS.sparks; i++) nodes[`spark${i}`] = n([0, -100, 0], [0.25, 0.25, 0.25], "spark", { mesh: mesh("spark", BOX, false) });
+  for (let i = 0; i < POOLS.smoke; i++) nodes[`smoke${i}`] = n([0, -100, 0], [1, 1, 1], "smoke", { mesh: mesh("smoke", SPHERE, false) });
+  for (let i = 0; i < POOLS.fires; i++) {
+    nodes[`fire${i}`] = group();
+    nodes[`fire${i}_a`] = { ...n([0, 0.9, 0], [1.6, 1.4, 1.6], "fire", { mesh: mesh("fire", SPHERE, false) }), parent: `fire${i}` };
+    nodes[`fire${i}_b`] = { ...n([0.3, 1.7, -0.2], [0.9, 1.2, 0.9], "flame", { mesh: mesh("flame", SPHERE, false) }), parent: `fire${i}` };
+  }
   for (let i = 0; i < POOLS.markers; i++) {
     nodes[`marker${i}`] = group();
     nodes[`marker${i}_beam`] = {
@@ -224,6 +232,9 @@ export function buildScene(city: City, seed = city.seed): Json {
     skid: mat("#08080a", { opacity: 0.55, shading: "flat" }),
     splat: mat("#5a0710", { roughness: 0.3, opacity: 0.9 }),
     spark: glow("#ffb347", 5),
+    smoke: mat("#3a3c44", { roughness: 1, opacity: 0.55, shading: "flat" }),
+    fire: { ...glow("#ff5a1a", 5), opacity: 0.85 },
+    flame: { ...glow("#ffd24a", 6), opacity: 0.8 },
     marker: { ...glow("#3dff8b", 2.2), opacity: 0.45 },
     booth_glass: mat("#2a6f9e", { roughness: 0.1, metalness: 0.2, opacity: 0.75 }),
     booth_sign: glow("#22e6ff", 3),

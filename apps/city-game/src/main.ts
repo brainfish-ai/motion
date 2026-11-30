@@ -1,4 +1,5 @@
 import { createPlayer, type Player } from "@motion-sdk/core";
+import { Audio } from "./audio";
 import { autopilot } from "./autopilot";
 import { Game } from "./game";
 import { Hud } from "./hud";
@@ -60,6 +61,7 @@ async function main() {
   const scene = buildScene(game.city);
   const input = new Input();
   const hud = new Hud(game);
+  const audio = capture ? null : new Audio();
   const title = document.getElementById("title")!;
   const dismiss = () => title.classList.add("gone");
   window.addEventListener("keydown", dismiss, { once: true });
@@ -89,6 +91,7 @@ async function main() {
         }
       }
       view.draw();
+      audio?.update(game, game.events);
       hud.update(game.tick * DT);
       window.game.frames++;
     },
