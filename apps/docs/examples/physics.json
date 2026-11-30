@@ -1,126 +1,42 @@
 {
-  "camera": {
-    "position": [
-      0,
-      3,
-      10
-    ],
-    "target": [
-      0,
-      1,
-      0
-    ],
-    "fov": 40
-  },
-  "lighting": {
-    "rig": "studio_soft"
-  },
+  "camera": { "position": [0, 3, 10], "target": [0, 1, 0], "fov": 40 },
+  "lighting": { "rig": "studio_soft" },
   "environment": {
     "background": {
-      "radial_gradient": {
-        "inner": "#1b2233",
-        "outer": "#07090f"
-      }
+      "radial_gradient": { "inner": "#1b2233", "outer": "#07090f" }
     }
   },
-  "physics": {
-    "gravity": [
-      0,
-      -9.81,
-      0
-    ],
-    "ground": 0
-  },
-  "materials": {
-    "floor": {
-      "preset": "matte_clay",
-      "color": "#2a2f3a"
-    }
-  },
+  "physics": { "gravity": [0, -9.81, 0], "ground": 0 },
+  "materials": { "floor": { "preset": "matte_clay", "color": "#2a2f3a" } },
   "nodes": {
     "floor": {
       "mesh": {
-        "geometry": {
-          "plane": {
-            "size": [
-              30,
-              30
-            ]
-          }
-        },
+        "geometry": { "plane": { "size": [30, 30] } },
         "material": "floor"
       },
-      "transform": {
-        "rotation": [
-          -90,
-          0,
-          0
-        ]
-      }
+      "transform": { "rotation": [-90, 0, 0] }
     },
     "wall": {
-      "transform": {
-        "position": [
-          0,
-          1,
-          0
-        ]
-      },
+      "transform": { "position": [0, 1, 0] },
       "mesh": {
-        "geometry": {
-          "box": {
-            "size": [
-              3,
-              2,
-              0.6
-            ]
-          }
-        },
+        "geometry": { "box": { "size": [3, 2, 0.6] } },
         "material": "preset:ceramic"
       },
       "shatter": {
         "start": 0.8,
-        "pieces": [
-          6,
-          4,
-          1
-        ],
+        "pieces": [6, 4, 1],
         "speed": 4,
-        "from": [
-          0,
-          0,
-          0.5
-        ]
+        "from": [0, 0, 0.5]
       }
     },
     "ball": {
-      "transform": {
-        "position": [
-          0,
-          1,
-          6
-        ]
-      },
+      "transform": { "position": [0, 1, 6] },
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 0.4
-          }
-        },
+        "geometry": { "sphere": { "radius": 0.4 } },
         "material": "preset:chrome"
       },
-      "body": {
-        "mass": 20,
-        "velocity": [
-          0,
-          1,
-          -10
-        ]
-      }
+      "body": { "mass": 20, "velocity": [0, 1, -10] }
     }
   },
-  "timeline": {
-    "duration": 3,
-    "loop": "once"
-  }
+  "timeline": { "duration": 3, "loop": "once" }
 }

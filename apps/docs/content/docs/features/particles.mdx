@@ -1,0 +1,33 @@
+---
+title: Particles
+description: Seeded particles for sparks, snow, smoke, spray, embers, confetti, trails and streaks.
+---
+
+A node with `particles` emits seeded, deterministic particles. Presets are tuned looks; every field you set overrides the preset.
+
+<Example name="particles" caption="Sparks with gravity, smoke, and driving snow drawn as streaks." />
+
+## Presets
+
+`spray` (white water or runway spray), `sparks` (streaks, add gravity), `smoke`, `snow` (use a big `box` emitter around the action), `embers`, `sparkles`, `starfield`, `bokeh` and `confetti`.
+
+## Shape and Motion
+
+- `emitter`: `point`, a `sphere`, a `box`, or the `surface` of a mesh node.
+- `direction` and `spread` (half-angle in degrees) aim a cone. Leave them out to emit every way.
+- `speed`, `lifetime`, `gravity` and `drag`.
+- `size`, and `grow`, the size at the end of life: smoke and spray billow, sparks shrink.
+- `colors` over life, and `glow` above 1 to bloom.
+
+## Streaks and Trails
+
+- `"stretch": 0.03` draws each particle as a streak over that many seconds of its travel: driving snow or rain in headlights, tracer fire. Sparks streak by default; `0` makes them dots.
+- `"trail": true` leaves particles where they were born, so a moving emitter draws a wake: engine spray, exhaust, dust behind a car. Parent the emitter to the moving node.
+
+Fade a whole system in or out with an `opacity` track on its node. In a looping timeline, particle lifetimes are fitted so the loop is seamless.
+
+## API Reference
+
+<SchemaTable def="Particles" />
+<SchemaTable def="ParticlePreset" />
+<SchemaTable def="Emitter" />

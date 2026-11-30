@@ -1,0 +1,28 @@
+---
+title: 2D Motion Graphics
+description: Flat, fast-cut launch promos and UI animations with an orthographic camera.
+---
+
+Motion SDK started in 3D, and 2D motion graphics are landing now. Today you can build flat scenes with an orthographic camera, unlit or flat-shaded planes and rounded boxes, image textures, 3D text with entrances, springs and hard cuts between shots.
+
+```json
+{
+  "camera": { "projection": "orthographic", "ortho_height": 10, "position": [0, 0, 10] },
+  "environment": { "background": { "linear_gradient": { "from": "#2b6cff", "to": "#0a1a4a", "angle": 30 } } },
+  "materials": { "card": { "color": "#ffffff", "unlit": true } },
+  "nodes": {
+    "card": { "mesh": { "geometry": { "rounded_box": { "size": [6, 3.5, 0.1], "radius": 0.05 } }, "material": "card" } },
+    "title": { "transform": { "position": [0, 0, 0.2] }, "text": { "content": "Split it.", "font": "display_black", "size": 0.8, "animate_in": { "preset": "pop_in" } } }
+  }
+}
+```
+
+<Callout type="todo">Gradient fills on shapes. This page will document the new material fields once they merge.</Callout>
+
+<Callout type="todo">2D vector shapes: rectangles, circles, polygons and paths with fills and strokes.</Callout>
+
+<Callout type="todo">Dynamic text: counters, scrambles and word swaps that change over time.</Callout>
+
+<Callout type="todo">Masks: reveal one layer through another.</Callout>
+
+<Callout type="todo">Flash and wipe transitions between shots.</Callout>

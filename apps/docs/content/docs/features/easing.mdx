@@ -1,0 +1,29 @@
+---
+title: Easing and Springs
+description: 21 easing curves, three spring presets, custom springs, cubic-bezier and steps.
+---
+
+An easing shapes the timing between two keys. Most are strings; parametric ones are single-key objects.
+
+<Example name="easing" caption="Six balls, six easings: linear, ease_out_cubic, ease_out_back, ease_out_elastic, ease_out_bounce and spring_bouncy." />
+
+## Curves
+
+- `linear`
+- `ease_in_*`, `ease_out_*` and `ease_in_out_*` for `sine`, `quad`, `cubic`, `quart`, `expo` and `back`
+- `ease_out_elastic` and `ease_out_bounce`
+- `spring_gentle`, `spring_bouncy` and `spring_snappy`
+- `{"spring": {"stiffness": 170, "damping": 12, "mass": 1}}`: a custom damped spring
+- `{"cubic_bezier": [0.2, 0.8, 0.2, 1]}`: CSS-style
+- `{"steps": 4}`: jump in steps
+
+## Choosing One
+
+- Entrances: `ease_out_cubic`, `ease_out_expo`, or `ease_out_back` for a little overshoot.
+- Interactive transitions: springs. They feel physical and settle naturally.
+- Loops and constant motion: `linear`, or a [smooth curve](/docs/features/timeline#smooth-curves).
+
+## API Reference
+
+<SchemaTable def="Easing" />
+<SchemaTable def="Spring" />

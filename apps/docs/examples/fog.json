@@ -1,20 +1,6 @@
 {
-  "camera": {
-    "position": [
-      0,
-      2,
-      12
-    ],
-    "target": [
-      0,
-      2,
-      0
-    ],
-    "fov": 50
-  },
-  "lighting": {
-    "rig": "golden_hour"
-  },
+  "camera": { "position": [0, 2, 12], "target": [0, 2, 0], "fov": 50 },
+  "lighting": { "rig": "golden_hour" },
   "environment": {
     "background": {
       "sky": {
@@ -24,71 +10,27 @@
         "clouds": null
       }
     },
-    "fog": {
-      "density": 0.05
-    }
+    "fog": { "density": 0.05 }
   },
   "materials": {
-    "floor": {
-      "preset": "matte_clay",
-      "color": "#8a9a8a"
-    },
-    "pine": {
-      "color": "#2f5a3e",
-      "shading": "flat"
-    }
+    "floor": { "preset": "matte_clay", "color": "#8a9a8a" },
+    "pine": { "color": "#2f5a3e", "shading": "flat" }
   },
   "nodes": {
     "floor": {
       "mesh": {
-        "geometry": {
-          "plane": {
-            "size": [
-              200,
-              200
-            ]
-          }
-        },
+        "geometry": { "plane": { "size": [200, 200] } },
         "material": "floor"
       },
-      "transform": {
-        "rotation": [
-          -90,
-          0,
-          0
-        ]
-      }
+      "transform": { "rotation": [-90, 0, 0] }
     },
     "trees": {
-      "transform": {
-        "position": [
-          0,
-          1.6,
-          -14
-        ]
-      },
+      "transform": { "position": [0, 1.6, -14] },
       "mesh": {
-        "geometry": {
-          "cone": {
-            "radius": 0.9,
-            "height": 3.2,
-            "segments": 8
-          }
-        },
+        "geometry": { "cone": { "radius": 0.9, "height": 3.2, "segments": 8 } },
         "material": "pine",
         "instances": {
-          "grid": {
-            "count": [
-              9,
-              1,
-              8
-            ],
-            "spacing": [
-              4.5,
-              1,
-              4.5
-            ]
-          }
+          "grid": { "count": [9, 1, 8], "spacing": [4.5, 1, 4.5] }
         }
       }
     }

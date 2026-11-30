@@ -1,0 +1,39 @@
+---
+title: Lighting
+description: Seven tuned light rigs, custom lights, lights that ride on nodes, and soft shadows.
+---
+
+Start from a rig and add lights only where you need them. Up to 8 lights in total, including the rig's.
+
+<Example name="lighting" caption="dramatic_noir dimmed, with a warm shadowed spot and a blue rim light." />
+
+## Rigs
+
+`studio_soft` (default), `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key` and `moonlight`. `rig_intensity` scales the whole rig.
+
+## Custom Lights
+
+`lights` is a map of `ambient`, `directional`, `point` and `spot` lights. Spots aim at a `target` with a cone `angle` and soft `penumbra`. `cast_shadows` turns on shadows for directional and spot lights.
+
+## Lights on Nodes
+
+<Example name="node-lights" caption="Headlights and an amber beacon parented to a moving truck, with fog scattering the beams." />
+
+Give a `point` or `spot` light a `parent` and its `position`, and a spot's `target`, are in that node's space. Headlights, beacons and torches then travel with the node. Nodes face -z.
+
+```json
+{ "spot": { "parent": "truck", "position": [0.9, 1.4, -4.4], "target": [1.8, 0, -26], "angle": 24, "intensity": 90 } }
+```
+
+To see the beams, add [fog](/docs/features/fog) with `scatter`.
+
+## Shadows
+
+`lighting.shadows` sets `softness` (PCF blur) and `strength`. `{"softness": 2, "strength": 0.6}` gives lighter, blurrier shadows. One shadow map covers the scene, so very soft settings on very large scenes can streak.
+
+## API Reference
+
+<SchemaTable def="Lighting" />
+<SchemaTable def="LightRig" />
+<SchemaTable def="Light" />
+<SchemaTable def="Shadows" />

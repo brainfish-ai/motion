@@ -1,47 +1,20 @@
 {
-  "canvas": {
-    "width": 1080,
-    "height": 1080,
-    "fps": 30
-  },
+  "canvas": { "width": 1080, "height": 1080, "fps": 30 },
   "camera": {
-    "position": [
-      0,
-      1,
-      6
-    ],
-    "target": [
-      0,
-      0,
-      0
-    ],
-    "move": {
-      "preset": "arc",
-      "easing": "linear"
-    }
+    "position": [0, 1, 6],
+    "target": [0, 0, 0],
+    "move": { "preset": "arc", "easing": "linear" }
   },
-  "lighting": {
-    "rig": "neon_rim"
-  },
+  "lighting": { "rig": "neon_rim" },
   "environment": {
     "background": {
-      "radial_gradient": {
-        "inner": "#1a0b2e",
-        "outer": "#05030a"
-      }
+      "radial_gradient": { "inner": "#1a0b2e", "outer": "#05030a" }
     }
   },
-  "post": {
-    "bloom": 1
-  },
+  "post": { "bloom": 1 },
   "nodes": {
     "knot": {
-      "mesh": {
-        "geometry": {
-          "torus_knot": {}
-        },
-        "material": "preset:neon"
-      }
+      "mesh": { "geometry": { "torus_knot": {} }, "material": "preset:neon" }
     }
   },
   "timeline": {
@@ -52,23 +25,8 @@
         "target": "knot",
         "property": "rotation",
         "keyframes": [
-          {
-            "t": 0,
-            "value": [
-              0,
-              0,
-              0
-            ],
-            "easing": "linear"
-          },
-          {
-            "t": 4,
-            "value": [
-              0,
-              360,
-              0
-            ]
-          }
+          { "t": 0, "value": [0, 0, 0], "easing": "linear" },
+          { "t": 4, "value": [0, 360, 0] }
         ]
       }
     }
@@ -77,30 +35,12 @@
     "x": {
       "preset": "x_1x1",
       "captions": [
-        {
-          "start": 0,
-          "end": 2,
-          "text": "One prompt.",
-          "style": "bold_pop"
-        },
-        {
-          "start": 2,
-          "end": 4,
-          "text": "One loop.",
-          "style": "bold_pop"
-        }
+        { "start": 0, "end": 2, "text": "One prompt.", "style": "bold_pop" },
+        { "start": 2, "end": 4, "text": "One loop.", "style": "bold_pop" }
       ]
     },
-    "gif": {
-      "preset": "x_gif"
-    },
-    "story": {
-      "preset": "tiktok",
-      "framing": "cover"
-    },
-    "poster": {
-      "preset": "x_image",
-      "frame_time": 1
-    }
+    "gif": { "preset": "x_gif" },
+    "story": { "preset": "tiktok", "framing": "cover" },
+    "poster": { "preset": "x_image", "frame_time": 1 }
   }
 }

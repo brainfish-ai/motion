@@ -1,0 +1,34 @@
+---
+title: Text
+description: 3D text from bundled fonts, with depth, wrapping and entrance animations.
+---
+
+A node with `text` draws a string from one of the bundled OFL fonts. Text is lit like any mesh, so give it a material, or leave it out for plain white.
+
+<Example name="text" caption="A display title that pops in, and a monospaced subtitle." />
+
+## Fonts
+
+`inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display` and `display_black`. In the browser, fonts load on demand from `fontBase`.
+
+## Layout
+
+- `size` is the cap height in world units.
+- `max_width` wraps lines to a width. `\n` breaks a line.
+- `align` is `left`, `center` or `right`.
+- `depth` extrudes the glyphs into 3D.
+- `letter_spacing` adds space between letters, in ems.
+
+## Entrances
+
+`animate_in` plays `typewriter`, `fade_up`, `pop_in`, `blur_in` or `split_flip` from `start` seconds. In a seamless loop, keep the hook on screen from frame 0 with no `animate_in`, or it will pop in again every loop. The validator warns about this.
+
+<Callout type="todo">Kinetic text, text along paths and per-letter tracks are on the roadmap. See [2D Motion Graphics](/docs/features/motion-graphics).</Callout>
+
+## API Reference
+
+<SchemaTable def="Text" />
+<SchemaTable def="Font" />
+<SchemaTable def="TextAlign" />
+<SchemaTable def="TextAnimation" />
+<SchemaTable def="TextAnimationPreset" />

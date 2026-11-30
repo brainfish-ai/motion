@@ -1,0 +1,31 @@
+---
+title: State Machines
+description: Interactive scenes with states that play or scrub clips, triggered by hover, click, scroll, keys and timers.
+---
+
+`state_machines` make a scene interactive. Each machine has states, an `initial` one, and transitions that fire on triggers.
+
+<Example name="state-machines" caption="A button that grows and changes colour on hover, springing back on leave." />
+
+## States
+
+A state can play a `clip` (from `clips`), `scrub` a clip from an input instead of the clock (`scroll`, `pointer_x` or `pointer_y`), and `set` values to hold while it's active.
+
+## Transitions
+
+Transitions are evaluated in order and the first match wins. `from` is a state or `"*"` for any. Each blends over `duration` with `easing`, `spring_snappy` by default.
+
+## Triggers
+
+`hover_enter`, `hover_leave` and `click` on a node (children count; mark the node `interactive`), `scroll` progress entering `[min, max]`, `in_view`, `after` a number of seconds, `clip_end`, a `key`, and a custom `event` sent by the host with `player.event(name)`.
+
+See [`examples/interactive-state-machine.json`](https://github.com/brainfish-ai/motion/blob/main/examples/interactive-state-machine.json).
+
+## API Reference
+
+<SchemaTable def="StateMachine" />
+<SchemaTable def="State" />
+<SchemaTable def="Transition" />
+<SchemaTable def="Trigger" />
+<SchemaTable def="PropertySet" />
+<SchemaTable def="ScrubSource" />

@@ -1,0 +1,25 @@
+---
+title: Instancing
+description: Draw any number of copies of a mesh in a single draw call.
+---
+
+Many copies of one mesh should be one node with `mesh.instances`, not many nodes. It's one draw call however many copies there are.
+
+<Example name="instancing" caption="96 rounded cubes in a grid and 24 spheres on a ring: two draw calls." />
+
+## Layouts
+
+- `list`: explicit positions, rotations and scales.
+- `grid`: `count` copies along x, y and z, `spacing` apart.
+- `array`: a row of copies. Copy `k` sits at `start + k * step` and turns `k * rotate`. Lane dashes, fence posts, windows.
+- `ring`: copies on a circle, optionally facing the centre.
+- `scatter`: seeded random copies in a radius.
+- `path`: copies riding a path, like traffic and crowds. See [Paths](/docs/features/paths#crowds-and-traffic).
+- `on_terrain`: copies scattered on a terrain. See [Scatter](/docs/features/scatter).
+
+Every copy shares the node's material. Per-copy `colors` are available on the `path` and `on_terrain` layouts.
+
+## API Reference
+
+<SchemaTable def="Instances" />
+<SchemaTable def="Instance" />
