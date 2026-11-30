@@ -11,6 +11,7 @@ pub mod captions;
 mod error;
 pub mod frames;
 pub mod gif;
+pub mod loop_check;
 pub mod mp4;
 pub mod png_seq;
 
@@ -20,6 +21,7 @@ use std::time::Instant;
 
 pub use error::ExportError;
 pub use frames::FrameRenderer;
+pub use loop_check::LoopCheck;
 use motion_sdk_render::{Image, Renderer};
 use motion_sdk_spec::{ExportFormat, ExportTarget, Quality, ResolvedExport, Scene};
 
@@ -40,6 +42,9 @@ pub struct ExportOptions {
     pub gif_colors: Option<u16>,
     /// H.264 encoder for MP4.
     pub encoder: mp4::VideoEncoder,
+    /// Check the loop seam (defaults to on when the export is a seamless
+    /// loop).
+    pub verify_loop: Option<bool>,
 }
 
 /// What an export produced and how long it took.
@@ -59,6 +64,8 @@ pub struct ExportReport {
     pub render_secs: f64,
     /// Encoder in use, e.g. `png`.
     pub encoder: String,
+    /// Seam check for looping exports.
+    pub loop_check: Option<LoopCheck>,
 }
 
 impl ExportReport {
@@ -129,6 +136,11 @@ pub fn export(
         f => return Err(ExportError::Unsupported(format!("{f:?} export"))),
     };
     render_secs += run_pipeline(&mut source, frames, sink)?;
+    let loop_check = if opts.verify_loop.unwrap_or(r.seamless_loop) && r.format.is_video() {
+        Some(loop_check::verify(&mut source)?)
+    } else {
+        None
+    };
     Ok(ExportReport {
         output: output.to_path_buf(),
         format: r.format,
@@ -140,6 +152,7 @@ pub fn export(
         elapsed: started.elapsed().as_secs_f64(),
         render_secs,
         encoder,
+        loop_check,
     })
 }
 
