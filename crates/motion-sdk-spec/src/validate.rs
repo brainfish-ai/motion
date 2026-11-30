@@ -873,6 +873,20 @@ fn check_lighting(cx: &mut Ctx) {
         0.0,
         1.0,
     );
+    cx.range(
+        "/lighting/shadows/cascades".into(),
+        "shadow cascades",
+        l.shadows.cascades as f64,
+        0.0,
+        4.0,
+    );
+    cx.range(
+        "/lighting/shadows/distance".into(),
+        "shadow distance",
+        l.shadows.distance as f64,
+        0.0,
+        1e5,
+    );
     if l.rig.is_none() && l.lights.is_empty() {
         cx.report.warn(
             "no_lights",

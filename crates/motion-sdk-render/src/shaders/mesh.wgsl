@@ -26,6 +26,8 @@ struct Frame {
     style: vec4<f32>,     // shadow softness, shadow strength, fog scatter, _
     lights: array<Light, MAX_LIGHTS>,
     water: vec4<f32>,     // 1/width, 1/height, mode (1 reflect, 2 mirrored pass), level
+    cascades: array<mat4x4<f32>, 3>, // shadow matrices of cascades 1..3
+    cascade_texel: vec4<f32>,        // world size of a shadow texel per cascade
 };
 
 struct Material {
@@ -153,12 +155,39 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
     return frame.shadow_mat * model * vec4<f32>(v.position, 1.0);
 }
 
+fn cascade_mat(k: u32) -> mat4x4<f32> {
+    if (k == 0u) {
+        return frame.shadow_mat;
+    }
+    return frame.cascades[k - 1u];
+}
+
 fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let texel = frame.shadow.z;
     let soft = frame.style.x;
-    let p = frame.shadow_mat * vec4<f32>(world_pos + n * 0.02, 1.0);
+    // The first (sharpest) cascade that covers this point, keeping clear of
+    // its edges so the blur stays inside its tile of the atlas.
+    let count = u32(frame.shadow.x + 0.5);
+    let tiled = count > 1u;
+    let margin = select(0.0, 0.03, tiled);
+    var k = 0u;
+    loop {
+        if (k + 1u >= count) {
+            break;
+        }
+        let q = cascade_mat(k) * vec4<f32>(world_pos, 1.0);
+        let t = q.xy / q.w * vec2<f32>(0.5, -0.5) + 0.5;
+        if (all(t >= vec2<f32>(margin)) && all(t <= vec2<f32>(1.0 - margin))) {
+            break;
+        }
+        k = k + 1u;
+    }
+    let offset = max(0.02, frame.cascade_texel[k] * 1.5);
+    let p = cascade_mat(k) * vec4<f32>(world_pos + n * offset, 1.0);
     let ndc = p.xyz / p.w;
-    let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+    let uv01 = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+    let tile = select(vec2<f32>(0.0), vec2<f32>(f32(k % 2u), f32(k / 2u)) * 0.5, tiled);
+    let uv = tile + uv01 * select(1.0, 0.5, tiled);
     let depth = ndc.z - frame.shadow.w;
     var sum = 0.0;
     var taps = 0.0;
@@ -181,7 +210,7 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
         }
         taps = 25.0;
     }
-    let inside = all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)) && ndc.z <= 1.0 && p.w > 0.0;
+    let inside = all(uv01 >= vec2<f32>(margin)) && all(uv01 <= vec2<f32>(1.0 - margin)) && ndc.z <= 1.0 && p.w > 0.0;
     return select(1.0, mix(1.0, sum / taps, frame.style.y), inside);
 }
 
