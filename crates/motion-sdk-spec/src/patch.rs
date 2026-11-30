@@ -483,6 +483,7 @@ impl ChangeSet {
                 }
                 Dirty::MATERIAL
             }
+            ["textures", ..] => Dirty::MATERIAL,
             ["camera", ..] => Dirty::CAMERA,
             ["shots", ..] => Dirty::CAMERA,
             ["lighting", ..] => Dirty::LIGHTING,
