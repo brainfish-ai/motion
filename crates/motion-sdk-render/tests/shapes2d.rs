@@ -93,3 +93,20 @@ fn gradients_fill_a_polygon_by_its_bounds() {
     assert!(r[2] > 180 && r[0] < 80, "right end blue {r:?}");
     assert!(near(at(&img, -1.5, 1.2), [0, 0, 0]), "outside the triangle");
 }
+
+#[test]
+fn text_draws_over_see_through_shapes_in_flat_views() {
+    let Some(img) = render(json!({
+        "glass": {"mesh": {"geometry": {"shape": {"rect": [4, 4]}}, "material": "glass_red"}},
+        "label": {"layer": 1, "text": {"content": "M", "size": 3.0, "material": "blue"}}
+    })) else {
+        return;
+    };
+    // Somewhere in the glyph the blue shows unmixed: the glass (layer 0)
+    // is under the text, not blended over it.
+    let clean = (0..S)
+        .flat_map(|y| (0..S).map(move |x| (x, y)))
+        .map(|(x, y)| img.pixel(x, y))
+        .any(|p| p[2] > 200 && p[0] < 60);
+    assert!(clean, "text is on top of the see-through shape");
+}
