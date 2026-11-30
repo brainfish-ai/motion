@@ -56,3 +56,46 @@ jobs:
           name: render-failures
           path: target/render-failures/
           if-no-files-found: ignore
+
+  web:
+    name: web (wasm, sizes, playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Clippy (wasm32, both backends)
+        run: |
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl --locked -- -D warnings
+      - name: Build wasm bundles (wasm-bindgen + wasm-opt)
+        run: scripts/build-wasm.sh
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Bundle sizes vs size-budget.json
+        run: npm run size -- --json size-report.json
+      - run: npm run build
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright smoke test (WebGPU on SwiftShader, WebGL2 fallback)
+        run: npm run test:e2e
+        env:
+          SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
+      - name: Upload screenshots, size report and Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-artifacts
+          path: |
+            screenshots/
+            size-report.json
+            apps/playground/playwright-report/
+            apps/playground/test-results/
+          if-no-files-found: ignore

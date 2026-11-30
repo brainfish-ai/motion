@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Build the browser bundles into packages/core/wasm/{webgpu,webgl}:
+# cargo (wasm32, profile wasm-release) -> wasm-bindgen (--target web) -> wasm-opt -Oz.
+#
+# Pinned tools are downloaded into $MOTION_TOOLS (default target/web-tools)
+# unless matching versions are already on PATH.
+#
+#   scripts/build-wasm.sh            # both bundles
+#   scripts/build-wasm.sh webgpu     # one bundle
+#   PROFILE=dev scripts/build-wasm.sh webgpu   # fast debug build, no wasm-opt
+set -euo pipefail
+
+WASM_BINDGEN_VERSION=0.2.130   # must equal the wasm-bindgen crate (Cargo.lock)
+BINARYEN_VERSION=133
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+target_dir="${CARGO_TARGET_DIR:-$root/target}"
+tools="${MOTION_TOOLS:-$target_dir/web-tools}"
+profile="${PROFILE:-wasm-release}"
+out="$root/packages/core/wasm"
+bundles=("${@:-webgpu webgl}")
+read -r -a bundles <<<"${bundles[*]}"
+
+mkdir -p "$tools"
+os="$(uname -s)"
+arch="$(uname -m)"
+
+wasm_bindgen="$(command -v wasm-bindgen || true)"
+if [[ -z "$wasm_bindgen" || "$("$wasm_bindgen" --version)" != "wasm-bindgen $WASM_BINDGEN_VERSION" ]]; then
+  case "$os-$arch" in
+    Linux-x86_64) triple=x86_64-unknown-linux-musl ;;
+    Linux-aarch64) triple=aarch64-unknown-linux-gnu ;;
+    Darwin-arm64) triple=aarch64-apple-darwin ;;
+    Darwin-x86_64) triple=x86_64-apple-darwin ;;
+    *) echo "install wasm-bindgen-cli $WASM_BINDGEN_VERSION (cargo install wasm-bindgen-cli --version $WASM_BINDGEN_VERSION)" >&2; exit 1 ;;
+  esac
+  dir="$tools/wasm-bindgen-$WASM_BINDGEN_VERSION-$triple"
+  if [[ ! -x "$dir/wasm-bindgen" ]]; then
+    echo "fetching wasm-bindgen $WASM_BINDGEN_VERSION" >&2
+    curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$WASM_BINDGEN_VERSION/wasm-bindgen-$WASM_BINDGEN_VERSION-$triple.tar.gz" | tar xz -C "$tools"
+  fi
+  wasm_bindgen="$dir/wasm-bindgen"
+fi
+
+wasm_opt="$(command -v wasm-opt || true)"
+if [[ "$profile" != "dev" && ( -z "$wasm_opt" || "$("$wasm_opt" --version)" != *"version $BINARYEN_VERSION"* ) ]]; then
+  case "$os-$arch" in
+    Linux-x86_64) plat=x86_64-linux ;;
+    Linux-aarch64) plat=aarch64-linux ;;
+    Darwin-arm64) plat=arm64-macos ;;
+    Darwin-x86_64) plat=x86_64-macos ;;
+    *) echo "install binaryen $BINARYEN_VERSION (wasm-opt)" >&2; exit 1 ;;
+  esac
+  dir="$tools/binaryen-version_$BINARYEN_VERSION"
+  if [[ ! -x "$dir/bin/wasm-opt" ]]; then
+    echo "fetching binaryen $BINARYEN_VERSION" >&2
+    curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/version_$BINARYEN_VERSION/binaryen-version_$BINARYEN_VERSION-$plat.tar.gz" | tar xz -C "$tools"
+  fi
+  wasm_opt="$dir/bin/wasm-opt"
+fi
+
+for bundle in "${bundles[@]}"; do
+  case "$bundle" in
+    webgpu) features=webgpu ;;
+    webgl) features=webgl ;;
+    *) echo "unknown bundle $bundle (webgpu | webgl)" >&2; exit 1 ;;
+  esac
+  echo "building $bundle ($profile)" >&2
+  cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \
+    --profile "$profile" --no-default-features --features "$features" --locked
+  dir_name="$profile"
+  [[ "$profile" == "dev" ]] && dir_name=debug
+  rm -rf "$out/$bundle"
+  "$wasm_bindgen" --target web --out-dir "$out/$bundle" --out-name motion_sdk \
+    "$target_dir/wasm32-unknown-unknown/$dir_name/motion_sdk_wasm.wasm"
+  if [[ "$profile" != "dev" ]]; then
+    "$wasm_opt" -Oz --strip-debug --strip-producers \
+      --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
+      --enable-mutable-globals --enable-reference-types --enable-multivalue \
+      -o "$out/$bundle/motion_sdk_bg.wasm" "$out/$bundle/motion_sdk_bg.wasm"
+  fi
+  ls -l "$out/$bundle" >&2
+done

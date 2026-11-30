@@ -1,4 +1,4 @@
-//! Headless GPU device setup.
+//! GPU device setup (headless natively, canvas surfaces in the browser).
 
 use std::fmt;
 
@@ -9,6 +9,7 @@ pub enum RenderError {
     NoAdapter(String),
     Device(String),
     Readback(String),
+    Font(String),
     Io(std::io::Error),
 }
 
@@ -21,6 +22,7 @@ impl fmt::Display for RenderError {
             ),
             RenderError::Device(e) => write!(f, "could not create GPU device: {e}"),
             RenderError::Readback(e) => write!(f, "could not read back the frame: {e}"),
+            RenderError::Font(e) => write!(f, "invalid font: {e}"),
             RenderError::Io(e) => write!(f, "{e}"),
         }
     }
@@ -45,30 +47,44 @@ pub struct Gpu {
 impl Gpu {
     /// Create a headless device. Honors `WGPU_BACKEND` / `WGPU_ADAPTER_NAME`;
     /// falls back to a software adapter when no hardware one exists.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new() -> Result<Self, RenderError> {
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let request = |fallback| {
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: fallback,
-                compatible_surface: None,
-                ..Default::default()
-            }))
+        pollster::block_on(Self::request(&instance, None))
+    }
+
+    /// Request an adapter (hardware first, then a software fallback) and a
+    /// device with WebGL2-compatible limits. `surface`, when given, must be
+    /// presentable by the adapter (needed for WebGL2, where the surface owns
+    /// the GL context).
+    pub async fn request(
+        instance: &wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+    ) -> Result<Self, RenderError> {
+        let options = |fallback| wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            force_fallback_adapter: fallback,
+            compatible_surface: surface,
+            ..Default::default()
         };
-        let adapter = match request(false) {
+        let adapter = match instance.request_adapter(&options(false)).await {
             Ok(a) => a,
-            Err(e) => request(true)
+            Err(e) => instance
+                .request_adapter(&options(true))
+                .await
                 .map_err(|e2| RenderError::NoAdapter(format!("{e}; fallback: {e2}")))?,
         };
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("motion-sdk"),
-            required_limits: limits,
-            memory_hints: wgpu::MemoryHints::Performance,
-            ..Default::default()
-        }))
-        .map_err(|e| RenderError::Device(e.to_string()))?;
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("motion-sdk"),
+                required_limits: limits,
+                memory_hints: wgpu::MemoryHints::Performance,
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| RenderError::Device(e.to_string()))?;
         Ok(Self {
             adapter,
             device,

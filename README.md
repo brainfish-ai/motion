@@ -13,7 +13,7 @@ Scenes, materials, light rigs, camera moves, keyframes, springs, particles, text
 
 ## Install
 
-Motion SDK is pre-alpha. The spec (types, JSON Schema, validation, patch streaming) and the native renderer core are in; the web packages and the MCP server come next ([roadmap](#roadmap)).
+Motion SDK is pre-alpha. The spec (types, JSON Schema, validation, patch streaming), the native renderer and the browser engine are in; the typed TypeScript API, React bindings and the MCP server come next ([roadmap](#roadmap)).
 
 Render a scene to PNG from source (any GPU, or a software Vulkan driver such as Mesa lavapipe):
 
@@ -30,11 +30,22 @@ Use the spec crate from Rust:
 motion-sdk-spec = { git = "https://github.com/brainfish-ai/motion" }
 ```
 
-When the web packages ship:
+Run it in the browser (WebGPU, with a lazily loaded WebGL2 fallback):
 
 ```bash
-npm install @motion-sdk/react @motion-sdk/core
+npm install
+npm run build:wasm   # wasm-bindgen + wasm-opt; fetches pinned tools on first run
+npm run dev          # playground at http://localhost:5173
 ```
+
+```ts
+import { createPlayer } from "@motion-sdk/core";
+
+const player = await createPlayer(canvas, scene); // scene object or JSON text
+player.patch({ op: "replace", path: "/nodes/orb/transform/position", value: [0, 1, 0] });
+```
+
+`@motion-sdk/core` and `@motion-sdk/react` are not on npm yet.
 
 Then give your agent the Motion SDK skill:
 
@@ -164,8 +175,8 @@ More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), a
 ## Roadmap
 
 1. **Spec** (done): types, JSON Schema, validation with fixes, patch streaming, examples.
-2. **Renderer core** (this milestone): deterministic scene graph and timeline evaluation, wgpu PBR renderer (light rigs, material presets, procedural environments, soft shadows, bloom, tone mapping, MSAA), instancing and batching, frustum culling, text and particles, native headless PNG, golden-image tests and benchmarks.
-3. **Web**: wasm build on WebGPU with WebGL2 fallback, and a live web demo that renders patches as they stream.
+2. **Renderer core** (done): deterministic scene graph and timeline evaluation, wgpu PBR renderer (light rigs, material presets, procedural environments, soft shadows, bloom, tone mapping, MSAA), instancing and batching, frustum culling, text and particles, native headless PNG, golden-image tests and benchmarks.
+3. **Web** (this milestone): wasm engine on WebGPU with a lazily loaded WebGL2 fallback, one wasm call per frame (batched patches and input), pointer hover/click into state machines, the `@motion-sdk/core` loader, a playground that streams examples patch by patch, bundle-size budgets and Playwright smoke tests.
 4. **Headless export**: MP4, GIF and PNG sequences with X presets, captions and seamless loops, from the `motion-sdk` CLI.
 5. **State machine runtime**: pointer, scroll and keyboard input in the browser.
 6. **`@motion-sdk/core` and `@motion-sdk/react`**, then Vue, Svelte, Solid and web components. `@motion-sdk/core` adds a typed TypeScript authoring API (`defineScene`, `createSpring`, `createOrbit`, `defineStateMachine`, ...) that compiles down to the JSON spec. The JSON patch spec stays the engine's format for streaming, live agent UIs, validation and determinism; the `motion-sdk` skill will teach the typed API first and the JSON spec for live and streaming use.
@@ -180,8 +191,10 @@ More in [`examples/`](examples): a [viral X loop](examples/viral-x-loop.json), a
 | `crates/motion-sdk-spec` | The spec: types, schema, validation, patches |
 | `crates/motion-sdk-core` | Scene graph, deterministic timeline, camera moves, state machine runtime |
 | `crates/motion-sdk-render` | wgpu renderer: PBR, shadows, text, particles, post, headless PNG |
-| `crates/motion-sdk-wasm` | Browser bindings (planned) |
+| `crates/motion-sdk-wasm` | Browser engine (wasm-bindgen): canvas surface, per-frame API, input |
 | `crates/motion-sdk-cli` | `motion-sdk` CLI: `render` (PNG) and `validate` |
+| `packages/core` | `@motion-sdk/core`: loader (backend detection, input, patch batching) |
+| `apps/playground` | Vite playground and Playwright smoke tests |
 | `schema/` | Generated JSON Schemas for scenes, patches and reports |
 | `examples/` | Example scenes, validated in CI |
 | `skills/motion-sdk` | The agent skill |
@@ -202,6 +215,15 @@ UPDATE_GOLDEN=1 cargo test -p motion-sdk-render --test golden
 
 # micro-benchmarks (frame prepare, encode, headless render, patch-apply)
 cargo bench -p motion-sdk-render
+```
+
+Web (needs Node 24 and the `wasm32-unknown-unknown` target):
+
+```bash
+npm run build:wasm               # both bundles; `scripts/build-wasm.sh webgpu` for one
+npm run typecheck
+npm run size                     # bundle sizes vs size-budget.json
+npm run build && npm run test:e2e  # Playwright, headless Chrome (WebGPU on SwiftShader + WebGL2)
 ```
 
 GPU tests skip when no adapter exists; set `MOTION_SDK_REQUIRE_GPU=1` (CI does, on Mesa lavapipe) to make that a failure.

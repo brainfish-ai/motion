@@ -1,8 +1,8 @@
 //! # motion-sdk-render
 //!
 //! Lean, deterministic wgpu renderer for Motion SDK scenes. Renders headless
-//! natively today; the same pipelines target WebGPU and WebGL2 in the browser
-//! (device limits are WebGL2-compatible).
+//! natively and into canvas surfaces in the browser (WebGPU or WebGL2; device
+//! limits are WebGL2-compatible).
 
 mod bloom;
 pub mod geometry;
@@ -19,7 +19,8 @@ pub use gpu::{Gpu, RenderError};
 pub use image::{Diff, Image};
 pub use mesh_pass::Frustum;
 pub use motion_sdk_core as core;
-pub use renderer::{FrameStats, RenderOptions, Renderer};
+pub use renderer::{FrameStats, Output, RenderOptions, Renderer};
+pub use wgpu;
 
 /// HDR scene color format.
 pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

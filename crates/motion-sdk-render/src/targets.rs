@@ -11,8 +11,13 @@ pub struct Targets {
     /// Single-sample HDR color the scene resolves into.
     pub hdr: wgpu::TextureView,
     pub depth: wgpu::TextureView,
-    pub output: wgpu::Texture,
-    pub output_view: wgpu::TextureView,
+    /// Offscreen output and readback (headless rendering only).
+    pub output: Option<Headless>,
+}
+
+pub struct Headless {
+    pub texture: wgpu::Texture,
+    pub view: wgpu::TextureView,
     pub readback: wgpu::Buffer,
     pub padded_row: u32,
 }
@@ -43,7 +48,13 @@ fn tex(
 }
 
 impl Targets {
-    pub fn new(device: &wgpu::Device, width: u32, height: u32, samples: u32) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        width: u32,
+        height: u32,
+        samples: u32,
+        headless: bool,
+    ) -> Self {
         use wgpu::TextureUsages as U;
         let view = |t: wgpu::Texture| t.create_view(&Default::default());
         let msaa = (samples > 1).then(|| {
@@ -75,23 +86,31 @@ impl Targets {
             DEPTH_FORMAT,
             U::RENDER_ATTACHMENT,
         ));
-        let output = tex(
-            device,
-            "output",
-            width,
-            height,
-            1,
-            OUTPUT_FORMAT,
-            U::RENDER_ATTACHMENT | U::COPY_SRC,
-        );
-        let output_view = output.create_view(&Default::default());
-        let padded_row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("readback"),
-            size: (padded_row * height) as u64,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
+        let output = headless.then(|| {
+            let texture = tex(
+                device,
+                "output",
+                width,
+                height,
+                1,
+                OUTPUT_FORMAT,
+                U::RENDER_ATTACHMENT | U::COPY_SRC,
+            );
+            let view = texture.create_view(&Default::default());
+            let padded_row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+                * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+            let readback = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("readback"),
+                size: (padded_row * height) as u64,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            Headless {
+                texture,
+                view,
+                readback,
+                padded_row,
+            }
         });
         Self {
             width,
@@ -101,9 +120,6 @@ impl Targets {
             hdr,
             depth,
             output,
-            output_view,
-            readback,
-            padded_row,
         }
     }
 }

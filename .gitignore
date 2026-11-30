@@ -2,3 +2,8 @@
 **/*.rs.bk
 .DS_Store
 /out
+node_modules/
+/packages/core/wasm/
+/apps/playground/dist/
+/apps/playground/test-results/
+/apps/playground/playwright-report/

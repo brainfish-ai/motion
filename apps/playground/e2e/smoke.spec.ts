@@ -1,0 +1,90 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { lumaSpread } from "./png";
+
+// Set SCREENSHOT_DIR to keep the screenshots somewhere (CI uploads them).
+const outDir = process.env.SCREENSHOT_DIR ?? join(import.meta.dirname, "..", "test-results", "screenshots");
+mkdirSync(outDir, { recursive: true });
+
+const EXAMPLES = ["viral-x-loop", "slide-hero", "interactive-state-machine"];
+
+const logs: string[] = [];
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) {
+    const gpu = await page.evaluate(() => window.motion?.player?.gpuError() ?? "").catch(() => "");
+    console.log(`--- browser console (${info.title}) ---\n${logs.join("\n")}\ngpuError: ${gpu}`);
+  }
+  logs.length = 0;
+});
+
+async function open(page: Page, backend: string, example: string, extra = "") {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    logs.push(`${m.type()}: ${m.text()}`);
+    if (m.type() === "error" || /Invalid|error/i.test(m.text())) errors.push(m.text());
+  });
+  await page.goto(`/?example=${example}&backend=${backend}${extra}`);
+  await page.waitForFunction(() => window.motion?.error || (window.motion?.frames ?? 0) > 3);
+  expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+  expect(await page.evaluate(() => window.motion.player!.backend)).toBe(backend);
+  return errors;
+}
+
+async function shoot(page: Page, name: string) {
+  const png = await page.locator("main").screenshot({ path: join(outDir, `${name}.png`) });
+  return lumaSpread(png);
+}
+
+test.describe("playground", () => {
+  for (const example of EXAMPLES) {
+    test(`renders ${example}`, async ({ page }, info) => {
+      const backend = info.project.metadata.backend as string;
+      const errors = await open(page, backend, example);
+      const stats = await page.evaluate(() => window.motion.player!.stats);
+      expect(stats.drawCalls).toBeGreaterThan(0);
+      expect(stats.instances).toBeGreaterThan(0);
+      await page.waitForTimeout(1500);
+      // A blank or single-color canvas has almost no luma variation.
+      expect(await shoot(page, `${backend}-${example}`)).toBeGreaterThan(8);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("streams an example as patches with partial renders", async ({ page }, info) => {
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "slide-hero", "&interval=250");
+    await page.click("#stream");
+    await page.waitForFunction(() => window.motion.streamed >= 8);
+    const partial = await page.evaluate(() => window.motion.player!.stats.revision);
+    await shoot(page, `${backend}-stream-partial`);
+    await page.waitForFunction(() => !window.motion.streaming);
+    await page.waitForFunction(() => window.motion.player!.stats.revision === window.motion.streamed);
+    const s = await page.evaluate(() => ({ ...window.motion.player!.stats, streamed: window.motion.streamed }));
+    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeLessThan(s.streamed);
+    expect(s.rejected).toBe(0);
+    await page.waitForTimeout(800);
+    expect(await shoot(page, `${backend}-stream-done`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("pointer hover and click drive the state machine", async ({ page }, info) => {
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "interactive-state-machine");
+    const state = () => page.evaluate(() => window.motion.player!.machineStates().cta);
+    expect(await state()).toBe("idle");
+    const box = (await page.locator("canvas").boundingBox())!;
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(cx, cy);
+    await expect.poll(state).toBe("hover");
+    await page.mouse.click(cx, cy);
+    await expect.poll(state).toBe("pressed");
+    await shoot(page, `${backend}-interactive-pressed`);
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await expect.poll(state).toBe("idle");
+    expect(errors).toEqual([]);
+  });
+});
