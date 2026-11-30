@@ -11,6 +11,7 @@ pub mod captions;
 mod error;
 pub mod frames;
 pub mod gif;
+pub mod mp4;
 pub mod png_seq;
 
 use std::path::{Path, PathBuf};
@@ -37,6 +38,8 @@ pub struct ExportOptions {
     /// GIF dithering; the palette size follows the export quality unless set.
     pub gif_dither: gif::Dither,
     pub gif_colors: Option<u16>,
+    /// H.264 encoder for MP4.
+    pub encoder: mp4::VideoEncoder,
 }
 
 /// What an export produced and how long it took.
@@ -122,6 +125,7 @@ pub fn export(
                 format!("gif ({:?} dither)", gif_opts.dither).to_lowercase(),
             )
         }
+        ExportFormat::Mp4 => mp4_sink(output, &r, opts.encoder)?,
         f => return Err(ExportError::Unsupported(format!("{f:?} export"))),
     };
     render_secs += run_pipeline(&mut source, frames, sink)?;
@@ -137,6 +141,29 @@ pub fn export(
         render_secs,
         encoder,
     })
+}
+
+fn mp4_sink(
+    output: &Path,
+    r: &ResolvedExport,
+    encoder: mp4::VideoEncoder,
+) -> Result<(Box<dyn FrameSink>, String), ExportError> {
+    match encoder.resolve() {
+        #[cfg(feature = "openh264")]
+        mp4::VideoEncoder::OpenH264 => Ok((
+            Box::new(mp4::h264::OpenH264Sink::create(
+                output, r.width, r.height, r.fps, r.quality,
+            )?),
+            "openh264".into(),
+        )),
+        mp4::VideoEncoder::Ffmpeg => Ok((
+            Box::new(mp4::ffmpeg::FfmpegSink::spawn(
+                output, r.width, r.height, r.fps, r.quality,
+            )?),
+            "ffmpeg (libx264)".into(),
+        )),
+        e => Err(ExportError::Unsupported(format!("{e:?} encoder"))),
+    }
 }
 
 /// A global palette from up to 8 frames spread over the export.
