@@ -52,3 +52,28 @@ Token counts use cl100k as an estimate.
 3. **Facade materials.** Procedural windows with per-instance variation.
 4. **Shot transitions** and per-shot post.
 5. **Cascaded shadows** for big outdoor scenes.
+
+## gas-station.json
+
+**Source:** [@N1njaCodex, 24 Nov 2026](https://x.com/N1njaCodex/status/2125285452274126856), "Opus 5.5 and Opus 5.6 look a decade apart". It had about 3.3k likes and 592k views, the most-liked Opus 5.5/5.6 animation post we found (shortlist in `/workspace/benchmarks/viral-opus-5x.json`). The video puts Opus 5.5 (left) next to Opus 5.6 (right) on the same prompt: a desert gas station at sunset. We recreate the Opus 5.6 half. No source was published, so the scene was rebuilt by eye.
+
+**What it shows:** a neon-trimmed canopy with two pumps, a pink diner with a lit window strip, a "Desert / GAS & DINER" sign with a star, and a two-tone van. Behind them, purple mountains under a pink-to-orange sky with streaky clouds. A pebbly desert foreground has dry scrub. The camera drifts slowly and the clouds move (11 s, 9:16).
+
+**How it's built** (hand-written, 374 lines):
+- Prefabs: `peak` (four mountain layers, placed with `repeat.count` and `rand` expressions), `cloud` (18 streaks, colour picked by height with `if`), `pump`, `wheel`, `rock` (500 pebbles from `rand`), `scrub` (a nested `blade` prefab repeated 16× per bush).
+- One `shot` with a `to` pose for the drift. One track moves the cloud layer.
+- PBR materials with emissive neon, plus bloom and AgX. Flat shading on rocks and mountains.
+
+**Render:** `motion-sdk render examples/benchmarks/gas-station.json --export x` gives an `x_9x16` 1080x1920 MP4 at 30 fps (330 frames).
+
+| Measure | Value |
+| --- | --- |
+| Scene JSON | 374 lines, 23 KB, ~5.8k tokens (minified 11 KB, ~4.2k tokens) |
+| Authored contents | 37 nodes, 26 materials, 7 prefabs, 1 track; expands to ~960 nodes |
+| Export time | 40.9 s for 11 s of 1080x1920 (124 ms/frame wall, ~0.7 s CPU/frame; llvmpipe, shared 8 cores) |
+| Validation | 0 errors, 0 warnings |
+
+**Where it falls short:**
+- **Look.** The Opus 5.6 original is close to photoreal: a painterly cloud-streaked sky, a textured pebble ground, haze and glowing neon tubes. Ours is clean low-poly. There are no textures or noise materials, no sky/cloud shader (clouds are flattened unlit spheres), and no terrain or heightfield (mountains are flattened cones).
+- **Detail.** The van has no livery, the sign is a box with text, there's no star shape, and the diner interior is a lit panel.
+- **Authoring footguns we hit:** Euler rotations apply X before Y, so a "tilt then spin" blade needs two nested nodes. Expressions in a nested prefab's `params` are evaluated with the *outer* copy's `i` unless deferred with `==`. Geometry that differs per copy (e.g. cylinder height) breaks instancing; scale a unit mesh instead.
