@@ -226,6 +226,17 @@ pub enum FloodEdges {
     Open,
 }
 
+impl Flood {
+    /// Grid points along x and z, and the spacing between them.
+    pub fn grid(&self) -> (usize, usize, f32) {
+        let (sx, sz) = (self.size[0].max(0.1), self.size[1].max(0.1));
+        let dx = sx.max(sz) / self.cells.clamp(8, 160) as f32;
+        let nx = ((sx / dx).round() as usize).max(2);
+        let nz = ((sz / dx).round() as usize).max(2);
+        (nx, nz, dx)
+    }
+}
+
 impl FloodEdges {
     fn is_closed(&self) -> bool {
         *self == FloodEdges::Closed

@@ -126,6 +126,7 @@ impl Node {
             .as_ref()
             .and_then(|m| m.material.as_deref())
             .or_else(|| self.text.as_ref().and_then(|t| t.material.as_deref()))
+            .or_else(|| self.flood.as_ref().and_then(|f| f.material.as_deref()))
     }
 }
 

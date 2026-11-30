@@ -81,3 +81,38 @@ fn waves_break_up_the_reflection() {
         .sum();
     assert!(diff > 2000, "waves move the reflection: {diff}");
 }
+
+/// A flood draws its water where it is wet and nothing where it is dry.
+#[test]
+fn a_flood_draws_only_where_there_is_water() {
+    // Seen from straight above: a 1 m block of water on the left half of
+    // a 10 x 10 basin, an instant in (before it spreads far).
+    let v = json!({
+        "camera": {"position": [0, 20, 0.01], "target": [0, 0, 0], "fov": 30},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "lighting": {"rig": null},
+        "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+        "materials": {"w": {"color": "#ffffff", "unlit": true}},
+        "timeline": {"duration": 1, "loop": "once"},
+        "nodes": {"basin": {"flood": {"size": [10, 10], "cells": 40, "material": "w",
+            "fill": [{"from": [-5, -5], "to": [0, 5], "height": 1}]}}}
+    });
+    let scene: Scene = serde_json::from_value(v).unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    // Image x runs along world x: water on the left, dry on the right.
+    let (left, right) = (
+        img.pixel(W / 2 - 20, H / 2)[0],
+        img.pixel(W / 2 + 20, H / 2)[0],
+    );
+    assert!(left > 200, "no water drawn: {left}");
+    assert!(right < 30, "dry ground drawn as water: {right}");
+    // Half a second later it has run across the middle.
+    let later = r.render(0.6, RenderOptions::new(W, H)).unwrap();
+    assert!(
+        later.pixel(W / 2 + 10, H / 2)[0] > 200,
+        "the water did not spread"
+    );
+}
