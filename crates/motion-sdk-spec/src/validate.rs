@@ -468,6 +468,7 @@ pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
     check_post(&mut cx);
     check_materials(&mut cx);
     check_nodes(&mut cx);
+    check_paths(&mut cx);
     check_timeline(&mut cx, &scene.timeline, "/timeline".to_string());
     for (name, clip) in &scene.clips {
         check_timeline(&mut cx, clip, pointer(["clips", name]));
@@ -971,6 +972,37 @@ fn check_nodes(cx: &mut Ctx) {
                 check_instances(cx, inst, format!("{base}/mesh/instances"));
             }
         }
+        if let Some(f) = &node.follow {
+            let fb = format!("{base}/follow");
+            let len = check_path_ref(cx, &f.path, format!("{fb}/path"));
+            match f.duration {
+                Some(d) => {
+                    cx.positive(format!("{fb}/duration"), "follow duration", d);
+                    if !f.stops.is_empty() {
+                        cx.report.warn(
+                            "stops_ignored",
+                            format!("{fb}/stops"),
+                            "stops only apply when following at a `speed`, not over a `duration`",
+                            format!("{{\"op\":\"remove\",\"path\":\"{fb}/duration\"}}"),
+                        );
+                    }
+                }
+                None => cx.positive(format!("{fb}/speed"), "follow speed", f.speed as f64),
+            }
+            check_motion(cx, &fb, f.brake, f.gap, &f.stops, len);
+            check_easing(cx, &f.easing, format!("{fb}/easing"));
+        }
+        if let Some(sw) = &node.show_when {
+            check_signal_ref(cx, &sw.signal, format!("{base}/show_when/signal"));
+            if sw.states.is_empty() {
+                cx.report.warn(
+                    "never_visible",
+                    format!("{base}/show_when/states"),
+                    "with no states the node is never shown",
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/show_when/states\",\"value\":[\"go\"]}}"),
+                );
+            }
+        }
         if let Some(t) = &node.text {
             if t.content.trim().is_empty() {
                 cx.report.warn(
@@ -1065,7 +1097,196 @@ fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
                 1.0,
             );
         }
+        Instances::Path(p) => {
+            let len = check_path_ref(cx, &p.path, format!("{base}/path/path"));
+            cx.positive(
+                format!("{base}/path/speed"),
+                "path instance speed",
+                p.speed as f64,
+            );
+            if let Some(sp) = p.spacing {
+                cx.positive(format!("{base}/path/spacing"), "spacing", sp as f64);
+            }
+            cx.range(
+                format!("{base}/path/speed_jitter"),
+                "speed_jitter",
+                p.speed_jitter as f64,
+                0.0,
+                0.9,
+            );
+            check_motion(cx, &format!("{base}/path"), p.brake, p.gap, &p.stops, len);
+        }
         _ => {}
+    }
+}
+
+/// A `paths` reference; returns the path length when it resolves.
+fn check_path_ref(cx: &mut Ctx, id: &str, path: String) -> Option<f32> {
+    if let Some(p) = cx.scene.paths.get(id) {
+        return p.problem().is_none().then(|| p.flatten().length());
+    }
+    let fix = match did_you_mean(id, cx.scene.paths.keys().map(String::as_str)) {
+        Some(s) => format!("did you mean path `{s}`?"),
+        None => format!(
+            "define it: {{\"op\":\"add\",\"path\":\"/paths/{}\",\"value\":{{\"polyline\":{{\"points\":[[0,0,0],[10,0,0]]}}}}}}",
+            escape_pointer(id)
+        ),
+    };
+    cx.dangling(
+        path,
+        format!("path `{id}` is not defined (the follower stays put meanwhile)"),
+        fix,
+    );
+    None
+}
+
+fn check_signal_ref(cx: &mut Ctx, id: &str, path: String) {
+    if cx.scene.signals.contains_key(id) {
+        return;
+    }
+    let fix = match did_you_mean(id, cx.scene.signals.keys().map(String::as_str)) {
+        Some(s) => format!("did you mean signal `{s}`?"),
+        None => format!(
+            "define it: {{\"op\":\"add\",\"path\":\"/signals/{}\",\"value\":{{\"phases\":[{{\"state\":\"go\",\"duration\":5}},{{\"state\":\"caution\",\"duration\":1}},{{\"state\":\"stop\",\"duration\":5}}]}}}}",
+            escape_pointer(id)
+        ),
+    };
+    cx.dangling(
+        path,
+        format!("signal `{id}` is not defined (ignored meanwhile)"),
+        fix,
+    );
+}
+
+/// Shared checks for speed-mode followers.
+fn check_motion(
+    cx: &mut Ctx,
+    base: &str,
+    brake: f32,
+    gap: f32,
+    stops: &[crate::Stop],
+    len: Option<f32>,
+) {
+    if brake < 0.0 {
+        cx.report.error(
+            "out_of_range",
+            format!("{base}/brake"),
+            "brake must be >= 0 seconds",
+            format!("{{\"op\":\"replace\",\"path\":\"{base}/brake\",\"value\":1}}"),
+        );
+    }
+    if gap < 0.0 {
+        cx.report.error(
+            "out_of_range",
+            format!("{base}/gap"),
+            "gap must be >= 0",
+            format!("{{\"op\":\"replace\",\"path\":\"{base}/gap\",\"value\":6}}"),
+        );
+    }
+    for (k, st) in stops.iter().enumerate() {
+        check_signal_ref(cx, &st.signal, format!("{base}/stops/{k}/signal"));
+        if let Some(len) = len {
+            cx.range(
+                format!("{base}/stops/{k}/at"),
+                "stop distance",
+                st.at as f64,
+                0.0,
+                len as f64,
+            );
+        }
+    }
+}
+
+fn check_paths(cx: &mut Ctx) {
+    let scene = cx.scene;
+    let mut used_paths = std::collections::BTreeSet::new();
+    let mut used_signals = std::collections::BTreeSet::new();
+    for n in scene.nodes.values() {
+        let mut stops: &[crate::Stop] = &[];
+        if let Some(f) = &n.follow {
+            used_paths.insert(f.path.as_str());
+            stops = &f.stops;
+        }
+        for st in stops {
+            used_signals.insert(st.signal.as_str());
+        }
+        if let Some(Instances::Path(p)) = n.mesh.as_ref().and_then(|m| m.instances.as_ref()) {
+            used_paths.insert(p.path.as_str());
+            for st in &p.stops {
+                used_signals.insert(st.signal.as_str());
+            }
+        }
+        if let Some(sw) = &n.show_when {
+            used_signals.insert(sw.signal.as_str());
+        }
+    }
+    for (id, p) in &scene.paths {
+        let base = pointer(["paths", id]);
+        check_id(cx, id, &base, "path");
+        if let Some(msg) = p.problem() {
+            cx.report.error(
+                "invalid_path",
+                base.clone(),
+                format!("path `{id}`: {msg}"),
+                "fix the point count, e.g. {\"polyline\":{\"points\":[[0,0,0],[10,0,0]]}}",
+            );
+        }
+        if let crate::Path::Polyline { corner_radius, .. } = p {
+            if *corner_radius < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/polyline/corner_radius"),
+                    "corner_radius must be >= 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/polyline/corner_radius\",\"value\":0}}"),
+                );
+            }
+        }
+        if !used_paths.contains(id.as_str()) {
+            cx.report.warn(
+                "unused_path",
+                base.clone(),
+                format!("path `{id}` is not used by any `follow` or path instances"),
+                format!("use it with \"follow\": {{\"path\": \"{id}\"}} or remove it: {{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+            );
+        }
+    }
+    for (id, sg) in &scene.signals {
+        let base = pointer(["signals", id]);
+        check_id(cx, id, &base, "signal");
+        if sg.phases.is_empty() || sg.cycle() <= 0.0 {
+            cx.report.error(
+                "invalid_signal",
+                format!("{base}/phases"),
+                format!("signal `{id}` needs at least one phase with a positive duration"),
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/phases\",\"value\":[{{\"state\":\"go\",\"duration\":5}},{{\"state\":\"stop\",\"duration\":5}}]}}"),
+            );
+        }
+        for (k, ph) in sg.phases.iter().enumerate() {
+            if ph.duration < 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/phases/{k}/duration"),
+                    "phase duration must be >= 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{base}/phases/{k}/duration\",\"value\":1}}"),
+                );
+            }
+        }
+        if !sg.phases.is_empty() && !sg.phases.iter().any(|p| p.state == crate::SignalState::Go) {
+            cx.report.warn(
+                "never_go",
+                format!("{base}/phases"),
+                format!("signal `{id}` never shows `go`, so followers would wait forever (they pass instead)"),
+                "add a {\"state\":\"go\",\"duration\":5} phase",
+            );
+        }
+        if !used_signals.contains(id.as_str()) {
+            cx.report.warn(
+                "unused_signal",
+                base.clone(),
+                format!("signal `{id}` is not used by any stop or `show_when`"),
+                format!("remove it: {{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+            );
+        }
     }
 }
 
@@ -1870,6 +2091,56 @@ mod tests {
         assert!(codes.contains(&"odd_dimensions".to_string()), "{codes:?}");
         assert!(codes.contains(&"platform_limit".to_string()), "{codes:?}");
         assert!(codes.contains(&"out_of_range".to_string()), "{codes:?}");
+    }
+
+    #[test]
+    fn path_and_signal_checks() {
+        let ok = json!({
+            "paths": {"road": {"polyline": {"points": [[0,0,0],[0,0,-50]], "corner_radius": 2}}},
+            "signals": {"light": {"phases": [{"state": "go", "duration": 4}, {"state": "stop", "duration": 4}]}},
+            "nodes": {
+                "car": {"follow": {"path": "road", "speed": 8, "stops": [{"at": 20, "signal": "light"}]}},
+                "lamp": {"show_when": {"signal": "light", "states": ["stop"]}},
+                "crowd": {"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "road", "count": 5}}}}
+            }
+        });
+        assert!(issues(ok, Mode::Final).is_empty());
+        let i = issues(
+            json!({
+                "paths": {"road": {"bezier": {"points": [[0,0,0],[1,0,0]]}}, "spare": {"polyline": {"points": [[0,0,0],[1,0,0]]}}},
+                "signals": {"red": {"phases": [{"state": "stop", "duration": 2}]}},
+                "nodes": {
+                    "car": {"follow": {"path": "raod", "speed": 0, "stops": [{"at": 5, "signal": "rde"}]}}
+                }
+            }),
+            Mode::Final,
+        );
+        let find = |code: &str, path: &str| {
+            i.iter()
+                .find(|x| x.code == code && x.path == path)
+                .unwrap_or_else(|| panic!("no {code} at {path}: {i:#?}"))
+        };
+        assert!(find("dangling_ref", "/nodes/car/follow/path")
+            .suggested_fix
+            .contains("`road`"));
+        assert!(find("dangling_ref", "/nodes/car/follow/stops/0/signal")
+            .suggested_fix
+            .contains("`red`"));
+        find("out_of_range", "/nodes/car/follow/speed");
+        assert!(find("invalid_path", "/paths/road").message.contains("3k+1"));
+        find("unused_path", "/paths/spare");
+        find("never_go", "/signals/red/phases");
+        // A stop beyond the end of the path.
+        let i = issues(
+            json!({
+                "paths": {"p": {"polyline": {"points": [[0,0,0],[10,0,0]]}}},
+                "signals": {"s": {"phases": [{"state": "go", "duration": 1}]}},
+                "nodes": {"n": {"follow": {"path": "p", "stops": [{"at": 30, "signal": "s"}]}}}
+            }),
+            Mode::Final,
+        );
+        assert_eq!(i[0].code, "out_of_range");
+        assert_eq!(i[0].path, "/nodes/n/follow/stops/0/at");
     }
 
     #[test]

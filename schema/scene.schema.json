@@ -814,6 +814,90 @@
       ],
       "type": "object"
     },
+    "Follow": {
+      "additionalProperties": false,
+      "description": "Ride a path. The node sits at the path point, shifted `lateral` to the\nright of travel, plus its own position; with `orient` it turns to face\nalong the path (models face -Z, like the camera).",
+      "properties": {
+        "brake": {
+          "default": 1.0,
+          "description": "Seconds to brake to a stop and to pull away again.",
+          "format": "float",
+          "type": "number"
+        },
+        "duration": {
+          "description": "Travel the whole path in this many seconds with `easing`, instead of\nat a speed (stops are ignored then).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "default": "linear"
+        },
+        "end": {
+          "$ref": "#/$defs/PathEnd",
+          "default": "wrap"
+        },
+        "gap": {
+          "default": 6.0,
+          "description": "Queue spacing behind followers already waiting at the same stop.",
+          "format": "float",
+          "type": "number"
+        },
+        "lateral": {
+          "default": 0.0,
+          "description": "Sideways shift, positive = right of the travel direction (lanes).",
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": 0.0,
+          "description": "Starting distance along the path.",
+          "format": "float",
+          "type": "number"
+        },
+        "orient": {
+          "default": true,
+          "description": "Face along the path.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "Id of an entry in `paths`.",
+          "type": "string"
+        },
+        "phase": {
+          "default": 0.0,
+          "description": "Starting point as a fraction of the path length (added to `offset`).",
+          "format": "float",
+          "type": "number"
+        },
+        "speed": {
+          "default": 1.0,
+          "description": "World units per second (ignored when `duration` is set).",
+          "format": "float",
+          "type": "number"
+        },
+        "start": {
+          "default": 0.0,
+          "description": "Seconds before moving (the follower waits at its start point).",
+          "format": "double",
+          "type": "number"
+        },
+        "stops": {
+          "description": "Stop lines (speed mode only).",
+          "items": {
+            "$ref": "#/$defs/Stop"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
     "Font": {
       "description": "Bundled, license-clean fonts (deterministic glyph output).",
       "oneOf": [
@@ -1322,6 +1406,19 @@
           },
           "required": [
             "array"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Copies riding a path (crowds, traffic); placed every frame.",
+          "properties": {
+            "path": {
+              "$ref": "#/$defs/PathInstances"
+            }
+          },
+          "required": [
+            "path"
           ],
           "type": "object"
         },
@@ -1955,6 +2052,17 @@
           ],
           "description": "Replaces the material's base color for this node only, so one\nmaterial can serve many differently colored nodes (animated `color`\ntracks still win). Per-instance colors multiply it."
         },
+        "follow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Follow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ride a path from `paths` (adds to `transform.position`; turns to\nface along the path)."
+        },
         "interactive": {
           "description": "Whether pointer events (hover/click triggers) hit this node.",
           "type": "boolean"
@@ -2008,6 +2116,17 @@
             }
           ],
           "description": "Stamp out copies of this node (and its prefab) as `<id>.<k>`."
+        },
+        "show_when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowWhen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Visible only while a signal shows one of these states."
         },
         "text": {
           "anyOf": [
@@ -2148,6 +2267,183 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Path": {
+      "description": "A path shape. Written as `{\"polyline\": {...}}` or `{\"bezier\": {...}}`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Straight segments through `points`; `corner_radius` rounds corners so\nfollowers turn smoothly.",
+          "properties": {
+            "polyline": {
+              "additionalProperties": false,
+              "properties": {
+                "closed": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "corner_radius": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "points": {
+                  "items": {
+                    "items": {
+                      "format": "float",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "points"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "polyline"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cubic Bézier chain: `[p0, c0, c1, p1, c2, c3, p2, ...]` (3k+1 points;\n3k when `closed`, the last segment returning to `p0`).",
+          "properties": {
+            "bezier": {
+              "additionalProperties": false,
+              "properties": {
+                "closed": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "points": {
+                  "items": {
+                    "items": {
+                      "format": "float",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "points"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "bezier"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PathEnd": {
+      "description": "What a follower does at the end of an open path.",
+      "oneOf": [
+        {
+          "const": "wrap",
+          "description": "Start over from the beginning (closed paths always wrap).",
+          "type": "string"
+        },
+        {
+          "const": "hold",
+          "description": "Stay at the end.",
+          "type": "string"
+        }
+      ]
+    },
+    "PathInstances": {
+      "additionalProperties": false,
+      "description": "Copies spread along a path, each riding it (crowds, traffic). Copy `k`\nstarts `k * spacing` behind the first (default: evenly around the path).",
+      "properties": {
+        "brake": {
+          "default": 1.0,
+          "format": "float",
+          "type": "number"
+        },
+        "colors": {
+          "description": "Per-copy colors, cycled.",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "count": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gap": {
+          "default": 6.0,
+          "format": "float",
+          "type": "number"
+        },
+        "lateral": {
+          "default": 0.0,
+          "description": "Sideways shift of every copy.",
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": 0.0,
+          "format": "float",
+          "type": "number"
+        },
+        "orient": {
+          "default": true,
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "spacing": {
+          "description": "Distance between consecutive copies (default: path length / count).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "speed": {
+          "default": 1.0,
+          "format": "float",
+          "type": "number"
+        },
+        "speed_jitter": {
+          "default": 0.0,
+          "description": "Random speed variation as a fraction (0.2 = +-20%), seeded per copy.",
+          "format": "float",
+          "type": "number"
+        },
+        "spread": {
+          "default": 0.0,
+          "description": "Random sideways spread (+-), seeded per copy.",
+          "format": "float",
+          "type": "number"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/Stop"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "count"
+      ],
       "type": "object"
     },
     "PostFx": {
@@ -2428,6 +2724,88 @@
         }
       ]
     },
+    "ShowWhen": {
+      "additionalProperties": false,
+      "description": "Show a node only while a signal is in one of `states` (traffic light\nlamps).",
+      "properties": {
+        "signal": {
+          "type": "string"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/SignalState"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "signal",
+        "states"
+      ],
+      "type": "object"
+    },
+    "Signal": {
+      "additionalProperties": false,
+      "description": "A cycling signal such as a traffic light. Followers stop for it at\n`follow.stops`; nodes can show or hide with it (`show_when`).",
+      "properties": {
+        "offset": {
+          "default": 0.0,
+          "description": "Seconds into the cycle at t = 0 (use to offset crossing directions).",
+          "format": "double",
+          "type": "number"
+        },
+        "phases": {
+          "description": "The cycle, repeated forever.",
+          "items": {
+            "$ref": "#/$defs/SignalPhase"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "phases"
+      ],
+      "type": "object"
+    },
+    "SignalPhase": {
+      "additionalProperties": false,
+      "description": "One step of a signal cycle.",
+      "properties": {
+        "duration": {
+          "description": "Seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "state": {
+          "$ref": "#/$defs/SignalState"
+        }
+      },
+      "required": [
+        "state",
+        "duration"
+      ],
+      "type": "object"
+    },
+    "SignalState": {
+      "description": "What a signal currently shows.",
+      "oneOf": [
+        {
+          "const": "go",
+          "description": "Followers pass.",
+          "type": "string"
+        },
+        {
+          "const": "caution",
+          "description": "Followers that have not started braking stop (amber).",
+          "type": "string"
+        },
+        {
+          "const": "stop",
+          "description": "Followers stop at the line.",
+          "type": "string"
+        }
+      ]
+    },
     "Spring": {
       "additionalProperties": false,
       "description": "Damped spring parameters.",
@@ -2510,6 +2888,26 @@
       },
       "required": [
         "initial"
+      ],
+      "type": "object"
+    },
+    "Stop": {
+      "additionalProperties": false,
+      "description": "A stop line on a path, honored while its signal is not `go`.",
+      "properties": {
+        "at": {
+          "description": "Distance along the path (world units).",
+          "format": "float",
+          "type": "number"
+        },
+        "signal": {
+          "description": "Id of an entry in `signals`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "signal"
       ],
       "type": "object"
     },
@@ -3048,6 +3446,14 @@
       "description": "Scene nodes keyed by id. Hierarchy via `parent`.",
       "type": "object"
     },
+    "paths": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Path"
+      },
+      "default": {},
+      "description": "Paths that nodes `follow` and path instances ride.",
+      "type": "object"
+    },
     "post": {
       "$ref": "#/$defs/PostFx",
       "default": {
@@ -3073,6 +3479,14 @@
       "format": "uint64",
       "minimum": 0,
       "type": "integer"
+    },
+    "signals": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Signal"
+      },
+      "default": {},
+      "description": "Cycling signals (traffic lights) for stop lines and `show_when`.",
+      "type": "object"
     },
     "state_machines": {
       "additionalProperties": {

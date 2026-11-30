@@ -34,6 +34,10 @@ pub struct Scene {
     pub materials: BTreeMap<String, Material>,
     /// Reusable node templates, placed with `{"use": "<prefab>"}`.
     pub prefabs: BTreeMap<String, Prefab>,
+    /// Paths that nodes `follow` and path instances ride.
+    pub paths: BTreeMap<String, crate::Path>,
+    /// Cycling signals (traffic lights) for stop lines and `show_when`.
+    pub signals: BTreeMap<String, crate::Signal>,
     /// Scene nodes keyed by id. Hierarchy via `parent`.
     pub nodes: BTreeMap<String, Node>,
     /// The main timeline (autoplays; loops by default).
@@ -59,6 +63,8 @@ impl Default for Scene {
             post: PostFx::default(),
             materials: BTreeMap::new(),
             prefabs: BTreeMap::new(),
+            paths: BTreeMap::new(),
+            signals: BTreeMap::new(),
             nodes: BTreeMap::new(),
             timeline: Timeline::default(),
             clips: BTreeMap::new(),

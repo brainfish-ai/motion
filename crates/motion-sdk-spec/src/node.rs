@@ -42,6 +42,13 @@ pub struct Node {
     pub text: Option<Text>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub particles: Option<Particles>,
+    /// Ride a path from `paths` (adds to `transform.position`; turns to
+    /// face along the path).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow: Option<crate::Follow>,
+    /// Visible only while a signal shows one of these states.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_when: Option<crate::ShowWhen>,
     /// Place a prefab here: its nodes become children of this node.
     #[serde(rename = "use", default, skip_serializing_if = "Option::is_none")]
     pub use_prefab: Option<String>,
