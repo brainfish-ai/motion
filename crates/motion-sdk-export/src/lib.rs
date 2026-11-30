@@ -10,6 +10,7 @@
 pub mod captions;
 mod error;
 pub mod frames;
+pub mod gif;
 pub mod png_seq;
 
 use std::path::{Path, PathBuf};
@@ -19,7 +20,7 @@ use std::time::Instant;
 pub use error::ExportError;
 pub use frames::FrameRenderer;
 use motion_sdk_render::{Image, Renderer};
-use motion_sdk_spec::{ExportFormat, ExportTarget, ResolvedExport, Scene};
+use motion_sdk_spec::{ExportFormat, ExportTarget, Quality, ResolvedExport, Scene};
 
 /// Receives finished frames in order, on the encoder thread.
 pub trait FrameSink: Send {
@@ -33,6 +34,9 @@ pub trait FrameSink: Send {
 pub struct ExportOptions {
     /// Override the number of seconds to export (e.g. a short CI preview).
     pub duration: Option<f64>,
+    /// GIF dithering; the palette size follows the export quality unless set.
+    pub gif_dither: gif::Dither,
+    pub gif_colors: Option<u16>,
 }
 
 /// What an export produced and how long it took.
@@ -91,16 +95,36 @@ pub fn export(
             r.width, r.height
         )));
     }
+    let frames = r.frame_count();
+    let mut source = FrameRenderer::new(renderer, r.clone()).with_captions(&target.captions);
+    let mut render_secs = 0.0;
     let (sink, encoder): (Box<dyn FrameSink>, String) = match r.format {
         ExportFormat::PngSequence => (
             Box::new(png_seq::PngSequence::create(output)?),
             "png".into(),
         ),
+        ExportFormat::Gif => {
+            let t = Instant::now();
+            let palette = gif_palette(&mut source, frames, opts)?;
+            render_secs += t.elapsed().as_secs_f64();
+            let gif_opts = gif::GifOptions {
+                dither: opts.gif_dither,
+                colors: opts.gif_colors.unwrap_or(match r.quality {
+                    Quality::Draft => 96,
+                    Quality::Standard => 192,
+                    Quality::High => 255,
+                }),
+            };
+            (
+                Box::new(gif::GifSink::create(
+                    output, r.width, r.height, r.fps, palette, gif_opts,
+                )?),
+                format!("gif ({:?} dither)", gif_opts.dither).to_lowercase(),
+            )
+        }
         f => return Err(ExportError::Unsupported(format!("{f:?} export"))),
     };
-    let frames = r.frame_count();
-    let mut source = FrameRenderer::new(renderer, r.clone());
-    let render_secs = run_pipeline(&mut source, frames, sink)?;
+    render_secs += run_pipeline(&mut source, frames, sink)?;
     Ok(ExportReport {
         output: output.to_path_buf(),
         format: r.format,
@@ -113,6 +137,24 @@ pub fn export(
         render_secs,
         encoder,
     })
+}
+
+/// A global palette from up to 8 frames spread over the export.
+fn gif_palette(
+    source: &mut FrameRenderer<'_>,
+    frames: u64,
+    opts: &ExportOptions,
+) -> Result<gif::Palette, ExportError> {
+    let n = frames.min(8);
+    let samples = (0..n)
+        .map(|k| source.frame(k * frames / n))
+        .collect::<Result<Vec<_>, _>>()?;
+    let colors = opts.gif_colors.unwrap_or(match source.export().quality {
+        Quality::Draft => 96,
+        Quality::Standard => 192,
+        Quality::High => 255,
+    });
+    Ok(gif::Palette::from_samples(&samples, colors))
 }
 
 /// Render `frames` frames into `sink` with encoding on a second thread.
