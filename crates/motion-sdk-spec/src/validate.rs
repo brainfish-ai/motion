@@ -464,6 +464,7 @@ pub fn validate_scene(scene: &Scene, mode: Mode) -> Report {
     }
     check_canvas(&mut cx);
     check_camera(&mut cx);
+    check_shots(&mut cx);
     check_lighting(&mut cx);
     check_post(&mut cx);
     check_materials(&mut cx);
@@ -651,6 +652,120 @@ fn check_canvas(cx: &mut Ctx) {
         8192.0,
     );
     cx.range("/canvas/fps".into(), "fps", c.fps as f64, 1.0, 120.0);
+}
+
+fn check_shots(cx: &mut Ctx) {
+    let scene = cx.scene;
+    if scene.shots.is_empty() {
+        return;
+    }
+    let fps = f64::from(scene.canvas.fps.max(1));
+    let mut start = 0.0;
+    for (k, shot) in scene.shots.iter().enumerate() {
+        let base = format!("/shots/{k}");
+        cx.positive(format!("{base}/duration"), "shot duration", shot.duration);
+        for (key, c) in
+            std::iter::once(("camera", Some(&shot.camera))).chain([("to", shot.to.as_ref())])
+        {
+            let Some(c) = c else { continue };
+            if let Some(f) = c.fov {
+                cx.range(format!("{base}/{key}/fov"), "fov", f as f64, 1.0, 179.0);
+            }
+            if let Some(f) = c.focal_length {
+                cx.positive(
+                    format!("{base}/{key}/focal_length"),
+                    "focal_length",
+                    f as f64,
+                );
+            }
+            if let Some(h) = c.ortho_height {
+                cx.positive(
+                    format!("{base}/{key}/ortho_height"),
+                    "ortho_height",
+                    h as f64,
+                );
+            }
+        }
+        let first = shot.camera.resolve(&scene.camera);
+        if shot.follow.is_none() && first.position == first.target {
+            cx.report.error(
+                "degenerate_camera",
+                format!("{base}/camera/target"),
+                "shot camera position and target are the same point",
+                format!("move the camera back: {{\"op\":\"add\",\"path\":\"{base}/camera/position\",\"value\":[0,0,6]}}"),
+            );
+        }
+        if let Some(n) = &shot.follow {
+            if !scene.nodes.contains_key(n) {
+                let fix = cx.suggest_node(n);
+                cx.dangling(
+                    format!("{base}/follow"),
+                    format!("shot follows node `{n}`, which does not exist (offsets are used as world positions meanwhile)"),
+                    fix,
+                );
+            }
+        }
+        if let Some(m) = &shot.camera_move {
+            check_easing(cx, &m.easing, format!("{base}/move/easing"));
+        }
+        start += shot.duration.max(0.0);
+        let frames = start * fps;
+        if k + 1 < scene.shots.len() && (frames - frames.round()).abs() > 1e-3 {
+            let fixed = (frames.round() / fps) - (start - shot.duration);
+            cx.report.warn(
+                "cut_between_frames",
+                format!("{base}/duration"),
+                format!(
+                    "the cut after shot {k} falls between frames ({frames:.3} at {fps} fps), so exports would show it a frame early or late"
+                ),
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/duration\",\"value\":{fixed}}}"),
+            );
+        }
+    }
+    let total = start;
+    let d = scene.timeline.duration;
+    if d > 0.0 && (total - d).abs() > 1e-3 {
+        let k = scene.shots.len() - 1;
+        let last = scene.shots[k].duration + (d - total);
+        cx.report.warn(
+            "shots_length",
+            format!("/shots/{k}/duration"),
+            format!(
+                "shots last {total:.3}s but the timeline is {d}s ({})",
+                if total < d {
+                    "the last shot holds its end frame"
+                } else {
+                    "later shots are never seen"
+                }
+            ),
+            if last > 0.0 {
+                format!("{{\"op\":\"replace\",\"path\":\"/shots/{k}/duration\",\"value\":{last}}}")
+            } else {
+                "shorten the shots to fit the timeline".to_string()
+            },
+        );
+    }
+    if scene.camera.camera_move.is_some() {
+        cx.report.warn(
+            "camera_move_ignored",
+            "/camera/move".into(),
+            "with `shots`, the camera follows the shots and `camera.move` is ignored",
+            "move it into a shot: {\"op\":\"move\",\"from\":\"/camera/move\",\"path\":\"/shots/0/move\"}",
+        );
+    }
+    if let Some((k, _)) = scene
+        .timeline
+        .tracks
+        .iter()
+        .find(|(_, t)| t.target == CAMERA_TARGET)
+    {
+        cx.report.warn(
+            "camera_tracks_overridden",
+            pointer(["timeline", "tracks", k]),
+            "with `shots`, shots set the camera and camera tracks have no effect",
+            format!("use a shot's `to` for moves, or remove the track: {{\"op\":\"remove\",\"path\":\"{}\"}}", pointer(["timeline", "tracks", k])),
+        );
+    }
 }
 
 fn check_camera(cx: &mut Ctx) {
@@ -2141,6 +2256,46 @@ mod tests {
         );
         assert_eq!(i[0].code, "out_of_range");
         assert_eq!(i[0].path, "/nodes/n/follow/stops/0/at");
+    }
+
+    #[test]
+    fn shot_checks() {
+        let ok = json!({
+            "canvas": {"fps": 24},
+            "timeline": {"duration": 5},
+            "nodes": {"bus": {}},
+            "shots": [
+                {"duration": 2.5, "camera": {"position": [0, 5, 10], "target": [0, 0, 0], "focal_length": 35}},
+                {"duration": 2.5, "follow": "bus", "camera": {"position": [0, 2, 6]}, "to": {"fov": 30}}
+            ]
+        });
+        assert!(issues(ok, Mode::Final).is_empty());
+        let i = issues(
+            json!({
+                "canvas": {"fps": 24},
+                "timeline": {"duration": 5},
+                "camera": {"move": {"preset": "orbit"}},
+                "shots": [
+                    {"duration": 1.01, "camera": {"fov": 500}},
+                    {"duration": 1, "follow": "bsu"}
+                ]
+            }),
+            Mode::Final,
+        );
+        let find = |code: &str, path: &str| {
+            i.iter()
+                .find(|x| x.code == code && x.path == path)
+                .unwrap_or_else(|| panic!("no {code} at {path}: {i:#?}"))
+        };
+        assert!(find("cut_between_frames", "/shots/0/duration")
+            .suggested_fix
+            .contains("\"value\":1"));
+        find("out_of_range", "/shots/0/camera/fov");
+        find("dangling_ref", "/shots/1/follow");
+        assert!(find("shots_length", "/shots/1/duration")
+            .suggested_fix
+            .contains("\"value\":3.9"));
+        find("camera_move_ignored", "/camera/move");
     }
 
     #[test]

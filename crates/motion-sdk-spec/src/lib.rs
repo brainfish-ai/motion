@@ -18,6 +18,7 @@ pub mod path;
 pub mod prefab;
 pub mod scene;
 pub mod schema;
+pub mod shot;
 pub mod state_machine;
 pub mod timeline;
 pub mod validate;
@@ -35,6 +36,7 @@ pub use path::*;
 pub use prefab::*;
 pub use scene::*;
 pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
+pub use shot::*;
 pub use state_machine::*;
 pub use timeline::*;
 pub use validate::{
