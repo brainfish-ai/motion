@@ -2,7 +2,8 @@
 
 use glam::{Mat4, Vec3};
 use motion_sdk_spec::{
-    AnimValue, Camera, ChangeSet, Color, Dirty, Property, Scene, Timeline, Track, CAMERA_TARGET,
+    shot_at, AnimValue, Camera, ChangeSet, Color, Dirty, Property, Scene, Shot, Timeline, Track,
+    CAMERA_TARGET,
 };
 
 use std::collections::BTreeMap;
@@ -196,6 +197,8 @@ pub struct Evaluator {
     scratch_b: Vec<NodeAnim>,
     traffic: Traffic,
     scratch_vis: Vec<bool>,
+    shots: Vec<Shot>,
+    shot_follow: Vec<Option<NodeIndex>>,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -226,6 +229,8 @@ impl Evaluator {
             scratch_b: Vec::new(),
             traffic: Traffic::default(),
             scratch_vis: Vec::new(),
+            shots: Vec::new(),
+            shot_follow: Vec::new(),
         };
         e.sync(
             scene,
@@ -287,6 +292,14 @@ impl Evaluator {
         }
         if d.contains(Dirty::CAMERA) {
             self.camera = scene.camera.clone();
+            self.shots = scene.shots.clone();
+        }
+        if d.intersects(Dirty::CAMERA | Dirty::STRUCTURE) {
+            self.shot_follow = self
+                .shots
+                .iter()
+                .map(|s| s.follow.as_deref().and_then(|id| self.graph.index_of(id)))
+                .collect();
         }
         self.seed = scene.seed;
         let n = self.graph.len();
@@ -373,6 +386,36 @@ impl Evaluator {
             out.paths.clear();
         }
         self.compose_world(out);
+        if let Some(cam) = self.shot_camera(lt, out) {
+            out.camera = Some(cam);
+        }
+    }
+
+    /// The shot list's camera at timeline time `lt`, if there are shots.
+    fn shot_camera(&self, lt: f64, out: &FrameState) -> Option<CameraState> {
+        let (k, u) = shot_at(&self.shots, lt)?;
+        let shot = &self.shots[k];
+        let a = shot.camera.resolve(&self.camera);
+        let mut cam = CameraState::from_spec(&a);
+        if let Some(to) = &shot.to {
+            let b = to.resolve(&a);
+            let e = shot
+                .easing
+                .eval((u / shot.duration.max(1e-9)).clamp(0.0, 1.0) as f32);
+            cam.position = Vec3::from(a.position).lerp(b.position.into(), e);
+            cam.target = Vec3::from(a.target).lerp(b.target.into(), e);
+            cam.fov = a.fov + (b.fov - a.fov) * e;
+            cam.ortho_height = a.ortho_height + (b.ortho_height - a.ortho_height) * e;
+        }
+        if let Some(n) = self.shot_follow.get(k).copied().flatten() {
+            let p = out.world[n as usize].w_axis.truncate();
+            cam.position += p;
+            cam.target += p;
+        }
+        if let Some(m) = &shot.camera_move {
+            cam.apply_preset(m, shot.duration, self.seed, u);
+        }
+        Some(cam)
     }
 
     fn compose_world(&self, out: &mut FrameState) {
@@ -584,6 +627,40 @@ mod tests {
         assert_eq!(f.path_instances(row).map(<[Mat4]>::len), Some(2));
         // Loops with the timeline.
         assert_eq!(e.evaluate(11.0).world[car], f.world[car]);
+    }
+
+    #[test]
+    fn shots_cut_hard_and_track_nodes() {
+        let mut e = Evaluator::new(&scene(
+            r#"{
+              "canvas": {"fps": 24},
+              "camera": {"position": [0, 0, 10], "fov": 40},
+              "nodes": {"bus": {"transform": {"position": [5, 0, 0]}}},
+              "timeline": {"duration": 4, "tracks": {
+                "drive": {"target": "bus", "property": "position", "keyframes": [
+                  {"t": 0, "value": [0, 0, 0], "easing": "linear"}, {"t": 4, "value": [8, 0, 0]}]}}},
+              "shots": [
+                {"duration": 1.0, "camera": {"position": [0, 10, 0.01]}, "to": {"position": [0, 20, 0.01]}},
+                {"duration": 3.0, "follow": "bus", "camera": {"position": [0, 2, 6], "target": [0, 0, 0], "focal_length": 50}}
+              ]
+            }"#,
+        ));
+        let cam = |e: &mut Evaluator, t: f64| e.evaluate(t).camera.unwrap();
+        // Shot A eases from y 10 to y 20 (linear), with the scene fov.
+        assert!((cam(&mut e, 0.5).position.y - 15.0).abs() < 1e-4);
+        assert_eq!(cam(&mut e, 0.5).fov, 40.0);
+        // The last frame of A is still A; the cut frame is B, no blend.
+        let before = cam(&mut e, 23.0 / 24.0);
+        assert!(before.position.y > 19.0);
+        let after = cam(&mut e, 1.0);
+        assert!(
+            (after.position - Vec3::new(2.0, 2.0, 6.0)).length() < 1e-4,
+            "{after:?}"
+        );
+        // B tracks the bus and uses a 50 mm lens.
+        let b = cam(&mut e, 3.0);
+        assert!((b.target - Vec3::new(6.0, 0.0, 0.0)).length() < 1e-4);
+        assert!((b.fov - 26.991).abs() < 1e-2, "{}", b.fov);
     }
 
     #[test]

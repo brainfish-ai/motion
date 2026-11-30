@@ -1,7 +1,7 @@
 //! Camera evaluation, including cinematic move presets.
 
 use glam::{Mat4, Vec3};
-use motion_sdk_spec::{Camera, CameraMovePreset};
+use motion_sdk_spec::{Camera, CameraMove, CameraMovePreset};
 
 pub use motion_sdk_spec::Projection;
 
@@ -76,8 +76,15 @@ impl CameraState {
 
     /// Apply the spec's camera move (if any) at time `t` seconds.
     pub fn apply_move(&mut self, cam: &Camera, timeline_duration: f64, seed: u64, t: f64) {
-        let Some(m) = &cam.camera_move else { return };
-        let duration = m.duration.unwrap_or(timeline_duration).max(1e-6);
+        if let Some(m) = &cam.camera_move {
+            self.apply_preset(m, timeline_duration, seed, t);
+        }
+    }
+
+    /// Apply a camera move preset at time `t` (`default_duration` when the
+    /// move has none).
+    pub fn apply_preset(&mut self, m: &CameraMove, default_duration: f64, seed: u64, t: f64) {
+        let duration = m.duration.unwrap_or(default_duration).max(1e-6);
         let raw = ((t - m.start) / duration).clamp(0.0, 1.0) as f32;
         let k = m.easing.eval(raw);
         let a = m.amount;
