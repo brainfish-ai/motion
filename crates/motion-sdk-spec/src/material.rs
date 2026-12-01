@@ -88,6 +88,20 @@ pub struct Material {
     /// `color` is the deep water colour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub water: Option<Water>,
+    /// How the surface combines with what is behind it: `normal` (default)
+    /// or `add` (light: glows, flames, shafts and sparks brighten what they
+    /// cover and never darken it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend: Option<Blend>,
+}
+
+/// Blend mode of a material.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Blend {
+    #[default]
+    Normal,
+    Add,
 }
 
 /// Waves and reflections for a water (or wet, mirror-like) surface.

@@ -34,6 +34,9 @@ authoring = [
 # SVG drawings (`svg` nodes) in the browser: not in any default bundle
 # (about +48k brotli); scenes can be expanded with `motion-sdk expand`.
 svg = ["authoring", "motion-sdk-spec/svg"]
+# Stylise pass and light shafts (`post.stylise`, `post.rays`) in the
+# browser: not in any default bundle.
+stylise = ["authoring", "motion-sdk-render/stylise"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

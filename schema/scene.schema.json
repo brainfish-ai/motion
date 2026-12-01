@@ -208,6 +208,14 @@
       },
       "type": "object"
     },
+    "Blend": {
+      "description": "Blend mode of a material.",
+      "enum": [
+        "normal",
+        "add"
+      ],
+      "type": "string"
+    },
     "Body": {
       "additionalProperties": false,
       "description": "Makes a node a rigid body. Its collision shape comes from its mesh (a\nsphere for spheres and icosahedra, else the box around it) unless\n`shape` says otherwise. Until `start` it follows its keyframes; then it\nis released with the speed it had (plus `velocity` and `spin`). Put\nbodies at the top level or under unmoving groups.",
@@ -811,6 +819,12 @@
           "description": "Largest blur radius as a fraction of the frame height.",
           "format": "float",
           "maximum": 0.05,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "range": {
+          "description": "Depth around the focus that stays fully sharp, in world units. For\n2D (orthographic) scenes: a drawing's layers stack up to 10 units\ntoward the camera, so focus on the drawing with a `range` that covers\nit and push the background back (`transform.position` z) to blur it.",
+          "format": "float",
           "minimum": 0.0,
           "type": "number"
         }
@@ -2695,6 +2709,17 @@
             "null"
           ]
         },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Blend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the surface combines with what is behind it: `normal` (default)\nor `add` (light: glows, flames, shafts and sparks brighten what they\ncover and never darken it)."
+        },
         "clearcoat": {
           "description": "Clear lacquer layer strength, 0..1.",
           "format": "float",
@@ -3158,6 +3183,10 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "overlay": {
+          "description": "Keep this node and its children out of `post.stylise` and\n`post.rays`: drawn crisp on top of the stylised frame (captions,\ntitles, UI). Overlays always draw over the scene.",
+          "type": "boolean"
         },
         "params": {
           "additionalProperties": true,
@@ -3772,6 +3801,28 @@
           "minimum": 0,
           "type": "integer"
         },
+        "rays": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rays"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Light shafts (god rays) from a point on screen."
+        },
+        "stylise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stylise"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hand-drawn look: hatching, ink outlines, paper, halftone, posterize\nand line boil, applied to the whole frame."
+        },
         "tone_mapping": {
           "$ref": "#/$defs/ToneMapping",
           "default": "neutral"
@@ -3960,6 +4011,56 @@
           "type": "string"
         }
       ]
+    },
+    "Rays": {
+      "additionalProperties": false,
+      "description": "Light shafts (god rays) streaming from a point on screen through the\nbright parts of the frame.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffffff",
+          "description": "Tint of the shafts (white keeps the source colours)."
+        },
+        "from": {
+          "default": [
+            0.5,
+            0.30000001192092896
+          ],
+          "description": "Light position on screen: `[0, 0]` top left, `[1, 1]` bottom right\n(may lie outside the frame).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "length": {
+          "default": 0.6000000238418579,
+          "description": "How far the shafts reach, as a fraction of the way to the light.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "strength": {
+          "default": 1.0,
+          "description": "Brightness of the shafts, 0..4.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "threshold": {
+          "default": 0.699999988079071,
+          "description": "Luminance above which pixels cast shafts.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "Repeat": {
       "additionalProperties": false,
@@ -4512,6 +4613,28 @@
             "null"
           ]
         },
+        "rays": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rays"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Light shafts for this shot (replaces `post.rays` while it plays)."
+        },
+        "stylise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stylise"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stylise look for this shot (replaces `post.stylise` while it plays)."
+        },
         "to": {
           "anyOf": [
             {
@@ -5040,6 +5163,164 @@
         "at",
         "signal"
       ],
+      "type": "object"
+    },
+    "Stylise": {
+      "additionalProperties": false,
+      "description": "Hand-drawn look applied to the whole frame after tone mapping. Every\neffect is off at 0, so set only the ones you want.",
+      "properties": {
+        "boil": {
+          "default": 0.0,
+          "description": "Line boil: the frame wobbles by up to this many pixels (at 1080p\nheight), re-drawn `boil_fps` times a second, like hand-drawn lines\ntraced again on every drawing. 0 = off.",
+          "format": "float",
+          "maximum": 16.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "boil_fps": {
+          "default": 12.0,
+          "description": "How often the boil (and the hatch and paper jitter) changes.",
+          "format": "float",
+          "maximum": 60.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "cross_threshold": {
+          "default": 0.2199999988079071,
+          "description": "Luminance below which a second, crossing set of strokes is added.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "dither": {
+          "default": 0.0,
+          "description": "Speckle the steps of `posterize` with noise, 0..1, so soft\ngradients (blush, glow) break up into grainy, printed-looking dots.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "halftone": {
+          "default": 0.0,
+          "description": "Halftone dots in the mid tones and shadows, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "halftone_scale": {
+          "default": 8.0,
+          "description": "Dot grid spacing in pixels at 1080p height.",
+          "format": "float",
+          "maximum": 64.0,
+          "minimum": 2.0,
+          "type": "number"
+        },
+        "hatch": {
+          "default": 0.0,
+          "description": "Ink hatching in the shadows, 0..1: parallel strokes whose width\ngrows as the image gets darker.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "hatch_angle": {
+          "default": 35.0,
+          "description": "Stroke direction in degrees (0 = horizontal).",
+          "format": "float",
+          "type": "number"
+        },
+        "hatch_follow": {
+          "default": 0.0,
+          "description": "How much hatching turns to follow the forms, 0..1: strokes bend to\nrun along shapes' outlines and shading (like a pen following a\ncheek or a fold) instead of all lying at `hatch_angle`.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "hatch_scale": {
+          "default": 7.0,
+          "description": "Spacing between hatch strokes in output pixels at 1080p height.",
+          "format": "float",
+          "maximum": 64.0,
+          "minimum": 2.0,
+          "type": "number"
+        },
+        "hatch_threshold": {
+          "default": 0.44999998807907104,
+          "description": "Luminance (0..1) below which hatching starts.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ink": {
+          "default": 0.0,
+          "description": "Ink outlines found from edges in the frame, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ink_color": {
+          "$ref": "#/$defs/Color",
+          "default": "#120b14",
+          "description": "Ink color for strokes, outlines and halftone dots."
+        },
+        "ink_width": {
+          "default": 1.5,
+          "description": "Outline width in pixels at 1080p height.",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "paper": {
+          "default": 0.0,
+          "description": "Paper texture, 0..1: fibres and blotches that tint and break up flat\nfills.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "paper_scale": {
+          "default": 1.0,
+          "description": "Paper texture size (1 = default).",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "posterize": {
+          "default": 0,
+          "description": "Reduce each channel to this many levels (0 = off, 2..16).",
+          "format": "uint32",
+          "maximum": 16,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ramp": {
+          "description": "Gradient map: luminance remapped from `[dark, light]`, mixed in by\n`ramp_amount`.",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ramp_amount": {
+          "default": 1.0,
+          "description": "How much of the gradient map to mix in, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
       "type": "object"
     },
     "Sun": {
@@ -5884,6 +6165,17 @@
         "target": {
           "description": "Node id, or `\"$camera\"`.",
           "type": "string"
+        },
+        "wiggle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Wiggle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Procedural motion: seeded noise added to the keyed value (hand-held\nwobble, flicker, boil). Baked into keyframes on expansion."
         }
       },
       "required": [
@@ -6184,6 +6476,63 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Wiggle": {
+      "additionalProperties": false,
+      "description": "Noise added to a track's value.",
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/AnimValue",
+          "description": "Largest offset: a number (every component) or `[x, y, z]`."
+        },
+        "fps": {
+          "default": 24.0,
+          "description": "New values per second (24 = every frame, 12 = on twos).",
+          "format": "float",
+          "maximum": 120.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "frequency": {
+          "default": 2.0,
+          "description": "Wobbles per second.",
+          "format": "float",
+          "maximum": 60.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "from": {
+          "description": "Wiggle only from this time (seconds).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hold": {
+          "description": "Hold each value until the next one (flicker, boil) instead of\ngliding between them.",
+          "type": "boolean"
+        },
+        "seed": {
+          "default": 0,
+          "description": "Noise seed: tracks with different seeds wiggle differently.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "description": "Wiggle only until this time (seconds).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "amount"
+      ],
       "type": "object"
     }
   },

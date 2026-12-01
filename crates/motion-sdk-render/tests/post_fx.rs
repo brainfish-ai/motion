@@ -187,3 +187,70 @@ fn dof_blurs_what_is_out_of_focus() {
     let near = tele(r#", "dof": {"distance": 3, "aperture": 1.4}"#).unwrap();
     assert!(post_edge(&near) <= 2, "{}", post_edge(&near));
 }
+
+/// Luma variance over the grey card (pixels 102..116 x 70..84).
+#[cfg(feature = "stylise")]
+fn card_variance(img: &Image) -> f32 {
+    let px: Vec<f32> = (70..84)
+        .flat_map(|y| (102..116).map(move |x| (x, y)))
+        .map(|(x, y)| luma(img.pixel(x, y)))
+        .collect();
+    let mean = px.iter().sum::<f32>() / px.len() as f32;
+    px.iter().map(|l| (l - mean).powi(2)).sum::<f32>() / px.len() as f32
+}
+
+#[cfg(feature = "stylise")]
+#[test]
+fn stylise_hatches_shadows_and_paper_tints_black() {
+    let Some(plain) = render("") else { return };
+    let hatched =
+        render(r#""stylise": {"hatch": 1, "hatch_threshold": 0.9, "hatch_scale": 4}"#).unwrap();
+    assert!(
+        card_variance(&hatched) > card_variance(&plain) + 50.0,
+        "hatch {} vs {}",
+        card_variance(&hatched),
+        card_variance(&plain)
+    );
+    // Paper lifts the black background to a warm, uneven tint.
+    let paper = render(r#""stylise": {"paper": 1}"#).unwrap();
+    let [r, g, b, _] = paper.pixel(20, 20);
+    let [r0, ..] = plain.pixel(20, 20);
+    assert!(r > r0 && r >= b, "paper {r} {g} {b}");
+    // Off by default: an empty stylise block changes nothing.
+    let off = render(r#""stylise": {}"#).unwrap();
+    assert_eq!(off.pixel(110, 77), plain.pixel(110, 77));
+}
+
+#[cfg(feature = "stylise")]
+#[test]
+fn light_shafts_stream_from_bright_areas() {
+    let Some(plain) = render("") else { return };
+    let rays =
+        render(r#""rays": {"from": [0.5, 0.5], "strength": 3, "length": 0.9, "threshold": 0.5}"#)
+            .unwrap();
+    // Above the orb, toward the top of the frame, away from the source.
+    assert!(
+        ring(&rays, 26.0) > ring(&plain, 26.0) + 2.0,
+        "{} vs {}",
+        ring(&rays, 26.0),
+        ring(&plain, 26.0)
+    );
+}
+
+#[test]
+fn additive_blend_brightens_what_is_behind() {
+    let base = |blend: &str| {
+        render_scene(&scene_with("", |v| {
+            v["materials"]["glow"] =
+                serde_json::json!({"unlit": true, "color": "#402010", "blend": blend});
+            v["nodes"]["glow"] = serde_json::json!({"transform": {"position": [1.4, -0.8, 0.2]},
+                "mesh": {"geometry": {"box": {"size": [0.4, 0.4, 0.05]}}, "material": "glow"}});
+        }))
+    };
+    let Some(normal) = base("normal") else { return };
+    let add = base("add").unwrap();
+    let card = render("").unwrap();
+    // Normal covers the card with a dark brown; add brightens the grey card.
+    assert!(luma(normal.pixel(110, 77)) < luma(card.pixel(110, 77)));
+    assert!(luma(add.pixel(110, 77)) > luma(card.pixel(110, 77)));
+}

@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg"]
+default = ["authoring", "svg", "stylise"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -18,6 +18,9 @@ authoring = []
 # into shape nodes. Native tools keep it; the browser bundles leave it out
 # (expand such scenes with `motion-sdk expand` first).
 svg = ["authoring"]
+# Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`).
+# Native tools keep it; browser bundles opt in.
+stylise = []
 
 [dependencies]
 serde.workspace = true

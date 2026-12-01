@@ -40,6 +40,12 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     #[schemars(range(min = -1000, max = 1000))]
     pub layer: i32,
+    /// Keep this node and its children out of `post.stylise` and
+    /// `post.rays`: drawn crisp on top of the stylised frame (captions,
+    /// titles, UI). Overlays always draw over the scene.
+    #[cfg(feature = "stylise")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub overlay: bool,
     /// 2D mask: only the part of this node and its descendants inside this
     /// rectangle (in the node's XY plane, moving with it) is drawn. Slide
     /// content in from outside it for reveals. The nearest clip wins.

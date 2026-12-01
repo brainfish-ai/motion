@@ -45,6 +45,9 @@ struct TextItem {
     /// Outline colour (working space) and width in world units.
     #[cfg(feature = "motion-graphics")]
     outline: Option<([f32; 3], f32)>,
+    /// Drawn after the stylise pass (node `overlay`, or an ancestor's).
+    #[cfg(feature = "stylise")]
+    overlay: bool,
 }
 
 /// Directions a text outline is stamped in, behind the letters.
@@ -89,6 +92,8 @@ pub(crate) struct SpritePass {
     buffer: wgpu::Buffer,
     capacity: usize,
     count: u32,
+    /// Instances from here on are overlay text.
+    overlay_start: u32,
     /// Legacy color management: colors are used as-is.
     legacy: bool,
 }
@@ -322,6 +327,7 @@ impl SpritePass {
             buffer: sprite_buffer(device, 256),
             capacity: 256,
             count: 0,
+            overlay_start: 0,
             legacy: false,
         };
         pass.upload_atlas(queue);
@@ -450,6 +456,8 @@ impl SpritePass {
                     dynamic,
                     #[cfg(feature = "motion-graphics")]
                     outline,
+                    #[cfg(feature = "stylise")]
+                    overlay: crate::mesh_pass::overlay_of(scene, graph, i),
                 });
             }
             if let Some(p) = &node.particles {
@@ -494,79 +502,16 @@ impl SpritePass {
     /// Returns (text nodes drawn, particles drawn).
     pub fn build(&mut self, frame: &FrameState, t: f64) -> (u32, u32) {
         self.instances.clear();
-        let mut texts = 0;
-        for item in &mut self.texts {
-            let n = item.node as usize;
-            if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
-                continue;
-            }
-            texts += 1;
-            #[allow(unused_mut)]
-            let mut anim_t = t;
-            #[cfg(feature = "motion-graphics")]
-            if let Some(d) = &mut item.dynamic {
-                d.since = d.spec.content(&d.base, t, &mut d.scratch);
-                if d.scratch != d.text.content {
-                    std::mem::swap(&mut d.text.content, &mut d.scratch);
-                    item.quads.clear();
-                    self.atlas.layout(&d.text, &mut item.quads);
-                }
-                if let (Some(s), Some(a)) = (d.since, &item.anim) {
-                    anim_t = a.start + (t - s);
-                }
-            }
-            let m = frame.world[n].to_cols_array_2d();
-            let opacity = frame.world_opacity[n];
-            let color = frame.local[n]
-                .color
-                .map(|c| {
-                    let l = working(c, self.legacy);
-                    [l[0], l[1], l[2]]
-                })
-                .unwrap_or(item.color);
-            let clip = crate::clip::raw(&item.clip, frame);
-            // The outline goes first, so every letter sits on top of it.
-            #[cfg(feature = "motion-graphics")]
-            if let Some((oc, w)) = item.outline {
-                for q in &item.quads {
-                    let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
-                    if alpha <= 0.0 || scale <= 0.0 {
-                        continue;
-                    }
-                    let mut mm = m;
-                    mm[3][3] = flip.max(0.0);
-                    for k in 0..OUTLINE_TAPS {
-                        let a = k as f32 * std::f32::consts::TAU / OUTLINE_TAPS as f32;
-                        let (dx, dy2) = (a.cos() * w, a.sin() * w);
-                        let r = q.rect;
-                        self.instances.push(SpriteRaw {
-                            m: mm,
-                            rect: [r[0] + dx, r[1] + dy2, r[2] + dx, r[3] + dy2],
-                            uv: q.uv,
-                            color: [oc[0], oc[1], oc[2], alpha * opacity],
-                            style: [0.0, 0.0, scale, dy * item.size],
-                            clip,
-                        });
-                    }
-                }
-            }
-            for q in &item.quads {
-                let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
-                if alpha <= 0.0 || scale <= 0.0 {
-                    continue;
-                }
-                let mut mm = m;
-                mm[3][3] = flip.max(0.0);
-                self.instances.push(SpriteRaw {
-                    m: mm,
-                    rect: q.rect,
-                    uv: q.uv,
-                    color: [color[0], color[1], color[2], alpha * opacity],
-                    style: [0.0, 0.0, scale, dy * item.size],
-                    clip,
-                });
-            }
-        }
+        #[cfg_attr(not(feature = "stylise"), allow(unused_mut))]
+        let mut texts = push_texts(
+            &mut self.texts,
+            &mut self.atlas,
+            &mut self.instances,
+            self.legacy,
+            frame,
+            t,
+            false,
+        );
         let mut particles = 0;
         let span = self.trail_span().unwrap_or(1.0) as f32;
         for item in &self.particles {
@@ -620,6 +565,19 @@ impl SpritePass {
                 });
             }
         }
+        self.overlay_start = self.instances.len().min(self.capacity) as u32;
+        #[cfg(feature = "stylise")]
+        {
+            texts += push_texts(
+                &mut self.texts,
+                &mut self.atlas,
+                &mut self.instances,
+                self.legacy,
+                frame,
+                t,
+                true,
+            );
+        }
         self.count = self.instances.len().min(self.capacity) as u32;
         (texts, particles)
     }
@@ -642,7 +600,26 @@ impl SpritePass {
         pass.set_bind_group(0, &self.frame_group, &[]);
         pass.set_bind_group(1, &self.atlas_group, &[]);
         pass.set_vertex_buffer(0, self.buffer.slice(..));
-        pass.draw(0..6, 0..self.count);
+        pass.draw(0..6, 0..self.overlay_start);
+    }
+
+    /// Overlay text (`overlay` nodes), drawn into the overlay target.
+    #[cfg(feature = "stylise")]
+    pub fn draw_overlay<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if self.count <= self.overlay_start {
+            return;
+        }
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.frame_group, &[]);
+        pass.set_bind_group(1, &self.atlas_group, &[]);
+        pass.set_vertex_buffer(0, self.buffer.slice(..));
+        pass.draw(0..6, self.overlay_start..self.count);
+    }
+
+    /// Whether any text node is an overlay.
+    #[cfg(feature = "stylise")]
+    pub fn has_overlay(&self) -> bool {
+        self.texts.iter().any(|t| t.overlay)
     }
 
     pub fn draw_calls(&self) -> u32 {
@@ -675,4 +652,95 @@ fn text_color(scene: &Scene, material: Option<&str>, legacy: bool) -> [f32; 3] {
         base[1] * lit + em[1] * k,
         base[2] * lit + em[2] * k,
     ]
+}
+
+/// Glyph quads (and outlines) for the text nodes, `overlay` ones or not.
+#[allow(clippy::too_many_arguments)]
+fn push_texts(
+    texts: &mut [TextItem],
+    #[cfg_attr(not(feature = "motion-graphics"), allow(unused_variables))] atlas: &mut Atlas,
+    instances: &mut Vec<SpriteRaw>,
+    legacy: bool,
+    frame: &FrameState,
+    t: f64,
+    #[cfg_attr(not(feature = "stylise"), allow(unused_variables))] overlay: bool,
+) -> u32 {
+    let mut drawn = 0;
+    for item in texts.iter_mut() {
+        #[cfg(feature = "stylise")]
+        if item.overlay != overlay {
+            continue;
+        }
+        let n = item.node as usize;
+        if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
+            continue;
+        }
+        drawn += 1;
+        #[allow(unused_mut)]
+        let mut anim_t = t;
+        #[cfg(feature = "motion-graphics")]
+        if let Some(d) = &mut item.dynamic {
+            d.since = d.spec.content(&d.base, t, &mut d.scratch);
+            if d.scratch != d.text.content {
+                std::mem::swap(&mut d.text.content, &mut d.scratch);
+                item.quads.clear();
+                atlas.layout(&d.text, &mut item.quads);
+            }
+            if let (Some(s), Some(a)) = (d.since, &item.anim) {
+                anim_t = a.start + (t - s);
+            }
+        }
+        let m = frame.world[n].to_cols_array_2d();
+        let opacity = frame.world_opacity[n];
+        let color = frame.local[n]
+            .color
+            .map(|c| {
+                let l = working(c, legacy);
+                [l[0], l[1], l[2]]
+            })
+            .unwrap_or(item.color);
+        let clip = crate::clip::raw(&item.clip, frame);
+        // The outline goes first, so every letter sits on top of it.
+        #[cfg(feature = "motion-graphics")]
+        if let Some((oc, w)) = item.outline {
+            for q in &item.quads {
+                let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
+                if alpha <= 0.0 || scale <= 0.0 {
+                    continue;
+                }
+                let mut mm = m;
+                mm[3][3] = flip.max(0.0);
+                for k in 0..OUTLINE_TAPS {
+                    let a = k as f32 * std::f32::consts::TAU / OUTLINE_TAPS as f32;
+                    let (dx, dy2) = (a.cos() * w, a.sin() * w);
+                    let r = q.rect;
+                    instances.push(SpriteRaw {
+                        m: mm,
+                        rect: [r[0] + dx, r[1] + dy2, r[2] + dx, r[3] + dy2],
+                        uv: q.uv,
+                        color: [oc[0], oc[1], oc[2], alpha * opacity],
+                        style: [0.0, 0.0, scale, dy * item.size],
+                        clip,
+                    });
+                }
+            }
+        }
+        for q in &item.quads {
+            let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
+            if alpha <= 0.0 || scale <= 0.0 {
+                continue;
+            }
+            let mut mm = m;
+            mm[3][3] = flip.max(0.0);
+            instances.push(SpriteRaw {
+                m: mm,
+                rect: q.rect,
+                uv: q.uv,
+                color: [color[0], color[1], color[2], alpha * opacity],
+                style: [0.0, 0.0, scale, dy * item.size],
+                clip,
+            });
+        }
+    }
+    drawn
 }

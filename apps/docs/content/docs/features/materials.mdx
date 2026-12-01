@@ -44,6 +44,10 @@ To recreate the washed-out look of older three.js demos, pair `flat` shading wit
 
 For images on materials see [Textures](/docs/features/textures). For water see [Water](/docs/features/water).
 
+## Blending
+
+`blend: "add"` makes a surface add light to whatever it covers instead of covering it: glows, flames, light shafts and sparks brighten and never darken. It draws as a transparent surface (no depth write), so it doesn't hide what's behind it.
+
 ## API Reference
 
 <SchemaTable def="Material" />
@@ -52,3 +56,4 @@ For images on materials see [Textures](/docs/features/textures). For water see [
 <SchemaTable def="Outline" />
 <SchemaTable def="Surface" />
 <SchemaTable def="SurfacePattern" />
+<SchemaTable def="Blend" />

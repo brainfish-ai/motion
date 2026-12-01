@@ -11,6 +11,10 @@ pub struct Targets {
     /// Single-sample HDR color the scene resolves into.
     pub hdr: wgpu::TextureView,
     pub depth: wgpu::TextureView,
+    /// Overlay nodes' color (multisampled view, resolve view), when the
+    /// scene has any.
+    #[cfg(feature = "stylise")]
+    pub overlay: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
     /// Offscreen output and readback (headless rendering only).
     pub output: Option<Headless>,
 }
@@ -55,6 +59,7 @@ impl Targets {
         samples: u32,
         headless: bool,
         depth_sampled: bool,
+        #[cfg(feature = "stylise")] overlay: bool,
     ) -> Self {
         use wgpu::TextureUsages as U;
         let view = |t: wgpu::Texture| t.create_view(&Default::default());
@@ -91,6 +96,30 @@ impl Targets {
                 U::RENDER_ATTACHMENT
             },
         ));
+        #[cfg(feature = "stylise")]
+        let overlay = overlay.then(|| {
+            let ms = (samples > 1).then(|| {
+                view(tex(
+                    device,
+                    "overlay-msaa",
+                    width,
+                    height,
+                    samples,
+                    HDR_FORMAT,
+                    U::RENDER_ATTACHMENT,
+                ))
+            });
+            let one = view(tex(
+                device,
+                "overlay",
+                width,
+                height,
+                1,
+                HDR_FORMAT,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ));
+            (ms, one)
+        });
         let output = headless.then(|| {
             let texture = tex(
                 device,
@@ -124,6 +153,8 @@ impl Targets {
             msaa,
             hdr,
             depth,
+            #[cfg(feature = "stylise")]
+            overlay,
             output,
         }
     }
