@@ -152,6 +152,15 @@ pub enum Property {
     /// Authoring builds.
     #[cfg(feature = "authoring")]
     Morph,
+    /// Number 0..1: where a shape's stroke starts, as a fraction of its
+    /// length (overrides `trim[0]`). Authoring builds.
+    #[cfg(feature = "authoring")]
+    TrimStart,
+    /// Number 0..1: where a shape's stroke ends, as a fraction of its length
+    /// (overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring
+    /// builds.
+    #[cfg(feature = "authoring")]
+    TrimEnd,
 }
 
 /// The JSON shape a property's keyframe values must have.
@@ -185,6 +194,10 @@ impl Property {
             Property::Fov => "fov",
             #[cfg(feature = "authoring")]
             Property::Morph => "morph",
+            #[cfg(feature = "authoring")]
+            Property::TrimStart => "trim_start",
+            #[cfg(feature = "authoring")]
+            Property::TrimEnd => "trim_end",
         }
     }
 
@@ -195,7 +208,7 @@ impl Property {
             }
             Property::Opacity | Property::EmissiveIntensity | Property::Fov => ValueKind::Scalar,
             #[cfg(feature = "authoring")]
-            Property::Morph => ValueKind::Scalar,
+            Property::Morph | Property::TrimStart | Property::TrimEnd => ValueKind::Scalar,
             Property::Color => ValueKind::Color,
         }
     }
