@@ -15,6 +15,7 @@ A track animates one `property` of one `target` through keyframes. Targets are n
 | `opacity`, `emissive_intensity` | A number |
 | `color` | A hex colour |
 | `look_at`, `fov` | Camera only |
+| `morph` | A number: 0 is the shape's own points, 1 its first `morph` outline, 1.5 halfway to the second |
 
 A keyframe's `easing` shapes the segment that **leaves** it. The last keyframe's easing is unused.
 

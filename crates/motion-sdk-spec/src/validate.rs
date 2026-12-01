@@ -2125,6 +2125,22 @@ fn check_shape(cx: &mut Ctx, sh: &crate::Shape, b: String) {
         }
     }
     cx.range(format!("{b}/wobble"), "wobble", sh.wobble as f64, 0.0, 1.0);
+    if !sh.morph.is_empty() {
+        let n = sh.points().map(Vec::len);
+        for (k, m) in sh.morph.iter().enumerate() {
+            if n != Some(m.len()) {
+                cx.report.error(
+                    "invalid_shape",
+                    format!("{b}/morph/{k}"),
+                    match n {
+                        Some(n) => format!("morph {k} has {} points but the shape has {n}", m.len()),
+                        None => "only a polygon, line or bezier can morph".to_string(),
+                    },
+                    "give every morph outline the same number of points, in the same order, as the shape's own",
+                );
+            }
+        }
+    }
 }
 
 fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {

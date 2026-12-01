@@ -31,6 +31,9 @@ pub struct NodeAnim {
     /// 2D stacking offset along +Z (node `layer` x [`LAYER_DEPTH`]).
     #[cfg(feature = "layers")]
     pub layer: f32,
+    /// Shape morph position (the `morph` property; 0 = the shape's points).
+    #[cfg(feature = "layers")]
+    pub morph: f32,
 }
 
 /// World units between consecutive 2D layers.
@@ -47,6 +50,8 @@ impl Default for NodeAnim {
             emissive_intensity: None,
             #[cfg(feature = "layers")]
             layer: 0.0,
+            #[cfg(feature = "layers")]
+            morph: 0.0,
         }
     }
 }
@@ -78,6 +83,8 @@ impl NodeAnim {
             emissive_intensity: pick(self.emissive_intensity, other.emissive_intensity),
             #[cfg(feature = "layers")]
             layer: self.layer + (other.layer - self.layer) * k,
+            #[cfg(feature = "layers")]
+            morph: self.morph + (other.morph - self.morph) * k,
         }
     }
 }
@@ -94,6 +101,8 @@ pub fn apply_node(anim: &mut NodeAnim, property: Property, value: &AnimValue) {
         (Property::EmissiveIntensity, AnimValue::Scalar(v)) => {
             anim.emissive_intensity = Some(v.max(0.0))
         }
+        #[cfg(feature = "layers")]
+        (Property::Morph, AnimValue::Scalar(v)) => anim.morph = v.max(0.0),
         _ => {}
     }
 }
@@ -244,6 +253,8 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
         emissive_intensity: None,
         #[cfg(feature = "layers")]
         layer: n.layer as f32 * LAYER_DEPTH,
+        #[cfg(feature = "layers")]
+        morph: 0.0,
     }
 }
 
