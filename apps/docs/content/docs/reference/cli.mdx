@@ -49,7 +49,7 @@ The scene is validated in final mode first. Validation errors come back as one `
 
 ## `expand`
 
-Expand prefabs, repeats, shatter and SVG drawings into plain nodes. Prefab output is the scene the lean browser player loads without the authoring bundle. Expanded SVG drawings are 2D shapes, which still need the authoring bundle, but not the SVG reader.
+Expand prefabs, repeats, shatter and SVG drawings into plain nodes. Prefab output is the scene the lean browser player loads without the authoring bundle. Expanded SVG drawings are 2D shapes, which still need the authoring bundle. The authoring and WebGL2 bundles also read SVG drawings directly.
 
 ```bash title="Terminal"
 motion-sdk expand scene.json -o scene.player.json

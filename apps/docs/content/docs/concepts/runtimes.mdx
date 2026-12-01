@@ -18,7 +18,7 @@ There are three bundles:
 | Bundle | Brotli budget | Loaded when |
 | --- | --- | --- |
 | WebGPU player | 300 kB | Plain scenes on WebGPU |
-| WebGPU authoring | 420 kB | Scenes with `prefabs`, `repeat`, glTF models or rigid bodies, or `authoring: true` |
+| WebGPU authoring | 420 kB | Scenes with `prefabs`, `repeat`, glTF models, rigid bodies, 2D shapes or SVG drawings, or `authoring: true` |
 | WebGL2 fallback | 450 kB | No WebGPU. Always includes authoring. |
 
 `createPlayer` picks the bundle from the first scene. Pass `{ authoring: true }` if you'll stream templates or models in later. To ship a templated scene on the lean player, flatten it first:

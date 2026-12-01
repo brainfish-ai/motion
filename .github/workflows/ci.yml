@@ -161,6 +161,7 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise --locked -- -D warnings
       - name: Build wasm bundles (wasm-bindgen + wasm-opt)
         run: scripts/build-wasm.sh
       - run: npm run typecheck
