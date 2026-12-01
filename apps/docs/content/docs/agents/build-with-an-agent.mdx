@@ -1,6 +1,6 @@
 ---
 title: Build With an Agent
-description: The loop an agent follows to make a scene. Write, validate, render, look, fix.
+description: The loop an agent follows to make a scene. Write, validate, verify, render, look, fix.
 ---
 
 Motion SDK is designed so an agent can make a scene without a person checking each step. The scene is data, mistakes come back as fixes, and the agent can render a frame and look at it.
@@ -22,6 +22,14 @@ motion-sdk validate scene.json --final --json
 ```
 
 From TypeScript, `validate(scene, { final: true })` in `@motion-sdk/core/validate` returns the same report without the CLI. Each issue has a `path` and a `suggested_fix`, often a patch the agent can apply as is. Loop until there are no errors. See [Error Codes](/docs/reference/errors).
+
+### Verify the Motion
+
+```bash title="Terminal"
+motion-sdk verify scene.json checks.json --json
+```
+
+The agent writes the brief down as checks, such as `expect("ball").movesRight({ during: [0, 1] })` or `expect("title").appearsBefore("subtitle")`. Verify samples the timeline without a GPU and returns each failure with expected versus actual and a fix hint. Loop until `ok` is `true`. See [Verify Motion](/docs/agents/verify).
 
 ### Render a Frame and Look
 
