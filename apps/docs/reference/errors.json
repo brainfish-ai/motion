@@ -154,7 +154,7 @@
   },
   "invalid_id": {
     "description": "An id with characters outside `[A-Za-z0-9_-]`.",
-    "message": "node id `my node` must be 1-64 chars of [A-Za-z0-9_-] (ids are used in JSON Pointer paths)",
+    "message": "node id `my node` must be 1-64 chars of [A-Za-z0-9_-] (ids are used in JSON Pointer paths); expanded scenes may join such ids with `.` or `#`",
     "mode": "final",
     "path": "/nodes/my node",
     "scene": "{\"nodes\": {\"my node\": {}}}",

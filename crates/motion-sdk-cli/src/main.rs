@@ -45,11 +45,11 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Expand prefabs and repeats into plain nodes: the canonical scene the
-    /// lean browser player (no authoring bundle) loads. The output is a
-    /// player artifact, not a source: copies keep their dotted ids
-    /// (`lamps.3.bulb`), which authored ids may not use, so edit and
-    /// validate the original.
+    /// Expand prefabs, repeats and SVG drawings into plain nodes: the
+    /// canonical scene the browser player loads (prefabs on the lean player;
+    /// SVG shapes on the authoring bundle, no SVG reader needed). The output
+    /// is a player artifact: it validates (generated ids like `lamps.3.bulb`
+    /// and `pip#arm` are allowed), but edit the original.
     Expand {
         scene: PathBuf,
         /// Output file (default: stdout).

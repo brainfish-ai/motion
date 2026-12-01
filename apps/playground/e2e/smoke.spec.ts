@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { lumaSpread } from "./png";
@@ -60,6 +60,27 @@ test.describe("playground", () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test("plays an SVG scene expanded by the CLI", async ({ page }, info) => {
+    // `motion-sdk expand examples/svg-painter.json`: SVG parts become plain
+    // shape nodes with generated ids (`painter#arm-right.rest`), which the
+    // authoring bundle draws without the SVG reader.
+    const backend = info.project.metadata.backend as string;
+    const scene = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "svg-painter.player.json"), "utf8"));
+    const errors = await open(page, backend, "viral-x-loop");
+    const viral = await page.evaluate(() => window.motion.player!.stats.drawCalls);
+    await page.evaluate((s) => window.motion.player!.load(s), scene);
+    const loaded = await page.evaluate(() => window.motion.frames);
+    await page.waitForFunction((f) => window.motion.frames > f + 3, loaded);
+    await page.waitForTimeout(1500);
+    const stats = await page.evaluate(() => window.motion.player!.stats);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(stats.rejected).toBe(0);
+    expect(stats.drawCalls).toBeGreaterThanOrEqual(30);
+    expect(stats.drawCalls).not.toBe(viral);
+    expect(await shoot(page, `${backend}-svg-painter`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
 
   test("streams an example as patches with partial renders", async ({ page }, info) => {
     const backend = info.project.metadata.backend as string;
