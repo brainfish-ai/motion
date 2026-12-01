@@ -158,7 +158,7 @@ fn glyph_mesh(font: &FontArc, id: GlyphId, unit: f32, depth: f32) -> Option<Mesh
     if big < 0.0 {
         rings.iter_mut().for_each(|r| r.reverse());
     }
-    let (poly, tris) = fill_nonzero(&rings);
+    let (poly, tris) = crate::fill::fill(&rings, false);
     if tris.is_empty() {
         return None;
     }
@@ -256,88 +256,6 @@ fn area(r: &[Vec2]) -> f32 {
     (0..n).map(|i| r[i].perp_dot(r[(i + 1) % n])).sum::<f32>() * 0.5
 }
 
-/// Triangulate the nonzero-winding fill of `rings`: slabs between every
-/// vertex and crossing height, each split into trapezoids where the
-/// winding count is not zero. Counter-clockwise triangles.
-fn fill_nonzero(rings: &[Vec<Vec2>]) -> (Vec<Vec2>, Vec<[u32; 3]>) {
-    // Edges bottom to top, with +1 going up and -1 going down.
-    let mut edges: Vec<(Vec2, Vec2, i32)> = Vec::new();
-    for r in rings {
-        for i in 0..r.len() {
-            let (a, b) = (r[i], r[(i + 1) % r.len()]);
-            if a.y < b.y {
-                edges.push((a, b, 1));
-            } else if a.y > b.y {
-                edges.push((b, a, -1));
-            }
-        }
-    }
-    let mut ys: Vec<f32> = edges.iter().flat_map(|e| [e.0.y, e.1.y]).collect();
-    for (i, e) in edges.iter().enumerate() {
-        for f in &edges[i + 1..] {
-            if let Some(y) = cross_y(e, f) {
-                ys.push(y);
-            }
-        }
-    }
-    ys.sort_by(f32::total_cmp);
-    ys.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
-    let x_at =
-        |e: &(Vec2, Vec2, i32), y: f32| e.0.x + (e.1.x - e.0.x) * (y - e.0.y) / (e.1.y - e.0.y);
-    let mut pts = Vec::new();
-    let mut tris = Vec::new();
-    let mut active: Vec<(f32, f32, f32, i32)> = Vec::new();
-    for w in ys.windows(2) {
-        let (y0, y1) = (w[0], w[1]);
-        let ym = (y0 + y1) * 0.5;
-        active.clear();
-        active.extend(
-            edges
-                .iter()
-                .filter(|e| e.0.y < ym && e.1.y > ym)
-                .map(|e| (x_at(e, ym), x_at(e, y0), x_at(e, y1), e.2)),
-        );
-        active.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut wind = 0;
-        let mut left = 0;
-        for (k, e) in active.iter().enumerate() {
-            let before = wind;
-            wind += e.3;
-            if before == 0 && wind != 0 {
-                left = k;
-            } else if before != 0 && wind == 0 {
-                let (l, r) = (active[left], *e);
-                let base = pts.len() as u32;
-                pts.extend_from_slice(&[
-                    Vec2::new(l.1, y0),
-                    Vec2::new(r.1, y0),
-                    Vec2::new(r.2, y1),
-                    Vec2::new(l.2, y1),
-                ]);
-                tris.push([base, base + 1, base + 2]);
-                tris.push([base, base + 2, base + 3]);
-            }
-        }
-    }
-    (pts, tris)
-}
-
-/// Height where two edges cross inside both, if they do.
-fn cross_y(e: &(Vec2, Vec2, i32), f: &(Vec2, Vec2, i32)) -> Option<f32> {
-    let (lo, hi) = (e.0.y.max(f.0.y), e.1.y.min(f.1.y));
-    if lo >= hi {
-        return None;
-    }
-    let (d1, d2) = (e.1 - e.0, f.1 - f.0);
-    let den = d1.perp_dot(d2);
-    if den.abs() < 1e-12 {
-        return None;
-    }
-    let t = (f.0 - e.0).perp_dot(d2) / den;
-    let y = e.0.y + d1.y * t;
-    (y > lo && y < hi).then_some(y)
-}
-
 fn vertex(m: &mut MeshData, p: Vec3, n: Vec3, uv: [f32; 2]) -> u32 {
     m.vertices.push(Vertex {
         position: p.into(),
@@ -417,10 +335,10 @@ mod tests {
     fn holes_and_overlaps_fill_by_winding() {
         let mut hole = square(1.0, 1.0, 2.0);
         hole.reverse();
-        let (p, t) = fill_nonzero(&[square(0.0, 0.0, 4.0), hole]);
+        let (p, t) = crate::fill::fill(&[square(0.0, 0.0, 4.0), hole], false);
         assert!((tri_area(&p, &t) - 12.0).abs() < 1e-4);
         // Two overlapping squares count once.
-        let (p, t) = fill_nonzero(&[square(0.0, 0.0, 2.0), square(1.0, 1.0, 2.0)]);
+        let (p, t) = crate::fill::fill(&[square(0.0, 0.0, 2.0), square(1.0, 1.0, 2.0)], false);
         assert!((tri_area(&p, &t) - 7.0).abs() < 1e-4);
         // A bow tie crossing itself.
         let bow = vec![
@@ -429,7 +347,7 @@ mod tests {
             Vec2::new(2.0, 0.0),
             Vec2::new(0.0, 2.0),
         ];
-        let (p, t) = fill_nonzero(&[bow]);
+        let (p, t) = crate::fill::fill(&[bow], false);
         assert!((tri_area(&p, &t).abs() - 2.0).abs() < 1e-4);
     }
 

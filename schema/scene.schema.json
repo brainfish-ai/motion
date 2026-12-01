@@ -4181,6 +4181,22 @@
           "description": "Close an open `bezier` stroke back to its start.",
           "type": "boolean"
         },
+        "contours": {
+          "description": "More closed outlines filled together with the main one: holes, islands\nand multi-part outlines (nonzero winding, so a hole runs the other\nway round, unless `evenodd`). Fills only: strokes ignore them.",
+          "items": {
+            "items": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
         "ellipse": {
           "description": "Ellipse `[width, height]`, centred on the node.",
           "items": {
@@ -4193,6 +4209,10 @@
             "array",
             "null"
           ]
+        },
+        "evenodd": {
+          "description": "Fill by the even-odd rule: every nested outline toggles between\nfilled and hole, whichever way it runs.",
+          "type": "boolean"
         },
         "line": {
           "description": "Open polyline through these `[x, y]` points, drawn as a `stroke`\n(an ink or brush line; `smooth` rounds it into a curve).",
@@ -4267,6 +4287,10 @@
             "array",
             "null"
           ]
+        },
+        "round": {
+          "description": "Round stroke ends and corners (default: flat ends, sharp corners\ncut off at 4x the width).",
+          "type": "boolean"
         },
         "seed": {
           "description": "Seed for `wobble`: the same seed draws the same stroke.",
