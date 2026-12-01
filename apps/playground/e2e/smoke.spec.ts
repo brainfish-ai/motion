@@ -102,6 +102,25 @@ test.describe("playground", () => {
     expect(errors).toEqual([]);
   });
 
+  test("plays a rigged walk on the default bundles", async ({ page }, info) => {
+    // examples/rig-walk.json: IK legs on planted goals, a spear carried with
+    // `attach` and a hand reaching for its grip. The authoring bundle and the
+    // WebGL2 fallback both carry the rig solver.
+    const backend = info.project.metadata.backend as string;
+    const scene = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "examples", "rig-walk.json"), "utf8"));
+    const errors = await open(page, backend, "viral-x-loop");
+    await page.evaluate((s) => window.motion.player!.load(s), scene);
+    const loaded = await page.evaluate(() => window.motion.frames);
+    await page.waitForFunction((f) => window.motion.frames > f + 3, loaded);
+    await page.waitForTimeout(1500);
+    const stats = await page.evaluate(() => window.motion.player!.stats);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(stats.rejected).toBe(0);
+    expect(stats.drawCalls).toBeGreaterThanOrEqual(30);
+    expect(await shoot(page, `${backend}-rig-walk`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
   test("plays a stylised scene on the default bundles", async ({ page }, info) => {
     // An SVG drawing expanded by the CLI, with `post.stylise` (hatch, ink,
     // paper, posterize, boil) and light rays: the authoring bundle and the

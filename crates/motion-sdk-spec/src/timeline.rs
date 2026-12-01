@@ -173,6 +173,11 @@ pub enum Property {
     /// those bones when the scene expands. Authoring builds.
     #[cfg(feature = "authoring")]
     Bend,
+    /// Number 0..1: how much a node's `ik` wins over its keyed pose
+    /// (overrides `ik.mix`): 0 is keyed (FK) motion, 1 the full solve.
+    /// Authoring builds.
+    #[cfg(feature = "authoring")]
+    IkMix,
 }
 
 /// The JSON shape a property's keyframe values must have.
@@ -212,6 +217,8 @@ impl Property {
             Property::TrimEnd => "trim_end",
             #[cfg(feature = "authoring")]
             Property::Bend => "bend",
+            #[cfg(feature = "authoring")]
+            Property::IkMix => "ik_mix",
         }
     }
 
@@ -222,9 +229,11 @@ impl Property {
             }
             Property::Opacity | Property::EmissiveIntensity | Property::Fov => ValueKind::Scalar,
             #[cfg(feature = "authoring")]
-            Property::Morph | Property::TrimStart | Property::TrimEnd | Property::Bend => {
-                ValueKind::Scalar
-            }
+            Property::Morph
+            | Property::TrimStart
+            | Property::TrimEnd
+            | Property::Bend
+            | Property::IkMix => ValueKind::Scalar,
             Property::Color => ValueKind::Color,
         }
     }

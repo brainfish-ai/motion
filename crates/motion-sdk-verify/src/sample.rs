@@ -43,6 +43,8 @@ impl Rect {
 pub struct Sample {
     /// World position of the node's origin.
     pub pos: Vec3,
+    /// World matrix.
+    pub world: Mat4,
     /// Local Euler rotation, degrees.
     pub rot: Vec3,
     /// Local scale.
@@ -68,6 +70,13 @@ pub struct Sample {
 }
 
 impl Sample {
+    /// Canvas pixels covered by world offset `d` on screen (its part in
+    /// the camera's view plane, at this node's depth).
+    pub fn px(&self, d: Vec3, height_px: f32) -> f32 {
+        let flat = Vec2::new(d.dot(self.right), d.dot(self.up));
+        flat.length() / self.frame_h.max(1e-6) * height_px
+    }
+
     pub fn shown(&self) -> bool {
         self.opacity > 0.01
     }
@@ -87,6 +96,8 @@ pub struct Timeline {
     pub duration: f64,
     /// Canvas width over height.
     pub aspect: f32,
+    /// Canvas height in pixels.
+    pub height_px: f32,
     nodes: BTreeMap<String, Vec<Sample>>,
     /// Ids of nodes that exist in the evaluated scene.
     known: Vec<String>,
@@ -221,6 +232,7 @@ impl Timeline {
                 let shown = frame.world_visible[i];
                 let s = Sample {
                     pos,
+                    world,
                     rot: frame.local[i].rotation,
                     scale: frame.local[i].scale,
                     opacity: if shown { frame.world_opacity[i] } else { 0.0 },
@@ -243,6 +255,7 @@ impl Timeline {
             times,
             duration,
             aspect,
+            height_px: scene.canvas.height.max(1) as f32,
             nodes,
             known: graph.ids.clone(),
         }

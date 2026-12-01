@@ -1,0 +1,177 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "red": {
+      "color": "#ff3b30",
+      "unlit": true
+    },
+    "green": {
+      "color": "#34c759",
+      "unlit": true
+    },
+    "blue": {
+      "color": "#0a84ff",
+      "unlit": true
+    },
+    "gold": {
+      "color": "#ffcc00",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "hip": {
+      "transform": {
+        "position": [
+          -2,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 0.3
+          }
+        },
+        "material": "gold"
+      }
+    },
+    "thigh": {
+      "parent": "hip"
+    },
+    "knee": {
+      "transform": {
+        "position": [
+          0,
+          -1.2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 0.2
+          }
+        },
+        "material": "blue"
+      },
+      "parent": "thigh"
+    },
+    "foot": {
+      "transform": {
+        "position": [
+          0,
+          -1.2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 0.25
+          }
+        },
+        "material": "red"
+      },
+      "parent": "knee",
+      "ik": {
+        "target": "goal",
+        "bend": "ccw"
+      }
+    },
+    "goal": {},
+    "flag": {
+      "transform": {
+        "position": [
+          -2,
+          1.5,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              0.8,
+              0.5
+            ],
+            "radius": 0.1
+          }
+        },
+        "material": "green"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "loop": "once",
+    "tracks": {
+      "walk": {
+        "target": "hip",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -2,
+              0,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 2,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "linear"
+          }
+        ]
+      },
+      "step": {
+        "target": "goal",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -2.5,
+              -2,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 2,
+            "value": [
+              0.5,
+              -2,
+              0
+            ],
+            "easing": "linear"
+          }
+        ]
+      }
+    }
+  }
+}

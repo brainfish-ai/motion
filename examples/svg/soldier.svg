@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 400">
+  <!-- A spear bearer seen from the front, rigged by its ids for IK legs. -->
+  <style>
+    .ink { stroke: #2a1c14; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+    .skin { fill: #e9b48a; }
+    .bronze { fill: #c98b2e; }
+  </style>
+  <defs>
+    <linearGradient id="tunic-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b8322a"/>
+      <stop offset="1" stop-color="#8a1f1b"/>
+    </linearGradient>
+    <linearGradient id="helm-fill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e2a948"/>
+      <stop offset="1" stop-color="#9c6620"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Legs first: the tunic's hem covers the hips. -->
+  <g id="leg-l" data-pivot="102 226">
+    <path class="ink" d="M102 222 L102 354" fill="none" style="stroke:#e9b48a;stroke-width:20"/>
+    <path class="ink" d="M102 300 L102 352" fill="none" style="stroke:#7a4a24;stroke-width:22"/>
+    <ellipse class="ink" cx="102" cy="360" rx="15" ry="9" fill="#4a2c18"/>
+  </g>
+  <g id="leg-r" data-pivot="138 226">
+    <path class="ink" d="M138 222 L138 354" fill="none" style="stroke:#e9b48a;stroke-width:20"/>
+    <path class="ink" d="M138 300 L138 352" fill="none" style="stroke:#7a4a24;stroke-width:22"/>
+    <ellipse class="ink" cx="138" cy="360" rx="15" ry="9" fill="#4a2c18"/>
+  </g>
+
+  <path id="tunic" class="ink" fill="url(#tunic-fill)"
+        d="M86 108 C78 150 76 200 72 244 L168 244 C164 200 162 150 154 108 C140 100 100 100 86 108 Z"/>
+  <path id="pleats" d="M92 214 L88 244 M108 214 L106 244 M132 214 L134 244 M148 214 L152 244" fill="none" stroke="#5e1512" stroke-width="3"/>
+  <rect id="belt" class="ink bronze" x="78" y="200" width="84" height="14" rx="4"/>
+  <path id="chest" class="ink bronze" d="M92 112 C100 124 140 124 148 112 L146 150 C132 160 108 160 94 150 Z"/>
+
+  <g id="arm-l" data-pivot="86 116">
+    <path class="ink" d="M86 116 L78 168 L74 214" fill="none" style="stroke:#e9b48a;stroke-width:16"/>
+    <circle class="ink skin" cx="74" cy="220" r="10"/>
+  </g>
+  <g id="arm-r" data-pivot="154 116">
+    <path class="ink" d="M154 116 L166 160 L172 200" fill="none" style="stroke:#e9b48a;stroke-width:16"/>
+    <circle class="ink skin" cx="172" cy="204" r="11"/>
+  </g>
+
+  <g id="head" data-pivot="120 100">
+    <rect class="ink skin" x="110" y="86" width="20" height="18"/>
+    <ellipse class="ink skin" cx="120" cy="70" rx="24" ry="28"/>
+    <path id="eyes" d="M110 70 h4 M126 70 h4" stroke="#2a1c14" stroke-width="5" stroke-linecap="round"/>
+    <path d="M114 86 Q120 90 126 86" fill="none" stroke="#2a1c14" stroke-width="3" stroke-linecap="round"/>
+    <path id="helmet" class="ink" fill="url(#helm-fill)"
+          d="M94 66 C94 34 146 34 146 66 L146 80 L136 80 L136 62 L104 62 L104 80 L94 80 Z"/>
+    <path id="crest" data-pivot="120 40" class="ink" fill="#b8322a" d="M104 40 C104 14 136 14 136 40 C128 32 112 32 104 40 Z"/>
+  </g>
+</svg>

@@ -101,5 +101,13 @@
     "wrong_fails_with": [
       "not_still"
     ]
+  },
+  {
+    "task": "feet-stay-planted",
+    "brief": "A leg walks its hip to the right; its foot stays planted from 0.5 s to 1.2 s and reaches its goal, and a flag rides on the hip.",
+    "wrong_fails_with": [
+      "foot_slid",
+      "drifted"
+    ]
   }
 ]
