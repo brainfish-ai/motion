@@ -4,9 +4,12 @@
 
 Beats and pacing follow a viral AI-generated history short; the caricatures,
 sets, ink and caption wording are original. Everything is drawn with `shape`
-geometry: variable-width tapered ink strokes, flat fills, node `layer` order,
-prefabs for repeated sets, heads, arms and expressions, and outlined captions
-(`text.stroke`). Output is deterministic.
+geometry: native brush strokes (taper, pressure, wobble, bristle texture),
+paper and watercolour fills, sleeves and legs skinned to 2D bone rigs
+(gestures, walk cycles, the gall lick), morphing mouths for speech, whip pans
+between scenes, prefabs (colour variants folded into prefab params), node
+`layer` order and outlined captions (`text.stroke`). The audio track is a
+silent placeholder. Output is deterministic.
 
 Modules (in ink_legend/): ink.py (stroke geometry), build.py (shape groups),
 cast.py (heads, faces, robes, arms), sets.py (backgrounds), script.py (caption
