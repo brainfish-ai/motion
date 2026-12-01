@@ -181,3 +181,31 @@ fn deform_poses_blend_with_skinning() {
     assert_eq!(top_right(&bent), 0);
     assert!(top_right(&both) > 10, "lifted pixels {}", top_right(&both));
 }
+
+/// A skinned shape on a higher 2D layer still draws in front of a
+/// backdrop on a lower one (skins keep their layer's depth).
+#[test]
+fn skinned_layers_stay_in_front() {
+    let strip: Vec<[f32; 2]> = (0..7).map(|i| [-2.0 + i as f32 * 4.0 / 6.0, 0.0]).collect();
+    let scene: Scene = serde_json::from_value(json!({
+        "camera": {"projection": "orthographic", "position": [0, 0, 10], "target": [0, 0, 0], "ortho_height": 6},
+        "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "materials": {"flat": {"color": "#ffffff", "unlit": true}, "back": {"color": "#000080", "unlit": true}},
+        "nodes": {
+            "backdrop": {"layer": 3, "mesh": {"geometry": {"shape": {"rect": [10, 10]}}, "material": "back"}},
+            "shoulder": {"transform": {"position": [-2, 0, 0]}},
+            "elbow": {"parent": "shoulder", "transform": {"position": [2, 0, 0]}},
+            "sleeve": {"layer": 5, "mesh": {"geometry": {"shape": {"line": strip, "stroke": 0.6}}, "material": "flat",
+                "skin": {"bones": ["shoulder", "elbow"]}}}
+        }
+    }))
+    .unwrap();
+    let Some(img) = render(&scene) else { return };
+    let y = img.height / 2;
+    let px = ((y * img.width + img.width / 4) * 4) as usize;
+    assert!(
+        img.data[px] > 128,
+        "the sleeve is hidden behind the backdrop"
+    );
+}
