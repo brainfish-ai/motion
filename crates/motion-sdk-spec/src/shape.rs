@@ -75,7 +75,10 @@ pub struct Shape {
     pub trim: Option<[f32; 2]>,
     /// Alternative outlines for a `polygon`, `line` or `bezier`, each with
     /// the same number of points. The node's `morph` track blends between
-    /// them (mouths, eyes, blobs).
+    /// them (mouths, eyes, blobs). On an image mesh (`grid` or `vertices`)
+    /// each entry is a deform pose instead: an `[dx, dy]` offset per vertex
+    /// in order (a shorter list leaves the rest still), applied before
+    /// `skin` bends it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub morph: Vec<Vec<[f32; 2]>>,
     /// Brush taper: narrow the stroke to a point over these fractions of
@@ -135,6 +138,11 @@ fn is_zero(v: &f32) -> bool {
 }
 
 impl Shape {
+    /// An image mesh: a `grid` or hand-made `vertices`.
+    pub fn is_mesh(&self) -> bool {
+        self.grid.is_some() || !self.vertices.is_empty()
+    }
+
     /// The points `morph` targets replace (`polygon`, `line` or `bezier`).
     pub fn points(&self) -> Option<&Vec<[f32; 2]>> {
         self.polygon
