@@ -148,6 +148,7 @@ export interface PropertyValues {
   emissive_intensity: number;
   look_at: Vec3;
   fov: number;
+  morph: number;
 }
 // Fails to compile when the spec gains a property this map does not cover.
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -168,7 +169,7 @@ export function key<V extends AnimValue>(t: number, value: V, easing?: Easing): 
  * A timeline track animating `property` of `target` (a node id or
  * `"$camera"`). Keyframe values must match the property: `[x, y, z]` for
  * position/rotation/scale/look_at, a number for opacity/fov/
- * emissive_intensity, a hex color for color.
+ * emissive_intensity/morph, a hex color for color.
  */
 export function track<P extends Property>(
   target: string,
