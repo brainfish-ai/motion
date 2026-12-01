@@ -290,7 +290,8 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
         eprintln!("{issue}");
     }
     let Some(scene) = v.renderable() else {
-        for issue in &v.report.issues {
+        // Warnings were printed above; only the errors are left to show.
+        for issue in v.report.errors() {
             eprintln!("{issue}");
         }
         return Ok(ExitCode::FAILURE);
