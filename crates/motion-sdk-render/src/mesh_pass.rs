@@ -1466,6 +1466,7 @@ impl MeshPass {
     }
 
     /// Upload a node's own mesh (not shared through the geometry cache).
+    #[inline]
     fn push_owned(
         &mut self,
         device: &wgpu::Device,
