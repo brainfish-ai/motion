@@ -31,6 +31,7 @@ Motion SDK is a Rust library of motion for agents: a declarative 3D scene, timel
 - Export changes must keep the viral loop's frame signatures within tolerance (`crates/motion-sdk-export/tests/golden.rs`, `UPDATE_GOLDEN=1` to regenerate) and the CI export job's loop seamless.
 - Don't link GPL or patent-encumbered encoders by default: OpenH264 stays behind the `openh264` feature and ffmpeg is only ever run as an external binary.
 - The per-frame CPU path must stay allocation-free (`tests/no_alloc.rs`).
+- GPU integration tests get their renderer from `tests/common.rs` (`common::renderer`), which shares one device per test binary (`Gpu::shared`). Don't call `Renderer::new` per test: parallel device creation segfaults Mesa lavapipe in CI.
 - Shaders must pass both naga and Chrome's Tint (WebGPU uniformity rules): the Playwright smoke test fails on any WebGPU validation message. Keep every bundle under its cap in `size-limit.json` (CI fails over it) and work toward the targets in `size-budget.json` (`npm run size`). When a bundle shrinks, lower its cap.
 - Every example in `examples/` must validate with zero issues and stream patch by patch (`crates/motion-sdk-spec/tests/examples.rs`).
 - New validation rules come with a `suggested_fix` and a test.

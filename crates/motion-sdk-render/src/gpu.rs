@@ -63,6 +63,11 @@ impl Gpu {
         if std::env::var_os("WGPU_DEBUG").is_none() {
             desc.flags.remove(wgpu::InstanceFlags::DEBUG);
         }
+        // Creating devices on several threads at once races inside the
+        // Vulkan loader (a segfault in vkGetDeviceProcAddr during
+        // vkCreateDevice on Mesa lavapipe), so one thread at a time.
+        static CREATING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _one_at_a_time = CREATING.lock().unwrap_or_else(|e| e.into_inner());
         let instance = wgpu::Instance::new(desc);
         pollster::block_on(Self::request(&instance, None))
     }
