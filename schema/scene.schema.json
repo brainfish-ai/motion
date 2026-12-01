@@ -21,6 +21,64 @@
       ],
       "description": "A keyframe value: number, `[x,y,z]` or hex color."
     },
+    "AudioClip": {
+      "additionalProperties": false,
+      "description": "One sound placed on the timeline.",
+      "properties": {
+        "duration": {
+          "description": "How long it plays, in seconds (beats with `in_beats`). Defaults to\nthe rest of the source, or the rest of the timeline for generated\nsounds.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fade_in": {
+          "description": "Seconds to fade up from silence.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "fade_out": {
+          "description": "Seconds to fade out at the end.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "in_beats": {
+          "description": "`start` and `duration` count beats of `timeline.beats`.",
+          "type": "boolean"
+        },
+        "offset": {
+          "description": "Seconds into the source to begin playing from.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "src": {
+          "description": "A WAV file (relative to the scene file), or a generated sound:\n`silence`, `tone(440)` (a sine at that many Hz) or `clicks` (a\nmetronome on `timeline.beats`, accented on each bar).",
+          "type": "string"
+        },
+        "start": {
+          "description": "When the clip starts, in seconds (beats with `in_beats`).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "volume": {
+          "description": "Gain, 1 is the source's own level.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "type": "object"
+    },
     "Background": {
       "description": "Scene background. `{\"solid\": \"#000\"}`, `{\"linear_gradient\": {...}}`, ...",
       "oneOf": [
@@ -5910,6 +5968,13 @@
   "additionalProperties": false,
   "description": "Declarative 3D scene + timeline + state machines + export targets for agents (Motion SDK spec v0.1)",
   "properties": {
+    "audio": {
+      "description": "Sound on the timeline: WAV files or generated tones and beat clicks,\nmixed into MP4 exports. Authoring builds.",
+      "items": {
+        "$ref": "#/$defs/AudioClip"
+      },
+      "type": "array"
+    },
     "camera": {
       "$ref": "#/$defs/Camera",
       "default": {

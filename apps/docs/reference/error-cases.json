@@ -64,6 +64,11 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"water\": {\"flood\": {\"size\": [20, 10], \"fill\": [{\"from\": [-5, -5], \"to\": [-8, 5], \"height\": 2}]}}}}"
   },
+  "invalid_audio": {
+    "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"song.mp3\"}]}"
+  },
   "invalid_color": {
     "description": "A colour that isn't sRGB hex.",
     "mode": "final",
