@@ -97,6 +97,48 @@ test("walk() alternates feet and swings arms against them", () => {
   assert.ok(Math.abs(l[2] + r[2]) < 1e-6 && Math.abs(l[2]) > 10);
 });
 
+test("walk() lifts front views clear, scales the swing ankle and holds the passing pose", () => {
+  const base = { feet: ["fl", "fr"] as [string, string], body: "hero", from: [0, 1] as [number, number], ground: -1, duration: 2 };
+  const stride = 0.5;
+  // Highest point of each whole swing above the higher of its two spots.
+  const rise = (w: ReturnType<typeof walk>) =>
+    Math.min(
+      ...w.swings[0].map(([a, b]) => {
+        const keys = w.tracks["fl.walk"]!.keyframes!;
+        let top = -Infinity;
+        for (let s = 0; s <= 40; s++) top = Math.max(top, sample(keys, a + ((b - a) * s) / 40)[1]);
+        return top - Math.max(sample(keys, a)[1], sample(keys, b)[1]);
+      }),
+    );
+  for (const view of ["front", "three-quarter"] as const) {
+    const w = walk({ ...base, view, ankles: ["al", "ar"] });
+    assert.ok(w.swings[0].length >= 1 && w.swings[1].length >= 1);
+    // Rises on screen even though the next spot is lower (toward the camera).
+    assert.ok(rise(w) > 0.1 * stride, `${view}: rises ${rise(w)}`);
+    const sc = w.tracks["al.step"]!.keyframes!;
+    const [a, b] = w.swings[0][0]!;
+    const peak = Math.max(...sc.filter((k) => k.t > a && k.t < b).map((k) => (k.value as Vec3)[0]));
+    assert.ok(Math.abs(peak - 1.12) < 0.01, `${view}: peak scale ${peak}`);
+    for (const [p, q] of w.plants[0]) for (const t of [p, q]) assert.deepEqual(sample(sc, t), [1, 1, 1]);
+    assert.ok(rise(walk({ ...base, view, lift: 0.4 })) > rise(w));
+  }
+  // No scale track in side view, or without ankles, or at footScale 1.
+  assert.equal(walk({ ...base, ankles: ["al", "ar"] }).tracks["al.step"], undefined);
+  assert.equal(walk({ ...base, view: "front" }).tracks["al.step"], undefined);
+  assert.equal(walk({ ...base, view: "front", ankles: ["al", "ar"], footScale: 1 }).tracks["al.step"], undefined);
+  // passHold slows the foot through the middle of the swing.
+  const across = (hold: number) => {
+    const w = walk({ ...base, passHold: hold });
+    const [a, b] = w.swings[0][0]!;
+    const keys = w.tracks["fl.walk"]!.keyframes!;
+    const m = (a + b) / 2;
+    const d = (b - a) / 10;
+    return sample(keys, m + d)[0] - sample(keys, m - d)[0];
+  };
+  assert.ok(across(0.6) < across(0) * 0.8, `${across(0.6)} vs ${across(0)}`);
+  assert.deepEqual(expect("al").lifts({ during: [0.5, 1], min: 0.03 }), { lifts: { node: "al", during: [0.5, 1], min: 0.03 } });
+});
+
 test("crowd() jitters walkers out of step, the same way every time", () => {
   const a = { feet: ["a.l", "a.r"] as [string, string], body: "a", from: [0, 0] as [number, number], ground: -1, duration: 2 };
   const b = { ...a, feet: ["b.l", "b.r"] as [string, string], body: "b" };

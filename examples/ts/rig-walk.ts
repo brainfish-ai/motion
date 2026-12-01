@@ -47,6 +47,9 @@ const march = walk({
   view: "front",
   stride: 0.4,
   cadence,
+  // A march: knees well up (the front-view default is 0.38 x stride).
+  lift: 0.34,
+  footScale: 1.2,
   arms: ["soldier#arm-l", undefined],
   armSwing: 14,
   ankles: ["soldier#leg-l.joint2", "soldier#leg-r.joint2"],
@@ -104,9 +107,14 @@ export const scene = defineScene({
   exports: { square: { format: "mp4", width: 1080, height: 1080, fps: 30 } },
 });
 
-/** What the walk must do: planted feet, hand on the grip, spear carried. */
+/** What the walk must do: planted feet, lifted swings, hand on the grip, spear carried. */
 export const rigChecks = checks([
   ...march.checks,
+  // Each swing lifts the ankle clear on screen: at least 3% of the frame
+  // (about 32 px at 1080), so the march reads under the orthographic camera.
+  ...march.swings.flatMap((ws, k) =>
+    ws.map((during) => expect(k === 0 ? "soldier#leg-l.joint2" : "soldier#leg-r.joint2").lifts({ during, min: 0.03 })),
+  ),
   expect("soldier#leg-l.joint2").reaches("foot-l"),
   expect("soldier#leg-r.joint2").reaches("foot-r"),
   expect("soldier#arm-r.joint2").reaches("grip"),

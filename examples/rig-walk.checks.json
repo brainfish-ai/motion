@@ -82,6 +82,86 @@
       }
     },
     {
+      "lifts": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          0.62,
+          1
+        ],
+        "min": 0.03
+      }
+    },
+    {
+      "lifts": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          1.62,
+          2
+        ],
+        "min": 0.03
+      }
+    },
+    {
+      "lifts": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          2.62,
+          3
+        ],
+        "min": 0.03
+      }
+    },
+    {
+      "lifts": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          3.62,
+          4
+        ],
+        "min": 0.03
+      }
+    },
+    {
+      "lifts": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          0.12,
+          0.5
+        ],
+        "min": 0.03
+      }
+    },
+    {
+      "lifts": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          1.12,
+          1.5
+        ],
+        "min": 0.03
+      }
+    },
+    {
+      "lifts": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          2.12,
+          2.5
+        ],
+        "min": 0.03
+      }
+    },
+    {
+      "lifts": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          3.12,
+          3.5
+        ],
+        "min": 0.03
+      }
+    },
+    {
       "reaches": {
         "node": "soldier#leg-l.joint2",
         "target": "foot-l"
