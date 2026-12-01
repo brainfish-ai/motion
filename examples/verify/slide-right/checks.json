@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "moves": {
+        "node": "ball",
+        "direction": "right",
+        "during": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "position": {
+        "node": "ball",
+        "value": [
+          5,
+          0
+        ]
+      }
+    },
+    {
+      "stays_still": {
+        "node": "ball",
+        "during": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "stays_in_frame": {
+        "node": "ball"
+      }
+    }
+  ]
+}

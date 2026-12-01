@@ -24,6 +24,8 @@ import type {
   AnimValue,
   AudioClip,
   Camera,
+  Check,
+  Checks,
   Color,
   Easing,
   Geometry,
@@ -31,9 +33,11 @@ import type {
   Light,
   Material,
   Mesh,
+  MoveDirection,
   Node,
   PatchOp,
   Property,
+  RotationAxis,
   Scene,
   Shape,
   Spring,
@@ -431,4 +435,162 @@ function distance(a: string, b: string): number {
     }
   }
   return row[b.length]!;
+}
+
+// ------------------------------------------------------------------- checks
+
+/*
+ * Typed expectations about a scene's motion, verified by `motion-sdk verify`
+ * (or `verify()` from `@motion-sdk/scene/verify`):
+ *
+ *   checks([
+ *     expect("ball").movesRight({ during: [0, 1] }),
+ *     expect("ball").endsAt([4, 0], { tol: 0.1 }),
+ *     expect("title").appearsBefore("subtitle"),
+ *   ])
+ *
+ * Each method returns one plain `Check` object (the JSON form).
+ */
+
+/** `[start, end]` seconds on the scene timeline. */
+export type Window = [number, number];
+
+export interface DuringOptions {
+  /** `[start, end]` seconds (default: the whole timeline). */
+  during?: Window;
+}
+
+export interface MoveOptions extends DuringOptions {
+  /** Least distance in world units (default: 2% of the frame height at the node). */
+  min?: number;
+}
+
+/** Drop `undefined` fields so the JSON stays minimal. */
+function clean<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+}
+
+/** Expectations about one node. Every method returns a single `Check`. */
+export interface Expectation<N extends string = string> {
+  readonly node: N;
+  /** Net movement over the window, as seen from the camera. */
+  moves(direction: MoveDirection, options?: MoveOptions): Check;
+  movesRight(options?: MoveOptions): Check;
+  movesLeft(options?: MoveOptions): Check;
+  movesUp(options?: MoveOptions): Check;
+  movesDown(options?: MoveOptions): Check;
+  /** Toward the camera. */
+  movesToward(options?: MoveOptions): Check;
+  /** Away from the camera. */
+  movesAway(options?: MoveOptions): Check;
+  /** World position changes by at most `tol` (default 0.5% of the frame height). */
+  staysStill(options?: DuringOptions & { tol?: number }): Check;
+  /** World position at the end of the timeline. `[x, y]` ignores z. */
+  endsAt(position: Vec2 | Vec3, options?: { tol?: number }): Check;
+  /** World position at time 0. */
+  startsAt(position: Vec2 | Vec3, options?: { tol?: number }): Check;
+  /** World position at time `at`. */
+  isAt(position: Vec2 | Vec3, at: number, options?: { tol?: number }): Check;
+  /** Signed change of rotation in degrees (default axis `z`, positive is counter-clockwise in 2D). */
+  rotates(degrees: number, options?: DuringOptions & { axis?: RotationAxis; tol?: number }): Check;
+  /** End scale divided by start scale. */
+  scales(factor: number, options?: DuringOptions & { tol?: number }): Check;
+  /** Scale at the end of the window. */
+  scalesTo(to: number, options?: DuringOptions & { tol?: number }): Check;
+  /** Shown at every sample of the window. */
+  visibleDuring(during: Window): Check;
+  /** Shown at one instant. */
+  visibleAt(t: number): Check;
+  /** Hidden at every sample of the window. */
+  hiddenDuring(during: Window): Check;
+  /** Hidden at one instant. */
+  hiddenAt(t: number): Check;
+  /** Opacity from <= 0.1 to >= 0.9 over the window. */
+  fadesIn(options?: DuringOptions): Check;
+  /** Opacity from >= 0.9 to <= 0.1 over the window. */
+  fadesOut(options?: DuringOptions): Check;
+  /** First shown before `other` is first shown. */
+  appearsBefore(other: string, options?: { gap?: number }): Check;
+  /** Finishes animating before `other` starts. */
+  before(other: string, options?: { gap?: number }): Check;
+  /** On-screen bounds touch at some sample (every sample with `throughout`). */
+  overlaps(other: string, options?: DuringOptions & { throughout?: boolean }): Check;
+  /** On-screen bounds never touch. */
+  doesNotOverlap(other: string, options?: DuringOptions): Check;
+  rightOf(other: string, options?: DuringOptions): Check;
+  leftOf(other: string, options?: DuringOptions): Check;
+  above(other: string, options?: DuringOptions): Check;
+  below(other: string, options?: DuringOptions): Check;
+  /** Closer to the camera than `other`. */
+  inFrontOf(other: string, options?: DuringOptions): Check;
+  /** Further from the camera than `other`. */
+  behind(other: string, options?: DuringOptions): Check;
+  /** On-screen bounds stay inside the frame (less `margin`, a fraction of the frame) while shown. */
+  staysInFrame(options?: DuringOptions & { margin?: number }): Check;
+  /** Color at `at`, or at every sample of the window. */
+  colorIs(color: Color, options?: DuringOptions & { at?: number; tol?: number }): Check;
+}
+
+/** Start an expectation about node `node` (generated ids such as `painter#arm` work too). */
+export function expect<const N extends string>(node: N): Expectation<N> {
+  const moves = (direction: MoveDirection, o: MoveOptions = {}): Check => ({
+    moves: clean({ node, direction, during: o.during, min_distance: o.min }),
+  });
+  const position = (value: Vec2 | Vec3, at: number | undefined, tol?: number): Check => ({
+    position: clean({ node, value: [...value], at, tol }),
+  });
+  const side =
+    (s: "right_of" | "left_of" | "above" | "below" | "in_front" | "behind") =>
+    (other: string, o: DuringOptions = {}): Check => ({ relative: clean({ node, side: s, other, during: o.during }) });
+  return {
+    node,
+    moves,
+    movesRight: (o) => moves("right", o),
+    movesLeft: (o) => moves("left", o),
+    movesUp: (o) => moves("up", o),
+    movesDown: (o) => moves("down", o),
+    movesToward: (o) => moves("toward", o),
+    movesAway: (o) => moves("away", o),
+    staysStill: (o = {}) => ({ stays_still: clean({ node, during: o.during, tol: o.tol }) }),
+    endsAt: (p, o = {}) => position(p, undefined, o.tol),
+    startsAt: (p, o = {}) => position(p, 0, o.tol),
+    isAt: (p, at, o = {}) => position(p, at, o.tol),
+    rotates: (degrees, o = {}) => ({ rotates: clean({ node, degrees, axis: o.axis, during: o.during, tol: o.tol }) }),
+    scales: (factor, o = {}) => ({ scales: clean({ node, factor, during: o.during, tol: o.tol }) }),
+    scalesTo: (to, o = {}) => ({ scales: clean({ node, to, during: o.during, tol: o.tol }) }),
+    visibleDuring: (during) => ({ visible: { node, during } }),
+    visibleAt: (t) => ({ visible: { node, during: [t, t] } }),
+    hiddenDuring: (during) => ({ hidden: { node, during } }),
+    hiddenAt: (t) => ({ hidden: { node, during: [t, t] } }),
+    fadesIn: (o = {}) => ({ fades_in: clean({ node, during: o.during }) }),
+    fadesOut: (o = {}) => ({ fades_out: clean({ node, during: o.during }) }),
+    appearsBefore: (other, o = {}) => ({ appears_before: clean({ node, other, gap: o.gap }) }),
+    before: (other, o = {}) => ({ before: clean({ node, other, gap: o.gap }) }),
+    overlaps: (other, o = {}) => ({
+      overlaps: clean({ node, other, during: o.during, throughout: o.throughout || undefined }),
+    }),
+    doesNotOverlap: (other, o = {}) => ({ does_not_overlap: clean({ node, other, during: o.during }) }),
+    rightOf: side("right_of"),
+    leftOf: side("left_of"),
+    above: side("above"),
+    below: side("below"),
+    inFrontOf: side("in_front"),
+    behind: side("behind"),
+    staysInFrame: (o = {}) => ({ stays_in_frame: clean({ node, during: o.during, margin: o.margin }) }),
+    colorIs: (value, o = {}) => ({ color: clean({ node, value, at: o.at, during: o.during, tol: o.tol }) }),
+  };
+}
+
+/**
+ * `expect` limited to a scene's node ids, so a typo is a compile error:
+ * `const expect = expectIn(scene)`. Pass a scene declared `as const` or
+ * with `satisfies Scene` to keep its literal keys.
+ */
+export function expectIn<S extends { nodes?: { [id: string]: unknown } }>(_scene: S) {
+  return <const N extends keyof NonNullable<S["nodes"]> & string>(node: N): Expectation<N> => expect(node);
+}
+
+/** The checks document: `{ checks: [...] }` (nested arrays are flattened). */
+export function checks(list: (Check | Check[])[], options: { fps?: number } = {}): Checks {
+  return clean({ fps: options.fps, checks: list.flat() });
 }

@@ -1,0 +1,97 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "ink": {
+      "color": "#f4f1ea",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "title": {
+      "transform": {
+        "position": [
+          0,
+          1,
+          0
+        ]
+      },
+      "text": {
+        "content": "MOTION",
+        "size": 1.0,
+        "material": "ink"
+      },
+      "opacity": 0
+    },
+    "subtitle": {
+      "transform": {
+        "position": [
+          0,
+          -0.8,
+          0
+        ]
+      },
+      "text": {
+        "content": "for agents",
+        "size": 0.5,
+        "material": "ink"
+      },
+      "opacity": 0
+    }
+  },
+  "timeline": {
+    "duration": 3,
+    "loop": "once",
+    "tracks": {
+      "t": {
+        "target": "title",
+        "property": "opacity",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": 0
+          },
+          {
+            "t": 0.5,
+            "value": 1
+          }
+        ]
+      },
+      "s": {
+        "target": "subtitle",
+        "property": "opacity",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": 0
+          },
+          {
+            "t": 1,
+            "value": 0
+          },
+          {
+            "t": 1.5,
+            "value": 1
+          }
+        ]
+      }
+    }
+  }
+}

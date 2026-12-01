@@ -47,6 +47,17 @@ for (let i = 0; i < cli.length; i++) {
   if (name && !cliPage.includes(`--${name}`)) fail(`CLI flag \`--${name}\` is missing from reference/cli.mdx`)
 }
 
+// 6a. Every verify check and failure code has a section on the verify page.
+const verifyPage = readFileSync(path.join(docsRoot, "content/docs/agents/verify.mdx"), "utf8")
+const verifySchema = (f) => JSON.parse(readFileSync(path.join(repo, "schema", f), "utf8"))
+for (const v of verifySchema("verify-report.schema.json").$defs.FailureCode.oneOf) {
+  if (!verifyPage.includes(`### \`${v.const}\``)) fail(`verify failure code \`${v.const}\` is missing from agents/verify.mdx`)
+}
+for (const v of verifySchema("checks.schema.json").$defs.Check.oneOf) {
+  const key = Object.keys(v.properties)[0]
+  if (!verifyPage.includes(`| \`${key}\``) && !verifyPage.includes(`\`${key}\` / `) && !verifyPage.includes(` / \`${key}\``)) fail(`verify check \`${key}\` is missing from the table in agents/verify.mdx`)
+}
+
 // 6. Internal links point at real pages, examples exist, and every feature
 //    example scene is shown on a page.
 const urls = new Set(contentFiles().map(urlOf))

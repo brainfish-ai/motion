@@ -252,6 +252,62 @@ fn validate_ok() {
 }
 
 #[test]
+fn verify_passes_fails_and_reports_json() {
+    // TINY spins the box 90 degrees about y over 0.5 s and never moves it.
+    let dir = scratch("verify");
+    write(&dir, "tiny.json", TINY);
+    write(
+        &dir,
+        "ok.json",
+        r#"{"checks": [{"rotates": {"node": "box", "axis": "y", "degrees": 90}},
+                       {"stays_still": {"node": "box"}}, {"stays_in_frame": {"node": "box"}}]}"#,
+    );
+    let o = cli(&dir, &["verify", "tiny.json", "ok.json"]);
+    assert_eq!(code(&o), 0, "{}", stdout(&o));
+    assert_eq!(stdout(&o).trim(), "3 of 3 checks passed");
+
+    write(
+        &dir,
+        "bad.json",
+        r#"{"checks": [{"moves": {"node": "box", "direction": "right"}},
+                       {"rotates": {"node": "box", "axis": "y", "degrees": 90}}]}"#,
+    );
+    let o = cli(&dir, &["verify", "tiny.json", "bad.json"]);
+    assert_eq!(code(&o), 1);
+    let out = stdout(&o);
+    assert!(
+        out.starts_with("FAIL [0] moves box (moved_too_little):"),
+        "{out}"
+    );
+    assert!(out.contains("  hint: `box` has no motion"), "{out}");
+    assert!(out.ends_with("1 of 2 checks passed\n"), "{out}");
+
+    let o = cli(
+        &dir,
+        &["verify", "tiny.json", "bad.json", "--json", "--fps", "20"],
+    );
+    assert_eq!(code(&o), 1);
+    let v: Value = serde_json::from_str(&stdout(&o)).expect("verify --json prints JSON");
+    assert_eq!(v["ok"], false);
+    assert_eq!(v["passed"], 1);
+    let f = &v["failures"][0];
+    assert_eq!(f["code"], "moved_too_little");
+    assert_eq!(f["node"], "box");
+    assert_eq!(f["window"], serde_json::json!([0.0, 0.5]));
+    assert!(f["hint"].as_str().unwrap().contains("position"));
+
+    // An invalid scene is one failure, not a crash.
+    write(&dir, "bad-scene.json", BAD_FIELD);
+    let o = cli(&dir, &["verify", "bad-scene.json", "ok.json", "--json"]);
+    assert_eq!(code(&o), 1);
+    let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["failures"][0]["code"], "invalid_scene");
+    let o = cli(&dir, &["verify", "tiny.json", "missing.json"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("checks file"), "{}", stderr(&o));
+}
+
+#[test]
 fn validate_bad_spec_prints_issue_and_exits_1() {
     let dir = scratch("badspec");
     write(&dir, "bad.json", BAD_FIELD);

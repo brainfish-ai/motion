@@ -1,0 +1,67 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "ink": {
+      "color": "#f4f1ea",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "caption": {
+      "transform": {
+        "position": [
+          0,
+          -3,
+          0
+        ]
+      },
+      "text": {
+        "content": "see you soon",
+        "size": 0.6,
+        "material": "ink"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 3,
+    "loop": "once",
+    "tracks": {
+      "f": {
+        "target": "caption",
+        "property": "opacity",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": 1
+          },
+          {
+            "t": 2,
+            "value": 1
+          },
+          {
+            "t": 3,
+            "value": 0.6
+          }
+        ]
+      }
+    }
+  }
+}

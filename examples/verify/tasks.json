@@ -1,0 +1,105 @@
+[
+  {
+    "task": "slide-right",
+    "brief": "A ball slides from the left side to the right over the first second, then rests.",
+    "wrong_fails_with": [
+      "moved_wrong_way",
+      "wrong_position"
+    ]
+  },
+  {
+    "task": "title-then-subtitle",
+    "brief": "The title fades in first; the subtitle appears half a second later. Both stay on screen.",
+    "wrong_fails_with": [
+      "appears_too_late"
+    ]
+  },
+  {
+    "task": "quarter-turn",
+    "brief": "A card turns a quarter turn counter-clockwise during the first second, then holds.",
+    "wrong_fails_with": [
+      "wrong_rotation"
+    ]
+  },
+  {
+    "task": "logo-pop",
+    "brief": "The logo grows to twice its size in the centre without leaving the frame.",
+    "wrong_fails_with": [
+      "wrong_scale",
+      "out_of_frame"
+    ]
+  },
+  {
+    "task": "ball-hits-wall",
+    "brief": "A ball rolls right until it touches the wall at the end.",
+    "wrong_fails_with": [
+      "no_overlap"
+    ]
+  },
+  {
+    "task": "cars-pass",
+    "brief": "Two cars pass each other in separate lanes without touching.",
+    "wrong_fails_with": [
+      "unexpected_overlap"
+    ]
+  },
+  {
+    "task": "moon-above",
+    "brief": "A moon drifts right while staying above the planet.",
+    "wrong_fails_with": [
+      "wrong_side",
+      "unexpected_overlap"
+    ]
+  },
+  {
+    "task": "badge-bounce",
+    "brief": "A badge bounces up and down twice but never leaves the frame's 5% safe area.",
+    "wrong_fails_with": [
+      "out_of_frame"
+    ]
+  },
+  {
+    "task": "traffic-light",
+    "brief": "A light is red, then turns green at one second.",
+    "wrong_fails_with": [
+      "wrong_color"
+    ]
+  },
+  {
+    "task": "one-after-another",
+    "brief": "The first box rises; only when it stops does the second box rise.",
+    "wrong_fails_with": [
+      "motion_out_of_order"
+    ]
+  },
+  {
+    "task": "caption-out",
+    "brief": "The caption is shown, fades out over the last second and is gone at the end.",
+    "wrong_fails_with": [
+      "not_fading_out",
+      "not_hidden"
+    ]
+  },
+  {
+    "task": "sign-drop",
+    "brief": "A sign drops down from above the frame and lands in the centre.",
+    "wrong_fails_with": [
+      "moved_wrong_way"
+    ]
+  },
+  {
+    "task": "child-rides-parent",
+    "brief": "A rider sits on a cart; the cart carries it to the right half of the frame.",
+    "wrong_fails_with": [
+      "wrong_side",
+      "wrong_position"
+    ]
+  },
+  {
+    "task": "pulse-in-place",
+    "brief": "A heart pulses (grows and shrinks back) without moving.",
+    "wrong_fails_with": [
+      "not_still"
+    ]
+  }
+]

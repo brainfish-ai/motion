@@ -1,0 +1,242 @@
+{
+  "$defs": {
+    "FailureCode": {
+      "description": "Why a check failed.",
+      "oneOf": [
+        {
+          "const": "invalid_scene",
+          "description": "The scene has validation errors, so nothing was checked.",
+          "type": "string"
+        },
+        {
+          "const": "invalid_checks",
+          "description": "The checks document does not parse, or a check is malformed.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_node",
+          "description": "A check names a node that is not in the scene (after expansion).",
+          "type": "string"
+        },
+        {
+          "const": "empty_window",
+          "description": "The window ends before it starts.",
+          "type": "string"
+        },
+        {
+          "const": "moved_too_little",
+          "description": "The node moved the right way, but not far enough.",
+          "type": "string"
+        },
+        {
+          "const": "moved_wrong_way",
+          "description": "The node moved the opposite way.",
+          "type": "string"
+        },
+        {
+          "const": "not_still",
+          "description": "The node moved during a window where it should stay still.",
+          "type": "string"
+        },
+        {
+          "const": "wrong_position",
+          "description": "The node is not at the expected position.",
+          "type": "string"
+        },
+        {
+          "const": "wrong_rotation",
+          "description": "The rotation changed by the wrong amount.",
+          "type": "string"
+        },
+        {
+          "const": "wrong_scale",
+          "description": "The scale changed by the wrong amount.",
+          "type": "string"
+        },
+        {
+          "const": "not_visible",
+          "description": "The node is hidden or transparent when it should be shown.",
+          "type": "string"
+        },
+        {
+          "const": "not_hidden",
+          "description": "The node is shown when it should be hidden.",
+          "type": "string"
+        },
+        {
+          "const": "never_appears",
+          "description": "The node is never shown.",
+          "type": "string"
+        },
+        {
+          "const": "appears_too_late",
+          "description": "The node appears at the same time as, or after, the other.",
+          "type": "string"
+        },
+        {
+          "const": "not_fading_in",
+          "description": "Opacity does not go from low to high over the window.",
+          "type": "string"
+        },
+        {
+          "const": "not_fading_out",
+          "description": "Opacity does not go from high to low over the window.",
+          "type": "string"
+        },
+        {
+          "const": "no_overlap",
+          "description": "The two nodes never touch on screen (or not throughout).",
+          "type": "string"
+        },
+        {
+          "const": "unexpected_overlap",
+          "description": "The two nodes touch on screen when they should not.",
+          "type": "string"
+        },
+        {
+          "const": "wrong_side",
+          "description": "The node is on the wrong side of the other.",
+          "type": "string"
+        },
+        {
+          "const": "out_of_frame",
+          "description": "Part of the node leaves the frame.",
+          "type": "string"
+        },
+        {
+          "const": "wrong_color",
+          "description": "The node has a different color.",
+          "type": "string"
+        },
+        {
+          "const": "no_motion",
+          "description": "One of the two nodes never animates, so there is no order to check.",
+          "type": "string"
+        },
+        {
+          "const": "motion_out_of_order",
+          "description": "The node's animation overlaps or follows the other's.",
+          "type": "string"
+        }
+      ]
+    },
+    "VerifyFailure": {
+      "additionalProperties": false,
+      "description": "One failed expectation, written for an agent to act on.",
+      "properties": {
+        "actual": {
+          "description": "What the scene does."
+        },
+        "at": {
+          "description": "The first time, in seconds, where the check failed.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "check": {
+          "description": "The predicate, such as `\"moves\"` (empty for document errors).",
+          "type": "string"
+        },
+        "code": {
+          "$ref": "#/$defs/FailureCode",
+          "description": "Stable failure code."
+        },
+        "expected": {
+          "description": "What the check wanted (numbers in world units, seconds, degrees or\nframe fractions)."
+        },
+        "hint": {
+          "description": "A concrete next edit to the scene.",
+          "type": "string"
+        },
+        "index": {
+          "description": "Position of the check in `checks` (absent for document errors).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "One sentence: expected versus actual.",
+          "type": "string"
+        },
+        "node": {
+          "description": "The node the check is about.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "other": {
+          "description": "The second node, for checks that compare two.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "window": {
+          "description": "The `[start, end]` seconds that were checked.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "check",
+        "expected",
+        "actual",
+        "message",
+        "hint"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/verify-report.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Failed checks with expected versus actual, time window and a fix hint",
+  "properties": {
+    "checks": {
+      "description": "Number of checks in the document.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "failures": {
+      "description": "One entry per failed check (or one `invalid_scene` / `invalid_checks`\nentry when nothing could be checked), in check order.",
+      "items": {
+        "$ref": "#/$defs/VerifyFailure"
+      },
+      "type": "array"
+    },
+    "ok": {
+      "description": "Every check passed.",
+      "type": "boolean"
+    },
+    "passed": {
+      "description": "Number that passed.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "ok",
+    "checks",
+    "passed",
+    "failures"
+  ],
+  "title": "Motion SDK Verify Report",
+  "type": "object"
+}
