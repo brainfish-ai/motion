@@ -333,7 +333,8 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
     let levels = post.sty[2].w;
     if (levels >= 2.0) {
         let e = pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
-        c = pow(floor(e * (levels - 1.0) + 0.5) / (levels - 1.0), vec3<f32>(2.2));
+        let dn = (hash2(floor(px / max(k * 1.5, 1.0)) + s * 5.0) - 0.5) * post.sty[7].w;
+        c = pow(floor(e * (levels - 1.0) + 0.5 + dn) / (levels - 1.0), vec3<f32>(2.2));
     }
     let ht = post.sty[2].y;
     if (ht > 0.0) {

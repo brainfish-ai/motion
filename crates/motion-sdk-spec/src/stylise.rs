@@ -50,6 +50,10 @@ pub struct Stylise {
     /// Reduce each channel to this many levels (0 = off, 2..16).
     #[schemars(range(min = 0, max = 16))]
     pub posterize: u32,
+    /// Speckle the steps of `posterize` with noise, 0..1, so soft
+    /// gradients (blush, glow) break up into grainy, printed-looking dots.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub dither: f32,
     /// Line boil: the frame wobbles by up to this many pixels (at 1080p
     /// height), re-drawn `boil_fps` times a second, like hand-drawn lines
     /// traced again on every drawing. 0 = off.
@@ -62,6 +66,7 @@ pub struct Stylise {
     /// `ramp_amount`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ramp: Option<[Color; 2]>,
+    /// How much of the gradient map to mix in, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub ramp_amount: f32,
 }
@@ -82,6 +87,7 @@ impl Default for Stylise {
             halftone: 0.0,
             halftone_scale: 8.0,
             posterize: 0,
+            dither: 0.0,
             boil: 0.0,
             boil_fps: 12.0,
             ramp: None,

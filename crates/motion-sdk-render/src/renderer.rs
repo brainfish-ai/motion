@@ -85,13 +85,21 @@ struct PostUniform {
 
 /// Pack `post.stylise` and `post.rays` for composite.wgsl.
 #[cfg(feature = "stylise")]
-fn stylise_uniform(p: &motion_sdk_spec::PostFx, t: f64, legacy: bool) -> [[f32; 4]; 9] {
+fn stylise_uniform(
+    p: &motion_sdk_spec::PostFx,
+    shots: &[motion_sdk_spec::Shot],
+    t: f64,
+    legacy: bool,
+) -> [[f32; 4]; 9] {
     let mut u = [[0.0; 4]; 9];
+    let shot = motion_sdk_spec::shot::shot_at(shots, t).and_then(|(i, _)| shots.get(i));
+    let stylise = shot.and_then(|s| s.stylise.as_ref()).or(p.stylise.as_ref());
+    let rays = shot.and_then(|s| s.rays.as_ref()).or(p.rays.as_ref());
     let rgb = |c: motion_sdk_spec::Color| {
         let [r, g, b, _] = crate::working(c, legacy);
         [r, g, b]
     };
-    if let Some(s) = &p.stylise {
+    if let Some(s) = stylise {
         u[0] = [
             s.hatch,
             s.hatch_scale.max(1.0),
@@ -109,13 +117,14 @@ fn stylise_uniform(p: &motion_sdk_spec::PostFx, t: f64, legacy: bool) -> [[f32; 
         u[3] = [fps as f32, s.boil, ((t * fps).floor() % 977.0) as f32, 1.0];
         let [r, g, b] = rgb(s.ink_color);
         u[4] = [r, g, b, if s.ramp.is_some() { s.ramp_amount } else { 0.0 }];
+        u[7][3] = s.dither;
         if let Some([a, b]) = s.ramp {
             let ([ar, ag, ab], [br, bg, bb]) = (rgb(a), rgb(b));
-            u[7] = [ar, ag, ab, 0.0];
+            u[7] = [ar, ag, ab, s.dither];
             u[8] = [br, bg, bb, 0.0];
         }
     }
-    if let Some(r) = &p.rays {
+    if let Some(r) = rays {
         u[5] = [r.from[0], r.from[1], r.strength, r.length];
         let [cr, cg, cb] = rgb(r.color);
         u[6] = [cr, cg, cb, r.threshold];
@@ -950,7 +959,7 @@ impl Renderer {
         let bloom_on = p.bloom > 0.0 || p.mist > 0.0;
         PostUniform {
             #[cfg(feature = "stylise")]
-            sty: stylise_uniform(p, t, legacy),
+            sty: stylise_uniform(p, &self.settings.shots, t, legacy),
             #[cfg(not(feature = "stylise"))]
             sty: [[0.0; 4]; 9],
             trans,

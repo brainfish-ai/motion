@@ -4603,6 +4603,28 @@
             "null"
           ]
         },
+        "rays": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rays"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Light shafts for this shot (replaces `post.rays` while it plays)."
+        },
+        "stylise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stylise"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stylise look for this shot (replaces `post.stylise` while it plays)."
+        },
         "to": {
           "anyOf": [
             {
@@ -5161,6 +5183,14 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "dither": {
+          "default": 0.0,
+          "description": "Speckle the steps of `posterize` with noise, 0..1, so soft\ngradients (blush, glow) break up into grainy, printed-looking dots.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "halftone": {
           "default": 0.0,
           "description": "Halftone dots in the mid tones and shadows, 0..1.",
@@ -5266,6 +5296,7 @@
         },
         "ramp_amount": {
           "default": 1.0,
+          "description": "How much of the gradient map to mix in, 0..1.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,

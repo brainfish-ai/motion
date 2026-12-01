@@ -2947,6 +2947,14 @@ export interface Shot {
    */
   name?: string | null;
   /**
+   * Light shafts for this shot (replaces `post.rays` while it plays).
+   */
+  rays?: Rays | null;
+  /**
+   * Stylise look for this shot (replaces `post.stylise` while it plays).
+   */
+  stylise?: Stylise | null;
+  /**
    * Camera at the end of the shot (unset fields stay as at the start).
    */
   to?: ShotCamera | null;
@@ -3292,6 +3300,14 @@ export interface Stylise {
    */
   cross_threshold?: number;
   /**
+   * Speckle the steps of `posterize` with noise, 0..1, so soft
+   * gradients (blush, glow) break up into grainy, printed-looking dots.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  dither?: number;
+  /**
    * Halftone dots in the mid tones and shadows, 0..1.
    *
    * Range: min 0, max 1.
@@ -3380,6 +3396,8 @@ export interface Stylise {
    */
   ramp?: [Color, Color] | null;
   /**
+   * How much of the gradient map to mix in, 0..1.
+   *
    * Range: min 0, max 1.
    * @default 1
    */

@@ -101,6 +101,14 @@ pub struct Shot {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion_blur: Option<crate::MotionBlur>,
+    /// Stylise look for this shot (replaces `post.stylise` while it plays).
+    #[cfg(feature = "stylise")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stylise: Option<crate::Stylise>,
+    /// Light shafts for this shot (replaces `post.rays` while it plays).
+    #[cfg(feature = "stylise")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rays: Option<crate::Rays>,
 }
 
 /// A full-frame transition over a cut.
@@ -323,6 +331,10 @@ mod tests {
                 transition: None,
                 #[cfg(feature = "authoring")]
                 motion_blur: None,
+                #[cfg(feature = "stylise")]
+                stylise: None,
+                #[cfg(feature = "stylise")]
+                rays: None,
             })
             .collect()
     }
