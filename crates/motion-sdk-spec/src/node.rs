@@ -482,6 +482,20 @@ pub enum TextAnimationPreset {
     PopIn,
     BlurIn,
     SplitFlip,
+    /// Each letter tips up from lying flat, overshooting a little (best on
+    /// extruded text).
+    #[cfg(feature = "authoring")]
+    FlipIn,
+    /// Each letter drops in from above and bounces to rest.
+    #[cfg(feature = "authoring")]
+    DropIn,
+    /// Each letter spins half a turn about its upright axis as it grows in.
+    #[cfg(feature = "authoring")]
+    SpinIn,
+    /// Each letter tumbles in from a scattered, tilted start towards the
+    /// camera (seeded, so every render matches).
+    #[cfg(feature = "authoring")]
+    TumbleIn,
 }
 
 /// A deterministic (seeded) GPU particle system.

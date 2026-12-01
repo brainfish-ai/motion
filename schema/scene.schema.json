@@ -5129,14 +5129,38 @@
       "type": "object"
     },
     "TextAnimationPreset": {
-      "enum": [
-        "typewriter",
-        "fade_up",
-        "pop_in",
-        "blur_in",
-        "split_flip"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "typewriter",
+            "fade_up",
+            "pop_in",
+            "blur_in",
+            "split_flip"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "flip_in",
+          "description": "Each letter tips up from lying flat, overshooting a little (best on\nextruded text).",
+          "type": "string"
+        },
+        {
+          "const": "drop_in",
+          "description": "Each letter drops in from above and bounces to rest.",
+          "type": "string"
+        },
+        {
+          "const": "spin_in",
+          "description": "Each letter spins half a turn about its upright axis as it grows in.",
+          "type": "string"
+        },
+        {
+          "const": "tumble_in",
+          "description": "Each letter tumbles in from a scattered, tilted start towards the\ncamera (seeded, so every render matches).",
+          "type": "string"
+        }
+      ]
     },
     "TextDynamic": {
       "description": "How a text node's content changes over time (overrides `content` while\nit plays; `content` is still the layout used for sizing).",

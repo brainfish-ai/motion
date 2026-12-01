@@ -145,7 +145,29 @@ fn ease_out_cubic(x: f32) -> f32 {
     1.0 - (1.0 - x).powi(3)
 }
 
-fn back_out(x: f32) -> f32 {
+/// Height above rest, in cap heights, of a `drop_in` letter `local` seconds
+/// into its entrance: falls from 1.5 and bounces to rest over 0.7 s.
+#[cfg(feature = "text3d")]
+pub(crate) fn drop_height(local: f64) -> f32 {
+    let p = (local / 0.7).clamp(0.0, 1.0) as f32;
+    // Ease-out bounce.
+    let (n, d) = (7.5625, 2.75);
+    let b = if p < 1.0 / d {
+        n * p * p
+    } else if p < 2.0 / d {
+        let q = p - 1.5 / d;
+        n * q * q + 0.75
+    } else if p < 2.5 / d {
+        let q = p - 2.25 / d;
+        n * q * q + 0.9375
+    } else {
+        let q = p - 2.625 / d;
+        n * q * q + 0.984375
+    };
+    1.5 * (1.0 - b)
+}
+
+pub(crate) fn back_out(x: f32) -> f32 {
     let c1 = 1.70158;
     let c3 = c1 + 1.0;
     1.0 + c3 * (x - 1.0).powi(3) + c1 * (x - 1.0).powi(2)
@@ -165,6 +187,16 @@ pub fn glyph_anim(anim: Option<&TextAnimation>, index: u32, t: f64) -> (f32, f32
         TextAnimationPreset::PopIn => ((p * 3.0).min(1.0), back_out(p).max(0.0), 1.0, 0.0),
         TextAnimationPreset::BlurIn => (e * e, 1.0 + (1.0 - e) * 0.3, 1.0, 0.0),
         TextAnimationPreset::SplitFlip => ((p * 4.0).min(1.0), 1.0, e, 0.0),
+        // The 3D entrances, drawn flat: a squash for the turns, a fall for
+        // the drop.
+        #[cfg(feature = "text3d")]
+        TextAnimationPreset::FlipIn | TextAnimationPreset::SpinIn => {
+            ((p * 3.0).min(1.0), 1.0, back_out(p).max(0.0), 0.0)
+        }
+        #[cfg(feature = "text3d")]
+        TextAnimationPreset::DropIn => ((p * 4.0).min(1.0), 1.0, 1.0, drop_height(local)),
+        #[allow(unreachable_patterns)]
+        _ => ((p * 3.0).min(1.0), back_out(p).max(0.0), 1.0, 0.0),
     }
 }
 
@@ -353,7 +385,7 @@ impl SpritePass {
             // to be asked for.
             #[cfg(feature = "text3d")]
             let text = match &node.text {
-                Some(t) if t.depth > 0.0 => {
+                Some(t) if crate::text3d::extruded(t) => {
                     if !self.atlas.fonts().contains(t.font) {
                         self.atlas.missing |= 1 << crate::text::font_index(t.font);
                     }

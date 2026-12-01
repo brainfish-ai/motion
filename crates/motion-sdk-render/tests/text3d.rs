@@ -57,3 +57,57 @@ fn extruded_glyphs_keep_their_entrance() {
         "letters pop in one by one: {during} of {after}"
     );
 }
+
+/// Mean row of the lit pixels.
+fn ink_row(img: &Image) -> f32 {
+    let (mut sum, mut n) = (0.0f32, 0.0f32);
+    for y in 0..img.height {
+        for x in 0..img.width {
+            if img.pixel(x, y)[0] > 128 {
+                sum += y as f32;
+                n += 1.0;
+            }
+        }
+    }
+    sum / n.max(1.0)
+}
+
+#[test]
+fn dropped_letters_fall_into_place() {
+    let anim = r#", "animate_in": {"preset": "drop_in", "start": 0, "stagger": 0}"#;
+    let Some(mut r) = common::renderer(&text_scene(0.3, anim)) else {
+        return;
+    };
+    let opts = RenderOptions::new(160, 120);
+    let (early, rest) = (r.render(0.15, opts).unwrap(), r.render(2.0, opts).unwrap());
+    assert!(ink(&early) > 0);
+    assert!(
+        ink_row(&early) + 8.0 < ink_row(&rest),
+        "{} vs {}",
+        ink_row(&early),
+        ink_row(&rest)
+    );
+    // Seeded: the same frame twice is identical.
+    let mut t = common::renderer(&text_scene(0.3, &anim.replace("drop_in", "tumble_in"))).unwrap();
+    let (a, b) = (t.render(0.2, opts).unwrap(), t.render(0.2, opts).unwrap());
+    assert_eq!(a.data, b.data);
+}
+
+#[test]
+fn dynamic_text_stays_flat_and_keeps_changing() {
+    let s: Scene = serde_json::from_str(
+        r##"{"camera": {"position": [0, 0, 5]}, "environment": {"background": {"solid": "#000000"}},
+            "post": {"vignette": 0, "bloom": 0},
+            "materials": {"ink": {"unlit": true, "color": "#ffffff"}},
+            "nodes": {"n": {"text": {"content": "8888", "size": 0.6, "depth": 0.3, "material": "ink",
+                "dynamic": {"counter": {"from": 0, "to": 1000, "start": 0, "duration": 1}}}}}}"##,
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let opts = RenderOptions::new(160, 120);
+    let (a, b) = (r.render(0.0, opts).unwrap(), r.render(2.0, opts).unwrap());
+    assert!(ink(&a) > 0 && ink(&b) > 0);
+    assert_ne!(a.data, b.data, "the counter still counts");
+}
