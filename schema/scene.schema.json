@@ -3790,6 +3790,11 @@
           "const": "fov",
           "description": "Number, degrees (camera only).",
           "type": "string"
+        },
+        {
+          "const": "morph",
+          "description": "Number: blend a shape through its `morph` outlines (0 is the shape's\nown points, 1 the first morph, 1.5 halfway to the second, ...).\nAuthoring builds.",
+          "type": "string"
         }
       ]
     },
@@ -4136,6 +4141,22 @@
             "array",
             "null"
           ]
+        },
+        "morph": {
+          "description": "Alternative outlines for a `polygon`, `line` or `bezier`, each with\nthe same number of points. The node's `morph` track blends between\nthem (mouths, eyes, blobs).",
+          "items": {
+            "items": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "type": "array"
         },
         "polygon": {
           "description": "Closed polygon through these `[x, y]` points (any simple polygon,\nconvex or not).",

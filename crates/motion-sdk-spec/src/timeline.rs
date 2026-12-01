@@ -147,6 +147,11 @@ pub enum Property {
     LookAt,
     /// Number, degrees (camera only).
     Fov,
+    /// Number: blend a shape through its `morph` outlines (0 is the shape's
+    /// own points, 1 the first morph, 1.5 halfway to the second, ...).
+    /// Authoring builds.
+    #[cfg(feature = "authoring")]
+    Morph,
 }
 
 /// The JSON shape a property's keyframe values must have.
@@ -178,6 +183,8 @@ impl Property {
             Property::EmissiveIntensity => "emissive_intensity",
             Property::LookAt => "look_at",
             Property::Fov => "fov",
+            #[cfg(feature = "authoring")]
+            Property::Morph => "morph",
         }
     }
 
@@ -187,6 +194,8 @@ impl Property {
                 ValueKind::Vec3
             }
             Property::Opacity | Property::EmissiveIntensity | Property::Fov => ValueKind::Scalar,
+            #[cfg(feature = "authoring")]
+            Property::Morph => ValueKind::Scalar,
             Property::Color => ValueKind::Color,
         }
     }

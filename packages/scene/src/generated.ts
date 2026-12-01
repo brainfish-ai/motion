@@ -2431,8 +2431,9 @@ export type Projection = "perspective" | "orthographic";
  * - `"emissive_intensity"`: Number.
  * - `"look_at"`: `[x,y,z]` camera look-at point (camera only).
  * - `"fov"`: Number, degrees (camera only).
+ * - `"morph"`: Number: blend a shape through its `morph` outlines (0 is the shape's own points, 1 the first morph, 1.5 halfway to the second, ...). Authoring builds.
  */
-export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov";
+export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph";
 
 /**
  * Pin a property of a node (or `$camera`) to a value.
@@ -2650,6 +2651,12 @@ export interface Shape {
    * (an ink or brush line; `smooth` rounds it into a curve).
    */
   line?: Vec2[] | null;
+  /**
+   * Alternative outlines for a `polygon`, `line` or `bezier`, each with
+   * the same number of points. The node's `morph` track blends between
+   * them (mouths, eyes, blobs).
+   */
+  morph?: Array<Vec2[]>;
   /**
    * Closed polygon through these `[x, y]` points (any simple polygon,
    * convex or not).
