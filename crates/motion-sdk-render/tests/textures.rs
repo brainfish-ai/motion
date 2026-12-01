@@ -234,3 +234,35 @@ fn css_gradients_generate_without_loading() {
     assert!(close(img.pixel(32, 32), [255, 255, 255]));
     assert!(close(img.pixel(2, 2), [0, 0, 0]), "{:?}", img.pixel(2, 2));
 }
+
+#[test]
+fn gradients_do_not_wrap_at_their_edges() {
+    // Pull back so the whole plane (and its edges) is in view at a small
+    // size, where filtering reads a coarse mip.
+    let mut s = gradient_scene("linear-gradient(90deg, #ff0000, #0000ff)");
+    s.camera.position = [0.0, 0.0, 2.0];
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    let lit = |x: u32| (0..H).any(|y| img.pixel(x, y)[0].max(img.pixel(x, y)[2]) > 40);
+    let (left, right) = (
+        (0..W).find(|&x| lit(x)).unwrap(),
+        (0..W).rev().find(|&x| lit(x)).unwrap(),
+    );
+    let px = |x: u32| img.pixel(x, H / 2);
+    // Blue grows left to right; an edge that wrapped would pick up the far
+    // side's colour and break that.
+    assert!(
+        px(left)[2] <= px(left + 1)[2],
+        "no blue bleeding onto the red edge: {:?} then {:?}",
+        px(left),
+        px(left + 1)
+    );
+    assert!(
+        px(right)[0] <= px(right - 1)[0],
+        "no red bleeding onto the blue edge: {:?} after {:?}",
+        px(right),
+        px(right - 1)
+    );
+}

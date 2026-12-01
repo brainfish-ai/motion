@@ -43,7 +43,7 @@ struct Material {
 // One texture map: a 2x3 UV matrix (rows u, v) and its array layer.
 struct TexSlot {
     u: vec4<f32>, // row 0, layer
-    v: vec4<f32>, // row 1, legacy colour flag
+    v: vec4<f32>, // row 1, flags (1 legacy colour, 2 clamp to the edge)
 };
 
 struct TexSlots {
@@ -98,9 +98,24 @@ fn sample_map(slot: f32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>) ->
     }
     let t = tex_slots.s[min(u32(slot + 0.5), MAX_TEX_SLOTS - 1u)];
     let m = mat2x2<f32>(vec2<f32>(t.u.x, t.v.x), vec2<f32>(t.u.y, t.v.y));
+// #if motion-graphics
+    var st = m * uv + vec2<f32>(t.u.z, t.v.z);
+    let flags = u32(t.v.w + 0.5);
+    // Generated gradients don't tile: hold samples half a texel inside the
+    // edge, so filtering never blends in the far side. Trilinear filtering
+    // also reads the next coarser mip, whose half texel is one pixel's
+    // footprint.
+    if ((flags & 2u) != 0u) {
+        let h = max(max(length(m * duv_dx), length(m * duv_dy)), 0.5 / 1024.0);
+        st = clamp(st, vec2<f32>(h), vec2<f32>(1.0 - h));
+    }
+    var c = textureSampleGrad(tex_array, tex_samp, st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy);
+    if ((flags & 1u) != 0u) {
+// #else
     let st = m * uv + vec2<f32>(t.u.z, t.v.z);
     var c = textureSampleGrad(tex_array, tex_samp, st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy);
     if (t.v.w > 0.5) {
+// #endif
         c = vec4<f32>(pow(c.rgb, vec3<f32>(1.0 / 2.2)), c.a);
     }
     return c;
