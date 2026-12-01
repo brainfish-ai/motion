@@ -213,6 +213,17 @@ pub struct Skin {
     /// Node ids, root first, e.g. `["hip", "knee", "ankle"]` where each is a
     /// child of the one before.
     pub bones: Vec<String>,
+    /// How far (world units) weights blend across a joint. Default: a
+    /// quarter of the average bone length.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend: Option<f32>,
+    /// Hand weights that override the automatic ones: `[vertex, bone]`
+    /// pins a vertex to a bone (its index in `bones`); a fraction blends to
+    /// the next bone, e.g. `[12, 1.5]` is half `bones[1]`, half `bones[2]`.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weights: Vec<[f32; 2]>,
 }
 
 /// Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.

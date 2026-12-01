@@ -88,6 +88,25 @@ pub struct Shape {
     /// Seed for `wobble`: the same seed draws the same stroke.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub seed: u32,
+    /// Image mesh: cut the fill (an image layer's `rect`) into a grid of
+    /// `[columns, rows]` cells over its bounds, so `skin` bones bend it
+    /// smoothly. Vertices are numbered row by row from the top left,
+    /// `columns + 1` per row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<[f32; 2]>,
+    /// Contour mesh: drop `grid` cells (keeping a one-cell margin) where the
+    /// material's image has no pixel with more alpha than this (0..1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub alpha: Option<f32>,
+    /// Hand-made image mesh: `[x, y]` points in the shape's space (UVs
+    /// follow its bounds), used instead of a `grid`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vertices: Vec<[f32; 2]>,
+    /// Triangles of the hand-made mesh: indices into `vertices`, three per
+    /// triangle, e.g. `[0, 1, 2, 0, 2, 3]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub triangles: Vec<f32>,
 }
 
 fn is_zero_u32(v: &u32) -> bool {

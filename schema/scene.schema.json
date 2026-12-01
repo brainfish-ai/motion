@@ -4153,6 +4153,16 @@
       "additionalProperties": false,
       "description": "A 2D vector shape (see the module docs).",
       "properties": {
+        "alpha": {
+          "description": "Contour mesh: drop `grid` cells (keeping a one-cell margin) where the\nmaterial's image has no pixel with more alpha than this (0..1).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "bezier": {
           "description": "Cubic Bézier chain `[p0, c0, c1, p1, c2, c3, p2, ...]` (3k+1 points).\nFilled shapes close back to `p0`; strokes stay open unless `closed`.",
           "items": {
@@ -4183,6 +4193,19 @@
         },
         "ellipse": {
           "description": "Ellipse `[width, height]`, centred on the node.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "grid": {
+          "description": "Image mesh: cut the fill (an image layer's `rect`) into a grid of\n`[columns, rows]` cells over its bounds, so `skin` bones bend it\nsmoothly. Vertices are numbered row by row from the top left,\n`columns + 1` per row.",
           "items": {
             "format": "float",
             "type": "number"
@@ -4299,6 +4322,14 @@
             "null"
           ]
         },
+        "triangles": {
+          "description": "Triangles of the hand-made mesh: indices into `vertices`, three per\ntriangle, e.g. `[0, 1, 2, 0, 2, 3]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "type": "array"
+        },
         "trim": {
           "description": "Draw only this part of the outline, as fractions of its length\n`[start, end]` (stroke draw-on effects; fills ignore it).",
           "items": {
@@ -4311,6 +4342,19 @@
             "array",
             "null"
           ]
+        },
+        "vertices": {
+          "description": "Hand-made image mesh: `[x, y]` points in the shape's space (UVs\nfollow its bounds), used instead of a `grid`.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
         },
         "wobble": {
           "description": "Hand wobble: waver the stroke width by up to this fraction (0..1).",
@@ -4739,10 +4783,31 @@
       "additionalProperties": false,
       "description": "A procedural rig. Each vertex follows the bones nearest to it (weights\nblend smoothly across joints), measured in the bind pose: every node's\n`transform` without animation. Animate the bones (usually their\nrotation) and the mesh bends with them. A bone reaches from its origin\nto the origin of its first child in the list; the last bone in a chain\nis a point. Give the mesh enough rings to bend (capsules and cylinders\nhave them).",
       "properties": {
+        "blend": {
+          "description": "How far (world units) weights blend across a joint. Default: a\nquarter of the average bone length.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "bones": {
           "description": "Node ids, root first, e.g. `[\"hip\", \"knee\", \"ankle\"]` where each is a\nchild of the one before.",
           "items": {
             "type": "string"
+          },
+          "type": "array"
+        },
+        "weights": {
+          "description": "Hand weights that override the automatic ones: `[vertex, bone]`\npins a vertex to a bone (its index in `bones`); a fraction blends to\nthe next bone, e.g. `[12, 1.5]` is half `bones[1]`, half `bones[2]`.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
           },
           "type": "array"
         }
