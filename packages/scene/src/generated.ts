@@ -2001,7 +2001,7 @@ export interface Node {
    * Prefab parameter values for this placement (may be `=` expressions
    * using `i`, `n`, `ix`, `iy`, `iz` when repeated).
    */
-  params?: { [key: string]: JsonValue };
+  params?: { [key: string]: unknown };
   /**
    * Id of the parent node. Omit for root nodes.
    */
@@ -2033,7 +2033,7 @@ export interface Node {
    * Per-template overrides, keyed by the prefab's node ids and merged
    * into those templates (`{"body": {"visible": false}}`).
    */
-  with?: { [key: string]: JsonValue };
+  with?: { [key: string]: unknown };
 }
 
 /**
@@ -2374,19 +2374,19 @@ export interface Prefab {
    * node; `parent` may name another template node. A template may itself
    * `use` a prefab.
    */
-  nodes: { [key: string]: JsonValue };
+  nodes: { [key: string]: unknown };
   /**
    * Parameters with their default values. Templates read them in `=`
    * expressions (`"size": "=[w, h, d]"`); placements override them in
    * `params`. Defaults may use literals and `i`/`n`/`ix`/`iy`/`iz`.
    */
-  params?: { [key: string]: JsonValue };
+  params?: { [key: string]: unknown };
   /**
    * Fields for the placed node itself (e.g. a `follow` that reads
    * params). The placement's own fields win; a root `transform` is added
    * to the placement's (positions and rotations add, scales multiply).
    */
-  root?: JsonValue;
+  root?: unknown;
 }
 
 export type Projection = "perspective" | "orthographic";
@@ -2435,7 +2435,7 @@ export interface Repeat {
    * One copy per entry; each entry's keys override the prefab params for
    * that copy (values may be `=` expressions).
    */
-  each?: Array<{ [key: string]: JsonValue }>;
+  each?: Array<{ [key: string]: unknown }>;
   /**
    * Copies along x, y, z, offset by `[ix, iy, iz] * spacing`.
    */
@@ -3589,14 +3589,14 @@ export type Patch = PatchOp[];
 export type PatchOp = {
   op: "add";
   path: string;
-  value: JsonValue;
+  value: unknown;
 } | {
   op: "remove";
   path: string;
 } | {
   op: "replace";
   path: string;
-  value: JsonValue;
+  value: unknown;
 } | {
   from: string;
   op: "move";
@@ -3608,7 +3608,7 @@ export type PatchOp = {
 } | {
   op: "test";
   path: string;
-  value: JsonValue;
+  value: unknown;
 };
 
 /**
