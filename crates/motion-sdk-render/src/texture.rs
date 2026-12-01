@@ -18,7 +18,8 @@ pub const MAX_SLOTS: usize = 64;
 pub(crate) struct SlotRaw {
     /// Row 0 of the 2x3 UV matrix, layer.
     pub u: [f32; 4],
-    /// Row 1, legacy colour flag (1 = sample values as stored).
+    /// Row 1, flags: 1 = legacy colour (sample values as stored), 2 = clamp
+    /// to the edge (generated gradients).
     pub v: [f32; 4],
 }
 
