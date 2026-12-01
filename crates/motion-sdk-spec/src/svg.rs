@@ -491,6 +491,8 @@ mod expand {
         round: bool,
         square: bool,
         color: Color,
+        /// `mix-blend-mode` adds light (`screen`, `plus-lighter`, `lighten`, `color-dodge`).
+        add: bool,
     }
 
     struct Rule {
@@ -840,7 +842,20 @@ mod expand {
             width: f32,
             /// Element transform (for gradients in user space).
             m: Aff,
+            /// The fill is a `<pattern>`: its tile, read in world units.
+            pattern: Option<Box<Pat>>,
         },
+    }
+
+    /// A `<pattern>` fill: the tile's shapes (world units, tile 0) and the
+    /// world vectors from one tile to the next.
+    struct Pat {
+        items: Vec<Item>,
+        u: P,
+        v: P,
+        origin: P,
+        /// A full-tile background rect's colour (drawn as a plain fill).
+        bg: Option<Color>,
     }
 
     struct Item {
@@ -967,6 +982,9 @@ mod expand {
                     "stroke-opacity" => st.stroke_op = num.unwrap_or(1.0).clamp(0.0, 1.0),
                     "opacity" => own = num.unwrap_or(1.0).clamp(0.0, 1.0),
                     "fill-rule" => st.evenodd = v == "evenodd",
+                    "mix-blend-mode" => {
+                        st.add = matches!(v, "screen" | "plus-lighter" | "lighten" | "color-dodge")
+                    }
                     "stroke-linecap" => (st.round, st.square) = (v == "round", v == "square"),
                     "stroke-linejoin" => st.round |= v == "round",
                     "display" if v == "none" => return,
@@ -1066,7 +1084,8 @@ mod expand {
                     }
                 }
                 "path" => path(&mut pen, el.get("d").unwrap_or("")),
-                "text" | "image" | "foreignObject" | "mask" | "filter" | "pattern" => {
+                "pattern" => return,
+                "text" | "image" | "foreignObject" | "mask" | "filter" => {
                     self.warn(format!("<{}>", el.name));
                     return;
                 }
@@ -1079,6 +1098,10 @@ mod expand {
             if subs.is_empty() || (fill.is_none() && stroke.is_none()) {
                 return;
             }
+            let pattern = match &fill {
+                Some(Paint::Url(id)) => self.pattern(id, &m),
+                _ => None,
+            };
             out.push(Item {
                 name,
                 opacity,
@@ -1091,8 +1114,72 @@ mod expand {
                     width: st.width * scale,
                     style: st,
                     m,
+                    pattern,
                 },
             });
+        }
+
+        /// Read `<pattern id>` (user-space units) as painted by an element
+        /// with transform `m`.
+        fn pattern(&mut self, id: &str, m: &Aff) -> Option<Box<Pat>> {
+            let els = self.els;
+            let idx = *self.ids.get(id)?;
+            let el = &els[idx];
+            if el.name != "pattern" || self.depth > 8 {
+                return None;
+            }
+            let (w, h) = (el.num("width", 0.0), el.num("height", 0.0));
+            if w <= 0.0 || h <= 0.0 {
+                return None;
+            }
+            let mut pm = *m;
+            if let Some(t) = el.get("patternTransform") {
+                pm = mul(&pm, &transform(t));
+            }
+            pm = mul(
+                &pm,
+                &[1.0, 0.0, 0.0, 1.0, el.num("x", 0.0), el.num("y", 0.0)],
+            );
+            let style = Style {
+                fill: Paint::Color(Color::BLACK),
+                stroke: Paint::None,
+                width: 1.0,
+                fill_op: 1.0,
+                stroke_op: 1.0,
+                evenodd: false,
+                round: false,
+                square: false,
+                color: Color::BLACK,
+                add: false,
+            };
+            let mut bg = None;
+            let mut items = Vec::new();
+            self.depth += 1;
+            for &k in &el.kids {
+                let c = &els[k];
+                let full = c.name == "rect"
+                    && c.num("x", 0.0) <= 0.0
+                    && c.num("y", 0.0) <= 0.0
+                    && c.num("width", 0.0) >= w
+                    && c.num("height", 0.0) >= h;
+                if full && bg.is_none() && items.is_empty() {
+                    let fill = self.props(c).into_iter().rev().find(|(n, _)| n == "fill");
+                    bg = fill.and_then(|(_, v)| color(v.trim(), Color::BLACK));
+                    if bg.is_some() {
+                        continue;
+                    }
+                }
+                self.read(k, &pm, &style, 1.0, true, &mut items);
+            }
+            self.depth -= 1;
+            let lin = |p: P| [pm[0] * p[0] + pm[2] * p[1], pm[1] * p[0] + pm[3] * p[1]];
+            Some(Box::new(Pat {
+                items,
+                u: lin([w, 0.0]),
+                v: lin([0.0, h]),
+                origin: ap(&pm, [0.0, 0.0]),
+                bg,
+            }))
         }
 
         /// A `clip-path` whose clipPath holds one axis-aligned `rect`.
@@ -1322,6 +1409,7 @@ mod expand {
             round: false,
             square: false,
             color: Color::BLACK,
+            add: false,
         };
         let mut items = Vec::new();
         rd.kids(root, &base, &style, 1.0, false, &mut items);
@@ -1365,6 +1453,7 @@ mod expand {
             svg,
             rd: &rd,
             material,
+            add: false,
             layer: 0,
             unnamed: 0,
             pivots: BTreeMap::new(),
@@ -1600,6 +1689,8 @@ mod expand {
         svg: &'a Svg,
         rd: &'a Reader<'a>,
         material: String,
+        /// The shape being painted adds light.
+        add: bool,
         layer: i32,
         unnamed: u32,
         /// Node id -> pivot in world units (relative to the svg node).
@@ -1613,6 +1704,258 @@ mod expand {
     }
 
     impl Emit<'_> {
+        /// Fill `subs` with a `<pattern>`: every tile's strokes are cut
+        /// exactly at the outline, its small filled shapes (dots, scales)
+        /// are kept when their centre is inside. One mesh per colour.
+        #[allow(clippy::too_many_arguments)]
+        fn pattern_fill(
+            &mut self,
+            id: &str,
+            node: Node,
+            subs: &[Sub],
+            style: &Style,
+            pat: &Pat,
+            at: P,
+            bb: [P; 2],
+            m: &Aff,
+        ) {
+            let rings: Vec<&Vec<P>> = subs
+                .iter()
+                .filter(|s| s.pts.len() >= 3)
+                .map(|s| &s.pts)
+                .collect();
+            if rings.is_empty() {
+                return;
+            }
+            let rel = |p: P| [p[0] - at[0], p[1] - at[1]];
+            let mut n = node;
+            n.opacity *= style.fill_op;
+            n.layer = self.next_layer();
+            match pat.bg {
+                Some(c) => {
+                    let mut it = rings.iter().map(|r| r.iter().map(|p| rel(*p)).collect());
+                    let shape = Shape {
+                        polygon: it.next(),
+                        contours: it.collect(),
+                        evenodd: style.evenodd,
+                        ..Shape::default()
+                    };
+                    self.paint(id, n, shape, &Paint::Color(c), bb, m);
+                }
+                None => self.d.nodes.push((id.to_string(), n)),
+            }
+            let inside = |p: P| {
+                let mut c = false;
+                for r in &rings {
+                    for i in 0..r.len() {
+                        let (a, b) = (r[i], r[(i + 1) % r.len()]);
+                        if (a[1] > p[1]) != (b[1] > p[1])
+                            && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+                        {
+                            c = !c;
+                        }
+                    }
+                }
+                c
+            };
+            let (u, v) = (pat.u, pat.v);
+            let det = u[0] * v[1] - u[1] * v[0];
+            if det.abs() < 1e-12 {
+                return;
+            }
+            let coord = |p: P| {
+                let d = sub(p, pat.origin);
+                [
+                    (d[0] * v[1] - d[1] * v[0]) / det,
+                    (u[0] * d[1] - u[1] * d[0]) / det,
+                ]
+            };
+            let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+            for c in [bb[0], bb[1], [bb[0][0], bb[1][1]], [bb[1][0], bb[0][1]]].map(coord) {
+                lo = [lo[0].min(c[0]), lo[1].min(c[1])];
+                hi = [hi[0].max(c[0]), hi[1].max(c[1])];
+            }
+            let (i0, i1) = (lo[0].floor() as i64 - 1, hi[0].ceil() as i64 + 1);
+            let (j0, j1) = (lo[1].floor() as i64 - 1, hi[1].ceil() as i64 + 1);
+            if (i1 - i0) * (j1 - j0) > 60_000 {
+                let msg = format!("pattern fill of `{id}` needs over 60000 tiles");
+                issue(
+                    self.d,
+                    false,
+                    "svg_unsupported",
+                    msg,
+                    "use a bigger pattern tile",
+                );
+                return;
+            }
+            let offsets: Vec<P> = (i0..=i1)
+                .flat_map(|i| (j0..=j1).map(move |j| (i as f32, j as f32)))
+                .map(|(i, j)| [u[0] * i + v[0] * j, u[1] * i + v[1] * j])
+                .collect();
+            let edges: Vec<(P, P)> = rings
+                .iter()
+                .flat_map(|r| (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])))
+                .collect();
+            let near = |a: P, b: P, pad: f32| {
+                a[0].max(b[0]) >= bb[0][0] - pad
+                    && a[0].min(b[0]) <= bb[1][0] + pad
+                    && a[1].max(b[1]) >= bb[0][1] - pad
+                    && a[1].min(b[1]) <= bb[1][1] + pad
+            };
+            // Colour -> (vertices, triangles).
+            let mut out: Vec<(Color, Vec<P>, Vec<f32>)> = Vec::new();
+            let mut leaves_of = vec![&pat.items];
+            let mut paints = Vec::new();
+            while let Some(items) = leaves_of.pop() {
+                for it in items {
+                    match &it.kind {
+                        Kind::Group(k) => leaves_of.push(k),
+                        Kind::Paint {
+                            subs,
+                            fill,
+                            stroke,
+                            width,
+                            ..
+                        } => paints.push((subs, fill, stroke, *width)),
+                    }
+                }
+            }
+            for (tsubs, fill, stroke, width) in paints {
+                if let Some(Paint::Color(c)) = stroke {
+                    let k = slot(&mut out, *c);
+                    let (_, verts, tris) = &mut out[k];
+                    let half = width * 0.5;
+                    for ts in tsubs {
+                        let n = ts.pts.len();
+                        let segs = if ts.closed { n } else { n.saturating_sub(1) };
+                        for i in 0..segs {
+                            let (p0, p1) = (ts.pts[i], ts.pts[(i + 1) % n]);
+                            for o in &offsets {
+                                let (a, b) =
+                                    ([p0[0] + o[0], p0[1] + o[1]], [p1[0] + o[0], p1[1] + o[1]]);
+                                if !near(a, b, half) {
+                                    continue;
+                                }
+                                let d = sub(b, a);
+                                let mut cuts = vec![0.0f32, 1.0];
+                                for (c0, c1) in &edges {
+                                    let e = sub(*c1, *c0);
+                                    let den = d[0] * e[1] - d[1] * e[0];
+                                    if den.abs() < 1e-12 {
+                                        continue;
+                                    }
+                                    let w = sub(*c0, a);
+                                    let t = (w[0] * e[1] - w[1] * e[0]) / den;
+                                    let s = (w[0] * d[1] - w[1] * d[0]) / den;
+                                    if t > 0.0 && t < 1.0 && (0.0..=1.0).contains(&s) {
+                                        cuts.push(t);
+                                    }
+                                }
+                                cuts.sort_by(f32::total_cmp);
+                                let l = len(d).max(1e-9);
+                                let nv = [-d[1] / l * half, d[0] / l * half];
+                                for w in cuts.windows(2) {
+                                    let at_t = |t: f32| [a[0] + d[0] * t, a[1] + d[1] * t];
+                                    if w[1] - w[0] < 1e-6 || !inside(at_t((w[0] + w[1]) * 0.5)) {
+                                        continue;
+                                    }
+                                    let (q0, q1) = (at_t(w[0]), at_t(w[1]));
+                                    let base = verts.len() as f32;
+                                    for q in [
+                                        [q0[0] + nv[0], q0[1] + nv[1]],
+                                        [q1[0] + nv[0], q1[1] + nv[1]],
+                                        [q1[0] - nv[0], q1[1] - nv[1]],
+                                        [q0[0] - nv[0], q0[1] - nv[1]],
+                                    ] {
+                                        verts.push(rel(q));
+                                    }
+                                    tris.extend([0.0, 1.0, 2.0, 0.0, 2.0, 3.0].map(|i| base + i));
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some(Paint::Color(c)) = fill {
+                    let k = slot(&mut out, *c);
+                    let (_, verts, tris) = &mut out[k];
+                    for ts in tsubs.iter().filter(|s| s.pts.len() >= 3) {
+                        let n = ts.pts.len() as f32;
+                        let cen = ts
+                            .pts
+                            .iter()
+                            .fold([0.0, 0.0], |a, p| [a[0] + p[0] / n, a[1] + p[1] / n]);
+                        for o in &offsets {
+                            if !inside([cen[0] + o[0], cen[1] + o[1]]) {
+                                continue;
+                            }
+                            let base = verts.len() as f32;
+                            verts.push(rel([cen[0] + o[0], cen[1] + o[1]]));
+                            for p in &ts.pts {
+                                verts.push(rel([p[0] + o[0], p[1] + o[1]]));
+                            }
+                            let m = ts.pts.len() as f32;
+                            for i in 0..ts.pts.len() {
+                                let i = i as f32;
+                                tris.extend([base, base + 1.0 + i, base + 1.0 + (i + 1.0) % m]);
+                            }
+                        }
+                    }
+                }
+            }
+            for (k, (c, verts, mut tris)) in out.into_iter().enumerate() {
+                if tris.is_empty() {
+                    continue;
+                }
+                // Counter-clockwise, like the ear-clipped fills.
+                for t in tris.chunks_exact_mut(3) {
+                    let [a, b, c] = [t[0], t[1], t[2]].map(|i| verts[i as usize]);
+                    if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0.0 {
+                        t.swap(1, 2);
+                    }
+                }
+                let mut child = blank();
+                child.parent = Some(id.to_string());
+                child.layer = self.next_layer();
+                let shape = Shape {
+                    polygon: Some(vec![
+                        rel(bb[0]),
+                        rel([bb[1][0], bb[0][1]]),
+                        rel(bb[1]),
+                        rel([bb[0][0], bb[1][1]]),
+                    ]),
+                    vertices: verts,
+                    triangles: tris,
+                    ..Shape::default()
+                };
+                self.paint(
+                    &format!("{id}.pattern{k}"),
+                    child,
+                    shape,
+                    &Paint::Color(c),
+                    bb,
+                    m,
+                );
+            }
+        }
+
+        /// The svg's material with additive blending (made on first use).
+        fn add_material(&mut self) -> String {
+            let name = format!("{}_add", self.material);
+            if !self.d.materials.iter().any(|(n, _)| *n == name) {
+                let base = self.d.materials.iter().find(|(n, _)| *n == self.material);
+                let mut m = base.map_or_else(
+                    || Material {
+                        unlit: Some(true),
+                        ..Material::default()
+                    },
+                    |(_, m)| m.clone(),
+                );
+                m.blend = Some(crate::Blend::Add);
+                self.d.materials.push((name.clone(), m));
+            }
+            name
+        }
+
         /// Enter a morph source: queue each of its shapes' target outlines.
         fn morph_start(&mut self, it: &Item, id: &str) -> bool {
             let Some(to) = it.name.as_ref().and_then(|n| self.svg.morph.get(n)) else {
@@ -1713,7 +2056,7 @@ mod expand {
                 }),
                 ..blank()
             };
-            let (subs, fill, stroke, style, width, m) = match &it.kind {
+            let (subs, fill, stroke, style, width, m, pattern) = match &it.kind {
                 Kind::Group(items) => {
                     self.d.nodes.push((id.clone(), node));
                     for c in items {
@@ -1731,8 +2074,10 @@ mod expand {
                     style,
                     width,
                     m,
-                } => (subs, fill, stroke, style, *width, m),
+                    pattern,
+                } => (subs, fill, stroke, style, *width, m, pattern),
             };
+            self.add = style.add;
             // Fill and stroke: a group holding `.fill` and `.stroke` above it.
             let (fill_id, stroke_id) = if fill.is_some() && stroke.is_some() {
                 self.d.nodes.push((id.clone(), node.clone()));
@@ -1800,7 +2145,9 @@ mod expand {
                 }
                 return;
             }
-            if let Some(paint) = fill {
+            if let (Some(_), Some(pat)) = (fill, pattern) {
+                self.pattern_fill(&fill_id, node.clone(), subs, style, pat, at, bb, m);
+            } else if let Some(paint) = fill {
                 let mut rings = subs
                     .iter()
                     .filter(|s| s.pts.len() >= 3)
@@ -1868,6 +2215,7 @@ mod expand {
                         let mat = Material {
                             unlit: Some(true),
                             map: Some(map),
+                            blend: self.add.then_some(crate::Blend::Add),
                             ..Material::default()
                         };
                         self.d.materials.push((id.to_string(), mat));
@@ -1875,7 +2223,12 @@ mod expand {
                     }
                     None => node.color = Some(Color::BLACK),
                 },
-                Paint::Color(c) => node.color = Some(*c),
+                Paint::Color(c) => {
+                    node.color = Some(*c);
+                    if self.add {
+                        material = self.add_material();
+                    }
+                }
                 Paint::None => {}
             }
             node.mesh = Some(Mesh {
@@ -1887,6 +2240,17 @@ mod expand {
                 skin: None,
             });
             self.d.nodes.push((id.to_string(), node));
+        }
+    }
+
+    /// The `(colour, vertices, triangles)` entry for `c`, added if new.
+    fn slot(out: &mut Vec<(Color, Vec<P>, Vec<f32>)>, c: Color) -> usize {
+        match out.iter().position(|(o, _, _)| *o == c) {
+            Some(k) => k,
+            None => {
+                out.push((c, Vec::new(), Vec::new()));
+                out.len() - 1
+            }
         }
     }
 

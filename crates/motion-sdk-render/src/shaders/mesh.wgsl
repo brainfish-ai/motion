@@ -36,7 +36,7 @@ struct Material {
     extra: vec4<f32>,    // clearcoat, iridescence, unlit, shading (0 pbr, 1 flat, n>=2 toon bands)
     emissive: vec4<f32>, // linear rgb, intensity
     outline: vec4<f32>,  // rgb, width (0 = none)
-    tex: vec4<f32>,      // map slot, emissive map slot (-1 none), _, _
+    tex: vec4<f32>,      // map slot, emissive map slot (-1 none), additive, _
     water: vec4<f32>,    // waves (-1 not water), scale, speed, reflect
 };
 
@@ -498,7 +498,9 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         let fl = normalize(face);
         n = select(-fl, fl, dot(fl, v) >= 0.0);
     }
-    return matte(in, n, base, opacity, emissive, max(shading, 1.0));
+    let o = matte(in, n, base, opacity, emissive, max(shading, 1.0));
+    // Additive: premultiplied colour with zero coverage adds light.
+    return vec4<f32>(o.rgb, o.a * (1.0 - mat.tex.z));
 }
 
 @fragment
@@ -526,7 +528,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     if (mat.extra.z > 0.5) {
         let c = base + emissive * EMISSIVE_SCALE;
-        return vec4<f32>(c * opacity, opacity);
+        return vec4<f32>(c * opacity, opacity * (1.0 - mat.tex.z));
     }
 
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
@@ -638,5 +640,5 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     alpha = clamp(max(alpha, luminance(spec_sum)), 0.0, 1.0);
 
     premul = apply_fog(premul, alpha, in.world_pos);
-    return vec4<f32>(premul, alpha);
+    return vec4<f32>(premul, alpha * (1.0 - mat.tex.z));
 }
