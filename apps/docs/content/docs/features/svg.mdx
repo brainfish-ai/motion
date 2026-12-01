@@ -48,6 +48,19 @@ An element with `id="arm"` in node `pip` becomes node `pip#arm`, with its SVG ch
 
 Tracks on a part are relative to where the SVG drew it: rotation `[0, 0, 20]` turns it 20° about its pivot, and position moves it from its drawn place. `with` overrides parts by id, like a [prefab](/docs/features/prefabs): `"with": {"eyes": {"opacity": 0}}`.
 
+## Morphs
+
+`morph` maps a part to the shapes it morphs into, by id. Keep the targets in `<defs>` so they don't draw. The part's `morph` track blends through them: 0 is the part as drawn, 1 the first target, 2 the second.
+
+```json
+"svg": {
+  "src": "<svg viewBox='0 0 100 100'><defs><path id='grin' d='M30 60 Q50 85 70 60'/><path id='oh' d='M44 64 Q50 54 56 64 Q50 72 44 64'/></defs><path id='mouth' d='M34 62 Q50 72 66 62' fill='none' stroke='#201008' stroke-width='4'/></svg>",
+  "morph": { "mouth": ["grin", "oh"] }
+}
+```
+
+Any two outlines blend: both are resampled to the same number of points and lined up to keep the motion short. A group morphs shape by shape into a group with the same number of shapes. Each shape morphs its first outline, so give holes and extra subpaths their own paths. A `morph` track on a part with both fill and stroke drives both.
+
 ## In TypeScript
 
 `svg()` in [`@motion-sdk/scene`](/docs/concepts/typescript) builds the node and types the part ids. Inline markup (any literal string) autocompletes its ids. For a file, `npm run gen:svg-ids -- art/painter.svg` writes `art/painter.svg.ts` with the ids as a type:
@@ -67,7 +80,7 @@ export default defineScene({
 });
 ```
 
-`svg()` throws on an unknown id in `bones` or `with`, a pivot that isn't `[x, y]`, or bones that hang from each other; `validate` reports the same as [`svg_unknown_id`](/docs/reference/errors#svg_unknown_id) and [`svg_bad_pivot`](/docs/reference/errors#svg_bad_pivot). `bones(drawing, {...})` and `parts(id, drawing)` type a rig or targets on their own.
+`svg()` throws on an unknown id in `bones`, `morph` or `with`, a pivot that isn't `[x, y]`, or bones that hang from each other; `validate` reports the same as [`svg_unknown_id`](/docs/reference/errors#svg_unknown_id) and [`svg_bad_pivot`](/docs/reference/errors#svg_bad_pivot). `bones(drawing, {...})` and `parts(id, drawing)` type a rig or targets on their own.
 
 See [`examples/ts/svg-painter.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/svg-painter.ts) and [`examples/svg/painter.svg`](https://github.com/brainfish-ai/motion/blob/main/examples/svg/painter.svg): a waving painter, drawn and rigged entirely in SVG.
 

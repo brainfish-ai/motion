@@ -311,6 +311,11 @@ export interface SvgOptions<Id extends string = string> extends Omit<Node, "svg"
   material?: string;
   /** Parts that move as bones: see `bones()`. */
   bones?: Partial<Record<Id, Bone<Id>>>;
+  /**
+   * Shape morphs: part id -> ids of shapes it morphs into (keep them in
+   * `<defs>`). Animate it with `track(part(id), "morph", ...)`: 1 = first target.
+   */
+  morph?: Partial<Record<Id, Id[]>>;
   /** Node overrides per part id, e.g. `{ eyes: { opacity: 0 } }`. */
   with?: Partial<Record<Id, Node>>;
 }
@@ -329,13 +334,14 @@ export function svg<const S extends string, Id extends string = SvgIds<S>>(
   options: SvgOptions<NoInfer<Id>> = {},
 ): SvgNode<Id> {
   const markup = typeof src === "string" ? src : readSvg(src.file);
-  const { width, anchor, material, bones, with: overrides, ...node } = options;
-  checkRig(markup, (bones ?? {}) as Record<string, Bone>, Object.keys(overrides ?? {}));
+  const { width, anchor, material, bones, morph, with: overrides, ...node } = options;
+  checkRig(markup, (bones ?? {}) as Record<string, Bone>, Object.keys(overrides ?? {}), (morph ?? {}) as Record<string, string[]>);
   const spec: Svg = { src: markup };
   if (width !== undefined) spec.width = width;
   if (anchor !== undefined) spec.anchor = anchor;
   if (material !== undefined) spec.material = material;
   if (bones && Object.keys(bones).length) spec.bones = bones as Record<string, SvgBone>;
+  if (morph && Object.keys(morph).length) spec.morph = morph as Record<string, string[]>;
   const out: SvgNode<Id> = { ...node, svg: spec };
   if (overrides && Object.keys(overrides).length) out.with = overrides as Record<string, Node>;
   return out;
@@ -376,7 +382,7 @@ function readSvg(path: string): string {
   return fs.readFileSync(path, "utf8");
 }
 
-function checkRig(markup: string, rig: Record<string, Bone>, overrides: string[]): void {
+function checkRig(markup: string, rig: Record<string, Bone>, overrides: string[], morph: Record<string, string[]>): void {
   const ids = new Set(svgIds(markup));
   const known = (id: string, what: string) => {
     if (ids.has(id)) return;
@@ -397,6 +403,10 @@ function checkRig(markup: string, rig: Record<string, Bone>, overrides: string[]
     }
   }
   for (const id of overrides) known(id, "`with` part");
+  for (const [id, targets] of Object.entries(morph)) {
+    known(id, "morph part");
+    for (const t of targets) known(t, `morph target of "${id}",`);
+  }
 }
 
 function distance(a: string, b: string): number {

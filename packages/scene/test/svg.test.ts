@@ -13,6 +13,7 @@ test("svg() builds an svg node", () => {
     with: { pupil: { opacity: 0.5 } },
   });
   assert.deepEqual(svg(face), { svg: { src: face } });
+  assert.deepEqual(svg(face, { morph: { head: ["pupil"] } }).svg.morph, { head: ["pupil"] });
   assert.deepEqual(svgIds(face), ["head", "eyes", "pupil"]);
   assert.equal(parts("face", node)("pupil"), "face#pupil");
   assert.deepEqual(bones(face, { pupil: { parent: "eyes" } }), { pupil: { parent: "eyes" } });
@@ -33,4 +34,5 @@ test("svg() catches rig mistakes", () => {
   bad({ bones: { eyes: { pivot: [1, Number.NaN] } } }, /bad pivot/);
   bad({ bones: { eyes: { parent: "pupil" }, pupil: { parent: "eyes" } } }, /hangs from itself/);
   bad({ with: { mouth: {} } }, /`with` part "mouth"/);
+  bad({ morph: { eyes: ["pupli"] } }, /morph target of "eyes", "pupli" .*did you mean "pupil"/);
 });
