@@ -506,6 +506,8 @@ fn validate_scene_full(scene: &Scene, mode: Mode) -> Report {
     }
     check_state_machines(&mut cx);
     check_exports(&mut cx);
+    #[cfg(feature = "authoring")]
+    check_audio(&mut cx);
     check_templates(&mut cx, scene);
     let mut report = cx.report;
     remap_generated(&mut report, &ex.origins);
@@ -2048,6 +2050,66 @@ fn has_cycle(scene: &Scene, start: &str) -> bool {
         cur = scene.nodes.get(p).and_then(|n| n.parent.as_deref());
     }
     false
+}
+
+#[cfg(feature = "authoring")]
+fn check_audio(cx: &mut Ctx) {
+    let scene = cx.scene;
+    let grid = scene
+        .timeline
+        .beats
+        .as_ref()
+        .is_some_and(crate::Beats::is_valid);
+    for (i, clip) in scene.audio.iter().enumerate() {
+        let b = format!("/audio/{i}");
+        match crate::AudioSource::parse(&clip.src) {
+            Err(why) => cx.report.error(
+                "invalid_audio",
+                format!("{b}/src"),
+                why,
+                "use a .wav file path, or silence, tone(440) or clicks",
+            ),
+            Ok(crate::AudioSource::Clicks) if !grid => cx.report.error(
+                "missing_beats",
+                format!("{b}/src"),
+                "clicks play on timeline.beats, but it has no tempo (bpm) or at least two ascending times",
+                "{\"op\":\"add\",\"path\":\"/timeline/beats\",\"value\":{\"bpm\":120}}",
+            ),
+            Ok(_) => {}
+        }
+        if clip.in_beats && !grid {
+            cx.report.error(
+                "missing_beats",
+                format!("{b}/in_beats"),
+                "this clip is timed in beats, but timeline.beats has no tempo (bpm) or at least two ascending times",
+                "{\"op\":\"add\",\"path\":\"/timeline/beats\",\"value\":{\"bpm\":120}}",
+            );
+        }
+        cx.range(
+            format!("{b}/volume"),
+            "volume",
+            clip.volume as f64,
+            0.0,
+            4.0,
+        );
+        let times = [
+            ("start", clip.start),
+            ("offset", clip.offset),
+            ("fade_in", clip.fade_in),
+            ("fade_out", clip.fade_out),
+            ("duration", clip.duration.unwrap_or(0.0)),
+        ];
+        for (what, v) in times {
+            if !(v >= 0.0 && v.is_finite()) {
+                cx.report.error(
+                    "invalid_audio",
+                    format!("{b}/{what}"),
+                    format!("{what} must be zero or more (got {v})"),
+                    format!("set {what} to 0 or a positive number"),
+                );
+            }
+        }
+    }
 }
 
 #[cfg(feature = "authoring")]

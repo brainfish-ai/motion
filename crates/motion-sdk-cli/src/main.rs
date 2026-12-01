@@ -365,8 +365,19 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
         } else {
             None
         },
+        asset_dir: Some(base.to_path_buf()),
     };
     let report = motion_sdk_export::export(&mut renderer, scene, &target, &output, &opts)?;
+    match &report.audio {
+        Some(motion_sdk_export::AudioOutput::Muxed) => {
+            eprintln!("audio: muxed into {}", output.display())
+        }
+        Some(motion_sdk_export::AudioOutput::Sidecar(wav)) => eprintln!(
+            "warning: no ffmpeg on PATH to mux the audio; wrote it to {}",
+            wav.display()
+        ),
+        None => {}
+    }
     let bytes = dir_or_file_size(&output);
     eprintln!(
         "{} [{name}] -> {} | {:?} {}x{} @ {} fps, {} frames ({:.2}s){} | {} on {} | {:.1} s total ({:.1} s rendering), {:.2} s per second of video | {}",
