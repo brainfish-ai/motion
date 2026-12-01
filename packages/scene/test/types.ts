@@ -56,3 +56,19 @@ export const badLight: Light = { point: {}, spot: {} };
 export const noTarget: Track = { property: "opacity", keyframes: [] };
 // @ts-expect-error a keyframe needs `value`.
 export const noValue: Track = { target: "a", property: "opacity", keyframes: [{ t: 0 }] };
+
+// SVG drawings: part ids come from the markup.
+import { bones as svgBones, file as svgFile, parts as svgParts, svg as svgNode } from "../src/index.ts";
+const face = `<svg viewBox="0 0 10 10"><circle id="head" r="4"/><g id="eyes"><circle id='pupil' r="1"/></g></svg>`;
+export const faceNode = svgNode(face, { bones: { eyes: { parent: "head", pivot: [5, 5] } } });
+// @ts-expect-error `nose` is not an id in the SVG.
+export const faceTypo = svgNode(face, { bones: { nose: {} } });
+// @ts-expect-error `hed` is not an id in the SVG.
+export const faceParent = svgNode(face, { bones: { eyes: { parent: "hed" } } });
+export const faceTarget: "face#pupil" = svgParts("face", faceNode)("pupil");
+// @ts-expect-error `ears` is not an id in the SVG.
+svgParts("face", face)("ears");
+export const faceRig = svgBones(face, { pupil: { parent: "eyes" } });
+type HeroIds = "arm" | "leg";
+// @ts-expect-error `tail` is not in HeroIds.
+svgBones(svgFile<HeroIds>("hero.svg"), { tail: {} });

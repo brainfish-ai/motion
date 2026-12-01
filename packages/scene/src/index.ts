@@ -43,6 +43,8 @@ import type {
 } from "./generated.ts";
 
 export type * from "./generated.ts";
+export { bones, file, parts, svg, svgIds } from "./svg.ts";
+export type { Bone, SvgFile, SvgIds, SvgNode, SvgOptions } from "./svg.ts";
 
 // ---------------------------------------------------------------- documents
 
