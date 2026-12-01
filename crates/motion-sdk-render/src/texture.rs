@@ -104,6 +104,13 @@ impl Textures {
             .map(|e| (e.layer, e.alpha))
     }
 
+    /// A loaded texture's `LAYER` x `LAYER` RGBA pixels, top row first.
+    #[cfg(feature = "motion-graphics")]
+    pub fn pixels(&self, name: &str, src: &str) -> Option<&[u8]> {
+        let (layer, _) = self.get(name, src)?;
+        self.levels.get(layer as usize).map(Vec::as_slice)
+    }
+
     /// Store `image` as texture `name`. Returns true when the array was
     /// reallocated (bind groups must be rebuilt).
     pub fn insert(
