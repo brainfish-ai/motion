@@ -79,6 +79,11 @@ pub enum Check {
     /// `during`, within `tol_px` pixels: a hand stays on an oar, a spear in
     /// a hand.
     Attached(AttachedCheck),
+    /// A swing foot rises on screen over `during` (lift-off to strike): its
+    /// highest point is at least `min` (a fraction of the frame height)
+    /// above the higher of its start and end positions. Use it on the ankle
+    /// for each swing window, so a walk visibly lifts its feet.
+    Lifts(LiftsCheck),
 }
 
 /// Screen direction as seen from the camera.
@@ -365,6 +370,23 @@ pub struct AttachedCheck {
     pub tol_px: Option<f32>,
 }
 
+/// A swing foot lifting clear on screen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LiftsCheck {
+    /// Node id (the ankle or foot).
+    pub node: String,
+    /// `[start, end]` seconds: one swing, lift-off to strike (default: the
+    /// whole timeline).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub during: Option<[f64; 2]>,
+    /// Smallest rise, as a fraction of the frame height (default 0.02:
+    /// about 22 px on a 1080 px canvas).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub min: Option<f32>,
+}
+
 impl Check {
     /// The predicate's key, such as `"moves"`.
     pub fn name(&self) -> &'static str {
@@ -388,6 +410,7 @@ impl Check {
             Check::Planted(_) => "planted",
             Check::Reaches(_) => "reaches",
             Check::Attached(_) => "attached",
+            Check::Lifts(_) => "lifts",
         }
     }
 
@@ -410,6 +433,7 @@ impl Check {
             Check::Planted(c) => &c.node,
             Check::Reaches(c) => &c.node,
             Check::Attached(c) => &c.node,
+            Check::Lifts(c) => &c.node,
         }
     }
 
@@ -442,6 +466,7 @@ impl Check {
             Check::Planted(c) => c.during,
             Check::Reaches(c) => c.during,
             Check::Attached(c) => c.during,
+            Check::Lifts(c) => c.during,
             Check::Position(_) | Check::AppearsBefore(_) | Check::Before(_) => None,
         }
     }

@@ -58,11 +58,12 @@ Each takes `influence` (0 to 1) to blend with the unconstrained pose. A node's c
 
 ## Checking
 
-[`motion-sdk verify`](/docs/agents/verify) has three rig checks, measured in canvas pixels:
+[`motion-sdk verify`](/docs/agents/verify) has four rig checks, measured on screen:
 
 - `planted`: the foot slides at most `tol_px` (default 4) during a window. Fails with `foot_slid`.
 - `reaches`: an IK end sits on its goal (default 2 px). Fails with `ik_unreached`.
 - `attached`: a node keeps its offset from another (default 2 px). Fails with `drifted`.
+- `lifts`: a swing foot rises at least `min` (a fraction of the frame height, default 0.02) during a swing. Fails with `low_lift`.
 
 `validate` reports [`ik_chain_too_long`](/docs/reference/errors#ik_chain_too_long), [`rig_bad_target`](/docs/reference/errors#rig_bad_target) and [`plant_not_root`](/docs/reference/errors#plant_not_root).
 

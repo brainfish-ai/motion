@@ -532,6 +532,38 @@ fn run(tl: &Timeline, c: &Check) -> Option<VerifyFailure> {
                 ),
             )
         }
+        Check::Lifts(p) => {
+            let min = p.min.unwrap_or(0.02);
+            // Height on screen as a fraction of the frame, measured along
+            // the camera's up from the start position.
+            let h = |i: usize| (s[i].pos - first.pos).dot(s[i].up) / s[i].frame_h.max(1e-6);
+            let base = h(r.start).max(h(r.end - 1));
+            let (top, peak) = r
+                .clone()
+                .map(|i| (i, h(i)))
+                .fold((r.start, f32::MIN), |a, b| if b.1 > a.1 { b } else { a });
+            let rise = peak - base;
+            if rise >= min {
+                return None;
+            }
+            let px = |f: f32| f * tl.height_px;
+            out.fail(
+                FailureCode::LowLift,
+                Some(tl.times[top]),
+                json!({ "min": n(min), "min_px": n(px(min)) }),
+                json!({ "rise": n(rise), "rise_px": n(px(rise)) }),
+                format!(
+                    "`{id}` should lift at least {} px on screen {}; it rises {} px (highest at {} s)",
+                    f2(px(min)),
+                    win(w),
+                    f2(px(rise)),
+                    ft(tl.times[top])
+                ),
+                format!(
+                    "raise the swing: a bigger `lift` in `walk()` (or higher mid-swing keys on `{id}`'s goal), or a later step toward the camera in front views"
+                ),
+            )
+        }
         Check::Position(p) => {
             let at = p.at.unwrap_or(tl.duration);
             let i = tl.at(at);

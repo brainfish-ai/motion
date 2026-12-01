@@ -120,6 +120,8 @@ pub enum FailureCode {
     IkUnreached,
     /// The node drifted away from the node it should stay attached to.
     Drifted,
+    /// A swing foot did not rise far enough on screen.
+    LowLift,
 }
 
 impl FailureCode {

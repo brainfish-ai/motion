@@ -413,10 +413,52 @@ fn planted_reaches_and_attached() {
 }
 
 #[test]
+fn lifts_measures_the_swing_on_screen() {
+    // The goal arcs up 0.5 units between two spots at the same height.
+    let mut arc: Value = serde_json::from_str(&leg()).unwrap();
+    arc["nodes"]["goal"] = json!({});
+    arc["timeline"]["tracks"]["walk"] = key(
+        "goal",
+        "position",
+        json!([[0, [-1, 0.3, 0]], [0.5, [0, 0.8, 0]], [1, [1, 0.3, 0]]]),
+    );
+    let arc = arc.to_string();
+    let swing = |s: &str, min: f64| {
+        run(
+            s,
+            json!([{ "lifts": { "node": "foot", "during": [0, 1], "min": min } }]),
+        )
+    };
+    let ok = swing(&arc, 0.02);
+    assert!(ok.ok, "{}", ok.to_text());
+    // Too little for 99% of the frame: the report says how far it rose.
+    let short = swing(&arc, 0.99);
+    assert_eq!(codes(&short), [FailureCode::LowLift]);
+    let px = short.failures[0].actual["rise_px"].as_f64().unwrap();
+    assert!((px - 50.0).abs() < 2.0, "{px}");
+    assert!(
+        short.failures[0].hint.contains("lift"),
+        "{}",
+        short.failures[0].hint
+    );
+    // A flat swing (no arc) fails at the default.
+    let flat = run(
+        &leg(),
+        json!([{ "lifts": { "node": "foot", "during": [0, 1] } }]),
+    );
+    assert_eq!(codes(&flat), [FailureCode::LowLift]);
+    assert!(
+        flat.failures[0].message.contains("px"),
+        "{}",
+        flat.failures[0].message
+    );
+}
+
+#[test]
 fn rig_walk_example_keeps_its_feet_planted() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let read = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
     let r = verify_str(&read("rig-walk.json"), &read("rig-walk.checks.json"));
     assert!(r.ok, "{}", r.to_text());
-    assert!(r.checks >= 10);
+    assert!(r.checks >= 20);
 }

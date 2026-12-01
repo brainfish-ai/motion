@@ -143,6 +143,7 @@ Each check is an object with a single key. `node` accepts generated ids too, suc
 | `planted` | `planted({ during })` | The node slides at most `tol_px` canvas pixels on screen (default 4), such as an ankle during a [plant](/docs/features/rigging#planted-feet) window |
 | `reaches` | `reaches(target)` | An [IK](/docs/features/rigging#ik) end is within `tol_px` pixels of its goal at every sample (default 2) |
 | `attached` | `attachedTo(to)` | The node keeps its offset from `to`, as if parented to it, within `tol_px` pixels (default 2) |
+| `lifts` | `lifts({ during, min })` | Over one swing, the node's highest point on screen is at least `min` (a fraction of the frame height, default 0.02) above the higher of its start and end, such as an ankle through a [walk](/docs/guides/walk-cycle) swing |
 
 `expectIn(scene)` gives you an `expect` limited to that scene's node ids, so a typo becomes a compile error.
 
@@ -352,3 +353,7 @@ An IK end didn't reach its goal: the goal is further than the chain's length, `s
 ### `drifted`
 
 The node moved away from the node it should stay with. Add `"constrain": [{"attach": {"to": "..."}}]` or parent it.
+
+### `low_lift`
+
+A swing foot didn't rise far enough on screen. Raise `lift` in `walk()` (or the goal's mid-swing keys). In a front view the step toward the camera moves the foot down the screen, so it needs more lift than a side view to read.
