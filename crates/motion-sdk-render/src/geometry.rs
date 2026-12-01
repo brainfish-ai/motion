@@ -171,8 +171,10 @@ pub fn build(g: &Geometry) -> MeshData {
                 let normal0 = (p2 + p1).normalize();
                 let binormal = tangent.cross(normal0).normalize();
                 let normal = binormal.cross(tangent);
+                // Around the tube the same way as `torus`, so triangles wind
+                // counter-clockwise from outside (outline hulls cull them).
                 let a = v * TAU;
-                let n = normal * -a.cos() + binormal * a.sin();
+                let n = normal * -a.cos() - binormal * a.sin();
                 (p1 + n * tube, n)
             });
         }
@@ -361,6 +363,33 @@ mod tests {
         .iter()
         .map(|j| serde_json::from_str(j).unwrap())
         .collect()
+    }
+
+    #[test]
+    fn triangles_wind_counter_clockwise_from_outside() {
+        // Back-face culling and outline hulls (front faces culled) rely on
+        // it: a mesh wound the other way draws as its own outline colour.
+        for g in all() {
+            let m = build(&g);
+            let p = |i: u32| Vec3::from(m.vertices[i as usize].position);
+            let (mut agree, mut total) = (0, 0);
+            for t in m.indices.chunks_exact(3) {
+                let face = (p(t[1]) - p(t[0])).cross(p(t[2]) - p(t[0]));
+                if face.length_squared() < 1e-12 {
+                    continue;
+                }
+                let n: Vec3 = t
+                    .iter()
+                    .map(|&i| Vec3::from(m.vertices[i as usize].normal))
+                    .sum();
+                total += 1;
+                agree += usize::from(face.dot(n) > 0.0);
+            }
+            assert!(
+                agree * 100 >= total * 99,
+                "{g:?}: {agree} of {total} triangles face out"
+            );
+        }
     }
 
     #[test]
