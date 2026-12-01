@@ -17,6 +17,7 @@
  */
 import type { PatchOp, Scene } from "@motion-sdk/scene";
 import type { Engine } from "../wasm/webgpu/motion_sdk.js";
+import { AudioSync } from "./audio";
 
 export type { PatchOp, Scene };
 
@@ -39,6 +40,12 @@ export interface PlayerOptions {
   fontBase?: string;
   /** Start playing immediately (default true). */
   autoplay?: boolean;
+  /**
+   * Play the scene's WAV `audio` clips in sync with playback (default true;
+   * browsers hold sound back until the user interacts with the page).
+   * `src` paths resolve like textures.
+   */
+  audio?: boolean;
   /** Cap for devicePixelRatio (default 2). */
   maxPixelRatio?: number;
   /** Map page scroll to the scene's scroll input (default true). */
@@ -114,7 +121,7 @@ async function decodeImage(url: string) {
 
 /** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics, extruded text or 3D text entrances (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition)"\s*:|"(clip|stroke)"\s*:\s*\{|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats)"\s*:/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition)"\s*:|"(clip|stroke)"\s*:\s*\{|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats)"\s*:|"audio"\s*:\s*\[/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
@@ -153,6 +160,7 @@ export async function createPlayer(
 }
 
 interface Started {
+  json: string;
   canvas: HTMLCanvasElement;
   engine: Engine;
   bundle: Bundle;
@@ -170,7 +178,7 @@ async function startEngine(
   sizeCanvas(canvas, options.maxPixelRatio ?? 2);
   const wanted = options.authoring ?? "auto";
   const bundle = await loadBundle(backend, wanted === "auto" ? needsAuthoring(json) : wanted);
-  return { canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
+  return { json, canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }
 
 /** A canvas holding a WebGPU context cannot get a WebGL2 one: swap in a clone. */
@@ -238,6 +246,7 @@ export class Player {
   private loadingModels = new Set<string>();
   private rejectedSeen = 0;
   private readonly cleanup: (() => void)[] = [];
+  private sound: AudioSync | null = null;
 
   constructor(
     started: Started,
@@ -250,7 +259,16 @@ export class Player {
     this.bundle = started.bundle;
     this.backend = started.backend;
     this.attach();
+    this.listen(started.json);
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  private listen(json: string): void {
+    this.sound?.stop();
+    this.sound =
+      (this.options.audio ?? true) && json.includes('"audio"')
+        ? new AudioSync(json, this.options.textureBase ?? document.baseURI)
+        : null;
   }
 
   private attach(): void {
@@ -349,7 +367,9 @@ export class Player {
   /** Replace the scene (a typed `Scene` or JSON text; keeps the GPU device). */
   load(scene: Scene | string): void {
     if (this.recovering) throw new Error("the player is moving to a new GPU device; try again");
-    this.engine.load(typeof scene === "string" ? scene : JSON.stringify(scene));
+    const json = typeof scene === "string" ? scene : JSON.stringify(scene);
+    this.engine.load(json);
+    this.listen(json);
     this.messages = [];
     this.time = 0;
     this.revisionBase = 0;
@@ -394,6 +414,7 @@ export class Player {
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    this.sound?.stop();
     for (const off of this.cleanup.splice(0)) off();
     if (!this.recovering) this.engine.free();
   }
@@ -444,6 +465,7 @@ export class Player {
     const dt = this.last ? Math.min(now - this.last, 250) : 16.7;
     this.last = now;
     if (this.playing) this.time += dt / 1000;
+    this.sound?.sync(this.time, this.playing);
     this.options.onFrame?.(dt / 1000, this);
     if (this.recovering) return;
 

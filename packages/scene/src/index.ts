@@ -22,6 +22,7 @@
  */
 import type {
   AnimValue,
+  AudioClip,
   Camera,
   Color,
   Easing,
@@ -48,6 +49,14 @@ export type * from "./generated.ts";
 /** A complete scene. Returns `scene` unchanged; it exists for the types (and hover docs). */
 export function defineScene(scene: Scene): Scene {
   return scene;
+}
+
+/**
+ * An audio clip: a WAV path, or `silence`, `tone(hz)` or `clicks` (a
+ * metronome on `timeline.beats`). MP4 exports mux the mix in.
+ */
+export function sound(src: string, options: Omit<AudioClip, "src"> = {}): AudioClip {
+  return { src, ...options };
 }
 
 /** A scene node (mesh, text, particles, group, prefab placement, ...). */

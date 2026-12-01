@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boneChain, bristle, brush, cubicBezier, defineScene, key, mesh, paper, patch, shape, spring, steps, text, track, watercolor } from "../src/index.ts";
+import { boneChain, bristle, brush, cubicBezier, defineScene, key, mesh, paper, patch, shape, sound, spring, steps, text, track, watercolor } from "../src/index.ts";
 
 test("helpers build the plain JSON document", () => {
   const scene = defineScene({
@@ -60,4 +60,9 @@ test("boneChain builds a parented chain", () => {
     knee: { parent: "hip", transform: { position: [1, 0, 0] } },
     ankle: { parent: "knee", transform: { position: [0.9, 0, 0] } },
   });
+});
+
+test("sound builds an audio clip", () => {
+  const scene = defineScene({ audio: [sound("vo.wav", { start: 1.5, volume: 0.8 }), sound("clicks", { in_beats: true })] });
+  assert.deepEqual(scene.audio, [{ src: "vo.wav", start: 1.5, volume: 0.8 }, { src: "clicks", in_beats: true }]);
 });
