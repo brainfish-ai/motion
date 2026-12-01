@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use motion_sdk_export::{export, loop_check, ExportOptions, FrameRenderer};
-use motion_sdk_render::{Image, Renderer};
+use motion_sdk_render::{Gpu, Image, Output, Renderer};
 use motion_sdk_spec::{ExportFormat, ExportTarget, MotionBlur, Scene};
 
 /// Bits of the difference hash allowed to flip per frame.
@@ -29,10 +29,11 @@ fn scene(name: &str) -> Scene {
 }
 
 /// A renderer, or `None` (skip) without a GPU adapter. CI sets
-/// `MOTION_SDK_REQUIRE_GPU=1` so missing adapters fail there.
+/// `MOTION_SDK_REQUIRE_GPU=1` so missing adapters fail there. Every test
+/// shares one device ([`Gpu::shared`]).
 fn renderer(scene: &Scene) -> Option<Renderer> {
-    match Renderer::new(scene) {
-        Ok(r) => Some(r),
+    match Gpu::shared() {
+        Ok(gpu) => Some(Renderer::with_gpu(gpu, scene, Output::Headless)),
         Err(e) if std::env::var_os("MOTION_SDK_REQUIRE_GPU").is_none() => {
             eprintln!("skipping GPU test: {e}");
             None

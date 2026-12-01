@@ -46,7 +46,7 @@ The older names `x_landscape`, `x_square` and `x_portrait` still work. Override 
 
 ## Formats
 
-- **MP4**: H.264 4:2:0, BT.709, fast start, a keyframe every 2 s. Width and height must be even.
+- **MP4**: H.264 4:2:0, BT.709, fast start, a keyframe every 2 s. Width and height must be even. A scene with [`audio`](/docs/features/timeline#audio) gets an AAC sound track when `ffmpeg` is on PATH, or a WAV beside the video when it isn't.
 - **GIF**: one global palette, ordered or Floyd-Steinberg dithering, frame-difference transparency, infinite loop.
 - **PNG** and **PNG sequences**: lossless.
 

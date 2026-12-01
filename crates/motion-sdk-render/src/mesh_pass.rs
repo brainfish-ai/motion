@@ -226,6 +226,14 @@ enum DeformKind {
         nz: u32,
         cell: f32,
     },
+    /// A shape blended through its `morph` outlines by the node's `morph`
+    /// value, re-tessellated when the value changes.
+    #[cfg(feature = "motion-graphics")]
+    Morph {
+        node: u32,
+        shape: Box<motion_sdk_spec::Shape>,
+        last: f32,
+    },
     #[cfg(feature = "models")]
     Clip {
         src: String,
@@ -1239,6 +1247,73 @@ impl MeshPass {
         None
     }
 
+    /// A shape with `morph` outlines gets its own mesh, re-tessellated
+    /// whenever its node's `morph` value changes. `None` for anything else.
+    #[cfg(feature = "motion-graphics")]
+    fn morph_index(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        node: u32,
+        g: &Geometry,
+    ) -> Option<u32> {
+        let Geometry::Shape(shape) = g else {
+            return None;
+        };
+        if shape.morph.is_empty() {
+            return None;
+        }
+        // Room for the most points any blend can have: every point distinct.
+        let mut spread = shape.morphed(0.0);
+        let n = spread.points().map_or(0, Vec::len);
+        let unique: Vec<[f32; 2]> = (0..n).map(|i| [i as f32, (i * i) as f32 * 0.01]).collect();
+        if spread.polygon.is_some() {
+            spread.polygon = Some(unique);
+        } else if spread.line.is_some() {
+            spread.line = Some(unique);
+        } else {
+            spread.bezier = Some(unique);
+        }
+        let cap = geometry::build(&Geometry::Shape(spread));
+        let radius = (0..=shape.morph.len())
+            .map(|k| geometry::build(&Geometry::Shape(shape.morphed(k as f32))).radius)
+            .fold(0.0, f32::max);
+        let vertices = upload_buffer(
+            device,
+            queue,
+            "morph vertices",
+            bytemuck::cast_slice(&cap.vertices),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let indices = upload_buffer(
+            device,
+            queue,
+            "morph indices",
+            bytemuck::cast_slice(&cap.indices),
+            wgpu::BufferUsages::INDEX,
+        );
+        self.meshes.push(GpuMesh {
+            geometry: g.clone(),
+            vertices,
+            indices,
+            index_count: 0,
+            radius,
+            owned: true,
+        });
+        let mesh = (self.meshes.len() - 1) as u32;
+        self.deforms.push(Deform {
+            mesh,
+            kind: DeformKind::Morph {
+                node,
+                shape: Box::new(shape.clone()),
+                last: f32::NAN,
+            },
+            out: Vec::with_capacity(cap.vertices.len()),
+            tris: Vec::with_capacity(cap.indices.len()),
+        });
+        Some(mesh)
+    }
+
     /// A mesh with a `skin` gets its own mesh, bent by its bones every
     /// frame. `None` without valid bones (it draws unbent).
     fn rig_index(
@@ -1376,6 +1451,26 @@ impl MeshPass {
     fn pose(&mut self, frame: &FrameState, time: f32) {
         let world = &frame.world;
         for d in &mut self.deforms {
+            #[cfg(feature = "motion-graphics")]
+            if let DeformKind::Morph { node, shape, last } = &mut d.kind {
+                let w = frame.local.get(*node as usize).map_or(0.0, |a| a.morph);
+                if w != *last {
+                    *last = w;
+                    let m = geometry::build(&Geometry::Shape(shape.morphed(w)));
+                    let cap_v = d.out.capacity();
+                    let cap_i = d.tris.capacity();
+                    d.out.clear();
+                    d.tris.clear();
+                    if m.vertices.len() <= cap_v && m.indices.len() <= cap_i {
+                        d.out.extend_from_slice(&m.vertices);
+                        d.tris.extend_from_slice(&m.indices);
+                    }
+                    if let Some(gm) = self.meshes.get_mut(d.mesh as usize) {
+                        gm.index_count = d.tris.len() as u32;
+                    }
+                }
+                continue;
+            }
             match &d.kind {
                 #[cfg(feature = "physics")]
                 DeformKind::Flood { node, nx, nz, cell } => {
@@ -1417,6 +1512,8 @@ impl MeshPass {
                         });
                     }
                 }
+                #[cfg(feature = "motion-graphics")]
+                DeformKind::Morph { .. } => {}
                 #[cfg(feature = "models")]
                 DeformKind::Clip {
                     src,
@@ -1690,6 +1787,8 @@ impl MeshPass {
                 continue;
             };
             let rig = self.rig_index(device, queue, (graph, &rest), i as u32, mesh);
+            #[cfg(feature = "motion-graphics")]
+            let rig = rig.or_else(|| self.morph_index(device, queue, i as u32, &mesh.geometry));
             let mesh_idx = match rig.or_else(|| self.deform_index(device, queue, &mesh.geometry)) {
                 Some(m) => Some(m),
                 None => self.mesh_index(device, queue, &mesh.geometry),

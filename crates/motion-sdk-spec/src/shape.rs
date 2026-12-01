@@ -69,6 +69,11 @@ pub struct Shape {
     /// `[start, end]` (stroke draw-on effects; fills ignore it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trim: Option<[f32; 2]>,
+    /// Alternative outlines for a `polygon`, `line` or `bezier`, each with
+    /// the same number of points. The node's `morph` track blends between
+    /// them (mouths, eyes, blobs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub morph: Vec<Vec<[f32; 2]>>,
     /// Brush taper: narrow the stroke to a point over these fractions of
     /// its length at `[start, end]`, e.g. `[0.15, 0.4]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -94,6 +99,49 @@ fn is_zero(v: &f32) -> bool {
 }
 
 impl Shape {
+    /// The points `morph` targets replace (`polygon`, `line` or `bezier`).
+    pub fn points(&self) -> Option<&Vec<[f32; 2]>> {
+        self.polygon
+            .as_ref()
+            .or(self.line.as_ref())
+            .or(self.bezier.as_ref())
+    }
+
+    /// This shape with its points blended to morph position `w` (0 = own
+    /// points, k = `morph[k - 1]`; clamped to the last morph).
+    pub fn morphed(&self, w: f32) -> Shape {
+        let mut out = self.clone();
+        out.morph = Vec::new();
+        let Some(base) = self.points() else {
+            return out;
+        };
+        let w = w.clamp(0.0, self.morph.len() as f32);
+        let k = (w.floor() as usize).min(self.morph.len().saturating_sub(1));
+        let t = w - k as f32;
+        let frame = |i: usize| if i == 0 { base } else { &self.morph[i - 1] };
+        let (a, b) = (frame(k), frame((k + 1).min(self.morph.len())));
+        let pts: Vec<[f32; 2]> = a
+            .iter()
+            .zip(b.iter().chain(std::iter::repeat(&[0.0, 0.0])))
+            .enumerate()
+            .map(|(i, (p, q))| {
+                if i < b.len() {
+                    [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+                } else {
+                    *p
+                }
+            })
+            .collect();
+        if out.polygon.is_some() {
+            out.polygon = Some(pts);
+        } else if out.line.is_some() {
+            out.line = Some(pts);
+        } else {
+            out.bezier = Some(pts);
+        }
+        out
+    }
+
     /// How many of the outline kinds are set (valid shapes have one).
     pub fn kinds(&self) -> usize {
         self.rect.is_some() as usize
@@ -110,5 +158,24 @@ impl Shape {
             || self.taper.is_some()
             || !self.pressure.is_empty()
             || self.wobble > 0.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn morphed_blends_between_outlines() {
+        let s: Shape = serde_json::from_value(serde_json::json!({
+            "polygon": [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+            "morph": [[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]], [[0.0, 0.0], [4.0, 0.0], [0.0, 4.0]]]
+        }))
+        .unwrap();
+        assert_eq!(s.morphed(0.0).polygon.unwrap()[1], [1.0, 0.0]);
+        assert_eq!(s.morphed(0.5).polygon.unwrap()[1], [1.5, 0.0]);
+        assert_eq!(s.morphed(1.5).polygon.unwrap()[2], [0.0, 3.0]);
+        assert_eq!(s.morphed(9.0).polygon.unwrap()[1], [4.0, 0.0]);
+        assert!(s.morphed(1.0).morph.is_empty());
     }
 }

@@ -7,6 +7,7 @@
 //! by averaging subframes in linear light, and handed to a [`FrameSink`]
 //! running on its own thread so encoding overlaps rendering.
 
+pub mod audio;
 pub mod captions;
 mod error;
 pub mod frames;
@@ -19,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Instant;
 
+pub use audio::AudioOutput;
 pub use error::ExportError;
 pub use frames::FrameRenderer;
 pub use loop_check::LoopCheck;
@@ -45,6 +47,9 @@ pub struct ExportOptions {
     /// Check the loop seam (defaults to on when the export is a seamless
     /// loop).
     pub verify_loop: Option<bool>,
+    /// Directory the scene's audio `src` paths are relative to (default:
+    /// the working directory).
+    pub asset_dir: Option<PathBuf>,
 }
 
 /// What an export produced and how long it took.
@@ -66,6 +71,8 @@ pub struct ExportReport {
     pub encoder: String,
     /// Seam check for looping exports.
     pub loop_check: Option<LoopCheck>,
+    /// Where the scene's `audio` went (MP4 exports of scenes with audio).
+    pub audio: Option<AudioOutput>,
 }
 
 impl ExportReport {
@@ -136,6 +143,15 @@ pub fn export(
         f => return Err(ExportError::Unsupported(format!("{f:?} export"))),
     };
     render_secs += run_pipeline(&mut source, frames, sink)?;
+    let audio = if matches!(r.format, ExportFormat::Mp4) {
+        let base = opts.asset_dir.clone().unwrap_or_default();
+        match audio::mix(scene, &base, r.start, frames as f64 / r.fps as f64)? {
+            Some(mix) => Some(audio::attach(output, &mix)?),
+            None => None,
+        }
+    } else {
+        None
+    };
     let loop_check = if opts.verify_loop.unwrap_or(r.seamless_loop) && r.format.is_video() {
         Some(loop_check::verify(&mut source)?)
     } else {
@@ -153,6 +169,7 @@ pub fn export(
         render_secs,
         encoder,
         loop_check,
+        audio,
     })
 }
 

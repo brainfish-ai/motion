@@ -142,6 +142,42 @@ The layout is sized from `content`, so make `content` the longest form.
 <SchemaTable def="Scramble" />
 <SchemaTable def="Swap" />
 
+## Shape Morphs
+
+Give a `polygon`, `line` or `bezier` shape a `morph` list of extra outlines, each with the same number of points in the same order. Then animate the node's `morph` property: 0 draws the shape's own points, 1 the first outline, 2 the second, and fractions blend between neighbours. The shape is re-tessellated only when the value changes. Use it for mouths (shut, open, "oo"), blinking eyes, eyebrows and squash poses. Keep each outline's points in the same winding order, or the blend folds over itself. Authoring builds.
+
+```json
+{
+  "nodes": {
+    "mouth": {
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "polygon": [[-0.3, 0], [0, 0.02], [0.3, 0], [0, -0.02]],
+            "morph": [[[-0.3, 0], [0, 0.15], [0.3, 0], [0, -0.2]]]
+          }
+        },
+        "material": "ink"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "tracks": {
+      "talk": {
+        "target": "mouth",
+        "property": "morph",
+        "keyframes": [
+          { "t": 0, "value": 0 },
+          { "t": 0.3, "value": 1 },
+          { "t": 0.6, "value": 0 }
+        ]
+      }
+    }
+  }
+}
+```
+
 ## Masks
 
 `"clip": {"rect": [w, h], "radius": r, "offset": [x, y]}` on a node hides everything outside that rounded rectangle, for the node and all its descendants, including meshes and text. The rectangle moves, rotates and scales with the node. Use it for photo cards, sliding strips, reveal windows and progress bars. When clips are nested, the nearest clipping ancestor wins.
