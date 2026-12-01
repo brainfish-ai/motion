@@ -213,6 +213,17 @@ pub struct Skin {
     /// Node ids, root first, e.g. `["hip", "knee", "ankle"]` where each is a
     /// child of the one before.
     pub bones: Vec<String>,
+    /// How far (world units) weights blend across a joint. Default: a
+    /// quarter of the average bone length.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend: Option<f32>,
+    /// Hand weights that override the automatic ones: vertex index to one
+    /// weight per bone, in `bones` order (normalised; the four largest
+    /// count), e.g. `{"12": [0, 1, 0]}`.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub weights: std::collections::BTreeMap<u32, Vec<f32>>,
 }
 
 /// Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.

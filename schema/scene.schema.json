@@ -4210,6 +4210,17 @@
             "null"
           ]
         },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapeMesh"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cut the fill into a triangle mesh (an image layer's `rect`), so\n`skin` bones bend it smoothly instead of only turning it."
+        },
         "morph": {
           "description": "Alternative outlines for a `polygon`, `line` or `bezier`, each with\nthe same number of points. The node's `morph` track blends between\nthem (mouths, eyes, blobs).",
           "items": {
@@ -4316,6 +4327,65 @@
           "description": "Hand wobble: waver the stroke width by up to this fraction (0..1).",
           "format": "float",
           "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "ShapeMesh": {
+      "additionalProperties": false,
+      "description": "How a filled shape is cut into triangles for bending. A grid over the\nshape's bounds by default; `alpha` trims it to the image's outline;\n`vertices` and `triangles` give a hand-made mesh instead. Grid vertices\nare numbered row by row from the top left, `columns + 1` per row.",
+      "properties": {
+        "alpha": {
+          "description": "Contour mesh: drop grid cells (keeping a one-cell margin) where the\nmaterial's image has no pixel with more alpha than this (0..1).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "grid": {
+          "default": [
+            8,
+            8
+          ],
+          "description": "`[columns, rows]` of grid cells over the shape's bounds.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "triangles": {
+          "description": "Triangles of the hand-made mesh: three indices into `vertices`.",
+          "items": {
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "vertices": {
+          "description": "Hand-made mesh points `[x, y]` in the shape's space (UVs follow the\nshape's bounds); replaces the grid.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
         }
       },
       "type": "object"
@@ -4739,12 +4809,34 @@
       "additionalProperties": false,
       "description": "A procedural rig. Each vertex follows the bones nearest to it (weights\nblend smoothly across joints), measured in the bind pose: every node's\n`transform` without animation. Animate the bones (usually their\nrotation) and the mesh bends with them. A bone reaches from its origin\nto the origin of its first child in the list; the last bone in a chain\nis a point. Give the mesh enough rings to bend (capsules and cylinders\nhave them).",
       "properties": {
+        "blend": {
+          "description": "How far (world units) weights blend across a joint. Default: a\nquarter of the average bone length.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "bones": {
           "description": "Node ids, root first, e.g. `[\"hip\", \"knee\", \"ankle\"]` where each is a\nchild of the one before.",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "weights": {
+          "additionalProperties": false,
+          "description": "Hand weights that override the automatic ones: vertex index to one\nweight per bone, in `bones` order (normalised; the four largest\ncount), e.g. `{\"12\": [0, 1, 0]}`.",
+          "patternProperties": {
+            "^\\d+$": {
+              "items": {
+                "format": "float",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
         }
       },
       "required": [
