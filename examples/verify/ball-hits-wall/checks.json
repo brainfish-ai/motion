@@ -1,0 +1,28 @@
+{
+  "checks": [
+    {
+      "moves": {
+        "node": "ball",
+        "direction": "right"
+      }
+    },
+    {
+      "overlaps": {
+        "node": "ball",
+        "other": "wall",
+        "during": [
+          1.5,
+          2
+        ],
+        "throughout": true
+      }
+    },
+    {
+      "relative": {
+        "node": "ball",
+        "side": "left_of",
+        "other": "wall"
+      }
+    }
+  ]
+}

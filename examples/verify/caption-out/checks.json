@@ -1,0 +1,31 @@
+{
+  "checks": [
+    {
+      "visible": {
+        "node": "caption",
+        "during": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "fades_out": {
+        "node": "caption",
+        "during": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "hidden": {
+        "node": "caption",
+        "during": [
+          3,
+          3
+        ]
+      }
+    }
+  ]
+}

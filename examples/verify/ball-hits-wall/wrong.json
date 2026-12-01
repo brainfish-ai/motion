@@ -1,0 +1,99 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "ink": {
+      "color": "#f4f1ea",
+      "unlit": true
+    },
+    "red": {
+      "color": "#ff3b30",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "ball": {
+      "transform": {
+        "position": [
+          -5,
+          -2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 0.5
+          }
+        },
+        "material": "ink"
+      }
+    },
+    "wall": {
+      "transform": {
+        "position": [
+          4,
+          -1,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              0.4,
+              4
+            ],
+            "radius": 0.1
+          }
+        },
+        "material": "red"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "loop": "once",
+    "tracks": {
+      "roll": {
+        "target": "ball",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -5,
+              -2,
+              0
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              1.5,
+              -2,
+              0
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

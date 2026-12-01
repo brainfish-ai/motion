@@ -1,0 +1,22 @@
+{
+  "checks": [
+    {
+      "moves": {
+        "node": "first",
+        "direction": "up"
+      }
+    },
+    {
+      "moves": {
+        "node": "second",
+        "direction": "up"
+      }
+    },
+    {
+      "before": {
+        "node": "first",
+        "other": "second"
+      }
+    }
+  ]
+}

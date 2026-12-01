@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "stays_in_frame": {
+        "node": "badge",
+        "margin": 0.05
+      }
+    },
+    {
+      "moves": {
+        "node": "badge",
+        "direction": "up",
+        "during": [
+          0,
+          0.5
+        ]
+      }
+    },
+    {
+      "moves": {
+        "node": "badge",
+        "direction": "down",
+        "during": [
+          0.5,
+          1
+        ]
+      }
+    }
+  ]
+}
