@@ -797,7 +797,10 @@ impl Expander<'_> {
             return;
         };
         let transform = root.remove("transform");
-        let mut g = serde_json::to_value(&*group).expect("node serializes");
+        // Through text, not `to_value`: the authoring bundle already has the
+        // text serializer, and a second (`Value`) one costs ~5 KB brotli.
+        let text = serde_json::to_string(&*group).expect("node serializes");
+        let mut g: Value = serde_json::from_str(&text).expect("serialized node parses");
         if let Value::Object(go) = &mut g {
             for (k, v) in root {
                 if go.get(&k).is_none_or(Value::is_null) {
