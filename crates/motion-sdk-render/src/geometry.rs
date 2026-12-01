@@ -42,7 +42,7 @@ impl MeshData {
     }
 
     /// Grid of `(cols+1) x (rows+1)` vertices from a parametric surface.
-    fn surface(&mut self, cols: u32, rows: u32, f: impl Fn(f32, f32) -> (Vec3, Vec3)) {
+    pub(crate) fn surface(&mut self, cols: u32, rows: u32, f: impl Fn(f32, f32) -> (Vec3, Vec3)) {
         let base = self.vertices.len() as u32;
         for r in 0..=rows {
             for c in 0..=cols {

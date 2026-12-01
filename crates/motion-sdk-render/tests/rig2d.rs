@@ -53,6 +53,11 @@ fn stroked_limbs_bend_at_the_elbow() {
 /// An image layer (a `rect` cut into a grid by `mesh`) skinned to a
 /// shoulder-elbow-wrist chain.
 fn image_arm(elbow_deg: f32, mesh: serde_json::Value, skin: serde_json::Value) -> Scene {
+    let mut shape = json!({"rect": [4, 0.6]});
+    shape
+        .as_object_mut()
+        .unwrap()
+        .extend(mesh.as_object().unwrap().clone());
     let scene = json!({
         "camera": {"projection": "orthographic", "position": [0, 0, 10], "target": [0, 0, 0], "ortho_height": 6},
         "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
@@ -63,7 +68,7 @@ fn image_arm(elbow_deg: f32, mesh: serde_json::Value, skin: serde_json::Value) -
             "shoulder": {"transform": {"position": [-2, 0, 0]}},
             "elbow": {"parent": "shoulder", "transform": {"position": [2, 0, 0]}},
             "wrist": {"parent": "elbow", "transform": {"position": [2, 0, 0]}},
-            "sleeve": {"mesh": {"geometry": {"shape": {"rect": [4, 0.6], "mesh": mesh}}, "material": "art", "skin": skin}}
+            "sleeve": {"mesh": {"geometry": {"shape": shape}, "material": "art", "skin": skin}}
         },
         "timeline": {"duration": 1, "tracks": {"bend": {"target": "elbow", "property": "rotation",
             "keyframes": [{"t": 0, "value": [0, 0, elbow_deg]}]}}}
@@ -95,8 +100,7 @@ fn image_meshes_bend_with_their_bones() {
 fn hand_weights_override_the_automatic_ones() {
     // Every grid vertex pinned to the shoulder: the elbow turning does not
     // bend the sleeve.
-    let pinned: serde_json::Map<String, serde_json::Value> =
-        (0..26).map(|i| (i.to_string(), json!([1, 0, 0]))).collect();
+    let pinned: Vec<[u32; 2]> = (0..26).map(|i| [i, 0]).collect();
     let skin = json!({"bones": ["shoulder", "elbow", "wrist"], "weights": pinned, "blend": 0.3});
     let Some(img) = render(&image_arm(60.0, json!({"grid": [12, 1]}), skin)) else {
         return;

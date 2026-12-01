@@ -218,12 +218,12 @@ pub struct Skin {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blend: Option<f32>,
-    /// Hand weights that override the automatic ones: vertex index to one
-    /// weight per bone, in `bones` order (normalised; the four largest
-    /// count), e.g. `{"12": [0, 1, 0]}`.
+    /// Hand weights that override the automatic ones: `[vertex, bone]`
+    /// pins a vertex to a bone (its index in `bones`); a fraction blends to
+    /// the next bone, e.g. `[12, 1.5]` is half `bones[1]`, half `bones[2]`.
     #[cfg(feature = "authoring")]
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub weights: std::collections::BTreeMap<u32, Vec<f32>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weights: Vec<[f32; 2]>,
 }
 
 /// Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
