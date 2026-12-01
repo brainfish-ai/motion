@@ -118,6 +118,7 @@ Timings are llvmpipe (software Vulkan) on a shared 8-core box.
 - Woodland camo is a surface noise `pattern` on the armour materials.
 - Firing is keyframed: flash scale, gun recoil, hull rock, and the opacity of the `smoke` muzzle cloud and the `spray` blast dust. Track dust is `spray` parented to the tank once it drives.
 - The headlights are spots parented to the tank. The dunes are `terrain`, with scattered rocks, brush, crates and track ruts.
+- The look follows the original: a warm hazy sky and fog instead of blue, an olive camo, rippled near dunes and ridged far dunes, and a warm grade. The turret traverses during the close-up, so the gun faces the camera head-on.
 
 **Where it falls short:** box-and-cylinder armour instead of a modelled glTF, no track-link animation, and one camo scheme (the original switches part-way through).
 
