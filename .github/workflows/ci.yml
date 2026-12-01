@@ -164,6 +164,8 @@ jobs:
       - name: Build wasm bundles (wasm-bindgen + wasm-opt)
         run: scripts/build-wasm.sh
       - run: npm run typecheck
+      - name: Validate from Node with the authoring wasm (@motion-sdk/core/validate)
+        run: npm run test:validate -w @motion-sdk/core
       - name: City game unit tests (Vitest)
         run: npm run test:unit
       - name: Bundle sizes vs size-budget.json
@@ -272,8 +274,8 @@ jobs:
       - run: npm ci
       - name: Generated types are up to date with schema/
         run: npm run gen:types -- --check
-      - name: Typecheck (includes the @ts-expect-error type tests)
-        run: npx tsc -p packages/scene
+      - name: Typecheck (includes the @ts-expect-error type tests) and the typed examples
+        run: npx tsc -p packages/scene && npx tsc -p examples/ts
       - run: npm run test:scene
 
   # Same name as the old single web job: passes when every browser job passed,

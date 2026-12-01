@@ -4,6 +4,7 @@
  * scene builder turns it into Motion SDK nodes and the physics collides
  * against the same rectangles.
  */
+import type { Color } from "@motion-sdk/scene";
 import { Rng } from "./rng";
 
 /** Distance between road center lines, metres. */
@@ -27,9 +28,9 @@ export interface Rect {
 
 export interface Building extends Rect {
   h: number;
-  color: string;
-  roof: string;
-  neon?: { color: string; side: 0 | 1 | 2 | 3 };
+  color: Color;
+  roof: Color;
+  neon?: { color: Color; side: 0 | 1 | 2 | 3 };
   units: Rect[];
 }
 
@@ -71,9 +72,9 @@ export function district(x: number, z: number): string {
   return DISTRICTS[(x < SIZE / 2 ? 0 : 1) + (z < SIZE / 2 ? 0 : 2)];
 }
 
-const FACADES = ["#6b6f7d", "#8a7f74", "#5d6a73", "#7a6a80", "#8f8f8a", "#4f5866", "#7d6458", "#55606b", "#9a8c7a"];
-const ROOFS = ["#2b2e38", "#33363f", "#3b3530", "#2a3236", "#3a3a42"];
-export const NEON = ["#ff2bd6", "#22e6ff", "#ffb020", "#7dff4a", "#ff4040", "#a46bff"];
+const FACADES: Color[] = ["#6b6f7d", "#8a7f74", "#5d6a73", "#7a6a80", "#8f8f8a", "#4f5866", "#7d6458", "#55606b", "#9a8c7a"];
+const ROOFS: Color[] = ["#2b2e38", "#33363f", "#3b3530", "#2a3236", "#3a3a42"];
+export const NEON: Color[] = ["#ff2bd6", "#22e6ff", "#ffb020", "#7dff4a", "#ff4040", "#a46bff"];
 
 export function cellKey(cx: number, cz: number): number {
   return (cx + 4) * 1000 + (cz + 4);

@@ -6,10 +6,10 @@
  * Every mesh is a unit box or sphere scaled per node, so the renderer draws
  * the whole city in a handful of instanced draw calls.
  */
+import type { Color, Geometry, Material, Mesh, Node, Scene, Vec3 } from "@motion-sdk/scene";
 import { BLOCK, LANE, N, NEON, ROAD, SIZE, WALK, type City } from "./city";
 
-type V3 = [number, number, number];
-type Json = Record<string, unknown>;
+type V3 = Vec3;
 
 export const POOLS = {
   cars: 46,
@@ -24,31 +24,31 @@ export const POOLS = {
 } as const;
 
 /** Car paint, picked per car. */
-export const PAINT = ["#d23a33", "#f2c230", "#2f6fdf", "#e8e8e8", "#1f9e6a", "#ff7a1a", "#7a3cff", "#20232b", "#9fb3c8", "#c2185b"];
-export const CLOTHES = ["#e25555", "#4a7bd8", "#e0c040", "#3bb273", "#b05ad8", "#e07b30", "#d8d8d8", "#2c2c34", "#e85fa8"];
-const SKIN = ["#f1c7a5", "#d9a37a", "#a8754f", "#7a4e33", "#5a3825"];
+export const PAINT: Color[] = ["#d23a33", "#f2c230", "#2f6fdf", "#e8e8e8", "#1f9e6a", "#ff7a1a", "#7a3cff", "#20232b", "#9fb3c8", "#c2185b"];
+export const CLOTHES: Color[] = ["#e25555", "#4a7bd8", "#e0c040", "#3bb273", "#b05ad8", "#e07b30", "#d8d8d8", "#2c2c34", "#e85fa8"];
+const SKIN: Color[] = ["#f1c7a5", "#d9a37a", "#a8754f", "#7a4e33", "#5a3825"];
 
-const BOX = { box: {} };
-const SPHERE = { sphere: { radius: 0.5, segments: 12 } };
+const BOX: Geometry = { box: {} };
+const SPHERE: Geometry = { sphere: { radius: 0.5, segments: 12 } };
 
-function mesh(material: string, geometry: Json = BOX, shadows = true): Json {
+function mesh(material: string, geometry: Geometry = BOX, shadows = true): Mesh {
   return { geometry, material, ...(shadows ? {} : { cast_shadows: false }) };
 }
 
-function n(position: V3, scale: V3, material: string, extra: Json = {}, rotation?: V3): Json {
-  const transform: Json = { position, scale };
+function n(position: V3, scale: V3, material: string, extra: Node = {}, rotation?: V3): Node {
+  const transform: Node["transform"] = { position, scale };
   if (rotation) transform.rotation = rotation;
   return { transform, mesh: mesh(material), interactive: false, ...extra };
 }
 
-function group(position: V3 = [0, -100, 0], parent?: string): Json {
+function group(position: V3 = [0, -100, 0], parent?: string): Node {
   return { transform: { position }, interactive: false, ...(parent ? { parent } : {}) };
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-export function buildScene(city: City, seed = city.seed): Json {
-  const nodes: Record<string, Json> = {};
+export function buildScene(city: City, seed = city.seed): Scene {
+  const nodes: Record<string, Node> = {};
   const half = ROAD / 2;
   const span = SIZE + ROAD + 8;
 
@@ -199,9 +199,9 @@ export function buildScene(city: City, seed = city.seed): Json {
     };
   }
 
-  const mat = (color: string, extra: Json = {}): Json => ({ color, ...extra });
-  const glow = (color: string, intensity: number): Json => ({ color, emissive: color, emissive_intensity: intensity, unlit: true });
-  const materials: Record<string, Json> = {
+  const mat = (color: Color, extra: Material = {}): Material => ({ color, ...extra });
+  const glow = (color: Color, intensity: number): Material => ({ color, emissive: color, emissive_intensity: intensity, unlit: true });
+  const materials: Record<string, Material> = {
     asphalt: mat("#1c1e26", { roughness: 0.9, shading: "flat" }),
     water: mat("#0b1e3a", { roughness: 0.25, metalness: 0.1 }),
     paint: glow("#e8d27a", 0.6),
@@ -262,9 +262,9 @@ export function buildScene(city: City, seed = city.seed): Json {
   };
 }
 
-function carRig(nodes: Record<string, Json>, id: string, paint: string, police: boolean) {
+function carRig(nodes: Record<string, Node>, id: string, paint: Color, police: boolean) {
   nodes[id] = group();
-  const p = (k: string, v: Json) => (nodes[`${id}_${k}`] = { ...v, parent: id });
+  const p = (k: string, v: Node) => (nodes[`${id}_${k}`] = { ...v, parent: id });
   p("body", { ...n([0, 0.62, 0], [2.0, 0.62, 4.4], "paintwork"), color: paint });
   p("hood", { ...n([0, 0.95, 1.45], [1.84, 0.08, 1.3], "paintwork"), color: paint });
   p("cabin", n([0, 1.18, -0.25], [1.72, 0.52, 2.1], "glass"));
@@ -285,9 +285,9 @@ function carRig(nodes: Record<string, Json>, id: string, paint: string, police: 
   }
 }
 
-function pedRig(nodes: Record<string, Json>, id: string, cloth: string, skin: string) {
+function pedRig(nodes: Record<string, Node>, id: string, cloth: Color, skin: Color) {
   nodes[id] = group();
-  const p = (k: string, v: Json) => (nodes[`${id}_${k}`] = { ...v, parent: v.parent ?? id });
+  const p = (k: string, v: Node) => (nodes[`${id}_${k}`] = { ...v, parent: v.parent ?? id });
   p("torso", { ...n([0, 1.2, 0], [0.62, 0.72, 0.36], "cloth"), color: cloth });
   p("head", { ...n([0, 1.78, 0], [0.36, 0.36, 0.36], "skin"), color: skin, mesh: mesh("skin", SPHERE) });
   p("armL", { ...n([0.4, 1.2, 0], [0.16, 0.62, 0.18], "cloth"), color: cloth });
