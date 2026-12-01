@@ -233,6 +233,12 @@ fn trim(pts: &[Vec2], closed: bool, a: f32, b: f32) -> Vec<Vec2> {
 
 /// Append the shape's triangles to `m` (z = 0, normal +Z).
 pub fn build(s: &Shape, m: &mut MeshData) {
+    build_keep(s, m, &|_| true);
+}
+
+/// `build`, keeping only the `mesh` grid cells whose UV box `[u0, v0, u1,
+/// v1]` (widened by one cell) passes `keep` (contour meshes).
+pub fn build_keep(s: &Shape, m: &mut MeshData, keep: &dyn Fn([f32; 4]) -> bool) {
     let (pts, closed) = outline(s);
     if pts.len() < 2 {
         return;
@@ -257,8 +263,38 @@ pub fn build(s: &Shape, m: &mut MeshData) {
         m.push(Vec3::new(p.x, p.y, 0.0), Vec3::Z, uv)
     };
     let Some(w) = s.stroke else {
+        let base = m.vertices.len() as u32;
+        if !s.vertices.is_empty() {
+            let n = s.vertices.len() as u32;
+            for &p in &s.vertices {
+                push(m, p.into());
+            }
+            let ok = s
+                .triangles
+                .chunks_exact(3)
+                .filter(|t| t.iter().all(|&i| i >= 0.0 && (i as u32) < n));
+            m.indices.extend(ok.flatten().map(|&i| base + i as u32));
+            return;
+        }
+        if let Some(grid) = s.grid {
+            let [c, r] = grid.map(|g| (g as u32).clamp(1, 128));
+            m.surface(c, r, |u, v| {
+                (
+                    Vec3::new(lo.x + u * size.x, hi.y - v * size.y, 0.0),
+                    Vec3::Z,
+                )
+            });
+            let (du, dv) = (1.0 / c as f32, 1.0 / r as f32);
+            let mut k = 0;
+            m.indices.retain(|_| {
+                let cell = k / 6;
+                k += 1;
+                let (u, v) = ((cell % c) as f32 * du, (cell / c) as f32 * dv);
+                keep([u - du, v - dv, u + 2.0 * du, v + 2.0 * dv])
+            });
+            return;
+        }
         if pts.len() >= 3 && s.line.is_none() {
-            let base = m.vertices.len() as u32;
             if rings.is_empty() && !s.evenodd {
                 for &p in &pts {
                     push(m, p);
@@ -536,5 +572,37 @@ mod tests {
             hi = hi.max(v.uv[0]);
         }
         assert!(lo.abs() < 1e-4 && (hi - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn image_meshes_cut_a_rect_into_a_grid() {
+        let m = mesh(r#"{"rect": [4, 2], "grid": [4, 2]}"#);
+        assert_eq!((m.vertices.len(), m.indices.len()), (15, 4 * 2 * 6));
+        // Counter-clockwise and covering the whole rect.
+        assert!((tri_area(&m) - 8.0).abs() < 1e-4);
+        // Row by row from the top left; UVs span the rect.
+        assert_eq!(m.vertices[0].position[..2], [-2.0, 1.0]);
+        assert_eq!(m.vertices[14].uv, [1.0, 1.0]);
+    }
+
+    #[test]
+    fn contour_meshes_drop_empty_cells() {
+        let s: Shape = serde_json::from_str(r#"{"rect": [8, 1], "grid": [8, 1]}"#).unwrap();
+        let mut m = MeshData::default();
+        // Only the left quarter of the image has pixels.
+        build_keep(&s, &mut m, &|b| b[0] < 0.25);
+        // Cells 0..=2 (cell 2's widened box reaches back into the art).
+        assert_eq!(m.indices.len(), 3 * 6);
+        assert_eq!(m.vertices.len(), 18, "vertex numbering stays the grid's");
+    }
+
+    #[test]
+    fn hand_made_meshes_keep_their_triangles() {
+        let m = mesh(
+            r#"{"rect": [2, 2], "vertices": [[-1, -1], [1, -1], [0, 1], [5, 5]],
+                "triangles": [0, 1, 2, 0, 1, 9]}"#,
+        );
+        assert_eq!(m.indices, [0, 1, 2], "out-of-range triangles are dropped");
+        assert_eq!(m.vertices[2].uv, [0.5, 0.0]);
     }
 }
