@@ -60,9 +60,40 @@ export function mesh(geometry: Geometry, options: Omit<Mesh, "geometry"> = {}): 
   return { geometry, ...options };
 }
 
-/** A 2D vector shape (rect, circle, ellipse, polygon, bezier) drawn as a mesh. */
+/** A 2D vector shape (rect, circle, ellipse, polygon, bezier, line) drawn as a mesh. */
 export function shape(shape: Shape, options: Omit<Mesh, "geometry"> = {}): Mesh {
   return { geometry: { shape }, ...options };
+}
+
+/** Brush-stroke options for {@link brush}: everything on `Shape` except the outline itself. */
+export type BrushOptions = Omit<Shape, "rect" | "circle" | "ellipse" | "polygon" | "bezier" | "line" | "stroke">;
+
+/**
+ * A brush-ink line through `points`, `width` wide: smoothed into a curve and
+ * tapered at both ends by default (`taper: [0.2, 0.4]`). Override with
+ * `pressure`, `wobble`, `seed`, `taper` or `smooth: false`.
+ */
+export function brush(points: [number, number][], width: number, options: BrushOptions = {}): Shape {
+  return { line: points, stroke: width, smooth: true, taper: [0.2, 0.4], ...options };
+}
+
+/** A procedural paper-grain texture `src`, `amount` 0..1 (`paper(0.3)`). */
+export function paper(amount: number, seed?: number): string {
+  return pattern("paper", amount, seed);
+}
+
+/** A procedural watercolour-wash texture `src`, `amount` 0..1 (`watercolor(0.4)`). */
+export function watercolor(amount: number, seed?: number): string {
+  return pattern("watercolor", amount, seed);
+}
+
+/** A procedural dry-brush texture `src` for brush strokes, `amount` 0..1 (`bristle(0.6)`). */
+export function bristle(amount: number, seed?: number): string {
+  return pattern("bristle", amount, seed);
+}
+
+function pattern(kind: string, amount: number, seed?: number): string {
+  return seed === undefined ? `${kind}(${amount})` : `${kind}(${amount}, ${Math.trunc(seed)})`;
 }
 
 /** A text block. */

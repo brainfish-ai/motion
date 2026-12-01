@@ -2646,10 +2646,20 @@ export interface Shape {
    */
   ellipse?: Vec2 | null;
   /**
+   * Open polyline through these `[x, y]` points, drawn as a `stroke`
+   * (an ink or brush line; `smooth` rounds it into a curve).
+   */
+  line?: Vec2[] | null;
+  /**
    * Closed polygon through these `[x, y]` points (any simple polygon,
    * convex or not).
    */
   polygon?: Vec2[] | null;
+  /**
+   * Brush pressure: width multipliers spread evenly from start to end
+   * and blended smoothly, e.g. `[0.5, 1.3, 0.8]`.
+   */
+  pressure?: number[];
   /**
    * Corner radius for `rect` and `polygon` corners.
    */
@@ -2659,14 +2669,35 @@ export interface Shape {
    */
   rect?: Vec2 | null;
   /**
+   * Seed for `wobble`: the same seed draws the same stroke.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number;
+  /**
+   * Round a `polygon` or `line` into a smooth curve through its points
+   * (Catmull-Rom), so a few points draw a flowing outline.
+   */
+  smooth?: boolean;
+  /**
    * Draw only the outline, this wide (world units), centred on the edge.
    */
   stroke?: number | null;
+  /**
+   * Brush taper: narrow the stroke to a point over these fractions of
+   * its length at `[start, end]`, e.g. `[0.15, 0.4]`.
+   */
+  taper?: Vec2 | null;
   /**
    * Draw only this part of the outline, as fractions of its length
    * `[start, end]` (stroke draw-on effects; fills ignore it).
    */
   trim?: Vec2 | null;
+  /**
+   * Hand wobble: waver the stroke width by up to this fraction (0..1).
+   */
+  wobble?: number;
 }
 
 /**

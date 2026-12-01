@@ -5,7 +5,7 @@ description: Make flat 2D-style motion graphics with Motion SDK - title cards, l
 
 # 2D Motion Graphics
 
-Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. `examples/benchmarks/split-launch.json` uses every 2D feature, and `examples/benchmarks/gen/gen_split_launch.py` generates it. In the browser, shapes, layers, dynamic text, text strokes, clips, transitions and gradients come with the authoring bundle, which is picked automatically.
+Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. `examples/benchmarks/split-launch.json` uses every 2D feature, and `examples/benchmarks/gen/gen_split_launch.py` generates it. In the browser, shapes, brush strokes, layers, dynamic text, text strokes, clips, transitions, gradients and paper/watercolour patterns come with the authoring bundle, which is picked automatically.
 
 ## Setup
 
@@ -34,8 +34,11 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   - `ellipse: [w, h]`
   - `polygon: [[x, y], ...]` (any simple polygon, with optional `radius`)
   - `bezier: [p0, c0, c1, p1, ...]`, a cubic chain
+  - `line: [[x, y], ...]`, an open polyline that's always stroked. `smooth: true` curves a `line` or `polygon` through its points.
   - `stroke: 0.06` draws only the outline. `closed` closes an open Bézier stroke, and `trim: [0, 0.4]` draws only that fraction of a stroke's length.
   - For fill plus outline, use two nodes, with the outline one layer up.
+  - Brush ink: `taper: [0.2, 0.4]` points the ends, `pressure: [0.6, 1.3, 0.8]` swells the width along the length, and `wobble: 0.3` (with `seed`) wavers it. Brush strokes run U along their length.
+- Paper and paint: texture `src` `paper(0.3)` (grain), `watercolor(0.4)` (blotchy washes) or `bristle(0.6)` (streaks and dry-brush gaps on brush strokes). They're near-white and multiply the node colour, so one white unlit material per pattern tints to any colour.
 - Gradient fills: a texture whose `src` is CSS, like `linear-gradient(135deg, #ff6a3d, #4a3f9a)` or `radial-gradient(at 50% 40%, #fff, #0a84ff)`, mapped on an unlit white material. Angles are CSS (0deg up, 90deg right). Stops are hex with an optional `%`.
 
 ## Worked Example: A Title Card

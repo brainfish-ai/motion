@@ -773,8 +773,8 @@ impl MeshPass {
         Ok(())
     }
 
-    /// Generate the CSS-style gradient textures materials map (they need
-    /// no loading, so they never show up as missing).
+    /// Generate the CSS-style gradient and procedural pattern textures
+    /// materials map (they need no loading, so never show up as missing).
     #[cfg(feature = "motion-graphics")]
     fn make_gradients(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene) {
         let maps = scene
@@ -789,10 +789,14 @@ impl MeshPass {
             if self.textures.get(&map.texture, &t.src).is_some() {
                 continue;
             }
-            let Some(Ok(g)) = motion_sdk_spec::Gradient::parse(&t.src) else {
-                continue;
+            let image = match motion_sdk_spec::Gradient::parse(&t.src) {
+                Some(Ok(g)) => texture::gradient_image(&g),
+                Some(Err(_)) => continue,
+                None => match motion_sdk_spec::Pattern::parse(&t.src) {
+                    Some(Ok(p)) => texture::pattern_image(&p),
+                    _ => continue,
+                },
             };
-            let image = texture::gradient_image(&g);
             // Sizes are always valid, so insertion cannot fail.
             let _ = self.insert_texture(device, queue, &map.texture, &t.src, &image);
         }

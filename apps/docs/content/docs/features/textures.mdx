@@ -31,6 +31,26 @@ A `src` can also be a CSS-style gradient. The renderer generates it, so there's 
 
 See [2D Motion Graphics](/docs/features/motion-graphics) for gradient cards.
 
+## Patterns
+
+A `src` can also be a procedural art-media pattern, which the renderer generates like a gradient. Patterns are near-white greys that multiply the material or node colour, and they tile seamlessly, so `repeat` sets their scale.
+
+```json title="scene.json"
+{
+  "textures": {
+    "paper": { "src": "paper(0.25)" },
+    "wash": { "src": "watercolor(0.4, 3)" },
+    "dry": { "src": "bristle(0.6)" }
+  }
+}
+```
+
+- `paper(<amount>)` is fibrous paper grain.
+- `watercolor(<amount>)` gives soft pigment blotches, granulation and darker pooled edges.
+- `bristle(<amount>)` draws streaks along U, with dry-brush gaps that open towards U = 1. Brush strokes run U along their length (see [Brush Ink and Paper](/docs/features/motion-graphics#brush-ink-and-paper)).
+- `amount` runs from 0 to 1. An optional whole-number seed comes second: `paper(0.25, 7)`.
+- A pattern that doesn't parse is an `invalid_pattern` error. Patterns come with the authoring bundle in the browser.
+
 ## Mapping
 
 - `map` multiplies `color`, so keep `color` white for the image's own colours. Its alpha cuts the material out.
