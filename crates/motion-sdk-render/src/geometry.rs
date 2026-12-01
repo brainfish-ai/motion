@@ -86,6 +86,14 @@ impl MeshData {
     }
 }
 
+/// A shape keeping only the `mesh` cells `keep` passes (`shape2d::build_keep`).
+#[cfg(feature = "motion-graphics")]
+pub fn build_shape(s: &motion_sdk_spec::Shape, keep: &dyn Fn([f32; 4]) -> bool) -> MeshData {
+    let mut m = MeshData::default();
+    crate::shape2d::build_keep(s, &mut m, keep);
+    m.finish()
+}
+
 /// Build the mesh for a geometry. Segment counts are fixed per variant so the
 /// output is deterministic.
 #[allow(unreachable_patterns)]

@@ -88,6 +88,38 @@ pub struct Shape {
     /// Seed for `wobble`: the same seed draws the same stroke.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub seed: u32,
+    /// Cut the fill into a triangle mesh (an image layer's `rect`), so
+    /// `skin` bones bend it smoothly instead of only turning it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh: Option<ShapeMesh>,
+}
+
+/// How a filled shape is cut into triangles for bending. A grid over the
+/// shape's bounds by default; `alpha` trims it to the image's outline;
+/// `vertices` and `triangles` give a hand-made mesh instead. Grid vertices
+/// are numbered row by row from the top left, `columns + 1` per row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShapeMesh {
+    /// `[columns, rows]` of grid cells over the shape's bounds.
+    #[serde(default = "grid8")]
+    pub grid: [u32; 2],
+    /// Contour mesh: drop grid cells (keeping a one-cell margin) where the
+    /// material's image has no pixel with more alpha than this (0..1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub alpha: Option<f32>,
+    /// Hand-made mesh points `[x, y]` in the shape's space (UVs follow the
+    /// shape's bounds); replaces the grid.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vertices: Vec<[f32; 2]>,
+    /// Triangles of the hand-made mesh: three indices into `vertices`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub triangles: Vec<[u32; 3]>,
+}
+
+fn grid8() -> [u32; 2] {
+    [8, 8]
 }
 
 fn is_zero_u32(v: &u32) -> bool {

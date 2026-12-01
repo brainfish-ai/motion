@@ -2713,6 +2713,11 @@ export interface Shape {
    */
   line?: Vec2[] | null;
   /**
+   * Cut the fill into a triangle mesh (an image layer's `rect`), so
+   * `skin` bones bend it smoothly instead of only turning it.
+   */
+  mesh?: ShapeMesh | null;
+  /**
    * Alternative outlines for a `polygon`, `line` or `bezier`, each with
    * the same number of points. The node's `morph` track blends between
    * them (mouths, eyes, blobs).
@@ -2766,6 +2771,36 @@ export interface Shape {
    * Hand wobble: waver the stroke width by up to this fraction (0..1).
    */
   wobble?: number;
+}
+
+/**
+ * How a filled shape is cut into triangles for bending. A grid over the
+ * shape's bounds by default; `alpha` trims it to the image's outline;
+ * `vertices` and `triangles` give a hand-made mesh instead. Grid vertices
+ * are numbered row by row from the top left, `columns + 1` per row.
+ */
+export interface ShapeMesh {
+  /**
+   * Contour mesh: drop grid cells (keeping a one-cell margin) where the
+   * material's image has no pixel with more alpha than this (0..1).
+   *
+   * Range: min 0, max 1.
+   */
+  alpha?: number | null;
+  /**
+   * `[columns, rows]` of grid cells over the shape's bounds.
+   * @default [8, 8]
+   */
+  grid?: Vec2;
+  /**
+   * Triangles of the hand-made mesh: three indices into `vertices`.
+   */
+  triangles?: Vec3[];
+  /**
+   * Hand-made mesh points `[x, y]` in the shape's space (UVs follow the
+   * shape's bounds); replaces the grid.
+   */
+  vertices?: Vec2[];
 }
 
 /**
@@ -3027,10 +3062,21 @@ export type SignalState = "go" | "caution" | "stop";
  */
 export interface Skin {
   /**
+   * How far (world units) weights blend across a joint. Default: a
+   * quarter of the average bone length.
+   */
+  blend?: number | null;
+  /**
    * Node ids, root first, e.g. `["hip", "knee", "ankle"]` where each is a
    * child of the one before.
    */
   bones: string[];
+  /**
+   * Hand weights that override the automatic ones: vertex index to one
+   * weight per bone, in `bones` order (normalised; the four largest
+   * count), e.g. `{"12": [0, 1, 0]}`.
+   */
+  weights?: Record<string, never>;
 }
 
 /**

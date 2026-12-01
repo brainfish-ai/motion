@@ -110,6 +110,30 @@ Bend flat art with the same `skin` that bends 3D meshes. Make a chain of empty b
 - Parent rigid parts, like hands, feet and props, to a bone node. They then follow it without bending.
 - For a walk cycle, give the hip, knee and ankle `rotation` tracks with `"curve": "smooth"` and matching first and last keys, so the loop is seamless. Bob the body with a `position` track at twice the step rate.
 
+### Bending Image Layers
+
+Cut-out art (a PNG on a `rect`) normally only turns on its pivot. Give the shape a `mesh` and it becomes a grid of triangles that `skin` bends smoothly, so an arm curves at the elbow and a sleeve flexes.
+
+```json
+{
+  "sleeve": {
+    "mesh": {
+      "geometry": { "shape": { "rect": [4, 1.2], "mesh": { "grid": [12, 2], "alpha": 0.1 } } },
+      "material": "arm_art",
+      "skin": { "bones": ["shoulder", "elbow", "wrist"], "blend": 0.4, "weights": { "0": [1, 0, 0] } }
+    }
+  }
+}
+```
+
+- `mesh.grid` is `[columns, rows]` of cells over the shape's bounds (default `[8, 8]`). Put more columns along the direction it bends.
+- `mesh.alpha` makes a contour mesh. Grid cells where the material's image has no pixel above this alpha are dropped, keeping a one-cell margin, so empty corners cost nothing and never stretch. Until the image loads it draws as the full grid.
+- `mesh.vertices` and `mesh.triangles` give a hand-made mesh instead: `[x, y]` points in the shape's space and triangles of three indices into them. Triangles with an out-of-range index are skipped. UVs follow the shape's bounds, so points line up with the image.
+- Grid vertices are numbered row by row from the top left, `columns + 1` per row.
+- Weights are automatic, blending across each joint by distance. `skin.blend` sets how far they blend, in world units (default a quarter of the average bone length). `skin.weights` overrides chosen vertices: vertex index to one weight per bone, in `bones` order. Weights are normalised and the four largest count.
+
+<SchemaTable def="ShapeMesh" />
+
 ## Layers
 
 Order 2D art with the node `layer` field rather than z. Each layer sits 0.01 units nearer the camera, and children inherit their parent's layer. Higher layers draw on top, including see-through shapes and text.
