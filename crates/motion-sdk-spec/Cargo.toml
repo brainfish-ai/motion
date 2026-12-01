@@ -10,10 +10,14 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring"]
+default = ["authoring", "svg"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
+# SVG drawings (`svg` on nodes): a small XML/path parser that expands them
+# into shape nodes. Native tools keep it; the browser bundles leave it out
+# (expand such scenes with `motion-sdk expand` first).
+svg = ["authoring"]
 
 [dependencies]
 serde.workspace = true

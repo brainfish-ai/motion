@@ -142,7 +142,7 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             final_mode,
             json,
         } => {
-            let text = std::fs::read_to_string(&scene)?;
+            let text = read_scene(&scene)?;
             let mode = if final_mode {
                 Mode::Final
             } else {
@@ -165,7 +165,7 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             })
         }
         Command::Expand { scene, output } => {
-            let text = std::fs::read_to_string(&scene)?;
+            let text = read_scene(&scene)?;
             let v = validate_str(&text, Mode::Final);
             let Some(parsed) = v.renderable() else {
                 for issue in v.report.errors() {
@@ -187,6 +187,37 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
         }
         Command::Render(args) => render(args),
     }
+}
+
+/// Read a scene, inlining `svg.src` file paths (relative to the scene) so
+/// the engine only ever sees SVG markup.
+fn read_scene(path: &std::path::Path) -> Result<String, BoxError> {
+    let text = std::fs::read_to_string(path)?;
+    if !text.contains("\"svg\"") {
+        return Ok(text);
+    }
+    let Ok(mut doc) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Ok(text); // the validator reports the syntax error
+    };
+    let base = path.parent().unwrap_or(std::path::Path::new("."));
+    let mut nodes: Vec<&mut serde_json::Value> = doc
+        .get_mut("nodes")
+        .and_then(|n| n.as_object_mut())
+        .map(|n| n.values_mut().collect())
+        .unwrap_or_default();
+    for node in nodes.iter_mut() {
+        let Some(src) = node.pointer_mut("/svg/src") else {
+            continue;
+        };
+        let Some(file) = src.as_str().filter(|s| !s.trim_start().starts_with('<')) else {
+            continue;
+        };
+        let full = base.join(file);
+        let markup = std::fs::read_to_string(&full)
+            .map_err(|e| format!("svg file {}: {e}", full.display()))?;
+        *src = serde_json::Value::String(markup);
+    }
+    Ok(serde_json::to_string(&doc)?)
 }
 
 fn parse_format(s: &str) -> Result<ExportFormat, BoxError> {
@@ -286,7 +317,7 @@ fn default_output(scene_path: &Path, name: &str, format: ExportFormat) -> PathBu
 
 fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
     let path = &args.scene;
-    let text = std::fs::read_to_string(path)?;
+    let text = read_scene(path)?;
     let v = validate_str(&text, Mode::Final);
     for issue in v.report.warnings() {
         eprintln!("{issue}");
