@@ -48,7 +48,7 @@ cascades = []
 text3d = ["motion-sdk-spec/authoring"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`):
 # not in the default browser bundles.
-stylise = ["motion-sdk-spec/stylise"]
+stylise = ["motion-sdk-spec/stylise", "motion-graphics"]
 
 [lints]
 workspace = true

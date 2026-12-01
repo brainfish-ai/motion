@@ -59,7 +59,7 @@ const shake = track("camera_rig", "rotation", [], { wiggle: wiggle([0, 0, 1.5], 
 
 ## Where it Runs
 
-Native rendering and export (the CLI) have it. In the browser it is in the optional drawing bundle (`scripts/build-wasm.sh webgpu-authoring-svg`, or `webgl-svg` for the WebGL2 fallback); the default bundles ignore these fields.
+Native rendering and export (the CLI) have it, and in the browser the authoring bundle and the WebGL2 fallback do: `createPlayer` loads the authoring bundle for any scene that uses `stylise`, `rays`, `overlay` or `wiggle`. The small WebGPU player bundle leaves it out.
 
 ## API Reference
 
