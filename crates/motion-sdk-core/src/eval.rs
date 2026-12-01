@@ -34,6 +34,10 @@ pub struct NodeAnim {
     /// Shape morph position (the `morph` property; 0 = the shape's points).
     #[cfg(feature = "layers")]
     pub morph: f32,
+    /// Animated shape stroke trim `[start, end]` (the `trim_start` and
+    /// `trim_end` properties); `None` keeps the shape's own.
+    #[cfg(feature = "layers")]
+    pub trim: [Option<f32>; 2],
 }
 
 /// World units between consecutive 2D layers.
@@ -52,6 +56,8 @@ impl Default for NodeAnim {
             layer: 0.0,
             #[cfg(feature = "layers")]
             morph: 0.0,
+            #[cfg(feature = "layers")]
+            trim: [None; 2],
         }
     }
 }
@@ -85,6 +91,11 @@ impl NodeAnim {
             layer: self.layer + (other.layer - self.layer) * k,
             #[cfg(feature = "layers")]
             morph: self.morph + (other.morph - self.morph) * k,
+            #[cfg(feature = "layers")]
+            trim: [
+                pick(self.trim[0], other.trim[0]),
+                pick(self.trim[1], other.trim[1]),
+            ],
         }
     }
 }
@@ -103,6 +114,10 @@ pub fn apply_node(anim: &mut NodeAnim, property: Property, value: &AnimValue) {
         }
         #[cfg(feature = "layers")]
         (Property::Morph, AnimValue::Scalar(v)) => anim.morph = v.max(0.0),
+        #[cfg(feature = "layers")]
+        (Property::TrimStart, AnimValue::Scalar(v)) => anim.trim[0] = Some(v.clamp(0.0, 1.0)),
+        #[cfg(feature = "layers")]
+        (Property::TrimEnd, AnimValue::Scalar(v)) => anim.trim[1] = Some(v.clamp(0.0, 1.0)),
         _ => {}
     }
 }
@@ -255,6 +270,8 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
         layer: n.layer as f32 * LAYER_DEPTH,
         #[cfg(feature = "layers")]
         morph: 0.0,
+        #[cfg(feature = "layers")]
+        trim: [None; 2],
     }
 }
 

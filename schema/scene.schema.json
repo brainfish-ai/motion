@@ -3853,6 +3853,16 @@
           "const": "morph",
           "description": "Number: blend a shape through its `morph` outlines (0 is the shape's\nown points, 1 the first morph, 1.5 halfway to the second, ...).\nAuthoring builds.",
           "type": "string"
+        },
+        {
+          "const": "trim_start",
+          "description": "Number 0..1: where a shape's stroke starts, as a fraction of its\nlength (overrides `trim[0]`). Authoring builds.",
+          "type": "string"
+        },
+        {
+          "const": "trim_end",
+          "description": "Number 0..1: where a shape's stroke ends, as a fraction of its length\n(overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring\nbuilds.",
+          "type": "string"
         }
       ]
     },
