@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "moves": {
+        "node": "rider",
+        "direction": "right"
+      }
+    },
+    {
+      "relative": {
+        "node": "rider",
+        "side": "right_of",
+        "other": "post",
+        "during": [
+          1.5,
+          2
+        ]
+      }
+    },
+    {
+      "position": {
+        "node": "rider",
+        "value": [
+          4,
+          -1
+        ]
+      }
+    }
+  ]
+}

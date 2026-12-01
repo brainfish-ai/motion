@@ -1,14 +1,15 @@
 {
   "name": "@motion-sdk/scene",
   "version": "0.1.0",
-  "description": "Typed Motion SDK scenes for TypeScript: generated spec types, zero-cost builders, patches and validation.",
+  "description": "Typed Motion SDK scenes for TypeScript: generated spec types, zero-cost builders, patches, validation and motion checks.",
   "license": "MIT OR Apache-2.0",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./verify": "./src/verify.ts"
   },
   "files": [
     "src"

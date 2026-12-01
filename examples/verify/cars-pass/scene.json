@@ -1,0 +1,125 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "red": {
+      "color": "#ff3b30",
+      "unlit": true
+    },
+    "blue": {
+      "color": "#0a84ff",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "car_a": {
+      "transform": {
+        "position": [
+          -6,
+          1,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              2,
+              1
+            ],
+            "radius": 0.1
+          }
+        },
+        "material": "blue"
+      }
+    },
+    "car_b": {
+      "transform": {
+        "position": [
+          6,
+          -1,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              2,
+              1
+            ],
+            "radius": 0.1
+          }
+        },
+        "material": "red"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "loop": "once",
+    "tracks": {
+      "a": {
+        "target": "car_a",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -6,
+              1,
+              0
+            ]
+          },
+          {
+            "t": 2,
+            "value": [
+              6,
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      "b": {
+        "target": "car_b",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              6,
+              -1,
+              0
+            ]
+          },
+          {
+            "t": 2,
+            "value": [
+              -6,
+              -1,
+              0
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

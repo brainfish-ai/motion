@@ -1,0 +1,103 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "ink": {
+      "color": "#f4f1ea",
+      "unlit": true
+    },
+    "blue": {
+      "color": "#0a84ff",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "planet": {
+      "transform": {
+        "position": [
+          0,
+          -2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 1.5
+          }
+        },
+        "material": "blue"
+      }
+    },
+    "moon": {
+      "transform": {
+        "position": [
+          -4,
+          1.5,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 0.4
+          }
+        },
+        "material": "ink"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "loop": "once",
+    "tracks": {
+      "drift": {
+        "target": "moon",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -4,
+              1.5,
+              0
+            ]
+          },
+          {
+            "t": 1,
+            "value": [
+              0,
+              -3,
+              0
+            ]
+          },
+          {
+            "t": 2,
+            "value": [
+              4,
+              1.5,
+              0
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
