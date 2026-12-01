@@ -1,0 +1,25 @@
+{
+  "checks": [
+    {
+      "planted": {
+        "node": "foot",
+        "during": [
+          0.5,
+          1.2
+        ]
+      }
+    },
+    {
+      "reaches": {
+        "node": "foot",
+        "target": "goal"
+      }
+    },
+    {
+      "attached": {
+        "node": "flag",
+        "to": "hip"
+      }
+    }
+  ]
+}

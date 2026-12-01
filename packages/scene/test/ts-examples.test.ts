@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import cityBlock from "../../../examples/ts/city-block.ts";
 import svgPainter from "../../../examples/ts/svg-painter.ts";
+import rigWalk, { rigChecks } from "../../../examples/ts/rig-walk.ts";
 
 const committed = (path: string) => JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8"));
 
@@ -13,4 +14,9 @@ test("examples/ts/city-block.ts emits examples/benchmarks/city-block.json", () =
 
 test("examples/ts/svg-painter.ts emits examples/svg-painter.json", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(svgPainter)), committed("examples/svg-painter.json"));
+});
+
+test("examples/ts/rig-walk.ts emits examples/rig-walk.json and its checks", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(rigWalk)), committed("examples/rig-walk.json"));
+  assert.deepEqual(JSON.parse(JSON.stringify(rigChecks)), committed("examples/rig-walk.checks.json"));
 });

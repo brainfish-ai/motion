@@ -1,0 +1,133 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { aim, attach, crowd, expect, goal, hand, ik, lag, limb, limit, svg, track, key, walk, type Vec3 } from "../src/index.ts";
+
+const leg = `<svg viewBox="0 0 10 20"><g id="leg"><path d="M5 0 L5 20"/></g><circle id="hat" r="1"/></svg>`;
+
+test("goal, ik and constraints build plain JSON", () => {
+  assert.deepEqual(goal([1, 2]), { transform: { position: [1, 2, 0] } });
+  assert.deepEqual(goal([1, 2, 3], { parent: "spear", plant: [[0, 1]] }), { parent: "spear", plant: [[0, 1]], transform: { position: [1, 2, 3] } });
+  assert.deepEqual(ik("hand.goal", { bend: "cw", soft: 0.1 }), { target: "hand.goal", bend: "cw", soft: 0.1 });
+  assert.deepEqual(attach("hand", { influence: 0.5 }), { attach: { to: "hand", influence: 0.5 } });
+  assert.deepEqual(aim("fly", { axis: "y" }), { aim: { at: "fly", axis: "y" } });
+  assert.deepEqual(limit([-30, 30]), { limit: { rotation: [-30, 30] } });
+});
+
+test("limb() puts ik on the last joint and svg() accepts joint overrides", () => {
+  const drawing = svg(leg, { bones: { leg: { pivot: [5, 0], joints: [[5, 10], [5, 20]] } } });
+  const rigged = limb(drawing, "leg", { target: "foot", bend: "ccw" });
+  assert.deepEqual(rigged.with, { "leg.joint2": { ik: { chain: 2, target: "foot", bend: "ccw" } } });
+  assert.equal(drawing.with, undefined, "limb() copies");
+  assert.throws(() => limb(svg(leg, { bones: { leg: {} } }), "leg", { target: "foot" }), /no joints/);
+  // Generated limb nodes are valid `with` keys; joints past the last are not.
+  svg(leg, { bones: { leg: { joints: [[5, 10]] } }, with: { "leg.joint1": { opacity: 1 }, "leg.shape": { opacity: 1 } } });
+  assert.throws(() => svg(leg, { bones: { leg: { joints: [[5, 10]] } }, with: { "leg.joint2": {} } }), /has 1 joint/);
+  assert.throws(() => svg(leg, { with: { "hat.joint1": {} } }), /not an id/);
+});
+
+test("lag() trails a track and overshoots by about the asked amount", () => {
+  const nod = track("head", "rotation", [key(0, [0, 0, 0]), key(1, [0, 0, 10])]);
+  const l = lag(nod, { target: "plume", delay: 0.1, overshoot: 0.25 });
+  assert.equal(l.target, "plume");
+  assert.deepEqual(
+    l.keyframes?.map((k) => k.t),
+    [0.1, 1.1],
+  );
+  const { stiffness = 170, damping = 26 } = l.spring ?? {};
+  const zeta = damping / (2 * Math.sqrt(stiffness));
+  const os = Math.exp((-zeta * Math.PI) / Math.sqrt(1 - zeta * zeta));
+  assert.ok(Math.abs(os - 0.25) < 0.01, `overshoot ${os}`);
+  assert.equal(nod.target, "head", "lag() copies");
+});
+
+/** Value of a linear position track at `t`. */
+function sample(keys: { t: number; value: unknown }[], t: number): Vec3 {
+  const k = keys as { t: number; value: Vec3 }[];
+  if (t <= k[0]!.t) return k[0]!.value;
+  for (let i = 1; i < k.length; i++) {
+    if (t <= k[i]!.t) {
+      const a = k[i - 1]!;
+      const b = k[i]!;
+      const u = (t - a.t) / (b.t - a.t || 1);
+      return a.value.map((v, j) => v + (b.value[j]! - v) * u) as Vec3;
+    }
+  }
+  return k[k.length - 1]!.value;
+}
+
+for (const view of ["side", "front", "three-quarter"] as const) {
+  test(`walk() plants each foot and travels (${view})`, () => {
+    const w = walk({ feet: ["fl", "fr"], body: "hero", from: [0, 1], ground: -1, duration: 2, view });
+    assert.deepEqual(Object.keys(w.nodes), ["fl", "fr"]);
+    assert.ok(w.plants[0].length >= 2 && w.plants[1].length >= 2);
+    for (const [k, id] of (["fl", "fr"] as const).entries()) {
+      assert.deepEqual(w.nodes[id]!.plant, w.plants[k]);
+      const keys = w.tracks[`${id}.walk`]!.keyframes!;
+      assert.ok(keys.every((x) => x.easing === "linear"));
+      for (const [a, b] of w.plants[k]) {
+        const p = sample(keys, a);
+        for (let s = 0; s <= 10; s++) assert.deepEqual(sample(keys, a + ((b - a) * s) / 10), p);
+      }
+      // Between contacts the foot arcs up off the line between its spots.
+      const [w0, w1] = [w.plants[k][0]!, w.plants[k][1]!];
+      const [p0, p1] = [sample(keys, w0[1]), sample(keys, w1[0])];
+      const mid = sample(keys, (w0[1] + w1[0]) / 2);
+      assert.ok(mid[1] > (p0[1] + p1[1]) / 2 + 0.03, `${view}: ${mid} between ${p0} and ${p1}`);
+      assert.notDeepEqual(p0, p1);
+    }
+    const body = w.tracks["hero.walk"]!.keyframes!;
+    const [x0, y0] = body[0]!.value as Vec3;
+    const [x1, y1] = body.at(-1)!.value as Vec3;
+    if (view === "side") assert.ok(x1 - x0 > 1.5 && Math.abs(y1 - y0) < 0.1);
+    if (view === "front") assert.ok(Math.abs(x1 - x0) < 0.1 && y1 < y0 - 0.3);
+    if (view === "three-quarter") assert.ok(x1 > x0 + 1 && y1 < y0);
+    assert.equal(w.checks.length, w.plants[0].length + w.plants[1].length);
+    assert.deepEqual(w.checks[0], { planted: { node: "fl", during: w.plants[0][0] } });
+  });
+}
+
+test("walk() alternates feet and swings arms against them", () => {
+  const w = walk({ feet: ["fl", "fr"], body: "hero", from: [0, 0], ground: -1, duration: 2, arms: ["al", "ar"], ankles: ["al.j", "ar.j"] });
+  const firstL = w.plants[0][0]!;
+  const firstR = w.plants[1][0]!;
+  assert.notDeepEqual(firstL, firstR);
+  assert.equal((w.checks[0] as { planted: { node: string } }).planted.node, "al.j");
+  const l = w.tracks["al.swing"]!.keyframes![0]!.value as Vec3;
+  const r = w.tracks["ar.swing"]!.keyframes![0]!.value as Vec3;
+  assert.ok(Math.abs(l[2] + r[2]) < 1e-6 && Math.abs(l[2]) > 10);
+});
+
+test("crowd() jitters walkers out of step, the same way every time", () => {
+  const a = { feet: ["a.l", "a.r"] as [string, string], body: "a", from: [0, 0] as [number, number], ground: -1, duration: 2 };
+  const b = { ...a, feet: ["b.l", "b.r"] as [string, string], body: "b" };
+  const c1 = crowd([a, b], { seed: 7 });
+  const c2 = crowd([a, b], { seed: 7 });
+  assert.deepEqual(c1, c2);
+  assert.ok(c1.nodes["a.l"] && c1.nodes["b.r"] && c1.tracks["b.walk"]);
+  assert.notDeepEqual(c1.nodes["a.l"]!.plant, c1.nodes["b.l"]!.plant);
+  assert.notDeepEqual(crowd([a, b], { seed: 8 }), c1);
+});
+
+test("hand poses: six bend tables, eased tracks per finger", () => {
+  assert.deepEqual(Object.keys(hand.poses).sort(), ["fist", "grip", "open", "pinch", "point", "relaxed"]);
+  assert.equal(hand.poses.point.index, 0);
+  assert.ok(hand.poses.fist.middle > 90);
+  assert.deepEqual(hand.mix("open", "fist", 0.5).index, 50);
+  const t = hand.tracks({ index: "h#index", thumb: "h#thumb" }, [hand.pose("open", 0), hand.pose("point", 1, { blend: 0.2 })]);
+  assert.deepEqual(Object.keys(t), ["h#index.pose", "h#thumb.pose"]);
+  assert.equal(t["h#thumb.pose"]!.property, "bend");
+  assert.deepEqual(
+    t["h#thumb.pose"]!.keyframes!.map((k) => [k.t, k.value]),
+    [
+      [0, 0],
+      [0.8, 0],
+      [1, 50],
+    ],
+  );
+});
+
+test("rig checks", () => {
+  assert.deepEqual(expect("foot").planted({ during: [0, 1] }), { planted: { node: "foot", during: [0, 1] } });
+  assert.deepEqual(expect("foot").reaches("goal", { tolPx: 3 }), { reaches: { node: "foot", target: "goal", tol_px: 3 } });
+  assert.deepEqual(expect("spear").attachedTo("hand"), { attached: { node: "spear", to: "hand" } });
+});

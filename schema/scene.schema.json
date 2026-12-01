@@ -1,5 +1,50 @@
 {
   "$defs": {
+    "Aim": {
+      "additionalProperties": false,
+      "description": "Turn in the screen plane so `axis` points at `at` (Blender's Damped\nTrack).",
+      "properties": {
+        "at": {
+          "description": "Node to point at.",
+          "type": "string"
+        },
+        "axis": {
+          "$ref": "#/$defs/AimAxis",
+          "description": "The node's own axis that points (default `x`)."
+        },
+        "influence": {
+          "description": "0..1: how far it turns toward the target.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "offset": {
+          "description": "Extra turn in degrees on top (positive is counter-clockwise).",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "type": "object"
+    },
+    "AimAxis": {
+      "description": "The local axis an `aim` points.",
+      "oneOf": [
+        {
+          "const": "x",
+          "description": "Local +X.",
+          "type": "string"
+        },
+        {
+          "const": "y",
+          "description": "Local +Y.",
+          "type": "string"
+        }
+      ]
+    },
     "AnimValue": {
       "anyOf": [
         {
@@ -20,6 +65,31 @@
         }
       ],
       "description": "A keyframe value: number, `[x,y,z]` or hex color."
+    },
+    "Attach": {
+      "additionalProperties": false,
+      "description": "Move with `to` as if parented to it in the rest pose; the node's own\nkeyed motion still plays on top.",
+      "properties": {
+        "influence": {
+          "description": "0..1: how far the node follows (0 = not at all).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "keep": {
+          "$ref": "#/$defs/Keep",
+          "description": "`offset` (default) keeps where the node sits relative to `to` in\nthe rest pose; `snap` puts its origin on `to`'s origin."
+        },
+        "to": {
+          "description": "Node to follow.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
     },
     "AudioClip": {
       "additionalProperties": false,
@@ -207,6 +277,21 @@
         }
       },
       "type": "object"
+    },
+    "Bend": {
+      "description": "Bend direction of a 2D chain at its joints.",
+      "oneOf": [
+        {
+          "const": "cw",
+          "description": "Clockwise: each bone turns right from the one before.",
+          "type": "string"
+        },
+        {
+          "const": "ccw",
+          "description": "Counter-clockwise: each bone turns left from the one before.",
+          "type": "string"
+        }
+      ]
     },
     "Blend": {
       "description": "Blend mode of a material.",
@@ -723,6 +808,50 @@
         "legacy"
       ],
       "type": "string"
+    },
+    "Constraint": {
+      "description": "One constraint on a node; a node's `constrain` list applies in order,\nafter its parents' and after any IK that moves it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Move with another node as if parented to it (a spear in a hand, a\nhand on an oar).",
+          "properties": {
+            "attach": {
+              "$ref": "#/$defs/Attach"
+            }
+          },
+          "required": [
+            "attach"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Turn so an axis points at another node (eyes, heads, turrets).",
+          "properties": {
+            "aim": {
+              "$ref": "#/$defs/Aim"
+            }
+          },
+          "required": [
+            "aim"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Clamp the node's in-plane turn relative to its parent.",
+          "properties": {
+            "limit": {
+              "$ref": "#/$defs/Limit"
+            }
+          },
+          "required": [
+            "limit"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Counter": {
       "additionalProperties": false,
@@ -2030,6 +2159,21 @@
       },
       "type": "object"
     },
+    "Ground": {
+      "additionalProperties": false,
+      "description": "The floor for planted goals: `plant` goals' position keys never go\nbelow `y`.",
+      "properties": {
+        "y": {
+          "description": "World height of the floor.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "y"
+      ],
+      "type": "object"
+    },
     "HorizonGlow": {
       "additionalProperties": false,
       "description": "Emissive light hugging the horizon, brightest at `azimuth`.",
@@ -2069,6 +2213,66 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Ik": {
+      "additionalProperties": false,
+      "description": "Inverse kinematics: turn the bones above this node (the chain's end,\ne.g. an ankle) so it reaches `target`. Without a `pole` the chain bends\nin the screen plane (2D rigs).",
+      "properties": {
+        "bend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bend"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which way a 2D chain bends at its joints, as seen on screen.\nDefault: the way the keyed pose already bends (counter-clockwise\nwhen straight)."
+        },
+        "chain": {
+          "description": "Bones above this node that turn: 1 aims the parent, 2 (default)\nbends parent and grandparent (thigh and shin, upper arm and\nforearm), more are solved with FABRIK.",
+          "format": "uint32",
+          "maximum": 16,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "iterations": {
+          "description": "FABRIK passes for chains longer than 2 (default 12).",
+          "format": "uint32",
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "mix": {
+          "description": "How much the solve wins over the keyed pose, 0..1 (blends joint\nangles). Animate it with an `ik_mix` track to switch between IK\nand keyed (FK) motion.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "pole": {
+          "description": "3D limbs: a node the middle joint points toward (a knee or elbow\nhint). The chain then bends in 3D instead of the screen plane.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "soft": {
+          "description": "Ease into full reach over this fraction of the chain's length\n(0..0.5), so knees and elbows don't snap straight. The end then\nstops just short of far goals.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "target": {
+          "description": "Node to reach: its world position (usually an empty goal node keyed\non the timeline, or one that `plant` holds still).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target"
+      ],
       "type": "object"
     },
     "Instance": {
@@ -2369,6 +2573,21 @@
             "scatter"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "Keep": {
+      "description": "What `attach` keeps from the rest pose.",
+      "oneOf": [
+        {
+          "const": "offset",
+          "description": "The node's offset and turn relative to the target in the rest pose.",
+          "type": "string"
+        },
+        {
+          "const": "snap",
+          "description": "Only the turn: the node's origin sits on the target's origin.",
+          "type": "string"
         }
       ]
     },
@@ -2674,6 +2893,33 @@
           "description": "Shadow look for the shadow-casting light."
         }
       },
+      "type": "object"
+    },
+    "Limit": {
+      "additionalProperties": false,
+      "description": "Keep the node's in-plane rotation relative to its parent within\n`rotation` (applied after IK, so a solved knee can't bend backwards).",
+      "properties": {
+        "influence": {
+          "description": "0..1: how strongly the limit holds.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "rotation": {
+          "description": "`[min, max]` degrees about Z, relative to the parent (positive is\ncounter-clockwise).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "rotation"
+      ],
       "type": "object"
     },
     "LoopMode": {
@@ -3134,6 +3380,13 @@
           ],
           "description": "Replaces the material's base color for this node only, so one\nmaterial can serve many differently colored nodes (animated `color`\ntracks still win). Per-instance colors multiply it."
         },
+        "constrain": {
+          "description": "Constraints applied in order after the keyed pose and IK: `attach`,\n`aim`, `limit` (see `Constraint`). Authoring builds.",
+          "items": {
+            "$ref": "#/$defs/Constraint"
+          },
+          "type": "array"
+        },
         "flood": {
           "anyOf": [
             {
@@ -3155,6 +3408,17 @@
             }
           ],
           "description": "Ride a path from `paths` (adds to `transform.position`; turns to\nface along the path)."
+        },
+        "ik": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ik"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Inverse kinematics: turn the bones above this node so it reaches a\ngoal (see `Ik`). Authoring builds."
         },
         "interactive": {
           "description": "Whether pointer events (hover/click triggers) hit this node.",
@@ -3209,6 +3473,19 @@
               "type": "null"
             }
           ]
+        },
+        "plant": {
+          "description": "Foot contacts: `[start, end]` seconds windows in which this goal's\nkeyed position holds still (the value at `start`), so a foot solved\nonto it can't slide. Root-level nodes only (their position is their\nworld position). Applied to the main timeline when the scene\nexpands. Authoring builds.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
         },
         "repeat": {
           "anyOf": [
@@ -3929,6 +4206,11 @@
         {
           "const": "bend",
           "description": "Number, degrees: curl a skinned limb. On a bone in a mesh's\n`skin.bones` (or an `svg` part with `joints`), every bone after it in\nthe chain turns by an equal share, so the limb curves smoothly at its\njoints (positive bends counter-clockwise). Becomes rotation tracks on\nthose bones when the scene expands. Authoring builds.",
+          "type": "string"
+        },
+        {
+          "const": "ik_mix",
+          "description": "Number 0..1: how much a node's `ik` wins over its keyed pose\n(overrides `ik.mix`): 0 is keyed (FK) motion, 1 the full solve.\nAuthoring builds.",
           "type": "string"
         }
       ]
@@ -6600,6 +6882,17 @@
       "default": {},
       "description": "Named export targets (`x_square`, `slide`, ...).",
       "type": "object"
+    },
+    "ground": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Ground"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The floor for `plant` goals: their position keys never go below\nit. Authoring builds."
     },
     "lighting": {
       "$ref": "#/$defs/Lighting",

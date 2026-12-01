@@ -1,0 +1,115 @@
+{
+  "checks": [
+    {
+      "planted": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          0,
+          0.62
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          1,
+          1.62
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          2,
+          2.62
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-l.joint2",
+        "during": [
+          3,
+          3.62
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          0,
+          0.12
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          0.5,
+          1.12
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          1.5,
+          2.12
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          2.5,
+          3.12
+        ]
+      }
+    },
+    {
+      "planted": {
+        "node": "soldier#leg-r.joint2",
+        "during": [
+          3.5,
+          4
+        ]
+      }
+    },
+    {
+      "reaches": {
+        "node": "soldier#leg-l.joint2",
+        "target": "foot-l"
+      }
+    },
+    {
+      "reaches": {
+        "node": "soldier#leg-r.joint2",
+        "target": "foot-r"
+      }
+    },
+    {
+      "reaches": {
+        "node": "soldier#arm-r.joint2",
+        "target": "grip"
+      }
+    },
+    {
+      "attached": {
+        "node": "soldier#arm-r.joint2",
+        "to": "spear"
+      }
+    },
+    {
+      "attached": {
+        "node": "spear",
+        "to": "soldier"
+      }
+    }
+  ]
+}

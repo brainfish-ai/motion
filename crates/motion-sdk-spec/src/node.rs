@@ -98,6 +98,24 @@ pub struct Node {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flood: Option<crate::Flood>,
+    /// Inverse kinematics: turn the bones above this node so it reaches a
+    /// goal (see `Ik`). Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ik: Option<crate::Ik>,
+    /// Constraints applied in order after the keyed pose and IK: `attach`,
+    /// `aim`, `limit` (see `Constraint`). Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constrain: Vec<crate::Constraint>,
+    /// Foot contacts: `[start, end]` seconds windows in which this goal's
+    /// keyed position holds still (the value at `start`), so a foot solved
+    /// onto it can't slide. Root-level nodes only (their position is their
+    /// world position). Applied to the main timeline when the scene
+    /// expands. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plant: Vec<[f64; 2]>,
     /// An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
     /// one (see `Svg`). In the browser it loads the authoring bundle (or the
     /// WebGL2 fallback); `motion-sdk expand` turns it into plain shapes.
@@ -170,6 +188,24 @@ impl Node {
             return true;
         }
         self.use_prefab.is_some() || self.repeat.is_some() || self.shatters()
+    }
+
+    /// Visit the node ids this node's `ik` and `constrain` refer to.
+    #[cfg(feature = "authoring")]
+    pub fn rig_refs(&mut self, mut f: impl FnMut(&mut String)) {
+        if let Some(ik) = &mut self.ik {
+            f(&mut ik.target);
+            if let Some(p) = &mut ik.pole {
+                f(p);
+            }
+        }
+        for c in &mut self.constrain {
+            match c {
+                crate::Constraint::Attach(a) => f(&mut a.to),
+                crate::Constraint::Aim(a) => f(&mut a.at),
+                crate::Constraint::Limit(_) => {}
+            }
+        }
     }
 
     /// Breaks apart at some point (`shatter`, authoring builds only).

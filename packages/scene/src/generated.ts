@@ -44,6 +44,11 @@ export interface Scene {
    */
   exports?: { [id: string]: ExportTarget };
   /**
+   * The floor for `plant` goals: their position keys never go below
+   * it. Authoring builds.
+   */
+  ground?: Ground | null;
+  /**
    * @default {"lights": {}, "rig": "studio_soft", "rig_intensity": 1, "shadows": {"softness": 1, "strength": 1}}
    */
   lighting?: Lighting;
@@ -121,9 +126,64 @@ export interface Scene {
 }
 
 /**
+ * Turn in the screen plane so `axis` points at `at` (Blender's Damped
+ * Track).
+ */
+export interface Aim {
+  /**
+   * Node to point at.
+   */
+  at: string;
+  /**
+   * The node's own axis that points (default `x`).
+   */
+  axis?: AimAxis;
+  /**
+   * 0..1: how far it turns toward the target.
+   *
+   * Range: min 0, max 1.
+   */
+  influence?: number;
+  /**
+   * Extra turn in degrees on top (positive is counter-clockwise).
+   */
+  offset?: number;
+}
+
+/**
+ * The local axis an `aim` points.
+ *
+ * - `"x"`: Local +X.
+ * - `"y"`: Local +Y.
+ */
+export type AimAxis = "x" | "y";
+
+/**
  * A keyframe value: number, `[x,y,z]` or hex color.
  */
 export type AnimValue = number | Vec3 | Color;
+
+/**
+ * Move with `to` as if parented to it in the rest pose; the node's own
+ * keyed motion still plays on top.
+ */
+export interface Attach {
+  /**
+   * 0..1: how far the node follows (0 = not at all).
+   *
+   * Range: min 0, max 1.
+   */
+  influence?: number;
+  /**
+   * `offset` (default) keeps where the node sits relative to `to` in
+   * the rest pose; `snap` puts its origin on `to`'s origin.
+   */
+  keep?: Keep;
+  /**
+   * Node to follow.
+   */
+  to: string;
+}
 
 /**
  * One sound placed on the timeline.
@@ -254,6 +314,14 @@ export interface Beats {
    */
   times?: number[];
 }
+
+/**
+ * Bend direction of a 2D chain at its joints.
+ *
+ * - `"cw"`: Clockwise: each bone turns right from the one before.
+ * - `"ccw"`: Counter-clockwise: each bone turns left from the one before.
+ */
+export type Bend = "cw" | "ccw";
 
 /**
  * Blend mode of a material.
@@ -552,6 +620,34 @@ export interface Clouds {
 export type Color = `#${string}`;
 
 export type ColorManagement = "linear" | "legacy";
+
+/**
+ * One constraint on a node; a node's `constrain` list applies in order,
+ * after its parents' and after any IK that moves it.
+ */
+export type Constraint = {
+  /**
+   * Move with another node as if parented to it (a spear in a hand, a
+   * hand on an oar).
+   */
+  attach: Attach;
+  aim?: never;
+  limit?: never;
+} | {
+  /**
+   * Turn so an axis points at another node (eyes, heads, turrets).
+   */
+  aim: Aim;
+  attach?: never;
+  limit?: never;
+} | {
+  /**
+   * Clamp the node's in-plane turn relative to its parent.
+   */
+  limit: Limit;
+  attach?: never;
+  aim?: never;
+};
 
 /**
  * A number counting from `from` to `to`.
@@ -1416,6 +1512,17 @@ export interface Grade {
 }
 
 /**
+ * The floor for planted goals: `plant` goals' position keys never go
+ * below `y`.
+ */
+export interface Ground {
+  /**
+   * World height of the floor.
+   */
+  y: number;
+}
+
+/**
  * Emissive light hugging the horizon, brightest at `azimuth`.
  */
 export interface HorizonGlow {
@@ -1449,6 +1556,62 @@ export interface HorizonGlow {
    * @default 120
    */
   width?: number;
+}
+
+/**
+ * Inverse kinematics: turn the bones above this node (the chain's end,
+ * e.g. an ankle) so it reaches `target`. Without a `pole` the chain bends
+ * in the screen plane (2D rigs).
+ */
+export interface Ik {
+  /**
+   * Which way a 2D chain bends at its joints, as seen on screen.
+   * Default: the way the keyed pose already bends (counter-clockwise
+   * when straight).
+   */
+  bend?: Bend | null;
+  /**
+   * Bones above this node that turn: 1 aims the parent, 2 (default)
+   * bends parent and grandparent (thigh and shin, upper arm and
+   * forearm), more are solved with FABRIK.
+   *
+   * Range: min 1, max 16.
+   * Integer.
+   */
+  chain?: number;
+  /**
+   * FABRIK passes for chains longer than 2 (default 12).
+   *
+   * Range: min 1, max 64.
+   * Integer.
+   */
+  iterations?: number;
+  /**
+   * How much the solve wins over the keyed pose, 0..1 (blends joint
+   * angles). Animate it with an `ik_mix` track to switch between IK
+   * and keyed (FK) motion.
+   *
+   * Range: min 0, max 1.
+   */
+  mix?: number;
+  /**
+   * 3D limbs: a node the middle joint points toward (a knee or elbow
+   * hint). The chain then bends in 3D instead of the screen plane.
+   */
+  pole?: string | null;
+  /**
+   * Ease into full reach over this fraction of the chain's length
+   * (0..0.5), so knees and elbows don't snap straight. The end then
+   * stops just short of far goals.
+   *
+   * Range: min 0, max 0.5.
+   */
+  soft?: number;
+  /**
+   * Node to reach: its world position (usually an empty goal node keyed
+   * on the timeline, or one that `plant` holds still).
+   */
+  target: string;
 }
 
 /**
@@ -1629,6 +1792,14 @@ export type Instances = {
 };
 
 /**
+ * What `attach` keeps from the rest pose.
+ *
+ * - `"offset"`: The node's offset and turn relative to the target in the rest pose.
+ * - `"snap"`: Only the turn: the node's origin sits on the target's origin.
+ */
+export type Keep = "offset" | "snap";
+
+/**
  * A keyframe: a value at time `t` (seconds).
  */
 export interface Keyframe {
@@ -1801,6 +1972,24 @@ export interface Lighting {
    * @default {"softness": 1, "strength": 1}
    */
   shadows?: Shadows;
+}
+
+/**
+ * Keep the node's in-plane rotation relative to its parent within
+ * `rotation` (applied after IK, so a solved knee can't bend backwards).
+ */
+export interface Limit {
+  /**
+   * 0..1: how strongly the limit holds.
+   *
+   * Range: min 0, max 1.
+   */
+  influence?: number;
+  /**
+   * `[min, max]` degrees about Z, relative to the parent (positive is
+   * counter-clockwise).
+   */
+  rotation: Vec2;
 }
 
 /**
@@ -2075,6 +2264,11 @@ export interface Node {
    */
   color?: Color | null;
   /**
+   * Constraints applied in order after the keyed pose and IK: `attach`,
+   * `aim`, `limit` (see `Constraint`). Authoring builds.
+   */
+  constrain?: Constraint[];
+  /**
    * Simulated water over an area around this node (see `Flood`).
    */
   flood?: Flood | null;
@@ -2083,6 +2277,11 @@ export interface Node {
    * face along the path).
    */
   follow?: Follow | null;
+  /**
+   * Inverse kinematics: turn the bones above this node so it reaches a
+   * goal (see `Ik`). Authoring builds.
+   */
+  ik?: Ik | null;
   /**
    * Whether pointer events (hover/click triggers) hit this node.
    */
@@ -2121,6 +2320,14 @@ export interface Node {
    */
   parent?: string | null;
   particles?: Particles | null;
+  /**
+   * Foot contacts: `[start, end]` seconds windows in which this goal's
+   * keyed position holds still (the value at `start`), so a foot solved
+   * onto it can't slide. Root-level nodes only (their position is their
+   * world position). Applied to the main timeline when the scene
+   * expands. Authoring builds.
+   */
+  plant?: Vec2[];
   /**
    * Stamp out copies of this node (and its prefab) as `<id>.<k>`.
    */
@@ -2535,8 +2742,9 @@ export type Projection = "perspective" | "orthographic";
  * - `"trim_start"`: Number 0..1: where a shape's stroke starts, as a fraction of its length (overrides `trim[0]`). Authoring builds.
  * - `"trim_end"`: Number 0..1: where a shape's stroke ends, as a fraction of its length (overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring builds.
  * - `"bend"`: Number, degrees: curl a skinned limb. On a bone in a mesh's `skin.bones` (or an `svg` part with `joints`), every bone after it in the chain turns by an equal share, so the limb curves smoothly at its joints (positive bends counter-clockwise). Becomes rotation tracks on those bones when the scene expands. Authoring builds.
+ * - `"ik_mix"`: Number 0..1: how much a node's `ik` wins over its keyed pose (overrides `ik.mix`): 0 is keyed (FK) motion, 1 the full solve. Authoring builds.
  */
-export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph" | "trim_start" | "trim_end" | "bend";
+export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph" | "trim_start" | "trim_end" | "bend" | "ik_mix";
 
 /**
  * Pin a property of a node (or `$camera`) to a value.
@@ -4303,6 +4511,31 @@ export interface Checks {
 }
 
 /**
+ * Staying attached to another node.
+ */
+export interface AttachedCheck {
+  /**
+   * `[start, end]` seconds (default: the whole timeline). The offset at
+   * the start is the one kept.
+   */
+  during?: Vec2 | null;
+  /**
+   * Node id (the held thing, or the hand).
+   */
+  node: string;
+  /**
+   * The node it should move with.
+   */
+  to: string;
+  /**
+   * Largest allowed drift in canvas pixels (default 2).
+   *
+   * Range: min 0.
+   */
+  tol_px?: number | null;
+}
+
+/**
  * One expectation about a node. Times are seconds on the scene timeline;
  * `during` defaults to the whole timeline `[0, duration]`. Positions are
  * world units; screen predicates (overlap, side, frame) use the camera's
@@ -4329,6 +4562,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node's world position changes by at most `tol` over `during`.
@@ -4349,6 +4585,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node's world position at time `at` (default: the end) is `value`.
@@ -4369,6 +4608,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node's rotation about `axis` changes by `degrees` over `during`.
@@ -4389,6 +4631,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node's scale changes by `factor`, or reaches `to`, over `during`.
@@ -4409,6 +4654,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node is shown (visible, opacity above 0.01) at every sample of
@@ -4430,6 +4678,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node is not shown at any sample of `during`.
@@ -4450,6 +4701,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * Opacity starts at or below 0.1 and ends at or above 0.9 over `during`.
@@ -4470,6 +4724,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * Opacity starts at or above 0.9 and ends at or below 0.1 over `during`.
@@ -4490,6 +4747,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node is first shown before `other` is first shown (by at least
@@ -4511,6 +4771,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node's animation (position, rotation, scale or opacity) finishes
@@ -4532,6 +4795,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * On screen, the node's bounds touch `other`'s at some sample of
@@ -4553,6 +4819,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * On screen, the node's bounds never touch `other`'s during `during`.
@@ -4573,6 +4842,9 @@ export type Check = {
   relative?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * On screen, the node's centre is on this side of `other`'s centre at
@@ -4594,6 +4866,9 @@ export type Check = {
   does_not_overlap?: never;
   stays_in_frame?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node's on-screen bounds stay inside the frame (less `margin`)
@@ -4615,6 +4890,9 @@ export type Check = {
   does_not_overlap?: never;
   relative?: never;
   color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 } | {
   /**
    * The node's color (animated `color`, else node `color`, else its
@@ -4636,6 +4914,84 @@ export type Check = {
   does_not_overlap?: never;
   relative?: never;
   stays_in_frame?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
+} | {
+  /**
+   * A planted foot (or any node) holds still on screen over `during`:
+   * it slides at most `tol_px` canvas pixels. Use it on the ankle or toe
+   * node for each `plant` window.
+   */
+  planted: PlantedCheck;
+  moves?: never;
+  stays_still?: never;
+  position?: never;
+  rotates?: never;
+  scales?: never;
+  visible?: never;
+  hidden?: never;
+  fades_in?: never;
+  fades_out?: never;
+  appears_before?: never;
+  before?: never;
+  overlaps?: never;
+  does_not_overlap?: never;
+  relative?: never;
+  stays_in_frame?: never;
+  color?: never;
+  reaches?: never;
+  attached?: never;
+} | {
+  /**
+   * An IK chain's end node sits on its goal (`target`) at every sample
+   * of `during`, within `tol_px` pixels: fails when the goal is out of
+   * reach.
+   */
+  reaches: ReachesCheck;
+  moves?: never;
+  stays_still?: never;
+  position?: never;
+  rotates?: never;
+  scales?: never;
+  visible?: never;
+  hidden?: never;
+  fades_in?: never;
+  fades_out?: never;
+  appears_before?: never;
+  before?: never;
+  overlaps?: never;
+  does_not_overlap?: never;
+  relative?: never;
+  stays_in_frame?: never;
+  color?: never;
+  planted?: never;
+  attached?: never;
+} | {
+  /**
+   * The node keeps its offset from `to` (as if parented to it) over
+   * `during`, within `tol_px` pixels: a hand stays on an oar, a spear in
+   * a hand.
+   */
+  attached: AttachedCheck;
+  moves?: never;
+  stays_still?: never;
+  position?: never;
+  rotates?: never;
+  scales?: never;
+  visible?: never;
+  hidden?: never;
+  fades_in?: never;
+  fades_out?: never;
+  appears_before?: never;
+  before?: never;
+  overlaps?: never;
+  does_not_overlap?: never;
+  relative?: never;
+  stays_in_frame?: never;
+  color?: never;
+  planted?: never;
+  reaches?: never;
 };
 
 /**
@@ -4762,6 +5118,27 @@ export interface PairCheck {
 }
 
 /**
+ * Holding still on screen, in pixels.
+ */
+export interface PlantedCheck {
+  /**
+   * `[start, end]` seconds: the plant window (default: the whole
+   * timeline).
+   */
+  during?: Vec2 | null;
+  /**
+   * Node id (the foot, ankle or toe).
+   */
+  node: string;
+  /**
+   * Largest allowed slide in canvas pixels (default 4).
+   *
+   * Range: min 0.
+   */
+  tol_px?: number | null;
+}
+
+/**
  * A world position at one time.
  */
 export interface PositionCheck {
@@ -4782,6 +5159,30 @@ export interface PositionCheck {
    * `[x, y]` (z is not checked) or `[x, y, z]`, world units.
    */
   value: number[];
+}
+
+/**
+ * An IK end reaching its goal.
+ */
+export interface ReachesCheck {
+  /**
+   * `[start, end]` seconds (default: the whole timeline).
+   */
+  during?: Vec2 | null;
+  /**
+   * The chain's end node (the one with `ik`).
+   */
+  node: string;
+  /**
+   * The goal node.
+   */
+  target: string;
+  /**
+   * Largest allowed gap in canvas pixels (default 2).
+   *
+   * Range: min 0.
+   */
+  tol_px?: number | null;
 }
 
 /**
@@ -4972,8 +5373,11 @@ export interface VerifyReport {
  * - `"motion_out_of_order"`: The node's animation overlaps or follows the other's.
  * - `"custom_check_failed"`: A custom check (`custom()` in `@motion-sdk/scene`) returned a failure.
  * - `"custom_check_error"`: A custom check threw an error, such as a typo in a node id, instead of returning.
+ * - `"foot_slid"`: A planted node slid on screen during its window.
+ * - `"ik_unreached"`: An IK chain's end did not reach its goal.
+ * - `"drifted"`: The node drifted away from the node it should stay attached to.
  */
-export type FailureCode = "invalid_scene" | "invalid_checks" | "unknown_node" | "empty_window" | "moved_too_little" | "moved_wrong_way" | "not_still" | "wrong_position" | "wrong_rotation" | "wrong_scale" | "not_visible" | "not_hidden" | "never_appears" | "appears_too_late" | "not_fading_in" | "not_fading_out" | "no_overlap" | "unexpected_overlap" | "wrong_side" | "out_of_frame" | "wrong_color" | "no_motion" | "motion_out_of_order" | "custom_check_failed" | "custom_check_error";
+export type FailureCode = "invalid_scene" | "invalid_checks" | "unknown_node" | "empty_window" | "moved_too_little" | "moved_wrong_way" | "not_still" | "wrong_position" | "wrong_rotation" | "wrong_scale" | "not_visible" | "not_hidden" | "never_appears" | "appears_too_late" | "not_fading_in" | "not_fading_out" | "no_overlap" | "unexpected_overlap" | "wrong_side" | "out_of_frame" | "wrong_color" | "no_motion" | "motion_out_of_order" | "custom_check_failed" | "custom_check_error" | "foot_slid" | "ik_unreached" | "drifted";
 
 /**
  * One failed expectation, written for an agent to act on.

@@ -450,6 +450,88 @@ fn run(tl: &Timeline, c: &Check) -> Option<VerifyFailure> {
                 ),
             )
         }
+        Check::Planted(p) => {
+            let tol = p.tol_px.unwrap_or(4.0);
+            let slide = |i: usize| s[i].px(s[i].pos - first.pos, tl.height_px);
+            let i = r.clone().find(|&i| slide(i) > tol)?;
+            let worst = r.clone().map(slide).fold(0.0, f32::max);
+            out.fail(
+                FailureCode::FootSlid,
+                Some(tl.times[i]),
+                json!({ "max_slide_px": n(tol) }),
+                json!({ "slide_px": n(worst), "from": v3(first.pos), "to": v3(s[i].pos) }),
+                format!(
+                    "`{id}` should stay planted {}; by {} s it has slid {} px (up to {} px)",
+                    win(w),
+                    ft(tl.times[i]),
+                    f2(slide(i)),
+                    f2(worst)
+                ),
+                format!(
+                    "drive `{id}` with `ik` toward a root-level goal node and give the goal `\"plant\": [[{}, {}]]`, or move the slide outside the window",
+                    ft(w[0]),
+                    ft(w[1])
+                ),
+            )
+        }
+        Check::Reaches(p) => {
+            let g = tl.samples(&p.target);
+            let tol = p.tol_px.unwrap_or(2.0);
+            let gap = |i: usize| s[i].px(g[i].pos - s[i].pos, tl.height_px);
+            let i = r.clone().find(|&i| gap(i) > tol)?;
+            let worst = r.clone().map(gap).fold(0.0, f32::max);
+            out.fail(
+                FailureCode::IkUnreached,
+                Some(tl.times[i]),
+                json!({ "max_gap_px": n(tol) }),
+                json!({ "gap_px": n(worst), "end": v3(s[i].pos), "target": v3(g[i].pos) }),
+                format!(
+                    "`{id}` should reach `{}` {}; at {} s it is {} px short (up to {} px)",
+                    p.target,
+                    win(w),
+                    ft(tl.times[i]),
+                    f2(gap(i)),
+                    f2(worst)
+                ),
+                format!(
+                    "keep `{}` within the chain's length of its root at {} s (move the goal's keys closer, or lengthen `ik.chain`), and give `{id}` an `ik` with `target` `{}` and no `soft` if it must touch",
+                    p.target,
+                    ft(tl.times[i]),
+                    p.target
+                ),
+            )
+        }
+        Check::Attached(p) => {
+            let o = tl.samples(&p.to);
+            let tol = p.tol_px.unwrap_or(2.0);
+            let base = o[r.start].world;
+            if base.determinant().abs() < 1e-12 {
+                return None;
+            }
+            let local = base.inverse().transform_point3(first.pos);
+            let drift =
+                |i: usize| s[i].px(s[i].pos - o[i].world.transform_point3(local), tl.height_px);
+            let i = r.clone().find(|&i| drift(i) > tol)?;
+            let worst = r.clone().map(drift).fold(0.0, f32::max);
+            out.fail(
+                FailureCode::Drifted,
+                Some(tl.times[i]),
+                json!({ "max_drift_px": n(tol) }),
+                json!({ "drift_px": n(worst) }),
+                format!(
+                    "`{id}` should stay attached to `{}` {}; at {} s it has drifted {} px (up to {} px)",
+                    p.to,
+                    win(w),
+                    ft(tl.times[i]),
+                    f2(drift(i)),
+                    f2(worst)
+                ),
+                format!(
+                    "add `\"constrain\": [{{\"attach\": {{\"to\": \"{}\"}}}}]` to `{id}`, or parent it to `{}`",
+                    p.to, p.to
+                ),
+            )
+        }
         Check::Position(p) => {
             let at = p.at.unwrap_or(tl.duration);
             let i = tl.at(at);

@@ -653,7 +653,8 @@ fn check_templates(cx: &mut Ctx, authored: &Scene) {
                 let empty = if field == "params" {
                     node.params.is_empty()
                 } else {
-                    node.with.is_empty()
+                    // (SVG drawings take `with` per part too.)
+                    node.with.is_empty() || draws_svg(node)
                 };
                 if !empty {
                     cx.report.warn(
@@ -1450,6 +1451,138 @@ fn check_skin(cx: &mut Ctx, id: &str, skin: &crate::Skin, base: String) {
     }
 }
 
+/// `ik`, `constrain` and `plant` on a node.
+#[cfg(feature = "authoring")]
+fn check_rig(cx: &mut Ctx, id: &str, node: &Node, base: &str) {
+    let scene = cx.scene;
+    let ups = scene.ancestors(id);
+    // A node that must exist and must not move with `root` (or be `id`).
+    let goal = |cx: &mut Ctx, r: &str, path: String, what: &str, root: Option<&str>| {
+        if !scene.nodes.contains_key(r) {
+            let fix = cx.suggest_node(r);
+            cx.dangling(path, format!("{what} `{r}` is not a node"), fix);
+            return;
+        }
+        let moves = root.is_some_and(|root| r == root || scene.ancestors(r).contains(&root));
+        if r == id || moves {
+            cx.report.error(
+                "rig_bad_target",
+                path,
+                format!("{what} `{r}` moves with `{id}`, so it could never be reached"),
+                "use a separate goal node that is not a child of the chain (a root-level empty node keyed on the timeline)",
+            );
+        }
+    };
+    if let Some(ik) = &node.ik {
+        let b = format!("{base}/ik");
+        let chain = ik.chain.max(1) as usize;
+        if chain > ups.len() {
+            cx.report.error(
+                "ik_chain_too_long",
+                format!("{b}/chain"),
+                match ups.len() {
+                    0 => format!("`ik.chain` is {chain}, but `{id}` has no parent bones to turn"),
+                    1 => {
+                        format!("`ik.chain` is {chain}, but `{id}` has only 1 parent bone above it")
+                    }
+                    n => format!(
+                        "`ik.chain` is {chain}, but `{id}` has only {n} parent bones above it"
+                    ),
+                },
+                match ups.len() {
+                    0 => format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+                    n => format!("{{\"op\":\"replace\",\"path\":\"{b}/chain\",\"value\":{n}}}"),
+                },
+            );
+        }
+        let root = ups.get(chain.min(ups.len()).saturating_sub(1)).copied();
+        goal(cx, &ik.target, format!("{b}/target"), "IK target", root);
+        if let Some(p) = &ik.pole {
+            goal(cx, p, format!("{b}/pole"), "IK pole", root);
+        }
+        cx.range(format!("{b}/mix"), "ik mix", ik.mix as f64, 0.0, 1.0);
+        cx.range(format!("{b}/soft"), "ik soft", ik.soft as f64, 0.0, 0.5);
+        cx.range(format!("{b}/chain"), "ik chain", ik.chain as f64, 1.0, 16.0);
+        cx.range(
+            format!("{b}/iterations"),
+            "ik iterations",
+            ik.iterations as f64,
+            1.0,
+            64.0,
+        );
+    }
+    for (k, c) in node.constrain.iter().enumerate() {
+        let b = format!("{base}/constrain/{k}");
+        let influence = match c {
+            crate::Constraint::Attach(a) => {
+                goal(
+                    cx,
+                    &a.to,
+                    format!("{b}/attach/to"),
+                    "attach target",
+                    Some(id),
+                );
+                (format!("{b}/attach/influence"), a.influence)
+            }
+            crate::Constraint::Aim(a) => {
+                goal(cx, &a.at, format!("{b}/aim/at"), "aim target", Some(id));
+                (format!("{b}/aim/influence"), a.influence)
+            }
+            crate::Constraint::Limit(l) => {
+                let [lo, hi] = l.rotation;
+                if !(lo.is_finite() && hi.is_finite() && lo <= hi) {
+                    cx.report.error(
+                        "out_of_range",
+                        format!("{b}/limit/rotation"),
+                        format!("limit rotation [{lo}, {hi}] must be [min, max] degrees with min <= max"),
+                        format!("{{\"op\":\"replace\",\"path\":\"{b}/limit/rotation\",\"value\":[{}, {}]}}", lo.min(hi), lo.max(hi)),
+                    );
+                }
+                (format!("{b}/limit/influence"), l.influence)
+            }
+        };
+        cx.range(
+            influence.0,
+            "constraint influence",
+            influence.1 as f64,
+            0.0,
+            1.0,
+        );
+    }
+    if !node.plant.is_empty() {
+        if node.parent.is_some() {
+            cx.report.error(
+                "plant_not_root",
+                format!("{base}/plant"),
+                format!("`{id}` has a parent, so holding its keyed position would not hold it still in the world"),
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/parent\"}}"),
+            );
+        }
+        for (k, w) in node.plant.iter().enumerate() {
+            if !(w[0].is_finite() && w[1].is_finite() && 0.0 <= w[0] && w[0] <= w[1]) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{base}/plant/{k}"),
+                    format!(
+                        "plant window [{}, {}] must be [start, end] seconds with 0 <= start <= end",
+                        w[0], w[1]
+                    ),
+                    "write each window as [start, end], e.g. [0, 0.4]",
+                );
+            }
+        }
+    }
+}
+
+#[cfg(feature = "svg")]
+fn draws_svg(node: &crate::Node) -> bool {
+    node.svg.is_some()
+}
+#[cfg(not(feature = "svg"))]
+fn draws_svg(_: &crate::Node) -> bool {
+    false
+}
+
 fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
     cx.positive(format!("{base}/mass"), "mass", b.mass as f64);
     cx.range(
@@ -1660,6 +1793,8 @@ fn check_nodes(cx: &mut Ctx) {
         if let Some(f) = &node.flood {
             check_flood(cx, f, format!("{base}/flood"));
         }
+        #[cfg(feature = "authoring")]
+        check_rig(cx, id, node, &base);
         if let Some(f) = &node.follow {
             let fb = format!("{base}/follow");
             let len = check_path_ref(cx, &f.path, format!("{fb}/path"));

@@ -114,6 +114,12 @@ pub enum FailureCode {
     /// A custom check threw an error, such as a typo in a node id, instead
     /// of returning.
     CustomCheckError,
+    /// A planted node slid on screen during its window.
+    FootSlid,
+    /// An IK chain's end did not reach its goal.
+    IkUnreached,
+    /// The node drifted away from the node it should stay attached to.
+    Drifted,
 }
 
 impl FailureCode {

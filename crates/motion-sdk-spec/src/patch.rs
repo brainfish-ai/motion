@@ -465,7 +465,8 @@ impl ChangeSet {
                     | ["opacity", ..]
                     | ["interactive", ..]
                     | ["color", ..] => Dirty::TRANSFORM,
-                    ["follow" | "show_when", ..] => Dirty::TIMELINE | Dirty::TRANSFORM,
+                    ["follow" | "show_when" | "plant", ..] => Dirty::TIMELINE | Dirty::TRANSFORM,
+                    ["ik" | "constrain", ..] => Dirty::TRANSFORM,
                     ["mesh" | "text", "material", ..] => Dirty::MATERIAL,
                     ["use" | "params" | "with" | "repeat", ..] => {
                         Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM
