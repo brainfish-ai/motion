@@ -101,7 +101,10 @@ fn is_zero(v: &f32) -> bool {
 impl Shape {
     /// The points `morph` targets replace (`polygon`, `line` or `bezier`).
     pub fn points(&self) -> Option<&Vec<[f32; 2]>> {
-        self.polygon.as_ref().or(self.line.as_ref()).or(self.bezier.as_ref())
+        self.polygon
+            .as_ref()
+            .or(self.line.as_ref())
+            .or(self.bezier.as_ref())
     }
 
     /// This shape with its points blended to morph position `w` (0 = own
@@ -121,7 +124,13 @@ impl Shape {
             .iter()
             .zip(b.iter().chain(std::iter::repeat(&[0.0, 0.0])))
             .enumerate()
-            .map(|(i, (p, q))| if i < b.len() { [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t] } else { *p })
+            .map(|(i, (p, q))| {
+                if i < b.len() {
+                    [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+                } else {
+                    *p
+                }
+            })
             .collect();
         if out.polygon.is_some() {
             out.polygon = Some(pts);

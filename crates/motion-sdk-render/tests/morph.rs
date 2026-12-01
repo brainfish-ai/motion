@@ -36,5 +36,8 @@ fn a_morph_track_opens_a_mouth() {
     let half = lit(&r.render(0.5, RenderOptions::new(96, 96)).unwrap());
     assert!(shut * 4 < open, "shut {shut} vs open {open}");
     assert!(shut < half && half < open, "half {half}");
-    assert!(small * 2 < open && small > shut, "shut {shut} small {small} open {open}");
+    assert!(
+        small * 2 < open && small > shut,
+        "shut {shut} small {small} open {open}"
+    );
 }
