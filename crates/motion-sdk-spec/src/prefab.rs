@@ -358,6 +358,11 @@ fn resolve_beats(scene: &mut Scene, issues: &mut Vec<Issue>) {
     for (id, clip) in scene.clips.iter_mut() {
         fix(clip, vec!["clips".into(), id.clone()]);
     }
+    // Wiggles bake after beats so they ride on pulses too.
+    scene.timeline.resolve_wiggles();
+    for clip in scene.clips.values_mut() {
+        clip.resolve_wiggles();
+    }
 }
 
 #[cfg(not(feature = "authoring"))]

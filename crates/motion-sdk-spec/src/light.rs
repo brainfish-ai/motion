@@ -547,6 +547,15 @@ pub struct PostFx {
     /// like three.js before r152 (washed-out, flat look); pair with
     /// `"tone_mapping": "none"` to match it.
     pub color_management: ColorManagement,
+    /// Hand-drawn look: hatching, ink outlines, paper, halftone, posterize
+    /// and line boil, applied to the whole frame.
+    #[cfg(feature = "stylise")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stylise: Option<crate::Stylise>,
+    /// Light shafts (god rays) from a point on screen.
+    #[cfg(feature = "stylise")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rays: Option<crate::Rays>,
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -655,6 +664,10 @@ impl Default for PostFx {
             tone_mapping: ToneMapping::Neutral,
             msaa: 4,
             color_management: ColorManagement::Linear,
+            #[cfg(feature = "stylise")]
+            stylise: None,
+            #[cfg(feature = "stylise")]
+            rays: None,
         }
     }
 }

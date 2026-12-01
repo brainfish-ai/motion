@@ -79,6 +79,48 @@ struct PostUniform {
     /// amount, angle (rad), _; then its linear colour + alpha.
     trans: [f32; 4],
     trans_color: [f32; 4],
+    /// Stylise pass and light shafts (see `stylise_uniform`).
+    sty: [[f32; 4]; 9],
+}
+
+/// Pack `post.stylise` and `post.rays` for composite.wgsl.
+#[cfg(feature = "stylise")]
+fn stylise_uniform(p: &motion_sdk_spec::PostFx, t: f64, legacy: bool) -> [[f32; 4]; 9] {
+    let mut u = [[0.0; 4]; 9];
+    let rgb = |c: motion_sdk_spec::Color| {
+        let [r, g, b, _] = crate::working(c, legacy);
+        [r, g, b]
+    };
+    if let Some(s) = &p.stylise {
+        u[0] = [
+            s.hatch,
+            s.hatch_scale.max(1.0),
+            s.hatch_angle.to_radians(),
+            s.hatch_threshold,
+        ];
+        u[1] = [s.cross_threshold, s.ink, s.ink_width, s.paper];
+        u[2] = [
+            s.paper_scale,
+            s.halftone,
+            s.halftone_scale.max(1.0),
+            s.posterize as f32,
+        ];
+        let fps = s.boil_fps.max(1.0) as f64;
+        u[3] = [fps as f32, s.boil, ((t * fps).floor() % 977.0) as f32, 1.0];
+        let [r, g, b] = rgb(s.ink_color);
+        u[4] = [r, g, b, if s.ramp.is_some() { s.ramp_amount } else { 0.0 }];
+        if let Some([a, b]) = s.ramp {
+            let ([ar, ag, ab], [br, bg, bb]) = (rgb(a), rgb(b));
+            u[7] = [ar, ag, ab, 0.0];
+            u[8] = [br, bg, bb, 0.0];
+        }
+    }
+    if let Some(r) = &p.rays {
+        u[5] = [r.from[0], r.from[1], r.strength, r.length];
+        let [cr, cg, cb] = rgb(r.color);
+        u[6] = [cr, cg, cb, r.threshold];
+    }
+    u
 }
 
 /// Pack a [`Sky`] for composite.wgsl. Colours stay sRGB; the shader
@@ -907,6 +949,10 @@ impl Renderer {
         let dof_on = self.sized.as_ref().is_some_and(|s| s.dof.is_some());
         let bloom_on = p.bloom > 0.0 || p.mist > 0.0;
         PostUniform {
+            #[cfg(feature = "stylise")]
+            sty: stylise_uniform(p, t, legacy),
+            #[cfg(not(feature = "stylise"))]
+            sty: [[0.0; 4]; 9],
             trans,
             trans_color,
             grade,
