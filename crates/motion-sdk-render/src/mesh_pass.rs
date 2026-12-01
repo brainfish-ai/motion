@@ -220,6 +220,10 @@ enum DeformKind {
         bones: Vec<(u32, Mat4)>,
         rest: Vec<Vertex>,
         weights: Vec<([u8; 4], [f32; 4])>,
+        /// Deform poses: a world-space offset per vertex, blended by the
+        /// node's `morph` before skinning.
+        #[cfg(feature = "motion-graphics")]
+        poses: Vec<Vec<Vec3>>,
     },
     /// A `flood` node's water surface: a grid of `nx` x `nz` points
     /// `cell` apart, lifted to this frame's heights.
@@ -1356,6 +1360,20 @@ impl MeshPass {
             .filter(|&b| b != node)
             .take(255)
             .collect();
+        // Deform poses: a mesh shape's `morph` offsets, blended by the
+        // node's `morph` value before skinning. Without bones the mesh is
+        // its own bone.
+        #[cfg(feature = "motion-graphics")]
+        let poses: &[Vec<[f32; 2]>] = match &mesh.geometry {
+            Geometry::Shape(s) if s.is_mesh() => &s.morph,
+            _ => &[],
+        };
+        #[cfg(feature = "motion-graphics")]
+        let bones = if bones.is_empty() && !poses.is_empty() {
+            vec![node]
+        } else {
+            bones
+        };
         if bones.is_empty() {
             // An unbent contour mesh: its own trimmed triangles.
             let data = contour?;
@@ -1363,7 +1381,7 @@ impl MeshPass {
             return Some(idx);
         }
         #[cfg(feature = "motion-graphics")]
-        let skin = mesh.skin.as_ref()?;
+        let skin = mesh.skin.as_ref();
         let data = match &mesh.geometry {
             _ if contour.is_some() => contour?,
             #[cfg(feature = "models")]
@@ -1407,7 +1425,7 @@ impl MeshPass {
             lens.iter().sum::<f32>() / lens.len() as f32 / 4.0
         };
         #[cfg(feature = "motion-graphics")]
-        let blend = skin.blend.unwrap_or(blend).max(1e-4);
+        let blend = skin.and_then(|s| s.blend).unwrap_or(blend).max(1e-4);
         let m = at(node);
         let nm = Mat3::from_mat4(m).inverse().transpose();
         let mut weights = Vec::with_capacity(data.vertices.len());
@@ -1431,7 +1449,8 @@ impl MeshPass {
                 #[cfg(feature = "motion-graphics")]
                 {
                     let vi = weights.len() as f32;
-                    if let Some(&[_, b]) = skin.weights.iter().find(|h| h[0] == vi) {
+                    let hand = skin.and_then(|s| s.weights.iter().find(|h| h[0] == vi));
+                    if let Some(&[_, b]) = hand {
                         let b = b.clamp(0.0, (bones.len() - 1) as f32);
                         let (k, f) = (b as u8, b.fract());
                         best = [(k, 1.0 - f), (k.saturating_add(1), f), (0, 0.0), (0, 0.0)];
@@ -1450,6 +1469,16 @@ impl MeshPass {
             .iter()
             .map(|(a, b)| a.distance(heads[0]).max(b.distance(heads[0])))
             .fold(0.0, f32::max);
+        #[cfg(feature = "motion-graphics")]
+        let poses: Vec<Vec<Vec3>> = poses
+            .iter()
+            .map(|o| {
+                let get = |i: usize| o.get(i).map_or(Vec3::ZERO, |d| Vec3::new(d[0], d[1], 0.0));
+                (0..rest_vs.len())
+                    .map(|i| m.transform_vector3(get(i)))
+                    .collect()
+            })
+            .collect();
         let idx = self.push_owned(device, queue, &mesh.geometry, &data, 2.0 * reach);
         self.deforms.push(Deform {
             mesh: idx,
@@ -1458,6 +1487,8 @@ impl MeshPass {
                 bones: bones.iter().map(|&b| (b, at(b).inverse())).collect(),
                 rest: rest_vs,
                 weights,
+                #[cfg(feature = "motion-graphics")]
+                poses,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -1575,14 +1606,32 @@ impl MeshPass {
                     bones,
                     rest,
                     weights,
+                    #[cfg(feature = "motion-graphics")]
+                    poses,
                 } => {
+                    #[cfg(feature = "motion-graphics")]
+                    let (pa, pb, t) = {
+                        let n = poses.len();
+                        let w = frame.local.get(*node as usize).map_or(0.0, |a| a.morph);
+                        let w = w.clamp(0.0, n as f32);
+                        let k = (w.floor() as usize).min(n.saturating_sub(1));
+                        (k, (k + 1).min(n), w - k as f32)
+                    };
                     let get = |i: u32| world.get(i as usize).copied().unwrap_or_default();
                     let inv = get(*node).inverse();
                     self.rig_scratch.clear();
                     self.rig_scratch
                         .extend(bones.iter().map(|&(b, ib)| inv * get(b) * ib));
                     d.out.clear();
-                    for (v, (j, w)) in rest.iter().zip(weights) {
+                    for (i, (v, (j, w))) in rest.iter().zip(weights).enumerate() {
+                        #[cfg(not(feature = "motion-graphics"))]
+                        let _ = i;
+                        let p = Vec3::from(v.position);
+                        #[cfg(feature = "motion-graphics")]
+                        let p = {
+                            let off = |f: usize| if f == 0 { Vec3::ZERO } else { poses[f - 1][i] };
+                            p + off(pa).lerp(off(pb), t)
+                        };
                         let mut m = Mat4::ZERO;
                         for k in 0..4 {
                             if w[k] > 0.0 {
@@ -1591,7 +1640,7 @@ impl MeshPass {
                         }
                         let n = Mat3::from_mat4(m).inverse().transpose() * Vec3::from(v.normal);
                         d.out.push(Vertex {
-                            position: m.transform_point3(v.position.into()).into(),
+                            position: m.transform_point3(p).into(),
                             normal: n.normalize_or_zero().into(),
                             uv: v.uv,
                         });

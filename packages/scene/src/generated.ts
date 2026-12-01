@@ -2729,7 +2729,10 @@ export interface Shape {
   /**
    * Alternative outlines for a `polygon`, `line` or `bezier`, each with
    * the same number of points. The node's `morph` track blends between
-   * them (mouths, eyes, blobs).
+   * them (mouths, eyes, blobs). On an image mesh (`grid` or `vertices`)
+   * each entry is a deform pose instead: an `[dx, dy]` offset per vertex
+   * in order (a shorter list leaves the rest still), applied before
+   * `skin` bends it.
    */
   morph?: Array<Vec2[]>;
   /**

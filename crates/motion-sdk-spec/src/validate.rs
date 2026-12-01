@@ -2187,7 +2187,7 @@ fn check_shape(cx: &mut Ctx, sh: &crate::Shape, b: String) {
         }
     }
     cx.range(format!("{b}/wobble"), "wobble", sh.wobble as f64, 0.0, 1.0);
-    if !sh.morph.is_empty() {
+    if !sh.morph.is_empty() && !sh.is_mesh() {
         let n = sh.points().map(Vec::len);
         for (k, m) in sh.morph.iter().enumerate() {
             if n != Some(m.len()) {
