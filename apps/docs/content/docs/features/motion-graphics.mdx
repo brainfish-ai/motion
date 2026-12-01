@@ -131,6 +131,14 @@ Cut-out art (a PNG on a `rect`) normally only turns on its pivot. Give the shape
 - `vertices` and `triangles` give a hand-made mesh instead (as in Spine exports). `vertices` are `[x, y]` points in the shape's space, and `triangles` is a flat list of indices into them, three per triangle. Triangles with an out-of-range index are skipped. UVs follow the shape's bounds, so points line up with the image.
 - Weights are automatic, blending across each joint by distance. `skin.blend` sets how far they blend, in world units (default a quarter of the average bone length). `skin.weights` overrides chosen vertices: `[vertex, bone]` pins a vertex to a bone (its index in `bones`), and a fraction blends to the next bone, so `[13, 0.5]` is half shoulder, half elbow.
 
+Deform poses add free-form deformation on top of the bones, like the deform keys in Spine or Live2D: a sleeve billowing, cloth flexing, or a cheek puffing. On an image mesh, each `morph` entry is a pose that lists an `[dx, dy]` offset per vertex, in vertex order. A shorter list leaves the remaining vertices still. Keyframe the node's `morph` property to move through them (0 is the rest pose, 1 the first pose, 2 the second, with blends in between). Poses apply before `skin`, so they bend along with the bones. A mesh with poses and no bones deforms in place.
+
+```json
+{
+  "geometry": { "shape": { "rect": [4, 1.2], "grid": [4, 1], "morph": [[[0, 0], [0, 0], [0, 0.3], [0, 0.5], [0, 0.6]]] } }
+}
+```
+
 ## Layers
 
 Order 2D art with the node `layer` field rather than z. Each layer sits 0.01 units nearer the camera, and children inherit their parent's layer. Higher layers draw on top, including see-through shapes and text.

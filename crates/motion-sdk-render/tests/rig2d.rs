@@ -126,3 +126,58 @@ fn contour_meshes_trim_to_the_image() {
     .unwrap();
     assert!(top_right(&bent) > 10, "forearm pixels {}", top_right(&bent));
 }
+
+/// A 12 x 1 grid sleeve whose one deform pose lifts its right end, blended
+/// in by the node's `morph` track.
+fn posed_sleeve(morph: f32, elbow_deg: f32, skinned: bool) -> Scene {
+    let lift: Vec<[f32; 2]> = (0..26)
+        .map(|i| [0.0, if i % 13 >= 7 { 1.6 } else { 0.0 }])
+        .collect();
+    let mut s = image_arm(
+        elbow_deg,
+        json!({"grid": [12, 1], "morph": [lift]}),
+        json!({"bones": if skinned { json!(["shoulder", "elbow", "wrist"]) } else { json!([]) }}),
+    );
+    let v =
+        json!({"target": "sleeve", "property": "morph", "keyframes": [{"t": 0, "value": morph}]});
+    s.timeline
+        .tracks
+        .insert("pose".into(), serde_json::from_value(v).unwrap());
+    s
+}
+
+#[test]
+fn deform_poses_move_vertices_by_the_morph_track() {
+    let Some(rest) = render(&posed_sleeve(0.0, 0.0, false)) else {
+        return;
+    };
+    let lifted = render(&posed_sleeve(1.0, 0.0, false)).unwrap();
+    let half = render(&posed_sleeve(0.5, 0.0, false)).unwrap();
+    assert_eq!(top_right(&rest), 0);
+    // The fully posed sleeve reaches higher than the half-posed one.
+    let top = |img: &Image| {
+        (0..img.height)
+            .find(|&y| {
+                (img.width / 2..img.width)
+                    .any(|x| img.data[((y * img.width + x) * 4) as usize] > 128)
+            })
+            .unwrap_or(img.height)
+    };
+    assert!(
+        top_right(&half) > 0 && top(&lifted) + 8 < top(&half),
+        "{} {}",
+        top(&lifted),
+        top(&half)
+    );
+}
+
+#[test]
+fn deform_poses_blend_with_skinning() {
+    let Some(bent) = render(&posed_sleeve(0.0, -40.0, true)) else {
+        return;
+    };
+    // The elbow turns the forearm down; the pose lifts it back up.
+    let both = render(&posed_sleeve(1.0, -40.0, true)).unwrap();
+    assert_eq!(top_right(&bent), 0);
+    assert!(top_right(&both) > 10, "lifted pixels {}", top_right(&both));
+}
