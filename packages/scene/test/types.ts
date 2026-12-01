@@ -52,7 +52,7 @@ export const unknownGeometry: Geometry = { spher: {} };
 export const badLight: Light = { point: {}, spot: {} };
 
 // Missing required fields.
-// @ts-expect-error a track needs `keyframes`.
-export const noKeyframes: Track = { target: "a", property: "opacity" };
+// @ts-expect-error a track needs a `target`.
+export const noTarget: Track = { property: "opacity", keyframes: [] };
 // @ts-expect-error a keyframe needs `value`.
 export const noValue: Track = { target: "a", property: "opacity", keyframes: [{ t: 0 }] };

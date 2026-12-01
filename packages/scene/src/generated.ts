@@ -168,6 +168,35 @@ export type Background = {
 };
 
 /**
+ * The beat grid music-synced tracks snap to: a steady tempo, or the beat
+ * times of a real track (e.g. from a beat tracker).
+ */
+export interface Beats {
+  /**
+   * Tempo in beats per minute (ignored when `times` is given).
+   *
+   * Range: min 1, max 400.
+   */
+  bpm?: number | null;
+  /**
+   * Seconds to the first beat (the downbeat), with `bpm`.
+   */
+  offset?: number;
+  /**
+   * Beats in a bar, so `every: 4` lands on each bar.
+   *
+   * Range: min 1, max 16.
+   * Integer.
+   */
+  per_bar?: number;
+  /**
+   * Exact beat times in seconds, ascending. Beats past the last one keep
+   * its spacing.
+   */
+  times?: number[];
+}
+
+/**
  * Makes a node a rigid body. Its collision shape comes from its mesh (a
  * sphere for spheres and icosahedra, else the box around it) unless
  * `shape` says otherwise. Until `start` it follows its keyframes; then it
@@ -2415,6 +2444,43 @@ export interface PropertySet {
 }
 
 /**
+ * A value that kicks to `to` on beats and falls back to `from`.
+ */
+export interface Pulse {
+  /**
+   * Seconds to rise into the beat (0 snaps on it).
+   *
+   * Range: min 0.
+   */
+  attack?: number;
+  /**
+   * Seconds to fall back to `from` after the beat.
+   *
+   * Range: min 0.
+   */
+  decay?: number;
+  /**
+   * Pulse on every this many beats (4 with `per_bar: 4` is once a bar).
+   *
+   * Range: min 1.
+   * Integer.
+   */
+  every?: number;
+  /**
+   * The resting value.
+   */
+  from: AnimValue;
+  /**
+   * First beat that pulses.
+   */
+  start?: number;
+  /**
+   * The value on the beat.
+   */
+  to: AnimValue;
+}
+
+/**
  * - `"draft"`: Fast preview (self-review loop).
  */
 export type Quality = "standard" | "high" | "draft";
@@ -3342,6 +3408,10 @@ export interface Timeline {
    */
   autoplay?: boolean;
   /**
+   * The music's beat grid, for tracks with `in_beats` or `pulse`.
+   */
+  beats?: Beats | null;
+  /**
    * Length in seconds.
    *
    * Range: min 0.
@@ -3381,10 +3451,19 @@ export interface Track {
    */
   curve?: Curve;
   /**
-   * Keyframes sorted by `t`.
+   * Keyframe `t` counts beats of `timeline.beats` instead of seconds.
    */
-  keyframes: Keyframe[];
+  in_beats?: boolean;
+  /**
+   * Keyframes sorted by `t`.
+   * @default []
+   */
+  keyframes?: Keyframe[];
   property: Property;
+  /**
+   * Kick to a value on the beat and fall back, instead of keyframes.
+   */
+  pulse?: Pulse | null;
   /**
    * Follow-through: the value chases the keyed curve like a mass on a
    * spring, so it overshoots and settles after each change. Lower
