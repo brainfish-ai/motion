@@ -42,6 +42,17 @@ description: Make flat art read as inked and printed - hatching, ink outlines, p
 
 A [shot](/docs/features/shots) can carry its own `stylise` and `rays`: they replace the scene's while that shot plays, so a soft close-up and a hatched wide shot can share one scene.
 
+## In TypeScript
+
+`inked(overrides)` from `@motion-sdk/scene` returns the look above as a starting point, and `wiggle(amount, options)` builds a track's wiggle:
+
+```ts
+import { inked, track, wiggle } from "@motion-sdk/scene";
+
+const post = { tone_mapping: "none", stylise: inked({ hatch: 0.8 }) };
+const shake = track("camera_rig", "rotation", [], { wiggle: wiggle([0, 0, 1.5], { frequency: 4 }) });
+```
+
 ## Where it Runs
 
 Native rendering and export (the CLI) have it. In the browser it is in the optional drawing bundle (`scripts/build-wasm.sh webgpu-authoring-svg`, or `webgl-svg` for the WebGL2 fallback); the default bundles ignore these fields.
