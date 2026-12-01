@@ -4,6 +4,11 @@
     "mode": "final",
     "scene": "{\"materials\": {\"m\": {\"bands\": 3}}}"
   },
+  "bend_without_joints": {
+    "description": "A `bend` track targets a node that is not a bone with more bones after it in a mesh's `skin.bones` (or an `svg` part without `joints`).",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"arm\": {}}, \"timeline\": {\"duration\": 1, \"tracks\": {\"curl\": {\"target\": \"arm\", \"property\": \"bend\", \"keyframes\": [{\"t\": 0, \"value\": 0}, {\"t\": 1, \"value\": 30}]}}}}"
+  },
   "beyond_duration": {
     "description": "A keyframe or caption after the end.",
     "mode": "final",

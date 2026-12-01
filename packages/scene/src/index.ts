@@ -163,6 +163,7 @@ export interface PropertyValues {
   morph: number;
   trim_start: number;
   trim_end: number;
+  bend: number;
 }
 // Fails to compile when the spec gains a property this map does not cover.
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -183,7 +184,7 @@ export function key<V extends AnimValue>(t: number, value: V, easing?: Easing): 
  * A timeline track animating `property` of `target` (a node id or
  * `"$camera"`). Keyframe values must match the property: `[x, y, z]` for
  * position/rotation/scale/look_at, a number for opacity/fov/
- * emissive_intensity/morph/trim_start/trim_end, a hex color for color.
+ * emissive_intensity/morph/trim_start/trim_end/bend, a hex color for color.
  */
 export function track<P extends Property>(
   target: string,
@@ -296,8 +297,10 @@ export function file<Id extends string = string>(path: string, base?: string | U
 }
 
 /** A bone: the pivot (viewBox units) a part turns about and the part it hangs from. */
-export interface Bone<Id extends string = string> extends Omit<SvgBone, "parent" | "pivot"> {
+export interface Bone<Id extends string = string> extends Omit<SvgBone, "parent" | "pivot" | "base"> {
   pivot?: Vec2;
+  /** A point in the parent part that holds the limb's base in place. */
+  base?: Vec2;
   parent?: Id;
 }
 
@@ -393,8 +396,15 @@ function checkRig(markup: string, rig: Record<string, Bone>, overrides: string[]
   for (const [id, bone] of Object.entries(rig)) {
     known(id, "bone");
     if (bone.parent !== undefined) known(bone.parent, `parent of bone "${id}",`);
-    if (bone.pivot !== undefined && !(bone.pivot.length === 2 && bone.pivot.every(Number.isFinite))) {
+    const point = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+    if (bone.pivot !== undefined && !point(bone.pivot)) {
       throw new Error(`svg: bone "${id}" has a bad pivot ${JSON.stringify(bone.pivot)}; use [x, y] in viewBox units`);
+    }
+    if (bone.base !== undefined && !point(bone.base)) {
+      throw new Error(`svg: bone "${id}" has a bad base ${JSON.stringify(bone.base)}; use [x, y] in viewBox units`);
+    }
+    if (bone.joints !== undefined && !bone.joints.every(point)) {
+      throw new Error(`svg: bone "${id}" has a bad joint in ${JSON.stringify(bone.joints)}; use [[x, y], ...] in viewBox units`);
     }
     const seen = new Set([id]);
     for (let up = bone.parent; up !== undefined; up = rig[up]?.parent) {
