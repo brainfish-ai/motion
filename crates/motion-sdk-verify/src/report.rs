@@ -29,7 +29,11 @@ pub struct VerifyFailure {
     pub index: Option<u32>,
     /// Stable failure code.
     pub code: FailureCode,
-    /// The predicate, such as `"moves"` (empty for document errors).
+    /// The name given to a custom check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The predicate, such as `"moves"` (`"custom"` for custom checks,
+    /// empty for document errors).
     pub check: String,
     /// The node the check is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -104,6 +108,12 @@ pub enum FailureCode {
     NoMotion,
     /// The node's animation overlaps or follows the other's.
     MotionOutOfOrder,
+    /// A custom check (`custom()` in `@motion-sdk/scene`) returned a
+    /// failure.
+    CustomCheckFailed,
+    /// A custom check threw an error, such as a typo in a node id, instead
+    /// of returning.
+    CustomCheckError,
 }
 
 impl FailureCode {
@@ -127,9 +137,12 @@ impl VerifyReport {
                 (Some(n), None) => format!(" {n}"),
                 _ => String::new(),
             };
+            let check = match &f.name {
+                Some(n) => format!("{} {n}", f.check),
+                None => f.check.clone(),
+            };
             out += &format!(
-                "FAIL {idx}{}{who} ({}): {}\n  hint: {}\n",
-                f.check,
+                "FAIL {idx}{check}{who} ({}): {}\n  hint: {}\n",
                 f.code.as_str(),
                 f.message,
                 f.hint

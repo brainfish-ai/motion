@@ -35,6 +35,7 @@ import type {
   Mesh,
   MoveDirection,
   Node,
+  NodeTraceData,
   PatchOp,
   Property,
   RotationAxis,
@@ -45,8 +46,10 @@ import type {
   SvgBone,
   Text,
   Track,
+  TraceData,
   Vec2,
   Vec3,
+  VerifyFailure,
 } from "./generated.ts";
 
 export type * from "./generated.ts";
@@ -590,7 +593,397 @@ export function expectIn<S extends { nodes?: { [id: string]: unknown } }>(_scene
   return <const N extends keyof NonNullable<S["nodes"]> & string>(node: N): Expectation<N> => expect(node);
 }
 
-/** The checks document: `{ checks: [...] }` (nested arrays are flattened). */
-export function checks(list: (Check | Check[])[], options: { fps?: number } = {}): Checks {
-  return clean({ fps: options.fps, checks: list.flat() });
+// ------------------------------------------------------------ custom checks
+
+/** One node at one sample of a {@link Trace}. */
+export interface TracePoint {
+  /** Seconds. */
+  t: number;
+  /** World position of the node's origin. */
+  position: Vec3;
+  /** Local Euler rotation in degrees, relative to the parent. */
+  rotation: Vec3;
+  /** Local scale. */
+  scale: Vec3;
+  /** Opacity multiplied down the hierarchy; 0 when hidden. */
+  opacity: number;
+  /** Opacity above 0.01 (the built-in checks' "shown"). */
+  shown: boolean;
+  /** `#rrggbb`. */
+  color: string;
+  /** `[r, g, b]`, 0..1. */
+  rgb: Vec3;
+  /** On-screen bounds `[x0, y0, x1, y1]` as frame fractions (y from the top), or `null` when nothing with a size is shown. */
+  bounds: [number, number, number, number] | null;
+  /** Centre of `bounds`, or `null`. */
+  center: Vec2 | null;
+  /** Frame height in world units at the node's depth. */
+  frameHeight: number;
+}
+
+/** A number per sample: a component, opacity, or a rate (world units or degrees per second). */
+export type TraceScalar =
+  | "x"
+  | "y"
+  | "z"
+  | "rotation.x"
+  | "rotation.y"
+  | "rotation.z"
+  | "scale.x"
+  | "scale.y"
+  | "scale.z"
+  | "opacity"
+  | "speed"
+  | "angularSpeed";
+
+/** A scalar key or a function of the sample. */
+export type TraceMeasure = TraceScalar | ((p: TracePoint, node: NodeTrace) => number);
+
+const hex2 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, "0");
+
+/** One node over the timeline. Every `during` defaults to the whole timeline. */
+export class NodeTrace {
+  readonly id: string;
+  readonly trace: Trace;
+  readonly #d: NodeTraceData;
+  constructor(trace: Trace, id: string, data: NodeTraceData) {
+    this.trace = trace;
+    this.id = id;
+    this.#d = data;
+  }
+  #point(i: number): TracePoint {
+    const d = this.#d;
+    const b = d.bounds[i] ?? null;
+    return {
+      t: this.trace.times[i],
+      position: d.position[i],
+      rotation: d.rotation[i],
+      scale: d.scale[i],
+      opacity: d.opacity[i],
+      shown: d.opacity[i] > 0.01,
+      color: `#${d.color[i].map(hex2).join("")}`,
+      rgb: d.color[i],
+      bounds: b,
+      center: b ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] : null,
+      frameHeight: d.frame_height[i],
+    };
+  }
+  /** The sample nearest to `t`. */
+  at(t: number): TracePoint {
+    return this.#point(this.trace.index(t));
+  }
+  /** Every sample in the window. */
+  points(during?: Window): TracePoint[] {
+    return this.trace.indices(during).map((i) => this.#point(i));
+  }
+  /** World velocity at `t` (central difference over neighbouring samples). */
+  velocity(t: number): Vec3 {
+    const [a, b] = this.trace.neighbours(this.trace.index(t));
+    const dt = this.trace.times[b] - this.trace.times[a] || 1;
+    const p = this.#d.position;
+    return [0, 1, 2].map((k) => (p[b][k] - p[a][k]) / dt) as Vec3;
+  }
+  /** World speed at `t`, world units per second. */
+  speed(t: number): number {
+    return Math.hypot(...this.velocity(t));
+  }
+  /** Rotation speed at `t` about `axis` (default `z`), degrees per second, unsigned. */
+  angularSpeed(t: number, axis: "x" | "y" | "z" = "z"): number {
+    const k = { x: 0, y: 1, z: 2 }[axis];
+    const [a, b] = this.trace.neighbours(this.trace.index(t));
+    const dt = this.trace.times[b] - this.trace.times[a] || 1;
+    return Math.abs(this.#d.rotation[b][k] - this.#d.rotation[a][k]) / dt;
+  }
+  /** One value per sample in the window. */
+  series(key: "position" | "rotation" | "scale", during?: Window): Vec3[];
+  series(key: TraceMeasure, during?: Window): number[];
+  series(key: TraceMeasure | "position" | "rotation" | "scale", during?: Window): number[] | Vec3[] {
+    const idx = this.trace.indices(during);
+    if (key === "position" || key === "rotation" || key === "scale") return idx.map((i) => this.#d[key][i]);
+    return idx.map((i) => this.measure(key, this.#point(i)));
+  }
+  /** A measure of one sample. */
+  measure(key: TraceMeasure, p: TracePoint): number {
+    if (typeof key === "function") return key(p, this);
+    switch (key) {
+      case "x":
+        return p.position[0];
+      case "y":
+        return p.position[1];
+      case "z":
+        return p.position[2];
+      case "opacity":
+        return p.opacity;
+      case "speed":
+        return this.speed(p.t);
+      case "angularSpeed":
+        return this.angularSpeed(p.t);
+      default: {
+        const [v, c] = key.split(".") as ["rotation" | "scale", "x" | "y" | "z"];
+        return p[v][{ x: 0, y: 1, z: 2 }[c]];
+      }
+    }
+  }
+  /** Largest value in the window and when. */
+  max(key: TraceMeasure, during?: Window): { t: number; value: number } {
+    return this.#extreme(key, during, (a, b) => a > b);
+  }
+  /** Smallest value in the window and when. */
+  min(key: TraceMeasure, during?: Window): { t: number; value: number } {
+    return this.#extreme(key, during, (a, b) => a < b);
+  }
+  #extreme(key: TraceMeasure, during: Window | undefined, better: (a: number, b: number) => boolean) {
+    let best = { t: NaN, value: NaN };
+    for (const p of this.points(during)) {
+      const v = this.measure(key, p);
+      if (Number.isNaN(best.value) || better(v, best.value)) best = { t: p.t, value: v };
+    }
+    return best;
+  }
+  /** First sample time where `pred` holds, or `undefined`. */
+  firstTime(pred: (p: TracePoint) => boolean, during?: Window): number | undefined {
+    return this.points(during).find(pred)?.t;
+  }
+  /** Last sample time where `pred` holds, or `undefined`. */
+  lastTime(pred: (p: TracePoint) => boolean, during?: Window): number | undefined {
+    const ps = this.points(during);
+    for (let i = ps.length - 1; i >= 0; i--) if (pred(ps[i])) return ps[i].t;
+    return undefined;
+  }
+  /** `pred` holds at every sample. */
+  every(pred: (p: TracePoint) => boolean, during?: Window): boolean {
+    return this.points(during).every(pred);
+  }
+  /** `pred` holds at some sample. */
+  some(pred: (p: TracePoint) => boolean, during?: Window): boolean {
+    return this.points(during).some(pred);
+  }
+  /** Times of local maxima (a flat top counts once, at its start, a top held to the end counts too); `prominence` ignores wiggles smaller than it. */
+  peaks(key: TraceMeasure, options: { during?: Window; prominence?: number } = {}): number[] {
+    return turning(this.points(options.during).map((p) => [p.t, this.measure(key, p)]), 1, options.prominence ?? 0);
+  }
+  /** Times of local minima, such as the floor contacts of a bounce. */
+  valleys(key: TraceMeasure, options: { during?: Window; prominence?: number } = {}): number[] {
+    return turning(this.points(options.during).map((p) => [p.t, this.measure(key, p)]), -1, options.prominence ?? 0);
+  }
+}
+
+/** Turning points of a series: `sign` 1 for maxima, -1 for minima. */
+function turning(series: [number, number][], sign: 1 | -1, prominence: number): number[] {
+  const out: number[] = [];
+  const v = series.map(([, y]) => y * sign);
+  for (let i = 1; i < v.length - 1; i++) {
+    if (!(v[i] > v[i - 1])) continue;
+    let j = i;
+    while (j + 1 < v.length && v[j + 1] === v[i]) j++;
+    // A turn held to the end counts (a ball that lands and stays down).
+    const held = j + 1 >= v.length;
+    if (!held && !(v[j + 1] < v[i])) continue;
+    let left = v[i], right = v[i];
+    for (let k = i - 1; k >= 0 && v[k] <= v[i]; k--) left = Math.min(left, v[k]);
+    for (let k = j + 1; k < v.length && v[k] <= v[i]; k++) right = Math.min(right, v[k]);
+    if (v[i] - (held ? left : Math.max(left, right)) >= prominence) out.push(series[i][0]);
+    i = j;
+  }
+  return out;
+}
+
+/** The sampled timeline (from `motion-sdk verify --trace`), for custom checks. */
+export class Trace {
+  readonly data: TraceData;
+  constructor(data: TraceData) {
+    this.data = data;
+  }
+  get times(): number[] {
+    return this.data.times;
+  }
+  get duration(): number {
+    return this.data.duration;
+  }
+  get fps(): number {
+    return this.data.fps;
+  }
+  /** Canvas width over height. */
+  get aspect(): number {
+    return this.data.aspect;
+  }
+  /** Node ids in the trace. */
+  ids(): string[] {
+    return Object.keys(this.data.nodes);
+  }
+  has(id: string): boolean {
+    return id in this.data.nodes;
+  }
+  /** A node; throws with the closest ids when it isn't in the trace. */
+  node(id: string): NodeTrace {
+    const d = this.data.nodes[id];
+    if (!d) {
+      const near = this.ids()
+        .map((k) => [editDistance(id, k), k] as const)
+        .filter(([dist, k]) => dist <= Math.max(2, Math.floor(Math.max(id.length, k.length) / 2)))
+        .sort((a, b) => a[0] - b[0])
+        .slice(0, 3)
+        .map(([, k]) => `\`${k}\``);
+      throw new Error(`node \`${id}\` is not in the trace${near.length ? ` (did you mean ${near.join(", ")}?)` : ""}`);
+    }
+    return new NodeTrace(this, id, d);
+  }
+  /** Sample times in the window. */
+  during(w?: Window): number[] {
+    return this.indices(w).map((i) => this.times[i]);
+  }
+  /** Index of the sample nearest `t`. */
+  index(t: number): number {
+    const ts = this.times;
+    let best = 0;
+    for (let i = 1; i < ts.length; i++) if (Math.abs(ts[i] - t) < Math.abs(ts[best] - t)) best = i;
+    return best;
+  }
+  /** Sample indices in the window. */
+  indices(w?: Window): number[] {
+    const [a, b] = w ?? [0, this.duration];
+    const out: number[] = [];
+    this.times.forEach((t, i) => {
+      if (t >= a - 1e-9 && t <= b + 1e-9) out.push(i);
+    });
+    return out;
+  }
+  /** Neighbouring indices around `i` for derivatives. */
+  neighbours(i: number): [number, number] {
+    const n = this.times.length;
+    return [Math.max(0, i - 1), Math.min(n - 1, i + 1)];
+  }
+}
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 0; i < a.length; i++) {
+    const cur = [i + 1];
+    for (let j = 0; j < b.length; j++) cur.push(Math.min(prev[j] + (a[i] === b[j] ? 0 : 1), prev[j + 1] + 1, cur[j] + 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** What a custom check returns when it fails; the fields match the built-in report. */
+export interface CustomFailure {
+  /** One sentence: expected versus actual. */
+  message: string;
+  /** A concrete next edit to the scene. */
+  hint?: string;
+  node?: string;
+  other?: string;
+  /** First failing time, seconds. */
+  at?: number;
+  window?: Window;
+  expected?: unknown;
+  actual?: unknown;
+}
+
+/** `true`, `undefined` or `null` pass; `false` or a {@link CustomFailure} fail. May be async. */
+export type CustomResult = boolean | void | null | undefined | CustomFailure;
+
+/** A check written as code over the {@link Trace}. */
+export interface CustomCheck {
+  readonly custom: string;
+  readonly run: (trace: Trace) => CustomResult | Promise<CustomResult>;
+}
+
+/**
+ * A check the built-ins can't express, written as a function over the
+ * sampled timeline. Return `true` to pass, or `{ message, hint, ... }` to
+ * fail. A thrown error becomes a `custom_check_error` failure.
+ *
+ * ```ts
+ * custom("arm swings faster than head", (trace) => {
+ *   const arm = trace.node("arm").max("angularSpeed");
+ *   const head = trace.node("head").max("angularSpeed");
+ *   return arm.value > head.value || { message: `arm peaks at ${arm.value} deg/s, head at ${head.value}`, hint: "widen the arm's rotation keys" };
+ * })
+ * ```
+ */
+export function custom(name: string, run: (trace: Trace) => CustomResult | Promise<CustomResult>): CustomCheck {
+  return { custom: name, run };
+}
+
+const CUSTOM = Symbol.for("motion-sdk.custom-checks");
+
+/** Custom checks carried by a checks document (not part of its JSON). */
+export interface CustomChecks {
+  /** `[position in the list, check]`. */
+  checks: [number, CustomCheck][];
+  /** Position in the list of each built-in check, by its index in `checks`. */
+  builtins: number[];
+}
+
+/** The custom checks inside a document made by {@link checks}, if any. */
+export function customChecksOf(doc: Checks): CustomChecks | undefined {
+  return (doc as Checks & { [CUSTOM]?: CustomChecks })[CUSTOM];
+}
+
+const isCustom = (c: Check | CustomCheck): c is CustomCheck => typeof (c as CustomCheck).run === "function";
+
+/**
+ * The checks document: `{ checks: [...] }` (nested arrays are flattened).
+ * `custom()` checks ride along off the JSON (`JSON.stringify` drops them);
+ * `verify()` from `@motion-sdk/scene/verify` runs them.
+ */
+export function checks(list: (Check | CustomCheck | (Check | CustomCheck)[])[], options: { fps?: number } = {}): Checks {
+  const flat = list.flat();
+  const doc = clean({ fps: options.fps, checks: flat.filter((c): c is Check => !isCustom(c)) });
+  const customs: [number, CustomCheck][] = [];
+  const builtins: number[] = [];
+  flat.forEach((c, i) => (isCustom(c) ? customs.push([i, c]) : builtins.push(i)));
+  if (customs.length) Object.defineProperty(doc, CUSTOM, { value: { checks: customs, builtins }, enumerable: false });
+  return doc;
+}
+
+/**
+ * Run the custom checks of `doc` against a trace. Returns one failure per
+ * failed check (code `custom_check_failed` or `custom_check_error`), with
+ * `index` set to the check's position in the list.
+ */
+export async function runCustomChecks(doc: Checks, trace: Trace | TraceData): Promise<VerifyFailure[]> {
+  const t = trace instanceof Trace ? trace : new Trace(trace);
+  const failures: VerifyFailure[] = [];
+  for (const [index, c] of customChecksOf(doc)?.checks ?? []) {
+    let result: CustomResult;
+    try {
+      result = await c.run(t);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      failures.push({
+        index,
+        code: "custom_check_error",
+        check: "custom",
+        name: c.custom,
+        expected: "the check returns true or a failure",
+        actual: message,
+        message: `custom check "${c.custom}" threw: ${message}`,
+        hint: /not in the trace/.test(message)
+          ? "use a node id from the scene (the error lists the closest ones)"
+          : "fix the check's code: it must return true, false or { message, hint }",
+      });
+      continue;
+    }
+    if (result === true || result === undefined || result === null) continue;
+    const f: CustomFailure = result === false ? { message: `custom check "${c.custom}" failed` } : result;
+    failures.push(
+      clean({
+        index,
+        code: "custom_check_failed" as const,
+        check: "custom",
+        name: c.custom,
+        node: f.node,
+        other: f.other,
+        window: f.window,
+        at: f.at,
+        expected: f.expected ?? null,
+        actual: f.actual ?? null,
+        message: f.message,
+        hint: f.hint ?? `change the scene so "${c.custom}" holds`,
+      }),
+    );
+  }
+  return failures;
 }

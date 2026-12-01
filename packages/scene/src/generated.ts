@@ -4696,8 +4696,10 @@ export interface VerifyReport {
  * - `"wrong_color"`: The node has a different color.
  * - `"no_motion"`: One of the two nodes never animates, so there is no order to check.
  * - `"motion_out_of_order"`: The node's animation overlaps or follows the other's.
+ * - `"custom_check_failed"`: A custom check (`custom()` in `@motion-sdk/scene`) returned a failure.
+ * - `"custom_check_error"`: A custom check threw an error, such as a typo in a node id, instead of returning.
  */
-export type FailureCode = "invalid_scene" | "invalid_checks" | "unknown_node" | "empty_window" | "moved_too_little" | "moved_wrong_way" | "not_still" | "wrong_position" | "wrong_rotation" | "wrong_scale" | "not_visible" | "not_hidden" | "never_appears" | "appears_too_late" | "not_fading_in" | "not_fading_out" | "no_overlap" | "unexpected_overlap" | "wrong_side" | "out_of_frame" | "wrong_color" | "no_motion" | "motion_out_of_order";
+export type FailureCode = "invalid_scene" | "invalid_checks" | "unknown_node" | "empty_window" | "moved_too_little" | "moved_wrong_way" | "not_still" | "wrong_position" | "wrong_rotation" | "wrong_scale" | "not_visible" | "not_hidden" | "never_appears" | "appears_too_late" | "not_fading_in" | "not_fading_out" | "no_overlap" | "unexpected_overlap" | "wrong_side" | "out_of_frame" | "wrong_color" | "no_motion" | "motion_out_of_order" | "custom_check_failed" | "custom_check_error";
 
 /**
  * One failed expectation, written for an agent to act on.
@@ -4712,7 +4714,8 @@ export interface VerifyFailure {
    */
   at?: number | null;
   /**
-   * The predicate, such as `"moves"` (empty for document errors).
+   * The predicate, such as `"moves"` (`"custom"` for custom checks,
+   * empty for document errors).
    */
   check: string;
   /**
@@ -4740,6 +4743,10 @@ export interface VerifyFailure {
    */
   message: string;
   /**
+   * The name given to a custom check.
+   */
+  name?: string | null;
+  /**
    * The node the check is about.
    */
   node?: string | null;
@@ -4751,4 +4758,70 @@ export interface VerifyFailure {
    * The `[start, end]` seconds that were checked.
    */
   window?: Vec2 | null;
+}
+
+/**
+ * The sampled timeline for custom checks, from `motion-sdk verify --trace`
+ */
+export interface TraceData {
+  /**
+   * Canvas width over height (screen bounds are fractions of the frame).
+   */
+  aspect: number;
+  /**
+   * Timeline duration in seconds.
+   */
+  duration: number;
+  /**
+   * Samples per second.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  fps: number;
+  /**
+   * Per node id (generated ids included).
+   */
+  nodes: { [id: string]: NodeTraceData };
+  /**
+   * Sample times in seconds, ascending, from 0 to `duration`.
+   */
+  times: number[];
+}
+
+/**
+ * One node over the timeline.
+ */
+export interface NodeTraceData {
+  /**
+   * On-screen bounds of the node and its shown descendants as frame
+   * fractions `[x0, y0, x1, y1]` (x from the left, y from the top);
+   * `null` when nothing with a size is shown.
+   */
+  bounds: Array<Vec4 | null>;
+  /**
+   * Color as `[r, g, b]`, 0..1 (animated `color`, else node, else material).
+   */
+  color: Vec3[];
+  /**
+   * Height of the frame in world units at the node's depth (to turn
+   * frame fractions into world units).
+   */
+  frame_height: number[];
+  /**
+   * Opacity multiplied down the hierarchy; 0 when hidden.
+   */
+  opacity: number[];
+  /**
+   * World position of the node's origin, world units.
+   */
+  position: Vec3[];
+  /**
+   * Local Euler rotation in degrees, relative to the parent.
+   */
+  rotation: Vec3[];
+  /**
+   * Local scale.
+   */
+  scale: Vec3[];
 }

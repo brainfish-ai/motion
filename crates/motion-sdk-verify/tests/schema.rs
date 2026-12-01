@@ -1,4 +1,5 @@
-//! `schema/checks.schema.json` and `schema/verify-report.schema.json` are
+//! `schema/checks.schema.json`, `schema/trace.schema.json` and
+//! `schema/verify-report.schema.json` are
 //! generated from the Rust types (and from them, the TypeScript types in
 //! `@motion-sdk/scene`). Regenerate with
 //! `UPDATE_SCHEMA=1 cargo test -p motion-sdk-verify --test schema && npm run gen:types`.
@@ -26,7 +27,11 @@ fn schema_files_are_up_to_date() {
 
 #[test]
 fn every_failure_code_has_a_description() {
-    let (_, report) = &motion_sdk_verify::schemas()[1];
+    let schemas = motion_sdk_verify::schemas();
+    let (_, report) = schemas
+        .iter()
+        .find(|(n, _)| *n == "verify-report.schema.json")
+        .unwrap();
     let codes = report["$defs"]["FailureCode"]["oneOf"].as_array().unwrap();
     assert!(codes.len() >= 20);
     for c in codes {
