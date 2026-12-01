@@ -222,6 +222,19 @@ fn target(scene: &Scene, args: &RenderArgs) -> Result<(ExportTarget, String), Bo
     if let Some(f) = &args.format {
         t.format = Some(parse_format(f)?);
     }
+    // One side given: the other follows the shape the export would have had
+    // (preset, export entry or canvas), so `--preset x_1x1 --width 90` is 90x90.
+    if args.width.is_some() != args.height.is_some() {
+        let base = t.resolve(&scene.canvas, scene.timeline.duration);
+        // Only a video needs even sides; a still (`-t`, or no target) does not.
+        let named = args.export.is_some() || args.preset.is_some() || args.format.is_some();
+        let even = named && args.t.is_none() && matches!(base.format, ExportFormat::Mp4);
+        match (args.width, args.height) {
+            (Some(w), None) => t.height = Some(scale_side(w, base.height, base.width, even)),
+            (None, Some(h)) => t.width = Some(scale_side(h, base.width, base.height, even)),
+            _ => {}
+        }
+    }
     t.width = args.width.or(t.width);
     t.height = args.height.or(t.height);
     t.fps = args.fps.or(t.fps);
@@ -242,6 +255,17 @@ fn target(scene: &Scene, args: &RenderArgs) -> Result<(ExportTarget, String), Bo
         });
     }
     Ok((t, name))
+}
+
+/// `given * num / den` rounded, at least 1 (and even for MP4, which needs
+/// even sizes).
+fn scale_side(given: u32, num: u32, den: u32, even: bool) -> u32 {
+    let exact = f64::from(given) * f64::from(num) / f64::from(den.max(1));
+    if even {
+        ((exact / 2.0).round() as u32 * 2).max(2)
+    } else {
+        (exact.round() as u32).max(1)
+    }
 }
 
 fn default_output(scene_path: &Path, name: &str, format: ExportFormat) -> PathBuf {
