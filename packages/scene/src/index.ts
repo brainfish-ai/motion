@@ -37,12 +37,14 @@ import type {
   Scene,
   Shape,
   Spring,
+  Stylise,
   Svg,
   SvgBone,
   Text,
   Track,
   Vec2,
   Vec3,
+  Wiggle,
 } from "./generated.ts";
 
 export type * from "./generated.ts";
@@ -198,6 +200,24 @@ export function track<P extends Property>(
 /** A custom damped spring easing (overshoots and settles). */
 export function spring(params: Spring = {}): Easing {
   return { spring: params };
+}
+
+/**
+ * Seeded noise on a track (`track(id, "rotation", [], { wiggle: wiggle([0, 0, 3]) })`):
+ * hand-held drift, shake or flicker. `hold: true` jumps between values
+ * (12 fps on twos reads as line boil). Needs the stylise bundle in the browser.
+ */
+export function wiggle(amount: AnimValue, options: Omit<Wiggle, "amount"> = {}): Wiggle {
+  return { amount, ...options };
+}
+
+/**
+ * The inked-print look for `post.stylise` (or a shot's `stylise`): hatching
+ * in the shadows, ink edges, paper, a dithered posterize and line boil, with
+ * `overrides` on top. All effects are off unless set.
+ */
+export function inked(overrides: Stylise = {}): Stylise {
+  return { hatch: 0.6, hatch_threshold: 0.45, cross_threshold: 0.22, ink: 0.45, paper: 0.6, posterize: 12, dither: 0.9, boil: 1, boil_fps: 12, ...overrides };
 }
 
 /** A CSS-style cubic bezier easing. */
