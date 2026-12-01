@@ -274,8 +274,8 @@ jobs:
       - run: npm ci
       - name: Generated types are up to date with schema/
         run: npm run gen:types -- --check
-      - name: Typecheck (includes the @ts-expect-error type tests)
-        run: npx tsc -p packages/scene
+      - name: Typecheck (includes the @ts-expect-error type tests) and the typed examples
+        run: npx tsc -p packages/scene && npx tsc -p examples/ts
       - run: npm run test:scene
 
   # Same name as the old single web job: passes when every browser job passed,
