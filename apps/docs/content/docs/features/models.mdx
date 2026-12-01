@@ -24,7 +24,7 @@ description: Import glTF 2.0 models, play their animation clips, and bend any me
 
 <Example name="models" caption="A capsule rigged with three bones, swaying on smooth curves." />
 
-`skin.bones` lists other nodes, root first, each a child of the one before. Empty nodes are fine. Vertices follow the nearest bones and blend smoothly across joints, measured in the bind pose (the bones' `transform`s). Keyframe the bones' `rotation` to bend it: tails, tentacles, limbs, a swaying stalk. Capsules and cylinders have rings to bend along, and a glTF model can be rigged too.
+`skin.bones` lists other nodes, root first, each a child of the one before. Empty nodes are fine. Vertices follow the nearest bones and blend smoothly across joints, measured in the bind pose (the bones' `transform`s). Keyframe the bones' `rotation` to bend it: tails, tentacles, limbs, a swaying stalk. Capsules and cylinders have rings to bend along, and a glTF model can be rigged too. Flat 2D shapes bend as well (see [2D Bone Rigs](/docs/features/motion-graphics#2d-bone-rigs)). Inside a prefab, bone names that match the prefab's own nodes refer to that copy's bones.
 
 See [`examples/rig-octopus.json`](https://github.com/brainfish-ai/motion/blob/main/examples/rig-octopus.json) for eight bending tentacles.
 
