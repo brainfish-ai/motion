@@ -74,3 +74,6 @@ type HeroIds = "arm" | "leg";
 svgBones(svgFile<HeroIds>("hero.svg"), { tail: {} });
 // @ts-expect-error `smile` is not an id in the SVG.
 export const faceMorph = svgNode(face, { morph: { head: ["smile"] } });
+// @ts-expect-error `bend` takes a number of degrees.
+export const badBend = svgTrack("face#eyes", "bend", [svgKey(0, [0, 0, 1])]);
+import { key as svgKey, track as svgTrack } from "../src/index.ts";
