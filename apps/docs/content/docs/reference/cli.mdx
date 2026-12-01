@@ -53,7 +53,7 @@ motion-sdk render scene.json --preset tiktok -o reel.mp4
 motion-sdk render scene.json --preset x_gif --width 480 --fps 15 --gif-colors 64
 ```
 
-The scene is validated in final mode first. Warnings print to stderr. Errors stop the render.
+The scene is validated in final mode first. Each warning and error prints to stderr once. Errors stop the render.
 
 ### Target
 
@@ -77,6 +77,8 @@ With neither `--export` nor `--preset`, the render uses the scene's `canvas` siz
 | `--start <SECONDS>` | Start time. |
 | `--duration <SECONDS>` | How many seconds to export. |
 | `--cover` | Crop to fill the frame instead of keeping the whole design visible. |
+
+Give only `--width` or only `--height` and the other side keeps the shape the target would have had, from the preset, the `exports` entry or the canvas. `--preset x_1x1 --width 90` renders 90x90, and `--preset x_16x9 --width 480` renders 480x270. For MP4 the derived side rounds to an even number. Give both to set any size.
 
 ### Quality
 

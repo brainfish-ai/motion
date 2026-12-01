@@ -457,7 +457,8 @@ fn render_width_and_height_override_the_canvas() {
         ],
     );
     assert_eq!(code(&o), 0);
-    assert_eq!(png_size(&dir.join("b.png")).0, 48);
+    // Only the width: the height keeps the canvas's 16:9.
+    assert_eq!(png_size(&dir.join("b.png")), (48, 27));
 }
 
 #[test]
@@ -517,7 +518,7 @@ fn render_presets_set_the_frame_shape() {
         assert_eq!(code(&o), 0, "{preset}: {}", stderr(&o));
         assert_eq!(png_size(&dir.join(&out)), size, "{preset}");
     }
-    // An override replaces just that dimension of the preset.
+    // Both sides given: they replace the preset's.
     let o = cli(
         &dir,
         &[
@@ -537,6 +538,31 @@ fn render_presets_set_the_frame_shape() {
     );
     assert_eq!(code(&o), 0);
     assert_eq!(png_size(&dir.join("small.png")), (90, 90));
+    // One side given: the other keeps the preset's shape.
+    for (preset, flag, size, want) in [
+        ("x_1x1", "--width", "90", (90, 90)),
+        ("x_16x9", "--width", "480", (480, 270)),
+        ("x_9x16", "--height", "320", (180, 320)),
+    ] {
+        let out = format!("{preset}-{size}.png");
+        let o = cli(
+            &dir,
+            &[
+                "render",
+                "tiny.json",
+                "--preset",
+                preset,
+                "-t",
+                "0",
+                flag,
+                size,
+                "-o",
+                &out,
+            ],
+        );
+        assert_eq!(code(&o), 0, "{preset} {flag} {size}: {}", stderr(&o));
+        assert_eq!(png_size(&dir.join(&out)), want, "{preset} {flag} {size}");
+    }
 }
 
 #[test]
@@ -596,6 +622,18 @@ fn render_refuses_an_invalid_scene() {
     assert_eq!(code(&o), 1);
     assert!(stderr(&o).contains("error[dangling_ref]"));
     assert!(!dir.join("d.png").exists());
+}
+
+#[test]
+fn render_prints_each_issue_of_an_invalid_scene_once() {
+    let dir = scratch("renderonce");
+    // A warning (wrong spec version) and an error (dangling material).
+    write(&dir, "d.json", &DANGLING.replace(r#""0.1""#, r#""0.0""#));
+    let o = cli(&dir, &["render", "d.json", "-t", "0", "-o", "d.png"]);
+    assert_eq!(code(&o), 1);
+    let err = stderr(&o);
+    assert_eq!(err.matches("warning[version_mismatch]").count(), 1, "{err}");
+    assert_eq!(err.matches("error[dangling_ref]").count(), 1, "{err}");
 }
 
 #[test]
