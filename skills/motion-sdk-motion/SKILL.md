@@ -132,7 +132,7 @@ Don't key knees, elbows and feet. Key goals and let IK do the joints:
 }
 ```
 
-In TypeScript, `walk()` keys a whole walk (side, front or three-quarter): the foot goals with their plant windows, the body's travel, bob and sway, and arm swing, plus a `planted` check per contact. `limb(drawing, "leg-l", { target: "foot-l" })` wires an SVG leg, `crowd()` puts several walkers out of step, `lag(track, { delay, overshoot })` adds follow-through, and `hand.tracks(rig, [hand.pose("fist", 0)])` poses fingers. Verify with `expect(ankle).planted({ during })`, `expect(wrist).reaches(goal)` and `expect(spear).attachedTo(hand)`. See `examples/ts/rig-walk.ts`.
+In TypeScript, `walk()` keys a whole walk (side, front or three-quarter): the foot goals with their plant windows, the body's travel, bob and sway, and arm swing, plus a `planted` check per contact. `limb(drawing, "leg-l", { target: "foot-l" })` wires an SVG leg, `crowd()` puts several walkers out of step, `lag(track, { delay, overshoot })` adds follow-through, and `hand.tracks(rig, [hand.pose("fist", 0)])` poses fingers. Front views need more `lift` than side views to read under an orthographic camera (the defaults handle it; a march wants more), and `footScale` grows the swing foot toward the camera. Verify with `expect(ankle).planted({ during })`, `expect(ankle).lifts({ during, min })` over each of `walk().swings`, `expect(wrist).reaches(goal)` and `expect(spear).attachedTo(hand)`. See `examples/ts/rig-walk.ts`.
 
 ## Interaction
 

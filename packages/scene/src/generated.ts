@@ -4565,6 +4565,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node's world position changes by at most `tol` over `during`.
@@ -4588,6 +4589,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node's world position at time `at` (default: the end) is `value`.
@@ -4611,6 +4613,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node's rotation about `axis` changes by `degrees` over `during`.
@@ -4634,6 +4637,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node's scale changes by `factor`, or reaches `to`, over `during`.
@@ -4657,6 +4661,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node is shown (visible, opacity above 0.01) at every sample of
@@ -4681,6 +4686,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node is not shown at any sample of `during`.
@@ -4704,6 +4710,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * Opacity starts at or below 0.1 and ends at or above 0.9 over `during`.
@@ -4727,6 +4734,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * Opacity starts at or above 0.9 and ends at or below 0.1 over `during`.
@@ -4750,6 +4758,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node is first shown before `other` is first shown (by at least
@@ -4774,6 +4783,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node's animation (position, rotation, scale or opacity) finishes
@@ -4798,6 +4808,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * On screen, the node's bounds touch `other`'s at some sample of
@@ -4822,6 +4833,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * On screen, the node's bounds never touch `other`'s during `during`.
@@ -4845,6 +4857,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * On screen, the node's centre is on this side of `other`'s centre at
@@ -4869,6 +4882,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node's on-screen bounds stay inside the frame (less `margin`)
@@ -4893,6 +4907,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node's color (animated `color`, else node `color`, else its
@@ -4917,6 +4932,7 @@ export type Check = {
   planted?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * A planted foot (or any node) holds still on screen over `during`:
@@ -4942,6 +4958,7 @@ export type Check = {
   color?: never;
   reaches?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * An IK chain's end node sits on its goal (`target`) at every sample
@@ -4967,6 +4984,7 @@ export type Check = {
   color?: never;
   planted?: never;
   attached?: never;
+  lifts?: never;
 } | {
   /**
    * The node keeps its offset from `to` (as if parented to it) over
@@ -4992,6 +5010,34 @@ export type Check = {
   color?: never;
   planted?: never;
   reaches?: never;
+  lifts?: never;
+} | {
+  /**
+   * A swing foot rises on screen over `during` (lift-off to strike): its
+   * highest point is at least `min` (a fraction of the frame height)
+   * above the higher of its start and end positions. Use it on the ankle
+   * for each swing window, so a walk visibly lifts its feet.
+   */
+  lifts: LiftsCheck;
+  moves?: never;
+  stays_still?: never;
+  position?: never;
+  rotates?: never;
+  scales?: never;
+  visible?: never;
+  hidden?: never;
+  fades_in?: never;
+  fades_out?: never;
+  appears_before?: never;
+  before?: never;
+  overlaps?: never;
+  does_not_overlap?: never;
+  relative?: never;
+  stays_in_frame?: never;
+  color?: never;
+  planted?: never;
+  reaches?: never;
+  attached?: never;
 };
 
 /**
@@ -5038,6 +5084,28 @@ export interface InFrameCheck {
   margin?: number;
   /**
    * Node id.
+   */
+  node: string;
+}
+
+/**
+ * A swing foot lifting clear on screen.
+ */
+export interface LiftsCheck {
+  /**
+   * `[start, end]` seconds: one swing, lift-off to strike (default: the
+   * whole timeline).
+   */
+  during?: Vec2 | null;
+  /**
+   * Smallest rise, as a fraction of the frame height (default 0.02:
+   * about 22 px on a 1080 px canvas).
+   *
+   * Range: min 0, max 1.
+   */
+  min?: number | null;
+  /**
+   * Node id (the ankle or foot).
    */
   node: string;
 }
@@ -5376,8 +5444,9 @@ export interface VerifyReport {
  * - `"foot_slid"`: A planted node slid on screen during its window.
  * - `"ik_unreached"`: An IK chain's end did not reach its goal.
  * - `"drifted"`: The node drifted away from the node it should stay attached to.
+ * - `"low_lift"`: A swing foot did not rise far enough on screen.
  */
-export type FailureCode = "invalid_scene" | "invalid_checks" | "unknown_node" | "empty_window" | "moved_too_little" | "moved_wrong_way" | "not_still" | "wrong_position" | "wrong_rotation" | "wrong_scale" | "not_visible" | "not_hidden" | "never_appears" | "appears_too_late" | "not_fading_in" | "not_fading_out" | "no_overlap" | "unexpected_overlap" | "wrong_side" | "out_of_frame" | "wrong_color" | "no_motion" | "motion_out_of_order" | "custom_check_failed" | "custom_check_error" | "foot_slid" | "ik_unreached" | "drifted";
+export type FailureCode = "invalid_scene" | "invalid_checks" | "unknown_node" | "empty_window" | "moved_too_little" | "moved_wrong_way" | "not_still" | "wrong_position" | "wrong_rotation" | "wrong_scale" | "not_visible" | "not_hidden" | "never_appears" | "appears_too_late" | "not_fading_in" | "not_fading_out" | "no_overlap" | "unexpected_overlap" | "wrong_side" | "out_of_frame" | "wrong_color" | "no_motion" | "motion_out_of_order" | "custom_check_failed" | "custom_check_error" | "foot_slid" | "ik_unreached" | "drifted" | "low_lift";
 
 /**
  * One failed expectation, written for an agent to act on.

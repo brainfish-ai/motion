@@ -142,6 +142,11 @@
           "const": "drifted",
           "description": "The node drifted away from the node it should stay attached to.",
           "type": "string"
+        },
+        {
+          "const": "low_lift",
+          "description": "A swing foot did not rise far enough on screen.",
+          "type": "string"
         }
       ]
     },

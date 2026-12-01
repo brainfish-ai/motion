@@ -290,6 +290,19 @@
             "attached"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A swing foot rises on screen over `during` (lift-off to strike): its\nhighest point is at least `min` (a fraction of the frame height)\nabove the higher of its start and end positions. Use it on the ankle\nfor each swing window, so a walk visibly lifts its feet.",
+          "properties": {
+            "lifts": {
+              "$ref": "#/$defs/LiftsCheck"
+            }
+          },
+          "required": [
+            "lifts"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -377,6 +390,43 @@
         },
         "node": {
           "description": "Node id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "type": "object"
+    },
+    "LiftsCheck": {
+      "additionalProperties": false,
+      "description": "A swing foot lifting clear on screen.",
+      "properties": {
+        "during": {
+          "description": "`[start, end]` seconds: one swing, lift-off to strike (default: the\nwhole timeline).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "min": {
+          "description": "Smallest rise, as a fraction of the frame height (default 0.02:\nabout 22 px on a 1080 px canvas).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "Node id (the ankle or foot).",
           "type": "string"
         }
       },
