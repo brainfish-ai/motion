@@ -164,6 +164,8 @@ jobs:
       - name: Build wasm bundles (wasm-bindgen + wasm-opt)
         run: scripts/build-wasm.sh
       - run: npm run typecheck
+      - name: Validate from Node with the authoring wasm (@motion-sdk/core/validate)
+        run: npm run test:validate -w @motion-sdk/core
       - name: City game unit tests (Vitest)
         run: npm run test:unit
       - name: Bundle sizes vs size-budget.json

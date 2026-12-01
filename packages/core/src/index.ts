@@ -15,7 +15,10 @@
  * call into wasm: input is written to shared memory and patches are batched
  * as NDJSON.
  */
+import type { PatchOp, Scene } from "@motion-sdk/scene";
 import type { Engine } from "../wasm/webgpu/motion_sdk.js";
+
+export type { PatchOp, Scene };
 
 export type Backend = "webgpu" | "webgl2";
 
@@ -66,7 +69,8 @@ export interface FrameStats {
   fps: number;
 }
 
-type Patch = object | object[] | string;
+/** A patch: one RFC 6902 op, an array of ops, or JSON text (see `patch` in `@motion-sdk/scene` for path-checked ops). */
+type Patch = PatchOp | PatchOp[] | string;
 
 /** Floats per transform override record: node, position xyz, rotation xyz (degrees), scale xyz. */
 export const OVERRIDE_LEN = 10;
@@ -125,10 +129,14 @@ async function loadBundle(backend: Backend, authoring: boolean) {
   return { Engine: mod.Engine, memory: wasm.memory };
 }
 
-/** Create a player for `scene` (a scene object or JSON text) in `canvas`. */
+/**
+ * Create a player for `scene` in `canvas`: a typed `Scene` (see
+ * `@motion-sdk/scene`) or JSON text. Objects are serialized here, so the
+ * wasm player is the same either way.
+ */
 export async function createPlayer(
   canvas: HTMLCanvasElement,
-  scene: object | string,
+  scene: Scene | string,
   options: PlayerOptions = {},
 ): Promise<Player> {
   const json = typeof scene === "string" ? scene : JSON.stringify(scene);
@@ -338,8 +346,8 @@ export class Player {
     this.messages.push(JSON.stringify({ event: name }));
   }
 
-  /** Replace the scene (keeps the GPU device). */
-  load(scene: object | string): void {
+  /** Replace the scene (a typed `Scene` or JSON text; keeps the GPU device). */
+  load(scene: Scene | string): void {
     if (this.recovering) throw new Error("the player is moving to a new GPU device; try again");
     this.engine.load(typeof scene === "string" ? scene : JSON.stringify(scene));
     this.messages = [];
