@@ -42,7 +42,14 @@ struct TextItem {
     clip: crate::clip::ClipSpec,
     #[cfg(feature = "motion-graphics")]
     dynamic: Option<Box<DynamicText>>,
+    /// Outline colour (working space) and width in world units.
+    #[cfg(feature = "motion-graphics")]
+    outline: Option<([f32; 3], f32)>,
 }
+
+/// Directions a text outline is stamped in, behind the letters.
+#[cfg(feature = "motion-graphics")]
+const OUTLINE_TAPS: usize = 16;
 
 /// Content that changes over time, re-laid out when the string changes.
 #[cfg(feature = "motion-graphics")]
@@ -413,6 +420,10 @@ impl SpritePass {
                         most = most.max(scratch.len());
                     }
                     total += most - quads.len();
+                    #[cfg(feature = "motion-graphics")]
+                    if text.stroke.is_some() {
+                        total += (most - quads.len()) * OUTLINE_TAPS;
+                    }
                     probe.content = text.content.clone();
                     Box::new(DynamicText {
                         spec: d.clone(),
@@ -421,6 +432,12 @@ impl SpritePass {
                         scratch: String::new(),
                         since: None,
                     })
+                });
+                #[cfg(feature = "motion-graphics")]
+                let outline = text.stroke.as_ref().map(|o| {
+                    total += quads.len() * OUTLINE_TAPS;
+                    let c = working(o.color, self.legacy);
+                    ([c[0], c[1], c[2]], o.width)
                 });
                 self.texts.push(TextItem {
                     node: i as u32,
@@ -431,6 +448,8 @@ impl SpritePass {
                     clip: crate::clip::find(scene, graph, i),
                     #[cfg(feature = "motion-graphics")]
                     dynamic,
+                    #[cfg(feature = "motion-graphics")]
+                    outline,
                 });
             }
             if let Some(p) = &node.particles {
@@ -506,6 +525,31 @@ impl SpritePass {
                 })
                 .unwrap_or(item.color);
             let clip = crate::clip::raw(&item.clip, frame);
+            // The outline goes first, so every letter sits on top of it.
+            #[cfg(feature = "motion-graphics")]
+            if let Some((oc, w)) = item.outline {
+                for q in &item.quads {
+                    let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
+                    if alpha <= 0.0 || scale <= 0.0 {
+                        continue;
+                    }
+                    let mut mm = m;
+                    mm[3][3] = flip.max(0.0);
+                    for k in 0..OUTLINE_TAPS {
+                        let a = k as f32 * std::f32::consts::TAU / OUTLINE_TAPS as f32;
+                        let (dx, dy2) = (a.cos() * w, a.sin() * w);
+                        let r = q.rect;
+                        self.instances.push(SpriteRaw {
+                            m: mm,
+                            rect: [r[0] + dx, r[1] + dy2, r[2] + dx, r[3] + dy2],
+                            uv: q.uv,
+                            color: [oc[0], oc[1], oc[2], alpha * opacity],
+                            style: [0.0, 0.0, scale, dy * item.size],
+                            clip,
+                        });
+                    }
+                }
+            }
             for q in &item.quads {
                 let (alpha, scale, flip, dy) = glyph_anim(item.anim.as_ref(), q.index, anim_t);
                 if alpha <= 0.0 || scale <= 0.0 {

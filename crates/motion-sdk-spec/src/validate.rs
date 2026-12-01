@@ -1191,7 +1191,7 @@ fn check_materials(cx: &mut Ctx) {
         if let Some(o) = m.outline {
             cx.range(
                 format!("{base}/outline/width"),
-                "outline width",
+                "stroke width",
                 o.width as f64,
                 0.0,
                 1.0,
@@ -1647,6 +1647,14 @@ fn check_nodes(cx: &mut Ctx) {
             }
             if let Some(r) = &t.material {
                 check_material_ref(cx, r, format!("{base}/text/material"));
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(o) = &t.stroke {
+                cx.positive(
+                    format!("{base}/text/stroke/width"),
+                    "stroke width",
+                    o.width as f64,
+                );
             }
         }
         if let Some(p) = &node.particles {
