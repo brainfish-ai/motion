@@ -16,10 +16,12 @@ description: An ordered shot list with hard cuts, camera flights through waypoin
 - `follow`: a node id. `position` and `target` become offsets from it, for chase cams.
 - `move`: a camera move preset for this shot.
 - `name`: for your own reference.
+- `transition`: how the cut into this shot looks: a flash, fade, wipe or whip pan. It's an authoring feature (see [Shot Transitions](/docs/features/motion-graphics#shot-transitions)).
+- `motion_blur`: `{"samples": 12, "shutter": 0.5}` blurs exported frames inside this shot and overrides the export's setting. Previews draw sharp.
 
 The shots' total should match the timeline's `duration`: later shots are never seen, and the validator warns.
 
-<Callout type="todo">Shot transitions (fades and wipes) and per-shot post settings are on the roadmap. Today shots join with hard cuts.</Callout>
+<Callout type="todo">Per-shot post settings (grade, bloom) are on the roadmap.</Callout>
 
 ## API Reference
 

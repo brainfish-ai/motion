@@ -42,7 +42,7 @@ The older names `x_landscape`, `x_square` and `x_portrait` still work. Override 
 
 - Frame `i` is at `start + i / fps`, independent of anything rendered before it.
 - For looping exports, the frame after the last is compared with the first, and the wrap step with an ordinary step. `--require-seamless` fails the export on a seam.
-- `motion_blur: {"samples": 8, "shutter": 0.5}` averages subframes in linear light.
+- `motion_blur: {"samples": 8, "shutter": 0.5}` averages subframes in linear light. A shot's own `motion_blur`, and a `whip` transition, take over for the frames they cover.
 
 ## Formats
 

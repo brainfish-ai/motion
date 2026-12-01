@@ -96,6 +96,11 @@ pub struct Shot {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transition: Option<ShotTransition>,
+    /// Motion blur for exported frames inside this shot (overrides the
+    /// export's; previews draw sharp). Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion_blur: Option<crate::MotionBlur>,
 }
 
 /// A full-frame transition over a cut.
@@ -135,6 +140,80 @@ pub enum ShotTransition {
         #[serde(default)]
         angle: f32,
     },
+    /// A whip pan: the camera swings away fast towards `angle`, the cut
+    /// lands mid-swing, and the new shot swings in from the other side and
+    /// settles. Exports streak it with motion blur (32 subframes over a
+    /// full-frame shutter, or the shot's `motion_blur` if larger).
+    Whip {
+        /// Seconds, centred on the cut (0.3 by default).
+        #[serde(default = "whip_len")]
+        duration: f64,
+        /// Swing direction in degrees: 0 pans right (the picture streaks
+        /// left), 90 pans down.
+        #[serde(default)]
+        angle: f32,
+        /// How far each half swings, in frame heights (1.5 by default).
+        #[serde(default = "whip_distance")]
+        distance: f32,
+    },
+}
+
+#[cfg(feature = "authoring")]
+fn whip_len() -> f64 {
+    0.3
+}
+#[cfg(feature = "authoring")]
+fn whip_distance() -> f32 {
+    1.5
+}
+
+/// Subframes a whip's export blur uses at least.
+#[cfg(feature = "authoring")]
+pub const WHIP_BLUR_SAMPLES: u32 = 32;
+
+/// The whip pan at timeline time `t`: the camera offset in frame heights
+/// along the swing direction (positive while leaving the old shot,
+/// negative while settling into the new one) and the direction in radians.
+#[cfg(feature = "authoring")]
+pub fn whip_at(shots: &[Shot], t: f64) -> Option<(f32, f32)> {
+    let mut cut = 0.0;
+    for s in shots {
+        if let Some(ShotTransition::Whip {
+            duration,
+            angle,
+            distance,
+        }) = &s.transition
+        {
+            let half = duration.max(1e-3) * 0.5;
+            if (t - cut).abs() < half {
+                let k = ((t - cut) / half) as f32; // -1..1
+                                                   // Accelerate out of the old shot, decelerate into the new.
+                let off = if k < 0.0 {
+                    (1.0 + k).powi(3)
+                } else {
+                    -(1.0 - k).powi(3)
+                };
+                return Some((off * distance, angle.to_radians()));
+            }
+        }
+        cut += s.duration.max(0.0);
+    }
+    None
+}
+
+/// Motion blur for an exported frame at timeline time `t`: the shot's own
+/// `motion_blur`, raised to a full-shutter blur during a whip. `None`
+/// leaves it to the export settings.
+#[cfg(feature = "authoring")]
+pub fn motion_blur_at(shots: &[Shot], t: f64) -> Option<crate::MotionBlur> {
+    let own = shot_at(shots, t).and_then(|(k, _)| shots[k].motion_blur);
+    if whip_at(shots, t).is_some() {
+        let mut mb = own.unwrap_or_default();
+        mb.samples = mb.samples.max(WHIP_BLUR_SAMPLES);
+        mb.shutter = 1.0;
+        return Some(mb);
+    }
+    own
 }
 
 #[cfg(feature = "authoring")]
@@ -169,6 +248,11 @@ pub fn transition_at(shots: &[Shot], t: f64) -> Option<([f32; 3], crate::Color)>
                 | ShotTransition::Wipe {
                     color, duration, ..
                 } => (*color, duration.max(1e-3)),
+                // Whips move the camera (`whip_at`), with no overlay.
+                ShotTransition::Whip { .. } => {
+                    cut += s.duration.max(0.0);
+                    continue;
+                }
             };
             let half = duration * 0.5;
             if (t - cut).abs() < half {
@@ -180,6 +264,7 @@ pub fn transition_at(shots: &[Shot], t: f64) -> Option<([f32; 3], crate::Color)>
                         [1.0, a, 0.0]
                     }
                     ShotTransition::Fade { .. } => [1.0, 1.0 - k.abs(), 0.0],
+                    ShotTransition::Whip { .. } => [0.0; 3],
                     ShotTransition::Wipe { angle, .. } => {
                         let a = angle.to_radians();
                         if k < 0.0 {
@@ -236,6 +321,8 @@ mod tests {
                 camera_move: None,
                 #[cfg(feature = "authoring")]
                 transition: None,
+                #[cfg(feature = "authoring")]
+                motion_blur: None,
             })
             .collect()
     }
@@ -266,5 +353,30 @@ mod tests {
         assert!((c.fov_deg().unwrap() - 53.130_1).abs() < 1e-3);
         let r = c.resolve(&Camera::default());
         assert_eq!(r.position, Camera::default().position);
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn whips_swing_out_and_in_and_blur_exports() {
+        let mut list = shots(&[1.0, 1.0]);
+        list[1].transition = Some(ShotTransition::Whip {
+            duration: 0.4,
+            angle: 90.0,
+            distance: 2.0,
+        });
+        assert!(whip_at(&list, 0.5).is_none());
+        let (out, a) = whip_at(&list, 0.9).unwrap();
+        assert!(out > 0.0 && out < 2.0 && (a - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+        let (inn, _) = whip_at(&list, 1.1).unwrap();
+        assert!(inn < 0.0 && inn > -2.0);
+        assert!(transition_at(&list, 1.0).is_none(), "no overlay for whips");
+        let mb = motion_blur_at(&list, 1.0).unwrap();
+        assert_eq!((mb.samples, mb.shutter), (WHIP_BLUR_SAMPLES, 1.0));
+        assert!(motion_blur_at(&list, 0.5).is_none());
+        list[0].motion_blur = Some(crate::MotionBlur {
+            samples: 4,
+            shutter: 0.5,
+        });
+        assert_eq!(motion_blur_at(&list, 0.5).unwrap().samples, 4);
     }
 }
