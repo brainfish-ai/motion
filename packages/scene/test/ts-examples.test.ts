@@ -3,9 +3,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import cityBlock from "../../../examples/ts/city-block.ts";
+import svgPainter from "../../../examples/ts/svg-painter.ts";
 
 const committed = (path: string) => JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8"));
 
 test("examples/ts/city-block.ts emits examples/benchmarks/city-block.json", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(cityBlock)), committed("examples/benchmarks/city-block.json"));
+});
+
+test("examples/ts/svg-painter.ts emits examples/svg-painter.json", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(svgPainter)), committed("examples/svg-painter.json"));
 });

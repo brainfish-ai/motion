@@ -121,7 +121,7 @@
     "suggested_fix": "validate with the authoring build or `motion-sdk validate` for the exact path"
   },
   "invalid_shape": {
-    "description": "A 2D shape with no kind or several, a polygon under 3 points, or a Bézier chain that is not 3k+1 points.",
+    "description": "A 2D shape with no kind or several, a polygon under 3 points, or a B\u00e9zier chain that is not 3k+1 points.",
     "mode": "final",
     "scene": "{\"nodes\": {\"s\": {\"mesh\": {\"geometry\": {\"shape\": {\"rect\": [2, 1], \"circle\": 1}}}}}}"
   },
@@ -231,6 +231,26 @@
     "description": "Stop lines only work in speed mode.",
     "mode": "final",
     "scene": "{\"paths\": {\"p\": {\"polyline\": {\"points\": [[0, 0, 0], [10, 0, 0]]}}}, \"signals\": {\"s\": {\"phases\": [{\"state\": \"go\", \"duration\": 1}]}}, \"nodes\": {\"a\": {\"follow\": {\"path\": \"p\", \"duration\": 3, \"stops\": [{\"at\": 5, \"signal\": \"s\"}]}}}}"
+  },
+  "svg_bad_pivot": {
+    "description": "A bone of an `svg` node has a pivot that is not a finite point, or hangs from its own child.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><rect id='a' width='5' height='5'/><rect id='b' x='5' width='5' height='5'/></svg>\", \"bones\": {\"a\": {\"parent\": \"b\"}, \"b\": {\"parent\": \"a\"}}}}}}"
+  },
+  "svg_parse": {
+    "description": "An `svg` node's `src` is not SVG markup the parser can read (a file path left in a browser scene, or broken XML).",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"hero.svg\"}}}}"
+  },
+  "svg_unknown_id": {
+    "description": "`bones` or `with` on an `svg` node names an id the SVG does not have.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><rect id='arm' width='5' height='5'/></svg>\", \"bones\": {\"amr\": {}}}}}}"
+  },
+  "svg_unsupported": {
+    "description": "The SVG uses elements `svg` skips (text, images, masks, filters, patterns, clip paths other than one rectangle).",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><text>hi</text><rect width='5' height='5'/></svg>\"}}}}"
   },
   "type_mismatch": {
     "description": "A keyframe value of the wrong shape for its property.",
