@@ -1297,6 +1297,18 @@ fn check_textures(cx: &mut Ctx) {
             }
             continue;
         }
+        #[cfg(feature = "authoring")]
+        if let Some(p) = crate::Pattern::parse(src) {
+            if let Err(why) = p {
+                cx.report.error(
+                    "invalid_pattern",
+                    format!("{base}/src"),
+                    format!("texture `{name}`: {why}"),
+                    "write it as paper(0.2), watercolor(0.35) or bristle(0.5), with an optional seed: paper(0.2, 7)",
+                );
+            }
+            continue;
+        }
         let problem = if let Some(rest) = src.strip_prefix("data:") {
             let (head, data) = rest.split_once(',').unwrap_or((rest, ""));
             if !head.starts_with("image/") || !head.ends_with(";base64") {
@@ -2012,7 +2024,7 @@ fn check_shape(cx: &mut Ctx, sh: &crate::Shape, b: String) {
             "invalid_shape",
             b.clone(),
             format!(
-                "a shape needs exactly one of rect, circle, ellipse, polygon, bezier (has {})",
+                "a shape needs exactly one of rect, circle, ellipse, polygon, bezier, line (has {})",
                 sh.kinds()
             ),
             "e.g. {\"shape\": {\"rect\": [4, 2], \"radius\": 0.3}}",
@@ -2060,6 +2072,26 @@ fn check_shape(cx: &mut Ctx, sh: &crate::Shape, b: String) {
         cx.range(format!("{b}/trim/0"), "trim start", a as f64, 0.0, 1.0);
         cx.range(format!("{b}/trim/1"), "trim end", e as f64, 0.0, 1.0);
     }
+    if let Some(p) = &sh.line {
+        if p.len() < 2 || sh.stroke.is_none() {
+            cx.report.error(
+                "invalid_shape",
+                format!("{b}/line"),
+                "a line needs at least 2 points and a `stroke` width".to_string(),
+                "e.g. {\"line\": [[0,0],[1,0.5],[2,0]], \"stroke\": 0.1, \"smooth\": true}",
+            );
+        }
+    }
+    if let Some([a, e]) = sh.taper {
+        cx.range(format!("{b}/taper/0"), "taper start", a as f64, 0.0, 1.0);
+        cx.range(format!("{b}/taper/1"), "taper end", e as f64, 0.0, 1.0);
+    }
+    for (k, p) in sh.pressure.iter().enumerate() {
+        if *p < 0.0 {
+            cx.positive(format!("{b}/pressure/{k}"), "pressure", *p as f64);
+        }
+    }
+    cx.range(format!("{b}/wobble"), "wobble", sh.wobble as f64, 0.0, 1.0);
 }
 
 fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {

@@ -170,6 +170,15 @@
     "severity": "error",
     "suggested_fix": "fix the point count, e.g. {\"polyline\":{\"points\":[[0,0,0],[10,0,0]]}}"
   },
+  "invalid_pattern": {
+    "description": "A `paper(...)`, `watercolor(...)` or `bristle(...)` texture source that doesn't parse (the amount must be a number from 0 to 1, and the optional seed a whole number).",
+    "message": "texture `grain`: `heavy` is not a number (the amount, 0..1)",
+    "mode": "final",
+    "path": "/textures/grain/src",
+    "scene": "{\"textures\": {\"grain\": {\"src\": \"paper(heavy)\"}}, \"materials\": {\"m\": {\"map\": {\"texture\": \"grain\"}}}, \"nodes\": {\"card\": {\"mesh\": {\"geometry\": {\"plane\": {}}, \"material\": \"m\"}}}}",
+    "severity": "error",
+    "suggested_fix": "write it as paper(0.2), watercolor(0.35) or bristle(0.5), with an optional seed: paper(0.2, 7)"
+  },
   "invalid_property": {
     "description": "A property the target can't animate.",
     "message": "`color` cannot be animated on the camera",
@@ -198,7 +207,7 @@
   },
   "invalid_shape": {
     "description": "A 2D shape with no kind or several, a polygon under 3 points, or a Bézier chain that is not 3k+1 points.",
-    "message": "a shape needs exactly one of rect, circle, ellipse, polygon, bezier (has 2)",
+    "message": "a shape needs exactly one of rect, circle, ellipse, polygon, bezier, line (has 2)",
     "mode": "final",
     "path": "/nodes/s/mesh/geometry/shape",
     "scene": "{\"nodes\": {\"s\": {\"mesh\": {\"geometry\": {\"shape\": {\"rect\": [2, 1], \"circle\": 1}}}}}}",

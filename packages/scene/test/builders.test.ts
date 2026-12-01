@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cubicBezier, defineScene, key, mesh, patch, shape, spring, steps, text, track } from "../src/index.ts";
+import { bristle, brush, cubicBezier, defineScene, key, mesh, paper, patch, shape, spring, steps, text, track, watercolor } from "../src/index.ts";
 
 test("helpers build the plain JSON document", () => {
   const scene = defineScene({
@@ -39,4 +39,17 @@ test("patch helpers emit RFC 6902 ops", () => {
   assert.deepEqual(patch.copy("/nodes/a", "/nodes/b"), { op: "copy", from: "/nodes/a", path: "/nodes/b" });
   assert.deepEqual(patch.test("/timeline/duration", 5), { op: "test", path: "/timeline/duration", value: 5 });
   assert.deepEqual(patch.add("/shots/-", { duration: 2 }), { op: "add", path: "/shots/-", value: { duration: 2 } });
+});
+
+test("brush and pattern helpers", () => {
+  assert.deepEqual(brush([[0, 0], [1, 1]], 0.2, { wobble: 0.3 }), {
+    line: [[0, 0], [1, 1]],
+    stroke: 0.2,
+    smooth: true,
+    taper: [0.2, 0.4],
+    wobble: 0.3,
+  });
+  assert.equal(paper(0.3), "paper(0.3)");
+  assert.equal(watercolor(0.4, 7.9), "watercolor(0.4, 7)");
+  assert.equal(bristle(0.6), "bristle(0.6)");
 });
