@@ -1427,7 +1427,8 @@ mod expand {
                 continue;
             }
             // Hang from the tip of a bendable limb.
-            let tip = (1..=svg.bones[parent].joints.len()).last();
+            // The parent needn't be a bone itself (it can be any part).
+            let tip = (1..=svg.bones.get(parent).map_or(0, |b| b.joints.len())).last();
             let up = tip.map_or(up.clone(), |k| format!("{up}.joint{k}"));
             let Some(&pp) = pivots.get(&up) else {
                 unknown(d, "bones", parent);
@@ -2112,6 +2113,24 @@ mod expand {
             assert!(d.issues[1].3.contains("`arm`"));
             assert_eq!(draw("<svg").issues[0].1, "svg_parse");
             assert_eq!(draw("hero.svg").issues[0].1, "svg_parse");
+        }
+
+        #[test]
+        fn a_bone_can_hang_from_a_part_that_is_not_a_bone() {
+            let svg = Svg {
+                src: r#"<svg viewBox="0 0 10 10"><g id="string"><g id="bob"><rect width="2" height="2"/></g></g><rect id="post" width="1" height="1"/></svg>"#.into(),
+                bones: BTreeMap::from([(
+                    "bob".to_string(),
+                    SvgBone {
+                        parent: Some("post".into()),
+                        ..SvgBone::default()
+                    },
+                )]),
+                ..Svg::default()
+            };
+            let d = expand("d", &svg, &BTreeMap::new());
+            assert!(d.issues.is_empty(), "{:?}", d.issues);
+            assert_eq!(node(&d, "d#bob.rest").parent.as_deref(), Some("d#post"));
         }
 
         #[test]
