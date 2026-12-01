@@ -671,6 +671,14 @@ impl Expander<'_> {
                         continue;
                     }
                 };
+                // Skin bones naming nodes of this prefab bend this copy's bones.
+                if let Some(skin) = child.mesh.as_mut().and_then(|m| m.skin.as_mut()) {
+                    for b in &mut skin.bones {
+                        if prefab.nodes.contains_key(b.as_str()) {
+                            *b = format!("{}.{b}", copy.id);
+                        }
+                    }
+                }
                 if child.use_prefab.is_some() || child.repeat.is_some() {
                     self.place(&full, &child, Some(child_parent), &tpath, depth + 1);
                 } else {
@@ -879,6 +887,38 @@ mod tests {
                 "plain": {"repeat": {"grid": [2, 1, 2], "spacing": [3, 1, 3]}, "mesh": {"geometry": {"sphere": {}}}}
             }
         })
+    }
+
+    #[test]
+    fn skin_bones_follow_each_copy() {
+        let s = scene(json!({
+            "prefabs": {"arm": {"nodes": {
+                "shoulder": {},
+                "elbow": {"parent": "shoulder", "transform": {"position": [1, 0, 0]}},
+                "sleeve": {"mesh": {"geometry": {"box": {}}, "skin": {"bones": ["shoulder", "elbow", "torso"]}}}
+            }}},
+            "nodes": {"torso": {}, "left": {"use": "arm"}, "right": {"use": "arm"}}
+        }));
+        let ex = expand(&s);
+        let bones = |id: &str| {
+            ex.scene.nodes[id]
+                .mesh
+                .as_ref()
+                .unwrap()
+                .skin
+                .as_ref()
+                .unwrap()
+                .bones
+                .clone()
+        };
+        assert_eq!(
+            bones("left.sleeve"),
+            ["left.shoulder", "left.elbow", "torso"]
+        );
+        assert_eq!(
+            bones("right.sleeve"),
+            ["right.shoulder", "right.elbow", "torso"]
+        );
     }
 
     #[test]
