@@ -21,7 +21,7 @@ function walk(dir: string, ext: string): string[] {
 
 function scenes(): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of walk(join(root, "examples"), ".json")) out.set(relative(root, f), readFileSync(f, "utf8"));
+  for (const f of walk(join(root, "examples"), ".json").filter((f) => !f.endsWith("tsconfig.json"))) out.set(relative(root, f), readFileSync(f, "utf8"));
   for (const f of walk(join(root, "skills"), ".md").filter((f) => relative(join(root, "skills"), f).startsWith("motion-sdk-"))) {
     const md = readFileSync(f, "utf8");
     let i = 0;
