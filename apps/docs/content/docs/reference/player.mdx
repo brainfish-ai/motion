@@ -126,7 +126,7 @@ Overrides win over the timeline and state machines, and they last until cleared.
 
 ## Bundles
 
-Only one bundle is fetched. CI fails if a bundle grows past its budget in `size-budget.json`.
+Only one bundle is fetched. CI fails if a bundle grows past its cap in `size-limit.json` (set just above today's sizes). `size-budget.json` holds the smaller targets, and a bundle over its target gets a warning.
 
 | Bundle | When | Budget (brotli) |
 | --- | --- | --- |
