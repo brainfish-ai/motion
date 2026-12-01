@@ -42,21 +42,22 @@
       <path class="ink" d="M222 296 L228 352" fill="none" style="stroke-width:14"/>
       <ellipse cx="234" cy="356" rx="16" ry="8" fill="#2b1d16"/>
     </g>
-    <path id="body" class="ink" fill="url(#smock)"
-          d="M160 220 C150 260 148 290 156 308 L244 308 C252 290 250 260 240 220 C226 210 174 210 160 220 Z"/>
-    <path id="pocket" d="M186 262 h28 v18 a6 6 0 0 1 -6 6 h-16 a6 6 0 0 1 -6 -6 z" fill="#ffffff" fill-opacity="0.35"/>
-    <g id="arm-left" data-pivot="164 230">
-      <path class="ink" d="M164 230 C146 250 140 268 146 286" fill="none" style="stroke:#3a4fd1;stroke-width:16"/>
+    <!-- Arms first: their shoulder ends tuck under the smock. -->
+    <g id="arm-left" data-pivot="162 233">
+      <path class="ink" d="M178 238 C156 250 144 268 146 286" fill="none" style="stroke:#3a4fd1;stroke-width:16"/>
       <circle class="skin ink" cx="147" cy="290" r="10"/>
     </g>
-    <g id="arm-right" data-pivot="236 230">
-      <path class="ink" d="M236 230 C256 220 270 204 276 186" fill="none" style="stroke:#3a4fd1;stroke-width:16"/>
+    <g id="arm-right" data-pivot="238 233">
+      <path class="ink" d="M222 238 C244 230 260 216 268 202 C272 195 275 190 276 186" fill="none" style="stroke:#3a4fd1;stroke-width:16"/>
       <circle class="skin ink" cx="277" cy="182" r="10"/>
       <g id="brush" data-pivot="277 182">
         <path class="ink" d="M277 182 L300 128" fill="none" style="stroke:#9b5a2e;stroke-width:7"/>
         <path id="bristles" class="ink" fill="#ff5d73" d="M296 132 C292 116 300 104 310 100 C312 112 312 124 304 136 Z"/>
       </g>
     </g>
+    <path id="body" class="ink" fill="url(#smock)"
+          d="M160 220 C150 260 148 290 156 308 L244 308 C252 290 250 260 240 220 C226 210 174 210 160 220 Z"/>
+    <path id="pocket" d="M186 262 h28 v18 a6 6 0 0 1 -6 6 h-16 a6 6 0 0 1 -6 -6 z" fill="#ffffff" fill-opacity="0.35"/>
     <g id="head" data-pivot="200 212">
       <path id="hair-back" d="M150 150 C150 100 250 100 250 150 L248 176 L152 176 Z" fill="#6b3b22"/>
       <circle id="face" class="skin ink" cx="200" cy="160" r="52"/>
