@@ -5168,6 +5168,17 @@
           "description": "Cap height in world units.",
           "format": "float",
           "type": "number"
+        },
+        "stroke": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextStroke"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A solid stroke drawn behind flat text, e.g. dark-edged captions\n(authoring builds; extruded text ignores it)."
         }
       },
       "required": [
@@ -5284,6 +5295,26 @@
           "type": "object"
         }
       ]
+    },
+    "TextStroke": {
+      "additionalProperties": false,
+      "description": "A solid stroke around flat text.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#000000",
+          "description": "Stroke colour (black by default)."
+        },
+        "width": {
+          "description": "Thickness in world units, about 0.05-0.15 of the text `size`.",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width"
+      ],
+      "type": "object"
     },
     "Texture": {
       "additionalProperties": false,

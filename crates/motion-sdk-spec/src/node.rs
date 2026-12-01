@@ -433,6 +433,28 @@ pub struct Text {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dynamic: Option<crate::TextDynamic>,
+    /// A solid stroke drawn behind flat text, e.g. dark-edged captions
+    /// (authoring builds; extruded text ignores it).
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke: Option<TextStroke>,
+}
+
+/// A solid stroke around flat text.
+#[cfg(feature = "authoring")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextStroke {
+    /// Stroke colour (black by default).
+    #[serde(default = "stroke_color")]
+    pub color: Color,
+    /// Thickness in world units, about 0.05-0.15 of the text `size`.
+    pub width: f32,
+}
+
+#[cfg(feature = "authoring")]
+fn stroke_color() -> Color {
+    Color::BLACK
 }
 
 /// Bundled, license-clean fonts (deterministic glyph output).
