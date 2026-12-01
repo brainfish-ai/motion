@@ -41,6 +41,14 @@ fn parse_scene(json: &str) -> Result<SceneStream, JsError> {
     SceneStream::from_value(&value).map_err(|r| report_error(&r))
 }
 
+/// Validate scene JSON (see [`crate::validate_json`]); authoring bundles only,
+/// so the lean player does not grow.
+#[cfg(feature = "authoring")]
+#[wasm_bindgen]
+pub fn validate(scene: &str, final_doc: bool) -> String {
+    crate::validate_json(scene, final_doc)
+}
+
 /// A scene rendering into one canvas.
 #[wasm_bindgen]
 pub struct Engine {
