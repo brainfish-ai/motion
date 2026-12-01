@@ -113,6 +113,43 @@
         }
       ]
     },
+    "Beats": {
+      "additionalProperties": false,
+      "description": "The beat grid music-synced tracks snap to: a steady tempo, or the beat\ntimes of a real track (e.g. from a beat tracker).",
+      "properties": {
+        "bpm": {
+          "description": "Tempo in beats per minute (ignored when `times` is given).",
+          "format": "double",
+          "maximum": 400.0,
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "Seconds to the first beat (the downbeat), with `bpm`.",
+          "format": "double",
+          "type": "number"
+        },
+        "per_bar": {
+          "description": "Beats in a bar, so `every: 4` lands on each bar.",
+          "format": "uint32",
+          "maximum": 16,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "times": {
+          "description": "Exact beat times in seconds, ascending. Beats past the last one keep\nits spacing.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "Body": {
       "additionalProperties": false,
       "description": "Makes a node a rigid body. Its collision shape comes from its mesh (a\nsphere for spheres and icosahedra, else the box around it) unless\n`shape` says otherwise. Until `start` it follows its keyframes; then it\nis released with the speed it had (plus `velocity` and `spin`). Put\nbodies at the top level or under unmoving groups.",
@@ -3777,6 +3814,48 @@
       ],
       "type": "object"
     },
+    "Pulse": {
+      "additionalProperties": false,
+      "description": "A value that kicks to `to` on beats and falls back to `from`.",
+      "properties": {
+        "attack": {
+          "description": "Seconds to rise into the beat (0 snaps on it).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "decay": {
+          "description": "Seconds to fall back to `from` after the beat.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "every": {
+          "description": "Pulse on every this many beats (4 with `per_bar: 4` is once a bar).",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "from": {
+          "$ref": "#/$defs/AnimValue",
+          "description": "The resting value."
+        },
+        "start": {
+          "description": "First beat that pulses.",
+          "format": "double",
+          "type": "number"
+        },
+        "to": {
+          "$ref": "#/$defs/AnimValue",
+          "description": "The value on the beat."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
     "Quality": {
       "oneOf": [
         {
@@ -5268,6 +5347,17 @@
           "description": "Start playing immediately (main timeline) / when the state is entered\n(clips).",
           "type": "boolean"
         },
+        "beats": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Beats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The music's beat grid, for tracks with `in_beats` or `pulse`."
+        },
         "duration": {
           "default": 5.0,
           "description": "Length in seconds.",
@@ -5323,7 +5413,12 @@
           "$ref": "#/$defs/Curve",
           "description": "How the value travels between keys. `linear` (default) goes from key\nto key, each key's `easing` shaping the timing. `smooth` draws one\nflowing curve through every key with no corners or stops in between\n(it eases in at the first key and out at the last; when the first\nand last values match it loops seamlessly). Keys' easings are ignored."
         },
+        "in_beats": {
+          "description": "Keyframe `t` counts beats of `timeline.beats` instead of seconds.",
+          "type": "boolean"
+        },
         "keyframes": {
+          "default": [],
           "description": "Keyframes sorted by `t`.",
           "items": {
             "$ref": "#/$defs/Keyframe"
@@ -5332,6 +5427,17 @@
         },
         "property": {
           "$ref": "#/$defs/Property"
+        },
+        "pulse": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pulse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kick to a value on the beat and fall back, instead of keyframes."
         },
         "spring": {
           "anyOf": [
@@ -5351,8 +5457,7 @@
       },
       "required": [
         "target",
-        "property",
-        "keyframes"
+        "property"
       ],
       "type": "object"
     },
