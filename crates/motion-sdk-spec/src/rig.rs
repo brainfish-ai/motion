@@ -237,7 +237,7 @@ pub(crate) fn plant_track(track: &mut crate::Track, windows: &[[f64; 2]], ground
             .iter()
             .rev()
             .find(|k| k.t <= b)
-            .map_or(Easing::Linear, |k| k.easing.clone());
+            .map_or(Easing::Linear, |k| k.easing);
         track.keyframes.retain(|k| k.t < a || k.t > b);
         let at = track.keyframes.partition_point(|k| k.t < a);
         track.keyframes.insert(
