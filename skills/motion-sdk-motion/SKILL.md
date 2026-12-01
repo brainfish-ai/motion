@@ -86,6 +86,13 @@ Every `ease_{in,out,in_out}_{sine,quad,cubic,quart,expo,back}` exists, plus `eas
 - Put the hook on screen from frame 0. A text `animate_in` pops in again every loop (`loop_seam`).
 - Add `"seamless_loop": true` on the export, and the CLI checks the seam after rendering.
 
+## Beat Sync
+
+- `timeline.beats`: `{"bpm": 120, "offset": 0.25}` or exact `"times": [...]` in seconds. `per_bar` defaults to 4.
+- `"in_beats": true` on a track: keyframe `t` counts beats (`t: 8` = two bars).
+- `"pulse": {"from": 1, "to": 1.2, "every": 1}` on a track replaces keyframes with a kick on each beat (`attack` 0.03 s, `decay` 0.3 s). `every: 4` = once a bar.
+- Clips share the main grid. No usable grid is `missing_beats`.
+
 ## Many Things Moving
 
 - **Copies with offsets.** Expressions in prefabs and `repeat`: `"=i * 0.1"` for a stagger, `"=rand(i)"` for a seeded jitter, `"=pick(i, '#f00', '#0f0')"` to alternate.
