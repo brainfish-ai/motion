@@ -110,6 +110,7 @@ Bend flat art with the same `skin` that bends 3D meshes. Make a chain of empty b
 - Inside a prefab, bone names that match the prefab's own nodes bend that copy's bones. Each placed `arm` bends on its own, through tracks like `left.elbow`.
 - Stroked shapes and lines bend smoothly, because they're quad strips with points all along them. A filled polygon bends only at its outline points, so a long fill creases. Draw limbs as wide strokes or lines, and fill only the parts that don't bend.
 - Parent rigid parts, like hands, feet and props, to a bone node. They then follow it without bending.
+- `"property": "bend"` on a bone curls everything after it in the chain: `bend` 40 on the shoulder turns the elbow and wrist 20° each, for a smooth curve from one track.
 - For a walk cycle, give the hip, knee and ankle `rotation` tracks with `"curve": "smooth"` and matching first and last keys, so the loop is seamless. Bob the body with a `position` track at twice the step rate.
 
 ### Bending Image Layers
