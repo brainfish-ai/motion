@@ -17,6 +17,7 @@ const schemas = [
   ["Report", load("report.schema.json")],
   ["Checks", load("checks.schema.json")],
   ["VerifyReport", load("verify-report.schema.json")],
+  ["TraceData", load("trace.schema.json")],
 ];
 
 const ident = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k));

@@ -1,0 +1,194 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "red": {
+      "color": "#ff3b30",
+      "unlit": true
+    },
+    "blue": {
+      "color": "#0a84ff",
+      "unlit": true
+    },
+    "gold": {
+      "color": "#ffcc00",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "body": {
+      "transform": {
+        "position": [
+          0,
+          -1,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              2,
+              3
+            ],
+            "radius": 0.1
+          }
+        },
+        "material": "blue"
+      }
+    },
+    "head": {
+      "transform": {
+        "position": [
+          0,
+          1.3,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 0.8
+          }
+        },
+        "material": "gold"
+      }
+    },
+    "arm": {
+      "transform": {
+        "position": [
+          1.4,
+          -0.5,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              0.4,
+              2.4
+            ],
+            "radius": 0.1
+          }
+        },
+        "material": "red"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "loop": "once",
+    "tracks": {
+      "arm": {
+        "target": "arm",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              -3
+            ]
+          },
+          {
+            "t": 0.5,
+            "value": [
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "t": 1,
+            "value": [
+              0,
+              0,
+              -3
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "t": 2,
+            "value": [
+              0,
+              0,
+              -3
+            ]
+          }
+        ]
+      },
+      "head": {
+        "target": "head",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              -6
+            ]
+          },
+          {
+            "t": 0.5,
+            "value": [
+              0,
+              0,
+              6
+            ]
+          },
+          {
+            "t": 1,
+            "value": [
+              0,
+              0,
+              -6
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              0,
+              0,
+              6
+            ]
+          },
+          {
+            "t": 2,
+            "value": [
+              0,
+              0,
+              -6
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

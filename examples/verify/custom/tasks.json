@@ -1,0 +1,44 @@
+[
+  {
+    "task": "arm-faster-than-head",
+    "brief": "The arm swings fast while the head nods gently: the arm always turns faster than the head.",
+    "nodes": [
+      "arm",
+      "head"
+    ],
+    "wrong_fails": [
+      "arm swings faster than head"
+    ]
+  },
+  {
+    "task": "ball-bounces-three-times",
+    "brief": "The ball drops and bounces off the floor three times, lower each time.",
+    "nodes": [
+      "ball",
+      "floor"
+    ],
+    "wrong_fails": [
+      "ball bounces 3 times"
+    ]
+  },
+  {
+    "task": "mouth-open-on-words",
+    "brief": "The mouth opens on each spoken word, at 0.3, 0.9 and 1.5 seconds.",
+    "nodes": [
+      "mouth"
+    ],
+    "wrong_fails": [
+      "mouth open at each word"
+    ]
+  },
+  {
+    "task": "card-eases-in",
+    "brief": "The card slides in fast and slows down as it settles into place.",
+    "nodes": [
+      "card"
+    ],
+    "wrong_fails": [
+      "card decelerates"
+    ]
+  }
+]

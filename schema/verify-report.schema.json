@@ -117,6 +117,16 @@
           "const": "motion_out_of_order",
           "description": "The node's animation overlaps or follows the other's.",
           "type": "string"
+        },
+        {
+          "const": "custom_check_failed",
+          "description": "A custom check (`custom()` in `@motion-sdk/scene`) returned a\nfailure.",
+          "type": "string"
+        },
+        {
+          "const": "custom_check_error",
+          "description": "A custom check threw an error, such as a typo in a node id, instead\nof returning.",
+          "type": "string"
         }
       ]
     },
@@ -136,7 +146,7 @@
           ]
         },
         "check": {
-          "description": "The predicate, such as `\"moves\"` (empty for document errors).",
+          "description": "The predicate, such as `\"moves\"` (`\"custom\"` for custom checks,\nempty for document errors).",
           "type": "string"
         },
         "code": {
@@ -162,6 +172,13 @@
         "message": {
           "description": "One sentence: expected versus actual.",
           "type": "string"
+        },
+        "name": {
+          "description": "The name given to a custom check.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "node": {
           "description": "The node the check is about.",
