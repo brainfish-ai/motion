@@ -512,6 +512,23 @@ impl Evaluator {
         if let Some(m) = &shot.camera_move {
             cam.apply_preset(m, shot.duration, self.seed, u);
         }
+        #[cfg(feature = "layers")]
+        if let Some((off, angle)) = motion_sdk_spec::shot::whip_at(&self.shots, lt) {
+            // Truck across the view plane by `off` frame heights.
+            let fwd = (cam.target - cam.position).normalize_or_zero();
+            let right = fwd.cross(cam.up).normalize_or_zero();
+            let up = right.cross(fwd);
+            let height = match cam.projection {
+                motion_sdk_spec::Projection::Orthographic => cam.ortho_height,
+                _ => {
+                    let d = cam.position.distance(cam.target);
+                    2.0 * d * (cam.fov.to_radians() * 0.5).tan()
+                }
+            };
+            let shift = (right * angle.cos() - up * angle.sin()) * off * height;
+            cam.position += shift;
+            cam.target += shift;
+        }
         Some(cam)
     }
 

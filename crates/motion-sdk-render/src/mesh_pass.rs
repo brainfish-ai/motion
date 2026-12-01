@@ -995,9 +995,15 @@ impl MeshPass {
                 match textures.get(&map.texture, &t.src) {
                     Some((layer, a)) if slots.len() < texture::MAX_SLOTS => {
                         let [u, v] = map.uv_rows();
+                        // Generated gradients (the only textures whose
+                        // source names one) clamp at the edge instead of
+                        // wrapping (mesh.wgsl `sample_map`).
+                        let clamp =
+                            cfg!(feature = "motion-graphics") && t.src.contains("-gradient(");
+                        let flags = u8::from(legacy) | (u8::from(clamp) << 1);
                         slots.push(SlotRaw {
                             u: [u[0], u[1], u[2], layer as f32],
-                            v: [v[0], v[1], v[2], if legacy { 1.0 } else { 0.0 }],
+                            v: [v[0], v[1], v[2], f32::from(flags)],
                         });
                         ((slots.len() - 1) as f32, a)
                     }
