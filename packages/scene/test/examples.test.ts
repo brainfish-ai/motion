@@ -19,6 +19,16 @@ function walk(dir: string, ext: string): string[] {
   });
 }
 
+/** ```ts blocks in the skills: complete modules that must compile. */
+function snippets(): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const f of walk(join(root, "skills"), ".md")) {
+    let i = 0;
+    for (const m of readFileSync(f, "utf8").matchAll(/```ts\n([\s\S]*?)```/g)) out.set(`${relative(root, f)}#ts${i++}`, m[1]);
+  }
+  return out;
+}
+
 function scenes(): Map<string, string> {
   const out = new Map<string, string>();
   for (const f of walk(join(root, "examples"), ".json").filter((f) => !f.endsWith("tsconfig.json"))) out.set(relative(root, f), readFileSync(f, "utf8"));
@@ -30,12 +40,7 @@ function scenes(): Map<string, string> {
   return out;
 }
 
-test("committed scenes type-check as Scene", () => {
-  const files = new Map<string, string>();
-  for (const [name, json] of scenes()) {
-    const file = join(root, ".scene-types", name.replace(/[^\w]/g, "_") + ".ts");
-    files.set(file, `import type { Scene } from ${JSON.stringify(index)};\nexport const scene = (${json}) satisfies Scene;\n`);
-  }
+function typecheck(files: Map<string, string>): string[] {
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
@@ -54,10 +59,26 @@ test("committed scenes type-check as Scene", () => {
   host.getSourceFile = (f, lang, ...rest) =>
     files.has(f) ? ts.createSourceFile(f, files.get(f)!, lang) : getSource(f, lang, ...rest);
   const program = ts.createProgram([...files.keys()], options, host);
-  const errors = ts.getPreEmitDiagnostics(program).map((d) => {
+  return ts.getPreEmitDiagnostics(program).map((d) => {
     const where = d.file ? `${relative(root, d.file.fileName)}:${d.file.getLineAndCharacterOfPosition(d.start ?? 0).line + 1}` : "";
     return `${where} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`;
   });
+}
+
+const virtual = (name: string) => join(root, ".scene-types", name.replace(/[^\w]/g, "_") + ".ts");
+
+test("committed scenes type-check as Scene", () => {
+  const files = new Map<string, string>();
+  for (const [name, json] of scenes()) {
+    files.set(virtual(name), `import type { Scene } from ${JSON.stringify(index)};\nexport const scene = (${json}) satisfies Scene;\n`);
+  }
   assert.ok(files.size >= 13, `found only ${files.size} scenes`);
-  assert.deepEqual(errors, []);
+  assert.deepEqual(typecheck(files), []);
+});
+
+test("TypeScript snippets in the skills compile", () => {
+  const files = new Map<string, string>();
+  for (const [name, code] of snippets()) files.set(virtual(name), code);
+  assert.ok(files.size >= 2, `found only ${files.size} snippets`);
+  assert.deepEqual(typecheck(files), []);
 });

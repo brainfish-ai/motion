@@ -1,11 +1,38 @@
 ---
 name: motion-sdk
-description: Write, stream and fix Motion SDK scenes - declarative 3D scenes, animations, interactive state machines and X/slide/web exports as JSON. Use when asked to create 3D or animated visuals, hero sections, social video loops or slide animations with Motion SDK.
+description: Write, stream and fix Motion SDK scenes - declarative 3D scenes, animations, interactive state machines and X/slide/web exports, as type-checked TypeScript (@motion-sdk/scene) or JSON. Use when asked to create 3D or animated visuals, hero sections, social video loops or slide animations with Motion SDK.
 ---
 
 # Motion SDK
 
-You describe a scene as JSON. Motion SDK renders it in the browser or headless, the same way every time. Schema: `schema/scene.schema.json`. Examples: `examples/`.
+You describe a scene as data. Motion SDK renders it in the browser or headless, the same way every time. Schema: `schema/scene.schema.json`. Examples: `examples/` (JSON) and `examples/ts/` (TypeScript).
+
+## Prefer typed TypeScript
+
+When you write code (a repo, a script, an app), write the scene in TypeScript with `@motion-sdk/scene`. The types are generated from the spec, so the compiler catches misspelled fields, wrong presets and easings, wrong value shapes and bad patch paths, with "did you mean" suggestions. Hover any field for its docs.
+
+```ts
+import { defineScene, key, mesh, patch, spring, track } from "@motion-sdk/scene";
+
+export default defineScene({
+  materials: { glow: { preset: "neon", color: "#ff2ec4" } },
+  nodes: { knot: { mesh: mesh({ torus_knot: {} }, { material: "glow" }) } },
+  timeline: {
+    duration: 6,
+    tracks: { spin: track("knot", "rotation", [key(0, [0, 0, 0], "linear"), key(6, [0, 360, 0], spring({ damping: 12 }))]) },
+  },
+});
+
+// Live edits: the path and the value are both type-checked.
+export const edit = patch.replace("/nodes/knot/transform/position", [0, 1, 0]);
+```
+
+1. Write the scene with `defineScene` (or a literal with `satisfies Scene`). Helpers: `mesh`, `shape`, `text`, `node`, `material`, `light`, `camera`, `track` + `key` (key values typed by the property), `spring`, `cubicBezier`, `steps`, `patch.add/replace/remove/move/copy/test`.
+2. Run `tsc --noEmit` and fix every error before anything else.
+3. Validate with the engine: `const report = await validate(scene, { final: true })` from `@motion-sdk/core/validate` (each issue has `path`, `code`, `message`, `suggested_fix`), or `motion-sdk validate scene.json --final --json` on the emitted JSON.
+4. Emit JSON (`JSON.stringify(scene)`) for the CLI, or pass the object to `createPlayer(canvas, scene)`.
+
+Everything below is the same document; the JSON examples map one to one onto the TypeScript types. Write raw JSON (or JSON patches) when you are streaming to a live player or have no TypeScript toolchain. Docs: `apps/docs/content/docs/concepts/typescript.mdx`.
 
 ## Shape of a scene
 

@@ -16,7 +16,18 @@ A scene is one JSON file. Write it in this order, validating as you go. Load `mo
 5. **Materials.** Use presets (`"material": "preset:chrome"`), or a named material with a preset and a colour.
 6. **Nodes.** Big shapes first. Group with `parent`. Use `mesh.instances` or prefabs for copies.
 7. **Motion.** Add timeline tracks. See `motion-sdk-motion`.
-8. **Check.** Validate, render stills, look at them, fix.
+8. **Check.** Type-check, validate, render stills, look at them, fix.
+
+In TypeScript (preferred when you write code), `tsc --noEmit` catches field typos, wrong presets and wrong value shapes first, then the engine's validator checks the rest:
+
+```ts
+import { defineScene, mesh } from "@motion-sdk/scene";
+import { formatIssues, validate } from "@motion-sdk/core/validate";
+
+const scene = defineScene({ nodes: { hero: { mesh: mesh({ torus_knot: {} }, { material: "preset:gold" }) } } });
+const report = await validate(scene, { final: true });
+console.log(formatIssues(report) || "ok");
+```
 
 ```bash
 motion-sdk validate scene.json --final

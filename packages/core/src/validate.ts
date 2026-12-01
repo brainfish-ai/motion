@@ -32,10 +32,15 @@ export interface ValidateOptions {
 }
 
 type Validator = (json: string, finalDoc: boolean) => string;
+interface AuthoringModule {
+  default(init?: { module_or_path: NonNullable<ValidateOptions["wasm"]> }): Promise<unknown>;
+  validate: Validator;
+}
 let loaded: Promise<Validator> | undefined;
 
 async function load(wasm: ValidateOptions["wasm"]): Promise<Validator> {
-  const mod = await import("../wasm/webgpu-authoring/motion_sdk.js");
+  // @ts-ignore: built by scripts/build-wasm.sh, so absent where only types are checked.
+  const mod = (await import("../wasm/webgpu-authoring/motion_sdk.js")) as AuthoringModule;
   let source = wasm;
   const node = !!(globalThis as { process?: { versions?: { node?: string } } }).process?.versions?.node;
   if (source === undefined && node && typeof window === "undefined") {
