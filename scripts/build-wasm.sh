@@ -87,6 +87,8 @@ for bundle in "${bundles[@]}"; do
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
       --enable-mutable-globals --enable-reference-types --enable-multivalue \
       -o "$out/$bundle/motion_sdk_bg.wasm" "$out/$bundle/motion_sdk_bg.wasm"
+    # Short wasm-bindgen import/export names: smaller glue JS and wasm.
+    node "$root/scripts/shorten-wasm-names.mjs" "$out/$bundle"
   fi
   ls -l "$out/$bundle" >&2
 done
