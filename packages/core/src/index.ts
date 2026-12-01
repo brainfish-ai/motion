@@ -10,7 +10,7 @@
  * browser can create an adapter; otherwise the WebGL2 build is loaded instead
  * (a separate, lazily fetched bundle). On WebGPU, scenes that use prefabs,
  * repeats, models or 2D motion graphics (gradients, vector shapes, dynamic
- * text, clips, shot transitions) load the larger authoring bundle; plain scenes get the lean player.
+ * text, clips, shot transitions, SVG drawings) load the larger authoring bundle; plain scenes get the lean player.
  * Each animation frame makes exactly one
  * call into wasm: input is written to shared memory and patches are batched
  * as NDJSON.
@@ -119,9 +119,9 @@ async function decodeImage(url: string) {
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
 }
 
-/** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics, extruded text, 3D text entrances or the stylise look (cheap, may over-report). */
+/** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics, SVG drawings, extruded text, 3D text entrances or the stylise look (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition)"\s*:|"(clip|stroke)"\s*:\s*\{|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition|svg)"\s*:|"(clip|stroke)"\s*:\s*\{|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {

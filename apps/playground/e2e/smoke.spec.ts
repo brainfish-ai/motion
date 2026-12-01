@@ -64,7 +64,7 @@ test.describe("playground", () => {
   test("plays an SVG scene expanded by the CLI", async ({ page }, info) => {
     // `motion-sdk expand examples/svg-painter.json`: SVG parts become plain
     // shape nodes with generated ids (`painter#arm-right.rest`), which the
-    // authoring bundle draws without the SVG reader.
+    // authoring bundle draws like any 2D shapes.
     const backend = info.project.metadata.backend as string;
     const scene = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "svg-painter.player.json"), "utf8"));
     const errors = await open(page, backend, "viral-x-loop");
@@ -79,6 +79,26 @@ test.describe("playground", () => {
     expect(stats.drawCalls).toBeGreaterThanOrEqual(30);
     expect(stats.drawCalls).not.toBe(viral);
     expect(await shoot(page, `${backend}-svg-painter`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("plays an SVG drawing on the default bundles", async ({ page }, info) => {
+    // examples/svg-painter.json as written: the authoring bundle and the
+    // WebGL2 fallback both carry the SVG reader, so no `motion-sdk expand`.
+    const backend = info.project.metadata.backend as string;
+    const scene = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "examples", "svg-painter.json"), "utf8"));
+    const errors = await open(page, backend, "viral-x-loop");
+    const viral = await page.evaluate(() => window.motion.player!.stats.drawCalls);
+    await page.evaluate((s) => window.motion.player!.load(s), scene);
+    const loaded = await page.evaluate(() => window.motion.frames);
+    await page.waitForFunction((f) => window.motion.frames > f + 3, loaded);
+    await page.waitForTimeout(1500);
+    const stats = await page.evaluate(() => window.motion.player!.stats);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(stats.rejected).toBe(0);
+    expect(stats.drawCalls).toBeGreaterThanOrEqual(30);
+    expect(stats.drawCalls).not.toBe(viral);
+    expect(await shoot(page, `${backend}-svg-drawing`)).toBeGreaterThan(8);
     expect(errors).toEqual([]);
   });
 

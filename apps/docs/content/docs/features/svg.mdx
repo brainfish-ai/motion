@@ -110,7 +110,7 @@ See [`examples/ts/svg-painter.ts`](https://github.com/brainfish-ai/motion/blob/m
 
 ## Where it Runs
 
-SVG drawings expand natively, in the CLI (`render`, `validate`, `expand`). The browser's authoring bundle doesn't include the SVG reader, to stay small. For the web, run `motion-sdk expand scene.json -o scene.player.json` and load the expanded scene. Its parts are plain 2D shapes with their ids (`painter#arm-right`), and `createPlayer` plays them on the authoring bundle, which it picks automatically. Or build the optional `webgpu-authoring-svg` bundle (`scripts/build-wasm.sh webgpu-authoring-svg`).
+SVG drawings run everywhere: in the CLI (`render`, `validate`, `expand`) and in the browser. `createPlayer` sees the `svg` field and loads the authoring bundle, which includes the SVG reader, as does the WebGL2 fallback. The lean WebGPU player doesn't. `motion-sdk expand scene.json -o scene.player.json` turns the drawing into plain 2D shapes with their ids (`painter#arm-right`), if you'd rather not ship the SVG source. Those shapes still need the authoring bundle.
 
 ## API Reference
 
