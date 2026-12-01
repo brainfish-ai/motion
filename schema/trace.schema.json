@@ -1,0 +1,150 @@
+{
+  "$defs": {
+    "NodeTraceData": {
+      "additionalProperties": false,
+      "description": "One node over the timeline.",
+      "properties": {
+        "bounds": {
+          "description": "On-screen bounds of the node and its shown descendants as frame\nfractions `[x0, y0, x1, y1]` (x from the left, y from the top);\n`null` when nothing with a size is shown.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "color": {
+          "description": "Color as `[r, g, b]`, 0..1 (animated `color`, else node, else material).",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "frame_height": {
+          "description": "Height of the frame in world units at the node's depth (to turn\nframe fractions into world units).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "opacity": {
+          "description": "Opacity multiplied down the hierarchy; 0 when hidden.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "position": {
+          "description": "World position of the node's origin, world units.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "rotation": {
+          "description": "Local Euler rotation in degrees, relative to the parent.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "scale": {
+          "description": "Local scale.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "position",
+        "rotation",
+        "scale",
+        "opacity",
+        "color",
+        "bounds",
+        "frame_height"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/trace.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The sampled timeline for custom checks, from `motion-sdk verify --trace`",
+  "properties": {
+    "aspect": {
+      "description": "Canvas width over height (screen bounds are fractions of the frame).",
+      "format": "float",
+      "type": "number"
+    },
+    "duration": {
+      "description": "Timeline duration in seconds.",
+      "format": "double",
+      "type": "number"
+    },
+    "fps": {
+      "description": "Samples per second.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "nodes": {
+      "additionalProperties": {
+        "$ref": "#/$defs/NodeTraceData"
+      },
+      "description": "Per node id (generated ids included).",
+      "type": "object"
+    },
+    "times": {
+      "description": "Sample times in seconds, ascending, from 0 to `duration`.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "fps",
+    "duration",
+    "aspect",
+    "times",
+    "nodes"
+  ],
+  "title": "Motion SDK Verify Trace",
+  "type": "object"
+}

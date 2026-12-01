@@ -308,6 +308,46 @@ fn verify_passes_fails_and_reports_json() {
 }
 
 #[test]
+fn verify_trace_prints_the_sampled_timeline() {
+    let dir = scratch("trace");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(
+        &dir,
+        &[
+            "verify",
+            "tiny.json",
+            "--trace",
+            "--fps",
+            "10",
+            "--nodes",
+            "box",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let v: Value = serde_json::from_str(&stdout(&o)).expect("verify --trace prints JSON");
+    assert_eq!(v["fps"], 10);
+    let n = v["times"].as_array().unwrap().len();
+    let rot = v["nodes"]["box"]["rotation"].as_array().unwrap();
+    assert_eq!(rot.len(), n);
+    assert_eq!(rot[n - 1][1], 90.0);
+    assert_eq!(v["nodes"].as_object().unwrap().len(), 1);
+
+    let o = cli(&dir, &["verify", "tiny.json", "--trace", "--nodes", "bx"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("did you mean `box`"), "{}", stderr(&o));
+    let o = cli(&dir, &["verify", "tiny.json"]);
+    assert_eq!(code(&o), 2, "clap usage error: no checks and no --trace");
+    write(&dir, "ok.json", r#"{"checks": []}"#);
+    let o = cli(&dir, &["verify", "tiny.json", "ok.json", "--nodes", "box"]);
+    assert_eq!(code(&o), 1);
+    assert!(
+        stderr(&o).contains("--nodes only applies with --trace"),
+        "{}",
+        stderr(&o)
+    );
+}
+
+#[test]
 fn validate_bad_spec_prints_issue_and_exits_1() {
     let dir = scratch("badspec");
     write(&dir, "bad.json", BAD_FIELD);

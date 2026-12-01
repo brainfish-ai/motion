@@ -143,9 +143,98 @@ Each check is an object with a single key. `node` accepts generated ids too, suc
 
 `expectIn(scene)` gives you an `expect` limited to that scene's node ids, so a typo becomes a compile error.
 
+## Custom Checks
+
+When a brief says something the built-in checks can't, write the check as code. `custom(name, (trace) => ...)` goes in the same `checks([...])` list. `verify()` runs the built-in checks in the CLI. It then samples the timeline once with `motion-sdk verify --trace` and runs your functions against it in Node, so every failure lands in one report.
+
+```ts title="checks.ts"
+import { checks, custom, expect } from "@motion-sdk/scene";
+import { formatFailures, verify } from "@motion-sdk/scene/verify";
+
+const doc = checks([
+  expect("arm").staysInFrame(),
+  custom("arm swings faster than head", (trace) => {
+    const arm = trace.node("arm").max("angularSpeed");
+    const head = trace.node("head").max("angularSpeed");
+    return arm.value > 2 * head.value || {
+      message: `arm peaks at ${arm.value.toFixed(0)}°/s, head at ${head.value.toFixed(0)}°/s`,
+      hint: "Widen the arm's rotation keyframes so it swings at least twice as fast as the head.",
+      node: "arm",
+      at: arm.t,
+    };
+  }),
+]);
+
+const report = await verify("scene.json", doc);
+if (!report.ok) console.log(formatFailures(report));
+```
+
+```text title="Output"
+[1] custom "arm swings faster than head" custom_check_failed: arm peaks at 33°/s, head at 66°/s
+  fix: Widen the arm's rotation keyframes so it swings at least twice as fast as the head.
+1 of 2 checks passed
+```
+
+A check passes when it returns `true` (or nothing). It fails when it returns `false` or a failure `{ message, hint, node?, other?, window?, at?, expected?, actual? }`. A failure becomes a `VerifyFailure` with `check: "custom"`, its `name` and the code `custom_check_failed`, so it reads the same as a built-in failure. When the function throws, for example because it names a node that isn't in the scene, you get a `custom_check_error` failure with the error message instead of a crash. Checks can be `async`.
+
+### The Trace
+
+`trace.node(id)` gives you one node over the timeline. Ids are the same as in the built-in checks, generated ids included.
+
+| Method | Returns |
+| --- | --- |
+| `at(t)` | The nearest sample: `position`, `rotation` (degrees), `scale`, `opacity`, `shown`, `color` (hex) and `rgb`, `bounds` and `center` (frame fractions, y from the top, `null` when hidden), `frameHeight` |
+| `points(during?)` | Every sample in a window |
+| `velocity(t)`, `speed(t)` | World velocity and speed, in units per second |
+| `angularSpeed(t, axis?)` | Rotation speed in degrees per second, about z by default |
+| `series(key, during?)` | Values over time: `"x"`, `"y"`, `"z"`, `"rotation.z"`, `"scale.y"`, `"opacity"`, `"speed"`, `"angularSpeed"`, a function of the sample, or a whole `"position"`, `"rotation"` or `"scale"` |
+| `max(key, during?)`, `min(key, during?)` | `{ t, value }` of the extreme |
+| `peaks(key, opts?)`, `valleys(key, opts?)` | Times of local maxima or minima; `prominence` ignores smaller wiggles |
+| `firstTime(pred)`, `lastTime(pred)` | The first or last time a predicate holds, or `undefined` |
+| `every(pred, during?)`, `some(pred, during?)` | Whether a predicate holds at every sample, or at any |
+
+`trace.times`, `trace.duration`, `trace.fps` and `trace.ids()` describe the sampling. `trace.during([a, b])` lists the sample times in a window. Sampling uses the checks document's `fps` (60 by default). The `nodes` option of `verify()` limits the trace to the nodes your checks read.
+
+### More Examples
+
+```ts title="checks.ts"
+import { checks, custom } from "@motion-sdk/scene";
+
+const words = [0.3, 0.9, 1.5]; // from the voice-over
+
+export default checks([
+  // "The ball bounces three times."
+  custom("ball bounces 3 times", (trace) => {
+    const ball = trace.node("ball");
+    const hits = ball.valleys("y", { prominence: 0.5 }).filter((t) => ball.at(t).position[1] < -2);
+    return hits.length === 3 || {
+      message: `the ball touches the floor ${hits.length} times`,
+      hint: "Add an up-and-down keyframe pair per bounce: three floor contacts in total.",
+      node: "ball",
+      expected: 3,
+      actual: hits.length,
+    };
+  }),
+  // "The mouth opens on each word."
+  custom("mouth open at each word", (trace) => {
+    const late = words.find((t) => trace.node("mouth").at(t).scale[1] < 0.6);
+    return late === undefined || {
+      message: `the mouth is closed on the word at ${late}s`,
+      hint: "Put each open-mouth scale key on the word's time, not after it.",
+      node: "mouth",
+      at: late,
+    };
+  }),
+]);
+```
+
+### The Raw Trace
+
+`motion-sdk verify scene.json --trace` prints the same data as JSON, for checks in another language. Each node has per-sample arrays (`position`, `rotation`, `scale`, `opacity`, `color`, `bounds` and `frame_height`) that line up with `times`. `--nodes arm,head` keeps only those nodes, and `--fps` sets the sample rate. The schema is `schema/trace.schema.json`, and `@motion-sdk/scene` exports it as `TraceData`. `trace(scene)` from `@motion-sdk/scene/verify` returns it already wrapped as a `Trace`.
+
 ## Benchmark
 
-`examples/verify/` holds 14 short briefs in the style of motion graphics benchmarks. Each has a correct scene, a scene with a typical agent mistake and the checks that tell them apart. The mistakes include a slide going the wrong way, a subtitle arriving too early, a clockwise turn instead of counter-clockwise, a logo growing out of frame, cars sharing a lane, a moon dipping behind its planet, motions that overlap in time and a caption that never fades. A test keeps the score at 14 of 14: every correct scene passes and every wrong scene fails with the listed codes. `examples/gen/gen_verify.py` regenerates them.
+`examples/verify/` holds 14 short briefs in the style of motion graphics benchmarks. Each has a correct scene, a scene with a typical agent mistake and the checks that tell them apart. The mistakes include a slide going the wrong way, a subtitle arriving too early, a clockwise turn instead of counter-clockwise, a logo growing out of frame, cars sharing a lane, a moon dipping behind its planet, motions that overlap in time and a caption that never fades. A test keeps the score at 14 of 14: every correct scene passes and every wrong scene fails with the listed codes. `examples/verify/custom/` adds 4 briefs that need custom checks: an arm that must swing faster than the head, a ball that must bounce three times, a mouth that must open on each word and a card that must ease into place. Each has a `checks.ts` and the committed traces of both scenes, and a test runs the checks on them. `examples/gen/gen_verify.py` regenerates them.
 
 ## Failure Codes
 
@@ -240,3 +329,11 @@ One of the two nodes never animates, so there is no order to check.
 ### `motion_out_of_order`
 
 The node's animation overlaps or follows the other's.
+
+### `custom_check_failed`
+
+A custom check returned `false` or a failure. The message and hint are the ones the check wrote.
+
+### `custom_check_error`
+
+A custom check threw, so its result is unknown. The message carries the error, such as a node id that isn't in the scene.

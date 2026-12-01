@@ -183,7 +183,7 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 
 ## Checking the motion
 
-`validate` says the scene is well formed. `verify` says it does what the brief asked. Write one check per expectation with `checks([expect("ball").movesRight({ during: [0, 1] }), expect("title").appearsBefore("subtitle")])` from `@motion-sdk/scene`, then run `motion-sdk verify scene.json checks.json --json`, or `verify()` from `@motion-sdk/scene/verify` in Node. Each failure comes with expected versus actual, the time and a fix `hint`. Apply the hints and verify again until `ok` is `true`. The `motion-sdk-debugging` skill has the full loop.
+`validate` says the scene is well formed. `verify` says it does what the brief asked. Write one check per expectation with `checks([expect("ball").movesRight({ during: [0, 1] }), expect("title").appearsBefore("subtitle")])` from `@motion-sdk/scene`, then run `motion-sdk verify scene.json checks.json --json`, or `verify()` from `@motion-sdk/scene/verify` in Node. Each failure comes with expected versus actual, the time and a fix `hint`. For anything the built-ins can't say, add `custom(name, (trace) => ...)` to the same list. It reads the sampled timeline (`trace.node("arm").max("angularSpeed")`) and returns `true` or `{ message, hint }`. Apply the hints and verify again until `ok` is `true`. The `motion-sdk-debugging` skill has the full loop.
 
 ## Making it look good
 

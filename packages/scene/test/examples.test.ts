@@ -1,7 +1,8 @@
 // Every committed scene (examples/, the benchmarks and the ```json blocks in
 // the focused skills/motion-sdk-*) must type-check as `Scene`: the generated
 // types may not reject anything the engine accepts. The verify benchmark's
-// checks.json files must type-check as `Checks`.
+// checks.json files must type-check as `Checks`, its *.trace.json files as
+// `TraceData`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -50,7 +51,7 @@ function typecheck(files: Map<string, string>): string[] {
     noEmit: true,
     skipLibCheck: true,
     allowImportingTsExtensions: true,
-    types: [],
+    types: ["node"],
   };
   const host = ts.createCompilerHost(options);
   const read = host.readFile;
@@ -71,9 +72,10 @@ const virtual = (name: string) => join(root, ".scene-types", name.replace(/[^\w]
 test("committed scenes type-check as Scene", () => {
   const files = new Map<string, string>();
   for (const [name, json] of scenes()) {
-    if (name.endsWith("verify/tasks.json")) continue;
-    // The verify benchmark's checks documents type-check as `Checks`.
-    const type = name.endsWith("checks.json") ? "Checks" : "Scene";
+    if (name.endsWith("tasks.json")) continue;
+    // The verify benchmark's checks documents type-check as `Checks`, and
+    // the custom-check traces as `TraceData`.
+    const type = name.endsWith("checks.json") ? "Checks" : name.endsWith(".trace.json") ? "TraceData" : "Scene";
     files.set(virtual(name), `import type { ${type} } from ${JSON.stringify(index)};\nexport const scene = (${json}) satisfies ${type};\n`);
   }
   assert.ok(files.size >= 13, `found only ${files.size} scenes`);

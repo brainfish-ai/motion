@@ -35,14 +35,17 @@ Check a scene against what the brief expects, such as "moves right during the fi
 ```bash title="Terminal"
 motion-sdk verify scene.json checks.json
 motion-sdk verify scene.json checks.json --json --fps 120
+motion-sdk verify scene.json --trace --fps 30 --nodes arm,head
 ```
 
 | Flag | Description |
 | --- | --- |
 | `--json` | Print the machine-readable report, `{"ok", "checks", "passed", "failures": [...]}`. |
 | `--fps <N>` | Timeline samples per second (1 to 1000). It overrides the document's `fps`, which defaults to 60. |
+| `--trace` | Print the sampled timeline as JSON instead of checking: per node and sample, world position, rotation, scale, opacity, color and screen bounds. No checks file is needed. |
+| `--nodes <a,b>` | With `--trace`, keep only these node ids. |
 
-The scene is validated in final mode first. Validation errors come back as one `invalid_scene` failure. The exit code is `1` when any check fails. See [Verify Motion](/docs/agents/verify) for every check and failure code.
+The scene is validated in final mode first. Validation errors come back as one `invalid_scene` failure. The exit code is `1` when any check fails. See [Verify Motion](/docs/agents/verify) for every check and failure code, and for custom checks that read the trace.
 
 ## `expand`
 
