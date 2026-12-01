@@ -96,6 +96,26 @@ function pattern(kind: string, amount: number, seed?: number): string {
   return seed === undefined ? `${kind}(${amount})` : `${kind}(${amount}, ${Math.trunc(seed)})`;
 }
 
+/**
+ * A chain of empty bone nodes for `skin.bones`: `names[0]` at `origin`
+ * (under `parent`, if given), each next bone `lengths[k]` along +x from the one
+ * before (rotate the chain with the first bone's transform). Spread the
+ * result into `nodes` and list `names` in each limb's `skin.bones`.
+ */
+export function boneChain(
+  names: string[],
+  lengths: number[],
+  options: { parent?: string; origin?: Vec3 } = {},
+): Record<string, Node> {
+  const nodes: Record<string, Node> = {};
+  names.forEach((name, k) => {
+    const parent = k === 0 ? options.parent : names[k - 1];
+    const position: Vec3 = k === 0 ? (options.origin ?? [0, 0, 0]) : [lengths[k - 1] ?? 0, 0, 0];
+    nodes[name] = { ...(parent ? { parent } : {}), transform: { position } };
+  });
+  return nodes;
+}
+
 /** A text block. */
 export function text(content: string, options: Omit<Text, "content"> = {}): Text {
   return { content, ...options };

@@ -27,6 +27,8 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   - `{"flash": {"color": "#fff", "duration": 0.25}}`
   - `{"fade": {"color": "#000", "duration": 0.5}}` (through a colour)
   - `{"wipe": {"color": "#1a8cff", "duration": 0.4, "angle": 90}}`, a solid panel that sweeps across by the cut and then sweeps on to reveal the next shot (0 is left to right, 90 top to bottom)
+  - `{"whip": {"duration": 0.3, "angle": 0, "distance": 1.5}}`, a whip pan: the camera swings out fast (0 pans right, 90 down), cuts mid-swing and swings into the next shot. Exports streak it with 32-subframe motion blur.
+  - A shot's `"motion_blur": {"samples": 12, "shutter": 0.5}` blurs exported frames in that shot only (it overrides the export's).
   - With `"camera": {}`, shots just mark beats. Toggle each beat's group with an `opacity` track.
 - Vector shapes: `"geometry": {"shape": {...}}` takes exactly one of these. They lie flat facing +z, and UVs span the bounding box, so gradient maps fit them.
   - `rect: [w, h]`, with `radius` for rounded corners
@@ -39,6 +41,7 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   - For fill plus outline, use two nodes, with the outline one layer up.
   - Brush ink: `taper: [0.2, 0.4]` points the ends, `pressure: [0.6, 1.3, 0.8]` swells the width along the length, and `wobble: 0.3` (with `seed`) wavers it. Brush strokes run U along their length.
 - Paper and paint: texture `src` `paper(0.3)` (grain), `watercolor(0.4)` (blotchy washes) or `bristle(0.6)` (streaks and dry-brush gaps on brush strokes). They're near-white and multiply the node colour, so one white unlit material per pattern tints to any colour.
+- 2D bone rigs: chain empty bone nodes (`shoulder` > `elbow` > `wrist`), give each limb shape `"skin": {"bones": ["shoulder", "elbow", "wrist"]}`, and keyframe the bones' `rotation` [0, 0, deg]. Strokes and lines bend smoothly, but long filled polygons crease, so draw limbs as wide strokes. Parent hands and props to a bone. In a prefab, bone names that match its own nodes bend each copy's bones (`left.elbow`, `right.elbow`). For walks, use smooth looping rotation tracks on hip, knee and ankle.
 - Gradient fills: a texture whose `src` is CSS, like `linear-gradient(135deg, #ff6a3d, #4a3f9a)` or `radial-gradient(at 50% 40%, #fff, #0a84ff)`, mapped on an unlit white material. Angles are CSS (0deg up, 90deg right). Stops are hex with an optional `%`.
 
 ## Worked Example: A Title Card

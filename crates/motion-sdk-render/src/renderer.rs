@@ -416,6 +416,12 @@ impl Renderer {
         &self.gpu
     }
 
+    /// The scene's shots (for per-shot export settings like motion blur).
+    #[cfg(feature = "motion-graphics")]
+    pub fn shots(&self) -> &[motion_sdk_spec::Shot] {
+        &self.settings.shots
+    }
+
     pub fn stats(&self) -> FrameStats {
         self.stats
     }

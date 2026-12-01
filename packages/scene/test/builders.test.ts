@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bristle, brush, cubicBezier, defineScene, key, mesh, paper, patch, shape, spring, steps, text, track, watercolor } from "../src/index.ts";
+import { boneChain, bristle, brush, cubicBezier, defineScene, key, mesh, paper, patch, shape, spring, steps, text, track, watercolor } from "../src/index.ts";
 
 test("helpers build the plain JSON document", () => {
   const scene = defineScene({
@@ -52,4 +52,12 @@ test("brush and pattern helpers", () => {
   assert.equal(paper(0.3), "paper(0.3)");
   assert.equal(watercolor(0.4, 7.9), "watercolor(0.4, 7)");
   assert.equal(bristle(0.6), "bristle(0.6)");
+});
+
+test("boneChain builds a parented chain", () => {
+  assert.deepEqual(boneChain(["hip", "knee", "ankle"], [1, 0.9], { parent: "body", origin: [0, -1, 0] }), {
+    hip: { parent: "body", transform: { position: [0, -1, 0] } },
+    knee: { parent: "hip", transform: { position: [1, 0, 0] } },
+    ankle: { parent: "knee", transform: { position: [0.9, 0, 0] } },
+  });
 });
