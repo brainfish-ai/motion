@@ -1,6 +1,6 @@
 ---
 name: motion-sdk-debugging
-description: Fix Motion SDK validation errors and warnings, rejected patches, and renders that look wrong (black, blank, empty, wrong way up, flickering, jumping loops). Use when motion-sdk validate reports issues, a patch is rejected, a render doesn't match what the scene should show, or an export fails.
+description: Fix Motion SDK validation errors and warnings, failed motion checks, rejected patches, and renders that look wrong (black, blank, empty, wrong way up, flickering, jumping loops). Use when motion-sdk validate or motion-sdk verify reports issues, a patch is rejected, a render doesn't match what the scene should show, or an export fails.
 ---
 
 # Debugging
@@ -52,6 +52,39 @@ Apply the move and it validates.
 | `patch_failed` | A patch op on a path that doesn't exist | Add the parent first |
 
 Every code, with a real example, is in [Error Codes](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/errors.mdx).
+
+## Motion That Doesn't Match the Brief
+
+A valid scene can still do the wrong thing: the ball goes left, the subtitle arrives first, or the logo grows out of frame. Write the brief down as checks, then verify:
+
+```ts
+import { checks, expect } from "@motion-sdk/scene"
+
+export default checks([
+  expect("ball").movesRight({ during: [0, 1] }),
+  expect("ball").endsAt([5, 0]),
+  expect("title").appearsBefore("subtitle", { gap: 0.5 }),
+  expect("logo").staysInFrame({ margin: 0.05 }),
+  expect("car_a").doesNotOverlap("car_b"),
+])
+```
+
+```bash
+motion-sdk verify scene.json checks.json --json
+```
+
+The checks sample the evaluated timeline natively, with no GPU, so run verify after every edit. Each failure has a `code`, the `node`, `expected` and `actual` values, the `window` and the first failing time `at`, plus a `hint` with the edit to make:
+
+```text
+FAIL [0] moves ball (moved_wrong_way): `ball` should move right by at least 0.18 during [0, 1] s; it moved left by 10.00 (from [5.00, 0.00, 0.00] to [-5.00, 0.00, 0.00])
+  hint: change `ball`'s `position` keys so it travels right by at least 0.18 (right is world +x here): its world x at 1 s must be at least 5.18
+```
+
+1. Fix `invalid_scene` first by running `validate`. Check `unknown_node` next, since it's usually a typo and the hint suggests the closest id.
+2. Apply each hint. Positions are world positions, so subtract the parent's offset when you edit a child.
+3. Verify again until `ok` is `true`, then render a frame and look at it. Checks cover motion, not taste.
+
+Directions and sides are as seen from the camera. Overlap and frame checks use on-screen bounds. Times are seconds, and `[t, t]` checks one instant. See [Verify Motion](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/agents/verify.mdx) for every check and code.
 
 ## Renders That Look Wrong
 

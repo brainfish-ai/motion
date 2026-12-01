@@ -1,0 +1,33 @@
+{
+  "checks": [
+    {
+      "moves": {
+        "node": "sign",
+        "direction": "down",
+        "during": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "position": {
+        "node": "sign",
+        "value": [
+          0,
+          0
+        ],
+        "at": 1
+      }
+    },
+    {
+      "stays_in_frame": {
+        "node": "sign",
+        "during": [
+          1,
+          2
+        ]
+      }
+    }
+  ]
+}

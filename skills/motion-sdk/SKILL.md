@@ -181,6 +181,10 @@ Validation returns issues like:
 
 Apply the `suggested_fix` (often a ready patch), then validate again. Finish with zero errors and review warnings.
 
+## Checking the motion
+
+`validate` says the scene is well formed. `verify` says it does what the brief asked. Write one check per expectation with `checks([expect("ball").movesRight({ during: [0, 1] }), expect("title").appearsBefore("subtitle")])` from `@motion-sdk/scene`, then run `motion-sdk verify scene.json checks.json --json`, or `verify()` from `@motion-sdk/scene/verify` in Node. Each failure comes with expected versus actual, the time and a fix `hint`. Apply the hints and verify again until `ok` is `true`. The `motion-sdk-debugging` skill has the full loop.
+
 ## Making it look good
 
 - Start from a rig and material presets, then adjust colors.
@@ -200,5 +204,5 @@ Load these for deeper work. Each one links to its docs pages and has a worked ex
 - `motion-sdk-particles-fx`: particles, physics and shatter.
 - `motion-sdk-motion-graphics`: flat 2D title cards, kinetic type and slides.
 - `motion-sdk-export`: MP4, GIF and stills for X, LinkedIn, Reels, TikTok and slides.
-- `motion-sdk-debugging`: validation errors and renders that look wrong.
+- `motion-sdk-debugging`: validation errors, failed motion checks and renders that look wrong.
 - `motion-sdk-recreate-reference`: rebuild a reference video shot by shot.

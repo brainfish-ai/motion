@@ -1,0 +1,29 @@
+{
+  "checks": [
+    {
+      "rotates": {
+        "node": "card",
+        "degrees": 90,
+        "during": [
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "rotates": {
+        "node": "card",
+        "degrees": 0,
+        "during": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "stays_still": {
+        "node": "card"
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "checks": [
+    {
+      "scales": {
+        "node": "logo",
+        "factor": 2
+      }
+    },
+    {
+      "position": {
+        "node": "logo",
+        "value": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "stays_in_frame": {
+        "node": "logo",
+        "margin": 0.02
+      }
+    }
+  ]
+}

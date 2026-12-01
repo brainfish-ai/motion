@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "color": {
+        "node": "light",
+        "value": "#ff3b30",
+        "during": [
+          0,
+          0.9
+        ]
+      }
+    },
+    {
+      "color": {
+        "node": "light",
+        "value": "#34c759",
+        "during": [
+          1,
+          2
+        ]
+      }
+    }
+  ]
+}

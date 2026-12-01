@@ -1,0 +1,25 @@
+{
+  "checks": [
+    {
+      "scales": {
+        "node": "heart",
+        "factor": 1.3,
+        "during": [
+          0,
+          0.5
+        ]
+      }
+    },
+    {
+      "scales": {
+        "node": "heart",
+        "factor": 1
+      }
+    },
+    {
+      "stays_still": {
+        "node": "heart"
+      }
+    }
+  ]
+}

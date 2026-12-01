@@ -1,0 +1,242 @@
+---
+title: Verify Motion
+description: Check that a scene does what the brief asked for. The ball moves right, the title comes first, nothing leaves the frame. Then fix what fails and check again.
+---
+
+`validate` checks that a scene is well formed. `verify` checks that it does the right thing. An agent writes down what the brief expects as checks, such as "the ball moves right during the first second" or "the title appears before the subtitle". Then it runs `motion-sdk verify` and fixes whatever fails. Each failure names the node, the check, what was expected, what the scene actually does, when it happened and the edit that fixes it.
+
+Verify runs natively on the evaluated timeline, with no GPU and no rendering. It uses the same evaluator as the renderer: transforms, opacity, color, the camera, prefabs and SVG parts. A short scene verifies in milliseconds, so an agent can run it after every edit.
+
+Motion graphics research found the same thing. When failed checks went back to the model, it got far more animations right: from about 59% to 94% in one published study.
+
+## The Loop
+
+<Steps>
+
+### Write the Checks From the Brief
+
+Write one check for each thing the brief asks for. Write them before the scene, or alongside it.
+
+```ts title="checks.ts"
+import { checks, expect } from "@motion-sdk/scene"
+
+export default checks([
+  expect("ball").movesRight({ during: [0, 1] }),
+  expect("ball").endsAt([5, 0]),
+  expect("ball").staysStill({ during: [1, 2] }),
+  expect("ball").staysInFrame(),
+])
+```
+
+Every method returns a plain `Check` object. `JSON.stringify` the result to get `checks.json`:
+
+```jsonc title="checks.json"
+{
+  "checks": [
+    { "moves": { "node": "ball", "direction": "right", "during": [0, 1] } },
+    { "position": { "node": "ball", "value": [5, 0] } },
+    { "stays_still": { "node": "ball", "during": [1, 2] } },
+    { "stays_in_frame": { "node": "ball" } }
+  ]
+}
+```
+
+### Verify
+
+```bash title="Terminal"
+motion-sdk verify scene.json checks.json --json
+```
+
+The exit code is `0` when every check passes and `1` otherwise. From Node, `verify()` in `@motion-sdk/scene/verify` runs the CLI and returns the typed report:
+
+```ts title="loop.ts"
+import { verify, formatFailures } from "@motion-sdk/scene/verify"
+
+const report = await verify(scene, checksDoc)
+if (!report.ok) agent.send(formatFailures(report))
+```
+
+### Fix and Verify Again
+
+Apply each `hint`, then run verify again until `ok` is `true`. After that, render a frame and look at it, because checks cover motion, not taste.
+
+</Steps>
+
+## A Failure
+
+Here the ball goes the wrong way: it travels from `x = 5` to `x = -5` instead of from `-5` to `5`.
+
+```text title="motion-sdk verify wrong.json checks.json"
+FAIL [0] moves ball (moved_wrong_way): `ball` should move right by at least 0.18 during [0, 1] s; it moved left by 10.00 (from [5.00, 0.00, 0.00] to [-5.00, 0.00, 0.00])
+  hint: change `ball`'s `position` keys so it travels right by at least 0.18 (right is world +x here): its world x at 1 s must be at least 5.18
+FAIL [1] position ball (wrong_position): `ball` should be at [5.00, 0.00] at 2 s (within 0.09); it is at [-5.00, 0.00], off by 10.00
+  hint: move `ball` by [10.00, 0.00, 0.00] at 2 s: edit its `position` key at (or last before) that time, or `transform.position` if it has no track; positions here are world, so subtract any parent offset
+2 of 4 checks passed
+```
+
+With `--json`, each failure is an object:
+
+```jsonc title="motion-sdk verify wrong.json checks.json --json"
+{
+  "ok": false,
+  "checks": 4,
+  "passed": 2,
+  "failures": [
+    {
+      "index": 0,
+      "code": "moved_wrong_way",
+      "check": "moves",
+      "node": "ball",
+      "window": [0.0, 1.0],
+      "expected": { "direction": "right", "min_distance": 0.18 },
+      "actual": { "distance": -10.0, "from": [5.0, 0.0, 0.0], "to": [-5.0, 0.0, 0.0] },
+      "message": "`ball` should move right by at least 0.18 during [0, 1] s; it moved left by 10.00 (...)",
+      "hint": "change `ball`'s `position` keys so it travels right by at least 0.18 (right is world +x here): its world x at 1 s must be at least 5.18"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `index` | The check's position in `checks`. It's missing for document errors. |
+| `code` | A stable code from the list below. |
+| `check`, `node`, `other` | The check and the nodes it names. |
+| `window` | The `[start, end]` seconds that were checked. |
+| `at` | The first time the check failed. |
+| `expected`, `actual` | Numbers in world units, seconds, degrees or fractions of the frame. |
+| `message` | One sentence comparing expected with actual. |
+| `hint` | A concrete edit that fixes the scene. |
+
+The JSON Schemas are `schema/checks.schema.json` and `schema/verify-report.schema.json`. `@motion-sdk/scene` exports the same types as `Checks`, `Check` and `VerifyReport`.
+
+## How It Measures
+
+- **Time.** The timeline is sampled at `fps`, which defaults to 60 per second, plus the exact start and end of every window. `during` defaults to the whole timeline. `[t, t]` checks a single instant. The end of the timeline means its last pose, even when the timeline loops.
+- **Position.** World position of the node's origin, in world units. `[x, y]` ignores z. Children include their parents' motion.
+- **Direction.** Measured as seen from the camera. "Right" is the camera's right, and the hint names the world axis when it matches one. A move counts its net travel over the window. The default `min_distance` is 2% of the frame height at the node.
+- **Screen checks.** `overlaps`, `does_not_overlap`, `relative` and `stays_in_frame` project the bounds of the node and everything under it through the scene camera, at the canvas aspect ratio. Bounds come from the geometry: boxes, spheres, shapes, SVG parts and strokes. Text size is estimated from its character count. Models and particles count as points. Hidden parts don't count.
+- **Shown.** A node is shown when it and its parents are visible and its combined opacity is above 0.01. `stays_in_frame` skips samples where the node is hidden.
+- **Rotation and scale.** Rotation is the node's own Euler angle relative to its parent, as a signed change, so 360 is one full turn. Scale is the mean of its three components.
+- **Color.** The animated `color`, else the node's `color`, else its material's color. Each RGB channel must be within `tol`.
+
+## Checks
+
+Each check is an object with a single key. `node` accepts generated ids too, such as `lamps.3.bulb` or `painter#arm`.
+
+| Check | TypeScript | Passes when |
+| --- | --- | --- |
+| `moves` | `movesRight()`, `movesLeft()`, `movesUp()`, `movesDown()`, `movesToward()`, `movesAway()`, `moves(dir)` | Net travel in that screen direction is at least `min_distance` |
+| `stays_still` | `staysStill()` | The position drifts by no more than `tol` |
+| `position` | `endsAt(p)`, `startsAt(p)`, `isAt(p, t)` | The world position at `at` is within `tol` of `value` |
+| `rotates` | `rotates(deg, { axis })` | The rotation changes by `degrees` (within 2 degrees by default) |
+| `scales` | `scales(factor)`, `scalesTo(s)` | The scale changes by `factor`, or ends at `to` |
+| `visible` / `hidden` | `visibleDuring(w)`, `visibleAt(t)`, `hiddenDuring(w)`, `hiddenAt(t)` | The node is shown, or hidden, at every sample |
+| `fades_in` / `fades_out` | `fadesIn()`, `fadesOut()` | Opacity goes from 0.1 or less to 0.9 or more, or the reverse |
+| `appears_before` | `appearsBefore(other, { gap })` | The node is first shown before `other` |
+| `before` | `before(other, { gap })` | The node finishes animating before `other` starts |
+| `overlaps` | `overlaps(other, { throughout })` | The on-screen bounds touch at some sample, or at every sample |
+| `does_not_overlap` | `doesNotOverlap(other)` | The on-screen bounds never touch |
+| `relative` | `rightOf()`, `leftOf()`, `above()`, `below()`, `inFrontOf()`, `behind()` | The node's centre is on that side of `other`'s at every sample |
+| `stays_in_frame` | `staysInFrame({ margin })` | The bounds stay inside the frame, less `margin` |
+| `color` | `colorIs(c, { at })` | The color is within `tol` per channel |
+
+`expectIn(scene)` gives you an `expect` limited to that scene's node ids, so a typo becomes a compile error.
+
+## Benchmark
+
+`examples/verify/` holds 14 short briefs in the style of motion graphics benchmarks. Each has a correct scene, a scene with a typical agent mistake and the checks that tell them apart. The mistakes include a slide going the wrong way, a subtitle arriving too early, a clockwise turn instead of counter-clockwise, a logo growing out of frame, cars sharing a lane, a moon dipping behind its planet, motions that overlap in time and a caption that never fades. A test keeps the score at 14 of 14: every correct scene passes and every wrong scene fails with the listed codes. `examples/gen/gen_verify.py` regenerates them.
+
+## Failure Codes
+
+### `invalid_scene`
+
+The scene has validation errors, so nothing was checked.
+
+### `invalid_checks`
+
+The checks document does not parse, or a check is malformed.
+
+### `unknown_node`
+
+A check names a node that is not in the scene (after expansion).
+
+### `empty_window`
+
+The window ends before it starts.
+
+### `moved_too_little`
+
+The node moved the right way, but not far enough.
+
+### `moved_wrong_way`
+
+The node moved the opposite way.
+
+### `not_still`
+
+The node moved during a window where it should stay still.
+
+### `wrong_position`
+
+The node is not at the expected position.
+
+### `wrong_rotation`
+
+The rotation changed by the wrong amount.
+
+### `wrong_scale`
+
+The scale changed by the wrong amount.
+
+### `not_visible`
+
+The node is hidden or transparent when it should be shown.
+
+### `not_hidden`
+
+The node is shown when it should be hidden.
+
+### `never_appears`
+
+The node is never shown.
+
+### `appears_too_late`
+
+The node appears at the same time as, or after, the other.
+
+### `not_fading_in`
+
+Opacity does not go from low to high over the window.
+
+### `not_fading_out`
+
+Opacity does not go from high to low over the window.
+
+### `no_overlap`
+
+The two nodes never touch on screen (or not throughout).
+
+### `unexpected_overlap`
+
+The two nodes touch on screen when they should not.
+
+### `wrong_side`
+
+The node is on the wrong side of the other.
+
+### `out_of_frame`
+
+Part of the node leaves the frame.
+
+### `wrong_color`
+
+The node has a different color.
+
+### `no_motion`
+
+One of the two nodes never animates, so there is no order to check.
+
+### `motion_out_of_order`
+
+The node's animation overlaps or follows the other's.

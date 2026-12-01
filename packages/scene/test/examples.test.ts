@@ -1,6 +1,7 @@
 // Every committed scene (examples/, the benchmarks and the ```json blocks in
 // the focused skills/motion-sdk-*) must type-check as `Scene`: the generated
-// types may not reject anything the engine accepts.
+// types may not reject anything the engine accepts. The verify benchmark's
+// checks.json files must type-check as `Checks`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -70,7 +71,10 @@ const virtual = (name: string) => join(root, ".scene-types", name.replace(/[^\w]
 test("committed scenes type-check as Scene", () => {
   const files = new Map<string, string>();
   for (const [name, json] of scenes()) {
-    files.set(virtual(name), `import type { Scene } from ${JSON.stringify(index)};\nexport const scene = (${json}) satisfies Scene;\n`);
+    if (name.endsWith("verify/tasks.json")) continue;
+    // The verify benchmark's checks documents type-check as `Checks`.
+    const type = name.endsWith("checks.json") ? "Checks" : "Scene";
+    files.set(virtual(name), `import type { ${type} } from ${JSON.stringify(index)};\nexport const scene = (${json}) satisfies ${type};\n`);
   }
   assert.ok(files.size >= 13, `found only ${files.size} scenes`);
   assert.deepEqual(typecheck(files), []);
