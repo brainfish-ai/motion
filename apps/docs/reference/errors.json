@@ -411,6 +411,42 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/a/follow/duration\"}"
   },
+  "svg_bad_pivot": {
+    "description": "A bone of an `svg` node has a pivot that is not a finite point, or hangs from its own child.",
+    "message": "bone `b` would hang from its own child `a`",
+    "mode": "final",
+    "path": "/nodes/drawing/svg",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><rect id='a' width='5' height='5'/><rect id='b' x='5' width='5' height='5'/></svg>\", \"bones\": {\"a\": {\"parent\": \"b\"}, \"b\": {\"parent\": \"a\"}}}}}}",
+    "severity": "error",
+    "suggested_fix": "pick a parent above it in the rig"
+  },
+  "svg_parse": {
+    "description": "An `svg` node's `src` is not SVG markup the parser can read (a file path left in a browser scene, or broken XML).",
+    "message": "`svg.src` is not SVG markup (`hero.svg`)",
+    "mode": "final",
+    "path": "/nodes/drawing/svg",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"hero.svg\"}}}}",
+    "severity": "error",
+    "suggested_fix": "inline the markup (<svg viewBox=...>...</svg>): the CLI reads file paths relative to the scene, and the TypeScript svg(file(\"x.svg\")) helper inlines them"
+  },
+  "svg_unknown_id": {
+    "description": "`bones` or `with` on an `svg` node names an id the SVG does not have.",
+    "message": "`bones` names `amr`, which is not an id in the SVG",
+    "mode": "final",
+    "path": "/nodes/drawing/svg",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><rect id='arm' width='5' height='5'/></svg>\", \"bones\": {\"amr\": {}}}}}}",
+    "severity": "error",
+    "suggested_fix": "did you mean `arm`?"
+  },
+  "svg_unsupported": {
+    "description": "The SVG uses elements `svg` skips (text, images, masks, filters, patterns, clip paths other than one rectangle).",
+    "message": "skipped <text>: not supported in `svg`",
+    "mode": "final",
+    "path": "/nodes/drawing/svg",
+    "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><text>hi</text><rect width='5' height='5'/></svg>\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "draw it with paths, basic shapes and gradients instead"
+  },
   "type_mismatch": {
     "description": "A keyframe value of the wrong shape for its property.",
     "message": "`position` needs an [x, y, z] array but got a number",

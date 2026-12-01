@@ -31,6 +31,10 @@ authoring = [
     "motion-sdk-render/text3d",
 ]
 
+# SVG drawings (`svg` nodes) in the browser: not in any default bundle
+# (about +48k brotli); scenes can be expanded with `motion-sdk expand`.
+svg = ["authoring", "motion-sdk-spec/svg"]
+
 [dependencies]
 motion-sdk-spec.workspace = true
 motion-sdk-core.workspace = true
