@@ -2491,8 +2491,10 @@ export type Projection = "perspective" | "orthographic";
  * - `"look_at"`: `[x,y,z]` camera look-at point (camera only).
  * - `"fov"`: Number, degrees (camera only).
  * - `"morph"`: Number: blend a shape through its `morph` outlines (0 is the shape's own points, 1 the first morph, 1.5 halfway to the second, ...). Authoring builds.
+ * - `"trim_start"`: Number 0..1: where a shape's stroke starts, as a fraction of its length (overrides `trim[0]`). Authoring builds.
+ * - `"trim_end"`: Number 0..1: where a shape's stroke ends, as a fraction of its length (overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring builds.
  */
-export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph";
+export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph" | "trim_start" | "trim_end";
 
 /**
  * Pin a property of a node (or `$camera`) to a value.
