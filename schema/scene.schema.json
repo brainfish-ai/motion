@@ -4265,7 +4265,7 @@
           ]
         },
         "morph": {
-          "description": "Alternative outlines for a `polygon`, `line` or `bezier`, each with\nthe same number of points. The node's `morph` track blends between\nthem (mouths, eyes, blobs).",
+          "description": "Alternative outlines for a `polygon`, `line` or `bezier`, each with\nthe same number of points. The node's `morph` track blends between\nthem (mouths, eyes, blobs). On an image mesh (`grid` or `vertices`)\neach entry is a deform pose instead: an `[dx, dy]` offset per vertex\nin order (a shorter list leaves the rest still), applied before\n`skin` bends it.",
           "items": {
             "items": {
               "items": {

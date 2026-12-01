@@ -14,10 +14,10 @@ mkdirSync(out, { recursive: true })
 
 // Time of the still, or a GIF's [start, seconds].
 const stills = { flood: 2.5, shots: 1, text: 2.5, physics: 1.6, paths: 2, particles: 2, "node-lights": 1.5, water: 1, export: 1 }
-const gifs = { "dynamic-text": [0, 3], easing: [0, 3], timeline: [0, 3], models: [0, 3], "state-machines": null }
+const gifs = { "dynamic-text": [0, 3], easing: [0, 3], timeline: [0, 3], models: [0, 3], "state-machines": null, "image-mesh": [0, 3] }
 
 const only = process.argv.slice(2)
-for (const file of readdirSync(path.join(docsRoot, "examples")).sort()) {
+for (const file of readdirSync(path.join(docsRoot, "examples")).filter((f) => f.endsWith(".json")).sort()) {
   const name = file.replace(/\.json$/, "")
   if (only.length && !only.includes(name)) continue
   const scene = path.join(docsRoot, "examples", file)
