@@ -638,6 +638,15 @@ export interface Dof {
    * @default 0.015
    */
   max_blur?: number;
+  /**
+   * Depth around the focus that stays fully sharp, in world units. For
+   * 2D (orthographic) scenes: a drawing's layers stack up to 10 units
+   * toward the camera, so focus on the drawing with a `range` that covers
+   * it and push the background back (`transform.position` z) to blur it.
+   *
+   * Range: min 0.
+   */
+  range?: number;
 }
 
 /**
@@ -2097,6 +2106,12 @@ export interface Node {
    */
   opacity?: number;
   /**
+   * Keep this node and its children out of `post.stylise` and
+   * `post.rays`: drawn crisp on top of the stylised frame (captions,
+   * titles, UI). Overlays always draw over the scene.
+   */
+  overlay?: boolean;
+  /**
    * Prefab parameter values for this placement (may be `=` expressions
    * using `i`, `n`, `ix`, `iy`, `iz` when repeated).
    */
@@ -3334,6 +3349,15 @@ export interface Stylise {
    * @default 35
    */
   hatch_angle?: number;
+  /**
+   * How much hatching turns to follow the forms, 0..1: strokes bend to
+   * run along shapes' outlines and shading (like a pen following a
+   * cheek or a fold) instead of all lying at `hatch_angle`.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  hatch_follow?: number;
   /**
    * Spacing between hatch strokes in output pixels at 1080p height.
    *

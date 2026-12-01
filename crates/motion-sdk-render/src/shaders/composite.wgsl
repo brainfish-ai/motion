@@ -30,6 +30,9 @@ struct Post {
 @group(0) @binding(3) var samp: sampler;
 @group(0) @binding(4) var dof_tex: texture_2d<f32>;
 @group(0) @binding(5) var dof_blend: texture_2d<f32>;
+// #if stylise
+@group(0) @binding(6) var overlay_tex: texture_2d<f32>;
+// #endif
 
 fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -351,10 +354,34 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
         let scale = post.sty[0].y * k;
         let thr = post.sty[0].w;
         let dark = clamp((thr - lp) / max(thr, 1e-3), 0.0, 1.0);
-        var h = sty_strokes(px, post.sty[0].z, scale, dark, s);
         let thr2 = post.sty[1].x;
         let dark2 = clamp((thr2 - lp) / max(thr2, 1e-3), 0.0, 1.0);
-        h = max(h, sty_strokes(px, post.sty[0].z + 1.15, scale * 0.9, dark2, s + 3.0));
+        var ang = post.sty[0].z;
+        let follow = post.sty[8].w;
+        if (follow > 0.0 && dark > 0.0) {
+            // Strokes run along the iso-lines of a wide luminance gradient
+            // (around shapes and through their shading).
+            let r = scale * 2.5 * post.size.zw;
+            let gx = sty_l(uv + vec2<f32>(r.x, 0.0)) - sty_l(uv - vec2<f32>(r.x, 0.0))
+                + 0.5 * (sty_l(uv + vec2<f32>(2.0 * r.x, 0.0)) - sty_l(uv - vec2<f32>(2.0 * r.x, 0.0)));
+            let gy = sty_l(uv + vec2<f32>(0.0, r.y)) - sty_l(uv - vec2<f32>(0.0, r.y))
+                + 0.5 * (sty_l(uv + vec2<f32>(0.0, 2.0 * r.y)) - sty_l(uv - vec2<f32>(0.0, 2.0 * r.y)));
+            let gl = length(vec2<f32>(gx, gy));
+            let along = atan2(gy, gx) + 1.5707963;
+            // Directions are mod pi: turn the base toward the contour the
+            // short way round.
+            var dlt = along - ang;
+            dlt = dlt - 3.14159265 * round(dlt / 3.14159265);
+            ang = ang + dlt * follow * smoothstep(0.02, 0.12, gl);
+        }
+        // Stripes at a per-pixel angle shear apart, so draw the two nearest
+        // of six fixed directions and blend (a tonal art map by angle).
+        let bin = 3.14159265 / 6.0;
+        let fa = ang / bin;
+        let a0 = floor(fa);
+        let wa = fa - a0;
+        var h = mix(sty_strokes(px, a0 * bin, scale, dark, s), sty_strokes(px, (a0 + 1.0) * bin, scale, dark, s + 9.0), smoothstep(0.3, 0.7, wa));
+        h = max(h, sty_strokes(px, ang + 1.15, scale * 0.9, dark2, s + 3.0));
         c = mix(c, ink, h * hatch * 0.85);
     }
     let edge = post.sty[1].y;
@@ -451,6 +478,19 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         color = color + n * post.tm.w * 0.12 * sqrt(max(color, vec3<f32>(0.0)) + 0.02);
     }
     color = max(color, vec3<f32>(0.0));
+    // #if stylise
+    // Overlay nodes: crisp over the stylised, vignetted, grained frame.
+    let o = textureSampleLevel(overlay_tex, samp, in.uv, 0.0);
+    let oa = clamp(o.a, 0.0, 1.0);
+    if (oa > 1e-4) {
+        var oc = tonemap(o.rgb / oa * post.extra.z);
+        if (post.extra.y > 0.5) {
+            oc = grade(oc);
+        }
+        color = mix(color, oc, oa);
+        alpha = max(alpha, oa);
+    }
+    // #endif
     let tc = transition(uv, vec4<f32>(color, alpha));
     color = tc.rgb;
     alpha = tc.a;

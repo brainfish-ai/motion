@@ -627,6 +627,13 @@ pub struct Dof {
     /// Largest blur radius as a fraction of the frame height.
     #[schemars(range(min = 0.0, max = 0.05))]
     pub max_blur: f32,
+    /// Depth around the focus that stays fully sharp, in world units. For
+    /// 2D (orthographic) scenes: a drawing's layers stack up to 10 units
+    /// toward the camera, so focus on the drawing with a `range` that covers
+    /// it and push the background back (`transform.position` z) to blur it.
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0))]
+    pub range: f32,
 }
 
 impl Default for Dof {
@@ -636,6 +643,7 @@ impl Default for Dof {
             distance: 10.0,
             aperture: 2.8,
             max_blur: 0.015,
+            range: 0.0,
         }
     }
 }
