@@ -23,9 +23,11 @@
 pub mod checks;
 pub mod report;
 mod sample;
+pub mod trace;
 
 pub use checks::*;
 pub use report::*;
+pub use trace::{trace, trace_str, NodeTraceData, TraceData};
 
 use glam::{Vec2, Vec3};
 use motion_sdk_spec::{validate_str, Mode, Scene};
@@ -133,6 +135,7 @@ fn doc_failure(
 ) -> VerifyFailure {
     VerifyFailure {
         index: None,
+        name: None,
         code,
         check: String::new(),
         node: None,
@@ -164,6 +167,7 @@ impl Out<'_> {
     ) -> Option<VerifyFailure> {
         Some(VerifyFailure {
             index: None,
+            name: None,
             code,
             check: self.c.name().into(),
             node: Some(self.c.node().into()),
@@ -972,6 +976,14 @@ pub fn schemas() -> Vec<(&'static str, Value)> {
                 "checks.schema.json",
                 "Motion SDK Checks",
                 "Expectations about a scene's motion, checked by `motion-sdk verify`",
+            ),
+        ),
+        (
+            "trace.schema.json",
+            generate::<TraceData>(
+                "trace.schema.json",
+                "Motion SDK Verify Trace",
+                "The sampled timeline for custom checks, from `motion-sdk verify --trace`",
             ),
         ),
         (

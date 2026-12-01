@@ -5,6 +5,7 @@
 //! ```text
 //! motion-sdk validate scene.json [--final] [--json]
 //! motion-sdk verify scene.json checks.json [--json]          # expected motion
+//! motion-sdk verify scene.json --trace [--nodes a,b]         # sampled timeline
 //! motion-sdk render scene.json --export x_square             # MP4/GIF/PNG sequence per the export
 //! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
@@ -63,14 +64,23 @@ enum Command {
     /// exits 1 when any check fails.
     Verify {
         scene: PathBuf,
-        /// The checks document (`{"checks": [...]}`).
-        checks: PathBuf,
+        /// The checks document (`{"checks": [...]}`); not used with `--trace`.
+        #[arg(required_unless_present = "trace")]
+        checks: Option<PathBuf>,
         /// Print the machine-readable report.
         #[arg(long)]
         json: bool,
         /// Timeline samples per second (overrides the document's `fps`).
         #[arg(long)]
         fps: Option<u32>,
+        /// Print the sampled timeline as JSON instead (world position,
+        /// rotation, scale, opacity, color and screen bounds per node and
+        /// sample), for custom checks.
+        #[arg(long, conflicts_with_all = ["checks", "json"])]
+        trace: bool,
+        /// With `--trace`: only these node ids (comma separated; default all).
+        #[arg(long, value_delimiter = ',')]
+        nodes: Vec<String>,
     },
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
@@ -206,14 +216,28 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             checks,
             json,
             fps,
+            trace,
+            nodes,
         } => {
             let text = read_scene(&scene)?;
-            let mut checks_text = std::fs::read_to_string(&checks)
-                .map_err(|e| format!("checks file {}: {e}", checks.display()))?;
             if let Some(fps) = fps {
                 if !(1..=1000).contains(&fps) {
                     return Err("--fps takes 1 to 1000 samples per second".into());
                 }
+            }
+            if trace {
+                let only = (!nodes.is_empty()).then_some(nodes.as_slice());
+                let data = motion_sdk_verify::trace_str(&text, fps.unwrap_or(60), only)?;
+                println!("{}", serde_json::to_string(&data)?);
+                return Ok(ExitCode::SUCCESS);
+            }
+            if !nodes.is_empty() {
+                return Err("--nodes only applies with --trace".into());
+            }
+            let checks = checks.ok_or("a checks file is required without --trace")?;
+            let mut checks_text = std::fs::read_to_string(&checks)
+                .map_err(|e| format!("checks file {}: {e}", checks.display()))?;
+            if let Some(fps) = fps {
                 if let Ok(mut doc) = serde_json::from_str::<serde_json::Value>(&checks_text) {
                     if let Some(obj) = doc.as_object_mut() {
                         obj.insert("fps".into(), fps.into());
