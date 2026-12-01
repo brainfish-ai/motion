@@ -1311,7 +1311,7 @@ mod expand {
             );
         }
         let material = svg.material.clone().unwrap_or_else(|| {
-            let name = format!("{id}#svg");
+            let name = safe(&format!("{id}_svg"));
             let m = Material {
                 unlit: Some(true),
                 ..Material::default()
@@ -1470,7 +1470,7 @@ mod expand {
                         position,
                         ..Transform::default()
                     },
-                    ..Node::default()
+                    ..blank()
                 };
                 parent = format!("{id}.rest");
                 position = [0.0; 3];
@@ -1488,7 +1488,7 @@ mod expand {
                     radius: 0.0,
                     offset: [(lo[0] + hi[0]) * 0.5 - at[0], (lo[1] + hi[1]) * 0.5 - at[1]],
                 }),
-                ..Node::default()
+                ..blank()
             };
             let (subs, fill, stroke, style, width, m) = match &it.kind {
                 Kind::Group(items) => {
@@ -1512,7 +1512,7 @@ mod expand {
                 self.d.nodes.push((id.clone(), node.clone()));
                 node = Node {
                     parent: Some(id.clone()),
-                    ..Node::default()
+                    ..blank()
                 };
                 (format!("{id}.fill"), format!("{id}.stroke"))
             } else {
@@ -1559,7 +1559,7 @@ mod expand {
                     } else {
                         let child = Node {
                             parent: Some(stroke_id.clone()),
-                            ..Node::default()
+                            ..blank()
                         };
                         self.paint(&format!("{stroke_id}.{k}"), child, shape, paint, bb, m);
                     }
@@ -1580,6 +1580,7 @@ mod expand {
             match paint {
                 Paint::Url(g) => match self.rd.gradient(g, bb, m) {
                     Some(src) => {
+                        let id = &safe(id);
                         let tex = Texture { src };
                         self.d.textures.push((id.to_string(), tex));
                         let map = TextureMap::new(id);
@@ -1606,6 +1607,31 @@ mod expand {
             });
             self.d.nodes.push((id.to_string(), node));
         }
+    }
+
+    /// A visible, opaque node to fill in.
+    fn blank() -> Node {
+        Node {
+            visible: true,
+            opacity: 1.0,
+            interactive: true,
+            ..Node::default()
+        }
+    }
+
+    /// A material or texture name for a part: those ids allow only
+    /// `[A-Za-z0-9_-]`.
+    fn safe(id: &str) -> String {
+        id.chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .take(64)
+            .collect()
     }
 
     /// Lengthen an open polyline by `by` at both ends (square caps).
@@ -1694,14 +1720,14 @@ mod expand {
             );
             let tex = |id: &str| &d.textures.iter().find(|(n, _)| n == id).unwrap().1.src;
             assert_eq!(
-                tex("d#a"),
+                tex("d_a"),
                 "linear-gradient(180.00deg, #ffffff 0.00%, #00000080 100.00%)"
             );
             assert_eq!(
-                tex("d#b"),
+                tex("d_b"),
                 "radial-gradient(at 50.00% 50.00%, #ff0000 0.00%, #0000ff 100.00%)"
             );
-            assert!(crate::Gradient::parse(tex("d#a")).unwrap().is_ok());
+            assert!(crate::Gradient::parse(tex("d_a")).unwrap().is_ok());
         }
 
         #[test]
