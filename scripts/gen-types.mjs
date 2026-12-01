@@ -61,7 +61,9 @@ function tagOf(s) {
 }
 
 function ts(s, pad) {
-  if (s === true) return "JsonValue";
+  // Free-form JSON (patch values, prefab templates): `unknown` so typed
+  // objects such as `Node` can be passed in.
+  if (s === true) return "unknown";
   if (s === false) return "never";
   if (s.$ref) return s.$ref.split("/").pop();
   if (s.const !== undefined) return lit(s.const);
@@ -88,12 +90,12 @@ function ts(s, pad) {
     case "object":
       return object(s, pad);
     default:
-      return "JsonValue";
+      return "unknown";
   }
 }
 
 function array(s, pad) {
-  const item = s.items === undefined ? "JsonValue" : ts(s.items, pad);
+  const item = s.items === undefined ? "unknown" : ts(s.items, pad);
   if (s.minItems !== undefined && s.minItems === s.maxItems && s.minItems <= 4) {
     if (item === "number" && s.minItems >= 2) return `Vec${s.minItems}`;
     return `[${Array(s.minItems).fill(item).join(", ")}]`;
@@ -108,7 +110,7 @@ function object(s, pad, never = []) {
   if (!keys.length) {
     if (ap && ap !== true) return `{ [id: string]: ${ts(ap, pad)} }`;
     if (ap === false) return "Record<string, never>";
-    return "{ [key: string]: JsonValue }";
+    return "{ [key: string]: unknown }";
   }
   const inner = pad + "  ";
   const req = new Set(s.required ?? []);
