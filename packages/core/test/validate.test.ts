@@ -25,3 +25,12 @@ test("final mode turns dangling references into errors", async () => {
   assert.ok(streaming.issues.every((i) => i.severity === "warning"), formatIssues(streaming));
   assert.ok(final.issues.some((i) => i.severity === "error"), formatIssues(final));
 });
+
+test("the typed examples validate clean", async () => {
+  const { default: cityBlock } = await import("../../../examples/ts/city-block.ts");
+  const { scene: helloOrb } = await import("../../../examples/ts/hello-orb.ts");
+  for (const scene of [cityBlock, helloOrb]) {
+    const report = await validate(scene, { final: true });
+    assert.equal(formatIssues(report), "");
+  }
+});

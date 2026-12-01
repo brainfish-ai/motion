@@ -45,6 +45,8 @@ const intro = [
   "",
   "> An agent-native Rust/WebGPU alternative to Three.js. Scenes are JSON, streamed as patches, validated with structured errors, and rendered the same way every time in the browser, natively or headless to MP4.",
   "",
+  "Write scenes in TypeScript with `@motion-sdk/scene` (types generated from the spec, typed helpers, path-checked patches; see the TypeScript SDK page) and check them with `tsc` and `validate()` from `@motion-sdk/core/validate`.",
+  "",
   "Read a page as Markdown by adding `.md` to its URL. `/llms-full.txt` has every page in one file.",
   "",
 ].join("\n")
