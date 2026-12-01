@@ -6,11 +6,11 @@
     .white { fill: #fffaf0; }
   </style>
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="sky-fill" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#8fd3ff"/>
       <stop offset="0.7" stop-color="#ffe6c7"/>
     </linearGradient>
-    <radialGradient id="sun">
+    <radialGradient id="sun-glow">
       <stop offset="0" stop-color="#fff6b0"/>
       <stop offset="0.6" stop-color="#ffd25a"/>
       <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
@@ -25,8 +25,8 @@
     </linearGradient>
   </defs>
 
-  <rect id="sky" width="400" height="400" fill="url(#sky)"/>
-  <circle id="sun" cx="320" cy="80" r="60" fill="url(#sun)"/>
+  <rect id="sky" width="400" height="400" fill="url(#sky-fill)"/>
+  <circle id="sun" cx="320" cy="80" r="60" fill="url(#sun-glow)"/>
   <path id="hill" d="M0 330 Q100 290 200 320 T400 310 V400 H0 Z" fill="#7cc46a"/>
   <path id="hill-back" d="M0 345 C80 330 160 360 240 345 S360 330 400 350 V400 H0 Z" fill="#5aa652"/>
 
