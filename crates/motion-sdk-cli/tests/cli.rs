@@ -625,6 +625,18 @@ fn render_refuses_an_invalid_scene() {
 }
 
 #[test]
+fn render_prints_each_issue_of_an_invalid_scene_once() {
+    let dir = scratch("renderonce");
+    // A warning (wrong spec version) and an error (dangling material).
+    write(&dir, "d.json", &DANGLING.replace(r#""0.1""#, r#""0.0""#));
+    let o = cli(&dir, &["render", "d.json", "-t", "0", "-o", "d.png"]);
+    assert_eq!(code(&o), 1);
+    let err = stderr(&o);
+    assert_eq!(err.matches("warning[version_mismatch]").count(), 1, "{err}");
+    assert_eq!(err.matches("error[dangling_ref]").count(), 1, "{err}");
+}
+
+#[test]
 fn export_mp4_to_the_default_path() {
     if !gpu() {
         return;
