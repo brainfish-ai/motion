@@ -99,8 +99,8 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flood: Option<crate::Flood>,
     /// An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
-    /// one (see `Svg`). Native tools only: browser bundles need the scene
-    /// expanded first (`motion-sdk expand`).
+    /// one (see `Svg`). In the browser it loads the authoring bundle (or the
+    /// WebGL2 fallback); `motion-sdk expand` turns it into plain shapes.
     #[cfg(feature = "svg")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub svg: Option<crate::Svg>,

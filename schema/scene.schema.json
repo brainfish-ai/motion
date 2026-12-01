@@ -3252,7 +3252,7 @@
               "type": "null"
             }
           ],
-          "description": "An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this\none (see `Svg`). Native tools only: browser bundles need the scene\nexpanded first (`motion-sdk expand`)."
+          "description": "An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this\none (see `Svg`). In the browser it loads the authoring bundle (or the\nWebGL2 fallback); `motion-sdk expand` turns it into plain shapes."
         },
         "text": {
           "anyOf": [
