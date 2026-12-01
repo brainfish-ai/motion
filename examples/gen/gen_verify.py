@@ -298,6 +298,52 @@ task(
 )
 
 
+
+def linear(t):
+    for k in t["keyframes"]:
+        k["easing"] = "linear"
+    return t
+
+
+def leg_scene():
+    """A two-bone leg of empties under a hip that walks right; IK puts the
+    ankle on a goal planted for [0.5, 1.2] s; a flag rides on the hip."""
+    nodes = {
+        "hip": circle(-2, 0, 0.3, "gold"),
+        "thigh": {"parent": "hip"},
+        "knee": circle(0, -1.2, 0.2, "blue", parent="thigh"),
+        "foot": circle(0, -1.2, 0.25, "red", parent="knee", ik={"target": "goal", "bend": "ccw"}),
+        "goal": {"plant": [[0.5, 1.2]]},
+        "flag": rect(-2, 1.5, 0.8, 0.5, "green", constrain=[{"attach": {"to": "hip"}}]),
+    }
+    # The knee is the thigh's child so the chain is thigh -> knee -> foot.
+    return stage(
+        nodes,
+        {
+            "walk": linear(track("hip", "position", (0, [-2, 0, 0]), (2, [0, 0, 0]))),
+            "step": linear(track("goal", "position", (0, [-2.5, -2, 0]), (2, [0.5, -2, 0]))),
+        },
+    )
+
+
+def unplant(s):
+    del s["nodes"]["goal"]["plant"]
+    del s["nodes"]["flag"]["constrain"]
+
+
+task(
+    "feet-stay-planted",
+    "A leg walks its hip to the right; its foot stays planted from 0.5 s to 1.2 s and reaches its goal, and a flag rides on the hip.",
+    leg_scene(),
+    unplant,
+    [
+        {"planted": {"node": "foot", "during": [0.5, 1.2]}},
+        {"reaches": {"node": "foot", "target": "goal"}},
+        {"attached": {"node": "flag", "to": "hip"}},
+    ],
+    ["foot_slid", "drifted"],
+)
+
 # Custom checks: briefs the built-ins can't express. The checks are code
 # (examples/verify/custom/<task>/checks.ts, `custom()` from
 # @motion-sdk/scene); the traces next to the scenes are what they read

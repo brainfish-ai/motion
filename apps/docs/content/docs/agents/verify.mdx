@@ -140,6 +140,9 @@ Each check is an object with a single key. `node` accepts generated ids too, suc
 | `relative` | `rightOf()`, `leftOf()`, `above()`, `below()`, `inFrontOf()`, `behind()` | The node's centre is on that side of `other`'s at every sample |
 | `stays_in_frame` | `staysInFrame({ margin })` | The bounds stay inside the frame, less `margin` |
 | `color` | `colorIs(c, { at })` | The color is within `tol` per channel |
+| `planted` | `planted({ during })` | The node slides at most `tol_px` canvas pixels on screen (default 4), such as an ankle during a [plant](/docs/features/rigging#planted-feet) window |
+| `reaches` | `reaches(target)` | An [IK](/docs/features/rigging#ik) end is within `tol_px` pixels of its goal at every sample (default 2) |
+| `attached` | `attachedTo(to)` | The node keeps its offset from `to`, as if parented to it, within `tol_px` pixels (default 2) |
 
 `expectIn(scene)` gives you an `expect` limited to that scene's node ids, so a typo becomes a compile error.
 
@@ -337,3 +340,15 @@ A custom check returned `false` or a failure. The message and hint are the ones 
 ### `custom_check_error`
 
 A custom check threw, so its result is unknown. The message carries the error, such as a node id that isn't in the scene.
+
+### `foot_slid`
+
+A planted node slid on screen during its window. Drive the foot with `ik` toward a top-level goal and give the goal a `plant` window, or `walk()` the character.
+
+### `ik_unreached`
+
+An IK end didn't reach its goal: the goal is further than the chain's length, `soft` stops it short, or nothing drives the end. Move the goal's keys closer or lengthen the chain.
+
+### `drifted`
+
+The node moved away from the node it should stay with. Add `"constrain": [{"attach": {"to": "..."}}]` or parent it.

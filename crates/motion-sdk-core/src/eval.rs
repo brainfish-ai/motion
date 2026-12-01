@@ -38,6 +38,9 @@ pub struct NodeAnim {
     /// `trim_end` properties); `None` keeps the shape's own.
     #[cfg(feature = "layers")]
     pub trim: [Option<f32>; 2],
+    /// Animated `ik_mix` (overrides the node's `ik.mix`).
+    #[cfg(feature = "rig")]
+    pub ik_mix: Option<f32>,
 }
 
 /// World units between consecutive 2D layers.
@@ -58,6 +61,8 @@ impl Default for NodeAnim {
             morph: 0.0,
             #[cfg(feature = "layers")]
             trim: [None; 2],
+            #[cfg(feature = "rig")]
+            ik_mix: None,
         }
     }
 }
@@ -96,6 +101,8 @@ impl NodeAnim {
                 pick(self.trim[0], other.trim[0]),
                 pick(self.trim[1], other.trim[1]),
             ],
+            #[cfg(feature = "rig")]
+            ik_mix: pick(self.ik_mix, other.ik_mix),
         }
     }
 }
@@ -118,6 +125,8 @@ pub fn apply_node(anim: &mut NodeAnim, property: Property, value: &AnimValue) {
         (Property::TrimStart, AnimValue::Scalar(v)) => anim.trim[0] = Some(v.clamp(0.0, 1.0)),
         #[cfg(feature = "layers")]
         (Property::TrimEnd, AnimValue::Scalar(v)) => anim.trim[1] = Some(v.clamp(0.0, 1.0)),
+        #[cfg(feature = "rig")]
+        (Property::IkMix, AnimValue::Scalar(v)) => anim.ik_mix = Some(v.clamp(0.0, 1.0)),
         _ => {}
     }
 }
@@ -256,6 +265,9 @@ pub struct Evaluator {
     /// Baked rigid-body motion (empty without bodies).
     #[cfg(feature = "physics")]
     physics: std::sync::Arc<crate::physics::Baked>,
+    /// IK chains and constraints (empty without `ik` or `constrain`).
+    #[cfg(feature = "rig")]
+    rig: crate::rig::Rig,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -272,6 +284,8 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
         morph: 0.0,
         #[cfg(feature = "layers")]
         trim: [None; 2],
+        #[cfg(feature = "rig")]
+        ik_mix: None,
     }
 }
 
@@ -297,6 +311,8 @@ impl Evaluator {
             overrides: Overrides::default(),
             #[cfg(feature = "physics")]
             physics: Default::default(),
+            #[cfg(feature = "rig")]
+            rig: Default::default(),
         };
         e.sync(
             scene,
@@ -373,6 +389,10 @@ impl Evaluator {
         self.scratch_a.resize(n, NodeAnim::default());
         self.scratch_b.resize(n, NodeAnim::default());
         self.overrides.resize(n);
+        #[cfg(feature = "rig")]
+        if d.intersects(Dirty::STRUCTURE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
+            self.rig = crate::rig::Rig::compile(scene, &self.graph, &self.base);
+        }
         #[cfg(feature = "physics")]
         if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
             self.bake_physics(scene);
@@ -503,6 +523,11 @@ impl Evaluator {
         }
         self.overrides.apply_nodes(&mut out.local);
         self.compose_world(out, lt);
+        #[cfg(feature = "rig")]
+        if !self.rig.is_empty() {
+            self.rig
+                .apply(&mut out.world, &out.local, &self.graph.parents);
+        }
         if !now {
             return;
         }

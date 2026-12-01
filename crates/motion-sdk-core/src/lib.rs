@@ -17,6 +17,8 @@ pub mod follow;
 pub mod graph;
 #[cfg(feature = "physics")]
 pub mod physics;
+#[cfg(feature = "rig")]
+pub mod rig;
 pub mod runtime;
 pub mod state_machine;
 

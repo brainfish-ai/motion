@@ -25,7 +25,7 @@ pollster.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
-default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise"]
+default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -37,6 +37,9 @@ models = ["dep:serde_json"]
 fog-scatter = []
 # Rigid-body physics (`body` on nodes), simulated by the core evaluator.
 physics = ["motion-sdk-core/physics"]
+# IK chains and constraints (`ik`, `constrain` on nodes), solved by the
+# core evaluator. The lean browser player leaves them out.
+rig = ["motion-sdk-core/rig"]
 # 2D motion graphics (gradients, vector shapes, dynamic text): needs the
 # authoring spec types, so the lean browser player leaves it out.
 motion-graphics = ["motion-sdk-spec/authoring", "motion-sdk-core/layers"]

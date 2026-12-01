@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use motion_sdk_spec::{validate_str, Mode, PatchOp, Scene, SceneStream};
 use serde_json::{json, Map, Value};
 
-const EXAMPLES: [&str; 7] = [
+const EXAMPLES: [&str; 8] = [
     "viral-x-loop.json",
     "interactive-state-machine.json",
     "slide-hero.json",
@@ -16,6 +16,7 @@ const EXAMPLES: [&str; 7] = [
     "physics-demolition.json",
     "physics-flood.json",
     "svg-painter.json",
+    "rig-walk.json",
 ];
 
 fn load(name: &str) -> String {
@@ -161,7 +162,11 @@ fn examples_roundtrip_and_report_stats() {
         // Count what draws: prefabs and SVG drawings expanded.
         let stats = scene.expanded().stats();
         // An SVG drawing is one small draw per filled or stroked part.
-        let budget = if name.starts_with("svg-") { 80 } else { 20 };
+        let budget = if name.starts_with("svg-") || name.starts_with("rig-walk") {
+            80
+        } else {
+            20
+        };
         assert!(
             stats.estimated_draw_calls >= 1 && stats.estimated_draw_calls < budget,
             "{name}: {stats:?}"

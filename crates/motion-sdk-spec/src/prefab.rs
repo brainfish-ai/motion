@@ -148,6 +148,10 @@ impl Scene {
         {
             return true;
         }
+        #[cfg(feature = "authoring")]
+        if self.nodes.values().any(|n| !n.plant.is_empty()) {
+            return true;
+        }
         self.nodes.values().any(Node::templated)
     }
 
@@ -255,6 +259,7 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
         }
     }
     resolve_bends(&mut out, &mut issues);
+    resolve_plants(&mut out);
     resolve_beats(&mut out, &mut issues);
     Expansion {
         scene: Cow::Owned(out),
@@ -320,6 +325,23 @@ fn bend(tl: &mut crate::Timeline, chains: &[&[String]], bad: &mut Vec<String>) {
         track.target.clone_from(&joints[0]);
     }
     tl.tracks.extend(extra);
+}
+
+/// Planted goals hold their keyed position inside each `plant` window, on
+/// the main timeline (validation reports goals that are not root nodes).
+#[cfg(feature = "authoring")]
+fn resolve_plants(scene: &mut Scene) {
+    let ground = scene.ground.as_ref().map(|g| g.y);
+    for (id, node) in &scene.nodes {
+        if node.plant.is_empty() || node.parent.is_some() {
+            continue;
+        }
+        for track in scene.timeline.tracks.values_mut() {
+            if track.target == *id && track.property == crate::Property::Position {
+                crate::rig::plant_track(track, &node.plant, ground);
+            }
+        }
+    }
 }
 
 /// Beat-timed and pulse tracks become plain keyframes on the main
@@ -842,6 +864,13 @@ impl Expander<'_> {
                         }
                     }
                 }
+                // So do IK goals and constraint targets.
+                #[cfg(feature = "authoring")]
+                child.rig_refs(|r| {
+                    if prefab.nodes.contains_key(r.as_str()) {
+                        *r = format!("{}.{r}", copy.id);
+                    }
+                });
                 if child.use_prefab.is_some() || child.repeat.is_some() {
                     self.place(&full, &child, Some(child_parent), &tpath, depth + 1);
                 } else {

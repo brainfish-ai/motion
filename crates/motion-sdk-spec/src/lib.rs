@@ -31,6 +31,8 @@ pub mod path;
 pub mod pattern;
 pub mod physics;
 pub mod prefab;
+#[cfg(feature = "authoring")]
+pub mod rig;
 pub mod scene;
 pub mod schema;
 #[cfg(feature = "authoring")]
@@ -70,6 +72,8 @@ pub use path::*;
 pub use pattern::Pattern;
 pub use physics::*;
 pub use prefab::*;
+#[cfg(feature = "authoring")]
+pub use rig::{Aim, AimAxis, Attach, Bend, Constraint, Ground, Ik, Keep, Limit};
 pub use scene::*;
 pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 #[cfg(feature = "authoring")]

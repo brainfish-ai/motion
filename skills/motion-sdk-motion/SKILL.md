@@ -18,6 +18,7 @@ A track animates one `property` of one `target` through keyframes. Targets are n
 | `morph` | A number: 0 is the shape's own points, 1 its first `morph` outline, 1.5 halfway to the second |
 | `trim_start`, `trim_end` | A number 0 to 1: the drawn part of a shape's stroke (`trim_end` 0 → 1 draws it on) |
 | `bend` | Degrees: curls a skinned limb, shared over the bones after the target (an `svg` part with `joints`, or a bone in `skin.bones`) |
+| `ik_mix` | 0 to 1: how much the target's `ik` wins over its keyed pose (0 is pure keys) |
 
 A keyframe's `easing` shapes the segment that **leaves** it. The last keyframe's easing is unused.
 
@@ -103,6 +104,36 @@ Every `ease_{in,out,in_out}_{sine,quad,cubic,quart,expo,back}` exists, plus `eas
 - **Traffic and crowds.** `paths` plus `follow` on a node, or `mesh.instances.path` for a crowd in one draw. `signals` cycle `go`, `caution` and `stop`. Followers stop at `stops` and queue.
 - **Physics.** `"body": {}` on a node makes it fall and collide. It's simulated once on load and scrubs like keyframes. See `motion-sdk-particles-fx`.
 
+## Characters: IK, Constraints and Walks
+
+Don't key knees, elbows and feet. Key goals and let IK do the joints:
+
+- `"ik": {"target": "foot"}` on a chain's end (an ankle, a wrist, an SVG limb's last joint via `"with": {"leg.joint2": {"ik": {...}}}`) turns the two bones above it (`chain`) so the end reaches the goal. `bend` (`"cw"`/`"ccw"`) picks the knee's side in 2D; `pole` (a node in front of the knee) bends it in 3D, for front views. `soft` keeps knees from snapping straight.
+- `"plant": [[0.2, 0.8]]` on a top-level goal holds it still for each window, so the foot can't slide. Scene `"ground": {"y": -1.6}` keeps planted goals above the floor.
+- `"constrain": [{"attach": {"to": "hand"}}]` carries a spear in a hand (its own keys still play on top). `aim` turns toward a node, `limit` clamps a turn. Each has `influence`.
+
+```json
+{
+  "camera": { "projection": "orthographic", "ortho_height": 6, "position": [0, 0, 10] },
+  "materials": { "ink": { "color": "#2a1c14", "unlit": true } },
+  "nodes": {
+    "thigh": { "transform": { "position": [0, 1.5, 0] }, "mesh": { "geometry": { "shape": { "circle": 0.15 } }, "material": "ink" } },
+    "shin": { "parent": "thigh", "transform": { "position": [0, -1, 0] }, "mesh": { "geometry": { "shape": { "circle": 0.12 } }, "material": "ink" } },
+    "ankle": { "parent": "shin", "transform": { "position": [0, -1, 0] }, "mesh": { "geometry": { "shape": { "circle": 0.12 } }, "material": "ink" }, "ik": { "target": "foot", "bend": "ccw" } },
+    "foot": { "plant": [[0.2, 0.8]] }
+  },
+  "timeline": {
+    "duration": 1,
+    "loop": "once",
+    "tracks": {
+      "step": { "target": "foot", "property": "position", "keyframes": [{ "t": 0, "value": [-0.6, -0.3, 0], "easing": "linear" }, { "t": 1, "value": [0.6, -0.3, 0] }] }
+    }
+  }
+}
+```
+
+In TypeScript, `walk()` keys a whole walk (side, front or three-quarter): the foot goals with their plant windows, the body's travel, bob and sway, and arm swing, plus a `planted` check per contact. `limb(drawing, "leg-l", { target: "foot-l" })` wires an SVG leg, `crowd()` puts several walkers out of step, `lag(track, { delay, overshoot })` adds follow-through, and `hand.tracks(rig, [hand.pose("fist", 0)])` poses fingers. Verify with `expect(ankle).planted({ during })`, `expect(wrist).reaches(goal)` and `expect(spear).attachedTo(hand)`. See `examples/ts/rig-walk.ts`.
+
 ## Interaction
 
 `state_machines` switch between states on triggers: `hover_enter`, `hover_leave`, `click`, `scroll`, `in_view`, `after`, `key`, `event` and `clip_end`. A state plays a `clip` (a named set of tracks in `clips`), applies property values with `set`, or maps scroll to a clip with `scrub`. See `examples/interactive-state-machine.json`.
@@ -116,5 +147,6 @@ Every `ease_{in,out,in_out}_{sine,quad,cubic,quart,expo,back}` exists, plus `eas
 ## Docs
 
 - [Timeline](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/timeline.mdx), [Easing and Springs](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/easing.mdx), [Paths and Signals](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/paths.mdx)
+- [Rigging](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/rigging.mdx), [Walk Cycles](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/walk-cycle.mdx)
 - [Expressions](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/expressions.mdx), [Prefabs](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/prefabs.mdx), [State Machines](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/state-machines.mdx)
-- Examples: `examples/viral-x-loop.json`, `examples/interactive-state-machine.json`, `examples/rig-octopus.json` (smooth tracks and skinning)
+- Examples: `examples/viral-x-loop.json`, `examples/interactive-state-machine.json`, `examples/rig-octopus.json` (smooth tracks and skinning), `examples/rig-walk.json` (IK legs on planted feet, from `examples/ts/rig-walk.ts`)

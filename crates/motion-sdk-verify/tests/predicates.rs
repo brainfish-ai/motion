@@ -354,3 +354,69 @@ fn report_round_trips_and_codes_are_snake_case() {
     let back: VerifyReport = serde_json::from_str(&text).unwrap();
     assert_eq!(back, r);
 }
+
+/// A two-bone leg from a hip at y=2 whose ankle reaches for `goal`; the
+/// goal walks from x=-1 to x=1 over the first second but is planted for
+/// [0.2, 0.8]. `spear` is attached to the ankle; `loose` is not.
+fn leg() -> String {
+    let mut nodes = json!({
+        "thigh": { "transform": { "position": [0, 2, 0] } },
+        "shin": { "parent": "thigh", "transform": { "position": [0, -1, 0] } },
+        "foot": { "parent": "shin", "transform": { "position": [0, -1, 0] }, "ik": { "target": "goal" } },
+        "goal": { "plant": [[0.2, 0.8]] },
+        "far": { "transform": { "position": [5, 0, 0] } },
+        "spear": { "transform": { "position": [0.5, 0, 0] }, "constrain": [{ "attach": { "to": "foot" } }] },
+        "loose": dot(0.5, 0.0)
+    });
+    nodes["spear"]["mesh"] = dot(0.0, 0.0)["mesh"].clone();
+    stage(
+        nodes,
+        json!({ "walk": key("goal", "position", json!([[0, [-1, 0.3, 0]], [1, [1, 0.3, 0]]])) }),
+    )
+}
+
+#[test]
+fn planted_reaches_and_attached() {
+    let s = leg();
+    let ok = run(
+        &s,
+        json!([
+            { "planted": { "node": "foot", "during": [0.2, 0.8] } },
+            { "reaches": { "node": "foot", "target": "goal" } },
+            { "attached": { "node": "spear", "to": "foot" } }
+        ]),
+    );
+    assert!(ok.ok, "{}", ok.to_text());
+    let bad = run(
+        &s,
+        json!([
+            { "planted": { "node": "foot", "during": [0, 1] } },
+            { "reaches": { "node": "foot", "target": "far" } },
+            { "attached": { "node": "loose", "to": "foot" } }
+        ]),
+    );
+    assert_eq!(
+        codes(&bad),
+        [
+            FailureCode::FootSlid,
+            FailureCode::IkUnreached,
+            FailureCode::Drifted
+        ]
+    );
+    let slid = &bad.failures[0];
+    assert!(slid.message.contains("px"), "{}", slid.message);
+    assert!(slid.hint.contains("plant"), "{}", slid.hint);
+    // Pixels follow the canvas: 100 px per world unit here.
+    let gap = bad.failures[1].actual["gap_px"].as_f64().unwrap();
+    assert!(gap > 250.0 && gap < 700.0, "{gap}");
+    assert!(bad.failures[2].hint.contains("attach"));
+}
+
+#[test]
+fn rig_walk_example_keeps_its_feet_planted() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let read = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
+    let r = verify_str(&read("rig-walk.json"), &read("rig-walk.checks.json"));
+    assert!(r.ok, "{}", r.to_text());
+    assert!(r.checks >= 10);
+}

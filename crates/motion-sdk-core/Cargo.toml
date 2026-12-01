@@ -19,6 +19,9 @@ glam.workspace = true
 physics = ["motion-sdk-spec/authoring"]
 # 2D node `layer` stacking (authoring spec field); left out of the lean player.
 layers = ["motion-sdk-spec/authoring"]
+# IK chains and constraints (`ik`, `constrain` on nodes); left out of the
+# lean player.
+rig = ["motion-sdk-spec/authoring"]
 
 [dev-dependencies]
 motion-sdk-spec = { workspace = true, features = ["authoring"] }

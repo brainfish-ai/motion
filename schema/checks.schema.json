@@ -1,5 +1,46 @@
 {
   "$defs": {
+    "AttachedCheck": {
+      "additionalProperties": false,
+      "description": "Staying attached to another node.",
+      "properties": {
+        "during": {
+          "description": "`[start, end]` seconds (default: the whole timeline). The offset at\nthe start is the one kept.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "Node id (the held thing, or the hand).",
+          "type": "string"
+        },
+        "to": {
+          "description": "The node it should move with.",
+          "type": "string"
+        },
+        "tol_px": {
+          "description": "Largest allowed drift in canvas pixels (default 2).",
+          "format": "float",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "node",
+        "to"
+      ],
+      "type": "object"
+    },
     "Check": {
       "description": "One expectation about a node. Times are seconds on the scene timeline;\n`during` defaults to the whole timeline `[0, duration]`. Positions are\nworld units; screen predicates (overlap, side, frame) use the camera's\nview of the scene's canvas.",
       "oneOf": [
@@ -208,6 +249,45 @@
           },
           "required": [
             "color"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A planted foot (or any node) holds still on screen over `during`:\nit slides at most `tol_px` canvas pixels. Use it on the ankle or toe\nnode for each `plant` window.",
+          "properties": {
+            "planted": {
+              "$ref": "#/$defs/PlantedCheck"
+            }
+          },
+          "required": [
+            "planted"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An IK chain's end node sits on its goal (`target`) at every sample\nof `during`, within `tol_px` pixels: fails when the goal is out of\nreach.",
+          "properties": {
+            "reaches": {
+              "$ref": "#/$defs/ReachesCheck"
+            }
+          },
+          "required": [
+            "reaches"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The node keeps its offset from `to` (as if parented to it) over\n`during`, within `tol_px` pixels: a hand stays on an oar, a spear in\na hand.",
+          "properties": {
+            "attached": {
+              "$ref": "#/$defs/AttachedCheck"
+            }
+          },
+          "required": [
+            "attached"
           ],
           "type": "object"
         }
@@ -440,6 +520,42 @@
       ],
       "type": "object"
     },
+    "PlantedCheck": {
+      "additionalProperties": false,
+      "description": "Holding still on screen, in pixels.",
+      "properties": {
+        "during": {
+          "description": "`[start, end]` seconds: the plant window (default: the whole\ntimeline).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "Node id (the foot, ankle or toe).",
+          "type": "string"
+        },
+        "tol_px": {
+          "description": "Largest allowed slide in canvas pixels (default 4).",
+          "format": "float",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "type": "object"
+    },
     "PositionCheck": {
       "additionalProperties": false,
       "description": "A world position at one time.",
@@ -478,6 +594,47 @@
       "required": [
         "node",
         "value"
+      ],
+      "type": "object"
+    },
+    "ReachesCheck": {
+      "additionalProperties": false,
+      "description": "An IK end reaching its goal.",
+      "properties": {
+        "during": {
+          "description": "`[start, end]` seconds (default: the whole timeline).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "The chain's end node (the one with `ik`).",
+          "type": "string"
+        },
+        "target": {
+          "description": "The goal node.",
+          "type": "string"
+        },
+        "tol_px": {
+          "description": "Largest allowed gap in canvas pixels (default 2).",
+          "format": "float",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "node",
+        "target"
       ],
       "type": "object"
     },
