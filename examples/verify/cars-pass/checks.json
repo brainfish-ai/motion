@@ -1,0 +1,22 @@
+{
+  "checks": [
+    {
+      "moves": {
+        "node": "car_a",
+        "direction": "right"
+      }
+    },
+    {
+      "moves": {
+        "node": "car_b",
+        "direction": "left"
+      }
+    },
+    {
+      "does_not_overlap": {
+        "node": "car_a",
+        "other": "car_b"
+      }
+    }
+  ]
+}
