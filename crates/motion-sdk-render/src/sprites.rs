@@ -502,6 +502,7 @@ impl SpritePass {
     /// Returns (text nodes drawn, particles drawn).
     pub fn build(&mut self, frame: &FrameState, t: f64) -> (u32, u32) {
         self.instances.clear();
+        #[cfg_attr(not(feature = "stylise"), allow(unused_mut))]
         let mut texts = push_texts(
             &mut self.texts,
             &mut self.atlas,
@@ -657,7 +658,7 @@ fn text_color(scene: &Scene, material: Option<&str>, legacy: bool) -> [f32; 3] {
 #[allow(clippy::too_many_arguments)]
 fn push_texts(
     texts: &mut [TextItem],
-    atlas: &mut Atlas,
+    #[cfg_attr(not(feature = "motion-graphics"), allow(unused_variables))] atlas: &mut Atlas,
     instances: &mut Vec<SpriteRaw>,
     legacy: bool,
     frame: &FrameState,

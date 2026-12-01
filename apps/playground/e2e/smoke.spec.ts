@@ -82,6 +82,25 @@ test.describe("playground", () => {
     expect(errors).toEqual([]);
   });
 
+  test("plays a stylised scene on the default bundles", async ({ page }, info) => {
+    // An SVG drawing expanded by the CLI, with `post.stylise` (hatch, ink,
+    // paper, posterize, boil) and light rays: the authoring bundle and the
+    // WebGL2 fallback both carry the stylise pass.
+    const backend = info.project.metadata.backend as string;
+    const scene = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "stylise.player.json"), "utf8"));
+    const errors = await open(page, backend, "viral-x-loop");
+    await page.evaluate((s) => window.motion.player!.load(s), scene);
+    const loaded = await page.evaluate(() => window.motion.frames);
+    await page.waitForFunction((f) => window.motion.frames > f + 3, loaded);
+    await page.waitForTimeout(1500);
+    const stats = await page.evaluate(() => window.motion.player!.stats);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(stats.rejected).toBe(0);
+    expect(stats.drawCalls).toBeGreaterThan(0);
+    expect(await shoot(page, `${backend}-stylise`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
   test("streams an example as patches with partial renders", async ({ page }, info) => {
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero", "&interval=250");

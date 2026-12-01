@@ -205,7 +205,7 @@ export function spring(params: Spring = {}): Easing {
 /**
  * Seeded noise on a track (`track(id, "rotation", [], { wiggle: wiggle([0, 0, 3]) })`):
  * hand-held drift, shake or flicker. `hold: true` jumps between values
- * (12 fps on twos reads as line boil). Needs the stylise bundle in the browser.
+ * (12 fps on twos reads as line boil). Plays on the browser's authoring bundle.
  */
 export function wiggle(amount: AnimValue, options: Omit<Wiggle, "amount"> = {}): Wiggle {
   return { amount, ...options };
