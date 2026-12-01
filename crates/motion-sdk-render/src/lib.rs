@@ -31,6 +31,8 @@ pub(crate) fn splice_stub(src: &str, name: &str, stub: &str, call: &str, extra: 
 mod bloom;
 mod clip;
 mod dof;
+#[cfg(any(feature = "text3d", feature = "motion-graphics"))]
+mod fill;
 pub mod geometry;
 pub mod gpu;
 pub mod image;

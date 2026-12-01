@@ -32,6 +32,8 @@ A `shape` geometry (`mesh.geometry.shape`) draws a flat rectangle, circle, ellip
 - Give exactly one of `rect`, `circle`, `ellipse`, `polygon`, `bezier` and `line`. `radius` rounds the corners of a `rect` or `polygon`.
 - `line` is an open polyline that's always stroked, so it needs a `stroke` width. `smooth: true` rounds a `polygon` or `line` into a curve through its points.
 - A shape is filled unless you set `stroke`, the outline width in world units. For a fill and a stroke, use two nodes, with the stroke on a higher layer.
+- `contours` adds more closed outlines to a fill: holes, islands and multi-part outlines such as letters. They fill by the nonzero winding rule, so a hole runs the other way round, unless `evenodd: true`, where every nested outline toggles between filled and hole. Strokes ignore them: stroke each outline as its own node.
+- `round: true` gives strokes round ends and round corners (by default ends are flat and corners sharp, cut off at four times the width). Brush strokes keep their tapered, mitred look.
 - `trim: [start, end]` draws only that part of a stroked outline, as fractions of its length. Tracks animate it with the `trim_start` and `trim_end` properties (numbers 0 to 1, overriding the matching end of `trim`). Animate `trim_end` from 0 to 1 to draw a stroke on, or move both together to run a dash around the outline. The stroke is re-tessellated only when the value changes. Authoring builds.
 
 ```json

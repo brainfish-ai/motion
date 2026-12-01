@@ -10,6 +10,8 @@ use crate::geometry::MeshData;
 const CIRCLE_SEGMENTS: usize = 96;
 const CURVE_SEGMENTS: usize = 24;
 const CORNER_SEGMENTS: usize = 10;
+/// Segments in the discs that round stroke ends and corners.
+const ROUND_SEGMENTS: usize = 12;
 /// Samples per span of a `smooth` polygon or line.
 const SMOOTH_SEGMENTS: usize = 8;
 /// Circle-arc handle length for a cubic (quarter circle).
@@ -241,7 +243,17 @@ pub fn build_keep(s: &Shape, m: &mut MeshData, keep: &dyn Fn([f32; 4]) -> bool) 
     if pts.len() < 2 {
         return;
     }
-    let (lo, hi) = pts.iter().fold(
+    let rings: Vec<Vec<Vec2>> = s
+        .contours
+        .iter()
+        .map(|r| {
+            let mut r: Vec<Vec2> = r.iter().map(|&v| Vec2::from(v)).collect();
+            dedup(&mut r, true);
+            r
+        })
+        .filter(|r| r.len() >= 2)
+        .collect();
+    let (lo, hi) = pts.iter().chain(rings.iter().flatten()).fold(
         (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
         |(lo, hi), p| (lo.min(*p), hi.max(*p)),
     );
@@ -283,11 +295,21 @@ pub fn build_keep(s: &Shape, m: &mut MeshData, keep: &dyn Fn([f32; 4]) -> bool) 
             return;
         }
         if pts.len() >= 3 && s.line.is_none() {
-            for &p in &pts {
-                push(m, p);
+            if rings.is_empty() && !s.evenodd {
+                for &p in &pts {
+                    push(m, p);
+                }
+                m.indices
+                    .extend(triangulate(&pts).into_iter().map(|i| base + i));
+            } else {
+                let mut all = vec![pts];
+                all.extend(rings);
+                let (poly, tris) = crate::fill::fill(&all, s.evenodd);
+                for &p in &poly {
+                    push(m, p);
+                }
+                m.indices.extend(tris.iter().flatten().map(|i| base + i));
             }
-            m.indices
-                .extend(triangulate(&pts).into_iter().map(|i| base + i));
         }
         return;
     };
@@ -295,6 +317,18 @@ pub fn build_keep(s: &Shape, m: &mut MeshData, keep: &dyn Fn([f32; 4]) -> bool) 
         Some([a, b]) if (b - a).abs() < 1.0 => (trim(&pts, closed, a, b), false),
         _ => (pts, closed),
     };
+    stroke(s, w, line, closed, m, &push);
+}
+
+/// Append one stroked polyline.
+fn stroke(
+    s: &Shape,
+    w: f32,
+    line: Vec<Vec2>,
+    closed: bool,
+    m: &mut MeshData,
+    push: &dyn Fn(&mut MeshData, Vec2) -> u32,
+) {
     // A closed brush stroke runs once around and back to its start, so U
     // climbs 0..1 without wrapping across the closing segment.
     let (line, closed) = if closed && s.is_brush() && line.len() > 2 {
@@ -351,31 +385,57 @@ pub fn build_keep(s: &Shape, m: &mut MeshData, keep: &dyn Fn([f32; 4]) -> bool) 
         }
         k.max(0.0)
     };
-    for (i, &p) in line.iter().enumerate() {
-        let (prev, next) = match (closed, i) {
-            (true, _) => (seg_normal((i + n - 1) % n), seg_normal(i)),
-            (false, 0) => (seg_normal(0), seg_normal(0)),
-            (false, i) if i == n - 1 => (seg_normal(n - 2), seg_normal(n - 2)),
-            _ => (seg_normal(i - 1), seg_normal(i)),
-        };
-        let mut nrm = (prev + next).normalize_or(prev);
-        // Mitre length, capped so sharp corners do not spike.
-        let k = nrm.dot(prev).max(0.25);
-        nrm *= half * width(i) / k;
-        if brush {
-            let u = along[i] / total;
-            m.push((p + nrm).extend(0.0), Vec3::Z, [u, 0.0]);
-            m.push((p - nrm).extend(0.0), Vec3::Z, [u, 1.0]);
-        } else {
-            push(m, p + nrm);
-            push(m, p - nrm);
-        }
-    }
     let segs = if closed { n } else { n - 1 };
-    for i in 0..segs {
-        let (a, b) = (base + 2 * i as u32, base + 2 * ((i + 1) % n) as u32);
-        // Outer edge is on the left of travel: keep triangles CCW.
-        m.indices.extend([a + 1, b + 1, b, a + 1, b, a]);
+    let varying = s.taper.is_some() || !s.pressure.is_empty() || s.wobble > 0.0;
+    if s.round && !varying {
+        // Separate quads per segment.
+        for i in 0..segs {
+            let (a, b) = (line[i], line[(i + 1) % n]);
+            let nrm = seg_normal(i) * half;
+            let v = [
+                push(m, a + nrm),
+                push(m, a - nrm),
+                push(m, b - nrm),
+                push(m, b + nrm),
+            ];
+            m.indices.extend([v[1], v[2], v[3], v[1], v[3], v[0]]);
+        }
+        // A disc on every point rounds the ends and the corners.
+        for &p in &line {
+            let o = push(m, p);
+            for k in 0..ROUND_SEGMENTS {
+                let a = k as f32 / ROUND_SEGMENTS as f32 * std::f32::consts::TAU;
+                push(m, p + Vec2::from_angle(a) * half);
+                let next = (k + 1) % ROUND_SEGMENTS;
+                m.indices.extend([o, o + 1 + k as u32, o + 1 + next as u32]);
+            }
+        }
+    } else {
+        for (i, &p) in line.iter().enumerate() {
+            let (prev, next) = match (closed, i) {
+                (true, _) => (seg_normal((i + n - 1) % n), seg_normal(i)),
+                (false, 0) => (seg_normal(0), seg_normal(0)),
+                (false, i) if i == n - 1 => (seg_normal(n - 2), seg_normal(n - 2)),
+                _ => (seg_normal(i - 1), seg_normal(i)),
+            };
+            let mut nrm = (prev + next).normalize_or(prev);
+            // Mitre length, capped so sharp corners do not spike.
+            let k = nrm.dot(prev).max(0.25);
+            nrm *= half * width(i) / k;
+            if brush {
+                let u = along[i] / total;
+                m.push((p + nrm).extend(0.0), Vec3::Z, [u, 0.0]);
+                m.push((p - nrm).extend(0.0), Vec3::Z, [u, 1.0]);
+            } else {
+                push(m, p + nrm);
+                push(m, p - nrm);
+            }
+        }
+        for i in 0..segs {
+            let (a, b) = (base + 2 * i as u32, base + 2 * ((i + 1) % n) as u32);
+            // Outer edge is on the left of travel: keep triangles CCW.
+            m.indices.extend([a + 1, b + 1, b, a + 1, b, a]);
+        }
     }
 }
 
@@ -474,6 +534,33 @@ mod tests {
             .unwrap(),
         );
         assert!(!closed && line.last().unwrap().distance(Vec2::new(2.0, 0.0)) < 1e-5);
+    }
+
+    #[test]
+    fn contours_cut_holes() {
+        // A 4x4 square with a 2x2 hole running the other way.
+        let ring = r#"{"polygon": [[-2,-2],[2,-2],[2,2],[-2,2]], "contours": [[[-1,-1],[-1,1],[1,1],[1,-1]]]"#;
+        assert!((tri_area(&mesh(&format!("{ring}}}"))) - 12.0).abs() < 1e-3);
+        // Same direction: nonzero fills it, even-odd still punches it.
+        let same = r#"{"polygon": [[-2,-2],[2,-2],[2,2],[-2,2]], "contours": [[[-1,-1],[1,-1],[1,1],[-1,1]]]"#;
+        assert!((tri_area(&mesh(&format!("{same}}}"))) - 16.0).abs() < 1e-3);
+        assert!((tri_area(&mesh(&format!("{same}, \"evenodd\": true}}"))) - 12.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn round_caps_and_joins() {
+        let butt = tri_area(&mesh(r#"{"line": [[0,0],[4,0]], "stroke": 0.2}"#));
+        let round = tri_area(&mesh(
+            r#"{"line": [[0,0],[4,0]], "stroke": 0.2, "round": true}"#,
+        ));
+        assert!((butt - 0.8).abs() < 1e-4);
+        // Two end discs of 12 segments (radius 0.1) on top.
+        assert!((round - 0.86).abs() < 1e-3, "{round}");
+        // A right-angle corner is filled in.
+        let corner = r#"{"line": [[0,0],[0,4],[4,4]], "stroke": 0.2"#;
+        let sharp = tri_area(&mesh(&format!("{corner}}}")));
+        let rounded = tri_area(&mesh(&format!("{corner}, \"round\": true}}")));
+        assert!(rounded > sharp, "{sharp} {rounded}");
     }
 
     #[test]
