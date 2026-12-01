@@ -2515,7 +2515,42 @@ fn check_timeline(cx: &mut Ctx, tl: &Timeline, base: String) {
         let tb = format!("{base}/tracks/{}", escape_pointer(tid));
         check_id(cx, tid, &tb, "track");
         check_target(cx, &track.target, track.property, &tb);
-        if track.keyframes.is_empty() {
+        #[cfg(all(feature = "authoring", feature = "stylise"))]
+        let wiggles = track.wiggle.is_some();
+        #[cfg(not(all(feature = "authoring", feature = "stylise")))]
+        let wiggles = false;
+        #[cfg(all(feature = "authoring", feature = "stylise"))]
+        if let Some(w) = &track.wiggle {
+            if w.frequency.is_nan() || w.frequency <= 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{tb}/wiggle/frequency"),
+                    "wiggle frequency must be > 0",
+                    format!(
+                        "{{\"op\":\"replace\",\"path\":\"{tb}/wiggle/frequency\",\"value\":2}}"
+                    ),
+                );
+            }
+            if w.fps.is_nan() || w.fps <= 0.0 {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{tb}/wiggle/fps"),
+                    "wiggle fps must be > 0",
+                    format!("{{\"op\":\"replace\",\"path\":\"{tb}/wiggle/fps\",\"value\":24}}"),
+                );
+            }
+            if let (Some(a), Some(b)) = (w.from, w.to) {
+                if b <= a {
+                    cx.report.error(
+                        "out_of_range",
+                        format!("{tb}/wiggle/to"),
+                        "wiggle `to` must be after `from`",
+                        format!("{{\"op\":\"remove\",\"path\":\"{tb}/wiggle/to\"}}"),
+                    );
+                }
+            }
+        }
+        if track.keyframes.is_empty() && !wiggles {
             cx.report.warn("empty_track", format!("{tb}/keyframes"), "track has no keyframes and is ignored", format!("add keyframes: {{\"op\":\"add\",\"path\":\"{tb}/keyframes/-\",\"value\":{{\"t\":0,\"value\":...}}}}"));
         }
         let mut prev_t = f64::NEG_INFINITY;
@@ -2837,6 +2872,31 @@ mod player_tests {
         let v = validate_str(PLAIN, Mode::Final);
         assert!(v.report.is_ok(), "{:?}", v.report.issues);
         assert!(v.renderable().is_some());
+    }
+
+    #[cfg(feature = "stylise")]
+    #[test]
+    fn wiggle_tracks_need_no_keys_but_a_positive_rate() {
+        let scene = |w: &str| {
+            format!(
+                r#"{{"nodes":{{"a":{{"mesh":{{"geometry":{{"box":{{}}}}}}}}}},
+                "timeline":{{"duration":2,"tracks":{{"w":{{"target":"a","property":"rotation","wiggle":{w}}}}}}}}}"#
+            )
+        };
+        let ok = validate_str(&scene(r#"{"amount":[0,0,5]}"#), Mode::Final);
+        assert!(ok.report.issues.is_empty(), "{:?}", ok.report.issues);
+        let bad = validate_str(
+            &scene(r#"{"amount":1,"fps":0,"from":1,"to":0.5}"#),
+            Mode::Final,
+        );
+        let paths: Vec<_> = bad.report.errors().map(|i| i.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "/timeline/tracks/w/wiggle/fps",
+                "/timeline/tracks/w/wiggle/to"
+            ]
+        );
     }
 
     #[test]

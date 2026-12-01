@@ -37,6 +37,8 @@ pub mod schema;
 pub mod shape;
 pub mod shot;
 pub mod state_machine;
+#[cfg(feature = "stylise")]
+pub mod stylise;
 #[cfg(feature = "svg")]
 pub mod svg;
 #[cfg(feature = "authoring")]
@@ -44,6 +46,8 @@ pub mod text_dynamic;
 pub mod timeline;
 pub mod validate;
 pub mod value_de;
+#[cfg(all(feature = "authoring", feature = "stylise"))]
+pub mod wiggle;
 
 #[cfg(feature = "authoring")]
 pub use audio::{AudioClip, AudioSource};
@@ -72,6 +76,8 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 pub use shape::Shape;
 pub use shot::*;
 pub use state_machine::*;
+#[cfg(feature = "stylise")]
+pub use stylise::{Rays, Stylise};
 #[cfg(feature = "svg")]
 pub use svg::{Svg, SvgBone};
 #[cfg(feature = "authoring")]
@@ -81,6 +87,8 @@ pub use validate::{
     did_you_mean, validate_scene, validate_str, validate_value, Issue, Mode, Report, Severity,
     Validated,
 };
+#[cfg(all(feature = "authoring", feature = "stylise"))]
+pub use wiggle::Wiggle;
 
 /// Version of the scene spec understood by this crate.
 pub const SPEC_VERSION: &str = "0.1";

@@ -20,6 +20,8 @@ struct Post {
     extra: vec4<f32>,     // dof on, grade on, exposure multiplier, _
     trans: vec4<f32>,     // shot transition: kind (1 cover, 2 wipe on, 3 wipe off), amount, angle, _
     trans_color: vec4<f32>,
+    // Stylise (see renderer.rs `stylise_uniform`).
+    sty: array<vec4<f32>, 9>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -28,6 +30,9 @@ struct Post {
 @group(0) @binding(3) var samp: sampler;
 @group(0) @binding(4) var dof_tex: texture_2d<f32>;
 @group(0) @binding(5) var dof_blend: texture_2d<f32>;
+// #if stylise
+@group(0) @binding(6) var overlay_tex: texture_2d<f32>;
+// #endif
 
 fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -279,9 +284,155 @@ fn transition(uv: vec2<f32>, c: vec4<f32>) -> vec4<f32> {
     return c;
 }
 
+// #if stylise
+// Line boil: the whole frame is re-traced `boil_fps` times a second with a
+// smooth, few-pixel wobble.
+fn stylise_uv(uv: vec2<f32>) -> vec2<f32> {
+    let amt = post.sty[3].y;
+    if (amt <= 0.0) {
+        return uv;
+    }
+    let s = post.sty[3].z;
+    let k = post.size.y / 1080.0;
+    let p = uv * post.size.xy / (k * 70.0);
+    let o = vec2<f32>(vnoise(p + s * 7.13), vnoise(p.yx + vec2<f32>(s * 3.71 + 11.0, 5.3))) - 0.5;
+    return uv + o * 2.0 * amt * k * post.size.zw;
+}
+
+fn sty_l(uv: vec2<f32>) -> f32 {
+    let h = textureSampleLevel(hdr_tex, samp, uv, 0.0);
+    return sqrt(max(luma(h.rgb * post.extra.z), 0.0)) + (1.0 - clamp(h.a, 0.0, 1.0)) * 0.25;
+}
+
+// One set of hand-drawn strokes at `ang` (rad): width grows with `dark`.
+fn sty_strokes(px: vec2<f32>, ang: f32, scale: f32, dark: f32, s: f32) -> f32 {
+    let cs = vec2<f32>(cos(ang), sin(ang));
+    var q = vec2<f32>(dot(px, cs), dot(px, vec2<f32>(-cs.y, cs.x))) / scale;
+    q.y = q.y + (vnoise(vec2<f32>(q.x * 0.06, q.y * 0.3) + s * 1.7) - 0.5) * 0.7;
+    let fw = 0.8 / scale;
+    let w = dark * 0.42;
+    let line = 1.0 - smoothstep(w - fw, w + fw, abs(fract(q.y) - 0.5));
+    // Strokes break where the pen lifted.
+    let gap = smoothstep(0.18, 0.32, vnoise(vec2<f32>(q.x * 0.09, floor(q.y) * 3.1 + s)));
+    return line * gap * step(0.001, dark);
+}
+
+fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
+    let st = post.sty[3].w;
+    if (st < 0.5) {
+        return c_in;
+    }
+    var c = c_in;
+    let k = post.size.y / 1080.0;
+    let px = px_in;
+    let s = post.sty[3].z;
+    let ink = post.sty[4].rgb;
+    var lp = sqrt(max(luma(c), 0.0));
+    if (post.sty[4].w > 0.0) {
+        let g = mix(post.sty[7].rgb, post.sty[8].rgb, smoothstep(0.0, 1.0, lp));
+        c = mix(c, g, post.sty[4].w);
+        lp = sqrt(max(luma(c), 0.0));
+    }
+    let levels = post.sty[2].w;
+    if (levels >= 2.0) {
+        let e = pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
+        let dn = (hash2(floor(px / max(k * 1.5, 1.0)) + s * 5.0) - 0.5) * post.sty[7].w;
+        c = pow(floor(e * (levels - 1.0) + 0.5 + dn) / (levels - 1.0), vec3<f32>(2.2));
+    }
+    let ht = post.sty[2].y;
+    if (ht > 0.0) {
+        let cell = post.sty[2].z * k;
+        let r45 = vec2<f32>(px.x + px.y, px.y - px.x) * 0.70710678 / cell;
+        let f = fract(r45) - 0.5;
+        let r = sqrt(clamp(1.0 - lp, 0.0, 1.0)) * 0.62 * smoothstep(0.95, 0.6, lp);
+        let fw = 0.9 / cell;
+        let dot_ = 1.0 - smoothstep(r - fw, r + fw, length(f));
+        c = mix(c, c * 0.45, dot_ * ht);
+    }
+    let hatch = post.sty[0].x;
+    if (hatch > 0.0) {
+        let scale = post.sty[0].y * k;
+        let thr = post.sty[0].w;
+        let dark = clamp((thr - lp) / max(thr, 1e-3), 0.0, 1.0);
+        let thr2 = post.sty[1].x;
+        let dark2 = clamp((thr2 - lp) / max(thr2, 1e-3), 0.0, 1.0);
+        var ang = post.sty[0].z;
+        let follow = post.sty[8].w;
+        if (follow > 0.0 && dark > 0.0) {
+            // Strokes run along the iso-lines of a wide luminance gradient
+            // (around shapes and through their shading).
+            let r = scale * 2.5 * post.size.zw;
+            let gx = sty_l(uv + vec2<f32>(r.x, 0.0)) - sty_l(uv - vec2<f32>(r.x, 0.0))
+                + 0.5 * (sty_l(uv + vec2<f32>(2.0 * r.x, 0.0)) - sty_l(uv - vec2<f32>(2.0 * r.x, 0.0)));
+            let gy = sty_l(uv + vec2<f32>(0.0, r.y)) - sty_l(uv - vec2<f32>(0.0, r.y))
+                + 0.5 * (sty_l(uv + vec2<f32>(0.0, 2.0 * r.y)) - sty_l(uv - vec2<f32>(0.0, 2.0 * r.y)));
+            let gl = length(vec2<f32>(gx, gy));
+            let along = atan2(gy, gx) + 1.5707963;
+            // Directions are mod pi: turn the base toward the contour the
+            // short way round.
+            var dlt = along - ang;
+            dlt = dlt - 3.14159265 * round(dlt / 3.14159265);
+            ang = ang + dlt * follow * smoothstep(0.02, 0.12, gl);
+        }
+        // Stripes at a per-pixel angle shear apart, so draw the two nearest
+        // of six fixed directions and blend (a tonal art map by angle).
+        let bin = 3.14159265 / 6.0;
+        let fa = ang / bin;
+        let a0 = floor(fa);
+        let wa = fa - a0;
+        var h = mix(sty_strokes(px, a0 * bin, scale, dark, s), sty_strokes(px, (a0 + 1.0) * bin, scale, dark, s + 9.0), smoothstep(0.3, 0.7, wa));
+        h = max(h, sty_strokes(px, ang + 1.15, scale * 0.9, dark2, s + 3.0));
+        c = mix(c, ink, h * hatch * 0.85);
+    }
+    let edge = post.sty[1].y;
+    if (edge > 0.0) {
+        let w = post.sty[1].z * k * post.size.zw;
+        let gx = sty_l(uv + vec2<f32>(w.x, 0.0)) - sty_l(uv - vec2<f32>(w.x, 0.0));
+        let gy = sty_l(uv + vec2<f32>(0.0, w.y)) - sty_l(uv - vec2<f32>(0.0, w.y));
+        let g = length(vec2<f32>(gx, gy)) * (0.75 + 0.5 * vnoise(px / (k * 9.0) + s));
+        c = mix(c, ink, smoothstep(0.1, 0.3, g) * edge);
+    }
+    let paper = post.sty[1].w;
+    if (paper > 0.0) {
+        let ps = post.sty[2].x * k;
+        let blot = fbm(px / (ps * 220.0) + vec2<f32>(3.1, 7.7));
+        let fib = vnoise(vec2<f32>(px.x / (ps * 1.6), px.y / (ps * 26.0))) * vnoise(vec2<f32>(px.y / (ps * 1.4), px.x / (ps * 31.0)) + 5.0);
+        let grain = hash2(floor(px / max(ps, 1.0)) + s * 17.0);
+        let tex = (blot - 0.5) * 0.55 + (fib - 0.25) * 0.35 + (grain - 0.5) * 0.18;
+        c = c * (1.0 + tex * paper * 0.7);
+        c = mix(c, c * vec3<f32>(1.02, 0.97, 0.87) + vec3<f32>(0.012, 0.01, 0.006), paper * 0.6);
+    }
+    return max(c, vec3<f32>(0.0));
+}
+
+// Light shafts: march from the pixel toward the light through the bright
+// parts of the frame.
+fn rays(uv: vec2<f32>) -> vec3<f32> {
+    let r = post.sty[5];
+    if (r.z <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let d = (r.xy - uv) * r.w / 40.0;
+    var p = uv + d * hash2(uv * post.size.xy);
+    var acc = vec3<f32>(0.0);
+    var w = 1.0;
+    for (var i = 0; i < 40; i = i + 1) {
+        let h = textureSampleLevel(hdr_tex, samp, p, 0.0).rgb * post.extra.z;
+        acc = acc + max(h - vec3<f32>(post.sty[6].w), vec3<f32>(0.0)) * w;
+        w = w * 0.97;
+        p = p + d;
+    }
+    return acc / 40.0 * r.z * post.sty[6].rgb;
+}
+// #endif
+
 @fragment
 fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
+    // #if stylise
+    let uv = stylise_uv(in.uv);
+    // #else
     let uv = in.uv;
+    // #endif
     let ca = post.fx.x * 0.006;
     var hdr = textureSample(hdr_tex, samp, uv);
     if (ca > 0.0) {
@@ -307,12 +458,19 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     let bloom = textureSample(bloom_tex, samp, uv).rgb * post.tm.y;
     let glow = vec3<f32>(1.0) - exp(-bloom);
     color = color + glow * (vec3<f32>(1.0) - color);
+    // #if stylise
+    let shafts = vec3<f32>(1.0) - exp(-rays(uv));
+    color = color + shafts * (vec3<f32>(1.0) - color);
+    // #endif
     if (transparent) {
         alpha = clamp(max(alpha, max(glow.r, max(glow.g, glow.b))), 0.0, 1.0);
     }
     if (post.extra.y > 0.5) {
         color = grade(color);
     }
+    // #if stylise
+    color = stylise(uv, in.pos.xy, color);
+    // #endif
     let d = length((uv - 0.5) * vec2<f32>(post.size.x * post.size.w, 1.0)) / length(vec2<f32>(post.size.x * post.size.w, 1.0) * 0.5);
     color = color * mix(1.0, 1.0 - smoothstep(0.35, 1.15, d) * 0.85, post.tm.z);
     if (post.tm.w > 0.0) {
@@ -320,6 +478,19 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         color = color + n * post.tm.w * 0.12 * sqrt(max(color, vec3<f32>(0.0)) + 0.02);
     }
     color = max(color, vec3<f32>(0.0));
+    // #if stylise
+    // Overlay nodes: crisp over the stylised, vignetted, grained frame.
+    let o = textureSampleLevel(overlay_tex, samp, in.uv, 0.0);
+    let oa = clamp(o.a, 0.0, 1.0);
+    if (oa > 1e-4) {
+        var oc = tonemap(o.rgb / oa * post.extra.z);
+        if (post.extra.y > 0.5) {
+            oc = grade(oc);
+        }
+        color = mix(color, oc, oa);
+        alpha = max(alpha, oa);
+    }
+    // #endif
     let tc = transition(uv, vec4<f32>(color, alpha));
     color = tc.rgb;
     alpha = tc.a;

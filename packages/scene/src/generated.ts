@@ -256,6 +256,11 @@ export interface Beats {
 }
 
 /**
+ * Blend mode of a material.
+ */
+export type Blend = "normal" | "add";
+
+/**
  * Makes a node a rigid body. Its collision shape comes from its mesh (a
  * sphere for spheres and icosahedra, else the box around it) unless
  * `shape` says otherwise. Until `start` it follows its keyframes; then it
@@ -633,6 +638,15 @@ export interface Dof {
    * @default 0.015
    */
   max_blur?: number;
+  /**
+   * Depth around the focus that stays fully sharp, in world units. For
+   * 2D (orthographic) scenes: a drawing's layers stack up to 10 units
+   * toward the camera, so focus on the drawing with a `range` that covers
+   * it and push the background back (`transform.position` z) to blur it.
+   *
+   * Range: min 0.
+   */
+  range?: number;
 }
 
 /**
@@ -1808,6 +1822,12 @@ export interface Material {
    */
   bands?: number | null;
   /**
+   * How the surface combines with what is behind it: `normal` (default)
+   * or `add` (light: glows, flames, shafts and sparks brighten what they
+   * cover and never darken it).
+   */
+  blend?: Blend | null;
+  /**
    * Clear lacquer layer strength, 0..1.
    *
    * Range: min 0, max 1.
@@ -2085,6 +2105,12 @@ export interface Node {
    * Range: min 0, max 1.
    */
   opacity?: number;
+  /**
+   * Keep this node and its children out of `post.stylise` and
+   * `post.rays`: drawn crisp on top of the stylised frame (captions,
+   * titles, UI). Overlays always draw over the scene.
+   */
+  overlay?: boolean;
   /**
    * Prefab parameter values for this placement (may be `=` expressions
    * using `i`, `n`, `ix`, `iy`, `iz` when repeated).
@@ -2446,6 +2472,15 @@ export interface PostFx {
    */
   msaa?: number;
   /**
+   * Light shafts (god rays) from a point on screen.
+   */
+  rays?: Rays | null;
+  /**
+   * Hand-drawn look: hatching, ink outlines, paper, halftone, posterize
+   * and line boil, applied to the whole frame.
+   */
+  stylise?: Stylise | null;
+  /**
    * @default "neutral"
    */
   tone_mapping?: ToneMapping;
@@ -2553,6 +2588,45 @@ export interface Pulse {
  * - `"draft"`: Fast preview (self-review loop).
  */
 export type Quality = "standard" | "high" | "draft";
+
+/**
+ * Light shafts (god rays) streaming from a point on screen through the
+ * bright parts of the frame.
+ */
+export interface Rays {
+  /**
+   * Tint of the shafts (white keeps the source colours).
+   * @default "#ffffff"
+   */
+  color?: Color;
+  /**
+   * Light position on screen: `[0, 0]` top left, `[1, 1]` bottom right
+   * (may lie outside the frame).
+   * @default [0.5, 0.3]
+   */
+  from?: Vec2;
+  /**
+   * How far the shafts reach, as a fraction of the way to the light.
+   *
+   * Range: min 0, max 1.
+   * @default 0.6
+   */
+  length?: number;
+  /**
+   * Brightness of the shafts, 0..4.
+   *
+   * Range: min 0, max 4.
+   * @default 1
+   */
+  strength?: number;
+  /**
+   * Luminance above which pixels cast shafts.
+   *
+   * Range: min 0, max 4.
+   * @default 0.7
+   */
+  threshold?: number;
+}
 
 /**
  * Copies of a node or prefab placement. Use exactly one of `count`, `grid`
@@ -2888,6 +2962,14 @@ export interface Shot {
    */
   name?: string | null;
   /**
+   * Light shafts for this shot (replaces `post.rays` while it plays).
+   */
+  rays?: Rays | null;
+  /**
+   * Stylise look for this shot (replaces `post.stylise` while it plays).
+   */
+  stylise?: Stylise | null;
+  /**
    * Camera at the end of the shot (unset fields stay as at the start).
    */
   to?: ShotCamera | null;
@@ -3202,6 +3284,148 @@ export interface Stop {
    * Id of an entry in `signals`.
    */
   signal: string;
+}
+
+/**
+ * Hand-drawn look applied to the whole frame after tone mapping. Every
+ * effect is off at 0, so set only the ones you want.
+ */
+export interface Stylise {
+  /**
+   * Line boil: the frame wobbles by up to this many pixels (at 1080p
+   * height), re-drawn `boil_fps` times a second, like hand-drawn lines
+   * traced again on every drawing. 0 = off.
+   *
+   * Range: min 0, max 16.
+   * @default 0
+   */
+  boil?: number;
+  /**
+   * How often the boil (and the hatch and paper jitter) changes.
+   *
+   * Range: min 1, max 60.
+   * @default 12
+   */
+  boil_fps?: number;
+  /**
+   * Luminance below which a second, crossing set of strokes is added.
+   *
+   * Range: min 0, max 1.
+   * @default 0.22
+   */
+  cross_threshold?: number;
+  /**
+   * Speckle the steps of `posterize` with noise, 0..1, so soft
+   * gradients (blush, glow) break up into grainy, printed-looking dots.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  dither?: number;
+  /**
+   * Halftone dots in the mid tones and shadows, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  halftone?: number;
+  /**
+   * Dot grid spacing in pixels at 1080p height.
+   *
+   * Range: min 2, max 64.
+   * @default 8
+   */
+  halftone_scale?: number;
+  /**
+   * Ink hatching in the shadows, 0..1: parallel strokes whose width
+   * grows as the image gets darker.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  hatch?: number;
+  /**
+   * Stroke direction in degrees (0 = horizontal).
+   * @default 35
+   */
+  hatch_angle?: number;
+  /**
+   * How much hatching turns to follow the forms, 0..1: strokes bend to
+   * run along shapes' outlines and shading (like a pen following a
+   * cheek or a fold) instead of all lying at `hatch_angle`.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  hatch_follow?: number;
+  /**
+   * Spacing between hatch strokes in output pixels at 1080p height.
+   *
+   * Range: min 2, max 64.
+   * @default 7
+   */
+  hatch_scale?: number;
+  /**
+   * Luminance (0..1) below which hatching starts.
+   *
+   * Range: min 0, max 1.
+   * @default 0.45
+   */
+  hatch_threshold?: number;
+  /**
+   * Ink outlines found from edges in the frame, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  ink?: number;
+  /**
+   * Ink color for strokes, outlines and halftone dots.
+   * @default "#120b14"
+   */
+  ink_color?: Color;
+  /**
+   * Outline width in pixels at 1080p height.
+   *
+   * Range: min 0.5, max 8.
+   * @default 1.5
+   */
+  ink_width?: number;
+  /**
+   * Paper texture, 0..1: fibres and blotches that tint and break up flat
+   * fills.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  paper?: number;
+  /**
+   * Paper texture size (1 = default).
+   *
+   * Range: min 0.1, max 10.
+   * @default 1
+   */
+  paper_scale?: number;
+  /**
+   * Reduce each channel to this many levels (0 = off, 2..16).
+   *
+   * Range: min 0, max 16.
+   * Integer.
+   * @default 0
+   */
+  posterize?: number;
+  /**
+   * Gradient map: luminance remapped from `[dark, light]`, mixed in by
+   * `ramp_amount`.
+   */
+  ramp?: [Color, Color] | null;
+  /**
+   * How much of the gradient map to mix in, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  ramp_amount?: number;
 }
 
 /**
@@ -3761,6 +3985,11 @@ export interface Track {
    * Node id, or `"$camera"`.
    */
   target: string;
+  /**
+   * Procedural motion: seeded noise added to the keyed value (hand-held
+   * wobble, flicker, boil). Baked into keyframes on expansion.
+   */
+  wiggle?: Wiggle | null;
 }
 
 /**
@@ -3941,6 +4170,51 @@ export interface Water {
    * @default 0.35
    */
   waves?: number;
+}
+
+/**
+ * Noise added to a track's value.
+ */
+export interface Wiggle {
+  /**
+   * Largest offset: a number (every component) or `[x, y, z]`.
+   */
+  amount: AnimValue;
+  /**
+   * New values per second (24 = every frame, 12 = on twos).
+   *
+   * Range: min 1, max 120.
+   * @default 24
+   */
+  fps?: number;
+  /**
+   * Wobbles per second.
+   *
+   * Range: min 0, max 60.
+   * @default 2
+   */
+  frequency?: number;
+  /**
+   * Wiggle only from this time (seconds).
+   */
+  from?: number | null;
+  /**
+   * Hold each value until the next one (flicker, boil) instead of
+   * gliding between them.
+   */
+  hold?: boolean;
+  /**
+   * Noise seed: tracks with different seeds wiggle differently.
+   *
+   * Range: min 0.
+   * Integer.
+   * @default 0
+   */
+  seed?: number;
+  /**
+   * Wiggle only until this time (seconds).
+   */
+  to?: number | null;
 }
 
 /**

@@ -547,6 +547,15 @@ pub struct PostFx {
     /// like three.js before r152 (washed-out, flat look); pair with
     /// `"tone_mapping": "none"` to match it.
     pub color_management: ColorManagement,
+    /// Hand-drawn look: hatching, ink outlines, paper, halftone, posterize
+    /// and line boil, applied to the whole frame.
+    #[cfg(feature = "stylise")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stylise: Option<crate::Stylise>,
+    /// Light shafts (god rays) from a point on screen.
+    #[cfg(feature = "stylise")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rays: Option<crate::Rays>,
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -618,6 +627,13 @@ pub struct Dof {
     /// Largest blur radius as a fraction of the frame height.
     #[schemars(range(min = 0.0, max = 0.05))]
     pub max_blur: f32,
+    /// Depth around the focus that stays fully sharp, in world units. For
+    /// 2D (orthographic) scenes: a drawing's layers stack up to 10 units
+    /// toward the camera, so focus on the drawing with a `range` that covers
+    /// it and push the background back (`transform.position` z) to blur it.
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0))]
+    pub range: f32,
 }
 
 impl Default for Dof {
@@ -627,6 +643,7 @@ impl Default for Dof {
             distance: 10.0,
             aperture: 2.8,
             max_blur: 0.015,
+            range: 0.0,
         }
     }
 }
@@ -655,6 +672,10 @@ impl Default for PostFx {
             tone_mapping: ToneMapping::Neutral,
             msaa: 4,
             color_management: ColorManagement::Linear,
+            #[cfg(feature = "stylise")]
+            stylise: None,
+            #[cfg(feature = "stylise")]
+            rays: None,
         }
     }
 }
