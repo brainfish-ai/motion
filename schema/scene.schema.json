@@ -4121,6 +4121,22 @@
             "null"
           ]
         },
+        "line": {
+          "description": "Open polyline through these `[x, y]` points, drawn as a `stroke`\n(an ink or brush line; `smooth` rounds it into a curve).",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "polygon": {
           "description": "Closed polygon through these `[x, y]` points (any simple polygon,\nconvex or not).",
           "items": {
@@ -4136,6 +4152,14 @@
             "array",
             "null"
           ]
+        },
+        "pressure": {
+          "description": "Brush pressure: width multipliers spread evenly from start to end\nand blended smoothly, e.g. `[0.5, 1.3, 0.8]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "type": "array"
         },
         "radius": {
           "description": "Corner radius for `rect` and `polygon` corners.",
@@ -4155,11 +4179,34 @@
             "null"
           ]
         },
+        "seed": {
+          "description": "Seed for `wobble`: the same seed draws the same stroke.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "smooth": {
+          "description": "Round a `polygon` or `line` into a smooth curve through its points\n(Catmull-Rom), so a few points draw a flowing outline.",
+          "type": "boolean"
+        },
         "stroke": {
           "description": "Draw only the outline, this wide (world units), centred on the edge.",
           "format": "float",
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "taper": {
+          "description": "Brush taper: narrow the stroke to a point over these fractions of\nits length at `[start, end]`, e.g. `[0.15, 0.4]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -4175,6 +4222,11 @@
             "array",
             "null"
           ]
+        },
+        "wobble": {
+          "description": "Hand wobble: waver the stroke width by up to this fraction (0..1).",
+          "format": "float",
+          "type": "number"
         }
       },
       "type": "object"

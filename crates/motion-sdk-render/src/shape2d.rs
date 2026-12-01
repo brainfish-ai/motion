@@ -10,6 +10,8 @@ use crate::geometry::MeshData;
 const CIRCLE_SEGMENTS: usize = 96;
 const CURVE_SEGMENTS: usize = 24;
 const CORNER_SEGMENTS: usize = 10;
+/// Samples per span of a `smooth` polygon or line.
+const SMOOTH_SEGMENTS: usize = 8;
 /// Circle-arc handle length for a cubic (quarter circle).
 const KAPPA: f32 = 0.552_284_8;
 
@@ -50,6 +52,40 @@ fn round_corners(pts: &[Vec2], r: f32) -> Vec<Vec2> {
     out
 }
 
+/// A Catmull-Rom curve through `p` (closed loops wrap around).
+fn smooth(p: &[Vec2], closed: bool) -> Vec<Vec2> {
+    let n = p.len();
+    if n < 3 {
+        return p.to_vec();
+    }
+    let at = |i: isize| -> Vec2 {
+        if closed {
+            p[i.rem_euclid(n as isize) as usize]
+        } else {
+            p[i.clamp(0, n as isize - 1) as usize]
+        }
+    };
+    let spans = if closed { n } else { n - 1 };
+    let mut out = Vec::with_capacity(spans * SMOOTH_SEGMENTS + 1);
+    for i in 0..spans as isize {
+        let (a, b, c, d) = (at(i - 1), at(i), at(i + 1), at(i + 2));
+        for k in 0..SMOOTH_SEGMENTS {
+            let t = k as f32 / SMOOTH_SEGMENTS as f32;
+            let (t2, t3) = (t * t, t * t * t);
+            out.push(
+                0.5 * (2.0 * b
+                    + (c - a) * t
+                    + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2
+                    + (3.0 * b - 3.0 * c + d - a) * t3),
+            );
+        }
+    }
+    if !closed {
+        out.push(p[n - 1]);
+    }
+    out
+}
+
 /// The shape's outline as a polyline, and whether it is closed.
 pub fn outline(s: &Shape) -> (Vec<Vec2>, bool) {
     let corners = |pts: Vec<Vec2>| {
@@ -72,7 +108,17 @@ pub fn outline(s: &Shape) -> (Vec<Vec2>, bool) {
     } else if let Some([w, h]) = s.ellipse {
         ellipse(w * 0.5, h * 0.5)
     } else if let Some(p) = &s.polygon {
-        corners(p.iter().map(|&v| Vec2::from(v)).collect())
+        let p: Vec<Vec2> = p.iter().map(|&v| Vec2::from(v)).collect();
+        if s.smooth {
+            smooth(&p, true)
+        } else {
+            corners(p)
+        }
+    } else if let Some(p) = &s.line {
+        let p: Vec<Vec2> = p.iter().map(|&v| Vec2::from(v)).collect();
+        let mut out = if s.smooth { smooth(&p, s.closed) } else { p };
+        dedup(&mut out, s.closed);
+        return (out, s.closed);
     } else if let Some(p) = &s.bezier {
         let p: Vec<Vec2> = p.iter().map(|&v| Vec2::from(v)).collect();
         let mut out = p.first().copied().into_iter().collect::<Vec<_>>();
@@ -199,7 +245,7 @@ pub fn build(s: &Shape, m: &mut MeshData) {
         m.push(Vec3::new(p.x, p.y, 0.0), Vec3::Z, uv)
     };
     let Some(w) = s.stroke else {
-        if pts.len() >= 3 {
+        if pts.len() >= 3 && s.line.is_none() {
             let base = m.vertices.len() as u32;
             for &p in &pts {
                 push(m, p);
@@ -213,6 +259,15 @@ pub fn build(s: &Shape, m: &mut MeshData) {
         Some([a, b]) if (b - a).abs() < 1.0 => (trim(&pts, closed, a, b), false),
         _ => (pts, closed),
     };
+    // A closed brush stroke runs once around and back to its start, so U
+    // climbs 0..1 without wrapping across the closing segment.
+    let (line, closed) = if closed && s.is_brush() && line.len() > 2 {
+        let mut l = line;
+        l.push(l[0]);
+        (l, false)
+    } else {
+        (line, closed)
+    };
     let n = line.len();
     if n < 2 {
         return;
@@ -220,6 +275,46 @@ pub fn build(s: &Shape, m: &mut MeshData) {
     let half = w * 0.5;
     let seg_normal = |i: usize| (line[(i + 1) % n] - line[i]).normalize_or_zero().perp();
     let base = m.vertices.len() as u32;
+    // Brush strokes: width profile and U along the length.
+    let brush = s.is_brush();
+    let mut along = vec![0.0f32; n];
+    for i in 1..n {
+        along[i] = along[i - 1] + line[i].distance(line[i - 1]);
+    }
+    let total = along[n - 1].max(1e-6);
+    let width = |i: usize| -> f32 {
+        if !brush {
+            return 1.0;
+        }
+        let f = along[i] / total;
+        let mut k = 1.0;
+        if let Some([a, b]) = s.taper {
+            let ease = |t: f32| t.clamp(0.0, 1.0).powf(0.7);
+            if a > 0.0 && f < a {
+                k *= ease(f / a);
+            }
+            if b > 0.0 && f > 1.0 - b {
+                k *= ease((1.0 - f) / b);
+            }
+        }
+        if let Some((&first, rest)) = s.pressure.split_first() {
+            k *= if rest.is_empty() {
+                first
+            } else {
+                let x = f * rest.len() as f32;
+                let j = (x.floor() as usize).min(rest.len() - 1);
+                let t = x - j as f32;
+                let t = t * t * (3.0 - 2.0 * t);
+                s.pressure[j] + (s.pressure[j + 1] - s.pressure[j]) * t
+            };
+        }
+        if s.wobble > 0.0 {
+            // About three wavers per stroke width along the line.
+            let x = along[i] / w.max(1e-4) * 0.35;
+            k *= 1.0 + s.wobble * (motion_sdk_spec::noise::value(x, 0.5, s.seed) * 2.0 - 1.0);
+        }
+        k.max(0.0)
+    };
     for (i, &p) in line.iter().enumerate() {
         let (prev, next) = match (closed, i) {
             (true, _) => (seg_normal((i + n - 1) % n), seg_normal(i)),
@@ -230,9 +325,15 @@ pub fn build(s: &Shape, m: &mut MeshData) {
         let mut nrm = (prev + next).normalize_or(prev);
         // Mitre length, capped so sharp corners do not spike.
         let k = nrm.dot(prev).max(0.25);
-        nrm *= half / k;
-        push(m, p + nrm);
-        push(m, p - nrm);
+        nrm *= half * width(i) / k;
+        if brush {
+            let u = along[i] / total;
+            m.push((p + nrm).extend(0.0), Vec3::Z, [u, 0.0]);
+            m.push((p - nrm).extend(0.0), Vec3::Z, [u, 1.0]);
+        } else {
+            push(m, p + nrm);
+            push(m, p - nrm);
+        }
     }
     let segs = if closed { n } else { n - 1 };
     for i in 0..segs {
@@ -293,6 +394,50 @@ mod tests {
         assert!(mesh(r#"{"circle": 1, "stroke": 0.1, "trim": [0.3, 0.3]}"#)
             .indices
             .is_empty());
+    }
+
+    #[test]
+    fn brush_lines_taper_and_run_u_along() {
+        let flat = mesh(r#"{"line": [[0,0],[4,0]], "stroke": 0.2}"#);
+        assert!((tri_area(&flat) - 0.8).abs() < 1e-3, "{}", tri_area(&flat));
+        let tapered = mesh(
+            r#"{"line": [[0,0],[1,0],[2,0],[3,0],[4,0]], "stroke": 0.2, "taper": [0.25, 0.25]}"#,
+        );
+        assert!(tri_area(&tapered) < 0.75 && tri_area(&tapered) > 0.5);
+        // The ends close to points.
+        let w0 = tapered.vertices[0].position[1] - tapered.vertices[1].position[1];
+        assert!(w0.abs() < 1e-4);
+        let last = &tapered.vertices[tapered.vertices.len() - 2..];
+        assert!((last[0].uv[0] - 1.0).abs() < 1e-4 && last[1].uv[1] == 1.0);
+        let pressed = mesh(r#"{"line": [[0,0],[4,0]], "stroke": 0.2, "pressure": [2]}"#);
+        assert!((tri_area(&pressed) - 1.6).abs() < 1e-3);
+        let wobbly = mesh(
+            r#"{"line": [[0,0],[1,0],[2,0],[3,0],[4,0]], "stroke": 0.2, "wobble": 0.5, "seed": 3}"#,
+        );
+        let again = mesh(
+            r#"{"line": [[0,0],[1,0],[2,0],[3,0],[4,0]], "stroke": 0.2, "wobble": 0.5, "seed": 3}"#,
+        );
+        assert_eq!(wobbly.vertices.len(), again.vertices.len());
+        assert!((tri_area(&wobbly) - 0.8).abs() > 1e-4);
+        // A line is never filled.
+        assert!(mesh(r#"{"line": [[0,0],[1,1],[2,0]]}"#).indices.is_empty());
+    }
+
+    #[test]
+    fn smooth_outlines_pass_through_their_points() {
+        let (pts, closed) = outline(
+            &serde_json::from_str(r#"{"polygon": [[0,1],[1,-1],[-1,-1]], "smooth": true}"#)
+                .unwrap(),
+        );
+        assert!(closed && pts.len() == 3 * SMOOTH_SEGMENTS);
+        assert!(pts[0].distance(Vec2::new(0.0, 1.0)) < 1e-5);
+        let (line, closed) = outline(
+            &serde_json::from_str(
+                r#"{"line": [[0,0],[1,1],[2,0]], "smooth": true, "stroke": 0.1}"#,
+            )
+            .unwrap(),
+        );
+        assert!(!closed && line.last().unwrap().distance(Vec2::new(2.0, 0.0)) < 1e-5);
     }
 
     #[test]

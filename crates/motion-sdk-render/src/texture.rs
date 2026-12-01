@@ -264,12 +264,23 @@ fn resize(image: &Image, size: u32) -> Result<Vec<u8>, RenderError> {
 /// Rasterise a gradient at full layer size (sampled at texel centres).
 #[cfg(feature = "motion-graphics")]
 pub fn gradient_image(g: &motion_sdk_spec::Gradient) -> Image {
+    raster(|u, v| g.sample(u, v))
+}
+
+/// Rasterise a procedural `paper`/`watercolor`/`bristle` pattern.
+#[cfg(feature = "motion-graphics")]
+pub fn pattern_image(p: &motion_sdk_spec::Pattern) -> Image {
+    raster(|u, v| p.sample(u, v))
+}
+
+#[cfg(feature = "motion-graphics")]
+fn raster(sample: impl Fn(f32, f32) -> [f32; 4]) -> Image {
     let n = LAYER as usize;
     let mut data = Vec::with_capacity(n * n * 4);
     let inv = 1.0 / LAYER as f32;
     for y in 0..n {
         for x in 0..n {
-            let c = g.sample((x as f32 + 0.5) * inv, (y as f32 + 0.5) * inv);
+            let c = sample((x as f32 + 0.5) * inv, (y as f32 + 0.5) * inv);
             data.extend(c.map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8));
         }
     }

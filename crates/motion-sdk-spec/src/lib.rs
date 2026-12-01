@@ -25,6 +25,8 @@ pub mod node;
 pub mod noise;
 pub mod patch;
 pub mod path;
+#[cfg(feature = "authoring")]
+pub mod pattern;
 pub mod physics;
 pub mod prefab;
 pub mod scene;
@@ -54,6 +56,8 @@ pub use node::*;
 pub use noise::{FlatArea, Terrain};
 pub use patch::*;
 pub use path::*;
+#[cfg(feature = "authoring")]
+pub use pattern::Pattern;
 pub use physics::*;
 pub use prefab::*;
 pub use scene::*;
