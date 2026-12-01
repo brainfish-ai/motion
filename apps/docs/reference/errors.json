@@ -116,6 +116,15 @@
     "severity": "error",
     "suggested_fix": "swap the corners or widen the block"
   },
+  "invalid_audio": {
+    "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
+    "message": "\"song.mp3\" is not a WAV file (only .wav audio is read)",
+    "mode": "final",
+    "path": "/audio/0/src",
+    "scene": "{\"audio\": [{\"src\": \"song.mp3\"}]}",
+    "severity": "error",
+    "suggested_fix": "use a .wav file path, or silence, tone(440) or clicks"
+  },
   "invalid_color": {
     "description": "A colour that isn't sRGB hex.",
     "message": "invalid color: expected a hex string like \"#ff3366\" or \"#ff336680\"",

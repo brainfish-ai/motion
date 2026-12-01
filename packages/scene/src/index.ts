@@ -22,6 +22,7 @@
  */
 import type {
   AnimValue,
+  AudioClip,
   Camera,
   Color,
   Easing,
@@ -48,6 +49,14 @@ export type * from "./generated.ts";
 /** A complete scene. Returns `scene` unchanged; it exists for the types (and hover docs). */
 export function defineScene(scene: Scene): Scene {
   return scene;
+}
+
+/**
+ * An audio clip: a WAV path, or `silence`, `tone(hz)` or `clicks` (a
+ * metronome on `timeline.beats`). MP4 exports mux the mix in.
+ */
+export function sound(src: string, options: Omit<AudioClip, "src"> = {}): AudioClip {
+  return { src, ...options };
 }
 
 /** A scene node (mesh, text, particles, group, prefab placement, ...). */
@@ -148,6 +157,7 @@ export interface PropertyValues {
   emissive_intensity: number;
   look_at: Vec3;
   fov: number;
+  morph: number;
 }
 // Fails to compile when the spec gains a property this map does not cover.
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -168,7 +178,7 @@ export function key<V extends AnimValue>(t: number, value: V, easing?: Easing): 
  * A timeline track animating `property` of `target` (a node id or
  * `"$camera"`). Keyframe values must match the property: `[x, y, z]` for
  * position/rotation/scale/look_at, a number for opacity/fov/
- * emissive_intensity, a hex color for color.
+ * emissive_intensity/morph, a hex color for color.
  */
 export function track<P extends Property>(
   target: string,

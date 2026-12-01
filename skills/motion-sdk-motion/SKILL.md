@@ -15,6 +15,7 @@ A track animates one `property` of one `target` through keyframes. Targets are n
 | `opacity`, `emissive_intensity` | A number |
 | `color` | A hex colour |
 | `look_at`, `fov` | Camera only |
+| `morph` | A number: 0 is the shape's own points, 1 its first `morph` outline, 1.5 halfway to the second |
 
 A keyframe's `easing` shapes the segment that **leaves** it. The last keyframe's easing is unused.
 
@@ -92,6 +93,7 @@ Every `ease_{in,out,in_out}_{sine,quad,cubic,quart,expo,back}` exists, plus `eas
 - `"in_beats": true` on a track: keyframe `t` counts beats (`t: 8` = two bars).
 - `"pulse": {"from": 1, "to": 1.2, "every": 1}` on a track replaces keyframes with a kick on each beat (`attack` 0.03 s, `decay` 0.3 s). `every: 4` = once a bar.
 - Clips share the main grid. No usable grid is `missing_beats`.
+- Sound: top-level `"audio": [{"src": "vo.wav", "start": 1.5}, {"src": "clicks", "volume": 0.3}]`. `src` is a WAV path, `silence`, `tone(440)` or `clicks` (on the beat grid). Also `offset`, `duration`, `volume`, `fade_in`, `fade_out`, and `in_beats` to time `start`/`duration` in beats. MP4 exports mux it as AAC (needs `ffmpeg`, else a WAV sidecar).
 
 ## Many Things Moving
 

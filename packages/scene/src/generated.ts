@@ -17,6 +17,11 @@ export type Vec4 = [number, number, number, number];
  */
 export interface Scene {
   /**
+   * Sound on the timeline: WAV files or generated tones and beat clicks,
+   * mixed into MP4 exports. Authoring builds.
+   */
+  audio?: AudioClip[];
+  /**
    * @default {"far": 200, "fov": 40, "near": 0.1, "ortho_height": 5, "position": [0, 0, 6], "projection": "perspective", "target": [0, 0, 0]}
    */
   camera?: Camera;
@@ -119,6 +124,60 @@ export interface Scene {
  * A keyframe value: number, `[x,y,z]` or hex color.
  */
 export type AnimValue = number | Vec3 | Color;
+
+/**
+ * One sound placed on the timeline.
+ */
+export interface AudioClip {
+  /**
+   * How long it plays, in seconds (beats with `in_beats`). Defaults to
+   * the rest of the source, or the rest of the timeline for generated
+   * sounds.
+   *
+   * Range: min 0.
+   */
+  duration?: number | null;
+  /**
+   * Seconds to fade up from silence.
+   *
+   * Range: min 0.
+   */
+  fade_in?: number;
+  /**
+   * Seconds to fade out at the end.
+   *
+   * Range: min 0.
+   */
+  fade_out?: number;
+  /**
+   * `start` and `duration` count beats of `timeline.beats`.
+   */
+  in_beats?: boolean;
+  /**
+   * Seconds into the source to begin playing from.
+   *
+   * Range: min 0.
+   */
+  offset?: number;
+  /**
+   * A WAV file (relative to the scene file), or a generated sound:
+   * `silence`, `tone(440)` (a sine at that many Hz) or `clicks` (a
+   * metronome on `timeline.beats`, accented on each bar).
+   */
+  src: string;
+  /**
+   * When the clip starts, in seconds (beats with `in_beats`).
+   *
+   * Range: min 0.
+   */
+  start?: number;
+  /**
+   * Gain, 1 is the source's own level.
+   *
+   * Range: min 0, max 4.
+   */
+  volume?: number;
+}
 
 /**
  * Scene background. `{"solid": "#000"}`, `{"linear_gradient": {...}}`, ...
@@ -2431,8 +2490,9 @@ export type Projection = "perspective" | "orthographic";
  * - `"emissive_intensity"`: Number.
  * - `"look_at"`: `[x,y,z]` camera look-at point (camera only).
  * - `"fov"`: Number, degrees (camera only).
+ * - `"morph"`: Number: blend a shape through its `morph` outlines (0 is the shape's own points, 1 the first morph, 1.5 halfway to the second, ...). Authoring builds.
  */
-export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov";
+export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph";
 
 /**
  * Pin a property of a node (or `$camera`) to a value.
@@ -2650,6 +2710,12 @@ export interface Shape {
    * (an ink or brush line; `smooth` rounds it into a curve).
    */
   line?: Vec2[] | null;
+  /**
+   * Alternative outlines for a `polygon`, `line` or `bezier`, each with
+   * the same number of points. The node's `morph` track blends between
+   * them (mouths, eyes, blobs).
+   */
+  morph?: Array<Vec2[]>;
   /**
    * Closed polygon through these `[x, y]` points (any simple polygon,
    * convex or not).
