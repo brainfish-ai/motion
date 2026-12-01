@@ -13,7 +13,7 @@ Install the [skills](/docs/agents/skills) or point the agent at [/llms-full.txt]
 
 ### Write the Scene
 
-The agent writes a scene, or streams it as [patches](/docs/reference/patch). Start with the camera, lighting and the main shapes. Use presets first. They're short and they look good.
+The agent writes the scene as TypeScript with [`@motion-sdk/scene`](/docs/concepts/typescript) and runs `tsc --noEmit`, so typos, wrong presets and wrong value shapes come back as compile errors with suggestions. It can also write the JSON directly, or stream it as [patches](/docs/reference/patch). Start with the camera, lighting and the main shapes. Use presets first. They're short and they look good.
 
 ### Validate
 
@@ -21,7 +21,7 @@ The agent writes a scene, or streams it as [patches](/docs/reference/patch). Sta
 motion-sdk validate scene.json --final --json
 ```
 
-Each issue has a `path` and a `suggested_fix`, often a patch the agent can apply as is. Loop until there are no errors. See [Error Codes](/docs/reference/errors).
+From TypeScript, `validate(scene, { final: true })` in `@motion-sdk/core/validate` returns the same report without the CLI. Each issue has a `path` and a `suggested_fix`, often a patch the agent can apply as is. Loop until there are no errors. See [Error Codes](/docs/reference/errors).
 
 ### Render a Frame and Look
 
@@ -53,7 +53,7 @@ Pass `authoring: true` when the agent may stream prefabs or models later. See [S
 
 ## Prompting Tips
 
-- Ask for a scene file, not code.
+- Ask for a typed scene module (`defineScene` from `@motion-sdk/scene`) or a scene file, not renderer code.
 - Name the export preset in the prompt, such as "a 6 second seamless x_1x1 loop".
 - Ask the agent to render stills at key moments and check them before exporting.
 - For a reference clip, ask for a shot list first. See [Recreate a Reference Video](/docs/guides/recreate-a-reference-video).

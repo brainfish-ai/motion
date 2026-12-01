@@ -19,10 +19,10 @@ player.patch({ op: "replace", path: "/nodes/orb/transform/position", value: [0, 
 ## `createPlayer`
 
 ```ts
-createPlayer(canvas: HTMLCanvasElement, scene: object | string, options?: PlayerOptions): Promise<Player>
+createPlayer(canvas: HTMLCanvasElement, scene: Scene | string, options?: PlayerOptions): Promise<Player>
 ```
 
-Creates a player for a scene object or JSON text. WebGPU is used when the browser gives an adapter. Otherwise the WebGL2 build loads instead. If WebGPU fails to start, the player swaps in a fresh canvas and falls back to WebGL2, unless you forced `backend: "webgpu"`.
+Creates a player for a typed `Scene` object (see [TypeScript SDK](/docs/concepts/typescript)) or JSON text. WebGPU is used when the browser gives an adapter. Otherwise the WebGL2 build loads instead. If WebGPU fails to start, the player swaps in a fresh canvas and falls back to WebGL2, unless you forced `backend: "webgpu"`.
 
 ### `PlayerOptions`
 
@@ -56,7 +56,7 @@ Creates a player for a scene object or JSON text. WebGPU is used when the browse
 
 | Method | Description |
 | --- | --- |
-| `patch(patch)` | Queue a JSON Patch: one op, an array of ops, or JSON text. It applies atomically on the next frame. A rejected patch changes nothing and calls `onError`. See [Patches](/docs/reference/patch). |
+| `patch(patch)` | Queue a JSON Patch: one `PatchOp`, an array of ops, or JSON text. `patch.*` in `@motion-sdk/scene` builds ops with checked paths. It applies atomically on the next frame. A rejected patch changes nothing and calls `onError`. See [Patches](/docs/reference/patch). |
 | `load(scene)` | Replace the scene and keep the GPU device. Resets time to 0. |
 | `play()`, `pause()` | Start or stop time. |
 | `seek(t)` | Jump to `t` seconds. |

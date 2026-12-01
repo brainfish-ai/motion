@@ -53,6 +53,18 @@ const player = await createPlayer(canvas, scene)
 
 See the [Player API](/docs/reference/player).
 
+## TypeScript
+
+`@motion-sdk/scene` has the scene types (generated from the Rust spec) and typed helpers, so scenes written in TypeScript are checked by the compiler. It's a workspace package with no runtime dependencies.
+
+```ts
+import { defineScene, mesh } from "@motion-sdk/scene"
+
+export default defineScene({ nodes: { orb: { mesh: mesh({ sphere: {} }, { material: "preset:chrome" }) } } })
+```
+
+See [TypeScript SDK](/docs/concepts/typescript).
+
 ## Agent Skills
 
 ```bash
