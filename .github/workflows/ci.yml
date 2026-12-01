@@ -258,6 +258,24 @@ jobs:
       - name: Check llms.txt and the Markdown pages were generated
         run: test -s apps/docs/out/llms.txt && test -s apps/docs/out/llms-full.txt && test -s apps/docs/out/docs/features/camera.md
 
+  # The TypeScript scene SDK: generated types match schema/ (which the test
+  # job checks against the Rust spec), type-level tests, builder tests.
+  ts-sdk:
+    name: ts sdk (types, builders)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Generated types are up to date with schema/
+        run: npm run gen:types -- --check
+      - name: Typecheck (includes the @ts-expect-error type tests)
+        run: npx tsc -p packages/scene
+      - run: npm run test:scene
+
   # Same name as the old single web job: passes when every browser job passed,
   # or when they were skipped for a docs-only change.
   web:
@@ -279,7 +297,7 @@ jobs:
   # skipped for a docs-only change.
   ci-ok:
     name: ci ok
-    needs: [changes, fmt, clippy, test, export, web, docs]
+    needs: [changes, fmt, clippy, test, export, web, docs, ts-sdk]
     if: always()
     runs-on: ubuntu-latest
     steps:
