@@ -582,8 +582,24 @@ export interface WalkOptions {
   cadence?: number;
   /** Fraction of each foot's cycle spent planted, 0.5..0.8 (default 0.62). */
   stance?: number;
-  /** Swing foot lift (default 0.3 x stride; front views lift less). */
+  /**
+   * Swing foot lift above its path between plants (default 0.3 x stride
+   * side, 0.38 front, 0.35 three-quarter: front views need more to read
+   * under an orthographic camera). IK bends the knee to follow.
+   */
   lift?: number;
+  /**
+   * Front and three-quarter views: scale of the `ankles` at the top of each
+   * swing (default 1.12), easing back to 1 by the strike, so the swing foot
+   * reads as coming toward the camera. 1 turns it off; side views ignore it.
+   */
+  footScale?: number;
+  /**
+   * How long the passing pose (mid-swing, foot highest) lingers, 0..0.8
+   * (default 0.35): the swing slows through the middle and speeds up at
+   * lift-off and strike.
+   */
+  passHold?: number;
   /** Body drop at each contact (default 0.06 x stride). */
   bob?: number;
   /** Body sway toward the planted foot (default 0 in side view, 0.04 x stride otherwise). */
@@ -609,6 +625,8 @@ export interface Walk {
   checks: Check[];
   /** Plant windows per foot, `[start, end]` seconds. */
   plants: [Window[], Window[]];
+  /** Whole swing windows per foot (lift-off to strike), for `expect(ankle).lifts(...)`. */
+  swings: [Window[], Window[]];
 }
 
 /**
@@ -631,7 +649,9 @@ export function walk(o: WalkOptions): Walk {
   const travel: Vec2 =
     view === "side" ? [dir, 0] : view === "front" ? [0, -depth] : [0.8 * dir, -0.6 * depth];
   const speed = stride * cadence;
-  const lift = o.lift ?? (view === "front" ? 0.15 : 0.3) * stride;
+  const lift = o.lift ?? (view === "side" ? 0.3 : view === "front" ? 0.38 : 0.35) * stride;
+  const footScale = view === "side" ? 1 : (o.footScale ?? 1.12);
+  const hold = Math.min(Math.max(o.passHold ?? 0.35, 0), 0.8);
   const bob = o.bob ?? 0.06 * stride;
   const sway = o.sway ?? (view === "side" ? 0 : 0.04 * stride);
   const spread = o.spread ?? (view === "side" ? 0.1 : view === "front" ? 0.35 : 0.25);
@@ -643,11 +663,13 @@ export function walk(o: WalkOptions): Walk {
   const tracks: Record<string, Track> = {};
   const nodes: Record<string, Node> = {};
   const plants: [Window[], Window[]] = [[], []];
+  const swings: [Window[], Window[]] = [[], []];
   const across = view === "side" ? 0 : 1;
   ([0, 1] as const).forEach((k) => {
     const side = k === 0 ? -1 : 1;
     const off = (o.phase ?? 0) + k * 0.5;
     const keys: TypedKeyframe<Vec3>[] = [];
+    const scale: TypedKeyframe<Vec3>[] = [];
     const foot = (t: number): Vec3 => {
       // Planted spot: under the body at mid-stance.
       const p = at(t);
@@ -665,21 +687,38 @@ export function walk(o: WalkOptions): Walk {
       if (b > a) {
         keys.push(key(r(a), spot, "linear"), key(r(b), spot, "linear"));
         plants[k].push([r(a), r(b)]);
+        if (footScale !== 1) scale.push(key(r(a), [1, 1, 1], "linear"), key(r(b), [1, 1, 1], "linear"));
       }
-      // Swing: ease across, arc up.
-      const steps = 8;
+      const strikeNext = lift0 + (1 - stance) * T;
+      // Whole swings only: a cut-off one may end before its highest point.
+      if (lift0 >= start && strikeNext <= end) swings[k].push([r(lift0), r(strikeNext)]);
+      // Swing: ease across, arc up, lingering at the passing pose. In front
+      // views the step toward the camera (down the screen) comes late, after
+      // the foot has risen, so the lift reads.
+      const steps = 12;
       for (let s = 1; s < steps; s++) {
         const u = s / steps;
         const t = lift0 + u * (1 - stance) * T;
         if (t <= start || t >= end) continue;
-        const e = u * u * (3 - 2 * u);
-        const h = Math.sin(Math.PI * u) * lift;
-        keys.push(key(r(t), [r(spot[0] + (next[0] - spot[0]) * e), r(spot[1] + (next[1] - spot[1]) * e + h), 0], "linear"));
+        const v = u + (hold * Math.sin(2 * Math.PI * u)) / (2 * Math.PI);
+        const e = v * v * (3 - 2 * v);
+        const ey = across ? e * e : e;
+        const h = Math.sin(Math.PI * v) * lift;
+        keys.push(key(r(t), [r(spot[0] + (next[0] - spot[0]) * e), r(spot[1] + (next[1] - spot[1]) * ey + h), 0], "linear"));
+        if (footScale !== 1) {
+          const f = r(1 + (footScale - 1) * Math.sin(Math.PI * v));
+          scale.push(key(r(t), [f, f, 1], "linear"));
+        }
       }
     }
     keys.sort((x, y) => x.t - y.t);
     nodes[o.feet[k]] = goal(keys[0]?.value ?? [o.from[0], o.ground], { plant: plants[k] });
     tracks[`${o.feet[k]}.walk`] = track(o.feet[k], "position", keys);
+    const ankle = o.ankles?.[k];
+    if (ankle && scale.length) {
+      scale.sort((x, y) => x.t - y.t);
+      tracks[`${ankle}.step`] = track(ankle, "scale", scale);
+    }
   });
   // Body: travel, a dip at each contact, sway toward the planted foot.
   const body: TypedKeyframe<Vec3>[] = [];
@@ -714,7 +753,7 @@ export function walk(o: WalkOptions): Walk {
     const id = (o.ankles ?? o.feet)[k];
     for (const w of plants[k]) if (w[1] - w[0] > 1e-3) checks.push(expect(id).planted({ during: w }));
   });
-  return { nodes, tracks, checks, plants };
+  return { nodes, tracks, checks, plants, swings };
 }
 
 /**
@@ -733,7 +772,7 @@ export function crowd(
     return ((seed >>> 0) / 0xffffffff) * 2 - 1;
   };
   const j = options.jitter ?? { phase: 0.25, cadence: 0.05, stride: 0.05 };
-  const out: Walk = { nodes: {}, tracks: {}, checks: [], plants: [[], []] };
+  const out: Walk = { nodes: {}, tracks: {}, checks: [], plants: [[], []], swings: [[], []] };
   for (const w of walkers) {
     const one = walk({
       ...w,
@@ -746,6 +785,8 @@ export function crowd(
     out.checks.push(...one.checks);
     out.plants[0].push(...one.plants[0]);
     out.plants[1].push(...one.plants[1]);
+    out.swings[0].push(...one.swings[0]);
+    out.swings[1].push(...one.swings[1]);
   }
   return out;
 }
@@ -901,6 +942,12 @@ export interface Expectation<N extends string = string> {
   reaches(target: string, options?: DuringOptions & { tolPx?: number }): Check;
   /** Keeps its offset from `to` as if parented to it, within `tolPx` pixels (default 2). */
   attachedTo(to: string, options?: DuringOptions & { tolPx?: number }): Check;
+  /**
+   * Rises on screen through `during` (one swing, lift-off to strike) by at
+   * least `min`, a fraction of the frame height (default 0.02): a walk that
+   * visibly lifts its feet. `walk()` returns the swing windows as `swings`.
+   */
+  lifts(options?: DuringOptions & { min?: number }): Check;
 }
 
 /** Start an expectation about node `node` (generated ids such as `painter#arm` work too). */
@@ -951,6 +998,7 @@ export function expect<const N extends string>(node: N): Expectation<N> {
     staysInFrame: (o = {}) => ({ stays_in_frame: clean({ node, during: o.during, margin: o.margin }) }),
     colorIs: (value, o = {}) => ({ color: clean({ node, value, at: o.at, during: o.during, tol: o.tol }) }),
     planted: (o = {}) => ({ planted: clean({ node, during: o.during, tol_px: o.tolPx }) }),
+    lifts: (o = {}) => ({ lifts: clean({ node, during: o.during, min: o.min }) }),
     reaches: (target, o = {}) => ({ reaches: clean({ node, target, during: o.during, tol_px: o.tolPx }) }),
     attachedTo: (to, o = {}) => ({ attached: clean({ node, to, during: o.during, tol_px: o.tolPx }) }),
   };

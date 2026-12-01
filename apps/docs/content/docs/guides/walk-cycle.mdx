@@ -47,9 +47,12 @@ const march = walk({
 - `view`: `side` travels along x (`direction` 1 or -1), `front` toward the camera (down the screen, by `depth` per step), `three-quarter` both.
 - `stride` (step length), `cadence` (steps per second) and `stance` (the share of each cycle a foot is down, default 0.62) set the rhythm.
 - `lift`, `bob`, `sway` and `spread` shape it. `arms` swing parts against the feet by `armSwing` degrees.
+- `lift` is how high each swing rises above its path (default 0.3 x `stride` from the side, 0.38 from the front, 0.35 at three-quarters). An orthographic camera gives no depth cue, so front views need the extra height: IK bends the knee toward the camera and the leg visibly shortens. A march wants more still; `examples/ts/rig-walk.ts` uses 0.34 on a 0.4 stride.
+- In front and three-quarter views the swing foot rises first and steps down the screen (toward the camera) late in the swing, and `footScale` (default 1.12) grows the `ankles` to that size at the top of each swing, back to 1 by the strike. Planted feet stay at 1 and don't move. `footScale: 1` turns it off.
+- `passHold` (0 to 0.8, default 0.35) lingers on the passing pose: the swing slows through the middle, where the foot is highest, and speeds up at lift-off and strike.
 - `ground` is where the feet plant. Keep it a little less than a leg's length below the hips so the knees stay soft. A goal out of reach straightens the leg, and `reaches` catches it.
 
-`walk()` returns `nodes` (the foot goals, with their `plant` windows), `tracks` (`<foot>.walk`, `<body>.walk`, `<arm>.swing`) and `checks`: a `planted` check per window, on `ankles` if given.
+`walk()` returns `nodes` (the foot goals, with their `plant` windows), `tracks` (`<foot>.walk`, `<body>.walk`, `<arm>.swing`, and `<ankle>.step` for the foot scale), `swings` (each foot's whole swing windows, lift-off to strike) and `checks`: a `planted` check per window, on `ankles` if given.
 
 ## 3. Crowds
 
@@ -61,4 +64,10 @@ const march = walk({
 motion-sdk verify scene.json checks.json
 ```
 
-`planted` fails with `foot_slid` when a foot slides more than 4 px during a window. Add `reaches` for each ankle and `attached` for anything carried, such as a spear in a hand. [`examples/ts/rig-walk.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/rig-walk.ts) passes all of them.
+`planted` fails with `foot_slid` when a foot slides more than 4 px during a window. `lifts` fails with `low_lift` when a swing doesn't rise far enough on screen:
+
+```ts
+...march.swings.flatMap((ws, k) => ws.map((during) => expect(ankles[k]).lifts({ during, min: 0.03 }))),
+```
+
+`min` is a fraction of the frame height (0.03 is about 32 px on a 1080 px canvas), measured from the higher of the swing's start and end. Add `reaches` for each ankle and `attached` for anything carried, such as a spear in a hand. [`examples/ts/rig-walk.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/rig-walk.ts) passes all of them.
