@@ -76,10 +76,20 @@ describe("wanted level", () => {
     expect(before - police.heat).toBeCloseTo(0.28 * 2, 1);
     step(60 * 60);
     expect(police.stars).toBe(0);
-    // Cooling stops once the stars are gone, so leftover heat (under 1) lingers:
-    // the next small crime brings a star straight back.
-    expect(police.heat).toBeGreaterThan(0.9);
-    expect(police.heat).toBeLessThan(1);
+    // The last star cools all the way: no leftover heat under one star.
+    expect(police.heat).toBe(0);
+  });
+
+  it("the last star cools off fully, so a small crime later stays at zero stars", () => {
+    const { police, step } = fakeGame(0);
+    police.crime(1.5);
+    step(60 * 6 - 2 + 60 * 8 + 60);
+    expect(police.stars).toBe(0);
+    expect(police.heat).toBeGreaterThan(0);
+    step(60 * 10);
+    expect(police.heat).toBe(0);
+    police.crime(0.9);
+    expect(police.stars).toBe(0);
   });
 
   it("does not cool off while a cop can see you", () => {

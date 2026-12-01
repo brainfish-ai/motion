@@ -25,6 +25,10 @@ pub struct Timeline {
     pub autoplay: bool,
     /// Tracks keyed by id (patch-friendly: `/timeline/tracks/<id>`).
     pub tracks: BTreeMap<String, Track>,
+    /// The music's beat grid, for tracks with `in_beats` or `pulse`.
+    #[cfg(feature = "authoring")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beats: Option<crate::Beats>,
 }
 
 impl Default for Timeline {
@@ -34,6 +38,8 @@ impl Default for Timeline {
             loop_mode: LoopMode::Loop,
             autoplay: true,
             tracks: BTreeMap::new(),
+            #[cfg(feature = "authoring")]
+            beats: None,
         }
     }
 }
@@ -81,7 +87,16 @@ pub struct Track {
     pub target: String,
     pub property: Property,
     /// Keyframes sorted by `t`.
+    #[cfg_attr(feature = "authoring", serde(default))]
     pub keyframes: Vec<Keyframe>,
+    /// Keyframe `t` counts beats of `timeline.beats` instead of seconds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_beats: bool,
+    /// Kick to a value on the beat and fall back, instead of keyframes.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pulse: Option<crate::Pulse>,
     /// How the value travels between keys. `linear` (default) goes from key
     /// to key, each key's `easing` shaping the timing. `smooth` draws one
     /// flowing curve through every key with no corners or stops in between
@@ -234,7 +249,7 @@ impl AnimValue {
 }
 
 impl AnimValue {
-    fn to_array(self) -> [f32; 4] {
+    pub(crate) fn to_array(self) -> [f32; 4] {
         match self {
             AnimValue::Scalar(x) => [x, 0.0, 0.0, 0.0],
             AnimValue::Vec3(v) => [v[0], v[1], v[2], 0.0],
