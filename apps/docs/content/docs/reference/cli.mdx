@@ -30,7 +30,7 @@ The exit code is `1` only when there's an error. Warnings print but still exit `
 
 ## `expand`
 
-Expand prefabs, repeats and shatter into plain nodes. The output is the scene the lean browser player loads without the authoring bundle.
+Expand prefabs, repeats, shatter and SVG drawings into plain nodes. Prefab output is the scene the lean browser player loads without the authoring bundle. Expanded SVG drawings are 2D shapes, which still need the authoring bundle, but not the SVG reader.
 
 ```bash title="Terminal"
 motion-sdk expand scene.json -o scene.player.json
@@ -40,7 +40,7 @@ motion-sdk expand scene.json -o scene.player.json
 | --- | --- |
 | `-o`, `--output <FILE>` | Write here. The default is stdout. |
 
-Expanded copies keep dotted ids such as `lamps.3.bulb`, which authored ids can't use. Treat the output as a build artifact. Edit and validate the original.
+Generated nodes keep their ids, such as `lamps.3.bulb` and `painter#arm-right`. The output still passes `validate`, which accepts plain ids joined by `.` or `#` as node and track ids. Treat it as a build artifact and edit the original.
 
 ## `render`
 

@@ -371,6 +371,36 @@ fn expand_flattens_prefabs_and_repeats() {
 }
 
 #[test]
+fn expanded_scenes_validate() {
+    let dir = scratch("expandvalid");
+    write(&dir, "p.json", PREFABS);
+    let o = cli(&dir, &["expand", "p.json", "-o", "p.player.json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let o = cli(&dir, &["validate", "p.player.json"]);
+    assert_eq!(code(&o), 0, "{}{}", stdout(&o), stderr(&o));
+    // An SVG drawing's parts (`painter#arm-right.rest`, ...) too.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let painter = std::fs::read_to_string(root.join("examples/svg-painter.json")).unwrap();
+    write(&dir, "svg.json", &painter);
+    let o = cli(&dir, &["expand", "svg.json", "-o", "svg.player.json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let o = cli(&dir, &["validate", "svg.player.json"]);
+    assert_eq!(code(&o), 0, "{}{}", stdout(&o), stderr(&o));
+    // The browser e2e test plays this exact file.
+    let fixture = root.join("apps/playground/e2e/fixtures/svg-painter.player.json");
+    let text = std::fs::read_to_string(dir.join("svg.player.json")).unwrap();
+    if std::env::var_os("UPDATE_FIXTURES").is_some() {
+        std::fs::write(&fixture, &text).unwrap();
+    }
+    let committed = std::fs::read_to_string(&fixture).unwrap_or_default();
+    assert!(
+        committed == text,
+        "{} is stale; run UPDATE_FIXTURES=1 cargo test -p motion-sdk-cli --test cli expanded",
+        fixture.display()
+    );
+}
+
+#[test]
 fn expand_refuses_a_broken_scene() {
     let dir = scratch("expandbad");
     write(&dir, "cut.json", TRUNCATED);
