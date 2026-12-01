@@ -1,0 +1,164 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 9,
+    "position": [
+      0,
+      0,
+      10
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#101418"
+    }
+  },
+  "materials": {
+    "red": {
+      "color": "#ff3b30",
+      "unlit": true
+    },
+    "gold": {
+      "color": "#ffcc00",
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "face": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "circle": 2
+          }
+        },
+        "material": "gold"
+      }
+    },
+    "mouth": {
+      "transform": {
+        "position": [
+          0,
+          -0.8,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              1.2,
+              0.5
+            ],
+            "radius": 0.1
+          }
+        },
+        "material": "red"
+      },
+      "layer": 1
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "loop": "once",
+    "tracks": {
+      "talk": {
+        "target": "mouth",
+        "property": "scale",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              1,
+              0.2,
+              1
+            ]
+          },
+          {
+            "t": 0.18,
+            "value": [
+              1,
+              0.2,
+              1
+            ]
+          },
+          {
+            "t": 0.3,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "t": 0.42,
+            "value": [
+              1,
+              0.2,
+              1
+            ]
+          },
+          {
+            "t": 0.78,
+            "value": [
+              1,
+              0.2,
+              1
+            ]
+          },
+          {
+            "t": 0.9,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "t": 1.02,
+            "value": [
+              1,
+              0.2,
+              1
+            ]
+          },
+          {
+            "t": 1.38,
+            "value": [
+              1,
+              0.2,
+              1
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "t": 1.62,
+            "value": [
+              1,
+              0.2,
+              1
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
