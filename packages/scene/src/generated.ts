@@ -2756,6 +2756,11 @@ export interface Shot {
    */
   follow?: string | null;
   /**
+   * Motion blur for exported frames inside this shot (overrides the
+   * export's; previews draw sharp). Authoring builds.
+   */
+  motion_blur?: MotionBlur | null;
+  /**
    * Cinematic preset layered on the shot (`start` is relative to the
    * shot; `duration` defaults to the shot's).
    */
@@ -2822,6 +2827,7 @@ export type ShotTransition = {
   };
   fade?: never;
   wipe?: never;
+  whip?: never;
 } | {
   /**
    * Fade through `color` (black by default).
@@ -2840,6 +2846,7 @@ export type ShotTransition = {
   };
   flash?: never;
   wipe?: never;
+  whip?: never;
 } | {
   /**
    * A solid `color` panel sweeps across to cover the frame by the cut,
@@ -2865,6 +2872,35 @@ export type ShotTransition = {
   };
   flash?: never;
   fade?: never;
+  whip?: never;
+} | {
+  /**
+   * A whip pan: the camera swings away fast towards `angle`, the cut
+   * lands mid-swing, and the new shot swings in from the other side and
+   * settles. Exports streak it with motion blur (32 subframes over a
+   * full-frame shutter, or the shot's `motion_blur` if larger).
+   */
+  whip: {
+    /**
+     * Swing direction in degrees: 0 pans right (the picture streaks
+     * left), 90 pans down.
+     * @default 0
+     */
+    angle?: number;
+    /**
+     * How far each half swings, in frame heights (1.5 by default).
+     * @default 1.5
+     */
+    distance?: number;
+    /**
+     * Seconds, centred on the cut (0.3 by default).
+     * @default 0.3
+     */
+    duration?: number;
+  };
+  flash?: never;
+  fade?: never;
+  wipe?: never;
 };
 
 /**

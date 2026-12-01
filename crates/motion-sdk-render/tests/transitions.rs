@@ -49,3 +49,56 @@ fn wipe_sweeps_across_then_uncovers() {
     let img = r.render(1.25, o).unwrap();
     assert!(img.pixel(4, 16)[0] < 5 && img.pixel(28, 16)[0] > 240);
 }
+
+/// A white square at the origin on black, seen through an orthographic camera.
+fn whip_scene(transition: Value) -> Scene {
+    serde_json::from_value(json!({
+        "camera": {"projection": "orthographic", "ortho_height": 4, "position": [0, 0, 5], "target": [0, 0, 0]},
+        "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "materials": {"flat": {"color": "#ffffff", "unlit": true}},
+        "nodes": {"sq": {"mesh": {"geometry": {"plane": {"size": [1, 1]}}, "material": "flat"}}},
+        "timeline": {"duration": 2},
+        "shots": [
+            {"duration": 1, "camera": {}},
+            {"duration": 1, "camera": {}, "transition": transition}
+        ]
+    }))
+    .unwrap()
+}
+
+/// Mean x of lit pixels (None when nothing is lit).
+fn centroid_x(img: &motion_sdk_render::Image) -> Option<f32> {
+    let (mut sum, mut n) = (0.0, 0usize);
+    for y in 0..img.height {
+        for x in 0..img.width {
+            if img.pixel(x, y)[0] > 128 {
+                sum += x as f32;
+                n += 1;
+            }
+        }
+    }
+    (n > 0).then(|| sum / n as f32)
+}
+
+#[test]
+fn whip_swings_the_camera_across_the_cut() {
+    let s = whip_scene(json!({"whip": {"duration": 0.6, "angle": 0, "distance": 0.2}}));
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    let o = RenderOptions::new(64, 64);
+    let still = centroid_x(&r.render(0.3, o).unwrap()).unwrap();
+    assert!(
+        (still - 31.5).abs() < 1.0,
+        "centred before the whip: {still}"
+    );
+    // Panning right moves the picture left before the cut...
+    let leaving = centroid_x(&r.render(0.95, o).unwrap()).unwrap();
+    assert!(leaving < still - 4.0, "leaving: {leaving}");
+    // ...and the new shot arrives from the right, then settles.
+    let arriving = centroid_x(&r.render(1.05, o).unwrap()).unwrap();
+    assert!(arriving > still + 4.0, "arriving: {arriving}");
+    let settled = centroid_x(&r.render(1.5, o).unwrap()).unwrap();
+    assert!((settled - still).abs() < 1.0);
+}

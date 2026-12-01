@@ -4310,6 +4310,17 @@
             "null"
           ]
         },
+        "motion_blur": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MotionBlur"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Motion blur for exported frames inside this shot (overrides the\nexport's; previews draw sharp). Authoring builds."
+        },
         "move": {
           "anyOf": [
             {
@@ -4514,6 +4525,40 @@
           },
           "required": [
             "wipe"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whip pan: the camera swings away fast towards `angle`, the cut\nlands mid-swing, and the new shot swings in from the other side and\nsettles. Exports streak it with motion blur (32 subframes over a\nfull-frame shutter, or the shot's `motion_blur` if larger).",
+          "properties": {
+            "whip": {
+              "additionalProperties": false,
+              "properties": {
+                "angle": {
+                  "default": 0.0,
+                  "description": "Swing direction in degrees: 0 pans right (the picture streaks\nleft), 90 pans down.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "distance": {
+                  "default": 1.5,
+                  "description": "How far each half swings, in frame heights (1.5 by default).",
+                  "format": "float",
+                  "type": "number"
+                },
+                "duration": {
+                  "default": 0.3,
+                  "description": "Seconds, centred on the cut (0.3 by default).",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "whip"
           ],
           "type": "object"
         }

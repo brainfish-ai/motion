@@ -747,6 +747,39 @@ fn check_shots(cx: &mut Ctx) {
         if let Some(m) = &shot.camera_move {
             check_easing(cx, &m.easing, format!("{base}/move/easing"));
         }
+        #[cfg(feature = "authoring")]
+        if let Some(crate::shot::ShotTransition::Whip {
+            duration, distance, ..
+        }) = &shot.transition
+        {
+            cx.positive(
+                format!("{base}/transition/whip/duration"),
+                "whip duration",
+                *duration,
+            );
+            cx.positive(
+                format!("{base}/transition/whip/distance"),
+                "whip distance",
+                *distance as f64,
+            );
+        }
+        #[cfg(feature = "authoring")]
+        if let Some(mb) = &shot.motion_blur {
+            cx.range(
+                format!("{base}/motion_blur/samples"),
+                "motion blur samples",
+                mb.samples as f64,
+                2.0,
+                64.0,
+            );
+            cx.range(
+                format!("{base}/motion_blur/shutter"),
+                "motion blur shutter",
+                mb.shutter,
+                0.0,
+                1.0,
+            );
+        }
         start += shot.duration.max(0.0);
         let frames = start * fps;
         if k + 1 < scene.shots.len() && (frames - frames.round()).abs() > 1e-3 {
