@@ -9,6 +9,8 @@
 // the linker drops them.
 #![cfg_attr(not(feature = "authoring"), allow(dead_code, unused_imports))]
 
+#[cfg(feature = "authoring")]
+pub mod beats;
 pub mod camera;
 pub mod color;
 pub mod easing;
@@ -37,6 +39,8 @@ pub mod timeline;
 pub mod validate;
 pub mod value_de;
 
+#[cfg(feature = "authoring")]
+pub use beats::{Beats, Pulse};
 pub use camera::*;
 pub use color::*;
 pub use easing::*;

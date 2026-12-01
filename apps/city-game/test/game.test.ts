@@ -223,6 +223,20 @@ describe("busted and wasted", () => {
     expect(g.cam.shake).toBeGreaterThan(0.5);
   });
 
+  it("a crime counts once even if its event stays queued for several ticks", () => {
+    // The HUD drains events once per rendered frame, and a frame can run several
+    // ticks: a hijack still in the queue must not be charged again each tick.
+    const g = emptyGame();
+    const c = g.cars[5];
+    g.traffic.spawn(c, 0, 4, 4, 9, 0);
+    g.hero.x = c.x;
+    g.hero.z = c.z - 2.5;
+    g.step(press(ENTER));
+    for (let i = 0; i < 4; i++) g.step(NONE);
+    expect(g.events.filter((e) => e.type === "hijack")).toHaveLength(1);
+    expect(g.police.heat).toBeCloseTo(CRIME.hijack);
+  });
+
   it("wrecking a cop car nearby is a crime", () => {
     const g = emptyGame();
     const cop = g.cars.find((c) => c.police)!;
