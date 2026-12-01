@@ -513,11 +513,11 @@ impl Chain<'_> {
         }
         let mut p = [Vec3::ZERO; MAX_CHAIN + 1];
         let mut lens = [0.0f32; MAX_CHAIN];
-        for k in 0..=n {
-            p[k] = flat(self.at(w, k));
+        for (k, v) in p[..=n].iter_mut().enumerate() {
+            *v = flat(self.at(w, k));
         }
-        for k in 0..n {
-            lens[k] = (p[k + 1] - p[k]).length();
+        for (l, s) in lens.iter_mut().zip(p[..=n].windows(2)) {
+            *l = (s[1] - s[0]).length();
         }
         let total: f32 = lens[..n].iter().sum();
         if lens[..n].iter().any(|l| *l < 1e-6) {
@@ -529,8 +529,8 @@ impl Chain<'_> {
             // A straight chain can't choose a side: nudge its inner joints
             // the way it should bend.
             let mut pts = [Vec2::ZERO; MAX_CHAIN + 1];
-            for k in 0..=n {
-                pts[k] = p[k].truncate();
+            for (q, v) in pts.iter_mut().zip(&p[..=n]) {
+                *q = v.truncate();
             }
             let s = sign_of(self.bend, &pts[..=n]);
             let dir = (p[n] - p[0]).truncate().normalize_or(Vec2::X);
