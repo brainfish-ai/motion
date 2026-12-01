@@ -20,7 +20,7 @@ description: Make flat art read as inked and printed - hatching, ink outlines, p
 
 ## Hatching
 
-`hatch` lays parallel ink strokes wherever the image is darker than `hatch_threshold` (luminance 0..1). Strokes thicken as it gets darker, waver a little and break where the pen lifted. Below `cross_threshold` a second set crosses them. `hatch_scale` is the stroke spacing and `hatch_angle` the direction.
+`hatch` lays parallel ink strokes wherever the image is darker than `hatch_threshold` (luminance 0..1). Strokes thicken as it gets darker, waver a little and break where the pen lifted. Below `cross_threshold` a second set crosses them. `hatch_scale` is the stroke spacing and `hatch_angle` the direction. `hatch_follow` (0..1) bends the strokes to run along the forms: around outlines and through soft shading, the way a pen follows a cheek or a fold. Paint the shading in (soft gradient shapes on the shadow side) and the hatching follows it.
 
 ## Ink, Paper and Print
 
@@ -37,6 +37,10 @@ description: Make flat art read as inked and printed - hatching, ink outlines, p
 ## Light Shafts
 
 `post.rays` streams light from a point on screen (`from`, `[0, 0]` top left to `[1, 1]` bottom right) through everything brighter than `threshold`: rays through a doorway, sun through mist. `length` is how far they reach and `color` tints them.
+
+## Keeping Captions Crisp
+
+Set `"overlay": true` on a node (a caption, a title, a logo) to keep it and its children out of `stylise` and `rays`: it is drawn after them, sharp and on top of everything, with the same tone mapping and grade. Depth of field and line boil don't touch it either.
 
 ## Per Shot
 

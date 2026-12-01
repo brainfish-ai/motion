@@ -26,6 +26,8 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 `dof: {"focus": "hero", "aperture": 1.8}` keeps a node sharp and blurs what's nearer or farther. Use `distance` in metres instead of a node. `max_blur` caps the blur as a fraction of frame height. It's physical, so wide shots stay mostly sharp: pair it with a long lens (fov 15 to 30).
 
+`range` keeps a band of depth around the focus fully sharp. With an orthographic (2D) camera the blur is the plain depth gap, so blur a background by pushing it back: focus on the drawing, set `range` to cover its layers (a drawing's layers stack up to 10 units toward the camera), and move the background group back with `transform.position` z.
+
 ## Finishing
 
 `grain`, `vignette` and `chromatic_aberration` finish the image. `msaa` sets antialiasing samples. `color_management: "legacy"` reproduces old three.js colour handling.
