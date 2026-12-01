@@ -25,16 +25,16 @@ def group(name, parent, pos, rot=None):
 camo = lambda base, blot: {"color": base, "roughness": 0.75, "metalness": 0.1,
                            "surface": {"pattern": "noise", "color": blot, "scale": 0.7, "contrast": 0.95, "bump": 0.25}}
 materials = {
-    "camo": camo("#4c5236", "#2a2a1e"),
-    "camo_dark": camo("#3c4029", "#1e1f16"),
+    "camo": camo("#4f5636", "#2f331d"),
+    "camo_dark": camo("#40452c", "#272a18"),
     "steel": {"color": "#3a3c34", "roughness": 0.55, "metalness": 0.6},
     "track": {"color": "#1e1d1b", "roughness": 0.9, "surface": {"pattern": "gravel", "color": "#3a3530", "scale": 0.05, "contrast": 0.6, "bump": 0.9}},
     "rubber": {"color": "#151515", "roughness": 0.9},
     "glass": {"color": "#10181c", "roughness": 0.08, "metalness": 0.7},
     "headlight": {"color": "#ffffff", "emissive": "#fff1d8", "emissive_intensity": 6},
     "flash": {"color": "#ffd080", "emissive": "#ffb040", "emissive_intensity": 40, "unlit": True},
-    "sand": {"color": "#d9955a", "roughness": 0.95, "surface": {"pattern": "noise", "color": "#b8763e", "scale": 2.5, "contrast": 0.45, "bump": 0.5}},
-    "rut": {"color": "#a8683a", "roughness": 0.95},
+    "sand": {"color": "#d08a52", "roughness": 0.95, "surface": {"pattern": "noise", "color": "#a86836", "scale": 1.6, "contrast": 0.55, "bump": 0.8}},
+    "rut": {"color": "#bf7c48", "roughness": 0.95},
     "rock": {"color": "#9a7458", "roughness": 0.9, "surface": {"pattern": "rock", "color": "#6a4a38", "scale": 0.3, "bump": 0.9}},
     "brush": {"color": "#7a6448", "roughness": 1},
     "crate": {"color": "#8a8478", "roughness": 0.8, "surface": {"pattern": "stucco", "color": "#6a645a", "scale": 0.4, "contrast": 0.4}},
@@ -116,9 +116,9 @@ N["track_dust"] = {"parent": T, "transform": {"position": [0, 0.3, 3.8]}, "parti
                    "emitter": {"box": {"size": [3.6, 0.3, 0.6]}}, "direction": [0, 0.6, 1], "spread": 50, "drag": 1.0, "gravity": [0, 0.2, 0], "trail": True, "colors": ["#d8a878", "#c89868"]}}
 
 # --- desert ----------------------------------------------------------------------
-N["dunes"] = {"transform": {"position": [0, -0.4, -40]}, "mesh": {"geometry": {"terrain": {"size": [600, 600], "resolution": 220, "height": 4, "scale": 60,
+N["dunes"] = {"transform": {"position": [0, -0.4, -40]}, "mesh": {"geometry": {"terrain": {"size": [600, 600], "resolution": 220, "height": 6, "scale": 38,
               "flat": {"center": [0, 40], "radius": 40, "falloff": 60}, "seed": 4}}, "material": "sand", "cast_shadows": False}}
-N["far_dunes"] = {"transform": {"position": [0, -2, -420]}, "mesh": {"geometry": {"terrain": {"size": [1600, 500], "resolution": 200, "height": 28, "scale": 120,
+N["far_dunes"] = {"transform": {"position": [0, -2, -420]}, "mesh": {"geometry": {"terrain": {"size": [1600, 500], "resolution": 200, "height": 34, "scale": 90, "ridged": True,
                   "flat": {"center": [0, 240], "radius": 200, "falloff": 120}, "seed": 8}}, "material": "sand", "cast_shadows": False}}
 N["rocks"] = {"parent": "dunes", "mesh": {"geometry": {"icosahedron": {"radius": 1}}, "material": "rock",
               "instances": {"on_terrain": {"terrain": "dunes", "count": 500, "area": [160, 200], "scale": [0.08, 0.5], "squash": 0.5, "tilt": 30, "sink": 0.1, "clump": 0.6,
@@ -127,7 +127,7 @@ N["brush"] = {"parent": "dunes", "mesh": {"geometry": {"cone": {"radius": 0.03, 
               "instances": {"on_terrain": {"terrain": "dunes", "count": 5000, "area": [160, 200], "scale": [0.3, 0.8], "squash": 0.4, "tilt": 55, "clump": 0.95,
                             "exclude": [{"center": [0, 40], "radius": 9}], "colors": ["#ffffff", "#c8a880"]}}}}
 # old tread ruts in the sand and a few supply crates
-N["ruts"] = {"transform": {"position": [0, -0.37, -30]}, "mesh": {"geometry": box([0.62, 0.02, 80]), "material": "rut", "cast_shadows": False,
+N["ruts"] = {"transform": {"position": [0, -0.37, -30]}, "mesh": {"geometry": box([0.5, 0.01, 80]), "material": "rut", "cast_shadows": False,
              "instances": {"list": [{"position": [-1.66, 0, 0]}, {"position": [1.66, 0, 0]}, {"position": [6.5, 0, 10], "rotation": [0, 12, 0]}, {"position": [9.8, 0, 10], "rotation": [0, 12, 0]}]}}}
 N["crates"] = {"transform": {"position": [-26, 0.4, -18]}, "mesh": {"geometry": box([2.4, 1.2, 1.4]), "material": "crate",
                "instances": {"list": [{"position": [0, 0, 0]}, {"position": [2.6, 0, 0.3], "rotation": [0, 8, 0]}, {"position": [1.3, 1.2, 0.1], "rotation": [0, -5, 0]},
@@ -145,30 +145,30 @@ tracks = {
     "dust_on": {"target": "blast_dust", "property": "opacity", "keyframes": [kf(0, 0), kf(FIRE, 0, "ease_out_quad"), kf(FIRE + 0.15, 0.6), kf(FIRE + 0.5, 0.6, "ease_in_quad"), kf(FIRE + 3.0, 0)]},
     "tracks_on": {"target": "track_dust", "property": "opacity", "keyframes": [kf(0, 0), kf(DRIVE, 0, "ease_in_out_sine"), kf(DRIVE + 1.2, 0.8)]},
     "drive": {"target": T, "property": "position", "keyframes": [kf(0, [0, 0, 0]), kf(DRIVE, [0, 0, 0], "ease_in_quad"), kf(DRIVE + 2, [0, 0, -SPEED]), kf(DUR, [0, 0, -SPEED * (DUR - DRIVE - 1)], None)]},
-    "traverse": {"target": TU, "property": "rotation", "keyframes": [kf(0, [0, 0, 0]), kf(1.0, [0, 0, 0], "ease_in_out_sine"), kf(4.6, [0, 0, 0]), kf(11.6, [0, 0, 0], "ease_in_out_sine"), kf(13.4, [0, -28, 0], "ease_in_out_sine"), kf(15.0, [0, 0, 0])]},
+    "traverse": {"target": TU, "property": "rotation", "keyframes": [kf(0, [0, 0, 0]), kf(1.0, [0, 0, 0], "ease_in_out_sine"), kf(4.6, [0, 0, 0]), kf(9.4, [0, 0, 0], "ease_in_out_sine"), kf(10.6, [0, -22, 0], "ease_in_out_sine"), kf(11.8, [0, 0, 0])]},
     "elevate": {"target": G, "property": "rotation", "keyframes": [kf(0, [0, 0, 0]), kf(2.5, [0, 0, 0], "ease_in_out_sine"), kf(4.6, [4, 0, 0]), kf(FIRE + 1, [4, 0, 0], "ease_in_out_sine"), kf(FIRE + 2.5, [0, 0, 0])]},
 }
 tracks["drive"]["keyframes"][2]["easing"] = "linear"
 
 lights = {
-    "sky": {"ambient": {"color": "#c8d4ec", "intensity": 0.55}},
-    "sun": {"directional": {"color": "#fff0d8", "intensity": 3.0, "direction": [0.55, -0.62, 0.55], "cast_shadows": True}},
+    "sky": {"ambient": {"color": "#e8d6bc", "intensity": 0.6}},
+    "sun": {"directional": {"color": "#ffe8c8", "intensity": 2.8, "direction": [0.55, -0.62, 0.55], "cast_shadows": True}},
     "head_l": {"spot": {"color": "#fff1d8", "intensity": 30, "position": [-1.45, 1.62, -3.6], "target": [-2, 0, -20], "angle": 26, "penumbra": 0.6, "parent": T}},
     "head_r": {"spot": {"color": "#fff1d8", "intensity": 30, "position": [1.45, 1.62, -3.6], "target": [2, 0, -20], "angle": 26, "penumbra": 0.6, "parent": T}},
 }
 shots = [
-    {"name": "turntable", "duration": 5, "camera": {"position": [-9, 3.4, -10], "target": [0, 1.5, 0], "fov": 40},
+    {"name": "turntable", "duration": 5, "camera": {"position": [-12, 6.2, -13], "target": [0, 1.0, 0], "fov": 38},
      "move": {"preset": "orbit", "duration": 8, "easing": "linear"}},
     {"name": "fire", "duration": 3, "camera": {"position": [-11, 2.0, -14], "target": [0, 1.8, -2], "fov": 42},
      "to": {"position": [-10, 2.2, -13]}},
     {"name": "rolling", "duration": 1, "follow": T, "camera": {"position": [15, 2.6, -2], "target": [0, 1.3, 0], "fov": 38},
      "to": {"position": [15, 2.6, -1]}},
-    {"name": "turret close-up", "duration": 3, "follow": T, "camera": {"position": [-4.6, 4.6, -5.2], "target": [0, 2.2, 0.4], "fov": 42},
-     "to": {"position": [-3.6, 4.1, -3.8], "target": [0, 2.2, 0.8]}},
+    {"name": "turret close-up", "duration": 3, "follow": T, "camera": {"position": [-6.8, 3.3, -7.6], "target": [0, 1.7, 0.2], "fov": 42},
+     "to": {"position": [-5.8, 3.1, -6.4], "target": [0, 1.8, 0.4]}},
     {"name": "head-on", "duration": 3, "follow": T, "camera": {"position": [0.8, 1.5, -15], "target": [0, 1.7, 0], "fov": 36},
      "to": {"position": [0.6, 1.3, -12]}},
-    {"name": "hero", "duration": 2, "follow": T, "camera": {"position": [6.5, 1.0, -7.5], "target": [0, 1.7, 0], "fov": 44},
-     "to": {"position": [5.8, 1.1, -6.8]}},
+    {"name": "hero", "duration": 2, "follow": T, "camera": {"position": [9, 2.0, -9.5], "target": [0, 1.4, 0.4], "fov": 42},
+     "to": {"position": [8.2, 1.9, -8.6]}},
 ]
 assert abs(sum(s["duration"] for s in shots) - DUR) < 1e-6
 
@@ -181,10 +181,10 @@ scene = {
     "camera": {"fov": 40, "near": 0.1, "far": 2000},
     "shots": shots,
     "lighting": {"rig": None, "lights": lights, "shadows": {"softness": 1.5, "strength": 0.7}},
-    "environment": {"background": {"sky": {"zenith": "#7fa6d8", "horizon": "#f0dcc0", "sun": {"azimuth": -140, "elevation": 38}, "clouds": None, "haze": 0.6}},
-                    "fog": {"density": 0.0025}, "reflections": "sunset"},
+    "environment": {"background": {"sky": {"zenith": "#c9b79a", "horizon": "#ecd2ac", "sun": {"azimuth": -140, "elevation": 38}, "clouds": None, "haze": 0.9}},
+                    "fog": {"density": 0.004}, "reflections": "sunset"},
     "post": {"bloom": 0.4, "vignette": 0.25, "grain": 0.03, "tone_mapping": "agx", "msaa": 4,
-             "grade": {"contrast": 1.08, "saturation": 1.12, "temperature": 0.1, "highlights": "#fff0d8", "split": 0.15}},
+             "grade": {"contrast": 1.1, "saturation": 1.05, "temperature": 0.15, "highlights": "#fff0d8", "split": 0.15}},
     "materials": materials,
     "nodes": N,
     "timeline": {"duration": DUR, "loop": "once", "tracks": tracks},

@@ -21,16 +21,16 @@
    "duration": 5,
    "camera": {
     "position": [
-     -9,
-     3.4,
-     -10
+     -12,
+     6.2,
+     -13
     ],
     "target": [
      0,
-     1.5,
+     1.0,
      0
     ],
-    "fov": 40
+    "fov": 38
    },
    "move": {
     "preset": "orbit",
@@ -93,27 +93,27 @@
    "follow": "tank",
    "camera": {
     "position": [
-     -4.6,
-     4.6,
-     -5.2
+     -6.8,
+     3.3,
+     -7.6
     ],
     "target": [
      0,
-     2.2,
-     0.4
+     1.7,
+     0.2
     ],
     "fov": 42
    },
    "to": {
     "position": [
-     -3.6,
-     4.1,
-     -3.8
+     -5.8,
+     3.1,
+     -6.4
     ],
     "target": [
      0,
-     2.2,
-     0.8
+     1.8,
+     0.4
     ]
    }
   },
@@ -148,22 +148,22 @@
    "follow": "tank",
    "camera": {
     "position": [
-     6.5,
-     1.0,
-     -7.5
+     9,
+     2.0,
+     -9.5
     ],
     "target": [
      0,
-     1.7,
-     0
+     1.4,
+     0.4
     ],
-    "fov": 44
+    "fov": 42
    },
    "to": {
     "position": [
-     5.8,
-     1.1,
-     -6.8
+     8.2,
+     1.9,
+     -8.6
     ]
    }
   }
@@ -173,14 +173,14 @@
   "lights": {
    "sky": {
     "ambient": {
-     "color": "#c8d4ec",
-     "intensity": 0.55
+     "color": "#e8d6bc",
+     "intensity": 0.6
     }
    },
    "sun": {
     "directional": {
-     "color": "#fff0d8",
-     "intensity": 3.0,
+     "color": "#ffe8c8",
+     "intensity": 2.8,
      "direction": [
       0.55,
       -0.62,
@@ -236,18 +236,18 @@
  "environment": {
   "background": {
    "sky": {
-    "zenith": "#7fa6d8",
-    "horizon": "#f0dcc0",
+    "zenith": "#c9b79a",
+    "horizon": "#ecd2ac",
     "sun": {
      "azimuth": -140,
      "elevation": 38
     },
     "clouds": null,
-    "haze": 0.6
+    "haze": 0.9
    }
   },
   "fog": {
-   "density": 0.0025
+   "density": 0.004
   },
   "reflections": "sunset"
  },
@@ -258,33 +258,33 @@
   "tone_mapping": "agx",
   "msaa": 4,
   "grade": {
-   "contrast": 1.08,
-   "saturation": 1.12,
-   "temperature": 0.1,
+   "contrast": 1.1,
+   "saturation": 1.05,
+   "temperature": 0.15,
    "highlights": "#fff0d8",
    "split": 0.15
   }
  },
  "materials": {
   "camo": {
-   "color": "#4c5236",
+   "color": "#4f5636",
    "roughness": 0.75,
    "metalness": 0.1,
    "surface": {
     "pattern": "noise",
-    "color": "#2a2a1e",
+    "color": "#2f331d",
     "scale": 0.7,
     "contrast": 0.95,
     "bump": 0.25
    }
   },
   "camo_dark": {
-   "color": "#3c4029",
+   "color": "#40452c",
    "roughness": 0.75,
    "metalness": 0.1,
    "surface": {
     "pattern": "noise",
-    "color": "#1e1f16",
+    "color": "#272a18",
     "scale": 0.7,
     "contrast": 0.95,
     "bump": 0.25
@@ -327,18 +327,18 @@
    "unlit": true
   },
   "sand": {
-   "color": "#d9955a",
+   "color": "#d08a52",
    "roughness": 0.95,
    "surface": {
     "pattern": "noise",
-    "color": "#b8763e",
-    "scale": 2.5,
-    "contrast": 0.45,
-    "bump": 0.5
+    "color": "#a86836",
+    "scale": 1.6,
+    "contrast": 0.55,
+    "bump": 0.8
    }
   },
   "rut": {
-   "color": "#a8683a",
+   "color": "#bf7c48",
    "roughness": 0.95
   },
   "rock": {
@@ -2597,8 +2597,8 @@
        600
       ],
       "resolution": 220,
-      "height": 4,
-      "scale": 60,
+      "height": 6,
+      "scale": 38,
       "flat": {
        "center": [
         0,
@@ -2630,8 +2630,9 @@
        500
       ],
       "resolution": 200,
-      "height": 28,
-      "scale": 120,
+      "height": 34,
+      "scale": 90,
+      "ridged": true,
       "flat": {
        "center": [
         0,
@@ -2744,8 +2745,8 @@
     "geometry": {
      "box": {
       "size": [
-       0.62,
-       0.02,
+       0.5,
+       0.01,
        80
       ]
      }
@@ -3146,7 +3147,7 @@
       ]
      },
      {
-      "t": 11.6,
+      "t": 9.4,
       "value": [
        0,
        0,
@@ -3155,16 +3156,16 @@
       "easing": "ease_in_out_sine"
      },
      {
-      "t": 13.4,
+      "t": 10.6,
       "value": [
        0,
-       -28,
+       -22,
        0
       ],
       "easing": "ease_in_out_sine"
      },
      {
-      "t": 15.0,
+      "t": 11.8,
       "value": [
        0,
        0,
