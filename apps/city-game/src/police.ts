@@ -85,7 +85,9 @@ export class Police {
       if (d < 50 && this.clear(c.x, c.z, h.x, h.z)) this.seen = true;
       this.chase(c, d);
     }
-    if (stars > 0) {
+    // Keep cooling below one star too, or the leftover heat (up to 0.99) never
+    // goes and the next small crime brings a star straight back.
+    if (this.heat > 0) {
       this.unseen = this.seen ? 0 : this.unseen + DT;
       if (this.unseen > 6) this.heat = Math.max(0, this.heat - 0.14 * DT * (this.unseen > 14 ? 2 : 1));
     }

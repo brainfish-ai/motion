@@ -140,6 +140,11 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"duration\": 2, \"loop\": \"loop\", \"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"opacity\", \"keyframes\": [{\"t\": 0, \"value\": 0}, {\"t\": 2, \"value\": 1}]}}}, \"exports\": {\"x\": {\"preset\": \"x_1x1\"}}}"
   },
+  "missing_beats": {
+    "description": "A track uses in_beats or pulse, but timeline.beats has no bpm or fewer than two ascending times.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"duration\": 2, \"tracks\": {\"p\": {\"target\": \"a\", \"property\": \"opacity\", \"pulse\": {\"from\": 0.5, \"to\": 1}}}}}"
+  },
   "missing_clip": {
     "description": "A state scrubs a clip but names none.",
     "mode": "final",
@@ -148,7 +153,7 @@
   "missing_field": {
     "description": "A required field is missing.",
     "mode": "final",
-    "scene": "{\"timeline\": {\"tracks\": {\"spin\": {\"target\": \"orb\", \"property\": \"rotation\"}}}}"
+    "scene": "{\"nodes\": {\"orb\": {}}, \"timeline\": {\"tracks\": {\"spin\": {\"target\": \"orb\", \"keyframes\": []}}}}"
   },
   "multiple_content": {
     "description": "A node has more than one of `mesh`, `text` and `particles`.",

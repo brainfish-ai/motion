@@ -150,6 +150,9 @@ export class Game {
 
   /** Advance one fixed tick with this tick's input. */
   step(input: Sample): void {
+    // Events stay queued until the HUD drains them once per rendered frame,
+    // which can be several ticks later: only this tick's events are new.
+    const fresh = this.events.length;
     // Busted or wasted: a beat on the scene before the respawn; controls are dead.
     if (this.down) {
       if (this.tick >= this.down.until) {
@@ -214,7 +217,7 @@ export class Game {
     this.wrecks();
     this.missions.step();
     this.fx.step(this.cars, this.tick);
-    for (const e of this.events) {
+    for (const e of this.events.slice(fresh)) {
       if (e.type === "hijack") {
         const seen = this.police.cops.some((c) => Math.hypot(c.x - hero.x, c.z - hero.z) < 60);
         this.police.crime(seen ? CRIME.hijackSeen : CRIME.hijack);
