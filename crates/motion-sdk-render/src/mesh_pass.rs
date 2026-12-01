@@ -1429,11 +1429,13 @@ impl MeshPass {
                     }
                 }
                 #[cfg(feature = "motion-graphics")]
-                let at = weights.len() as f32;
-                if let Some(&[_, b]) = skin.weights.iter().find(|h| h[0] == at) {
-                    let b = b.clamp(0.0, (bones.len() - 1) as f32);
-                    let (k, f) = (b as u8, b.fract());
-                    best = [(k, 1.0 - f), (k.saturating_add(1), f), (0, 0.0), (0, 0.0)];
+                {
+                    let vi = weights.len() as f32;
+                    if let Some(&[_, b]) = skin.weights.iter().find(|h| h[0] == vi) {
+                        let b = b.clamp(0.0, (bones.len() - 1) as f32);
+                        let (k, f) = (b as u8, b.fract());
+                        best = [(k, 1.0 - f), (k.saturating_add(1), f), (0, 0.0), (0, 0.0)];
+                    }
                 }
                 let sum: f32 = best.iter().map(|b| b.1).sum::<f32>().max(1e-30);
                 weights.push((best.map(|b| b.0), best.map(|b| b.1 / sum)));
