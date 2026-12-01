@@ -620,7 +620,8 @@ fn check_templates(cx: &mut Ctx, authored: &Scene) {
     for (id, node) in &authored.nodes {
         let base = pointer(["nodes", id]);
         if node.use_prefab.is_some() || node.repeat.is_some() {
-            check_id(cx, id, &base, "node");
+            // Copies are named `<id>.<...>`, so the template's own id is plain.
+            check_id(cx, id, &base, "templated node");
         }
         if let Some(r) = &node.repeat {
             if r.layouts() != 1 {
@@ -1282,13 +1283,29 @@ fn check_materials(cx: &mut Ctx) {
     }
 }
 
-fn check_id(cx: &mut Ctx, id: &str, path: &str, what: &str) {
-    let ok = !id.is_empty()
+/// A plain id: 1-64 chars of `[A-Za-z0-9_-]`, not starting with `$`.
+fn plain_id(id: &str) -> bool {
+    !id.is_empty()
         && id.len() <= 64
         && id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-        && !id.starts_with('$');
+        && !id.starts_with('$')
+}
+
+/// Node and track ids may also be generated ones, as written by
+/// `motion-sdk expand`: plain ids joined by `.` (prefab copies, repeats,
+/// chunks) or `#` (SVG parts), e.g. `city.lamp_2` or `pip#arm.rest`.
+fn generated_id(id: &str) -> bool {
+    id.len() <= 255 && id.split(['.', '#']).all(plain_id)
+}
+
+fn check_id(cx: &mut Ctx, id: &str, path: &str, what: &str) {
+    let ok = if matches!(what, "node" | "track") {
+        generated_id(id)
+    } else {
+        plain_id(id)
+    };
     if !ok {
         let fixed: String = id
             .chars()
@@ -1309,7 +1326,7 @@ fn check_id(cx: &mut Ctx, id: &str, path: &str, what: &str) {
         cx.report.error(
             "invalid_id",
             path.to_string(),
-            format!("{what} id `{id}` must be 1-64 chars of [A-Za-z0-9_-] (ids are used in JSON Pointer paths)"),
+            format!("{what} id `{id}` must be 1-64 chars of [A-Za-z0-9_-] (ids are used in JSON Pointer paths){}", if matches!(what, "node" | "track") { "; expanded scenes may join such ids with `.` or `#`" } else { "" }),
             format!("rename it to `{fixed}`"),
         );
     }
@@ -3211,6 +3228,24 @@ mod tests {
         let i = issues(json!({"nodes": {"my node": {}}}), Mode::Final);
         assert_eq!(i[0].code, "invalid_id");
         assert!(i[0].suggested_fix.contains("my_node"));
+        // Expanded scenes keep their generated ids (`.` and `#` joins)...
+        let ok = json!({"nodes": {"pip": {}, "pip#arm": {"parent": "pip"}, "pip#arm.rest": {}, "city.lamp_2": {}},
+            "timeline": {"duration": 1, "tracks": {"m.1": {"target": "pip#arm", "property": "opacity", "keyframes": [{"t": 0, "value": 1}]}}}});
+        let codes: Vec<_> = issues(ok, Mode::Final)
+            .into_iter()
+            .map(|i| i.code)
+            .collect();
+        assert!(!codes.contains(&"invalid_id".to_string()), "{codes:?}");
+        // ...but empty segments, other ids and template ids stay plain.
+        for doc in [
+            json!({"nodes": {"a..b": {}}}),
+            json!({"nodes": {"a#": {}}}),
+            json!({"materials": {"m.1": {}}}),
+            json!({"prefabs": {"p": {"nodes": {"x": {}}}}, "nodes": {"a.b": {"use": "p"}}}),
+        ] {
+            let i = issues(doc.clone(), Mode::Final);
+            assert!(i.iter().any(|i| i.code == "invalid_id"), "{doc}");
+        }
     }
 
     #[test]
