@@ -2691,6 +2691,13 @@ export interface Shadows {
  */
 export interface Shape {
   /**
+   * Contour mesh: drop `grid` cells (keeping a one-cell margin) where the
+   * material's image has no pixel with more alpha than this (0..1).
+   *
+   * Range: min 0, max 1.
+   */
+  alpha?: number | null;
+  /**
    * Cubic Bézier chain `[p0, c0, c1, p1, c2, c3, p2, ...]` (3k+1 points).
    * Filled shapes close back to `p0`; strokes stay open unless `closed`.
    */
@@ -2708,15 +2715,17 @@ export interface Shape {
    */
   ellipse?: Vec2 | null;
   /**
+   * Image mesh: cut the fill (an image layer's `rect`) into a grid of
+   * `[columns, rows]` cells over its bounds, so `skin` bones bend it
+   * smoothly. Vertices are numbered row by row from the top left,
+   * `columns + 1` per row.
+   */
+  grid?: Vec2 | null;
+  /**
    * Open polyline through these `[x, y]` points, drawn as a `stroke`
    * (an ink or brush line; `smooth` rounds it into a curve).
    */
   line?: Vec2[] | null;
-  /**
-   * Cut the fill into a triangle mesh (an image layer's `rect`), so
-   * `skin` bones bend it smoothly instead of only turning it.
-   */
-  mesh?: ShapeMesh | null;
   /**
    * Alternative outlines for a `polygon`, `line` or `bezier`, each with
    * the same number of points. The node's `morph` track blends between
@@ -2763,44 +2772,24 @@ export interface Shape {
    */
   taper?: Vec2 | null;
   /**
+   * Triangles of the hand-made mesh: indices into `vertices`, three per
+   * triangle, e.g. `[0, 1, 2, 0, 2, 3]`.
+   */
+  triangles?: number[];
+  /**
    * Draw only this part of the outline, as fractions of its length
    * `[start, end]` (stroke draw-on effects; fills ignore it).
    */
   trim?: Vec2 | null;
   /**
+   * Hand-made image mesh: `[x, y]` points in the shape's space (UVs
+   * follow its bounds), used instead of a `grid`.
+   */
+  vertices?: Vec2[];
+  /**
    * Hand wobble: waver the stroke width by up to this fraction (0..1).
    */
   wobble?: number;
-}
-
-/**
- * How a filled shape is cut into triangles for bending. A grid over the
- * shape's bounds by default; `alpha` trims it to the image's outline;
- * `vertices` and `triangles` give a hand-made mesh instead. Grid vertices
- * are numbered row by row from the top left, `columns + 1` per row.
- */
-export interface ShapeMesh {
-  /**
-   * Contour mesh: drop grid cells (keeping a one-cell margin) where the
-   * material's image has no pixel with more alpha than this (0..1).
-   *
-   * Range: min 0, max 1.
-   */
-  alpha?: number | null;
-  /**
-   * `[columns, rows]` of grid cells over the shape's bounds.
-   * @default [8, 8]
-   */
-  grid?: Vec2;
-  /**
-   * Triangles of the hand-made mesh: three indices into `vertices`.
-   */
-  triangles?: Vec3[];
-  /**
-   * Hand-made mesh points `[x, y]` in the shape's space (UVs follow the
-   * shape's bounds); replaces the grid.
-   */
-  vertices?: Vec2[];
 }
 
 /**
@@ -3072,11 +3061,11 @@ export interface Skin {
    */
   bones: string[];
   /**
-   * Hand weights that override the automatic ones: vertex index to one
-   * weight per bone, in `bones` order (normalised; the four largest
-   * count), e.g. `{"12": [0, 1, 0]}`.
+   * Hand weights that override the automatic ones: `[vertex, bone]`
+   * pins a vertex to a bone (its index in `bones`); a fraction blends to
+   * the next bone, e.g. `[12, 1.5]` is half `bones[1]`, half `bones[2]`.
    */
-  weights?: Record<string, never>;
+  weights?: Vec2[];
 }
 
 /**
