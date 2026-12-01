@@ -27,6 +27,8 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   - `{"flash": {"color": "#fff", "duration": 0.25}}`
   - `{"fade": {"color": "#000", "duration": 0.5}}` (through a colour)
   - `{"wipe": {"color": "#1a8cff", "duration": 0.4, "angle": 90}}`, a solid panel that sweeps across by the cut and then sweeps on to reveal the next shot (0 is left to right, 90 top to bottom)
+  - `{"whip": {"duration": 0.3, "angle": 0, "distance": 1.5}}`, a whip pan: the camera swings out fast (0 pans right, 90 down), cuts mid-swing and swings into the next shot. Exports streak it with 32-subframe motion blur.
+  - A shot's `"motion_blur": {"samples": 12, "shutter": 0.5}` blurs exported frames in that shot only (it overrides the export's).
   - With `"camera": {}`, shots just mark beats. Toggle each beat's group with an `opacity` track.
 - Vector shapes: `"geometry": {"shape": {...}}` takes exactly one of these. They lie flat facing +z, and UVs span the bounding box, so gradient maps fit them.
   - `rect: [w, h]`, with `radius` for rounded corners

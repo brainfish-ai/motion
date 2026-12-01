@@ -53,10 +53,7 @@ impl<'a> FrameRenderer<'a> {
     /// The frame shown at time `t` (motion blur and captions included), for
     /// stills at arbitrary times.
     pub fn at(&mut self, t: f64) -> Result<Image, ExportError> {
-        let times: Vec<f64> = match self.export.motion_blur {
-            Some(mb) => mb.offsets(self.export.fps).map(|o| t + o).collect(),
-            None => vec![t],
-        };
+        let times = self.times(t);
         let mut img = self.blend(&times)?;
         if let Some(c) = &mut self.captions {
             c.apply(&mut img, t);
@@ -67,8 +64,18 @@ impl<'a> FrameRenderer<'a> {
     /// Frame `i` without captions (`i` may be `frame_count()`, the frame a
     /// loop wraps to).
     pub fn scene_frame(&mut self, i: u64) -> Result<Image, ExportError> {
-        let times = self.export.subframe_times(i);
+        let times = self.times(self.export.frame_time(i));
         self.blend(&times)
+    }
+
+    /// Subframe times for the frame at `t`: a shot's own `motion_blur` (or
+    /// a whip's) wins over the export's.
+    fn times(&self, t: f64) -> Vec<f64> {
+        let shot = motion_sdk_spec::shot::motion_blur_at(self.renderer.shots(), t);
+        match shot.or(self.export.motion_blur) {
+            Some(mb) => mb.offsets(self.export.fps).map(|o| t + o).collect(),
+            None => vec![t],
+        }
     }
 
     /// The average of the frames at `times`, blended in linear light.
