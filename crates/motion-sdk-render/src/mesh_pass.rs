@@ -1429,16 +1429,11 @@ impl MeshPass {
                     }
                 }
                 #[cfg(feature = "motion-graphics")]
-                if let Some(hand) = skin.weights.get(&(weights.len() as u32)) {
-                    best = [(0, 0.0); 4];
-                    for (k, &w) in hand.iter().enumerate().take(bones.len()) {
-                        if let Some(slot) = (0..4).min_by(|&i, &j| best[i].1.total_cmp(&best[j].1))
-                        {
-                            if w > best[slot].1 {
-                                best[slot] = (k as u8, w);
-                            }
-                        }
-                    }
+                let at = weights.len() as f32;
+                if let Some(&[_, b]) = skin.weights.iter().find(|h| h[0] == at) {
+                    let b = b.clamp(0.0, (bones.len() - 1) as f32);
+                    let (k, f) = (b as u8, b.fract());
+                    best = [(k, 1.0 - f), (k.saturating_add(1), f), (0, 0.0), (0, 0.0)];
                 }
                 let sum: f32 = best.iter().map(|b| b.1).sum::<f32>().max(1e-30);
                 weights.push((best.map(|b| b.0), best.map(|b| b.1 / sum)));
@@ -1509,7 +1504,7 @@ impl MeshPass {
         let Geometry::Shape(s) = &mesh.geometry else {
             return None;
         };
-        let cut = (s.mesh.as_ref()?.alpha? * 255.0) as u8;
+        let cut = (s.alpha? * 255.0) as u8;
         let map = scene
             .materials
             .get(mesh.material.as_deref()?)?
