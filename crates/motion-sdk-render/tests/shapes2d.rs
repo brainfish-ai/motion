@@ -129,3 +129,38 @@ fn clips_mask_descendants_and_text() {
         at(&img, 0.2, 0.0)
     );
 }
+
+#[test]
+fn tracks_draw_a_stroke_on_with_trim() {
+    let scene: Scene = serde_json::from_value(json!({
+        "camera": {"projection": "orthographic", "position": [0, 0, 10], "target": [0, 0, 0], "ortho_height": 4},
+        "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "materials": {"red": {"color": "#ff0000", "unlit": true}},
+        "nodes": {"ring": {"mesh": {"geometry": {"shape": {"circle": 1.5, "stroke": 0.2, "trim": [0, 0.25]}}, "material": "red"}}},
+        "timeline": {"duration": 2, "loop": "once", "tracks": {
+            "draw": {"target": "ring", "property": "trim_end",
+                "keyframes": [{"t": 0, "value": 0}, {"t": 2, "value": 1}]}
+        }}
+    }))
+    .unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let ink = |r: &mut motion_sdk_render::Renderer, t: f64| {
+        let img = r.render(t, RenderOptions::new(S, S)).unwrap();
+        (0..S * S)
+            .filter(|i| img.pixel(i % S, i / S)[0] > 128)
+            .count()
+    };
+    let (start, half, full) = (ink(&mut r, 0.0), ink(&mut r, 1.0), ink(&mut r, 2.0));
+    assert_eq!(start, 0, "nothing drawn at trim_end 0");
+    assert!(half > 0 && full > 0);
+    let k = half as f32 / full as f32;
+    assert!(
+        (0.4..0.6).contains(&k),
+        "half drawn at t=1: {half} of {full}"
+    );
+    // Scrubbing back undoes it (the mesh rebuilds whenever the trim changes).
+    assert_eq!(ink(&mut r, 0.0), 0);
+}

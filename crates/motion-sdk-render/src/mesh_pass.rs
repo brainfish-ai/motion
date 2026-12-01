@@ -26,6 +26,10 @@ pub const MAX_MATERIALS: usize = 128;
 pub const SHADOW_SIZE: u32 = 2048;
 /// Most sun shadow cascades.
 const MAX_CASCADES: usize = 4;
+/// Extra vertices (and triangles) an animated-trim mesh reserves over its
+/// whole outline, for the points a trim adds where it cuts.
+#[cfg(feature = "motion-graphics")]
+const TRIM_SLACK: usize = 64;
 /// Casters spanning more than this (radius, world units) get cascades by
 /// default.
 const AUTO_CASCADE_RADIUS: f32 = 25.0;
@@ -227,12 +231,14 @@ enum DeformKind {
         cell: f32,
     },
     /// A shape blended through its `morph` outlines by the node's `morph`
-    /// value, re-tessellated when the value changes.
+    /// value, or with an animated stroke `trim`, re-tessellated when either
+    /// changes.
     #[cfg(feature = "motion-graphics")]
     Morph {
         node: u32,
         shape: Box<motion_sdk_spec::Shape>,
-        last: f32,
+        /// Last morph, trim start and trim end.
+        last: [f32; 3],
     },
     #[cfg(feature = "models")]
     Clip {
@@ -1247,8 +1253,9 @@ impl MeshPass {
         None
     }
 
-    /// A shape with `morph` outlines gets its own mesh, re-tessellated
-    /// whenever its node's `morph` value changes. `None` for anything else.
+    /// A shape with `morph` outlines, or a stroke whose `trim` a track
+    /// animates (`trimmed`), gets its own mesh, re-tessellated whenever its
+    /// node's `morph` or trim changes. `None` for anything else.
     #[cfg(feature = "motion-graphics")]
     fn morph_index(
         &mut self,
@@ -1256,25 +1263,35 @@ impl MeshPass {
         queue: &wgpu::Queue,
         node: u32,
         g: &Geometry,
+        trimmed: bool,
     ) -> Option<u32> {
         let Geometry::Shape(shape) = g else {
             return None;
         };
-        if shape.morph.is_empty() {
+        let trimmed = trimmed && shape.stroke.is_some();
+        if shape.morph.is_empty() && !trimmed {
             return None;
         }
-        // Room for the most points any blend can have: every point distinct.
+        // Room for the most points any blend can have: every point distinct,
+        // and the whole outline (trims only remove from it).
         let mut spread = shape.morphed(0.0);
-        let n = spread.points().map_or(0, Vec::len);
-        let unique: Vec<[f32; 2]> = (0..n).map(|i| [i as f32, (i * i) as f32 * 0.01]).collect();
-        if spread.polygon.is_some() {
-            spread.polygon = Some(unique);
-        } else if spread.line.is_some() {
-            spread.line = Some(unique);
-        } else {
-            spread.bezier = Some(unique);
+        spread.trim = None;
+        if !shape.morph.is_empty() {
+            let n = spread.points().map_or(0, Vec::len);
+            let unique: Vec<[f32; 2]> = (0..n).map(|i| [i as f32, (i * i) as f32 * 0.01]).collect();
+            if spread.polygon.is_some() {
+                spread.polygon = Some(unique);
+            } else if spread.line.is_some() {
+                spread.line = Some(unique);
+            } else {
+                spread.bezier = Some(unique);
+            }
         }
-        let cap = geometry::build(&Geometry::Shape(spread));
+        let mut cap = geometry::build(&Geometry::Shape(spread));
+        // A trim cuts a closed outline open: a few more points at the cuts.
+        cap.vertices
+            .resize(cap.vertices.len() + TRIM_SLACK, Vertex::zeroed());
+        cap.indices.resize(cap.indices.len() + TRIM_SLACK * 3, 0);
         let radius = (0..=shape.morph.len())
             .map(|k| geometry::build(&Geometry::Shape(shape.morphed(k as f32))).radius)
             .fold(0.0, f32::max);
@@ -1306,7 +1323,7 @@ impl MeshPass {
             kind: DeformKind::Morph {
                 node,
                 shape: Box::new(shape.clone()),
-                last: f32::NAN,
+                last: [f32::NAN; 3],
             },
             out: Vec::with_capacity(cap.vertices.len()),
             tris: Vec::with_capacity(cap.indices.len()),
@@ -1453,10 +1470,18 @@ impl MeshPass {
         for d in &mut self.deforms {
             #[cfg(feature = "motion-graphics")]
             if let DeformKind::Morph { node, shape, last } = &mut d.kind {
-                let w = frame.local.get(*node as usize).map_or(0.0, |a| a.morph);
-                if w != *last {
-                    *last = w;
-                    let m = geometry::build(&Geometry::Shape(shape.morphed(w)));
+                let anim = frame.local.get(*node as usize).copied().unwrap_or_default();
+                let own = shape.trim.unwrap_or([0.0, 1.0]);
+                let trim = [
+                    anim.trim[0].unwrap_or(own[0]),
+                    anim.trim[1].unwrap_or(own[1]),
+                ];
+                let now = [anim.morph, trim[0], trim[1]];
+                if now != *last {
+                    *last = now;
+                    let mut s = shape.morphed(anim.morph);
+                    s.trim = Some(trim);
+                    let m = geometry::build(&Geometry::Shape(s));
                     let cap_v = d.out.capacity();
                     let cap_i = d.tris.capacity();
                     d.out.clear();
@@ -1779,6 +1804,17 @@ impl MeshPass {
                 used[it.mesh as usize] = true;
             }
         }
+        // Nodes whose shape stroke trim a track animates.
+        #[cfg(feature = "motion-graphics")]
+        let trim_targets: Vec<&str> = std::iter::once(&scene.timeline)
+            .chain(scene.clips.values())
+            .flat_map(|tl| tl.tracks.values())
+            .filter(|t| {
+                use motion_sdk_spec::Property;
+                matches!(t.property, Property::TrimStart | Property::TrimEnd)
+            })
+            .map(|t| t.target.as_str())
+            .collect();
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
@@ -1788,7 +1824,10 @@ impl MeshPass {
             };
             let rig = self.rig_index(device, queue, (graph, &rest), i as u32, mesh);
             #[cfg(feature = "motion-graphics")]
-            let rig = rig.or_else(|| self.morph_index(device, queue, i as u32, &mesh.geometry));
+            let rig = rig.or_else(|| {
+                let trimmed = trim_targets.contains(&id.as_str());
+                self.morph_index(device, queue, i as u32, &mesh.geometry, trimmed)
+            });
             let mesh_idx = match rig.or_else(|| self.deform_index(device, queue, &mesh.geometry)) {
                 Some(m) => Some(m),
                 None => self.mesh_index(device, queue, &mesh.geometry),
@@ -2887,6 +2926,36 @@ fn view_slices(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "motion-graphics")]
+    #[test]
+    fn trims_fit_in_the_reserved_mesh() {
+        let shapes = [
+            r#"{"rect": [2, 1], "stroke": 0.1, "radius": 0.2}"#,
+            r#"{"circle": 1, "stroke": 0.05}"#,
+            r#"{"polygon": [[0,0],[1,0],[1,1],[0,1]], "stroke": 0.1}"#,
+            r#"{"bezier": [[0,0],[1,1],[2,1],[3,0]], "stroke": 0.1, "closed": true}"#,
+            r#"{"line": [[0,0],[1,0],[2,1]], "stroke": 0.1}"#,
+        ];
+        for json in shapes {
+            let mut shape: motion_sdk_spec::Shape = serde_json::from_str(json).unwrap();
+            let full = geometry::build(&Geometry::Shape(shape.clone()));
+            for a in 0..=20 {
+                for b in a..=20 {
+                    shape.trim = Some([a as f32 / 20.0, b as f32 / 20.0]);
+                    let m = geometry::build(&Geometry::Shape(shape.clone()));
+                    assert!(
+                        m.vertices.len() <= full.vertices.len() + TRIM_SLACK
+                            && m.indices.len() <= full.indices.len() + TRIM_SLACK * 3,
+                        "{json} trim {:?}: {} > {} vertices",
+                        shape.trim,
+                        m.vertices.len(),
+                        full.vertices.len()
+                    );
+                }
+            }
+        }
+    }
+
     use super::*;
 
     #[test]
