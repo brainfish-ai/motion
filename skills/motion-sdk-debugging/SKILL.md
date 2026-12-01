@@ -84,6 +84,31 @@ FAIL [0] moves ball (moved_wrong_way): `ball` should move right by at least 0.18
 2. Apply each hint. Positions are world positions, so subtract the parent's offset when you edit a child.
 3. Verify again until `ok` is `true`, then render a frame and look at it. Checks cover motion, not taste.
 
+When the brief says something no built-in check covers ("the arm swings faster than the head", "the ball bounces three times", "the mouth opens on each word"), add a `custom` check. It gets the sampled timeline and returns `true` or a failure with a hint:
+
+```ts
+import { checks, custom, expect } from "@motion-sdk/scene"
+import { formatFailures, verify } from "@motion-sdk/scene/verify"
+
+const doc = checks([
+  expect("ball").staysInFrame(),
+  custom("ball bounces 3 times", (trace) => {
+    const ball = trace.node("ball")
+    const hits = ball.valleys("y", { prominence: 0.5 }).filter((t) => ball.at(t).position[1] < -2)
+    return hits.length === 3 || {
+      message: `the ball touches the floor ${hits.length} times`,
+      hint: "add an up-and-down keyframe pair per bounce: three floor contacts in total",
+      node: "ball",
+    }
+  }),
+])
+
+const report = await verify("scene.json", doc)
+if (!report.ok) console.log(formatFailures(report))
+```
+
+`verify()` runs both kinds and returns one report. A custom failure has the code `custom_check_failed` and the check's `name`. A check that throws, for example because of a mistyped node id, reports `custom_check_error` instead of crashing. Inside a check, `trace.node(id)` gives `at(t)`, `speed(t)`, `angularSpeed(t)`, `series(key)`, `max`/`min`, `peaks`/`valleys`, `firstTime(pred)` and `every`/`some`. To read the raw samples from another language, run `motion-sdk verify scene.json --trace --nodes ball`.
+
 Directions and sides are as seen from the camera. Overlap and frame checks use on-screen bounds. Times are seconds, and `[t, t]` checks one instant. See [Verify Motion](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/agents/verify.mdx) for every check and code.
 
 ## Renders That Look Wrong
