@@ -25,8 +25,9 @@ export function emptyGame(seed = 2026): Game {
 }
 
 /**
- * Step `ticks` ticks, draining events after each one the way the HUD does
- * (Game.step re-reads whatever is still queued), and return them.
+ * Step `ticks` ticks, draining events after each one, and return them.
+ * (The real HUD drains once per rendered frame, which can span several
+ * ticks; see the "queued events" tests.)
  */
 export function run(g: Game, ticks: number, input: Sample | ((t: number) => Sample) = NONE): GameEvent[] {
   const out: GameEvent[] = [];
