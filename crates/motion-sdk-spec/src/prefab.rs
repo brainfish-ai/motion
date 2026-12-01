@@ -129,8 +129,13 @@ pub struct Expansion<'a> {
 }
 
 impl Scene {
-    /// Whether any node uses a prefab or `repeat`.
+    /// Whether any node uses a prefab or `repeat` (or, in authoring builds,
+    /// any track is timed in beats).
     pub fn has_templates(&self) -> bool {
+        #[cfg(feature = "authoring")]
+        if self.timeline.uses_beats() || self.clips.values().any(crate::Timeline::uses_beats) {
+            return true;
+        }
         self.nodes
             .values()
             .any(|n| n.use_prefab.is_some() || n.repeat.is_some() || n.shatters())
@@ -229,12 +234,54 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
     issues.retain(|i| seen.insert((i.code.clone(), i.path.clone(), i.message.clone())));
     let mut out = scene.clone();
     out.nodes = ex.out;
+    resolve_beats(&mut out, &mut issues);
     Expansion {
         scene: Cow::Owned(out),
         origins: ex.origins,
         issues,
     }
 }
+
+/// Beat-timed and pulse tracks become plain keyframes on the main
+/// timeline's beat grid (clips share it).
+#[cfg(feature = "authoring")]
+fn resolve_beats(scene: &mut Scene, issues: &mut Vec<Issue>) {
+    let grid = scene.timeline.beats.clone().filter(crate::Beats::is_valid);
+    let mut report = |path: String| {
+        issues.push(Issue {
+            severity: Severity::Error,
+            code: "missing_beats".into(),
+            path,
+            message: "this track is timed in beats, but timeline.beats has no tempo (bpm) or at least two ascending times".into(),
+            suggested_fix: "{\"op\":\"add\",\"path\":\"/timeline/beats\",\"value\":{\"bpm\":120}}".into(),
+        });
+    };
+    let mut fix = |tl: &mut crate::Timeline, base: Vec<String>| {
+        if !tl.uses_beats() {
+            return;
+        }
+        match &grid {
+            Some(g) => tl.resolve_beats(g),
+            None => {
+                for (id, t) in tl.tracks.iter_mut().filter(|(_, t)| t.uses_beats()) {
+                    let mut p = base.clone();
+                    p.extend(["tracks".to_string(), id.clone()]);
+                    report(pointer(p));
+                    // Leave a plain (empty) track so the rest still plays.
+                    t.in_beats = false;
+                    t.pulse = None;
+                }
+            }
+        }
+    };
+    fix(&mut scene.timeline, vec!["timeline".into()]);
+    for (id, clip) in scene.clips.iter_mut() {
+        fix(clip, vec!["clips".into(), id.clone()]);
+    }
+}
+
+#[cfg(not(feature = "authoring"))]
+fn resolve_beats(_: &mut Scene, _: &mut Vec<Issue>) {}
 
 /// Replace a shattering box with a group of chunk bodies (`<id>.chunk.<k>`).
 #[cfg(feature = "authoring")]
