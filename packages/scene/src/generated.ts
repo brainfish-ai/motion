@@ -2107,6 +2107,12 @@ export interface Node {
    * Visible only while a signal shows one of these states.
    */
   show_when?: ShowWhen | null;
+  /**
+   * An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
+   * one (see `Svg`). Native tools only: browser bundles need the scene
+   * expanded first (`motion-sdk expand`).
+   */
+  svg?: Svg | null;
   text?: Text | null;
   /**
    * @default {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1]}
@@ -3296,6 +3302,54 @@ export interface Surface {
  * - `"stucco"`: Fine bumpy plaster: walls.
  */
 export type SurfacePattern = "noise" | "gravel" | "rock" | "rust" | "stucco";
+
+/**
+ * An SVG drawing expanded into 2D shape nodes (see the module docs).
+ */
+export interface Svg {
+  /**
+   * The point of the viewBox at the node's origin, as fractions from its
+   * top-left corner (default: the centre).
+   */
+  anchor?: Vec2;
+  /**
+   * Rig: SVG ids of parts that move as bones, with the pivot they turn
+   * and scale about and, optionally, the part they hang from.
+   */
+  bones?: { [id: string]: SvgBone };
+  /**
+   * Material for every part (node colours carry the SVG fills). Default:
+   * a generated unlit material, so colours match the SVG exactly.
+   */
+  material?: string | null;
+  /**
+   * SVG markup (`<svg viewBox="0 0 200 300">...</svg>`), or a file path
+   * relative to the scene (the CLI reads it in).
+   */
+  src: string;
+  /**
+   * Width in world units of the drawing's viewBox (its height follows
+   * the aspect ratio). Default: 0.01 units per SVG unit.
+   */
+  width?: number | null;
+}
+
+/**
+ * How one SVG part moves (see [`Svg::bones`]).
+ */
+export interface SvgBone {
+  /**
+   * SVG id of the part this one hangs from (default: its SVG parent),
+   * e.g. a hand hanging from the forearm.
+   */
+  parent?: string | null;
+  /**
+   * Pivot `[x, y]` in the SVG's own units (viewBox coordinates). Default:
+   * a `data-pivot="x y"` attribute on the element (in its own units), or
+   * the centre of its bounding box.
+   */
+  pivot?: Vec2 | null;
+}
 
 /**
  * Whole strings shown one after another.

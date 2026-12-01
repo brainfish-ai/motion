@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-motion-sdk-spec = { workspace = true, features = ["authoring"] }
+motion-sdk-spec = { workspace = true, features = ["authoring", "svg"] }
 motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d"] }
 motion-sdk-export.workspace = true
 clap.workspace = true

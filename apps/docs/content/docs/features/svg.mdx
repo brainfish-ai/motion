@@ -1,0 +1,81 @@
+---
+title: SVG Drawings
+description: Draw vector art as SVG, then rig and animate it by its element ids.
+---
+
+An `svg` node draws SVG markup as flat shapes, so an agent can draw a character, an icon or a diagram itself instead of generating an image. Every element with an `id` becomes a node you can animate.
+
+```json
+{
+  "nodes": {
+    "pip": {
+      "svg": {
+        "src": "<svg viewBox='0 0 200 200'><g id='arm' data-pivot='100 80'><rect x='96' y='80' width='8' height='60' fill='#3355ee'/></g><circle id='head' cx='100' cy='60' r='30' fill='#f2c39b' stroke='#201008' stroke-width='4'/></svg>",
+        "width": 4,
+        "bones": { "arm": { "parent": "head" } }
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "tracks": {
+      "wave": { "target": "pip#arm", "property": "rotation", "keyframes": [{ "t": 0, "value": [0, 0, 0] }, { "t": 1, "value": [0, 0, 30] }, { "t": 2, "value": [0, 0, 0] }] }
+    }
+  }
+}
+```
+
+## What it Draws
+
+- Shapes: `path` (every command, arcs included), `rect` (rounded too), `circle`, `ellipse`, `line`, `polyline`, `polygon`, `g`, nested `svg`, `use`, and `a`/`switch` as groups.
+- Transforms: `matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`, nested.
+- Paint: fills (`nonzero` and `evenodd`, holes included) and strokes with width, round or square caps and round joins. Colours by hex, `rgb()`/`rgba()`, names, `currentColor`.
+- Linear and radial gradients (`href` chains, `gradientTransform`, `userSpaceOnUse`), drawn over each shape's box.
+- `opacity`, `fill-opacity`, `stroke-opacity`, `display`, `visibility`.
+- Styles: presentation attributes, `style="..."`, and a `<style>` block with tag, `.class` and `#id` selectors.
+- A `clip-path` that is one rectangle clips the part. Text, images, masks, filters, patterns and other clip paths are skipped with an `svg_unsupported` warning (draw text with a [text](/docs/features/text) node).
+
+`src` is the markup or, for the CLI, a file path next to the scene (the CLI reads it in). `width` sets the drawing's width in world units; `anchor` (default `[0.5, 0.5]`) is the point of the viewBox at the node's origin. Parts are drawn in document order and use one generated unlit material, so colours match the SVG; set `material` to shade them with your own.
+
+## Parts and Rigs
+
+An element with `id="arm"` in node `pip` becomes node `pip#arm`, with its SVG children inside it. Target it from tracks, `with`, or other nodes' `parent`. Elements without an id still draw, as `pip#3` and so on. A part with both a fill and a stroke has `.fill` and `.stroke` children (`pip#head.fill`).
+
+`bones` turns parts into a rig:
+
+- `pivot`: `[x, y]` in viewBox units to turn and scale about. Default: a `data-pivot="x y"` attribute on the element, or the centre of its box.
+- `parent`: the id of the part it hangs from (default: its SVG parent), e.g. a hand hanging from the forearm.
+
+Tracks on a part are relative to where the SVG drew it: rotation `[0, 0, 20]` turns it 20° about its pivot, and position moves it from its drawn place. `with` overrides parts by id, like a [prefab](/docs/features/prefabs): `"with": {"eyes": {"opacity": 0}}`.
+
+## In TypeScript
+
+`svg()` in [`@motion-sdk/scene`](/docs/concepts/typescript) builds the node and types the part ids. Inline markup (any literal string) autocompletes its ids. For a file, `npm run gen:svg-ids -- art/painter.svg` writes `art/painter.svg.ts` with the ids as a type:
+
+```ts
+import { defineScene, file, key, parts, svg, track } from "@motion-sdk/scene";
+import type { PainterIds } from "./art/painter.svg.ts";
+
+const drawing = file<PainterIds>("./art/painter.svg", import.meta.url);
+const part = parts("painter", drawing); // part("arm-right") is "painter#arm-right"
+
+export default defineScene({
+  nodes: { painter: svg(drawing, { width: 8, bones: { brush: { parent: "arm-right" } } }) },
+  timeline: {
+    tracks: { wave: track(part("arm-right"), "rotation", [key(0, [0, 0, 0]), key(1, [0, 0, 22])]) },
+  },
+});
+```
+
+`svg()` throws on an unknown id in `bones` or `with`, a pivot that isn't `[x, y]`, or bones that hang from each other; `validate` reports the same as [`svg_unknown_id`](/docs/reference/errors#svg_unknown_id) and [`svg_bad_pivot`](/docs/reference/errors#svg_bad_pivot). `bones(drawing, {...})` and `parts(id, drawing)` type a rig or targets on their own.
+
+See [`examples/ts/svg-painter.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/svg-painter.ts) and [`examples/svg/painter.svg`](https://github.com/brainfish-ai/motion/blob/main/examples/svg/painter.svg): a waving painter, drawn and rigged entirely in SVG.
+
+## Where it Runs
+
+SVG drawings expand natively, in the CLI (`render`, `validate`, `expand`). The browser's authoring bundle doesn't include the SVG reader, to stay small. For the web, run `motion-sdk expand scene.json` and load the expanded scene, which is plain shapes, or build the optional `webgpu-authoring-svg` bundle (`scripts/build-wasm.sh webgpu-authoring-svg`).
+
+## API Reference
+
+<SchemaTable def="Svg" />
+<SchemaTable def="SvgBone" />

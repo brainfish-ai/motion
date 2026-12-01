@@ -92,6 +92,12 @@ pub struct Node {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flood: Option<crate::Flood>,
+    /// An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
+    /// one (see `Svg`). Native tools only: browser bundles need the scene
+    /// expanded first (`motion-sdk expand`).
+    #[cfg(feature = "svg")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub svg: Option<crate::Svg>,
 }
 
 fn yes() -> bool {
@@ -148,6 +154,16 @@ impl Node {
         #[cfg(feature = "authoring")]
         let m = m.or_else(|| self.flood.as_ref().and_then(|f| f.material.as_deref()));
         m
+    }
+
+    /// Expands into generated nodes: a prefab placement, a `repeat`, a
+    /// `shatter` or (with the `svg` feature) an SVG drawing.
+    pub fn templated(&self) -> bool {
+        #[cfg(feature = "svg")]
+        if self.svg.is_some() {
+            return true;
+        }
+        self.use_prefab.is_some() || self.repeat.is_some() || self.shatters()
     }
 
     /// Breaks apart at some point (`shatter`, authoring builds only).

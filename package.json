@@ -9,6 +9,7 @@
   "scripts": {
     "build:wasm": "scripts/build-wasm.sh",
     "gen:types": "node scripts/gen-types.mjs",
+    "gen:svg-ids": "node scripts/gen-svg-ids.mjs",
     "dev": "npm run dev -w @motion-sdk/playground",
     "build": "npm run build -w @motion-sdk/playground && npm run build -w @motion-sdk/city-game",
     "typecheck": "tsc -p packages/core && tsc -p packages/scene && tsc -p apps/playground && tsc -p apps/city-game && tsc -p examples/ts",

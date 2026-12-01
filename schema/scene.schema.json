@@ -3214,6 +3214,17 @@
           ],
           "description": "Visible only while a signal shows one of these states."
         },
+        "svg": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Svg"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this\none (see `Svg`). Native tools only: browser bundles need the scene\nexpanded first (`motion-sdk expand`)."
+        },
         "text": {
           "anyOf": [
             {
@@ -5168,6 +5179,79 @@
           "type": "string"
         }
       ]
+    },
+    "Svg": {
+      "additionalProperties": false,
+      "description": "An SVG drawing expanded into 2D shape nodes (see the module docs).",
+      "properties": {
+        "anchor": {
+          "description": "The point of the viewBox at the node's origin, as fractions from its\ntop-left corner (default: the centre).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "bones": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SvgBone"
+          },
+          "description": "Rig: SVG ids of parts that move as bones, with the pivot they turn\nand scale about and, optionally, the part they hang from.",
+          "type": "object"
+        },
+        "material": {
+          "description": "Material for every part (node colours carry the SVG fills). Default:\na generated unlit material, so colours match the SVG exactly.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "SVG markup (`<svg viewBox=\"0 0 200 300\">...</svg>`), or a file path\nrelative to the scene (the CLI reads it in).",
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in world units of the drawing's viewBox (its height follows\nthe aspect ratio). Default: 0.01 units per SVG unit.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "type": "object"
+    },
+    "SvgBone": {
+      "additionalProperties": false,
+      "description": "How one SVG part moves (see [`Svg::bones`]).",
+      "properties": {
+        "parent": {
+          "description": "SVG id of the part this one hangs from (default: its SVG parent),\ne.g. a hand hanging from the forearm.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pivot": {
+          "description": "Pivot `[x, y]` in the SVG's own units (viewBox coordinates). Default:\na `data-pivot=\"x y\"` attribute on the element (in its own units), or\nthe centre of its bounding box.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "Swap": {
       "additionalProperties": false,

@@ -37,6 +37,8 @@ pub mod schema;
 pub mod shape;
 pub mod shot;
 pub mod state_machine;
+#[cfg(feature = "svg")]
+pub mod svg;
 #[cfg(feature = "authoring")]
 pub mod text_dynamic;
 pub mod timeline;
@@ -70,6 +72,8 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 pub use shape::Shape;
 pub use shot::*;
 pub use state_machine::*;
+#[cfg(feature = "svg")]
+pub use svg::{Svg, SvgBone};
 #[cfg(feature = "authoring")]
 pub use text_dynamic::TextDynamic;
 pub use timeline::*;
