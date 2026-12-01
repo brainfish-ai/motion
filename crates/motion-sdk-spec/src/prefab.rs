@@ -137,6 +137,17 @@ impl Scene {
         if self.timeline.uses_beats() || self.clips.values().any(crate::Timeline::uses_beats) {
             return true;
         }
+        #[cfg(feature = "authoring")]
+        if std::iter::once(&self.timeline)
+            .chain(self.clips.values())
+            .any(|tl| {
+                tl.tracks
+                    .values()
+                    .any(|t| t.property == crate::Property::Bend)
+            })
+        {
+            return true;
+        }
         self.nodes.values().any(Node::templated)
     }
 
@@ -243,12 +254,72 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
             out.textures.entry(k).or_insert(t);
         }
     }
+    resolve_bends(&mut out, &mut issues);
     resolve_beats(&mut out, &mut issues);
     Expansion {
         scene: Cow::Owned(out),
         origins: ex.origins,
         issues,
     }
+}
+
+/// `bend` tracks become rotation tracks on the bones after the bent one in
+/// a skin chain, each turning an equal share (the first joint keeps the
+/// track, the rest get copies `<track>.bend.<k>`).
+#[cfg(feature = "authoring")]
+fn resolve_bends(scene: &mut Scene, issues: &mut Vec<Issue>) {
+    let chains: Vec<&[String]> = scene
+        .nodes
+        .values()
+        .filter_map(|n| Some(&n.mesh.as_ref()?.skin.as_ref()?.bones[..]))
+        .collect();
+    let mut bad = Vec::new();
+    bend(&mut scene.timeline, &chains, &mut bad);
+    for clip in scene.clips.values_mut() {
+        bend(clip, &chains, &mut bad);
+    }
+    for target in bad {
+        issues.push(Issue {
+            severity: Severity::Error,
+            code: "bend_without_joints".into(),
+            path: pointer(["nodes", &target]),
+            message: format!("a `bend` track targets `{target}`, which is not a bone with more bones after it in any mesh's skin.bones"),
+            suggested_fix: "bend the first bone of a skin chain (e.g. the shoulder), or give the svg part `joints` in svg.bones".into(),
+        });
+    }
+}
+
+#[cfg(feature = "authoring")]
+fn bend(tl: &mut crate::Timeline, chains: &[&[String]], bad: &mut Vec<String>) {
+    use crate::{AnimValue, Property};
+    let mut extra = Vec::new();
+    for (key, track) in tl.tracks.iter_mut() {
+        if track.property != Property::Bend {
+            continue;
+        }
+        let joints = chains.iter().find_map(|c| {
+            let i = c.iter().position(|b| *b == track.target)?;
+            Some(&c[i + 1..]).filter(|j| !j.is_empty())
+        });
+        let Some(joints) = joints else {
+            bad.push(track.target.clone());
+            continue;
+        };
+        track.property = Property::Rotation;
+        for kf in &mut track.keyframes {
+            if let AnimValue::Scalar(v) = kf.value {
+                kf.value = AnimValue::Vec3([0.0, 0.0, v / joints.len() as f32]);
+            }
+        }
+        // The first joint takes over the track; the rest get copies.
+        for (k, joint) in joints.iter().enumerate().skip(1) {
+            let mut t = track.clone();
+            t.target.clone_from(joint);
+            extra.push((format!("{key}.bend.{k}"), t));
+        }
+        track.target.clone_from(&joints[0]);
+    }
+    tl.tracks.extend(extra);
 }
 
 /// Beat-timed and pulse tracks become plain keyframes on the main

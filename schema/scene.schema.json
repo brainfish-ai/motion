@@ -3874,6 +3874,11 @@
           "const": "trim_end",
           "description": "Number 0..1: where a shape's stroke ends, as a fraction of its length\n(overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring\nbuilds.",
           "type": "string"
+        },
+        {
+          "const": "bend",
+          "description": "Number, degrees: curl a skinned limb. On a bone in a mesh's\n`skin.bones` (or an `svg` part with `joints`), every bone after it in\nthe chain turns by an equal share, so the limb curves smoothly at its\njoints (positive bends counter-clockwise). Becomes rotation tracks on\nthose bones when the scene expands. Authoring builds.",
+          "type": "string"
         }
       ]
     },
@@ -5240,6 +5245,32 @@
       "additionalProperties": false,
       "description": "How one SVG part moves (see [`Svg::bones`]).",
       "properties": {
+        "base": {
+          "description": "A point inside the part it hangs from (e.g. in the torso, just\nbefore the shoulder) that stays put with it, so the limb's base\nstretches there instead of lifting off when it turns or bends.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "joints": {
+          "description": "Bendable limb: joints after the pivot along the part, e.g. elbow\nand wrist, in viewBox units. The part's shapes are skinned to the\npivot and these joints, so a `bend` track on the part curls it\nsmoothly instead of turning it stiffly. Joints become nodes\n`<part>.joint1`, `<part>.joint2`, ...",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
         "parent": {
           "description": "SVG id of the part this one hangs from (default: its SVG parent),\ne.g. a hand hanging from the forearm.",
           "type": [

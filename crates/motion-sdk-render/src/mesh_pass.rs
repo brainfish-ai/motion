@@ -1898,7 +1898,15 @@ impl MeshPass {
         }) {
             for (i, id) in graph.ids.iter().enumerate() {
                 let local = scene.nodes.get(id).map_or(Mat4::IDENTITY, |n| {
-                    motion_sdk_core::graph::transform_matrix(&n.transform)
+                    #[allow(unused_mut)]
+                    let mut m = motion_sdk_core::graph::transform_matrix(&n.transform);
+                    // 2D layers stack along +z (as the evaluator does), so a
+                    // skinned layer keeps its place in the stack.
+                    #[cfg(feature = "motion-graphics")]
+                    {
+                        m.w_axis.z += n.layer as f32 * motion_sdk_core::eval::LAYER_DEPTH;
+                    }
+                    m
                 });
                 let parent = graph.parents[i].and_then(|p| rest.get(p as usize)).copied();
                 rest.push(parent.map_or(local, |p| p * local));

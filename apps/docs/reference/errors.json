@@ -8,6 +8,15 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"add\",\"path\":\"/materials/m/shading\",\"value\":\"toon\"}"
   },
+  "bend_without_joints": {
+    "description": "A `bend` track targets a node that is not a bone with more bones after it in a mesh's `skin.bones` (or an `svg` part without `joints`).",
+    "message": "a `bend` track targets `arm`, which is not a bone with more bones after it in any mesh's skin.bones",
+    "mode": "final",
+    "path": "/nodes/arm",
+    "scene": "{\"nodes\": {\"arm\": {}}, \"timeline\": {\"duration\": 1, \"tracks\": {\"curl\": {\"target\": \"arm\", \"property\": \"bend\", \"keyframes\": [{\"t\": 0, \"value\": 0}, {\"t\": 1, \"value\": 30}]}}}}",
+    "severity": "error",
+    "suggested_fix": "bend the first bone of a skin chain (e.g. the shoulder), or give the svg part `joints` in svg.bones"
+  },
   "beyond_duration": {
     "description": "A keyframe or caption after the end.",
     "message": "keyframe at t=5 is after the timeline end (2s) and never plays",
