@@ -123,6 +123,7 @@ fn stylise_uniform(
             u[7] = [ar, ag, ab, s.dither];
             u[8] = [br, bg, bb, 0.0];
         }
+        u[8][3] = s.hatch_follow;
     }
     if let Some(r) = rays {
         u[5] = [r.from[0], r.from[1], r.strength, r.length];
@@ -227,6 +228,8 @@ impl CompositePass {
                 },
                 tex_entry(4),
                 tex_entry(5),
+                #[cfg(feature = "stylise")]
+                tex_entry(6),
             ],
         });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -298,6 +301,7 @@ impl CompositePass {
         hdr: &wgpu::TextureView,
         bloom: &wgpu::TextureView,
         dof: Option<&DofTargets>,
+        #[cfg(feature = "stylise")] overlay: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("composite"),
@@ -330,6 +334,11 @@ impl CompositePass {
                     resource: wgpu::BindingResource::TextureView(
                         dof.map_or(&self.black, |d| &d.blend),
                     ),
+                },
+                #[cfg(feature = "stylise")]
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::TextureView(overlay.unwrap_or(&self.black)),
                 },
             ],
         })
@@ -720,8 +729,16 @@ impl Renderer {
 
     fn ensure_size(&mut self, w: u32, h: u32) {
         let samples = self.gpu.sample_count(self.settings.post.msaa);
+        #[cfg(feature = "stylise")]
+        let overlay = self.meshes.has_overlay() || self.sprites.has_overlay();
+        #[cfg(not(feature = "stylise"))]
+        let overlay = false;
         let ok = self.sized.as_ref().is_some_and(|s| {
-            s.targets.width == w && s.targets.height == h && s.targets.samples == samples
+            #[cfg(feature = "stylise")]
+            let same = s.targets.overlay.is_some() == overlay;
+            #[cfg(not(feature = "stylise"))]
+            let same = !overlay;
+            s.targets.width == w && s.targets.height == h && s.targets.samples == samples && same
         });
         if !ok {
             self.meshes.ensure_samples(&self.gpu.device, samples);
@@ -734,6 +751,8 @@ impl Renderer {
                 samples,
                 self.output == Output::Headless,
                 dof_on,
+                #[cfg(feature = "stylise")]
+                overlay,
             );
             let p = &self.settings.post;
             let bloom = (p.bloom > 0.0 || p.mist > 0.0)
@@ -752,9 +771,14 @@ impl Renderer {
                     h,
                 )
             });
-            let composite_group =
-                self.composite
-                    .bind_group(&self.gpu.device, &targets.hdr, bloom_view, dof.as_ref());
+            let composite_group = self.composite.bind_group(
+                &self.gpu.device,
+                &targets.hdr,
+                bloom_view,
+                dof.as_ref(),
+                #[cfg(feature = "stylise")]
+                targets.overlay.as_ref().map(|o| &o.1),
+            );
             self.sized = Some(SizedState {
                 targets,
                 bloom,
@@ -815,19 +839,22 @@ impl Renderer {
                 });
             let h = opts.height as f32;
             let perspective = cam.projection == motion_sdk_core::camera::Projection::Perspective;
+            // Orthographic (2D): blur grows with the depth gap itself, about
+            // a pixel per world unit per frame-height pixel over 2 x aperture,
+            // so pushing a background group back (transform z) softens it.
             let scale = if perspective {
                 crate::dof::coc_scale(cam.fov, d.aperture, focus, h)
             } else {
-                0.0
+                h / cam.ortho_height.max(1e-3) / (2.0 * d.aperture.max(0.1))
             };
             self.dof_params = DofParams {
                 a: [
-                    cam.near,
+                    cam.depth_near(),
                     cam.far,
                     if perspective { 1.0 } else { 0.0 },
                     scale,
                 ],
-                b: [focus, (d.max_blur * h).max(0.0), 0.0, 0.0],
+                b: [focus, (d.max_blur * h).max(0.0), d.range.max(0.0), 0.0],
             };
         }
         let (draw_calls, instances, culled) = self.meshes.build(
@@ -1110,6 +1137,43 @@ impl Renderer {
         }
         if let (Some(dof), Some(pass)) = (&sized.dof, &self.dof) {
             pass.encode(enc, dof);
+        }
+        #[cfg(feature = "stylise")]
+        if let Some((ms, one)) = &t.overlay {
+            // Overlays draw into their own target, over everything (fresh
+            // depth, after depth of field read the scene's), and the
+            // composite lays them over the stylised frame.
+            let (view, resolve) = match ms {
+                Some(ms) => (ms, Some(one)),
+                None => (one, None),
+            };
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("overlay"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: resolve,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &t.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            if self.meshes.has_overlay_draws() {
+                self.meshes.draw_overlay(&mut pass);
+            }
+            self.sprites.draw_overlay(&mut pass);
         }
         if let Some(bloom) = &sized.bloom {
             self.bloom.encode(enc, bloom);

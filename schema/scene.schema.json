@@ -821,6 +821,12 @@
           "maximum": 0.05,
           "minimum": 0.0,
           "type": "number"
+        },
+        "range": {
+          "description": "Depth around the focus that stays fully sharp, in world units. For\n2D (orthographic) scenes: a drawing's layers stack up to 10 units\ntoward the camera, so focus on the drawing with a `range` that covers\nit and push the background back (`transform.position` z) to blur it.",
+          "format": "float",
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"
@@ -3178,6 +3184,10 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "overlay": {
+          "description": "Keep this node and its children out of `post.stylise` and\n`post.rays`: drawn crisp on top of the stylised frame (captions,\ntitles, UI). Overlays always draw over the scene.",
+          "type": "boolean"
+        },
         "params": {
           "additionalProperties": true,
           "description": "Prefab parameter values for this placement (may be `=` expressions\nusing `i`, `n`, `ix`, `iy`, `iz` when repeated).",
@@ -5219,6 +5229,14 @@
           "default": 35.0,
           "description": "Stroke direction in degrees (0 = horizontal).",
           "format": "float",
+          "type": "number"
+        },
+        "hatch_follow": {
+          "default": 0.0,
+          "description": "How much hatching turns to follow the forms, 0..1: strokes bend to\nrun along shapes' outlines and shading (like a pen following a\ncheek or a fold) instead of all lying at `hatch_angle`.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
           "type": "number"
         },
         "hatch_scale": {

@@ -5,8 +5,8 @@
 // is behind it. Writes the blurred colour and how much of it to use.
 
 struct Dof {
-    a: vec4<f32>, // near, far, perspective (1) or orthographic (0), CoC px per |z - s| / z
-    b: vec4<f32>, // focus distance, max CoC px (full resolution), _, _
+    a: vec4<f32>, // near, far, perspective (1) or orthographic (0), CoC px per |z - s| / z (ortho: per |z - s|)
+    b: vec4<f32>, // focus distance, max CoC px (full resolution), sharp range, _
 };
 
 @group(0) @binding(0) var<uniform> dof: Dof;
@@ -33,7 +33,9 @@ fn coc_at(p: vec2<i32>) -> vec2<f32> {
     let n = dof.a.x;
     let f = dof.a.y;
     let z = select(n + d * (f - n), n * f / (f - d * (f - n)), dof.a.z > 0.5);
-    let c = clamp(dof.a.w * abs(z - dof.b.x) / max(z, 1e-4), 0.0, dof.b.y);
+    // Perspective CoC falls off with distance; orthographic is the plain gap.
+    let gap = max(abs(z - dof.b.x) - dof.b.z, 0.0);
+    let c = clamp(dof.a.w * gap / select(1.0, max(z, 1e-4), dof.a.z > 0.5), 0.0, dof.b.y);
     return vec2<f32>(c, z);
 }
 

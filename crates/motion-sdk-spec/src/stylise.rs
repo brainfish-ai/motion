@@ -26,6 +26,11 @@ pub struct Stylise {
     /// Luminance below which a second, crossing set of strokes is added.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub cross_threshold: f32,
+    /// How much hatching turns to follow the forms, 0..1: strokes bend to
+    /// run along shapes' outlines and shading (like a pen following a
+    /// cheek or a fold) instead of all lying at `hatch_angle`.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub hatch_follow: f32,
     /// Ink outlines found from edges in the frame, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub ink: f32,
@@ -79,6 +84,7 @@ impl Default for Stylise {
             hatch_angle: 35.0,
             hatch_threshold: 0.45,
             cross_threshold: 0.22,
+            hatch_follow: 0.0,
             ink: 0.0,
             ink_width: 1.5,
             ink_color: Color::rgb(0.07, 0.045, 0.08),

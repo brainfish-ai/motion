@@ -283,6 +283,27 @@ struct Item {
     /// Extruded text with an entrance: how each glyph instance moves.
     #[cfg(feature = "text3d")]
     glyphs: Option<Box<crate::text3d::GlyphAnim>>,
+    /// Drawn in the overlay pass, after `post.stylise` (node `overlay`).
+    #[cfg(feature = "stylise")]
+    overlay: bool,
+}
+
+/// Whether node `i` or an ancestor is an overlay (kept out of stylise).
+#[cfg(feature = "stylise")]
+pub(crate) fn overlay_of(scene: &Scene, graph: &motion_sdk_core::SceneGraph, i: usize) -> bool {
+    let mut at = Some(i as u32);
+    while let Some(j) = at {
+        if graph
+            .ids
+            .get(j as usize)
+            .and_then(|id| scene.nodes.get(id))
+            .is_some_and(|n| n.overlay)
+        {
+            return true;
+        }
+        at = graph.parents.get(j as usize).copied().flatten();
+    }
+    false
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -373,9 +394,11 @@ pub(crate) struct MeshPass {
     materials: Vec<MaterialRaw>,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
-    blend_scratch: Vec<(f32, u32, Variant, InstanceRaw)>,
+    blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
     draws: Vec<Draw>,
     opaque_draws: usize,
+    /// Draws from here on are overlays (drawn after the stylise pass).
+    overlay_draws: usize,
     /// The last prepared view was orthographic (flat 2D: layers order
     /// text and see-through shapes together, see [`MeshPass::flat_view`]).
     #[cfg(feature = "motion-graphics")]
@@ -747,6 +770,7 @@ impl MeshPass {
             blend_scratch: Vec::new(),
             draws: Vec::new(),
             opaque_draws: 0,
+            overlay_draws: 0,
             #[cfg(feature = "motion-graphics")]
             flat: false,
             instance_buf: instance_buffer(device, 64),
@@ -1764,6 +1788,8 @@ impl MeshPass {
                 #[cfg(feature = "text3d")]
                 glyphs: None,
                 clip: None,
+                #[cfg(feature = "stylise")]
+                overlay: overlay_of(scene, graph, i),
             });
         }
     }
@@ -1858,6 +1884,8 @@ impl MeshPass {
                     interactive: false,
                     water: false,
                     clip: crate::clip::find(scene, graph, i),
+                    #[cfg(feature = "stylise")]
+                    overlay: overlay_of(scene, graph, i),
                     instances,
                     glyphs,
                 });
@@ -2009,6 +2037,8 @@ impl MeshPass {
                 interactive: node.interactive,
                 water: mat.water,
                 clip: crate::clip::find(scene, graph, i),
+                #[cfg(feature = "stylise")]
+                overlay: overlay_of(scene, graph, i),
                 instances,
                 #[cfg(feature = "text3d")]
                 glyphs: None,
@@ -2322,7 +2352,11 @@ impl MeshPass {
                 .map(|c| working(c, self.legacy))
                 .unwrap_or([1.0; 4]);
             let emissive = anim.emissive_intensity.unwrap_or(-1.0);
-            let transparent = item.transparent || opacity < 1.0;
+            #[cfg(feature = "stylise")]
+            let overlay = item.overlay;
+            #[cfg(not(feature = "stylise"))]
+            let overlay = false;
+            let transparent = item.transparent || opacity < 1.0 || overlay;
             let clip = crate::clip::raw(&item.clip, frame);
             // Path instances move every frame; others keep their layout.
             let moving = frame.path_instances(item.node);
@@ -2390,7 +2424,8 @@ impl MeshPass {
                     } else {
                         center.distance_squared(cam_pos)
                     };
-                    self.blend_scratch.push((key, item.mesh, item.variant, raw));
+                    self.blend_scratch
+                        .push((key, item.mesh, item.variant, raw, overlay));
                 } else {
                     push_draw(
                         &mut self.draws,
@@ -2403,10 +2438,16 @@ impl MeshPass {
             }
         }
         self.opaque_draws = self.draws.len();
+        self.overlay_draws = usize::MAX;
+        // Back to front; overlays after everything else.
         self.blend_scratch
-            .sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
-        for (_, mesh, variant, raw) in &self.blend_scratch {
-            if self.draws.len() == self.opaque_draws {
+            .sort_unstable_by(|a, b| a.4.cmp(&b.4).then(b.0.total_cmp(&a.0)));
+        for (_, mesh, variant, raw, overlay) in &self.blend_scratch {
+            let first_overlay = *overlay && self.overlay_draws == usize::MAX;
+            if first_overlay {
+                self.overlay_draws = self.draws.len();
+            }
+            if self.draws.len() == self.opaque_draws || first_overlay {
                 self.draws.push(Draw {
                     mesh: *mesh,
                     first: self.instance_data.len() as u32,
@@ -2423,6 +2464,7 @@ impl MeshPass {
             }
             self.instance_data.push(*raw);
         }
+        self.overlay_draws = self.overlay_draws.min(self.draws.len());
         self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
         (
             self.draws.len() as u32,
@@ -2673,7 +2715,34 @@ impl MeshPass {
                 self.surface_pipelines.as_ref().map(|m| &m.2),
             ]),
             &self.bind_group,
-            self.opaque_draws..self.draws.len(),
+            self.opaque_draws..self.overlay_draws,
+        );
+    }
+
+    /// Whether the last prepared frame has overlay draws.
+    #[cfg(feature = "stylise")]
+    pub fn has_overlay_draws(&self) -> bool {
+        self.overlay_draws < self.draws.len()
+    }
+
+    /// Whether any node is an overlay (the renderer keeps a target for them).
+    #[cfg(feature = "stylise")]
+    pub fn has_overlay(&self) -> bool {
+        self.items.iter().any(|it| it.overlay)
+    }
+
+    /// Overlay nodes (`overlay`), into their own target after the scene.
+    #[cfg(feature = "stylise")]
+    pub fn draw_overlay<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        self.draw_range(
+            pass,
+            &self.blend_pipeline,
+            Some([
+                self.matte_pipelines.as_ref().map(|m| &m.1),
+                self.surface_pipelines.as_ref().map(|m| &m.2),
+            ]),
+            &self.bind_group,
+            self.overlay_draws..self.draws.len(),
         );
     }
 

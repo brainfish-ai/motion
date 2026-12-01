@@ -47,6 +47,15 @@ impl CameraState {
         glam::camera::rh::view::look_at_mat4(self.position, self.target, up)
     }
 
+    /// The near plane the projection uses: `near`, pulled back behind an
+    /// orthographic camera by the full 2D layer range.
+    pub fn depth_near(&self) -> f32 {
+        match self.projection {
+            Projection::Perspective => self.near,
+            Projection::Orthographic => self.near - 1000.0 * crate::eval::LAYER_DEPTH,
+        }
+    }
+
     /// Right-handed projection with a 0..1 depth range.
     pub fn projection(&self, aspect: f32) -> Mat4 {
         match self.projection {
@@ -59,7 +68,18 @@ impl CameraState {
             Projection::Orthographic => {
                 let h = self.ortho_height / 2.0;
                 let w = h * aspect;
-                glam::camera::rh::proj::directx::orthographic(-w, w, -h, h, self.near, self.far)
+                // 2D `layer`s lift nodes toward the camera (up to 1000 x
+                // LAYER_DEPTH); an orthographic view has no eye point, so keep
+                // that whole range in front of the near plane instead of
+                // clipping the top layers when the camera sits close.
+                glam::camera::rh::proj::directx::orthographic(
+                    -w,
+                    w,
+                    -h,
+                    h,
+                    self.depth_near(),
+                    self.far,
+                )
             }
         }
     }
