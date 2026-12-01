@@ -80,10 +80,12 @@ struct RenderArgs {
     /// Override the format: mp4, gif, png-sequence, png.
     #[arg(long)]
     format: Option<String>,
-    /// Override width in pixels.
+    /// Override width in pixels. Given alone, the height keeps the
+    /// target's aspect.
     #[arg(long)]
     width: Option<u32>,
-    /// Override height in pixels.
+    /// Override height in pixels. Given alone, the width keeps the
+    /// target's aspect.
     #[arg(long)]
     height: Option<u32>,
     /// Override frames per second.
