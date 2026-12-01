@@ -1337,22 +1337,35 @@ impl MeshPass {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        (graph, rest): (&SceneGraph, &[Mat4]),
+        (graph, rest, scene): (&SceneGraph, &[Mat4], &Scene),
         node: u32,
         mesh: &motion_sdk_spec::Mesh,
     ) -> Option<u32> {
-        let skin = mesh.skin.as_ref()?;
-        let bones: Vec<u32> = skin
-            .bones
+        #[cfg(feature = "motion-graphics")]
+        let contour = self.contour(scene, mesh);
+        #[cfg(not(feature = "motion-graphics"))]
+        let contour: Option<geometry::MeshData> = {
+            let _ = scene;
+            None
+        };
+        let bones: Vec<u32> = mesh
+            .skin
             .iter()
+            .flat_map(|s| &s.bones)
             .filter_map(|b| graph.index_of(b))
             .filter(|&b| b != node)
             .take(255)
             .collect();
         if bones.is_empty() {
-            return None;
+            // An unbent contour mesh: its own trimmed triangles.
+            let data = contour?;
+            let idx = self.push_owned(device, queue, &mesh.geometry, &data, 0.0);
+            return Some(idx);
         }
+        #[cfg(feature = "motion-graphics")]
+        let skin = mesh.skin.as_ref()?;
         let data = match &mesh.geometry {
+            _ if contour.is_some() => contour?,
             #[cfg(feature = "models")]
             Geometry::Model(m) => {
                 let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
@@ -1393,6 +1406,8 @@ impl MeshPass {
         } else {
             lens.iter().sum::<f32>() / lens.len() as f32 / 4.0
         };
+        #[cfg(feature = "motion-graphics")]
+        let blend = skin.blend.unwrap_or(blend).max(1e-4);
         let m = at(node);
         let nm = Mat3::from_mat4(m).inverse().transpose();
         let mut weights = Vec::with_capacity(data.vertices.len());
@@ -1413,6 +1428,15 @@ impl MeshPass {
                         }
                     }
                 }
+                #[cfg(feature = "motion-graphics")]
+                {
+                    let vi = weights.len() as f32;
+                    if let Some(&[_, b]) = skin.weights.iter().find(|h| h[0] == vi) {
+                        let b = b.clamp(0.0, (bones.len() - 1) as f32);
+                        let (k, f) = (b as u8, b.fract());
+                        best = [(k, 1.0 - f), (k.saturating_add(1), f), (0, 0.0), (0, 0.0)];
+                    }
+                }
                 let sum: f32 = best.iter().map(|b| b.1).sum::<f32>().max(1e-30);
                 weights.push((best.map(|b| b.0), best.map(|b| b.1 / sum)));
                 Vertex {
@@ -1422,6 +1446,35 @@ impl MeshPass {
                 }
             })
             .collect();
+        let reach = segs
+            .iter()
+            .map(|(a, b)| a.distance(heads[0]).max(b.distance(heads[0])))
+            .fold(0.0, f32::max);
+        let idx = self.push_owned(device, queue, &mesh.geometry, &data, 2.0 * reach);
+        self.deforms.push(Deform {
+            mesh: idx,
+            kind: DeformKind::Rig {
+                node,
+                bones: bones.iter().map(|&b| (b, at(b).inverse())).collect(),
+                rest: rest_vs,
+                weights,
+            },
+            out: Vec::with_capacity(data.vertices.len()),
+            tris: Vec::new(),
+        });
+        Some(idx)
+    }
+
+    /// Upload a node's own mesh (not shared through the geometry cache).
+    #[inline]
+    fn push_owned(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        geometry: &Geometry,
+        data: &geometry::MeshData,
+        reach: f32,
+    ) -> u32 {
         let vertices = upload_buffer(
             device,
             queue,
@@ -1436,31 +1489,38 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
-        let reach = segs
-            .iter()
-            .map(|(a, b)| a.distance(heads[0]).max(b.distance(heads[0])))
-            .fold(0.0, f32::max);
         self.meshes.push(GpuMesh {
-            geometry: mesh.geometry.clone(),
+            geometry: geometry.clone(),
             vertices,
             indices,
             index_count: data.indices.len() as u32,
-            radius: data.radius + 2.0 * reach,
+            radius: data.radius + reach,
             owned: true,
         });
-        let idx = (self.meshes.len() - 1) as u32;
-        self.deforms.push(Deform {
-            mesh: idx,
-            kind: DeformKind::Rig {
-                node,
-                bones: bones.iter().map(|&b| (b, at(b).inverse())).collect(),
-                rest: rest_vs,
-                weights,
-            },
-            out: Vec::with_capacity(data.vertices.len()),
-            tris: Vec::new(),
-        });
-        Some(idx)
+        (self.meshes.len() - 1) as u32
+    }
+
+    /// A shape `mesh` with `alpha`, trimmed to its material image's outline
+    /// (`None` until the image loads: it draws as the full grid).
+    #[cfg(feature = "motion-graphics")]
+    fn contour(&self, scene: &Scene, mesh: &motion_sdk_spec::Mesh) -> Option<geometry::MeshData> {
+        let Geometry::Shape(s) = &mesh.geometry else {
+            return None;
+        };
+        let cut = (s.alpha? * 255.0) as u8;
+        let map = scene
+            .materials
+            .get(mesh.material.as_deref()?)?
+            .map
+            .as_ref()?;
+        let src = &scene.textures.get(&map.texture)?.src;
+        let px = self.textures.pixels(&map.texture, src)?;
+        let n = crate::texture::LAYER as usize;
+        let keep = |b: [f32; 4]| {
+            let [x0, y0, x1, y1] = b.map(|f| (f.clamp(0.0, 1.0) * n as f32) as usize);
+            (y0..y1.min(n)).any(|y| (x0..x1.min(n)).any(|x| px[(y * n + x) * 4 + 3] > cut))
+        };
+        Some(geometry::build_shape(s, &keep))
     }
 
     /// Pose every deforming mesh for this frame (`time` in seconds).
@@ -1822,7 +1882,7 @@ impl MeshPass {
             let Some(mesh) = node.mesh.as_ref() else {
                 continue;
             };
-            let rig = self.rig_index(device, queue, (graph, &rest), i as u32, mesh);
+            let rig = self.rig_index(device, queue, (graph, &rest, scene), i as u32, mesh);
             #[cfg(feature = "motion-graphics")]
             let rig = rig.or_else(|| {
                 let trimmed = trim_targets.contains(&id.as_str());

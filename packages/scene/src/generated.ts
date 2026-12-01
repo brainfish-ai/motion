@@ -2691,6 +2691,13 @@ export interface Shadows {
  */
 export interface Shape {
   /**
+   * Contour mesh: drop `grid` cells (keeping a one-cell margin) where the
+   * material's image has no pixel with more alpha than this (0..1).
+   *
+   * Range: min 0, max 1.
+   */
+  alpha?: number | null;
+  /**
    * Cubic Bézier chain `[p0, c0, c1, p1, c2, c3, p2, ...]` (3k+1 points).
    * Filled shapes close back to `p0`; strokes stay open unless `closed`.
    */
@@ -2707,6 +2714,13 @@ export interface Shape {
    * Ellipse `[width, height]`, centred on the node.
    */
   ellipse?: Vec2 | null;
+  /**
+   * Image mesh: cut the fill (an image layer's `rect`) into a grid of
+   * `[columns, rows]` cells over its bounds, so `skin` bones bend it
+   * smoothly. Vertices are numbered row by row from the top left,
+   * `columns + 1` per row.
+   */
+  grid?: Vec2 | null;
   /**
    * Open polyline through these `[x, y]` points, drawn as a `stroke`
    * (an ink or brush line; `smooth` rounds it into a curve).
@@ -2758,10 +2772,20 @@ export interface Shape {
    */
   taper?: Vec2 | null;
   /**
+   * Triangles of the hand-made mesh: indices into `vertices`, three per
+   * triangle, e.g. `[0, 1, 2, 0, 2, 3]`.
+   */
+  triangles?: number[];
+  /**
    * Draw only this part of the outline, as fractions of its length
    * `[start, end]` (stroke draw-on effects; fills ignore it).
    */
   trim?: Vec2 | null;
+  /**
+   * Hand-made image mesh: `[x, y]` points in the shape's space (UVs
+   * follow its bounds), used instead of a `grid`.
+   */
+  vertices?: Vec2[];
   /**
    * Hand wobble: waver the stroke width by up to this fraction (0..1).
    */
@@ -3027,10 +3051,21 @@ export type SignalState = "go" | "caution" | "stop";
  */
 export interface Skin {
   /**
+   * How far (world units) weights blend across a joint. Default: a
+   * quarter of the average bone length.
+   */
+  blend?: number | null;
+  /**
    * Node ids, root first, e.g. `["hip", "knee", "ankle"]` where each is a
    * child of the one before.
    */
   bones: string[];
+  /**
+   * Hand weights that override the automatic ones: `[vertex, bone]`
+   * pins a vertex to a bone (its index in `bones`); a fraction blends to
+   * the next bone, e.g. `[12, 1.5]` is half `bones[1]`, half `bones[2]`.
+   */
+  weights?: Vec2[];
 }
 
 /**
