@@ -1,0 +1,64 @@
+---
+title: Walk Cycles
+description: Walk a character with planted feet in a few lines, from the side, the front or three-quarters.
+---
+
+Hand-keying a walk means guessing every knee and foot, then checking a render. With [rigging](/docs/features/rigging), the legs are IK chains and `walk()` keys only the goals: each foot is planted during its contact and arcs through its swing, and the body travels, bobs and sways. The feet can't slide, because a planted goal holds still and IK puts the ankle on it.
+
+## 1. Rig the Legs
+
+Give each leg bone `joints` (knee, ankle) and point its last joint at a foot goal with `limb()`:
+
+```ts
+import { limb, svg } from "@motion-sdk/scene";
+
+let hero = svg(art, {
+  width: 2.4,
+  bones: {
+    "leg-l": { joints: [[102, 292], [102, 352]] },
+    "leg-r": { joints: [[138, 292], [138, 352]] },
+  },
+});
+hero = limb(hero, "leg-l", { target: "foot-l", bend: "ccw" });
+hero = limb(hero, "leg-r", { target: "foot-r", bend: "ccw" });
+```
+
+From the side, `bend` picks the knee's side. From the front, give each knee a `pole` instead: an empty node in front of the knee (`z` toward the camera, parented to the body). The knee then bends toward the camera and a lifted foot shortens the leg on screen.
+
+## 2. Walk
+
+```ts
+import { walk } from "@motion-sdk/scene";
+
+const march = walk({
+  feet: ["foot-l", "foot-r"],
+  body: "hero",
+  from: [0, 0.7],
+  ground: -0.7,
+  duration: 4,
+  view: "front",
+  stride: 0.4,
+  cadence: 2,
+  ankles: ["hero#leg-l.joint2", "hero#leg-r.joint2"],
+});
+// nodes: { ...march.nodes }, tracks: { ...march.tracks }, checks: checks(march.checks)
+```
+
+- `view`: `side` travels along x (`direction` 1 or -1), `front` toward the camera (down the screen, by `depth` per step), `three-quarter` both.
+- `stride` (step length), `cadence` (steps per second) and `stance` (the share of each cycle a foot is down, default 0.62) set the rhythm.
+- `lift`, `bob`, `sway` and `spread` shape it. `arms` swing parts against the feet by `armSwing` degrees.
+- `ground` is where the feet plant. Keep it a little less than a leg's length below the hips so the knees stay soft. A goal out of reach straightens the leg, and `reaches` catches it.
+
+`walk()` returns `nodes` (the foot goals, with their `plant` windows), `tracks` (`<foot>.walk`, `<body>.walk`, `<arm>.swing`) and `checks`: a `planted` check per window, on `ankles` if given.
+
+## 3. Crowds
+
+`crowd([walkA, walkB, ...], { seed, jitter: { phase, cadence, stride } })` walks several characters with seeded offsets, so a column doesn't march in perfect lockstep. The same seed gives the same walk.
+
+## 4. Check It
+
+```bash
+motion-sdk verify scene.json checks.json
+```
+
+`planted` fails with `foot_slid` when a foot slides more than 4 px during a window. Add `reaches` for each ankle and `attached` for anything carried, such as a spear in a hand. [`examples/ts/rig-walk.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/rig-walk.ts) passes all of them.

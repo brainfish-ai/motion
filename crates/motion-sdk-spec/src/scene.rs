@@ -47,6 +47,11 @@ pub struct Scene {
     #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "crate::Physics::is_default")]
     pub physics: crate::Physics,
+    /// The floor for `plant` goals: their position keys never go below
+    /// it. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ground: Option<crate::Ground>,
     /// Cycling signals (traffic lights) for stop lines and `show_when`.
     pub signals: BTreeMap<String, crate::Signal>,
     /// Scene nodes keyed by id. Hierarchy via `parent`.
@@ -84,6 +89,8 @@ impl Default for Scene {
             paths: BTreeMap::new(),
             #[cfg(feature = "authoring")]
             physics: crate::Physics::default(),
+            #[cfg(feature = "authoring")]
+            ground: None,
             signals: BTreeMap::new(),
             nodes: BTreeMap::new(),
             timeline: Timeline::default(),

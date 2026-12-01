@@ -79,3 +79,49 @@ fn trail_particles_are_allocation_free() {
     });
     assert_eq!(n, 0, "{n} allocations in 60 prepared frames with a trail");
 }
+
+#[test]
+fn rig_frames_are_allocation_free() {
+    // Two-bone IK on a planted goal, an attach, and a FABRIK tail with an
+    // aim and a limit: solved every frame without allocating.
+    let mut scene: Scene = serde_json::from_str(
+        &std::fs::read_to_string(format!(
+            "{}/../../examples/verify/feet-stay-planted/scene.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let tail: Scene = serde_json::from_str(
+        r#"{"nodes": {
+            "t0": {"transform": {"position": [3, 2, 0]}},
+            "t1": {"parent": "t0", "transform": {"position": [0.5, 0, 0]}},
+            "t2": {"parent": "t1", "transform": {"position": [0.5, 0, 0]}},
+            "t3": {"parent": "t2", "transform": {"position": [0.5, 0, 0]},
+                   "ik": {"target": "bait", "chain": 3}, "constrain": [{"limit": {"rotation": [-40, 40]}}]},
+            "bait": {"transform": {"position": [4, 3, 0]}},
+            "eye": {"transform": {"position": [-3, 2, 0]}, "constrain": [{"aim": {"at": "bait"}}],
+                    "mesh": {"geometry": {"shape": {"circle": 0.3}}, "material": "red"}}
+        }}"#,
+    )
+    .unwrap();
+    scene.nodes.extend(tail.nodes);
+    scene.timeline.tracks.insert(
+        "bait".into(),
+        serde_json::from_str(
+            r#"{"target": "bait", "property": "position", "keyframes": [{"t": 0, "value": [4, 3, 0]}, {"t": 2, "value": [2, 1, 0]}]}"#,
+        )
+        .unwrap(),
+    );
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let opts = RenderOptions::new(320, 180);
+    r.prepare(0.0, opts);
+    let n = allocations(|| {
+        for i in 0..120 {
+            r.prepare_cpu(i as f64 / 60.0, opts);
+        }
+    });
+    assert_eq!(n, 0, "{n} allocations in 120 prepared rig frames");
+}

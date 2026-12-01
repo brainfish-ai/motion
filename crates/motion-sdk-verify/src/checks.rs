@@ -67,6 +67,18 @@ pub enum Check {
     /// The node's color (animated `color`, else node `color`, else its
     /// material's) is `value` at `at`, or at every sample of `during`.
     Color(ColorCheck),
+    /// A planted foot (or any node) holds still on screen over `during`:
+    /// it slides at most `tol_px` canvas pixels. Use it on the ankle or toe
+    /// node for each `plant` window.
+    Planted(PlantedCheck),
+    /// An IK chain's end node sits on its goal (`target`) at every sample
+    /// of `during`, within `tol_px` pixels: fails when the goal is out of
+    /// reach.
+    Reaches(ReachesCheck),
+    /// The node keeps its offset from `to` (as if parented to it) over
+    /// `during`, within `tol_px` pixels: a hand stays on an oar, a spear in
+    /// a hand.
+    Attached(AttachedCheck),
 }
 
 /// Screen direction as seen from the camera.
@@ -302,6 +314,57 @@ pub struct ColorCheck {
     pub tol: Option<f32>,
 }
 
+/// Holding still on screen, in pixels.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlantedCheck {
+    /// Node id (the foot, ankle or toe).
+    pub node: String,
+    /// `[start, end]` seconds: the plant window (default: the whole
+    /// timeline).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub during: Option<[f64; 2]>,
+    /// Largest allowed slide in canvas pixels (default 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub tol_px: Option<f32>,
+}
+
+/// An IK end reaching its goal.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReachesCheck {
+    /// The chain's end node (the one with `ik`).
+    pub node: String,
+    /// The goal node.
+    pub target: String,
+    /// `[start, end]` seconds (default: the whole timeline).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub during: Option<[f64; 2]>,
+    /// Largest allowed gap in canvas pixels (default 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub tol_px: Option<f32>,
+}
+
+/// Staying attached to another node.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AttachedCheck {
+    /// Node id (the held thing, or the hand).
+    pub node: String,
+    /// The node it should move with.
+    pub to: String,
+    /// `[start, end]` seconds (default: the whole timeline). The offset at
+    /// the start is the one kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub during: Option<[f64; 2]>,
+    /// Largest allowed drift in canvas pixels (default 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub tol_px: Option<f32>,
+}
+
 impl Check {
     /// The predicate's key, such as `"moves"`.
     pub fn name(&self) -> &'static str {
@@ -322,6 +385,9 @@ impl Check {
             Check::Relative(_) => "relative",
             Check::StaysInFrame(_) => "stays_in_frame",
             Check::Color(_) => "color",
+            Check::Planted(_) => "planted",
+            Check::Reaches(_) => "reaches",
+            Check::Attached(_) => "attached",
         }
     }
 
@@ -341,6 +407,9 @@ impl Check {
             Check::Relative(c) => &c.node,
             Check::StaysInFrame(c) => &c.node,
             Check::Color(c) => &c.node,
+            Check::Planted(c) => &c.node,
+            Check::Reaches(c) => &c.node,
+            Check::Attached(c) => &c.node,
         }
     }
 
@@ -350,6 +419,8 @@ impl Check {
             Check::AppearsBefore(c) | Check::Before(c) => Some(&c.other),
             Check::Overlaps(c) | Check::DoesNotOverlap(c) => Some(&c.other),
             Check::Relative(c) => Some(&c.other),
+            Check::Reaches(c) => Some(&c.target),
+            Check::Attached(c) => Some(&c.to),
             _ => None,
         }
     }
@@ -368,6 +439,9 @@ impl Check {
             Check::Relative(c) => c.during,
             Check::StaysInFrame(c) => c.during,
             Check::Color(c) => c.during,
+            Check::Planted(c) => c.during,
+            Check::Reaches(c) => c.during,
+            Check::Attached(c) => c.during,
             Check::Position(_) | Check::AppearsBefore(_) | Check::Before(_) => None,
         }
     }

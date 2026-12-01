@@ -50,6 +50,8 @@ Apply the move and it validates.
 | `no_lights` | No rig and no lights | `"lighting": {"rig": "studio_soft"}` |
 | `needs_authoring` | Prefabs or repeats on the lean player | `authoring: true`, or `motion-sdk expand` |
 | `patch_failed` | A patch op on a path that doesn't exist | Add the parent first |
+| `rig_bad_target` | An IK goal that's a child of the chain it drives | Use a top-level goal node |
+| `ik_chain_too_long` | `chain` longer than the bones above the node | Lower `chain`, or put `ik` on a deeper joint |
 
 Every code, with a real example, is in [Error Codes](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/errors.mdx).
 
@@ -108,6 +110,8 @@ if (!report.ok) console.log(formatFailures(report))
 ```
 
 `verify()` runs both kinds and returns one report. A custom failure has the code `custom_check_failed` and the check's `name`. A check that throws, for example because of a mistyped node id, reports `custom_check_error` instead of crashing. Inside a check, `trace.node(id)` gives `at(t)`, `speed(t)`, `angularSpeed(t)`, `series(key)`, `max`/`min`, `peaks`/`valleys`, `firstTime(pred)` and `every`/`some`. To read the raw samples from another language, run `motion-sdk verify scene.json --trace --nodes ball`.
+
+Characters have three rig checks in canvas pixels: `planted` (a foot slides at most 4 px in a window, else `foot_slid`), `reaches` (an IK end is on its goal, else `ik_unreached`) and `attached` (a held thing keeps its offset, else `drifted`). A sliding foot almost always means the foot isn't on IK, or its goal has no `plant` window there. An unreached goal is further away than the leg is long: raise `ground` or shorten the stride.
 
 Directions and sides are as seen from the camera. Overlap and frame checks use on-screen bounds. Times are seconds, and `[t, t]` checks one instant. See [Verify Motion](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/agents/verify.mdx) for every check and code.
 

@@ -69,6 +69,11 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"water\": {\"flood\": {\"size\": [20, 10], \"fill\": [{\"from\": [-5, -5], \"to\": [-8, 5], \"height\": 2}]}}}}"
   },
+  "ik_chain_too_long": {
+    "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}"
+  },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
     "mode": "final",
@@ -217,6 +222,11 @@
     "mode": "streaming",
     "patch": "[{\"op\":\"replace\",\"path\":\"/nodes/ghost/transform\",\"value\":{}}]"
   },
+  "plant_not_root": {
+    "description": "`plant` is on a node with a parent; planted goals must be top-level so holding their keyed position holds them still in the world.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"body\": {}, \"goal\": {\"parent\": \"body\", \"plant\": [[0, 0.5]]}}}"
+  },
   "platform_limit": {
     "description": "An export longer than the platform allows.",
     "mode": "final",
@@ -226,6 +236,11 @@
     "description": "`repeat` needs exactly one of `count`, `grid` or `each`.",
     "mode": "final",
     "scene": "{\"prefabs\": {\"p\": {\"nodes\": {\"a\": {}}}}, \"nodes\": {\"r\": {\"use\": \"p\", \"repeat\": {}}}}"
+  },
+  "rig_bad_target": {
+    "description": "An `ik` target or pole, or an `attach`/`aim` node, is the node itself or moves with the bones it would turn, so the solve would chase itself.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"arm\": {}, \"hand\": {\"parent\": \"arm\", \"ik\": {\"target\": \"arm\", \"chain\": 1}}}}"
   },
   "shots_length": {
     "description": "The shots' total differs from the timeline's duration.",

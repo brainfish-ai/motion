@@ -127,6 +127,21 @@
           "const": "custom_check_error",
           "description": "A custom check threw an error, such as a typo in a node id, instead\nof returning.",
           "type": "string"
+        },
+        {
+          "const": "foot_slid",
+          "description": "A planted node slid on screen during its window.",
+          "type": "string"
+        },
+        {
+          "const": "ik_unreached",
+          "description": "An IK chain's end did not reach its goal.",
+          "type": "string"
+        },
+        {
+          "const": "drifted",
+          "description": "The node drifted away from the node it should stay attached to.",
+          "type": "string"
         }
       ]
     },

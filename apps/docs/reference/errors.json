@@ -125,6 +125,15 @@
     "severity": "error",
     "suggested_fix": "swap the corners or widen the block"
   },
+  "ik_chain_too_long": {
+    "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
+    "message": "`ik.chain` is 2, but `hand` has no parent bones to turn",
+    "mode": "final",
+    "path": "/nodes/hand/ik/chain",
+    "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/hand/ik\"}"
+  },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
     "message": "\"song.mp3\" is not a WAV file (only .wav audio is read)",
@@ -384,6 +393,15 @@
     "severity": "error",
     "suggested_fix": "add it first with {\"op\":\"add\",\"path\":\"/nodes/ghost\",\"value\":...}"
   },
+  "plant_not_root": {
+    "description": "`plant` is on a node with a parent; planted goals must be top-level so holding their keyed position holds them still in the world.",
+    "message": "`goal` has a parent, so holding its keyed position would not hold it still in the world",
+    "mode": "final",
+    "path": "/nodes/goal/plant",
+    "scene": "{\"nodes\": {\"body\": {}, \"goal\": {\"parent\": \"body\", \"plant\": [[0, 0.5]]}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/goal/parent\"}"
+  },
   "platform_limit": {
     "description": "An export longer than the platform allows.",
     "message": "200s exceeds the 15s limit for this preset",
@@ -401,6 +419,15 @@
     "scene": "{\"prefabs\": {\"p\": {\"nodes\": {\"a\": {}}}}, \"nodes\": {\"r\": {\"use\": \"p\", \"repeat\": {}}}}",
     "severity": "error",
     "suggested_fix": "e.g. {\"op\":\"replace\",\"path\":\"/nodes/r/repeat\",\"value\":{\"count\":3,\"step\":[2,0,0]}}"
+  },
+  "rig_bad_target": {
+    "description": "An `ik` target or pole, or an `attach`/`aim` node, is the node itself or moves with the bones it would turn, so the solve would chase itself.",
+    "message": "IK target `arm` moves with `hand`, so it could never be reached",
+    "mode": "final",
+    "path": "/nodes/hand/ik/target",
+    "scene": "{\"nodes\": {\"arm\": {}, \"hand\": {\"parent\": \"arm\", \"ik\": {\"target\": \"arm\", \"chain\": 1}}}}",
+    "severity": "error",
+    "suggested_fix": "use a separate goal node that is not a child of the chain (a root-level empty node keyed on the timeline)"
   },
   "shots_length": {
     "description": "The shots' total differs from the timeline's duration.",
