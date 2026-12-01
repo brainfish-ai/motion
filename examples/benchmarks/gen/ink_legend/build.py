@@ -1,6 +1,6 @@
-"""Node builder: groups of flat polygons, written as scene or prefab nodes."""
-import math, zlib
-from ink import ink as _ink, R
+"""Node builder: groups of fills and brush strokes, written as scene or prefab nodes."""
+import math, random, zlib
+from ink import R
 
 INK = "#170b08"
 # Head drawing split: "all", "base" (no expression features) or "face" (features only).
@@ -19,6 +19,21 @@ def _keep():
     p = MODE["part"]
     return p == "all" or (p == "base") == (MODE["feat"] == 0)
 FINE = "#4d140a"
+
+# Fill materials: paper grain on big set pieces, watercolour wash on the rest,
+# with the texture repeated so its grain stays about the same size on screen.
+MATERIALS = set()
+
+def wash(pts):
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    w, h = max(xs) - min(xs), max(ys) - min(ys)
+    kind = "paper" if w * h > 24 else "wash"
+    step = 6.0 if kind == "paper" else 3.0
+    rep = lambda v: min(8, 1 << max(0, round(math.log2(max(v / step, 1)))))
+    name = f"{kind}{rep(w)}x{rep(h)}"
+    MATERIALS.add(name)
+    return name
 
 class G:
     """A group of nodes. Ids are local; `out` is the shared node dict."""
@@ -56,30 +71,41 @@ class G:
         if len(pts) < 3 or not _keep():
             return
         pts = self.m(pts)
-        node = {"parent": self.id, "color": color, "mesh": {"geometry": {"shape": {"polygon": pts}}, "material": "flat"}}
+        node = {"parent": self.id, "color": color, "mesh": {"geometry": {"shape": {"polygon": pts}}, "material": wash(pts)}}
         if layer:
             node["layer"] = layer
         self.out[self._id(tag)] = node
 
-    def ink(self, pts, w=0.04, seed=None, color=INK, layer=0, **kw):
-        if len(pts) < 2:
+    def ink(self, pts, w=0.04, seed=None, color=INK, layer=0, taper=(0.15, 0.2), wobble=0.006, smooth=True, press=0.3):
+        """A native brush stroke: tapered, pressure-varied, wobbling, bristle-textured."""
+        if len(pts) < 2 or not _keep():
             return
         sd = seed if seed is not None else zlib.crc32(f"{self.id}/{self.n}".encode()) % 9973
-        pts = [tuple(p) for p in pts]
-        if len(pts) > 6 and math.dist(pts[0], pts[-1]) < 1e-3:
-            # A closed loop would fill solid: draw it as two overlapping strokes.
-            h = len(pts) // 2
-            self.fill(_ink(pts[: h + 2], w, sd, **kw), color, layer, "i")
-            self.fill(_ink(pts[h:], w, sd + 1, **kw), color, layer, "i")
-            return
-        self.fill(_ink(pts, w, sd, **kw), color, layer, "i")
+        pts = [[R(p[0]), R(p[1])] for p in pts]
+        if self.mx:
+            pts = [[-p[0], p[1]] for p in pts]
+        rng = random.Random(sd)
+        shape = {"line": pts, "stroke": R(w)}
+        if smooth and len(pts) > 2:
+            shape["smooth"] = True
+        if taper[0] or taper[1]:
+            shape["taper"] = [R(taper[0]), R(taper[1])]
+        if press:
+            shape["pressure"] = [R(1 + press * rng.uniform(-1, 1)) for _ in range(3)]
+        if wobble:
+            shape["wobble"] = R(min(1.0, wobble * 40))
+            shape["seed"] = sd
+        node = {"parent": self.id, "color": color, "mesh": {"geometry": {"shape": shape}, "material": "ink"}}
+        if layer:
+            node["layer"] = layer
+        self.out[self._id("i")] = node
 
     def circle(self, x, y, r, color, layer=0):
         if not _keep():
             return
         x = -x if self.mx else x
         node = {"parent": self.id, "color": color, "transform": {"position": [R(x), R(y), 0]},
-                "mesh": {"geometry": {"shape": {"circle": R(r)}}, "material": "flat"}}
+                "mesh": {"geometry": {"shape": {"circle": R(r)}}, "material": wash([[x - r, y - r], [x + r, y + r]])}}
         if layer:
             node["layer"] = layer
         self.out[self._id("c")] = node
@@ -89,7 +115,7 @@ class G:
             return
         x, rot = (-x, -rot) if self.mx else (x, rot)
         node = {"parent": self.id, "color": color, "transform": {"position": [R(x), R(y), 0]},
-                "mesh": {"geometry": {"shape": {"ellipse": [R(rx * 2), R(ry * 2)]}}, "material": "flat"}}
+                "mesh": {"geometry": {"shape": {"ellipse": [R(rx * 2), R(ry * 2)]}}, "material": wash([[x - rx, y - ry], [x + rx, y + ry]])}}
         if rot:
             node["transform"]["rotation"] = [0, 0, R(rot)]
         if layer:

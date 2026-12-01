@@ -61,9 +61,12 @@ CUR = {"skin": SKIN}
 def g_skin(g):
     return CUR["skin"]
 
+MOUTH = {}
+
 @feature
 def mouth(g, y, w, kind, seed=1, lips=None, teeth=True, beard=False):
     """Mouths: neutral, smile, grin, shock, angry, sad, disgust, smug, kiss, lick."""
+    MOUTH["at"] = (y, w)
     lw = 0.03
     if kind == "neutral":
         g.ink([(-w, y), (0, y - 0.01), (w, y)], lw * 1.2, seed=seed, layer=3)
@@ -407,15 +410,35 @@ def shoulder(who):
     return 1.05 * wide
 
 def arm(g, who, side, hand_kind="open", seed=5, sleeve=1.0):
-    """One sleeve and hand hanging from the shoulder pivot at (0, 0)."""
+    """A rigged sleeve and hand hanging from the shoulder (0, 0).
+
+    Bones: `sh` (shoulder) -> `el` (elbow) -> `wr` (wrist). The sleeve is a
+    wide brush line skinned to them so it bends smoothly at the elbow; the
+    cuff and hand ride the wrist bone.
+    """
+    from build import G
     base, dark, trim, inner = ROBES[who]
     L = 2.2 * sleeve
-    g.fill(smooth_poly([[-0.32, 0.2], [0.32, 0.2], [0.45, -L], [-0.45, -L - 0.2]], 3), base)
-    g.fill([[0.0, 0.1], [0.32, 0.2], [0.45, -L], [0.1, -L - 0.05]], dark, layer=1)
-    g.fill(rect(-0.47, -L - 0.2, 0.47, -L + 0.1), trim, layer=2)
-    g.ink([(-0.32, 0.1), (-0.45, -L - 0.15)], 0.035, seed=seed + side, layer=3)
-    g.ink([(0.32, 0.1), (0.45, -L)], 0.035, seed=seed + side + 3, layer=3)
-    hand(g, 0.0, -L - 0.45, 0.28, 180, shade=side > 0, fist=hand_kind == "fist", point=hand_kind == "point", seed=seed + 10 + side)
+    out = g.out
+    out["sh"] = {}
+    out["el"] = {"parent": "sh", "transform": {"position": [0, R(-L * 0.5), 0]}}
+    out["wr"] = {"parent": "el", "transform": {"position": [0, R(-L * 0.5), 0]}}
+    bones = {"bones": ["sh", "el", "wr"]}
+    axis = [[0, 0.2], [0, R(-L * 0.25)], [0, R(-L * 0.5)], [0, R(-L * 0.75)], [0, R(-L - 0.1)]]
+    def limb(tag, pts, w, color, layer, mat, **brush):
+        shape = {"line": pts, "stroke": R(w), "smooth": True, **brush}
+        node = {"color": color, "mesh": {"geometry": {"shape": shape}, "material": mat, "skin": bones}}
+        if layer:
+            node["layer"] = layer
+        out[tag] = node
+    limb("sleeve", axis, 0.82, base, 0, "wash1x1", pressure=[0.78, 0.95, 1.1])
+    limb("shade", [[R(x + 0.2), y] for x, y in axis], 0.36, dark, 1, "wash1x1", pressure=[0.6, 1.0, 1.15])
+    for k, dx in enumerate((-0.37, 0.37)):
+        limb(f"edge{k}", [[R(x + dx * (1 + 0.15 * i / 4)), y] for i, (x, y) in enumerate(axis)], 0.035, INK, 3, "ink",
+             taper=[0.05, 0.1], wobble=0.25, seed=seed + side + 3 * k)
+    w = G(out, "wrg", parent="wr", layer=2)
+    w.fill(rect(-0.47, -0.2, 0.47, 0.1), trim)
+    hand(w, 0.0, -0.45, 0.28, 180, shade=side > 0, fist=hand_kind == "fist", point=hand_kind == "point", seed=seed + 10 + side)
 
 def character(g, who, expr="neutral", pose="stand", robe=None, sick=False, head_scale=1.0):
     """Body plus head; returns the head group (for tilts)."""
@@ -427,3 +450,41 @@ def character(g, who, expr="neutral", pose="stand", robe=None, sick=False, head_
     else:
         HEADS[who](hd, expr)
     return hd
+
+
+def talk_mouth(g, y, w, lips=None):
+    """A speaking mouth: one dark shape whose `morph` outlines run shut,
+    open "ah", round "oh" and wide "ee". Animate the node's `morph`."""
+    def ring(top, bot, half, k=12):
+        pts = []
+        for i in range(k):
+            a = i / k * 2 * math.pi
+            c, sn = math.cos(a), math.sin(a)
+            yy = top * sn if sn > 0 else bot * sn
+            pts.append([R(half * c), R(y + yy)])
+        return pts
+    shut = ring(0.012, 0.012, w)
+    ah = ring(w * 0.18, w * 0.75, w * 0.8)
+    oh = ring(w * 0.3, w * 0.55, w * 0.45)
+    ee = ring(w * 0.12, w * 0.35, w * 1.05)
+    g.out[g._id("talk")] = {"parent": g.id, "layer": 6, "color": "#4a0f14",
+                            "mesh": {"geometry": {"shape": {"polygon": shut, "smooth": True, "morph": [ah, oh, ee]}}, "material": "wash1x1"}}
+    return f"{g.id}_talk{g.n}"
+
+def legs(g, who, seed=7):
+    """Two rigged legs under the robe hem: `hip{k}` -> `knee{k}` -> `ankle{k}`."""
+    from build import G
+    wide = {"conqueror": 1.5, "general": 1.35, "girl": 1.05}.get(who, 1.15)
+    out = g.out
+    for k, side in enumerate((-1, 1)):
+        hip, knee, ankle = f"hip{k}", f"knee{k}", f"ankle{k}"
+        out[hip] = {"transform": {"position": [R(side * 0.45 * wide), -3.7, 0]}}
+        out[knee] = {"parent": hip, "transform": {"position": [0, -0.8, 0]}}
+        out[ankle] = {"parent": knee, "transform": {"position": [0, -0.8, 0]}}
+        x = side * 0.45 * wide
+        out[f"leg{k}"] = {"layer": -2, "color": "#2a1d1a",
+                          "mesh": {"geometry": {"shape": {"line": [[R(x), -3.6], [R(x), -4.5], [R(x), -5.35]], "stroke": 0.36, "smooth": True,
+                                                          "pressure": [1.1, 0.9]}},
+                                   "material": "wash1x1", "skin": {"bones": [hip, knee, ankle]}}}
+        f = G(out, f"foot{k}", parent=ankle, layer=-1)
+        f.fill(blob(side * 0.12, -0.08, 0.34, 0.16, seed=seed + k), "#1d1214")

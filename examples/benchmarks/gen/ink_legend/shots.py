@@ -5,6 +5,7 @@ from build import INK, FINE
 from cast import *
 import sets as S
 from gen import Shot, track, show, nodes, SHOTS, DUR, prefab
+from build import G
 
 def bg(sh, fn, *a, drift=(0, 0), **kw):
     """Place a set (each distinct set is drawn once, as a prefab)."""
@@ -32,7 +33,7 @@ def s_hall_walk(sh):
     for k, (x, y) in enumerate(((-3.6, 6.5), (3.4, 7.2), (-1.2, 8.6), (1.6, 9.4))):
         l = S.lantern(mid, x, y, 0.8 - k * 0.1, seed=k + 1)
         sway(l.id, sh.t0, sh.t1, 3, 1.8 + k * 0.3)
-    girl = sh.actor(sh.rig, "girl", 0, -2.6, 1.25, exprs=(("neutral", 0), ("smug", 1.2)), layer=150)
+    girl = sh.actor(sh.rig, "girl", 0, -1.2, 1.1, exprs=(("neutral", 0), ("smug", 1.2)), layer=150, walk=0.3, legs=True)
     # Walk toward camera: grow and sway.
     track(girl.id, "scale", [{"t": R(sh.t0), "value": [1.0, 1.0, 1], "easing": "ease_out_sine"}, {"t": R(sh.t1), "value": [1.3, 1.3, 1]}])
     track(girl.id, "rotation", [{"t": R(sh.t0 + j * 0.3), "value": [0, 0, 2.5 if j % 2 else -2.5]} for j in range(9)], curve="smooth")
@@ -46,7 +47,7 @@ def s_army(sh):
     mtn.fill(smooth_poly([[-8, 0], [-5, 3.5], [-2.5, 1.5], [0.5, 4.2], [3.5, 1.8], [8, 3.6], [8, -4], [-8, -4]], 4), "#b85a6a")
     ar = sh.layer("army", layer=20, drift=(-1.2, 0))
     S.army(ar, rows=5, seed=3, y0=-0.5)
-    girl = sh.actor(sh.rig, "girl", 0.0, -8.6, 0.9, exprs=(("neutral", 0), ("sad", 1.8)), layer=200)
+    girl = sh.actor(sh.rig, "girl", 0.0, -8.6, 0.9, exprs=(("neutral", 0), ("sad", 1.8)), layer=200, walk=0.35)
     slide(girl.id, sh.t0, sh.t1, (-2.5, -8.6), (1.5, -8.2), "ease_in_out_sine")
     track(girl.id, "rotation", [{"t": R(sh.t0 + j * 0.35), "value": [0, 0, 2.0 if j % 2 else -2.0]} for j in range(12)], curve="smooth")
     sh.move(1.12, 1.0, pivot=(0, -6))
@@ -80,13 +81,15 @@ def s_general_close(sh, exprs=(("neutral", 0), ("angry", 0.9)), pose="stand"):
 def s_general_shout(sh):
     bg(sh, S.dark_court, warm=True)
     a = sh.actor(sh.rig, "general", 0, -6.8, 2.6, exprs=(("angry", 0),), pose="fist", layer=150, bob=0.08,
-                 nod=((0, 0, 0), (0.15, 0, 0.6), (0.5, 0, 0.2)))
+                 nod=((0, 0, 0), (0.15, 0, 0.6), (0.5, 0, 0.2)), talk=((0.05, 1.1),),
+                 gest=((0.0, -1, -20, -50), (0.25, -1, 15, -10), (0.5, -1, -25, -60), (0.75, -1, 10, -5), (1.0, -1, -15, -40)))
     # Shake: quick rig jitter.
     track(sh.rig.id, "position", [{"t": R(sh.t0 + j * 0.06), "value": [R(0.12 * math.sin(j * 2.7)), R(0.1 * math.cos(j * 3.1)), 0]} for j in range(15)])
 
 def s_conq_shrug(sh):
     bg(sh, S.throne_room)
-    sh.actor(sh.rig, "conqueror", 0, -6.2, 2.2, exprs=(("smug", 0), ("blink", 0.2), ("smug", 0.32)), pose="shrug", layer=150, tilt=((0, 0), (0.1, 7)))
+    sh.actor(sh.rig, "conqueror", 0, -6.2, 2.2, exprs=(("smug", 0), ("blink", 0.2), ("smug", 0.32)), pose="shrug", layer=150, tilt=((0, 0), (0.1, 7)),
+             gest=((0.0, -1, 0, 0), (0.15, -1, 10, 55), (0.0, 1, 0, 0), (0.15, 1, -10, -55)))
     sh.move(1.05, 1.0, pivot=(0, 0))
 
 def s_sickbed(sh):
@@ -105,7 +108,7 @@ def s_sickbed(sh):
 def s_king_taste(sh):
     bg(sh, S.sickroom)
     a = sh.actor(sh.rig, "king", 0, -7.8, 2.9, exprs=(("neutral", 0), ("lick", 1.0), ("disgust", 2.0), ("neutral", 3.0)), pose="hold", robe="king_poor", layer=150, tilt=((0, 0), (1.0, -6), (2.0, 5)))
-    bowl = sh.layer("bowl", layer=400, pos=(0.6, -7.0))
+    bowl = sh.layer("bowl", layer=400, pos=(0.6, -7.0 + sh.lift))
     bowl.fill(smooth_poly([[-1.6, 0.4], [1.6, 0.4], [1.1, -0.9], [-1.1, -0.9]], 3), "#e8e0d0")
     bowl.fill(S.rect(-1.6, 0.25, 1.6, 0.45), "#7a5a2a", layer=1)
     bowl.ink([(-1.6, 0.4), (-1.1, -0.9), (1.1, -0.9), (1.6, 0.4)], 0.06, layer=2, smooth=False)
@@ -147,9 +150,10 @@ def s_sticks(sh):
     track(k.id, "rotation", [{"t": 0, "value": [0, 0, 90]}])
     sh.move(1.0, 1.1, pivot=(0, -4))
 
-def gall(g, x, y, s=1.0, sw=None, layer=300):
+def gall(g, x, y, s=1.0, sw=None, layer=300, string=True):
     gg = g.sub("gall", layer=layer, pos=(x, y), scale=s)
-    gg.ink([(0, 4.0), (0, 0.6)], 0.04, color="#c9b28a")
+    if string:
+        gg.ink([(0, 4.0), (0, 0.6)], 0.04, color="#c9b28a")
     gg.fill(blob(0, 0, 0.55, 0.75, seed=3, chin=0.3), "#7fae4a")
     gg.fill(blob(-0.15, 0.15, 0.2, 0.35, seed=4), "#b9d870", layer=1)
     gg.ink(arc(0, 0, 0.55, 0.75, 180, 360, 10), 0.04, layer=2)
@@ -157,19 +161,24 @@ def gall(g, x, y, s=1.0, sw=None, layer=300):
 
 def s_lick_gall(sh):
     bg(sh, S.hut)
-    sh.actor(sh.rig, "king", 0.3, -7.6, 2.8, exprs=(("lick", 0), ("disgust", 0.7)), robe="king_poor", layer=150, tilt=((0, -6), (0.7, 4)))
-    gg = gall(sh.rig, -0.9, -0.3, 1.2)
-    sway(gg.id, sh.t0, sh.t1, 6, 1.2)
+    # He raises the gall on its string to his mouth and licks it.
+    k = sh.actor(sh.rig, "king", 0.3, -7.6, 2.8, exprs=(("neutral", 0), ("lick", 0.3), ("disgust", 0.75)), robe="king_poor", layer=150,
+                 tilt=((0, -2), (0.3, -8), (0.75, 4)), gest=((0, -1, 20, 10), (0.3, -1, 46, 110), (0.7, -1, 44, 106), (0.85, -1, 30, 60)), arm_front=25)
+    holder = G(nodes, f"{k.id}_gallhold", f"{k.id}_arm0.wr", 30, pos=(0, -0.62))
+    gg = gall(holder, 0, -0.05, 0.42, layer=0, string=False)
+    sway(gg.id, sh.t0, sh.t1, 8, 0.5)
     sh.move(1.0, 1.1, pivot=(0, 0))
 
 def s_king_rage(sh):
     bg(sh, S.dark_court, warm=True)
-    sh.actor(sh.rig, "king", 0, -8.0, 3.3, exprs=(("angry", 0),), pose="fist", robe="king_poor", layer=150, bob=0.08, nod=((0, 0, 0), (0.1, 0, 0.5), (0.6, 0, 0)))
+    sh.actor(sh.rig, "king", 0, -8.0, 3.3, exprs=(("angry", 0),), pose="fist", robe="king_poor", layer=150, bob=0.08, nod=((0, 0, 0), (0.1, 0, 0.5), (0.6, 0, 0)), talk=((0.0, 2.2),),
+             gest=tuple((0.2 * j, -1, (-18 if j % 2 else 12), (-55 if j % 2 else -15)) for j in range(12)))
     sh.move(1.0, 1.18, pivot=(0, 3))
 
 def s_king_point(sh):
     bg(sh, S.hut)
-    sh.actor(sh.rig, "king", 0, -7.0, 2.4, exprs=(("smug", 0), ("joy", 0.8)), pose="point", robe="king", layer=150, tilt=((0, 0), (0.3, 8)))
+    sh.actor(sh.rig, "king", 0, -7.0, 2.4, exprs=(("smug", 0), ("joy", 0.8)), pose="point", robe="king", layer=150, tilt=((0, 0), (0.3, 8)),
+             gest=((0.0, -1, 30, -70), (0.35, -1, 0, 0)), talk=((0.1, 1.2),))
     sh.move(1.08, 1.0)
 
 def silk(g, x, y, t0, t1, col="#f2a4c8"):
@@ -276,12 +285,14 @@ def s_hooked(sh):
 
 def s_jars(sh):
     bg(sh, S.jar_hall)
-    g = sh.actor(sh.rig, "girl", 0, 2.6, 1.0, exprs=(("smug", 0),), pose="wave", layer=150)
+    g = sh.actor(sh.rig, "girl", 0, 2.6, 1.0, exprs=(("smug", 0),), pose="wave", layer=150,
+                 gest=tuple((0.25 * j, -1, 0, (28 if j % 2 else -12)) for j in range(13)))
     sh.move(1.25, 1.0, pivot=(0, -3), ease="ease_out_sine")
 
 def s_steps(sh):
     bg(sh, S.jar_hall)
-    g = sh.actor(sh.rig, "girl", 0, 2.6, 1.0, exprs=(("joy", 0),), pose="wave", layer=150)
+    g = sh.actor(sh.rig, "girl", 0, 2.6, 1.0, exprs=(("joy", 0),), pose="wave", layer=150, legs=True, walk=0.4,
+                 gest=tuple((0.25 * j, -1, 0, (28 if j % 2 else -12)) for j in range(13)))
     slide(g.id, sh.t0, sh.t1, (-3, 2.6), (3, 2.6))
     rings = sh.layer("rings", layer=500)
     for k in range(5):
@@ -326,7 +337,7 @@ def s_sword(sh):
 
 def s_wish(sh):
     bg(sh, S.dark_court)
-    sh.actor(sh.rig, "general", 0, -7.8, 3.3, exprs=(("sad", 0), ("angry", 0.9)), layer=150, tilt=((0, 6), (0.9, 0)))
+    sh.actor(sh.rig, "general", 0, -7.8, 3.3, exprs=(("sad", 0), ("angry", 0.9)), layer=150, tilt=((0, 6), (0.9, 0)), talk=((1.0, 2.4),))
     sh.move(1.0, 1.2, pivot=(0, 3))
 
 def crows(sh, layer=400):
@@ -402,8 +413,11 @@ def s_boat(sh):
     rig = sh.layer("boatgrp", layer=150, pos=(0, -2.2))
     track(rig.id, "position", [{"t": R(sh.t0), "value": [-1.5, -2.2, 0], "easing": "ease_in_out_sine"}, {"t": R(sh.t1), "value": [2.0, -1.6, 0]}])
     track(rig.id, "scale", [{"t": R(sh.t0), "value": [1, 1, 1]}, {"t": R(sh.t1), "value": [0.7, 0.7, 1]}])
-    sh.actor(rig, "trainer", -1.8, 0.9, 0.7, exprs=(("smug", 0),), pose="row", layer=10)
-    sh.actor(rig, "girl", 1.4, 0.9, 0.7, exprs=(("joy", 0),), layer=12)
+    # Passengers sit inside the hull: clipped at the gunwale, hull in front.
+    seat = rig.sub("seat", layer=10, clip={"rect": [9, 6], "offset": [0, 3.55]})
+    sh.actor(seat, "trainer", -1.8, 1.55, 0.7, exprs=(("smug", 0),), pose="row", layer=0,
+             gest=tuple((0.7 * j, -1, (25 if j % 2 else -10), (-30 if j % 2 else -5)) for j in range(8)))
+    sh.actor(seat, "girl", 1.4, 1.5, 0.7, exprs=(("joy", 0),), layer=2)
     S.boat(rig, 0, 0, 1.0, layer=40)
     oar = rig.sub("oar", layer=45, pos=(-1.2, 0.4))
     oar.fill(S.rect(-0.05, -2.2, 0.05, 1.6), "#6a4a30")
