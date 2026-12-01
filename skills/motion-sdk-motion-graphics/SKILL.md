@@ -37,7 +37,7 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
   - `polygon: [[x, y], ...]` (any simple polygon, with optional `radius`)
   - `bezier: [p0, c0, c1, p1, ...]`, a cubic chain
   - `line: [[x, y], ...]`, an open polyline that's always stroked. `smooth: true` curves a `line` or `polygon` through its points.
-  - `stroke: 0.06` draws only the outline. `closed` closes an open Bézier stroke, and `trim: [0, 0.4]` draws only that fraction of a stroke's length.
+  - `stroke: 0.06` draws only the outline. `closed` closes an open Bézier stroke, and `trim: [0, 0.4]` draws only that fraction of a stroke's length. Animate it with `trim_start` / `trim_end` tracks (0 to 1): `trim_end` 0 → 1 draws the stroke on.
   - For fill plus outline, use two nodes, with the outline one layer up.
   - Brush ink: `taper: [0.2, 0.4]` points the ends, `pressure: [0.6, 1.3, 0.8]` swells the width along the length, and `wobble: 0.3` (with `seed`) wavers it. Brush strokes run U along their length.
   - Morphs: `morph: [[[x, y], ...], ...]` lists extra outlines with the same point count as the `polygon`/`line`/`bezier`. Animate the node's `morph` property (0 = own points, 1 = first outline, fractions blend) for mouths, blinks and brows.
