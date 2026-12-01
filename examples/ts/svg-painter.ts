@@ -12,7 +12,14 @@ import type { PainterIds } from "../svg/painter.svg.ts";
 const drawing = file<PainterIds>("../svg/painter.svg", import.meta.url);
 const painter = svg(drawing, {
   width: 8,
-  bones: { brush: { parent: "arm-right" } },
+  bones: {
+    // Bendable arms: skinned from a base inside the smock (so the sleeve
+    // stays on at the shoulder) through the pivot, elbow and wrist.
+    "arm-right": { base: [222, 240], joints: [[260, 214], [276, 186]] },
+    "arm-left": { base: [178, 240], joints: [[150, 262], [146, 286]] },
+    // The brush hangs from the right arm's wrist.
+    brush: { parent: "arm-right" },
+  },
   morph: { mouth: ["mouth-grin", "mouth-oh"] },
 });
 const part = parts("painter", drawing);
@@ -20,6 +27,9 @@ const part = parts("painter", drawing);
 const z = (deg: number): Vec3 => [0, 0, deg];
 const turn = (id: PainterIds, ...keys: [number, number][]) =>
   track(part(id), "rotation", keys.map(([t, deg]) => key(t, z(deg))), { curve: "smooth" });
+
+const bend = (id: PainterIds, ...keys: [number, number][]) =>
+  track(part(id), "bend", keys.map(([t, deg]) => key(t, deg)), { curve: "smooth" });
 
 export const scene = defineScene({
   version: "0.1",
@@ -32,7 +42,9 @@ export const scene = defineScene({
     duration: 3,
     loop: "loop",
     tracks: {
-      wave: turn("arm-right", [0, 0], [0.75, 22], [1.5, -8], [2.25, 22], [3, 0]),
+      wave: turn("arm-right", [0, 0], [0.75, 4], [1.5, -8], [2.25, 4], [3, 0]),
+      curl: bend("arm-right", [0, 0], [0.75, 18], [1.5, -22], [2.25, 18], [3, 0]),
+      sway: bend("arm-left", [0, 0], [1.5, -14], [3, 0]),
       dab: turn("brush", [0, 0], [0.5, -18], [1, 8], [1.5, -18], [2, 8], [2.5, -12], [3, 0]),
       tilt: turn("head", [0, 0], [1, 7], [2, -5], [3, 0]),
       blink: track(part("eyes"), "scale", [key(0, [1, 1, 1]), key(1.6, [1, 1, 1]), key(1.7, [1, 0.1, 1]), key(1.8, [1, 1, 1]), key(3, [1, 1, 1])], {
