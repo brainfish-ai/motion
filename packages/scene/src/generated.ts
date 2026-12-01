@@ -3305,6 +3305,11 @@ export interface Text {
    * @default 1
    */
   size?: number;
+  /**
+   * A solid stroke drawn behind flat text, e.g. dark-edged captions
+   * (authoring builds; extruded text ignores it).
+   */
+  stroke?: TextStroke | null;
 }
 
 export type TextAlign = "left" | "center" | "right";
@@ -3359,6 +3364,21 @@ export type TextDynamic = {
   counter?: never;
   scramble?: never;
 };
+
+/**
+ * A solid stroke around flat text.
+ */
+export interface TextStroke {
+  /**
+   * Stroke colour (black by default).
+   * @default "#000000"
+   */
+  color?: Color;
+  /**
+   * Thickness in world units, about 0.05-0.15 of the text `size`.
+   */
+  width: number;
+}
 
 /**
  * An image the scene loads once and materials map by name.
