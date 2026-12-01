@@ -23,6 +23,14 @@ A node with `text` draws a string from one of the bundled OFL fonts. Text is lit
 
 `animate_in` plays `typewriter`, `fade_up`, `pop_in`, `blur_in` or `split_flip` from `start` seconds. Four more are made for extruded text: `flip_in` (letters tip up from lying flat), `drop_in` (they fall and bounce), `spin_in` (half a turn as they grow) and `tumble_in` (a seeded scatter that settles). On flat text they fall back to a squash or a drop. They need the authoring bundle in the browser, which the loader fetches for you. In a seamless loop, keep the hook on screen from frame 0 with no `animate_in`, or it will pop in again every loop. The validator warns about this.
 
+## Strokes
+
+`stroke` draws a solid outline behind flat text, which is the classic look for short-form captions. `width` is in world units, around 0.05 to 0.15 of `size`, and `color` defaults to black. The letters always sit on top of their own stroke. It needs the authoring bundle in the browser, which the loader fetches for you. Extruded text ignores it.
+
+```json
+{ "text": { "content": "One mistake", "font": "display_black", "size": 0.8, "material": "caption", "stroke": { "color": "#170b08", "width": 0.07 } } }
+```
+
 <Callout type="todo">Text along paths and per-letter tracks are on the roadmap. See [2D Motion Graphics](/docs/features/motion-graphics).</Callout>
 
 ## API Reference
@@ -32,3 +40,4 @@ A node with `text` draws a string from one of the bundled OFL fonts. Text is lit
 <SchemaTable def="TextAlign" />
 <SchemaTable def="TextAnimation" />
 <SchemaTable def="TextAnimationPreset" />
+<SchemaTable def="TextStroke" />
