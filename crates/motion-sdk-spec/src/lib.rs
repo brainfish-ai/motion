@@ -46,7 +46,7 @@ pub mod text_dynamic;
 pub mod timeline;
 pub mod validate;
 pub mod value_de;
-#[cfg(feature = "authoring")]
+#[cfg(all(feature = "authoring", feature = "stylise"))]
 pub mod wiggle;
 
 #[cfg(feature = "authoring")]
@@ -87,7 +87,7 @@ pub use validate::{
     did_you_mean, validate_scene, validate_str, validate_value, Issue, Mode, Report, Severity,
     Validated,
 };
-#[cfg(feature = "authoring")]
+#[cfg(all(feature = "authoring", feature = "stylise"))]
 pub use wiggle::Wiggle;
 
 /// Version of the scene spec understood by this crate.

@@ -99,7 +99,7 @@ pub struct Track {
     pub pulse: Option<crate::Pulse>,
     /// Procedural motion: seeded noise added to the keyed value (hand-held
     /// wobble, flicker, boil). Baked into keyframes on expansion.
-    #[cfg(feature = "authoring")]
+    #[cfg(all(feature = "authoring", feature = "stylise"))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wiggle: Option<crate::Wiggle>,
     /// How the value travels between keys. `linear` (default) goes from key

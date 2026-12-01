@@ -2465,6 +2465,55 @@ mod expand {
         }
 
         #[test]
+        fn patterns_tile_inside_the_outline() {
+            let d = draw(
+                r##"<svg viewBox="0 0 100 100"><defs>
+                <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse">
+                  <rect width="10" height="10" fill="#204080"/>
+                  <path d="M0 5 H10" stroke="#ffffff" stroke-width="2"/>
+                  <circle cx="5" cy="1" r="1" fill="#ff0000"/>
+                </pattern></defs>
+                <rect id="a" x="10" y="10" width="40" height="30" fill="url(#hatch)"/></svg>"##,
+            );
+            assert!(d.issues.is_empty(), "{:?}", d.issues);
+            // The full-tile rect is the background; one mesh per colour.
+            assert_eq!(node(&d, "d#a").color.unwrap().to_hex(), "#204080");
+            let ids: Vec<_> = d.nodes.iter().map(|n| n.0.as_str()).collect();
+            let mut meshes = 0;
+            for id in ids.iter().filter(|i| i.contains(".pattern")) {
+                let s = shape(&d, id);
+                assert!(
+                    !s.triangles.is_empty() && s.triangles.len() % 3 == 0,
+                    "{id}"
+                );
+                assert!(s.vertices.len() >= 3);
+                meshes += 1;
+            }
+            assert_eq!(meshes, 2, "{ids:?}");
+        }
+
+        #[test]
+        fn screen_blend_makes_additive_shapes() {
+            let d = draw(
+                r##"<svg viewBox="0 0 100 100"><g style="mix-blend-mode:screen"><circle id="glow" cx="50" cy="50" r="20" fill="#ffa040"/></g><rect id="solid" width="10" height="10"/></svg>"##,
+            );
+            let mat = |id: &str| {
+                node(&d, id)
+                    .mesh
+                    .as_ref()
+                    .unwrap()
+                    .material
+                    .clone()
+                    .unwrap_or_default()
+            };
+            let add = mat("d#glow");
+            assert!(add.ends_with("_add"), "{add}");
+            let m = &d.materials.iter().find(|(n, _)| *n == add).unwrap().1;
+            assert_eq!(m.blend, Some(crate::Blend::Add));
+            assert!(!mat("d#solid").ends_with("_add"));
+        }
+
+        #[test]
         fn bad_references_are_reported() {
             let svg = Svg {
                 src: r#"<svg viewBox="0 0 10 10"><rect id="arm" width="5" height="5"/><text>hi</text></svg>"#.into(),
