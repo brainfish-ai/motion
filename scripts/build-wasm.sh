@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the browser bundles into packages/core/wasm/{webgpu,webgpu-authoring,webgl}:
-# cargo (wasm32, profile wasm-release) -> wasm-bindgen (--target web) -> wasm-opt -Oz.
+# cargo (wasm32, profile wasm-release) -> wasm-bindgen (--target web) -> wasm-opt.
 #
 # Pinned tools are downloaded into $MOTION_TOOLS (default target/web-tools)
 # unless matching versions are already on PATH.
@@ -75,11 +75,15 @@ for bundle in "${bundles[@]}"; do
   "$wasm_bindgen" --target web --out-dir "$out/$bundle" --out-name motion_sdk \
     "$target_dir/wasm32-unknown-unknown/$dir_name/motion_sdk_wasm.wasm"
   if [[ "$profile" != "dev" ]]; then
-    # Repeating -Oz to a fixed point trims ~1.7 KB brotli off the player,
-    # but grows the bigger authoring and WebGL bundles.
-    converge=()
-    [[ "$bundle" == webgpu ]] && converge=(--converge)
-    "$wasm_opt" -Oz "${converge[@]}" --strip-debug --strip-producers \
+    # wasm-opt inlines every function with a single caller by default, which
+    # welds big functions together and compresses badly: capping it at small
+    # functions (-ocimfs) trims tens of KB brotli. Memory is our own (not
+    # imported), so it starts zeroed and Rust leaves the low 1 KB unused.
+    # -Oz repeated to a fixed point suits the player; -Os once suits the
+    # bigger authoring and WebGL bundles.
+    level=(-Os)
+    [[ "$bundle" == webgpu ]] && level=(-Oz --converge)
+    "$wasm_opt" "${level[@]}" -ocimfs 20 --low-memory-unused --zero-filled-memory --strip-debug --strip-producers \
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
       --enable-mutable-globals --enable-reference-types --enable-multivalue \
       -o "$out/$bundle/motion_sdk_bg.wasm" "$out/$bundle/motion_sdk_bg.wasm"
