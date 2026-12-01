@@ -250,6 +250,15 @@
     "severity": "warning",
     "suggested_fix": "add a final keyframe equal to the first: {\"op\":\"add\",\"path\":\"/timeline/tracks/t/keyframes/-\",\"value\":{\"t\":2,\"value\":0.0}}"
   },
+  "missing_beats": {
+    "description": "A track uses in_beats or pulse, but timeline.beats has no bpm or fewer than two ascending times.",
+    "message": "this track is timed in beats, but timeline.beats has no tempo (bpm) or at least two ascending times",
+    "mode": "final",
+    "path": "/timeline/tracks/p",
+    "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"duration\": 2, \"tracks\": {\"p\": {\"target\": \"a\", \"property\": \"opacity\", \"pulse\": {\"from\": 0.5, \"to\": 1}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/timeline/beats\",\"value\":{\"bpm\":120}}"
+  },
   "missing_clip": {
     "description": "A state scrubs a clip but names none.",
     "message": "`scrub` needs a `clip` to scrub",
@@ -261,12 +270,12 @@
   },
   "missing_field": {
     "description": "A required field is missing.",
-    "message": "missing field `keyframes`",
+    "message": "missing field `property`",
     "mode": "final",
     "path": "/timeline/tracks/spin",
-    "scene": "{\"timeline\": {\"tracks\": {\"spin\": {\"target\": \"orb\", \"property\": \"rotation\"}}}}",
+    "scene": "{\"nodes\": {\"orb\": {}}, \"timeline\": {\"tracks\": {\"spin\": {\"target\": \"orb\", \"keyframes\": []}}}}",
     "severity": "error",
-    "suggested_fix": "add the required field `keyframes` at /timeline/tracks/spin/keyframes"
+    "suggested_fix": "add the required field `property` at /timeline/tracks/spin/property"
   },
   "multiple_content": {
     "description": "A node has more than one of `mesh`, `text` and `particles`.",
