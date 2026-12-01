@@ -53,6 +53,20 @@ Give `timeline.beats` a beat grid and tracks can follow the music. The grid is a
 
 Clips use the main timeline's grid. Beats resolve to plain keyframes when the scene loads, so playback and exports see ordinary tracks. A beat-timed track with no usable grid is a `missing_beats` error.
 
+## Audio
+
+`audio` (at the top of the scene) places sounds on the timeline. Each clip has a `src`: a WAV file relative to the scene, or a generated sound, `silence`, `tone(440)` (a sine at that frequency) or `clicks` (a metronome on `timeline.beats`, accented on each bar). `start` is when it begins, `offset` skips into the source, and `duration` cuts it short (by default a WAV plays to its end and a generated sound to the end of the timeline). `volume` is a gain (1 is the source's level), and `fade_in` and `fade_out` are in seconds. With `"in_beats": true`, `start` and `duration` count beats of `timeline.beats`, so a sting can land on bar 3 at any tempo.
+
+```json
+"audio": [
+  { "src": "music/bed.wav", "volume": 0.6, "fade_out": 1.5 },
+  { "src": "sfx/whoosh.wav", "start": 8, "in_beats": true },
+  { "src": "clicks", "volume": 0.3 }
+]
+```
+
+MP4 exports mix the clips to 48 kHz stereo and mux them in as AAC with `ffmpeg` when it's on PATH. Without `ffmpeg` the mix is written beside the video as a WAV, and the CLI warns. The browser player plays WAV clips timed in seconds in step with playback, once the page has had a user gesture. Generated sounds are export-only. Audio needs authoring builds, and a clip that's neither a `.wav` path nor a known generated sound is an `invalid_audio` error.
+
 ## API Reference
 
 <SchemaTable def="Timeline" />
@@ -60,6 +74,7 @@ Clips use the main timeline's grid. Beats resolve to plain keyframes when the sc
 <SchemaTable def="Keyframe" />
 <SchemaTable def="Beats" />
 <SchemaTable def="Pulse" />
+<SchemaTable def="AudioClip" />
 <SchemaTable def="Property" />
 <SchemaTable def="AnimValue" />
 <SchemaTable def="Curve" />

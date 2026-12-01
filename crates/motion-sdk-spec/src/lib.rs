@@ -10,6 +10,8 @@
 #![cfg_attr(not(feature = "authoring"), allow(dead_code, unused_imports))]
 
 #[cfg(feature = "authoring")]
+pub mod audio;
+#[cfg(feature = "authoring")]
 pub mod beats;
 pub mod camera;
 pub mod color;
@@ -41,6 +43,8 @@ pub mod timeline;
 pub mod validate;
 pub mod value_de;
 
+#[cfg(feature = "authoring")]
+pub use audio::{AudioClip, AudioSource};
 #[cfg(feature = "authoring")]
 pub use beats::{Beats, Pulse};
 pub use camera::*;

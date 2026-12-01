@@ -59,6 +59,11 @@ pub struct Scene {
     pub state_machines: BTreeMap<String, StateMachine>,
     /// Named export targets (`x_square`, `slide`, ...).
     pub exports: BTreeMap<String, ExportTarget>,
+    /// Sound on the timeline: WAV files or generated tones and beat clicks,
+    /// mixed into MP4 exports. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub audio: Vec<crate::AudioClip>,
 }
 
 impl Default for Scene {
@@ -85,6 +90,8 @@ impl Default for Scene {
             clips: BTreeMap::new(),
             state_machines: BTreeMap::new(),
             exports: BTreeMap::new(),
+            #[cfg(feature = "authoring")]
+            audio: Vec::new(),
         }
     }
 }
