@@ -4153,6 +4153,16 @@
       "additionalProperties": false,
       "description": "A 2D vector shape (see the module docs).",
       "properties": {
+        "alpha": {
+          "description": "Contour mesh: drop `grid` cells (keeping a one-cell margin) where the\nmaterial's image has no pixel with more alpha than this (0..1).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "bezier": {
           "description": "Cubic Bézier chain `[p0, c0, c1, p1, c2, c3, p2, ...]` (3k+1 points).\nFilled shapes close back to `p0`; strokes stay open unless `closed`.",
           "items": {
@@ -4194,6 +4204,19 @@
             "null"
           ]
         },
+        "grid": {
+          "description": "Image mesh: cut the fill (an image layer's `rect`) into a grid of\n`[columns, rows]` cells over its bounds, so `skin` bones bend it\nsmoothly. Vertices are numbered row by row from the top left,\n`columns + 1` per row.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "line": {
           "description": "Open polyline through these `[x, y]` points, drawn as a `stroke`\n(an ink or brush line; `smooth` rounds it into a curve).",
           "items": {
@@ -4209,17 +4232,6 @@
             "array",
             "null"
           ]
-        },
-        "mesh": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ShapeMesh"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Cut the fill into a triangle mesh (an image layer's `rect`), so\n`skin` bones bend it smoothly instead of only turning it."
         },
         "morph": {
           "description": "Alternative outlines for a `polygon`, `line` or `bezier`, each with\nthe same number of points. The node's `morph` track blends between\nthem (mouths, eyes, blobs).",
@@ -4310,6 +4322,14 @@
             "null"
           ]
         },
+        "triangles": {
+          "description": "Triangles of the hand-made mesh: indices into `vertices`, three per\ntriangle, e.g. `[0, 1, 2, 0, 2, 3]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "type": "array"
+        },
         "trim": {
           "description": "Draw only this part of the outline, as fractions of its length\n`[start, end]` (stroke draw-on effects; fills ignore it).",
           "items": {
@@ -4323,59 +4343,8 @@
             "null"
           ]
         },
-        "wobble": {
-          "description": "Hand wobble: waver the stroke width by up to this fraction (0..1).",
-          "format": "float",
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
-    "ShapeMesh": {
-      "additionalProperties": false,
-      "description": "How a filled shape is cut into triangles for bending. A grid over the\nshape's bounds by default; `alpha` trims it to the image's outline;\n`vertices` and `triangles` give a hand-made mesh instead. Grid vertices\nare numbered row by row from the top left, `columns + 1` per row.",
-      "properties": {
-        "alpha": {
-          "description": "Contour mesh: drop grid cells (keeping a one-cell margin) where the\nmaterial's image has no pixel with more alpha than this (0..1).",
-          "format": "float",
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "grid": {
-          "default": [
-            8,
-            8
-          ],
-          "description": "`[columns, rows]` of grid cells over the shape's bounds.",
-          "items": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "maxItems": 2,
-          "minItems": 2,
-          "type": "array"
-        },
-        "triangles": {
-          "description": "Triangles of the hand-made mesh: three indices into `vertices`.",
-          "items": {
-            "items": {
-              "format": "uint32",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "maxItems": 3,
-            "minItems": 3,
-            "type": "array"
-          },
-          "type": "array"
-        },
         "vertices": {
-          "description": "Hand-made mesh points `[x, y]` in the shape's space (UVs follow the\nshape's bounds); replaces the grid.",
+          "description": "Hand-made image mesh: `[x, y]` points in the shape's space (UVs\nfollow its bounds), used instead of a `grid`.",
           "items": {
             "items": {
               "format": "float",
@@ -4386,6 +4355,11 @@
             "type": "array"
           },
           "type": "array"
+        },
+        "wobble": {
+          "description": "Hand wobble: waver the stroke width by up to this fraction (0..1).",
+          "format": "float",
+          "type": "number"
         }
       },
       "type": "object"
@@ -4825,18 +4799,17 @@
           "type": "array"
         },
         "weights": {
-          "additionalProperties": false,
-          "description": "Hand weights that override the automatic ones: vertex index to one\nweight per bone, in `bones` order (normalised; the four largest\ncount), e.g. `{\"12\": [0, 1, 0]}`.",
-          "patternProperties": {
-            "^\\d+$": {
-              "items": {
-                "format": "float",
-                "type": "number"
-              },
-              "type": "array"
-            }
+          "description": "Hand weights that override the automatic ones: `[vertex, bone]`\npins a vertex to a bone (its index in `bones`); a fraction blends to\nthe next bone, e.g. `[12, 1.5]` is half `bones[1]`, half `bones[2]`.",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
           },
-          "type": "object"
+          "type": "array"
         }
       },
       "required": [
