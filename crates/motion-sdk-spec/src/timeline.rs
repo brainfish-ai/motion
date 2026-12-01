@@ -161,6 +161,13 @@ pub enum Property {
     /// builds.
     #[cfg(feature = "authoring")]
     TrimEnd,
+    /// Number, degrees: curl a skinned limb. On a bone in a mesh's
+    /// `skin.bones` (or an `svg` part with `joints`), every bone after it in
+    /// the chain turns by an equal share, so the limb curves smoothly at its
+    /// joints (positive bends counter-clockwise). Becomes rotation tracks on
+    /// those bones when the scene expands. Authoring builds.
+    #[cfg(feature = "authoring")]
+    Bend,
 }
 
 /// The JSON shape a property's keyframe values must have.
@@ -198,6 +205,8 @@ impl Property {
             Property::TrimStart => "trim_start",
             #[cfg(feature = "authoring")]
             Property::TrimEnd => "trim_end",
+            #[cfg(feature = "authoring")]
+            Property::Bend => "bend",
         }
     }
 
@@ -208,7 +217,9 @@ impl Property {
             }
             Property::Opacity | Property::EmissiveIntensity | Property::Fov => ValueKind::Scalar,
             #[cfg(feature = "authoring")]
-            Property::Morph | Property::TrimStart | Property::TrimEnd => ValueKind::Scalar,
+            Property::Morph | Property::TrimStart | Property::TrimEnd | Property::Bend => {
+                ValueKind::Scalar
+            }
             Property::Color => ValueKind::Color,
         }
     }

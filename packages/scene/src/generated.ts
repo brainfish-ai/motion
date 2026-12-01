@@ -2499,8 +2499,9 @@ export type Projection = "perspective" | "orthographic";
  * - `"morph"`: Number: blend a shape through its `morph` outlines (0 is the shape's own points, 1 the first morph, 1.5 halfway to the second, ...). Authoring builds.
  * - `"trim_start"`: Number 0..1: where a shape's stroke starts, as a fraction of its length (overrides `trim[0]`). Authoring builds.
  * - `"trim_end"`: Number 0..1: where a shape's stroke ends, as a fraction of its length (overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring builds.
+ * - `"bend"`: Number, degrees: curl a skinned limb. On a bone in a mesh's `skin.bones` (or an `svg` part with `joints`), every bone after it in the chain turns by an equal share, so the limb curves smoothly at its joints (positive bends counter-clockwise). Becomes rotation tracks on those bones when the scene expands. Authoring builds.
  */
-export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph" | "trim_start" | "trim_end";
+export type Property = "position" | "rotation" | "scale" | "opacity" | "color" | "emissive_intensity" | "look_at" | "fov" | "morph" | "trim_start" | "trim_end" | "bend";
 
 /**
  * Pin a property of a node (or `$camera`) to a value.
@@ -3346,6 +3347,20 @@ export interface Svg {
  * How one SVG part moves (see [`Svg::bones`]).
  */
 export interface SvgBone {
+  /**
+   * A point inside the part it hangs from (e.g. in the torso, just
+   * before the shoulder) that stays put with it, so the limb's base
+   * stretches there instead of lifting off when it turns or bends.
+   */
+  base?: Vec2 | null;
+  /**
+   * Bendable limb: joints after the pivot along the part, e.g. elbow
+   * and wrist, in viewBox units. The part's shapes are skinned to the
+   * pivot and these joints, so a `bend` track on the part curls it
+   * smoothly instead of turning it stiffly. Joints become nodes
+   * `<part>.joint1`, `<part>.joint2`, ...
+   */
+  joints?: Vec2[];
   /**
    * SVG id of the part this one hangs from (default: its SVG parent),
    * e.g. a hand hanging from the forearm.

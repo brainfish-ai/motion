@@ -71,6 +71,18 @@ pub struct SvgBone {
     /// e.g. a hand hanging from the forearm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
+    /// Bendable limb: joints after the pivot along the part, e.g. elbow
+    /// and wrist, in viewBox units. The part's shapes are skinned to the
+    /// pivot and these joints, so a `bend` track on the part curls it
+    /// smoothly instead of turning it stiffly. Joints become nodes
+    /// `<part>.joint1`, `<part>.joint2`, ...
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joints: Vec<[f32; 2]>,
+    /// A point inside the part it hangs from (e.g. in the torso, just
+    /// before the shoulder) that stays put with it, so the limb's base
+    /// stretches there instead of lifting off when it turns or bends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<[f32; 2]>,
 }
 
 fn centre() -> [f32; 2] {
@@ -1364,6 +1376,7 @@ mod expand {
             em.item(it, id, [0.0; 2]);
         }
         let pivots = std::mem::take(&mut em.pivots);
+        let pivots = limbs(id, svg, &rd.base, pivots, &mut d);
         rig(id, svg, &pivots, &mut d);
         for (key, over) in with {
             let full = format!("{id}#{key}");
@@ -1409,6 +1422,13 @@ mod expand {
             }
             let Some(parent) = &bone.parent else { continue };
             let up = format!("{id}#{parent}");
+            if !pivots.contains_key(&up) {
+                unknown(d, "bones", parent);
+                continue;
+            }
+            // Hang from the tip of a bendable limb.
+            let tip = (1..=svg.bones[parent].joints.len()).last();
+            let up = tip.map_or(up.clone(), |k| format!("{up}.joint{k}"));
             let Some(&pp) = pivots.get(&up) else {
                 unknown(d, "bones", parent);
                 continue;
@@ -1445,6 +1465,124 @@ mod expand {
                 n.transform.position = [mine[0] - pp[0], mine[1] - pp[1], 0.0];
             }
         }
+    }
+
+    /// Bendable limbs: joint and base bone nodes for bones with `joints` or
+    /// `base`, and a `skin` on the part's shapes (not on parts that are
+    /// bones of their own). Returns the pivots with the joints added.
+    fn limbs(
+        id: &str,
+        svg: &Svg,
+        base: &Aff,
+        mut pivots: BTreeMap<String, P>,
+        d: &mut Drawing,
+    ) -> BTreeMap<String, P> {
+        let parts: Vec<String> = svg.bones.keys().map(|n| format!("{id}#{n}")).collect();
+        for (name, bone) in &svg.bones {
+            let me = format!("{id}#{name}");
+            let Some(&at) = pivots.get(&me) else { continue };
+            if bone.joints.is_empty() && bone.base.is_none() {
+                continue;
+            }
+            let pts: Vec<P> = bone.joints.iter().chain(&bone.base).copied().collect();
+            if pts.iter().flatten().any(|v| !v.is_finite()) {
+                let msg = format!("bone `{name}` has a joint or base that is not a finite point");
+                issue(
+                    d,
+                    true,
+                    "svg_bad_pivot",
+                    msg,
+                    "give joints in the SVG's viewBox units, e.g. [[120, 80], [140, 60]]",
+                );
+                continue;
+            }
+            let joint = |parent: &str, p: P, from: P| Node {
+                parent: Some(parent.to_string()),
+                transform: Transform {
+                    position: [p[0] - from[0], p[1] - from[1], 0.0],
+                    ..Transform::default()
+                },
+                ..blank()
+            };
+            let mut chain = Vec::new();
+            if let Some(b) = bone.base {
+                let b = ap(base, b);
+                let bid = format!("{me}.base");
+                d.nodes
+                    .push((bid.clone(), joint(&format!("{me}.rest"), b, at)));
+                chain.push(bid);
+            }
+            chain.push(me.clone());
+            let mut prev = (me.clone(), at);
+            for (k, j) in bone.joints.iter().enumerate() {
+                let j = ap(base, *j);
+                let jid = format!("{me}.joint{}", k + 1);
+                d.nodes.push((jid.clone(), joint(&prev.0, j, prev.1)));
+                pivots.insert(jid.clone(), j);
+                chain.push(jid.clone());
+                prev = (jid, j);
+            }
+            // A single-shape part is its own bone: move its shape to a child.
+            if let Some(k) = d
+                .nodes
+                .iter()
+                .position(|(n, x)| *n == me && x.mesh.is_some())
+            {
+                let node = &mut d.nodes[k].1;
+                let shape = Node {
+                    parent: Some(me.clone()),
+                    mesh: node.mesh.take(),
+                    color: node.color.take(),
+                    layer: std::mem::take(&mut node.layer),
+                    opacity: std::mem::replace(&mut node.opacity, 1.0),
+                    ..blank()
+                };
+                d.nodes.push((format!("{me}.shape"), shape));
+            }
+            // Bones spaced this far apart need stroke points closer than it.
+            let step = chain
+                .iter()
+                .filter_map(|b| pivots.get(b))
+                .collect::<Vec<_>>()
+                .windows(2)
+                .map(|w| len(sub(*w[1], *w[0])))
+                .fold(f32::MAX, f32::min)
+                .min(len(sub(prev.1, at)).max(1e-3))
+                / 6.0;
+            let parent_of: BTreeMap<String, Option<String>> = d
+                .nodes
+                .iter()
+                .map(|(n, x)| (n.clone(), x.parent.clone()))
+                .collect();
+            for (n, node) in d.nodes.iter_mut() {
+                let Some(mesh) = node.mesh.as_mut() else {
+                    continue;
+                };
+                // The nearest bone part above this shape must be this one.
+                let mut up = Some(n.clone());
+                while let Some(u) = up.as_ref().filter(|u| !parts.contains(u)) {
+                    up = parent_of.get(u).cloned().flatten();
+                }
+                if up.as_deref() != Some(me.as_str()) {
+                    continue;
+                }
+                if let Geometry::Shape(sh) = &mut mesh.geometry {
+                    // (Morph outlines keep their matching point counts.)
+                    if !sh.morph.is_empty() {
+                    } else if let Some(pts) = sh.polygon.as_mut() {
+                        densify(pts, step, true);
+                    } else if let Some(pts) = sh.line.as_mut() {
+                        densify(pts, step, false);
+                    }
+                }
+                mesh.skin = Some(crate::Skin {
+                    bones: chain.clone(),
+                    blend: None,
+                    weights: Vec::new(),
+                });
+            }
+        }
+        pivots
     }
 
     fn unknown(d: &mut Drawing, field: &str, key: &str) {
@@ -1844,6 +1982,27 @@ mod expand {
         t
     }
 
+    /// Add points so no segment is longer than `step` (so skins bend it).
+    fn densify(pts: &mut Vec<P>, step: f32, closed: bool) {
+        if step <= 0.0 || pts.len() < 2 {
+            return;
+        }
+        let mut out = Vec::with_capacity(pts.len());
+        let n = pts.len();
+        for i in 0..n - usize::from(!closed) {
+            let (a, b) = (pts[i], pts[(i + 1) % n]);
+            let k = ((len(sub(b, a)) / step).ceil() as usize).clamp(1, 64);
+            for j in 0..k {
+                let t = j as f32 / k as f32;
+                out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+            }
+        }
+        if !closed {
+            out.push(pts[n - 1]);
+        }
+        *pts = out;
+    }
+
     /// Lengthen an open polyline by `by` at both ends (square caps).
     fn extend(p: &mut [P], by: f32) {
         let n = p.len();
@@ -1960,6 +2119,7 @@ mod expand {
             let bone = |x: f32, parent: Option<&str>| SvgBone {
                 pivot: Some([x, 0.0]),
                 parent: parent.map(str::to_string),
+                ..SvgBone::default()
             };
             let svg = Svg {
                 src: r#"<svg viewBox="0 0 100 100"><rect id="fore" width="10" height="10"/><rect id="hand" x="20" width="10" height="10"/></svg>"#.into(),
@@ -1976,6 +2136,75 @@ mod expand {
             let hand = node(&d, "d#hand.rest");
             assert_eq!(hand.parent.as_deref(), Some("d#fore"));
             assert_eq!(hand.transform.position, [20.0, 0.0, 0.0]);
+        }
+
+        #[test]
+        fn limbs_skin_their_shapes_and_bend_through_joints() {
+            let scene = crate::Scene::from_json(r##"{"nodes": {"d": {"svg": {
+                "src": "<svg viewBox='0 0 100 100'><g id='arm' data-pivot='10 50'><path d='M0 50 L90 50' stroke='blue' stroke-width='8' fill='none'/><g id='hand'><circle cx='90' cy='50' r='5'/></g></g><path id='stick' d='M0 0 L50 0' stroke='red' fill='none'/></svg>",
+                "width": 100, "anchor": [0, 0],
+                "bones": {"arm": {"base": [0, 50], "joints": [[50, 50], [90, 50]]}, "hand": {"parent": "arm"},
+                          "stick": {"joints": [[25, 0]]}}}}},
+                "timeline": {"duration": 1, "tracks": {
+                  "b": {"target": "d#arm", "property": "bend", "keyframes": [{"t": 0, "value": 0}, {"t": 1, "value": 60}]},
+                  "s": {"target": "d#stick", "property": "bend", "keyframes": [{"t": 0, "value": 0}, {"t": 1, "value": 10}]}}}}"##).unwrap();
+            let ex = crate::prefab::expand(&scene);
+            assert!(ex.issues.is_empty(), "{:?}", ex.issues);
+            let s = &ex.scene;
+            let mesh = |id: &str| s.nodes[id].mesh.clone().unwrap();
+            let sleeve = s
+                .nodes
+                .iter()
+                .find(|(_, n)| n.parent.as_deref() == Some("d#arm") && n.mesh.is_some())
+                .unwrap()
+                .1;
+            let skin = sleeve.mesh.as_ref().unwrap().skin.as_ref().unwrap();
+            assert_eq!(
+                skin.bones,
+                ["d#arm.base", "d#arm", "d#arm.joint1", "d#arm.joint2"]
+            );
+            let Geometry::Shape(sh) = &sleeve.mesh.as_ref().unwrap().geometry else {
+                panic!()
+            };
+            assert!(
+                sh.line.as_ref().unwrap().len() > 10,
+                "densified for bending"
+            );
+            // The hand is its own bone: rigid, hanging from the wrist joint.
+            assert!(s
+                .nodes
+                .values()
+                .filter(|n| n.parent.as_deref() == Some("d#hand"))
+                .all(|n| n.mesh.as_ref().is_none_or(|m| m.skin.is_none())));
+            let hand = &s.nodes["d#hand.rest"];
+            assert_eq!(hand.parent.as_deref(), Some("d#arm.joint2"));
+            assert_eq!(s.nodes["d#arm.joint1"].transform.position, [40.0, 0.0, 0.0]);
+            // A single-shape limb moves its shape to a skinned child.
+            assert!(s.nodes["d#stick"].mesh.is_none());
+            assert_eq!(
+                mesh("d#stick.shape").skin.unwrap().bones,
+                ["d#stick", "d#stick.joint1"]
+            );
+            // bend: equal shares of rotation on the joints after the part.
+            let t = &s.timeline.tracks;
+            assert_eq!(t["b"].target, "d#arm.joint1");
+            assert_eq!(t["b.bend.1"].target, "d#arm.joint2");
+            assert_eq!(
+                t["b.bend.1"].keyframes[1].value,
+                crate::AnimValue::Vec3([0.0, 0.0, 30.0])
+            );
+            assert_eq!(
+                t["s"].keyframes[1].value,
+                crate::AnimValue::Vec3([0.0, 0.0, 10.0])
+            );
+            // Bending something that is not a limb is an error.
+            let bad = crate::Scene::from_json(r#"{"nodes": {"a": {}}, "timeline": {"duration": 1, "tracks": {"x": {"target": "a", "property": "bend", "keyframes": [{"t": 0, "value": 0}]}}}}"#).unwrap();
+            let codes: Vec<_> = crate::prefab::expand(&bad)
+                .issues
+                .into_iter()
+                .map(|i| i.code)
+                .collect();
+            assert_eq!(codes, ["bend_without_joints"]);
         }
 
         #[test]
