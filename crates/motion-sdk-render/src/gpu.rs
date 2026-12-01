@@ -41,7 +41,9 @@ impl From<std::io::Error> for RenderError {
 }
 
 /// A device and queue with WebGL2-compatible limits, so everything the native
-/// renderer does also works in the browser fallback.
+/// renderer does also works in the browser fallback. Cloning shares the same
+/// device.
+#[derive(Clone)]
 pub struct Gpu {
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
@@ -61,8 +63,30 @@ impl Gpu {
         if std::env::var_os("WGPU_DEBUG").is_none() {
             desc.flags.remove(wgpu::InstanceFlags::DEBUG);
         }
+        // Creating devices on several threads at once races inside the
+        // Vulkan loader (a segfault in vkGetDeviceProcAddr during
+        // vkCreateDevice on Mesa lavapipe), so one thread at a time.
+        static CREATING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _one_at_a_time = CREATING.lock().unwrap_or_else(|e| e.into_inner());
         let instance = wgpu::Instance::new(desc);
         pollster::block_on(Self::request(&instance, None))
+    }
+
+    /// One headless device for the whole process, created on first use and
+    /// shared by every caller (clones are cheap handles).
+    ///
+    /// For test suites and tools that make many renderers: Mesa lavapipe
+    /// sometimes segfaults when several Vulkan instances are created and
+    /// torn down on parallel threads, and one device avoids that. It is
+    /// never dropped.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn shared() -> Result<Self, RenderError> {
+        static SHARED: std::sync::OnceLock<Result<Gpu, RenderError>> = std::sync::OnceLock::new();
+        match SHARED.get_or_init(Self::new) {
+            Ok(gpu) => Ok(gpu.clone()),
+            Err(RenderError::NoAdapter(e)) => Err(RenderError::NoAdapter(e.clone())),
+            Err(e) => Err(RenderError::Device(e.to_string())),
+        }
     }
 
     /// Request an adapter (hardware first, then a software fallback) and a
