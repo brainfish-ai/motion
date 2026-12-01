@@ -137,9 +137,7 @@ impl Scene {
         if self.timeline.uses_beats() || self.clips.values().any(crate::Timeline::uses_beats) {
             return true;
         }
-        self.nodes
-            .values()
-            .any(|n| n.use_prefab.is_some() || n.repeat.is_some() || n.shatters())
+        self.nodes.values().any(Node::templated)
     }
 
     /// The scene with prefabs and repeats expanded into plain nodes (borrowed
@@ -156,12 +154,10 @@ impl crate::ChangeSet {
     /// name, so they rebuild the structure.
     pub fn for_expanded(&self, authored: &Scene) -> Cow<'_, crate::ChangeSet> {
         use crate::Dirty;
-        let templated = self.nodes.iter().any(|id| {
-            authored
-                .nodes
-                .get(id)
-                .is_some_and(|n| n.use_prefab.is_some() || n.repeat.is_some() || n.shatters())
-        });
+        let templated = self
+            .nodes
+            .iter()
+            .any(|id| authored.nodes.get(id).is_some_and(Node::templated));
         if templated && !self.dirty.contains(Dirty::STRUCTURE) {
             let mut cs = self.clone();
             cs.dirty |= Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL | Dirty::TRANSFORM;
@@ -187,7 +183,7 @@ pub fn expand(scene: &Scene) -> Expansion<'_> {
         let id = scene
             .nodes
             .iter()
-            .find(|(_, n)| n.use_prefab.is_some() || n.repeat.is_some() || n.shatters())
+            .find(|(_, n)| n.templated())
             .map_or("", |(id, _)| id.as_str());
         Expansion {
             scene: Cow::Borrowed(scene),
@@ -230,11 +226,22 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
     for (id, node) in shattered {
         shatter(&mut ex, scene.seed, &id, node);
     }
+    #[cfg(feature = "svg")]
+    let drawn = svg(&mut ex);
     let mut issues = ex.issues;
     let mut seen = std::collections::BTreeSet::new();
     issues.retain(|i| seen.insert((i.code.clone(), i.path.clone(), i.message.clone())));
     let mut out = scene.clone();
     out.nodes = ex.out;
+    #[cfg(feature = "svg")]
+    for (materials, textures) in drawn {
+        for (k, m) in materials {
+            out.materials.entry(k).or_insert(m);
+        }
+        for (k, t) in textures {
+            out.textures.entry(k).or_insert(t);
+        }
+    }
     resolve_beats(&mut out, &mut issues);
     Expansion {
         scene: Cow::Owned(out),
@@ -283,6 +290,44 @@ fn resolve_beats(scene: &mut Scene, issues: &mut Vec<Issue>) {
 
 #[cfg(not(feature = "authoring"))]
 fn resolve_beats(_: &mut Scene, _: &mut Vec<Issue>) {}
+
+#[cfg(feature = "svg")]
+type Drawn = Vec<(
+    Vec<(String, crate::Material)>,
+    Vec<(String, crate::Texture)>,
+)>;
+
+/// Expand every `svg` node into shape nodes `<id>#<svg id>`.
+#[cfg(feature = "svg")]
+fn svg(ex: &mut Expander) -> Drawn {
+    let drawings: Vec<(String, Node)> = ex
+        .out
+        .iter()
+        .filter(|(_, n)| n.svg.is_some())
+        .map(|(id, n)| (id.clone(), n.clone()))
+        .collect();
+    let mut drawn = Vec::new();
+    for (id, mut node) in drawings {
+        let Some(svg) = node.svg.take() else { continue };
+        let path = pointer(["nodes", &id, "svg"]);
+        let d = crate::svg::expand(&id, &svg, &node.with);
+        node.with.clear();
+        ex.out.insert(id.clone(), node);
+        for (error, code, message, fix) in d.issues {
+            let severity = if error {
+                Severity::Error
+            } else {
+                Severity::Warning
+            };
+            ex.issue(severity, code, path.clone(), message, fix);
+        }
+        for (k, n) in d.nodes {
+            ex.insert(k, n, Some(&path));
+        }
+        drawn.push((d.materials, d.textures));
+    }
+    drawn
+}
 
 /// Replace a shattering box with a group of chunk bodies (`<id>.chunk.<k>`).
 #[cfg(feature = "authoring")]

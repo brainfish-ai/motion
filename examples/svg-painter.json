@@ -1,0 +1,375 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "SVG painter: an agent-drawn character, rigged by its SVG ids"
+  },
+  "canvas": {
+    "width": 1080,
+    "height": 1080,
+    "fps": 30
+  },
+  "camera": {
+    "projection": "orthographic",
+    "ortho_height": 8,
+    "position": [
+      0,
+      0,
+      10
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ]
+  },
+  "environment": {
+    "background": {
+      "solid": "#ffe6c7"
+    }
+  },
+  "nodes": {
+    "painter": {
+      "svg": {
+        "src": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 400\">\n  <!-- Pip the painter: drawn by an agent, rigged by its ids. -->\n  <style>\n    .ink { stroke: #2b1d16; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }\n    .skin { fill: url(#skin); }\n    .white { fill: #fffaf0; }\n  </style>\n  <defs>\n    <linearGradient id=\"sky\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n      <stop offset=\"0\" stop-color=\"#8fd3ff\"/>\n      <stop offset=\"0.7\" stop-color=\"#ffe6c7\"/>\n    </linearGradient>\n    <radialGradient id=\"sun\">\n      <stop offset=\"0\" stop-color=\"#fff6b0\"/>\n      <stop offset=\"0.6\" stop-color=\"#ffd25a\"/>\n      <stop offset=\"1\" stop-color=\"#ffb347\" stop-opacity=\"0\"/>\n    </radialGradient>\n    <radialGradient id=\"skin\" cx=\"0.4\" cy=\"0.35\" r=\"0.7\">\n      <stop offset=\"0\" stop-color=\"#ffe1c4\"/>\n      <stop offset=\"1\" stop-color=\"#f2a97e\"/>\n    </radialGradient>\n    <linearGradient id=\"smock\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n      <stop offset=\"0\" stop-color=\"#5b8cff\"/>\n      <stop offset=\"1\" stop-color=\"#3a4fd1\"/>\n    </linearGradient>\n  </defs>\n\n  <rect id=\"sky\" width=\"400\" height=\"400\" fill=\"url(#sky)\"/>\n  <circle id=\"sun\" cx=\"320\" cy=\"80\" r=\"60\" fill=\"url(#sun)\"/>\n  <path id=\"hill\" d=\"M0 330 Q100 290 200 320 T400 310 V400 H0 Z\" fill=\"#7cc46a\"/>\n  <path id=\"hill-back\" d=\"M0 345 C80 330 160 360 240 345 S360 330 400 350 V400 H0 Z\" fill=\"#5aa652\"/>\n\n  <g id=\"pip\" data-pivot=\"200 360\">\n    <g id=\"leg-left\" data-pivot=\"185 300\">\n      <path class=\"ink\" d=\"M178 296 L172 352\" fill=\"none\" style=\"stroke-width:14\"/>\n      <ellipse cx=\"166\" cy=\"356\" rx=\"16\" ry=\"8\" fill=\"#2b1d16\"/>\n    </g>\n    <g id=\"leg-right\" data-pivot=\"215 300\">\n      <path class=\"ink\" d=\"M222 296 L228 352\" fill=\"none\" style=\"stroke-width:14\"/>\n      <ellipse cx=\"234\" cy=\"356\" rx=\"16\" ry=\"8\" fill=\"#2b1d16\"/>\n    </g>\n    <path id=\"body\" class=\"ink\" fill=\"url(#smock)\"\n          d=\"M160 220 C150 260 148 290 156 308 L244 308 C252 290 250 260 240 220 C226 210 174 210 160 220 Z\"/>\n    <path id=\"pocket\" d=\"M186 262 h28 v18 a6 6 0 0 1 -6 6 h-16 a6 6 0 0 1 -6 -6 z\" fill=\"#ffffff\" fill-opacity=\"0.35\"/>\n    <g id=\"arm-left\" data-pivot=\"164 230\">\n      <path class=\"ink\" d=\"M164 230 C146 250 140 268 146 286\" fill=\"none\" style=\"stroke:#3a4fd1;stroke-width:16\"/>\n      <circle class=\"skin ink\" cx=\"147\" cy=\"290\" r=\"10\"/>\n    </g>\n    <g id=\"arm-right\" data-pivot=\"236 230\">\n      <path class=\"ink\" d=\"M236 230 C256 220 270 204 276 186\" fill=\"none\" style=\"stroke:#3a4fd1;stroke-width:16\"/>\n      <circle class=\"skin ink\" cx=\"277\" cy=\"182\" r=\"10\"/>\n      <g id=\"brush\" data-pivot=\"277 182\">\n        <path class=\"ink\" d=\"M277 182 L300 128\" fill=\"none\" style=\"stroke:#9b5a2e;stroke-width:7\"/>\n        <path id=\"bristles\" class=\"ink\" fill=\"#ff5d73\" d=\"M296 132 C292 116 300 104 310 100 C312 112 312 124 304 136 Z\"/>\n      </g>\n    </g>\n    <g id=\"head\" data-pivot=\"200 212\">\n      <path id=\"hair-back\" d=\"M150 150 C150 100 250 100 250 150 L248 176 L152 176 Z\" fill=\"#6b3b22\"/>\n      <circle id=\"face\" class=\"skin ink\" cx=\"200\" cy=\"160\" r=\"52\"/>\n      <circle id=\"cheek-left\" cx=\"172\" cy=\"178\" r=\"9\" fill=\"#ff7b8a\" opacity=\"0.45\"/>\n      <circle id=\"cheek-right\" cx=\"228\" cy=\"178\" r=\"9\" fill=\"#ff7b8a\" opacity=\"0.45\"/>\n      <g id=\"eyes\" data-pivot=\"200 156\">\n        <ellipse class=\"white ink\" cx=\"182\" cy=\"156\" rx=\"10\" ry=\"12\" style=\"stroke-width:3\"/>\n        <ellipse class=\"white ink\" cx=\"218\" cy=\"156\" rx=\"10\" ry=\"12\" style=\"stroke-width:3\"/>\n        <circle id=\"pupil-left\" cx=\"184\" cy=\"158\" r=\"5\" fill=\"#2b1d16\"/>\n        <circle id=\"pupil-right\" cx=\"220\" cy=\"158\" r=\"5\" fill=\"#2b1d16\"/>\n      </g>\n      <path id=\"brow-left\" class=\"ink\" d=\"M170 138 Q182 130 192 137\" fill=\"none\" style=\"stroke-width:4\"/>\n      <path id=\"brow-right\" class=\"ink\" d=\"M208 137 Q218 130 230 138\" fill=\"none\" style=\"stroke-width:4\"/>\n      <path id=\"mouth\" class=\"ink\" d=\"M184 184 Q200 198 216 184\" fill=\"none\" style=\"stroke-width:4\"/>\n      <path id=\"nose\" d=\"M198 166 q4 6 -2 9\" fill=\"none\" stroke=\"#c97b5a\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n      <g id=\"beret\" data-pivot=\"200 112\">\n        <path d=\"M146 122 C150 92 246 88 256 118 C240 128 160 132 146 122 Z\" fill=\"#e8434f\" class=\"ink\"/>\n        <path d=\"M198 96 l4 -12\" class=\"ink\" fill=\"none\" style=\"stroke-width:5\"/>\n      </g>\n    </g>\n  </g>\n</svg>\n",
+        "width": 8,
+        "bones": {
+          "brush": {
+            "parent": "arm-right"
+          }
+        }
+      }
+    }
+  },
+  "timeline": {
+    "duration": 3,
+    "loop": "loop",
+    "tracks": {
+      "wave": {
+        "target": "painter#arm-right",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 0.75,
+            "value": [
+              0,
+              0,
+              22
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              0,
+              0,
+              -8
+            ]
+          },
+          {
+            "t": 2.25,
+            "value": [
+              0,
+              0,
+              22
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "curve": "smooth"
+      },
+      "dab": {
+        "target": "painter#brush",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 0.5,
+            "value": [
+              0,
+              0,
+              -18
+            ]
+          },
+          {
+            "t": 1,
+            "value": [
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              0,
+              0,
+              -18
+            ]
+          },
+          {
+            "t": 2,
+            "value": [
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "t": 2.5,
+            "value": [
+              0,
+              0,
+              -12
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "curve": "smooth"
+      },
+      "tilt": {
+        "target": "painter#head",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 1,
+            "value": [
+              0,
+              0,
+              7
+            ]
+          },
+          {
+            "t": 2,
+            "value": [
+              0,
+              0,
+              -5
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "curve": "smooth"
+      },
+      "blink": {
+        "target": "painter#eyes",
+        "property": "scale",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "t": 1.6,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "t": 1.7,
+            "value": [
+              1,
+              0.1,
+              1
+            ]
+          },
+          {
+            "t": 1.8,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "curve": "linear"
+      },
+      "bob": {
+        "target": "painter#pip",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 0.75,
+            "value": [
+              0,
+              0.12,
+              0
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 2.25,
+            "value": [
+              0,
+              0.12,
+              0
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "curve": "smooth"
+      },
+      "step": {
+        "target": "painter#leg-left",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 0.75,
+            "value": [
+              0,
+              0,
+              -6
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 2.25,
+            "value": [
+              0,
+              0,
+              -6
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "curve": "smooth"
+      },
+      "sun": {
+        "target": "painter#sun",
+        "property": "scale",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "t": 1.5,
+            "value": [
+              1.08,
+              1.08,
+              1
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "curve": "smooth"
+      }
+    }
+  },
+  "exports": {
+    "square": {
+      "preset": "x_1x1"
+    }
+  }
+}
