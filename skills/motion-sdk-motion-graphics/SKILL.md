@@ -5,7 +5,7 @@ description: Make flat 2D-style motion graphics with Motion SDK - title cards, l
 
 # 2D Motion Graphics
 
-Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. `examples/benchmarks/split-launch.json` uses every 2D feature, and `examples/benchmarks/gen/gen_split_launch.py` generates it. In the browser, shapes, layers, dynamic text, clips, transitions and gradients come with the authoring bundle, which is picked automatically.
+Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. `examples/benchmarks/split-launch.json` uses every 2D feature, and `examples/benchmarks/gen/gen_split_launch.py` generates it. In the browser, shapes, layers, dynamic text, text strokes, clips, transitions and gradients come with the authoring bundle, which is picked automatically.
 
 ## Setup
 
@@ -15,6 +15,7 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 - Layer with `"layer": n` on a node instead of z. Each layer sits 0.01 units nearer the camera, and children inherit it. Higher layers draw on top, and that includes see-through shapes and text. Plain z still works, but keep z layers 0.05 or more apart.
 - Backgrounds: `linear_gradient`, `radial_gradient` or `solid`.
 - Text: `font` (`display_black` for hooks, `inter`, `inter_bold`, `space_grotesk`, `jetbrains_mono`, `playfair_display`), `size` (cap height), `max_width`, `align`, `letter_spacing` (em) and `animate_in` (`typewriter`, `fade_up`, `pop_in`, `blur_in`, `split_flip`) with `stagger` and `start`. `depth` (world units, e.g. 0.2 for a 1-unit title) extrudes solid letters that take the material's lighting, cast shadows and keep `animate_in` (each letter pops, fades or flips over in 3D; dynamic text stays flat), plus 3D entrances `flip_in`, `drop_in`, `spin_in` and `tumble_in` made for it; the web loader fetches the authoring bundle for it.
+- Captions: `"stroke": {"color": "#170b08", "width": 0.07}` on flat text draws a dark outline behind the letters. Use about 0.05 to 0.15 of `size`.
 - Dynamic text: `"text": {"content": "$347", "dynamic": {...}}` changes the string over time. Times are in scene seconds.
   - `counter`: `{"from": 0, "to": 347, "start": 1.9, "duration": 0.4, "prefix": "$", "decimals": 0, "separator": ","}`.
   - `scramble`: `{"start": 1.1, "duration": 0.3, "charset": "abc#%"}` flickers random characters that settle left to right. `"glitch": 0.6` keeps that share flickering forever, for tickers. `rate` sets flicker changes per second.
