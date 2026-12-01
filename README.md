@@ -290,10 +290,11 @@ Next: physics, simulated water, cascaded shadows, shot transitions, 3D and kinet
 | `crates/motion-sdk-render` | wgpu renderer: PBR, shadows, text, particles, post, headless PNG |
 | `crates/motion-sdk-wasm` | Browser engine (wasm-bindgen): canvas surface, per-frame API, input |
 | `crates/motion-sdk-export` | Headless export: frame stepping, motion blur, captions, MP4/GIF/PNG sequences, loop checks |
-| `crates/motion-sdk-cli` | `motion-sdk` CLI: `render` (MP4, GIF, PNG sequence, PNG) and `validate` |
+| `crates/motion-sdk-verify` | Motion checks for agent loops: moves right, ends at, appears before, stays in frame, with fix hints |
+| `crates/motion-sdk-cli` | `motion-sdk` CLI: `render` (MP4, GIF, PNG sequence, PNG), `validate` and `verify` |
 | `packages/core` | `@motion-sdk/core`: loader (backend detection, input, patch batching) |
 | `apps/playground` | Vite playground and Playwright smoke tests |
-| `schema/` | Generated JSON Schemas for scenes, patches and reports |
+| `schema/` | Generated JSON Schemas for scenes, patches, reports, checks and verify reports |
 | `examples/` | Example scenes, validated in CI |
 | `skills/` | Agent skills, starting with `skills/motion-sdk` |
 | `benchmarks/` | Three.js comparison plan and, later, the harness |
