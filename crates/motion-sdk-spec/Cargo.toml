@@ -15,8 +15,8 @@ default = ["authoring", "svg", "stylise"]
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
 # SVG drawings (`svg` on nodes): a small XML/path parser that expands them
-# into shape nodes. Native tools keep it; the browser bundles leave it out
-# (expand such scenes with `motion-sdk expand` first).
+# into shape nodes. Native tools keep it; so do the authoring and WebGL2
+# browser bundles (the lean player leaves it out).
 svg = ["authoring"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`).
 # Native tools keep it; browser bundles opt in.

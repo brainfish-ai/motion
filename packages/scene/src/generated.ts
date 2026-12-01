@@ -2135,8 +2135,8 @@ export interface Node {
   show_when?: ShowWhen | null;
   /**
    * An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
-   * one (see `Svg`). Native tools only: browser bundles need the scene
-   * expanded first (`motion-sdk expand`).
+   * one (see `Svg`). In the browser it loads the authoring bundle (or the
+   * WebGL2 fallback); `motion-sdk expand` turns it into plain shapes.
    */
   svg?: Svg | null;
   text?: Text | null;

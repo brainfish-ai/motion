@@ -121,7 +121,7 @@ Overrides win over the timeline and state machines, and they last until cleared.
 | Export | Description |
 | --- | --- |
 | `detectBackend()` | Resolves to `"webgpu"` if the browser gives an adapter, otherwise `"webgl2"`. |
-| `needsAuthoring(json)` | Whether scene text uses prefabs, repeats, models, bodies or shatter. It's a cheap check that may over-report. |
+| `needsAuthoring(json)` | Whether scene text uses prefabs, repeats, models, bodies, shatter, 2D shapes, SVG drawings or stylise. It's a cheap check that may over-report. |
 | `OVERRIDE_LEN` | Floats per override record, `10`. |
 
 ## Bundles
@@ -131,7 +131,7 @@ Only one bundle is fetched. CI fails if a bundle grows past its cap in `size-lim
 | Bundle | When | Budget (brotli) |
 | --- | --- | --- |
 | WebGPU player | Plain scenes | 300 kB |
-| WebGPU authoring | Prefabs, repeats, models or bodies, or `authoring: true` | 420 kB |
+| WebGPU authoring | Prefabs, repeats, models, bodies, 2D shapes or SVG drawings, or `authoring: true` | 420 kB |
 | WebGL2 | No WebGPU adapter | 450 kB |
 | JS wrapper | Always | 12 kB gzip |
 

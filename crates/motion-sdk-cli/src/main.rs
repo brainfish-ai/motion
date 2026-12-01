@@ -49,7 +49,7 @@ enum Command {
     },
     /// Expand prefabs, repeats and SVG drawings into plain nodes: the
     /// canonical scene the browser player loads (prefabs on the lean player;
-    /// SVG shapes on the authoring bundle, no SVG reader needed). The output
+    /// expanded SVG shapes still need the authoring bundle). The output
     /// is a player artifact: it validates (generated ids like `lamps.3.bulb`
     /// and `pip#arm` are allowed), but edit the original.
     Expand {

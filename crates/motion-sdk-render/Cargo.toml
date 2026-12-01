@@ -47,7 +47,7 @@ cascades = []
 # flat.
 text3d = ["motion-sdk-spec/authoring"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`):
-# not in the default browser bundles.
+# in the authoring and WebGL2 browser bundles, not the lean player.
 stylise = ["motion-sdk-spec/stylise", "motion-graphics"]
 
 [lints]
