@@ -20,6 +20,10 @@
 //! their length and V across, so a `bristle(...)` texture streaks along
 //! them; other shapes' UVs span the bounding box.
 //!
+//! `contours` adds more closed outlines to a fill (holes,
+//! islands, multi-part outlines), filled by the nonzero winding rule or
+//! `evenodd`. `round` rounds stroke ends and corners.
+//!
 //! A shape is filled unless `stroke` is set; for fill plus stroke use two
 //! nodes (the stroke as a child with `layer: 1`). UVs span the shape's
 //! bounding box (u right, v down), so gradient and image maps fit it.
@@ -88,6 +92,19 @@ pub struct Shape {
     /// Seed for `wobble`: the same seed draws the same stroke.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub seed: u32,
+    /// More closed outlines filled together with the main one: holes, islands
+    /// and multi-part outlines (nonzero winding, so a hole runs the other
+    /// way round, unless `evenodd`). Fills only: strokes ignore them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contours: Vec<Vec<[f32; 2]>>,
+    /// Fill by the even-odd rule: every nested outline toggles between
+    /// filled and hole, whichever way it runs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub evenodd: bool,
+    /// Round stroke ends and corners (default: flat ends, sharp corners
+    /// cut off at 4x the width).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub round: bool,
 }
 
 fn is_zero_u32(v: &u32) -> bool {

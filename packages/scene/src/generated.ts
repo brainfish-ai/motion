@@ -2704,9 +2704,20 @@ export interface Shape {
    */
   closed?: boolean;
   /**
+   * More closed outlines filled together with the main one: holes, islands
+   * and multi-part outlines (nonzero winding, so a hole runs the other
+   * way round, unless `evenodd`). Fills only: strokes ignore them.
+   */
+  contours?: Array<Vec2[]>;
+  /**
    * Ellipse `[width, height]`, centred on the node.
    */
   ellipse?: Vec2 | null;
+  /**
+   * Fill by the even-odd rule: every nested outline toggles between
+   * filled and hole, whichever way it runs.
+   */
+  evenodd?: boolean;
   /**
    * Open polyline through these `[x, y]` points, drawn as a `stroke`
    * (an ink or brush line; `smooth` rounds it into a curve).
@@ -2736,6 +2747,11 @@ export interface Shape {
    * Rectangle `[width, height]`, centred on the node.
    */
   rect?: Vec2 | null;
+  /**
+   * Round stroke ends and corners (default: flat ends, sharp corners
+   * cut off at 4x the width).
+   */
+  round?: boolean;
   /**
    * Seed for `wobble`: the same seed draws the same stroke.
    *
