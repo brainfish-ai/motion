@@ -773,6 +773,7 @@ dependencies = [
  "motion-sdk-export",
  "motion-sdk-render",
  "motion-sdk-spec",
+ "motion-sdk-verify",
  "serde_json",
 ]
 
@@ -820,6 +821,19 @@ dependencies = [
 name = "motion-sdk-spec"
 version = "0.1.0"
 dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+]
+
+[[package]]
+name = "motion-sdk-verify"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "motion-sdk-core",
+ "motion-sdk-spec",
  "schemars",
  "serde",
  "serde_json",

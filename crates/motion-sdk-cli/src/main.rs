@@ -4,6 +4,7 @@
 //!
 //! ```text
 //! motion-sdk validate scene.json [--final] [--json]
+//! motion-sdk verify scene.json checks.json [--json]          # expected motion
 //! motion-sdk render scene.json --export x_square             # MP4/GIF/PNG sequence per the export
 //! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
@@ -55,6 +56,21 @@ enum Command {
         /// Output file (default: stdout).
         #[arg(long, short = 'o')]
         output: Option<PathBuf>,
+    },
+    /// Check a scene against expected motion (moves right, ends at, appears
+    /// before, stays in frame, ...) on the evaluated timeline, without a
+    /// GPU. Prints each failure with expected versus actual and a fix hint;
+    /// exits 1 when any check fails.
+    Verify {
+        scene: PathBuf,
+        /// The checks document (`{"checks": [...]}`).
+        checks: PathBuf,
+        /// Print the machine-readable report.
+        #[arg(long)]
+        json: bool,
+        /// Timeline samples per second (overrides the document's `fps`).
+        #[arg(long)]
+        fps: Option<u32>,
     },
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
@@ -184,6 +200,38 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
                 None => println!("{json}"),
             }
             Ok(ExitCode::SUCCESS)
+        }
+        Command::Verify {
+            scene,
+            checks,
+            json,
+            fps,
+        } => {
+            let text = read_scene(&scene)?;
+            let mut checks_text = std::fs::read_to_string(&checks)
+                .map_err(|e| format!("checks file {}: {e}", checks.display()))?;
+            if let Some(fps) = fps {
+                if !(1..=1000).contains(&fps) {
+                    return Err("--fps takes 1 to 1000 samples per second".into());
+                }
+                if let Ok(mut doc) = serde_json::from_str::<serde_json::Value>(&checks_text) {
+                    if let Some(obj) = doc.as_object_mut() {
+                        obj.insert("fps".into(), fps.into());
+                    }
+                    checks_text = serde_json::to_string(&doc)?;
+                }
+            }
+            let report = motion_sdk_verify::verify_str(&text, &checks_text);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", report.to_text());
+            }
+            Ok(if report.ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            })
         }
         Command::Render(args) => render(args),
     }
