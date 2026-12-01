@@ -1,4 +1,4 @@
-"""Ink and shape helpers: everything becomes filled polygons (no strokes)."""
+"""Shape helpers: outlines, blobs and arcs (strokes are native brush lines; see build.py)."""
 import math, random
 
 def R(v):
@@ -23,54 +23,6 @@ def catmull(pts, n=6, closed=False):
     if not closed:
         out.append(P[-2])
     return out
-
-def noise1(rng, n):
-    """Smooth 1D noise sampler built from a few sines."""
-    ph = [rng.uniform(0, 6.283) for _ in range(3)]
-    fr = [rng.uniform(1.5, 3.0), rng.uniform(4, 7), rng.uniform(9, 14)]
-    am = [0.6, 0.3, 0.1]
-    return lambda t: sum(a * math.sin(f * t * 6.283 / 4 + p) for a, f, p in zip(am, fr, ph))
-
-def ink(pts, w=0.04, seed=1, taper=(0.15, 0.2), wobble=0.006, smooth=True, press=0.3):
-    """A pen stroke through pts as a filled, variable-width polygon with tapered ends."""
-    rng = random.Random(seed)
-    path = catmull(pts) if smooth and len(pts) > 2 else list(pts)
-    # Resample to even spacing.
-    L = [0.0]
-    for a, b in zip(path, path[1:]):
-        L.append(L[-1] + math.dist(a, b))
-    tot = L[-1] or 1e-6
-    n = max(4, min(24, int(tot / 0.12) + 4))
-    res = []
-    j = 0
-    for k in range(n + 1):
-        s = tot * k / n
-        while j < len(L) - 2 and L[j + 1] < s:
-            j += 1
-        seg = (L[j + 1] - L[j]) or 1e-6
-        u = (s - L[j]) / seg
-        a, b = path[j], path[j + 1]
-        res.append((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u))
-    nz = noise1(rng, n)
-    wz = noise1(rng, n)
-    left, right = [], []
-    for k, p in enumerate(res):
-        t = k / n
-        a = res[max(0, k - 1)]
-        b = res[min(n, k + 1)]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        d = math.hypot(dx, dy) or 1e-6
-        nx, ny = -dy / d, dx / d
-        ta = min(1.0, t / taper[0]) if taper[0] > 0 else 1.0
-        tb = min(1.0, (1 - t) / taper[1]) if taper[1] > 0 else 1.0
-        prof = math.sin(min(ta, tb) * math.pi / 2) ** 0.8
-        ww = w * 0.5 * max(0.08, prof) * (1 + press * wz(t))
-        off = wobble * nz(t)
-        cx, cy = p[0] + nx * off, p[1] + ny * off
-        left.append((cx + nx * ww, cy + ny * ww))
-        right.append((cx - nx * ww, cy - ny * ww))
-    poly = left + right[::-1]
-    return [[R(x), R(y)] for x, y in poly]
 
 def blob(cx, cy, rx, ry, seed=1, lump=0.025, n=28, chin=0.0, top=0.0, rot=0.0):
     """A lumpy ellipse. chin > 0 narrows the bottom, top > 0 narrows the top."""
