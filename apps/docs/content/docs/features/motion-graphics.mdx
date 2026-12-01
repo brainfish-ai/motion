@@ -29,12 +29,51 @@ A `shape` geometry (`mesh.geometry.shape`) draws a flat rectangle, circle, ellip
 
 <Example name="shapes" caption="A rounded gradient card with a badge on a higher layer, a ring, a trimmed arc, a star polygon and a stroked Bézier wave." />
 
-- Give exactly one of `rect`, `circle`, `ellipse`, `polygon` and `bezier`. `radius` rounds the corners of a `rect` or `polygon`.
+- Give exactly one of `rect`, `circle`, `ellipse`, `polygon`, `bezier` and `line`. `radius` rounds the corners of a `rect` or `polygon`.
+- `line` is an open polyline that's always stroked, so it needs a `stroke` width. `smooth: true` rounds a `polygon` or `line` into a curve through its points.
 - A shape is filled unless you set `stroke`, the outline width in world units. For a fill and a stroke, use two nodes, with the stroke on a higher layer.
 - `trim: [start, end]` draws only that part of a stroked outline, as fractions of its length. It's a fixed value, since timeline tracks can't animate it yet.
 - UVs span the shape's bounding box, so gradient and image maps fit it.
 
 <SchemaTable def="Shape" />
+
+## Brush Ink and Paper
+
+Hand-inked art needs strokes that swell and taper, and fills that look painted. A stroke becomes a brush stroke with any of these fields:
+
+- `taper: [start, end]` narrows the stroke to a point over those fractions of its length.
+- `pressure: [0.5, 1.3, 0.8]` lists width multipliers spread evenly from start to end and blended smoothly.
+- `wobble` (0 to 1) wavers the width like a hand-held brush. `seed` picks the waver, and the same seed always draws the same stroke.
+
+Brush strokes, and every `line`, map U along their length and V across them. Three procedural textures go with them. They're near-white greys that multiply the node colour, so one material can serve every colour:
+
+- `paper(0.3)` is fibrous paper grain for backgrounds. It tiles, so `repeat` on the map sets its scale.
+- `watercolor(0.4)` gives soft pigment blotches, granulation and pooled edges for washes and fills.
+- `bristle(0.6)` streaks along the stroke and opens dry-brush gaps towards its end.
+
+```json
+{
+  "textures": { "paper": { "src": "paper(0.3)" }, "wash": { "src": "watercolor(0.4)" }, "dry": { "src": "bristle(0.6)" } },
+  "materials": {
+    "paper": { "color": "#ffffff", "unlit": true, "map": { "texture": "paper", "repeat": [2, 2] } },
+    "wash": { "color": "#ffffff", "unlit": true, "map": { "texture": "wash" } },
+    "ink": { "color": "#ffffff", "unlit": true, "map": { "texture": "dry" } }
+  },
+  "nodes": {
+    "cheek": { "color": "#d9534f", "mesh": { "geometry": { "shape": { "polygon": [[-2, 0.5], [0, 2], [2, -0.5], [0, -1.2]], "smooth": true } }, "material": "wash" } },
+    "brow": {
+      "layer": 1,
+      "color": "#1a0d08",
+      "mesh": {
+        "geometry": { "shape": { "line": [[-2, -2], [0, -1.4], [2, -1.8]], "stroke": 0.25, "smooth": true, "taper": [0.15, 0.45], "pressure": [0.6, 1.3, 0.8], "wobble": 0.25 } },
+        "material": "ink"
+      }
+    }
+  }
+}
+```
+
+See [Textures](/docs/features/textures#patterns) for the pattern syntax.
 
 ## Layers
 
