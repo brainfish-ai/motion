@@ -114,7 +114,7 @@ async function decodeImage(url: string) {
 
 /** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics, extruded text or 3D text entrances (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition)"\s*:|"clip"\s*:\s*\{|-gradient\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats)"\s*:/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition)"\s*:|"(clip|stroke)"\s*:\s*\{|-gradient\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats)"\s*:/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
