@@ -1,0 +1,52 @@
+---
+title: Stylise
+description: Make flat art read as inked and printed - hatching, ink outlines, paper, halftone, speckled colour, line boil and light shafts.
+---
+
+`post.stylise` draws over the finished frame the way a printmaker would: hatching in the shadows, ink on the edges, paper under everything. Simple flat shapes (an [SVG drawing](/docs/features/svg), vector shapes, unlit materials) come out looking hand made. Every effect is 0 (off) until you set it.
+
+```jsonc
+"post": {
+  "tone_mapping": "none",
+  "stylise": {
+    "hatch": 0.6, "hatch_threshold": 0.45, "cross_threshold": 0.22,
+    "ink": 0.45, "paper": 0.6,
+    "posterize": 12, "dither": 0.9,
+    "boil": 1.1, "boil_fps": 12
+  },
+  "rays": {"from": [0.5, 0.45], "strength": 1.4, "threshold": 0.7, "color": "#ffc070"}
+}
+```
+
+## Hatching
+
+`hatch` lays parallel ink strokes wherever the image is darker than `hatch_threshold` (luminance 0..1). Strokes thicken as it gets darker, waver a little and break where the pen lifted. Below `cross_threshold` a second set crosses them. `hatch_scale` is the stroke spacing and `hatch_angle` the direction.
+
+## Ink, Paper and Print
+
+- `ink`: outlines drawn wherever colour changes sharply, `ink_width` wide, in `ink_color`. On art that already has outlines it thickens and roughens them.
+- `paper`: fibres, blotches and a warm tint that break up flat fills. `paper_scale` sizes them.
+- `halftone`: printed dots that grow in the shadows (`halftone_scale` apart).
+- `posterize`: reduce colour to this many steps. Add `dither` (0..1) to speckle the steps with noise: soft gradients like a blush or a glow turn into grainy, printed-looking dots.
+- `ramp`: a gradient map `[dark, light]`, mixed in by `ramp_amount`.
+
+## Line Boil
+
+`boil` wobbles the whole frame by a few pixels, re-drawn `boil_fps` times a second (12 is on twos). The hatching and paper jitter with it, so a still drawing looks freshly traced on every frame. For noise on one value (a hand-held camera, a flickering lamp), use a track's [`wiggle`](/docs/features/timeline).
+
+## Light Shafts
+
+`post.rays` streams light from a point on screen (`from`, `[0, 0]` top left to `[1, 1]` bottom right) through everything brighter than `threshold`: rays through a doorway, sun through mist. `length` is how far they reach and `color` tints them.
+
+## Per Shot
+
+A [shot](/docs/features/shots) can carry its own `stylise` and `rays`: they replace the scene's while that shot plays, so a soft close-up and a hatched wide shot can share one scene.
+
+## Where it Runs
+
+Native rendering and export (the CLI) have it. In the browser it is in the optional drawing bundle (`scripts/build-wasm.sh webgpu-authoring-svg`, or `webgl-svg` for the WebGL2 fallback); the default bundles ignore these fields.
+
+## API Reference
+
+<SchemaTable def="Stylise" />
+<SchemaTable def="Rays" />

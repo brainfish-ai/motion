@@ -33,7 +33,7 @@ An `svg` node draws SVG markup as flat shapes, so an agent can draw a character,
 - Linear and radial gradients (`href` chains, `gradientTransform`, `userSpaceOnUse`), drawn over each shape's box.
 - `opacity`, `fill-opacity`, `stroke-opacity`, `display`, `visibility`.
 - Styles: presentation attributes, `style="..."`, and a `<style>` block with tag, `.class` and `#id` selectors.
-- A `clip-path` that is one rectangle clips the part. Text, images, masks, filters, patterns and other clip paths are skipped with an `svg_unsupported` warning (draw text with a [text](/docs/features/text) node).
+- A `clip-path` that is one rectangle clips the part. A `<pattern>` fill tiles the pattern over the shape: its strokes are cut exactly at the outline and its small filled shapes (dots, scales) are kept when their centre is inside, so hatching, studs and brocade come out as one mesh per colour; a full-tile `rect` in the pattern becomes the background fill. `mix-blend-mode: screen` (or `plus-lighter`, `lighten`, `color-dodge`) makes a shape add light, for glows and flames (see `blend` on [materials](/docs/features/materials)). Text, images, masks, filters and other clip paths are skipped with an `svg_unsupported` warning (draw text with a [text](/docs/features/text) node).
 
 `src` is the markup or, for the CLI, a file path next to the scene (the CLI reads it in). `width` sets the drawing's width in world units; `anchor` (default `[0.5, 0.5]`) is the point of the viewBox at the node's origin. Parts are drawn in document order and use one generated unlit material, so colours match the SVG; set `material` to shade them with your own.
 

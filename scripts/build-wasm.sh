@@ -64,9 +64,11 @@ for bundle in "${bundles[@]}"; do
     webgpu) features=webgpu ;;
     webgpu-authoring) features=webgpu,authoring ;;
     webgl) features=webgl,authoring ;;
-    # Optional: authoring plus SVG drawings (not built by default).
-    webgpu-authoring-svg) features=webgpu,authoring,svg ;;
-    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-authoring-svg)" >&2; exit 1 ;;
+    # Optional: authoring plus SVG drawings and the stylise pass (not built
+    # by default), on WebGPU or the WebGL2 fallback.
+    webgpu-authoring-svg) features=webgpu,authoring,svg,stylise ;;
+    webgl-svg) features=webgl,authoring,svg,stylise ;;
+    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-authoring-svg | webgl-svg)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
   cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \

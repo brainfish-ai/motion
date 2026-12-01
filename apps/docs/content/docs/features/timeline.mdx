@@ -67,6 +67,17 @@ Clips use the main timeline's grid. Beats resolve to plain keyframes when the sc
 
 MP4 exports mix the clips to 48 kHz stereo and mux them in as AAC with `ffmpeg` when it's on PATH. Without `ffmpeg` the mix is written beside the video as a WAV, and the CLI warns. The browser player plays WAV clips timed in seconds in step with playback, once the page has had a user gesture. Generated sounds are export-only. Audio needs authoring builds, and a clip that's neither a `.wav` path nor a known generated sound is an `invalid_audio` error.
 
+## Wiggle
+
+`wiggle` adds seeded noise on top of a track's keys: a hand-held drift, a nervous shake, a flickering torch. `amount` is the largest offset (a number or `[x, y, z]`), `frequency` how many wobbles a second, and `fps` how many new values a second. `hold: true` jumps between values instead of gliding (12 fps on twos reads as hand-drawn boil; fast and held is flicker). `from` and `to` limit it to a window. A track with no keys wiggles around its rest value (0, or 1 for `scale` and `opacity`).
+
+```jsonc
+"torch": {"target": "flame", "property": "opacity",
+  "wiggle": {"amount": 0.25, "frequency": 9, "fps": 12, "hold": true, "seed": 3}}
+```
+
+It is baked into plain keyframes when the scene is expanded, so it plays the same everywhere.
+
 ## API Reference
 
 <SchemaTable def="Timeline" />
@@ -79,3 +90,4 @@ MP4 exports mix the clips to 48 kHz stereo and mux them in as AAC with `ffmpeg` 
 <SchemaTable def="AnimValue" />
 <SchemaTable def="Curve" />
 <SchemaTable def="LoopMode" />
+<SchemaTable def="Wiggle" />
