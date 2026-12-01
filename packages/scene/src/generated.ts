@@ -3323,6 +3323,14 @@ export interface Svg {
    */
   material?: string | null;
   /**
+   * Shape morphs: a part's SVG id -> the ids of the shapes it morphs
+   * into (keep them in `<defs>` so they don't draw). Its `morph` track
+   * blends through them: 1 = the first target, 2 = the second. A group
+   * morphs shape by shape into a group with as many shapes. Outlines are
+   * resampled to match, so any two paths blend.
+   */
+  morph?: { [id: string]: string[] };
+  /**
    * SVG markup (`<svg viewBox="0 0 200 300">...</svg>`), or a file path
    * relative to the scene (the CLI reads it in).
    */

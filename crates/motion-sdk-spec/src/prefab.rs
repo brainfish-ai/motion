@@ -234,7 +234,8 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
     let mut out = scene.clone();
     out.nodes = ex.out;
     #[cfg(feature = "svg")]
-    for (materials, textures) in drawn {
+    for (materials, textures, morphed) in drawn {
+        retarget_morphs(&mut out, &morphed);
         for (k, m) in materials {
             out.materials.entry(k).or_insert(m);
         }
@@ -295,7 +296,45 @@ fn resolve_beats(_: &mut Scene, _: &mut Vec<Issue>) {}
 type Drawn = Vec<(
     Vec<(String, crate::Material)>,
     Vec<(String, crate::Texture)>,
+    Vec<(String, String)>,
 )>;
+
+/// `morph` tracks on an SVG morph source drive the shapes that carry its
+/// targets: the track moves to the first and is copied to the rest
+/// (`<track>.<k>`).
+#[cfg(feature = "svg")]
+fn retarget_morphs(scene: &mut Scene, morphed: &[(String, String)]) {
+    if morphed.is_empty() {
+        return;
+    }
+    let fan = |tl: &mut crate::Timeline| {
+        let mut extra = Vec::new();
+        for (key, track) in tl.tracks.iter_mut() {
+            if track.property != crate::Property::Morph {
+                continue;
+            }
+            let shapes: Vec<&String> = morphed
+                .iter()
+                .filter(|(src, _)| *src == track.target)
+                .map(|(_, shape)| shape)
+                .collect();
+            if shapes.first().is_some_and(|s| **s == track.target) {
+                continue;
+            }
+            for (k, shape) in shapes.iter().enumerate().skip(1) {
+                let mut t = track.clone();
+                t.target = (*shape).clone();
+                extra.push((format!("{key}.{k}"), t));
+            }
+            if let Some(first) = shapes.first() {
+                track.target = (*first).clone();
+            }
+        }
+        tl.tracks.extend(extra);
+    };
+    fan(&mut scene.timeline);
+    scene.clips.values_mut().for_each(fan);
+}
 
 /// Expand every `svg` node into shape nodes `<id>#<svg id>`.
 #[cfg(feature = "svg")]
@@ -324,7 +363,7 @@ fn svg(ex: &mut Expander) -> Drawn {
         for (k, n) in d.nodes {
             ex.insert(k, n, Some(&path));
         }
-        drawn.push((d.materials, d.textures));
+        drawn.push((d.materials, d.textures, d.morphed));
     }
     drawn
 }

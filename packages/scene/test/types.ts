@@ -72,3 +72,5 @@ export const faceRig = svgBones(face, { pupil: { parent: "eyes" } });
 type HeroIds = "arm" | "leg";
 // @ts-expect-error `tail` is not in HeroIds.
 svgBones(svgFile<HeroIds>("hero.svg"), { tail: {} });
+// @ts-expect-error `smile` is not an id in the SVG.
+export const faceMorph = svgNode(face, { morph: { head: ["smile"] } });
