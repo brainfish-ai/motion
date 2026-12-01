@@ -45,7 +45,7 @@ motion-graphics = ["motion-sdk-spec/authoring", "motion-sdk-core/layers"]
 cascades = []
 # Extruded 3D text (`text.depth`). The lean browser player draws such text
 # flat.
-text3d = []
+text3d = ["motion-sdk-spec/authoring"]
 
 [lints]
 workspace = true

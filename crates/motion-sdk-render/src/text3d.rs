@@ -40,19 +40,75 @@ pub struct GlyphAnim {
 impl GlyphAnim {
     /// Instance `k`'s local transform at time `t`, and its opacity.
     pub fn pose(&self, k: usize, local: glam::Mat4, t: f64) -> (glam::Mat4, f32) {
+        use glam::{Mat4, Quat};
+        use motion_sdk_spec::TextAnimationPreset as P;
+        use std::f32::consts::{FRAC_PI_2, PI};
         let Some(&(index, center)) = self.glyphs.get(k) else {
             return (local, 1.0);
         };
-        let (alpha, scale, flip, dy) = crate::sprites::glyph_anim(Some(&self.anim), index, t);
-        // A flat glyph's flip squashes it; a solid one turns over its x axis.
-        let turn =
-            glam::Quat::from_rotation_x((1.0 - flip.clamp(0.0, 1.0)) * std::f32::consts::FRAC_PI_2);
-        let m = glam::Mat4::from_translation(center + Vec3::new(0.0, dy * self.size, 0.0))
-            * glam::Mat4::from_quat(turn)
-            * glam::Mat4::from_scale(Vec3::splat(scale.max(0.0)))
-            * glam::Mat4::from_translation(-center);
+        let since = t - self.anim.start - index as f64 * self.anim.stagger;
+        let p = (since / 0.45).clamp(0.0, 1.0) as f32;
+        let fade = (p * 3.0).min(1.0);
+        let ease = 1.0 - (1.0 - p).powi(3);
+        let (alpha, scale, turn, lift) = match self.anim.preset {
+            P::FlipIn => {
+                // Tip up from lying flat (top towards the camera), past
+                // upright and back.
+                let a = crate::sprites::back_out(p);
+                (
+                    fade,
+                    1.0,
+                    Quat::from_rotation_x((1.0 - a) * -FRAC_PI_2),
+                    Vec3::ZERO,
+                )
+            }
+            P::DropIn => {
+                let h = crate::sprites::drop_height(since);
+                ((p * 4.0).min(1.0), 1.0, Quat::IDENTITY, Vec3::Y * h)
+            }
+            P::SpinIn => (
+                fade,
+                0.4 + 0.6 * ease,
+                Quat::from_rotation_y((1.0 - ease) * PI),
+                Vec3::ZERO,
+            ),
+            P::TumbleIn => {
+                // A seeded tilt and scatter per letter, settling as it lands.
+                let h = |n: u32| {
+                    let x = (index.wrapping_mul(0x9E37_79B9) ^ n).wrapping_mul(0x85EB_CA6B);
+                    ((x >> 8) as f32 / (1u32 << 24) as f32) * 2.0 - 1.0
+                };
+                let axis = Vec3::new(h(1), h(2), h(3) * 0.5).normalize_or(Vec3::X);
+                let rest = 1.0 - ease;
+                let scatter = Vec3::new(h(4) * 0.8, h(5) * 0.6 + 0.4, 1.5) * rest;
+                (
+                    fade,
+                    1.0,
+                    Quat::from_axis_angle(axis, rest * 1.6 * PI),
+                    scatter,
+                )
+            }
+            _ => {
+                let (alpha, scale, flip, dy) =
+                    crate::sprites::glyph_anim(Some(&self.anim), index, t);
+                // A flat glyph's flip squashes it; a solid one turns over
+                // its x axis.
+                let turn = Quat::from_rotation_x((1.0 - flip.clamp(0.0, 1.0)) * FRAC_PI_2);
+                (alpha, scale, turn, Vec3::Y * dy)
+            }
+        };
+        let m = Mat4::from_translation(center + lift * self.size)
+            * Mat4::from_quat(turn)
+            * Mat4::from_scale(Vec3::splat(scale.max(0.0)))
+            * Mat4::from_translation(-center);
         (m * local, alpha)
     }
+}
+
+/// Whether `text` is drawn extruded. Dynamic text changes every frame, so
+/// it stays flat.
+pub fn extruded(text: &Text) -> bool {
+    text.depth > 0.0 && text.dynamic.is_none()
 }
 
 /// Extrude `text` with `font`. Glyphs without an outline (spaces) are
