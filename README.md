@@ -321,7 +321,7 @@ Web (needs Node 24 and the `wasm32-unknown-unknown` target):
 ```bash
 npm run build:wasm               # webgpu, webgpu-authoring, webgl; `scripts/build-wasm.sh webgpu` for one
 npm run typecheck
-npm run size                     # bundle sizes vs size-budget.json
+npm run size                     # bundle sizes vs size-budget.json targets and size-limit.json caps
 npm run build && npm run test:e2e  # Playwright, headless Chrome (WebGPU on SwiftShader + WebGL2)
 ```
 
