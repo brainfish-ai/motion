@@ -1,4 +1,4 @@
 {
   "title": "Concepts",
-  "pages": ["index", "installation", "first-scene", "scene-document", "streaming", "validation", "determinism", "runtimes"]
+  "pages": ["index", "installation", "first-scene", "typescript", "scene-document", "streaming", "validation", "determinism", "runtimes"]
 }
