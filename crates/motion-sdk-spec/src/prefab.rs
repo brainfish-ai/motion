@@ -21,6 +21,7 @@ use serde_json::{Map, Value};
 
 use crate::expr::{self, Env, Val};
 use crate::validate::{did_you_mean, escape_pointer, pointer, structural_issue_at};
+use crate::value_de::Objects;
 use crate::{Issue, Node, Scene, Severity, Vec3};
 
 /// Prefab nesting limit (a prefab placing another prefab).
@@ -663,7 +664,7 @@ impl Expander<'_> {
                     }
                     None => copy.id.clone(),
                 };
-                let mut child: Node = match serde_path_to_error::deserialize(v) {
+                let mut child: Node = match serde_path_to_error::deserialize(Objects(&v)) {
                     Ok(n) => n,
                     Err(e) => {
                         self.issues.push(structural_issue_at(&e, &tpath));
@@ -751,7 +752,7 @@ impl Expander<'_> {
                 }
             }
         }
-        match serde_path_to_error::deserialize::<_, Node>(g) {
+        match serde_path_to_error::deserialize::<_, Node>(Objects(&g)) {
             Ok(n) => *group = n,
             Err(e) => {
                 self.issues.push(structural_issue_at(&e, path));
@@ -759,7 +760,7 @@ impl Expander<'_> {
             }
         }
         if let Some(t) = transform {
-            match serde_path_to_error::deserialize::<_, crate::Transform>(t) {
+            match serde_path_to_error::deserialize::<_, crate::Transform>(Objects(&t)) {
                 Ok(t) => {
                     let g = &mut group.transform;
                     for k in 0..3 {
