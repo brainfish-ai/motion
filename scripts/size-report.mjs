@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// Measure the browser bundles against size-budget.json.
+// Measure the browser bundles against size-budget.json and size-limit.json.
 //
 //   node scripts/size-report.mjs [--strict] [--json out.json]
 //
 // Run after scripts/build-wasm.sh. Prints a markdown table (also appended to
-// $GITHUB_STEP_SUMMARY in CI) and emits a warning annotation per entry over
-// budget; --strict makes that a failure.
+// $GITHUB_STEP_SUMMARY in CI). size-budget.json holds the targets: an entry
+// over its target is a warning (--strict makes it a failure). size-limit.json
+// holds hard caps just above today's sizes, so gains stay locked in: an entry
+// over its cap always fails. Lower a cap when a bundle shrinks.
 import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +19,7 @@ const args = process.argv.slice(2);
 const strict = args.includes("--strict");
 const jsonOut = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
 const budget = JSON.parse(readFileSync(join(root, "size-budget.json"), "utf8"));
+const caps = JSON.parse(readFileSync(join(root, "size-limit.json"), "utf8"));
 
 const gz = (b) => gzipSync(b, { level: 9 }).length;
 const br = (b) => brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
@@ -66,11 +69,17 @@ const metric = (key) => (key.includes("brotli") ? "brotli" : key.includes("gzip"
 const kb = (n) => `${(n / 1000).toFixed(1)} kB`;
 const rows = [];
 let over = 0;
+let overCap = 0;
 const keys = [...new Set([...Object.keys(budget), ...Object.keys(measured)])];
 for (const key of keys) {
   const m = measured[key];
   const limit = budget[key];
   let status = "-";
+  const cap = caps[key];
+  if (m && cap && m[metric(key)] > cap) {
+    overCap++;
+    console.log(`::error title=size limit::${key}: ${kb(m[metric(key)])} > ${kb(cap)} cap (size-limit.json)`);
+  }
   if (m && limit) {
     const value = m[metric(key)];
     status = value <= limit ? "ok" : `over by ${kb(value - limit)}`;
@@ -80,22 +89,26 @@ for (const key of keys) {
     }
   } else if (!m) status = "not built yet";
   rows.push(
-    `| ${key} | ${m ? kb(m.raw) : "-"} | ${m ? kb(m.gzip) : "-"} | ${m ? kb(m.brotli) : "-"} | ${limit ? kb(limit) : "-"} | ${status} |`,
+    `| ${key} | ${m ? kb(m.raw) : "-"} | ${m ? kb(m.gzip) : "-"} | ${m ? kb(m.brotli) : "-"} | ${limit ? kb(limit) : "-"} | ${cap ? kb(cap) : "-"} | ${status} |`,
   );
 }
 const table = [
   "### Bundle sizes",
   "",
-  "| Artifact | Raw | Gzip | Brotli | Budget | Status |",
-  "| --- | ---: | ---: | ---: | ---: | --- |",
+  "| Artifact | Raw | Gzip | Brotli | Budget | Cap | Status |",
+  "| --- | ---: | ---: | ---: | ---: | ---: | --- |",
   ...rows,
   "",
-  "Budgets apply to the compression named in the artifact (size-budget.json).",
+  "Budgets (size-budget.json, targets) and caps (size-limit.json, CI fails over them) apply to the compression named in the artifact.",
   "",
 ].join("\n");
 console.log(table);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, table);
-if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ budget, measured }, null, 2) + "\n");
+if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ budget, caps, measured }, null, 2) + "\n");
+if (overCap) {
+  console.error(`${overCap} artifact(s) over their size-limit.json cap`);
+  process.exit(1);
+}
 if (strict && over) {
   console.error(`${over} artifact(s) over budget`);
   process.exit(1);
