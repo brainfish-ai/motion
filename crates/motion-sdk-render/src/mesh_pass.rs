@@ -1050,6 +1050,7 @@ impl MeshPass {
                 }
             }));
             let base = working(r.color, legacy);
+            let add = m.blend == Some(motion_sdk_spec::Blend::Add);
             let em = working(r.emissive, legacy);
             let outline = r.outline.filter(|o| o.width > 0.0).map_or([0.0; 4], |o| {
                 let c = working(o.color, legacy);
@@ -1077,7 +1078,7 @@ impl MeshPass {
                 ResolvedMat {
                     variant,
                     index: materials.len() as u32,
-                    transparent: r.opacity < 1.0 || r.transmission > 0.0 || alpha_map,
+                    transparent: r.opacity < 1.0 || r.transmission > 0.0 || alpha_map || add,
                     water: m.water.is_some(),
                 },
             );
@@ -1092,7 +1093,7 @@ impl MeshPass {
                 ],
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
                 outline,
-                tex: [map_slot, emissive_slot, 0.0, 0.0],
+                tex: [map_slot, emissive_slot, add as u8 as f32, 0.0],
                 water: m.water.as_ref().map_or([-1.0, 0.0, 0.0, 0.0], |w| {
                     [w.waves, w.scale, w.speed, w.reflect]
                 }),
