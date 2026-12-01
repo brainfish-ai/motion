@@ -23,6 +23,9 @@
       <stop offset="0" stop-color="#5b8cff"/>
       <stop offset="1" stop-color="#3a4fd1"/>
     </linearGradient>
+    <!-- Morph targets for the mouth (not drawn). -->
+    <path id="mouth-grin" d="M180 181 Q200 212 220 181"/>
+    <path id="mouth-oh" d="M193 188 Q200 176 207 188 Q200 198 193 188"/>
   </defs>
 
   <rect id="sky" width="400" height="400" fill="url(#sky-fill)"/>

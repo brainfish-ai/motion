@@ -18,6 +18,8 @@
 //! linear and radial gradients, rectangular `clip-path`s, `<style>` rules
 //! with tag, `.class` and `#id` selectors, and `style` attributes. Text,
 //! images, masks, filters and patterns are skipped with a warning.
+//! `morph` blends a part into other shapes (any outlines, resampled to
+//! match) on its `morph` track.
 
 use std::collections::BTreeMap;
 
@@ -47,6 +49,13 @@ pub struct Svg {
     /// and scale about and, optionally, the part they hang from.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bones: BTreeMap<String, SvgBone>,
+    /// Shape morphs: a part's SVG id -> the ids of the shapes it morphs
+    /// into (keep them in `<defs>` so they don't draw). Its `morph` track
+    /// blends through them: 1 = the first target, 2 = the second. A group
+    /// morphs shape by shape into a group with as many shapes. Outlines are
+    /// resampled to match, so any two paths blend.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub morph: BTreeMap<String, Vec<String>>,
 }
 
 /// How one SVG part moves (see [`Svg::bones`]).
@@ -98,6 +107,9 @@ mod expand {
         pub issues: Vec<(bool, &'static str, String, String)>,
         /// Every SVG id in the document (for checking references).
         pub ids: Vec<String>,
+        /// Morph sources -> the shape nodes that carry their morph targets
+        /// (`morph` tracks on the source are retargeted to these).
+        pub morphed: Vec<(String, String)>,
     }
 
     fn ap(m: &Aff, p: P) -> P {
@@ -1319,6 +1331,23 @@ mod expand {
             d.materials.push((name.clone(), m));
             name
         });
+        let mut targets = BTreeMap::new();
+        for (from, to) in &svg.morph {
+            if !rd.ids.contains_key(from.as_str()) {
+                unknown(&mut d, "morph", from);
+            }
+            for t in to {
+                let Some(&k) = rd.ids.get(t.as_str()) else {
+                    unknown(&mut d, "morph", t);
+                    continue;
+                };
+                let mut items = Vec::new();
+                rd.read(k, &base, &style, 1.0, true, &mut items);
+                let mut subs = Vec::new();
+                leaves(&items, &mut subs);
+                targets.insert(t.clone(), subs);
+            }
+        }
         let mut em = Emit {
             root: id,
             svg,
@@ -1327,6 +1356,8 @@ mod expand {
             layer: 0,
             unnamed: 0,
             pivots: BTreeMap::new(),
+            targets,
+            pending: None,
             d: &mut d,
         };
         for it in &items {
@@ -1434,10 +1465,62 @@ mod expand {
         unnamed: u32,
         /// Node id -> pivot in world units (relative to the svg node).
         pivots: BTreeMap<String, P>,
+        /// Morph target id -> its shapes' outlines, in world units.
+        targets: BTreeMap<String, Vec<Sub>>,
+        /// Inside a morph source: its node id and, per shape still to
+        /// come, that shape's outline in each target.
+        pending: Option<(String, std::collections::VecDeque<Vec<Sub>>)>,
         d: &'a mut Drawing,
     }
 
     impl Emit<'_> {
+        /// Enter a morph source: queue each of its shapes' target outlines.
+        fn morph_start(&mut self, it: &Item, id: &str) -> bool {
+            let Some(to) = it.name.as_ref().and_then(|n| self.svg.morph.get(n)) else {
+                return false;
+            };
+            if self.pending.is_some() {
+                return false;
+            }
+            let mut mine = Vec::new();
+            leaves(std::slice::from_ref(it), &mut mine);
+            let mut q: std::collections::VecDeque<Vec<Sub>> =
+                mine.iter().map(|_| Vec::new()).collect();
+            for t in to {
+                let Some(subs) = self.targets.get(t) else {
+                    return false;
+                };
+                if subs.len() != mine.len() {
+                    let msg = format!(
+                        "`{t}` has {} shapes but `{id}` has {}, so they can't morph",
+                        subs.len(),
+                        mine.len()
+                    );
+                    issue(
+                        self.d,
+                        false,
+                        "svg_unsupported",
+                        msg,
+                        "morph between shapes, or groups with the same number of shapes",
+                    );
+                    return false;
+                }
+                for (slot, s) in q.iter_mut().zip(subs) {
+                    slot.push(s.clone());
+                }
+            }
+            self.pending = Some((id.to_string(), q));
+            true
+        }
+
+        /// The morph source node the current shape belongs to.
+        fn pending_source(&self, fallback: &str) -> String {
+            self.pending
+                .as_ref()
+                .map_or(fallback, |(s, _)| s)
+                .to_string()
+        }
+
         fn next_layer(&mut self) -> i32 {
             self.layer = (self.layer + 1).min(1000);
             self.layer
@@ -1459,6 +1542,7 @@ mod expand {
                 }
             };
             self.pivots.insert(id.clone(), at);
+            let starts = self.morph_start(it, &id);
             let mut parent = parent.to_string();
             let mut position = [at[0] - parent_at[0], at[1] - parent_at[1], 0.0];
             if it.name.is_some() {
@@ -1496,6 +1580,9 @@ mod expand {
                     for c in items {
                         self.item(c, &id, at);
                     }
+                    if starts {
+                        self.pending = None;
+                    }
                     return;
                 }
                 Kind::Paint {
@@ -1519,6 +1606,61 @@ mod expand {
                 (id.clone(), id.clone())
             };
             let rel = |p: &P| [p[0] - at[0], p[1] - at[1]];
+            let morph = self.pending.as_mut().and_then(|(_, q)| q.pop_front());
+            if starts {
+                self.pending = None;
+            }
+            let rings = subs.iter().filter(|s| s.pts.len() >= 3).count();
+            if morph.is_some() && (subs.len() > 1 || (fill.is_some() && rings != 1)) {
+                let msg = format!("morph of `{id}`, which has more than one outline");
+                issue(self.d, false, "svg_unsupported", msg, "morph single-outline shapes: split holes and extra subpaths into their own paths");
+            } else if let Some(to) = morph {
+                let s0 = &subs[0];
+                let n = to
+                    .iter()
+                    .fold(s0.pts.len(), |n, t| n.max(t.pts.len()))
+                    .clamp(3, 400);
+                let base = resample(&s0.pts, s0.closed, n);
+                let morph: Vec<Vec<P>> = to
+                    .iter()
+                    .map(|t| {
+                        align(&base, resample(&t.pts, s0.closed, n), s0.closed)
+                            .iter()
+                            .map(rel)
+                            .collect()
+                    })
+                    .collect();
+                let pts: Vec<P> = base.iter().map(rel).collect();
+                let src = self.pending_source(&id);
+                if let Some(paint) = fill {
+                    let mut n = node.clone();
+                    n.opacity *= style.fill_op;
+                    n.layer = self.next_layer();
+                    let shape = Shape {
+                        polygon: Some(pts.clone()),
+                        morph: morph.clone(),
+                        ..Shape::default()
+                    };
+                    self.paint(&fill_id, n, shape, paint, bb, m);
+                    self.d.morphed.push((src.clone(), fill_id.clone()));
+                }
+                if let Some(paint) = stroke {
+                    let mut n = node;
+                    n.opacity *= style.stroke_op;
+                    n.layer = self.next_layer();
+                    let shape = Shape {
+                        stroke: Some(width),
+                        round: style.round,
+                        polygon: s0.closed.then(|| pts.clone()),
+                        line: (!s0.closed).then_some(pts),
+                        morph,
+                        ..Shape::default()
+                    };
+                    self.paint(&stroke_id, n, shape, paint, bb, m);
+                    self.d.morphed.push((src, stroke_id.clone()));
+                }
+                return;
+            }
             if let Some(paint) = fill {
                 let mut rings = subs
                     .iter()
@@ -1632,6 +1774,74 @@ mod expand {
             })
             .take(64)
             .collect()
+    }
+
+    /// The first outline of every shape in `items`, in document order.
+    fn leaves(items: &[Item], out: &mut Vec<Sub>) {
+        for it in items {
+            match &it.kind {
+                Kind::Group(kids) => leaves(kids, out),
+                Kind::Paint { subs, .. } => out.extend(subs.first().cloned()),
+            }
+        }
+    }
+
+    /// `n` points spaced evenly along an outline.
+    fn resample(pts: &[P], closed: bool, n: usize) -> Vec<P> {
+        let mut ring = pts.to_vec();
+        if closed && ring.len() > 1 {
+            ring.push(ring[0]);
+        }
+        let mut at = vec![0.0f32];
+        for w in ring.windows(2) {
+            at.push(at[at.len() - 1] + len(sub(w[1], w[0])));
+        }
+        let total = at[at.len() - 1];
+        if ring.len() < 2 || total <= 0.0 {
+            return vec![pts.first().copied().unwrap_or_default(); n];
+        }
+        let step = total / if closed { n } else { n - 1 } as f32;
+        let mut seg = 0;
+        (0..n)
+            .map(|i| {
+                let d = (i as f32 * step).min(total);
+                while seg + 2 < at.len() && at[seg + 1] < d {
+                    seg += 1;
+                }
+                let t = (d - at[seg]) / (at[seg + 1] - at[seg]).max(1e-9);
+                let (a, b) = (ring[seg], ring[seg + 1]);
+                [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+            })
+            .collect()
+    }
+
+    /// Turn a closed target to run the same way as `base` and start at the
+    /// point that keeps the morph's paths shortest.
+    fn align(base: &[P], mut t: Vec<P>, closed: bool) -> Vec<P> {
+        if !closed {
+            return t;
+        }
+        let area = |p: &[P]| {
+            (0..p.len()).fold(0.0, |a, i| {
+                let (u, v) = (p[i], p[(i + 1) % p.len()]);
+                a + u[0] * v[1] - v[0] * u[1]
+            })
+        };
+        if area(base) * area(&t) < 0.0 {
+            t.reverse();
+        }
+        let n = t.len();
+        let cost = |k: usize| {
+            (0..n).fold(0.0, |c, i| {
+                let d = sub(base[i], t[(i + k) % n]);
+                c + d[0] * d[0] + d[1] * d[1]
+            })
+        };
+        let best = (0..n)
+            .min_by(|&a, &b| cost(a).total_cmp(&cost(b)))
+            .unwrap_or(0);
+        t.rotate_left(best);
+        t
     }
 
     /// Lengthen an open polyline by `by` at both ends (square caps).
@@ -1766,6 +1976,45 @@ mod expand {
             let hand = node(&d, "d#hand.rest");
             assert_eq!(hand.parent.as_deref(), Some("d#fore"));
             assert_eq!(hand.transform.position, [20.0, 0.0, 0.0]);
+        }
+
+        #[test]
+        fn morphs_resample_any_outlines_and_retarget_tracks() {
+            let scene = crate::Scene::from_json(r##"{"nodes": {"d": {"svg": {
+                "src": "<svg viewBox='0 0 100 100'><defs><circle id='o' cx='50' cy='50' r='20'/><g id='pair-b'><rect width='5' height='5'/><circle cx='90' cy='90' r='5'/></g></defs><rect id='sq' x='30' y='30' width='40' height='40' fill='red' stroke='black'/><g id='pair'><circle cx='10' cy='10' r='5'/><rect x='80' y='80' width='9' height='9'/></g></svg>",
+                "width": 100, "morph": {"sq": ["o"], "pair": ["pair-b"]}}}},
+                "timeline": {"duration": 1, "tracks": {
+                  "m": {"target": "d#sq", "property": "morph", "keyframes": [{"t": 0, "value": 0}, {"t": 1, "value": 1}]},
+                  "p": {"target": "d#pair", "property": "morph", "keyframes": [{"t": 0, "value": 0}, {"t": 1, "value": 1}]}}}}"##).unwrap();
+            let ex = crate::prefab::expand(&scene);
+            assert!(ex.issues.is_empty(), "{:?}", ex.issues);
+            let s = &ex.scene;
+            let shape = |id: &str| match &s.nodes[id].mesh.as_ref().unwrap().geometry {
+                Geometry::Shape(s) => s.clone(),
+                _ => panic!(),
+            };
+            let sq = shape("d#sq.fill");
+            assert_eq!(sq.morph.len(), 1);
+            assert_eq!(sq.morph[0].len(), sq.polygon.as_ref().unwrap().len());
+            // At 1, every point lies on the circle.
+            for p in sq.morphed(1.0).polygon.unwrap() {
+                assert!(
+                    ((p[0] * p[0] + p[1] * p[1]).sqrt() - 20.0).abs() < 0.5,
+                    "{p:?}"
+                );
+            }
+            assert_eq!(shape("d#sq.stroke").morph.len(), 1);
+            let t = &s.timeline.tracks;
+            assert_eq!(t["m"].target, "d#sq.fill");
+            assert_eq!(t["m.1"].target, "d#sq.stroke");
+            assert_eq!(t["p"].target, "d#1");
+            assert_eq!(t["p.1"].target, "d#2");
+            assert_eq!(shape("d#2").morph.len(), 1);
+            // Mismatched groups warn instead of morphing.
+            let d = expand("d", &Svg { morph: BTreeMap::from([("pair".into(), vec!["o".into()])]), ..Svg {
+                src: r#"<svg viewBox="0 0 10 10"><defs><circle id="o" r="2"/></defs><g id="pair"><circle r="1"/><circle cx="5" r="1"/></g></svg>"#.into(), ..Svg::default() } }, &BTreeMap::new());
+            assert_eq!(d.issues.len(), 1, "{:?}", d.issues);
+            assert_eq!(d.issues[0].1, "svg_unsupported");
         }
     }
 }

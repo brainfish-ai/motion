@@ -243,12 +243,12 @@
     "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"hero.svg\"}}}}"
   },
   "svg_unknown_id": {
-    "description": "`bones` or `with` on an `svg` node names an id the SVG does not have.",
+    "description": "`bones`, `morph` or `with` on an `svg` node names an id the SVG does not have.",
     "mode": "final",
     "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><rect id='arm' width='5' height='5'/></svg>\", \"bones\": {\"amr\": {}}}}}}"
   },
   "svg_unsupported": {
-    "description": "The SVG uses elements `svg` skips (text, images, masks, filters, patterns, clip paths other than one rectangle).",
+    "description": "The SVG uses elements `svg` skips (text, images, masks, filters, patterns, clip paths other than one rectangle), or a `morph` it can't do (outlines with holes, groups with different shape counts).",
     "mode": "final",
     "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><text>hi</text><rect width='5' height='5'/></svg>\"}}}}"
   },

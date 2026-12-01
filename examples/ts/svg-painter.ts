@@ -10,7 +10,11 @@ import { defineScene, file, key, parts, svg, track, type Vec3 } from "@motion-sd
 import type { PainterIds } from "../svg/painter.svg.ts";
 
 const drawing = file<PainterIds>("../svg/painter.svg", import.meta.url);
-const painter = svg(drawing, { width: 8, bones: { brush: { parent: "arm-right" } } });
+const painter = svg(drawing, {
+  width: 8,
+  bones: { brush: { parent: "arm-right" } },
+  morph: { mouth: ["mouth-grin", "mouth-oh"] },
+});
 const part = parts("painter", drawing);
 
 const z = (deg: number): Vec3 => [0, 0, deg];
@@ -38,6 +42,7 @@ export const scene = defineScene({
         curve: "smooth",
       }),
       step: turn("leg-left", [0, 0], [0.75, -6], [1.5, 0], [2.25, -6], [3, 0]),
+      talk: track(part("mouth"), "morph", [key(0, 0), key(0.75, 1), key(1.5, 2), key(2.25, 1), key(3, 0)], { curve: "smooth" }),
       sun: track(part("sun"), "scale", [key(0, [1, 1, 1]), key(1.5, [1.08, 1.08, 1]), key(3, [1, 1, 1])], { curve: "smooth" }),
     },
   },

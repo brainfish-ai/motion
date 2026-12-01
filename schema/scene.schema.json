@@ -5208,6 +5208,16 @@
             "null"
           ]
         },
+        "morph": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "Shape morphs: a part's SVG id -> the ids of the shapes it morphs\ninto (keep them in `<defs>` so they don't draw). Its `morph` track\nblends through them: 1 = the first target, 2 = the second. A group\nmorphs shape by shape into a group with as many shapes. Outlines are\nresampled to match, so any two paths blend.",
+          "type": "object"
+        },
         "src": {
           "description": "SVG markup (`<svg viewBox=\"0 0 200 300\">...</svg>`), or a file path\nrelative to the scene (the CLI reads it in).",
           "type": "string"
