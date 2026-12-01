@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "fades_in": {
+        "node": "title",
+        "during": [
+          0,
+          0.5
+        ]
+      }
+    },
+    {
+      "appears_before": {
+        "node": "title",
+        "other": "subtitle",
+        "gap": 0.5
+      }
+    },
+    {
+      "visible": {
+        "node": "title",
+        "during": [
+          0.5,
+          3
+        ]
+      }
+    },
+    {
+      "visible": {
+        "node": "subtitle",
+        "during": [
+          1.5,
+          3
+        ]
+      }
+    }
+  ]
+}

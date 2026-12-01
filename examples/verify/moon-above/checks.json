@@ -1,0 +1,23 @@
+{
+  "checks": [
+    {
+      "moves": {
+        "node": "moon",
+        "direction": "right"
+      }
+    },
+    {
+      "relative": {
+        "node": "moon",
+        "side": "above",
+        "other": "planet"
+      }
+    },
+    {
+      "does_not_overlap": {
+        "node": "moon",
+        "other": "planet"
+      }
+    }
+  ]
+}
