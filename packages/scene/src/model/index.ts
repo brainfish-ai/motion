@@ -50,3 +50,5 @@ export * from "./sdf.ts";
 export type { GlbPart, GlbOptions } from "./glb.ts";
 export { toGlb, glbDataUri, base64 } from "./glb.ts";
 export * from "./scene.ts";
+export type { PatchOptions } from "./surface.ts";
+export { Surface, patch, ribbon } from "./surface.ts";
