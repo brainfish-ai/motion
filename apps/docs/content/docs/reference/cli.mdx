@@ -120,6 +120,21 @@ Exports with `seamless_loop` are checked after rendering. The first and last fra
 
 A GIF over 15 MB prints a warning, since X rejects it. Lower `--width`, `--fps` or `--gif-colors`.
 
+## `plugins`
+
+List installed plugins: executables named `motion-sdk-<name>` next to `motion-sdk` or on `PATH`.
+
+```bash title="Terminal"
+motion-sdk plugins
+motion-sdk plugins --json
+```
+
+| Flag | Description |
+| --- | --- |
+| `--json` | Print `[{"name", "path"}]`. |
+
+Any other first word runs a plugin. `motion-sdk img2scene compare scene.json ref.png` runs `motion-sdk-img2scene compare scene.json ref.png` with the same stdio and exit code, and with `MOTION_SDK_BIN` set to this binary. An unknown name exits `2`, like other usage errors, and lists the commands and installed plugins. See [Plugins](/docs/guides/plugins).
+
 ## Headless GPUs
 
 The CLI uses wgpu. On a machine without a GPU it runs on a software Vulkan adapter such as llvmpipe.

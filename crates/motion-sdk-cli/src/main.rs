@@ -9,8 +9,16 @@
 //! motion-sdk render scene.json --export x_square             # MP4/GIF/PNG sequence per the export
 //! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
+//! motion-sdk plugins                                         # installed plugins
+//! motion-sdk img2scene compare scene.json ref.png            # a plugin command
 //! ```
+//!
+//! Plugins are executables named `motion-sdk-<name>` next to this binary or
+//! on `PATH` (the way `cargo` and `git` find subcommands): `motion-sdk
+//! <name> ...` runs `motion-sdk-<name> ...` with the same arguments, stdio
+//! and exit code, and `MOTION_SDK_BIN` set to this binary.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
@@ -28,7 +36,8 @@ use motion_sdk_spec::{
 #[command(
     name = "motion-sdk",
     version,
-    about = "Validate and render Motion SDK scenes"
+    about = "Validate and render Motion SDK scenes",
+    after_help = "Plugins: `motion-sdk <plugin> ...` runs the `motion-sdk-<plugin>` executable found next to this binary or on PATH. `motion-sdk plugins` lists them."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -84,6 +93,15 @@ enum Command {
     },
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
+    /// List installed plugins: `motion-sdk-<name>` executables next to this
+    /// binary and on PATH, runnable as `motion-sdk <name> ...`.
+    Plugins {
+        /// Print `[{"name", "path"}]` as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    #[command(external_subcommand)]
+    Plugin(Vec<OsString>),
 }
 
 #[derive(clap::Args)]
@@ -258,7 +276,133 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             })
         }
         Command::Render(args) => render(args),
+        Command::Plugins { json } => {
+            let found = plugins();
+            if json {
+                let list: Vec<_> = found
+                    .iter()
+                    .map(|(name, path)| serde_json::json!({ "name": name, "path": path }))
+                    .collect();
+                println!("{}", serde_json::to_string_pretty(&list)?);
+            } else if found.is_empty() {
+                println!("no plugins found (executables named motion-sdk-<name> next to this binary or on PATH)");
+            } else {
+                for (name, path) in &found {
+                    println!("{name}\t{}", path.display());
+                }
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Plugin(args) => run_plugin(args),
     }
+}
+
+const PLUGIN_PREFIX: &str = "motion-sdk-";
+
+/// Directories searched for plugins: this binary's own, then `PATH`.
+fn plugin_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    {
+        dirs.push(dir);
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path));
+    }
+    dirs
+}
+
+fn is_executable(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        meta.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+/// A plugin name from a file name: `motion-sdk-<name>` (plus `.exe` on
+/// Windows), with `<name>` lowercase letters, digits and dashes.
+fn plugin_name(file: &str) -> Option<&str> {
+    let file = file
+        .strip_suffix(std::env::consts::EXE_SUFFIX)
+        .unwrap_or(file);
+    let name = file.strip_prefix(PLUGIN_PREFIX)?;
+    let ok = !name.is_empty()
+        && name.starts_with(|c: char| c.is_ascii_lowercase())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    ok.then_some(name)
+}
+
+/// Installed plugins, first found wins, sorted by name.
+fn plugins() -> Vec<(String, PathBuf)> {
+    let mut found: Vec<(String, PathBuf)> = Vec::new();
+    for dir in plugin_dirs() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let file = entry.file_name();
+            let Some(name) = file.to_str().and_then(plugin_name) else {
+                continue;
+            };
+            let path = entry.path();
+            if !found.iter().any(|(n, _)| n == name) && is_executable(&path) {
+                found.push((name.to_string(), path));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+fn find_plugin(name: &str) -> Option<PathBuf> {
+    let file = format!("{PLUGIN_PREFIX}{name}{}", std::env::consts::EXE_SUFFIX);
+    plugin_dirs()
+        .into_iter()
+        .map(|d| d.join(&file))
+        .find(|p| is_executable(p))
+}
+
+fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
+    let mut args = args.into_iter();
+    let name = args.next().unwrap_or_default();
+    let name = name.to_string_lossy();
+    let Some(bin) = plugin_name(&format!("{PLUGIN_PREFIX}{name}")).and_then(find_plugin) else {
+        // Exit 2 like any other usage error from clap.
+        let installed: Vec<_> = plugins().into_iter().map(|(n, _)| n).collect();
+        eprintln!(
+            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, render, plugins; plugins: {})",
+            if installed.is_empty() { "none".to_string() } else { installed.join(", ") }
+        );
+        return Ok(ExitCode::from(2));
+    };
+    let mut cmd = std::process::Command::new(&bin);
+    cmd.args(args);
+    if let Ok(me) = std::env::current_exe() {
+        cmd.env("MOTION_SDK_BIN", me);
+    }
+    let status = cmd
+        .status()
+        .map_err(|e| format!("could not run {}: {e}", bin.display()))?;
+    Ok(match status.code() {
+        Some(0) => ExitCode::SUCCESS,
+        Some(c) => ExitCode::from(u8::try_from(c).unwrap_or(1)),
+        None => ExitCode::FAILURE,
+    })
 }
 
 /// Read a scene, inlining `svg.src` file paths (relative to the scene) so
