@@ -28,41 +28,53 @@ pub(crate) fn splice_stub(src: &str, name: &str, stub: &str, call: &str, extra: 
     out
 }
 
-/// Keep the lines between `/*#if name*/` and `/*#else*/` / `/*#endif*/`
-/// only when `name` is on: `key` bit `i` for `names[i]` (and the `#else`
-/// lines when not). This is how a pipeline drops the shader code for
-/// features its scene does not use: a software rasterizer (SwiftShader,
-/// lavapipe) pays for every branch of an uber-shader on every pixel. The markers are block comments, so the
-/// unspecialized source is still valid WGSL and survives build.rs.
-pub(crate) fn specialize(src: &str, names: &[&str], key: u32) -> String {
+/// Keep the lines between `#name` and `#.` (with `#~` for else) only when
+/// `name` is on: `key` bit `i` for `names[i]`. build.rs rewrites the
+/// readable `/*#if name*/` markers in the shader sources to these short
+/// tokens, which ship in the wasm as text. This is how a pipeline drops
+/// the shader code for features its scene does not use: a software
+/// rasterizer (SwiftShader, lavapipe) pays for every branch of an
+/// uber-shader on every pixel.
+pub(crate) fn specialize(src: &str, key: u32) -> String {
     let mut out = String::with_capacity(src.len());
-    // Bit `d` of `off`: the block open at depth `d` is dropped. Markers are
-    // whole lines (build.rs strips their indentation).
+    // Bit `d` of `off`: the block open at depth `d` is dropped.
     let (mut depth, mut off) = (0u32, 0u32);
     for line in src.split('\n') {
-        if let Some(m) = line.strip_prefix("/*#") {
-            if let Some(name) = m.strip_prefix("if ").and_then(|n| n.strip_suffix("*/")) {
-                depth += 1;
-                if !names
-                    .iter()
-                    .position(|n| *n == name)
-                    .is_some_and(|i| key >> i & 1 != 0)
-                {
-                    off |= 1 << depth;
-                }
-            } else if m == "else*/" {
+        if let Some(name) = line.strip_prefix('#') {
+            if name == "~" {
                 off ^= 1 << depth;
-            } else {
+            } else if name == "." {
                 off &= !(1 << depth);
                 depth -= 1;
+            } else if let Ok(i) = name.parse::<u32>() {
+                depth += 1;
+                if key >> i & 1 == 0 {
+                    off |= 1 << depth;
+                }
             }
         } else if off == 0 && !line.is_empty() {
             out.push_str(line);
             out.push('\n');
         }
     }
-    debug_assert_eq!(depth, 0, "unbalanced /*#if*/ in a shader");
+    debug_assert_eq!(depth, 0, "unbalanced #if in a shader");
     out
+}
+
+#[cfg(test)]
+mod specialize_tests {
+    use super::specialize;
+    // `#4` is fog, `#5` is shadow, matching `feature::` bit order.
+    const SRC: &str = "keep\n#4\nin-fog\n#~\nno-fog\n#.\nafter\n#5\nin-shadow\n#.\nend\n";
+    #[test]
+    fn keeps_on_branches() {
+        let s = specialize(SRC, 1 << 4);
+        assert_eq!(s, "keep\nin-fog\nafter\nend\n");
+        let s = specialize(SRC, 1 << 5);
+        assert_eq!(s, "keep\nno-fog\nafter\nin-shadow\nend\n");
+        let s = specialize(SRC, 0);
+        assert_eq!(s, "keep\nno-fog\nafter\nend\n");
+    }
 }
 
 mod bloom;

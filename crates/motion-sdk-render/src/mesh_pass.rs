@@ -152,24 +152,12 @@ pub(crate) mod feature {
     pub const CLEARCOAT: u32 = 1 << 7;
     pub const IRID: u32 = 1 << 8;
     pub const TRANSMISSION: u32 = 1 << 9;
-    /// Marker names, in bit order.
-    pub const NAMES: [&str; 10] = [
-        "env1",
-        "env2",
-        "env3",
-        "env4",
-        "fog",
-        "shadow",
-        "water",
-        "clearcoat",
-        "irid",
-        "transmission",
-    ];
+    // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
 /// `src` (mesh.wgsl or its surface variant) with only `features`' code.
 pub(crate) fn specialized(src: &str, features: u32) -> String {
-    crate::specialize(src, &feature::NAMES, features)
+    crate::specialize(src, features)
 }
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
 pub(crate) fn surface_source() -> String {
