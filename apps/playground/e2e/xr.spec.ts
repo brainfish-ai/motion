@@ -62,6 +62,12 @@ const visible = (page: Page) =>
   });
 
 test.describe("webxr", () => {
+  // IWER sizes the XR layer to the window. The default 1280x720 viewport
+  // makes each stereo frame too expensive on CI SwiftShader: the WebGPU
+  // run finished the controller shots then hit the 120s test timeout on
+  // the next evaluate. 640x400 is enough to see parallax and coverage.
+  test.use({ viewport: { width: 640, height: 400 } });
+
   test("enters an emulated immersive session with stereo views, controllers and hands", async ({ page }, info) => {
     const backend = info.project.metadata.backend as string;
     const errors: string[] = [];
@@ -70,7 +76,7 @@ test.describe("webxr", () => {
       if (m.type() === "error" || /Invalid|error/i.test(m.text())) errors.push(m.text());
     });
     await page.goto(`/xr.html?emulate&backend=${backend}`);
-    await page.waitForFunction(() => window.motionXR.error || window.motionXR.frames > 3);
+    await page.waitForFunction(() => window.motionXR.error || window.motionXR.frames > 0);
     expect(await page.evaluate(() => window.motionXR.error ?? "")).toBe("");
     expect(await page.evaluate(() => window.motionXR.player!.backend)).toBe(backend);
     await page.evaluate(() => (window.__device = () => window.motionXR.device as Device));
@@ -79,7 +85,7 @@ test.describe("webxr", () => {
     const button = page.getByRole("button", { name: "Enter VR" });
     await expect(button).toBeEnabled();
     await button.click();
-    await page.waitForFunction(() => (window.motionXR.player!.stats.xrFrames ?? 0) > 3);
+    await page.waitForFunction(() => (window.motionXR.player!.stats.xrFrames ?? 0) > 0);
     const stats = await page.evaluate(() => window.motionXR.player!.stats);
     expect(stats.views).toBe(2);
     expect(stats.drawCalls).toBeGreaterThan(0);
@@ -88,7 +94,7 @@ test.describe("webxr", () => {
 
     // Both controllers are tracked: their rays and grips are shown.
     await page.waitForFunction(() => window.motionXR.player!.stats.controllers === 2);
-    await frames(page, 2);
+    await frames(page, 1);
     let nodes = await visible(page);
     for (const id of ["xr_left_ray", "xr_right_ray", "xr_left_grip", "xr_right_grip"]) expect(nodes[id], id).toBe(true);
     expect(nodes.xr_left_hand).toBe(false);
@@ -110,17 +116,14 @@ test.describe("webxr", () => {
     // Head pose drives the view: looking from 1 m higher changes what each eye sees.
     const before = stereo.luma(0, 0, 0.6, 1, 1);
     await page.evaluate(() => window.__device().position.set(0, 2.8, 0));
-    await frames(page, 3);
     const higher = await eyes(page, `${backend}-xr-higher`);
     expect(Math.abs(higher.luma(0, 0, 0.6, 1, 1) - before)).toBeGreaterThan(1);
     await page.evaluate(() => window.__device().position.set(0, 1.6, 0));
 
     // A controller held right in front of the eyes covers a good part of the view.
     await page.evaluate(() => window.__device().controllers.right.position.set(5, 1.6, 0));
-    await frames(page, 3);
     const away = await eyes(page, `${backend}-xr-controller-away`);
     await page.evaluate(() => window.__device().controllers.right.position.set(0, 1.55, -0.3));
-    await frames(page, 3);
     const near = await eyes(page, `${backend}-xr-controller-near`);
     let covered = 0;
     let total = 0;
@@ -133,14 +136,14 @@ test.describe("webxr", () => {
     // The trigger selects: the scene's state machine gets `xr_select`.
     expect(await page.evaluate(() => window.motionXR.player!.machineStates().orb)).toBe("idle");
     await page.evaluate(() => window.__device().controllers.right.updateButtonValue("trigger", 1));
-    await frames(page, 2);
+    await frames(page, 1);
     await page.evaluate(() => window.__device().controllers.right.updateButtonValue("trigger", 0));
     await page.waitForFunction(() => window.motionXR.player!.machineStates().orb === "lit");
 
     // Hand tracking: joints replace the controllers.
     await page.evaluate(() => (window.__device().primaryInputMode = "hand"));
     await page.waitForFunction(() => window.motionXR.player!.stats.hands === 2);
-    await frames(page, 2);
+    await frames(page, 1);
     nodes = await visible(page);
     expect(nodes.xr_left_hand).toBe(true);
     expect(nodes.xr_right_hand).toBe(true);
@@ -151,7 +154,7 @@ test.describe("webxr", () => {
     await page.evaluate(() => window.motionXR.player!.exit());
     await page.waitForFunction(() => window.motionXR.player!.session === null);
     const previewFrames = await page.evaluate(() => window.motionXR.frames);
-    await page.waitForFunction((n) => window.motionXR.frames > n + 2, previewFrames);
+    await page.waitForFunction((n) => window.motionXR.frames > n, previewFrames);
     nodes = await visible(page);
     expect(nodes.xr_left_hand).toBe(false);
     await expect(page.getByRole("button", { name: "Enter VR" })).toBeVisible();
