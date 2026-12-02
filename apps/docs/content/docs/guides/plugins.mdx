@@ -122,3 +122,61 @@ Two original objects, each rebuilt in three passes. The photo, every pass's TS a
 <Callout type="note">
 Comparing a silhouette, a palette and a perceptual hash between a photo and a render follows ideas from the img2threejs project (Apache 2.0). img2scene is a separate implementation for Motion SDK's renderer.
 </Callout>
+
+## Publishing a plugin
+
+Plugin packages live under `packages/plugin-*` and publish as `@motion-sdk/<dir>`. The first one is `@motion-sdk/plugin-img2scene`. They are public, and a publish from GitHub Actions includes npm provenance.
+
+The [publish plugin](https://github.com/brainfish-ai/motion/actions/workflows/publish-plugin.yml) workflow packs every plugin on a PR that touches one. The same pack step also runs in the `ts sdk` CI job. Neither job publishes. A real publish happens only from a version tag, or from a manual run of the workflow with **dry_run** left unchecked.
+
+The native CLI (`motion-sdk-<name>`) is a Rust crate, not part of the npm tarball. Install it from the repo (`cargo build --release -p motion-sdk-img2scene`) and leave it next to `motion-sdk` or on `PATH`. The tarball carries the TypeScript helpers, the checks and the `skills/*/SKILL.md` files. Demos and tests stay in the repo.
+
+### Package manifest
+
+Each plugin's `package.json` must be public and provenance-ready:
+
+- no `"private": true`
+- `"license"`, `"files": ["src", "skills", ...]`
+- `"repository.url"` set to `https://github.com/brainfish-ai/motion.git` (npm provenance checks this)
+- `"publishConfig": { "access": "public", "provenance": true }`
+
+`scripts/pack-plugin.mjs` checks all of that, plus the tarball contents. Run it locally with `node scripts/pack-plugin.mjs` or `node scripts/pack-plugin.mjs plugin-img2scene`.
+
+### First-time npm setup
+
+The repo has no `NPM_TOKEN` secret and the workflow does not use one. Later publishes use [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) over OIDC. A trusted publisher can only be added on a package that already exists, so the very first version of a new name is a one-time bootstrap.
+
+1. Create the `@motion-sdk` organization on [npmjs.com](https://www.npmjs.com/org/create) if it is not there yet, with 2FA on the owner account, and make sure you can publish under that scope.
+2. `@motion-sdk/scene` is a peer of every plugin and is **not on npm yet**. Publishing a plugin first is fine, but people who install it from npm will need `@motion-sdk/scene` from this repo until that package is published too.
+3. From a clean checkout of the commit you want to release (do this on a machine where you are logged in, not from this workflow):
+
+   ```bash
+   npm login
+   cd packages/plugin-img2scene
+   npm publish --access public --provenance
+   ```
+
+   Or stage it, then approve, which also creates the package: `npm stage publish` and `npm stage approve`.
+4. On [the package's settings](https://www.npmjs.com/package/@motion-sdk/plugin-img2scene) → **Trusted Publisher** → GitHub Actions, add:
+
+   | Field | Value |
+   | --- | --- |
+   | Organization or user | `brainfish-ai` |
+   | Repository | `motion` |
+   | Workflow filename | `publish-plugin.yml` |
+
+   Leave the environment name blank (the workflow does not use a GitHub Environment). Allow `npm publish`. The first successful publish through this connection must happen within 2 days, or the configuration expires and you will need to add it again.
+5. You do not need an `NPM_TOKEN` repository secret. After trusted publishing works, you can turn on "Require two-factor authentication and disallow tokens" on the package.
+
+### Later releases
+
+Bump the `version` in that plugin's `package.json` (and in any tag you cut) and merge to `main`. Then, on the release commit:
+
+```bash
+git tag plugin-img2scene-v0.1.1
+git push origin plugin-img2scene-v0.1.1
+```
+
+The tag must be `plugin-<name>-v<semver>` and the version must match `package.json`. The workflow typechecks, tests, packs, refuses to overwrite a version that is already on npm, and runs `npm publish --access public --provenance`.
+
+To pack without publishing, open **Actions → publish plugin → Run workflow**, set the package to `plugin-img2scene`, and leave **dry_run** checked. Uncheck it only when you mean to publish, and only after the trusted publisher is in place.
