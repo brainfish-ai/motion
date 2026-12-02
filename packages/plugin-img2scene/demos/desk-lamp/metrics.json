@@ -1,0 +1,50 @@
+{
+  "demo": "desk-lamp",
+  "passes": [
+    {
+      "pass": "pass-1-blockout",
+      "score": 0.431,
+      "iou": 0.291,
+      "iou_aligned": 0.286,
+      "palette_delta_e": 8.88,
+      "phash_similarity": 0.587,
+      "hints": [
+        "39% of the reference silhouette is missing (red in the sheet): add or enlarge those parts",
+        "32% of the render is outside the reference silhouette (blue in the sheet): trim or move those parts",
+        "colour #4b767d (37% of the subject) renders as #74757c (ΔE 15): adjust that material's color, roughness or the light rig",
+        "colour #3b4044 (22% of the subject) renders as #61636a (ΔE 13): adjust that material's color, roughness or the light rig",
+        "colour #79abb1 (16% of the subject) renders as #aaacb0 (ΔE 16): adjust that material's color, roughness or the light rig",
+        "subject sits 5% of the frame too far low: move the prop up or aim the camera lower",
+        "subject is 7% too small: move the camera closer, narrow its fov or scale the prop up",
+        "subject sits 3% of the frame too far right: pan the camera target or move the prop left"
+      ]
+    },
+    {
+      "pass": "pass-2-form",
+      "score": 0.658,
+      "iou": 0.631,
+      "iou_aligned": 0.572,
+      "palette_delta_e": 7.54,
+      "phash_similarity": 0.746,
+      "hints": [
+        "colour #4b767d (37% of the subject) renders as #6a6c73 (ΔE 15): adjust that material's color, roughness or the light rig",
+        "22% of the render is outside the reference silhouette (blue in the sheet): trim or move those parts",
+        "15% of the reference silhouette is missing (red in the sheet): add or enlarge those parts",
+        "colour #79abb1 (16% of the subject) renders as #a8aaae (ΔE 16): adjust that material's color, roughness or the light rig"
+      ]
+    },
+    {
+      "pass": "pass-3-materials",
+      "score": 0.687,
+      "iou": 0.721,
+      "iou_aligned": 0.552,
+      "palette_delta_e": 6.4,
+      "phash_similarity": 0.841,
+      "hints": [
+        "17% of the render is outside the reference silhouette (blue in the sheet): trim or move those parts",
+        "11% of the reference silhouette is missing (red in the sheet): add or enlarge those parts",
+        "colour #7b7e80 (18% of the subject) renders as #829197 (ΔE 8): adjust that material's color, roughness or the light rig"
+      ]
+    }
+  ]
+}

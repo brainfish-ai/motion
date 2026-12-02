@@ -12,12 +12,13 @@
     "gen:svg-ids": "node scripts/gen-svg-ids.mjs",
     "dev": "npm run dev -w @motion-sdk/playground",
     "build": "npm run build -w @motion-sdk/playground && npm run build -w @motion-sdk/city-game",
-    "typecheck": "tsc -p packages/core && tsc -p packages/scene && tsc -p apps/playground && tsc -p apps/city-game && tsc -p examples/ts",
+    "typecheck": "tsc -p packages/core && tsc -p packages/scene && tsc -p apps/playground && tsc -p apps/city-game && tsc -p examples/ts && tsc -p packages/plugin-img2scene",
     "test:e2e": "npm exec -w @motion-sdk/playground -- playwright test && npm exec -w @motion-sdk/city-game -- playwright test",
     "size": "node scripts/size-report.mjs",
     "dev:game": "npm run dev -w @motion-sdk/city-game",
     "test:unit": "npm test -w @motion-sdk/city-game",
-    "test:scene": "npm test -w @motion-sdk/scene"
+    "test:scene": "npm test -w @motion-sdk/scene",
+    "test:plugins": "npm test -w @motion-sdk/plugin-img2scene"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
