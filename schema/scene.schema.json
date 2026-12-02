@@ -4060,6 +4060,17 @@
           ],
           "description": "PhysHand-style layered soft tissue pad on this node (see `SoftTissue`)."
         },
+        "splats": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Splats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A cloud of Gaussian splats: signed-distance shapes sampled into soft\ndiscs, and/or a `.ply` / `.splat` file (see `Splats`). Opt-in: native\ntools and the splat browser bundles draw it."
+        },
         "svg": {
           "anyOf": [
             {
@@ -6042,6 +6053,414 @@
           "format": "float",
           "type": [
             "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SplatLamp": {
+      "additionalProperties": false,
+      "description": "A point light baked into splat colours.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#cccccc",
+          "description": "Light colour."
+        },
+        "intensity": {
+          "default": 1.0,
+          "description": "Strength at the lamp's own surface.",
+          "format": "float",
+          "maximum": 64.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "position": {
+          "description": "Where the lamp is, in the node's space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "radius": {
+          "default": 3.0,
+          "description": "Distance at which its light has faded out, in world units.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.05,
+          "type": "number"
+        }
+      },
+      "required": [
+        "position"
+      ],
+      "type": "object"
+    },
+    "SplatLight": {
+      "additionalProperties": false,
+      "description": "Light baked into splat colours.",
+      "properties": {
+        "ground": {
+          "$ref": "#/$defs/Color",
+          "default": "#4d474d",
+          "description": "Ambient light from below (surfaces facing down)."
+        },
+        "lamps": {
+          "description": "Point lights that colour what is near them.",
+          "items": {
+            "$ref": "#/$defs/SplatLamp"
+          },
+          "type": "array"
+        },
+        "shadows": {
+          "default": true,
+          "description": "Soft shadows from the sun and the lamps, marched through the\nshapes' distance field.",
+          "type": "boolean"
+        },
+        "sky": {
+          "$ref": "#/$defs/Color",
+          "default": "#8c9ecc",
+          "description": "Ambient light from above (surfaces facing up)."
+        },
+        "sun_color": {
+          "$ref": "#/$defs/Color",
+          "default": "#fff2d9",
+          "description": "Sunlight colour."
+        },
+        "sun_direction": {
+          "default": [
+            0.44999998807907104,
+            0.800000011920929,
+            0.4000000059604645
+          ],
+          "description": "Direction toward the sun.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "sun_intensity": {
+          "default": 1.0,
+          "description": "Sun strength (0 turns the sun off).",
+          "format": "float",
+          "maximum": 16.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "SplatSdf": {
+      "description": "A signed-distance primitive, centred on the shape's position. Single\nkey, like the mesh geometries.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A ball.",
+          "properties": {
+            "sphere": {
+              "additionalProperties": false,
+              "properties": {
+                "radius": {
+                  "default": 1.0,
+                  "description": "Ball radius in world units.",
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "sphere"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A box with optionally rounded edges.",
+          "properties": {
+            "box": {
+              "additionalProperties": false,
+              "properties": {
+                "round": {
+                  "default": 0.0,
+                  "description": "Edge rounding radius.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "size": {
+                  "default": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "description": "Width, height and depth in world units.",
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "box"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An upright (Y axis) cylinder.",
+          "properties": {
+            "cylinder": {
+              "additionalProperties": false,
+              "properties": {
+                "height": {
+                  "default": 1.0,
+                  "description": "Height in world units.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "radius": {
+                  "default": 0.5,
+                  "description": "Radius in world units.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "round": {
+                  "default": 0.0,
+                  "description": "Edge rounding radius.",
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "cylinder"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An upright (Y axis) capsule: a cylinder of `length` between two\nhemispheres.",
+          "properties": {
+            "capsule": {
+              "additionalProperties": false,
+              "properties": {
+                "length": {
+                  "default": 1.0,
+                  "description": "Length of the straight part between the caps, in world units.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "radius": {
+                  "default": 0.5,
+                  "description": "Radius of the cylinder and its caps, in world units.",
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "capsule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A stretched ball.",
+          "properties": {
+            "ellipsoid": {
+              "additionalProperties": false,
+              "properties": {
+                "radii": {
+                  "default": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "description": "Radius along each axis, in world units.",
+                  "items": {
+                    "format": "float",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "ellipsoid"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SplatShape": {
+      "additionalProperties": false,
+      "description": "One signed-distance shape of a splat cloud.",
+      "properties": {
+        "blend": {
+          "description": "Smooth-union radius with the shapes before it, in world units (0 is\na hard union).",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#cccccc",
+          "description": "Surface colour."
+        },
+        "emissive": {
+          "description": "Skip the baked light for this shape: lamp glass, neon or a lit\nwindow keeps its colour, drawn 4x brighter so it can glow.",
+          "type": "boolean"
+        },
+        "noise": {
+          "description": "Colour variation from 3D noise, 0..1: stonework, plaster, grain.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "noise_scale": {
+          "default": 0.30000001192092896,
+          "description": "Size of the noise features in world units.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "position": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Centre of the shape in the node's space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "rotation": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Euler rotation in degrees (XYZ).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "shape": {
+          "$ref": "#/$defs/SplatSdf",
+          "description": "The primitive."
+        },
+        "spacing": {
+          "description": "Splat spacing for this shape (a coarse one for a big flat road, a\nfine one for a face). Defaults to the cloud's `spacing`.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.01,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subtract": {
+          "description": "Carve this shape out of the shapes before it instead of adding it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "shape"
+      ],
+      "type": "object"
+    },
+    "Splats": {
+      "additionalProperties": false,
+      "description": "A node's cloud of Gaussian splats.",
+      "properties": {
+        "falloff": {
+          "default": 1.0,
+          "description": "Edge softness, 0..1. 1 is a Gaussian that fades into its\nneighbours (sorted back to front and blended); 0 is a solid disc\nthat writes depth, with no sorting and no blending, which keeps\npixel-art frames crisp.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "light": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplatLight"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Light baked into the procedural splats' colours once, when the\nscene loads: sun with soft shadows, sky and lamps. Without it the\nsplats keep their plain shape colours."
+        },
+        "opacity": {
+          "default": 1.0,
+          "description": "Opacity multiplier, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "scale": {
+          "default": 1.0,
+          "description": "Size multiplier for every splat (procedural and loaded).",
+          "format": "float",
+          "maximum": 20.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "shapes": {
+          "description": "Signed-distance shapes, combined into one surface that is sampled\ninto splats. Shapes with `subtract` are carved out of the union of\nthe others.",
+          "items": {
+            "$ref": "#/$defs/SplatShape"
+          },
+          "type": "array"
+        },
+        "spacing": {
+          "default": 0.07999999821186066,
+          "description": "Distance between neighbouring splats on a shape's surface, in\nworld units (0.01 to 2). Smaller is denser and slower.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "src": {
+          "description": "A `.ply` (3D Gaussian Splatting export) or `.splat` file: a path\nrelative to the scene, a URL (browser) or a data URI. Its splats\nare drawn along with the shapes' and are not re-lit.",
+          "type": [
+            "string",
             "null"
           ]
         }

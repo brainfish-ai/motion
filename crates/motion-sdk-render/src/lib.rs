@@ -92,6 +92,8 @@ pub mod particles;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
 pub mod shape2d;
+#[cfg(feature = "splat")]
+pub mod splat;
 mod sprites;
 mod targets;
 pub mod text;

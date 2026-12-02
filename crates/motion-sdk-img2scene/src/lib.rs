@@ -83,6 +83,9 @@ pub fn render_still(
     for err in renderer.load_models(scene, base) {
         warnings.push(format!("{err} (not drawn)"));
     }
+    for err in renderer.load_splats(scene, base) {
+        warnings.push(format!("{err} (not drawn)"));
+    }
     let image = FrameRenderer::new(&mut renderer, resolved)
         .at(t)
         .map_err(|e| e.to_string())?;

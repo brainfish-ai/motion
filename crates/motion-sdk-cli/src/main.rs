@@ -570,6 +570,9 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
     for err in renderer.load_models(scene, base) {
         eprintln!("warning: {err} (not drawn)");
     }
+    for err in renderer.load_splats(scene, base) {
+        eprintln!("warning: {err} (not drawn)");
+    }
     let init = start.elapsed();
     if still {
         let output = args

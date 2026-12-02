@@ -12,6 +12,8 @@ pub enum RenderError {
     Font(String),
     Texture(String),
     Model(String),
+    #[cfg(feature = "splat")]
+    Splat(String),
     Io(std::io::Error),
 }
 
@@ -27,6 +29,8 @@ impl fmt::Display for RenderError {
             RenderError::Font(e) => write!(f, "invalid font: {e}"),
             RenderError::Texture(e) => write!(f, "texture: {e}"),
             RenderError::Model(e) => write!(f, "model: {e}"),
+            #[cfg(feature = "splat")]
+            RenderError::Splat(e) => write!(f, "splats: {e}"),
             RenderError::Io(e) => write!(f, "{e}"),
         }
     }

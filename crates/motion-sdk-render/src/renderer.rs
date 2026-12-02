@@ -606,6 +606,8 @@ pub struct Renderer {
     meshes: MeshPass,
     bloom: BloomPass,
     sprites: SpritePass,
+    #[cfg(feature = "splat")]
+    splats: crate::splat::SplatPass,
     sized: Option<SizedState>,
     stats: FrameStats,
     /// View-projection of the last prepared frame (for picking).
@@ -648,9 +650,18 @@ impl Renderer {
             gpu.sample_count(scene.post.msaa),
         );
         sprites.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
+        #[cfg(feature = "splat")]
+        let splats = {
+            let mut s =
+                crate::splat::SplatPass::new(&gpu.device, gpu.sample_count(scene.post.msaa));
+            s.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
+            s
+        };
         Self {
             output,
             sprites,
+            #[cfg(feature = "splat")]
+            splats,
             bloom: BloomPass::new(&gpu.device),
             evaluator,
             meshes,
@@ -903,6 +914,69 @@ impl Renderer {
         errors
     }
 
+    /// `.ply` / `.splat` files the scene's `splats` name that are not loaded
+    /// yet (their `src`s). Until loaded, only the node's shapes draw.
+    #[cfg(feature = "splat")]
+    pub fn missing_splats(&self) -> &[String] {
+        self.splats.missing()
+    }
+
+    /// Load a splat file's bytes for `src` (see [`Renderer::missing_splats`]).
+    #[cfg(feature = "splat")]
+    pub fn load_splat(
+        &mut self,
+        scene: &Scene,
+        src: &str,
+        bytes: &[u8],
+    ) -> Result<(), RenderError> {
+        self.splats
+            .insert_file(src, bytes)
+            .map_err(|m| RenderError::Splat(format!("`{src}`: {m}")))?;
+        self.splats.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            &scene.expanded(),
+            self.evaluator.graph(),
+        );
+        Ok(())
+    }
+
+    /// Load every missing splat file: data URIs, and files relative to
+    /// `base` (the scene's folder). One error per file that failed.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "splat"))]
+    pub fn load_splats(&mut self, scene: &Scene, base: &std::path::Path) -> Vec<RenderError> {
+        let mut errors = Vec::new();
+        for src in self.missing_splats().to_vec() {
+            let path = base.join(src.trim());
+            let bytes = match src.trim().strip_prefix("data:") {
+                Some(rest) => rest
+                    .split_once(";base64,")
+                    .and_then(|(_, d)| crate::texture::base64(d))
+                    .ok_or_else(|| "data URI is not base64".to_string()),
+                None if src.starts_with("http://") || src.starts_with("https://") => {
+                    Err("URLs load in the browser only; download the file and use a path".into())
+                }
+                None => std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display())),
+            };
+            match bytes {
+                Ok(b) => {
+                    if let Err(e) = self.load_splat(scene, &src, &b) {
+                        errors.push(e);
+                    }
+                }
+                Err(m) => errors.push(RenderError::Splat(format!("`{src}`: {m}"))),
+            }
+        }
+        errors
+    }
+
+    fn splat_calls(&self) -> u32 {
+        #[cfg(feature = "splat")]
+        return self.splats.draw_calls();
+        #[cfg(not(feature = "splat"))]
+        0
+    }
+
     /// Decode and load every missing texture: data URIs, and file paths
     /// relative to `base` (the scene's folder). Returns one error per
     /// texture that failed; those keep drawing as plain colour.
@@ -945,6 +1019,13 @@ impl Renderer {
                 self.evaluator.graph(),
             );
             self.sprites.rebuild(
+                &self.gpu.device,
+                &self.gpu.queue,
+                scene,
+                self.evaluator.graph(),
+            );
+            #[cfg(feature = "splat")]
+            self.splats.rebuild(
                 &self.gpu.device,
                 &self.gpu.queue,
                 scene,
@@ -996,6 +1077,8 @@ impl Renderer {
             let (sw, sh) = self.scene_size(w, h);
             self.meshes.ensure_samples(&self.gpu.device, samples);
             self.sprites.ensure_samples(&self.gpu.device, samples);
+            #[cfg(feature = "splat")]
+            self.splats.ensure_samples(&self.gpu.device, samples);
             let dof_on = self.dof_enabled(samples);
             #[cfg(feature = "stylise")]
             if grid.is_some() && self.composite.blit.is_none() {
@@ -1163,6 +1246,18 @@ impl Renderer {
             None => cam.projection(aspect) * cam.view(),
         };
         self.view_proj = view_proj;
+        #[cfg(feature = "splat")]
+        {
+            #[cfg(feature = "xr")]
+            let vp = match self.xr_view {
+                Some((v, p)) => (v, p),
+                None => (cam.view(), cam.projection(aspect)),
+            };
+            #[cfg(not(feature = "xr"))]
+            let vp = (cam.view(), cam.projection(aspect));
+            let (sw, sh) = self.scene_size(opts.width, opts.height);
+            self.splats.build(&self.frame, vp.0, vp.1, [sw, sh]);
+        }
         self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
         self.post.cam[..3].copy_from_slice(&cam.position.to_array());
         if let Some(d) = &self.settings.post.dof {
@@ -1233,7 +1328,7 @@ impl Renderer {
         self.meshes.set_mirror(inv_size, mirror);
         let (text_nodes, particles) = self.sprites.build(&self.frame, t);
         self.stats = FrameStats {
-            draw_calls: draw_calls + self.sprites.draw_calls(),
+            draw_calls: draw_calls + self.sprites.draw_calls() + self.splat_calls(),
             instances,
             culled,
             particles,
@@ -1261,6 +1356,8 @@ impl Renderer {
         }
         self.meshes.upload(q);
         self.sprites.upload(q);
+        #[cfg(feature = "splat")]
+        self.splats.upload(q);
     }
 
     fn post_uniform(&self, t: f64, opts: RenderOptions) -> PostUniform {
@@ -1465,6 +1562,11 @@ impl Renderer {
                 multiview_mask: None,
             });
             self.meshes.draw_opaque(&mut pass);
+            #[cfg(feature = "splat")]
+            {
+                self.splats.draw_hard(&mut pass);
+                self.splats.draw_soft(&mut pass);
+            }
             #[cfg(feature = "motion-graphics")]
             let flat = self.meshes.flat_view();
             #[cfg(not(feature = "motion-graphics"))]

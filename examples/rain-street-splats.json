@@ -1,0 +1,2442 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Rainy night street (Gaussian splats)",
+    "description": "The rainy street with its architecture drawn as Gaussian splats, light baked in, and the pixel-art pass on top."
+  },
+  "seed": 7,
+  "canvas": {
+    "width": 800,
+    "height": 800,
+    "fps": 30
+  },
+  "timeline": {
+    "duration": 25
+  },
+  "shots": [
+    {
+      "name": "drift",
+      "duration": 25,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [
+          -10,
+          12.2,
+          7.5
+        ],
+        "target": [
+          -1.06,
+          0.92,
+          -2.85
+        ],
+        "fov": 36
+      },
+      "to": {
+        "position": [
+          -0.9,
+          6.1,
+          20.9
+        ],
+        "target": [
+          -0.9,
+          0.8,
+          -3.65
+        ],
+        "fov": 24.4
+      }
+    }
+  ],
+  "paths": {
+    "lane": {
+      "polyline": {
+        "points": [
+          [
+            26,
+            0,
+            1.6
+          ],
+          [
+            -30,
+            0,
+            1.6
+          ]
+        ]
+      }
+    }
+  },
+  "lighting": {
+    "rig": "moonlight",
+    "rig_intensity": 0.3,
+    "lights": {
+      "fill": {
+        "ambient": {
+          "color": "#34304a",
+          "intensity": 0.4
+        }
+      },
+      "neon": {
+        "point": {
+          "position": [
+            0.25,
+            3.3,
+            -4.9
+          ],
+          "color": "#ff3ccf",
+          "intensity": 3
+        }
+      },
+      "door": {
+        "point": {
+          "position": [
+            -1.3,
+            1.6,
+            -5.5
+          ],
+          "color": "#8a5cff",
+          "intensity": 1.2
+        }
+      },
+      "porch": {
+        "point": {
+          "position": [
+            -2.2,
+            3,
+            -4.9
+          ],
+          "color": "#d8ccf0",
+          "intensity": 1.6
+        }
+      },
+      "lamp": {
+        "spot": {
+          "position": [
+            2.4,
+            6.35,
+            -2.4
+          ],
+          "target": [
+            2.3,
+            0,
+            -2.2
+          ],
+          "angle": 11,
+          "penumbra": 0.3,
+          "color": "#ffb35c",
+          "intensity": 55
+        }
+      },
+      "head_l": {
+        "spot": {
+          "parent": "wagon",
+          "position": [
+            -0.6,
+            0.7,
+            -2.3
+          ],
+          "target": [
+            -1.2,
+            0,
+            -14
+          ],
+          "angle": 22,
+          "color": "#fff0d0",
+          "intensity": 45
+        }
+      },
+      "head_r": {
+        "spot": {
+          "parent": "wagon",
+          "position": [
+            0.6,
+            0.7,
+            -2.3
+          ],
+          "target": [
+            1.2,
+            0,
+            -14
+          ],
+          "angle": 22,
+          "color": "#fff0d0",
+          "intensity": 45
+        }
+      }
+    }
+  },
+  "environment": {
+    "background": {
+      "solid": "#0a0710"
+    },
+    "fog": {
+      "color": "#0e0b14",
+      "density": 0.018,
+      "scatter": 0.3
+    },
+    "reflections": "night"
+  },
+  "post": {
+    "bloom": 0.6,
+    "bloom_radius": 0.6,
+    "mist": 0.12,
+    "vignette": 0.4,
+    "grain": 0.05,
+    "tone_mapping": "agx",
+    "exposure": -0.4,
+    "grade": {
+      "contrast": 1.1,
+      "saturation": 0.6,
+      "temperature": 0.05,
+      "shadows": "#100c18",
+      "highlights": "#ffe0e8",
+      "split": 0.3
+    },
+    "pixel_art": {
+      "size": 2,
+      "supersample": 2,
+      "vote": true,
+      "dither": 0.45,
+      "palette": [
+        "#07050b",
+        "#0d0a14",
+        "#15101e",
+        "#1e1630",
+        "#2a1d42",
+        "#3a2858",
+        "#4d3470",
+        "#664a8c",
+        "#8a62a8",
+        "#2a1020",
+        "#4a1838",
+        "#7a2250",
+        "#b02e72",
+        "#ff4fb0",
+        "#ff9ad8",
+        "#10161c",
+        "#1c2630",
+        "#2e3a46",
+        "#465562",
+        "#66777f",
+        "#8c9aa0",
+        "#b8c0c4",
+        "#3a2a1a",
+        "#6a4a26",
+        "#b07a34",
+        "#f0b45c",
+        "#ffe0a0",
+        "#243a34"
+      ]
+    }
+  },
+  "materials": {
+    "sign_box": {
+      "color": "#2a1024",
+      "roughness": 0.5,
+      "emissive": "#ff2fb0",
+      "emissive_intensity": 0.6
+    },
+    "neon_pink": {
+      "color": "#ff5ad8",
+      "emissive": "#ff3ccf",
+      "emissive_intensity": 3.5,
+      "unlit": true
+    },
+    "lamp_warm": {
+      "color": "#ffd090",
+      "emissive": "#ffb35c",
+      "emissive_intensity": 6,
+      "unlit": true
+    },
+    "bag": {
+      "color": "#6a4a2a",
+      "roughness": 0.7
+    },
+    "cardboard": {
+      "color": "#5a4632",
+      "roughness": 0.9
+    },
+    "glass_green": {
+      "color": "#2a5a3a",
+      "roughness": 0.2
+    },
+    "leaves": {
+      "color": "#1e3424",
+      "roughness": 0.9,
+      "shading": "flat"
+    },
+    "dress": {
+      "color": "#a8304a",
+      "roughness": 0.6
+    },
+    "skin": {
+      "color": "#d8a088",
+      "roughness": 0.7
+    },
+    "hair": {
+      "color": "#1a1216",
+      "roughness": 0.6
+    },
+    "boots": {
+      "color": "#141014",
+      "roughness": 0.5
+    },
+    "ember": {
+      "color": "#ff8a30",
+      "emissive": "#ff7020",
+      "emissive_intensity": 6,
+      "unlit": true
+    },
+    "car_silver": {
+      "color": "#6a7080",
+      "roughness": 0.42,
+      "metalness": 0.3,
+      "clearcoat": 0.3
+    },
+    "car_green": {
+      "color": "#2e3e3a",
+      "roughness": 0.42,
+      "metalness": 0.3,
+      "clearcoat": 0.3
+    },
+    "car_glass": {
+      "color": "#14141c",
+      "roughness": 0.25,
+      "metalness": 0.3
+    },
+    "trim_car": {
+      "color": "#26262c",
+      "roughness": 0.5
+    },
+    "tyre": {
+      "color": "#0d0d10",
+      "roughness": 0.8
+    },
+    "headlight_off": {
+      "color": "#9a9aa4",
+      "roughness": 0.2,
+      "metalness": 0.4
+    },
+    "taillight_off": {
+      "color": "#5a1018",
+      "roughness": 0.3
+    },
+    "shaft": {
+      "color": "#3a2410",
+      "unlit": true,
+      "opacity": 0.35,
+      "blend": "add"
+    },
+    "headlight": {
+      "color": "#fff4dc",
+      "emissive": "#fff0d0",
+      "emissive_intensity": 6,
+      "unlit": true
+    },
+    "taillight": {
+      "color": "#ff2030",
+      "emissive": "#ff2030",
+      "emissive_intensity": 3,
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "sign": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.6,
+              1.7,
+              0.14
+            ]
+          }
+        },
+        "material": "sign_box"
+      },
+      "transform": {
+        "position": [
+          0.25,
+          3.35,
+          -5.4
+        ]
+      }
+    },
+    "sign_0": {
+      "text": {
+        "content": "B",
+        "size": 0.42,
+        "material": "neon_pink",
+        "align": "center"
+      },
+      "transform": {
+        "position": [
+          0.25,
+          3.85,
+          -5.32
+        ]
+      }
+    },
+    "sign_1": {
+      "text": {
+        "content": "A",
+        "size": 0.42,
+        "material": "neon_pink",
+        "align": "center"
+      },
+      "transform": {
+        "position": [
+          0.25,
+          3.35,
+          -5.32
+        ]
+      }
+    },
+    "sign_2": {
+      "text": {
+        "content": "R",
+        "size": 0.42,
+        "material": "neon_pink",
+        "align": "center"
+      },
+      "transform": {
+        "position": [
+          0.25,
+          2.85,
+          -5.32
+        ]
+      }
+    },
+    "sign_tube": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.04,
+              1.55,
+              0.04
+            ]
+          }
+        },
+        "material": "neon_pink"
+      },
+      "transform": {
+        "position": [
+          -0.01,
+          3.35,
+          -5.32
+        ]
+      }
+    },
+    "sign_tube2": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.04,
+              1.55,
+              0.04
+            ]
+          }
+        },
+        "material": "neon_pink"
+      },
+      "transform": {
+        "position": [
+          0.51,
+          3.35,
+          -5.32
+        ]
+      }
+    },
+    "lamp_head": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.4,
+              0.12,
+              0.5
+            ]
+          }
+        },
+        "material": "lamp_warm"
+      },
+      "transform": {
+        "position": [
+          2.4,
+          6.48,
+          -2.4
+        ]
+      }
+    },
+    "lamp_shaft": {
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.75,
+            "height": 6.3,
+            "segments": 24
+          }
+        },
+        "material": "shaft",
+        "cast_shadows": false
+      },
+      "transform": {
+        "position": [
+          2.35,
+          3.2,
+          -2.3
+        ],
+        "rotation": [
+          180,
+          0,
+          0
+        ]
+      }
+    },
+    "bag": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.45,
+              0.3,
+              0.25
+            ]
+          }
+        },
+        "material": "bag"
+      },
+      "transform": {
+        "position": [
+          -3.35,
+          0.85,
+          -4.95
+        ]
+      }
+    },
+    "cardboard": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.7,
+              0.18,
+              0.55
+            ]
+          }
+        },
+        "material": "cardboard"
+      },
+      "transform": {
+        "position": [
+          -4.6,
+          0.24,
+          -3.6
+        ],
+        "rotation": [
+          0,
+          25,
+          0
+        ]
+      }
+    },
+    "bottle": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.07,
+              0.25,
+              0.07
+            ]
+          }
+        },
+        "material": "glass_green"
+      },
+      "transform": {
+        "position": [
+          -3.9,
+          0.28,
+          -3.3
+        ]
+      }
+    },
+    "plant": {
+      "mesh": {
+        "geometry": {
+          "icosahedron": {
+            "radius": 0.55,
+            "detail": 1
+          }
+        },
+        "material": "leaves"
+      },
+      "transform": {
+        "position": [
+          5.2,
+          1.15,
+          -5.4
+        ]
+      }
+    },
+    "woman_torso": {
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.15,
+            "length": 0.36
+          }
+        },
+        "material": "dress"
+      },
+      "transform": {
+        "position": [
+          -2.2,
+          1.1199999999999999,
+          -4.75
+        ],
+        "rotation": [
+          -8,
+          0,
+          0
+        ]
+      }
+    },
+    "woman_head": {
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.11
+          }
+        },
+        "material": "skin"
+      },
+      "transform": {
+        "position": [
+          -2.2,
+          1.56,
+          -4.73
+        ]
+      }
+    },
+    "woman_hair": {
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.125
+          }
+        },
+        "material": "hair"
+      },
+      "transform": {
+        "position": [
+          -2.2,
+          1.5899999999999999,
+          -4.78
+        ],
+        "scale": [
+          1,
+          1.05,
+          1
+        ]
+      }
+    },
+    "woman_bun": {
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.06
+          }
+        },
+        "material": "hair"
+      },
+      "transform": {
+        "position": [
+          -2.2,
+          1.67,
+          -4.88
+        ]
+      }
+    },
+    "woman_thigh-1": {
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.075,
+            "length": 0.34
+          }
+        },
+        "material": "skin"
+      },
+      "transform": {
+        "position": [
+          -2.2800000000000002,
+          0.7999999999999999,
+          -4.53
+        ],
+        "rotation": [
+          90,
+          0,
+          0
+        ]
+      }
+    },
+    "woman_shin-1": {
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.06,
+            "length": 0.36
+          }
+        },
+        "material": "skin"
+      },
+      "transform": {
+        "position": [
+          -2.29,
+          0.5299999999999999,
+          -4.33
+        ],
+        "rotation": [
+          -10,
+          0,
+          0
+        ]
+      }
+    },
+    "woman_boot-1": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.11,
+              0.1,
+              0.22
+            ]
+          }
+        },
+        "material": "boots"
+      },
+      "transform": {
+        "position": [
+          -2.29,
+          0.26999999999999996,
+          -4.28
+        ]
+      }
+    },
+    "woman_thigh1": {
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.075,
+            "length": 0.34
+          }
+        },
+        "material": "skin"
+      },
+      "transform": {
+        "position": [
+          -2.12,
+          0.7999999999999999,
+          -4.53
+        ],
+        "rotation": [
+          90,
+          0,
+          0
+        ]
+      }
+    },
+    "woman_shin1": {
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.06,
+            "length": 0.36
+          }
+        },
+        "material": "skin"
+      },
+      "transform": {
+        "position": [
+          -2.1100000000000003,
+          0.5299999999999999,
+          -4.33
+        ],
+        "rotation": [
+          -10,
+          0,
+          0
+        ]
+      }
+    },
+    "woman_boot1": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.11,
+              0.1,
+              0.22
+            ]
+          }
+        },
+        "material": "boots"
+      },
+      "transform": {
+        "position": [
+          -2.1100000000000003,
+          0.26999999999999996,
+          -4.28
+        ]
+      }
+    },
+    "woman_arm_l": {
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.05,
+            "length": 0.4
+          }
+        },
+        "material": "skin"
+      },
+      "transform": {
+        "position": [
+          -2.4000000000000004,
+          1.08,
+          -4.69
+        ],
+        "rotation": [
+          -20,
+          0,
+          8
+        ]
+      }
+    },
+    "woman_arm_r": {
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.05,
+            "length": 0.3
+          }
+        },
+        "material": "skin"
+      },
+      "transform": {
+        "position": [
+          -2.0300000000000002,
+          1.2999999999999998,
+          -4.63
+        ],
+        "rotation": [
+          -60,
+          0,
+          -25
+        ]
+      }
+    },
+    "cigarette": {
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.025
+          }
+        },
+        "material": "ember"
+      },
+      "transform": {
+        "position": [
+          -2.0700000000000003,
+          1.48,
+          -4.55
+        ]
+      }
+    },
+    "smoke": {
+      "transform": {
+        "position": [
+          -2.0700000000000003,
+          1.52,
+          -4.55
+        ]
+      },
+      "particles": {
+        "preset": "smoke",
+        "count": 60,
+        "lifetime": 3,
+        "speed": 0.25,
+        "direction": [
+          0.3,
+          1,
+          0.4
+        ],
+        "spread": 20,
+        "size": 0.06,
+        "grow": 0.5,
+        "colors": [
+          "#c8c0d855",
+          "#a8a0c000"
+        ]
+      }
+    },
+    "sedan": {
+      "transform": {
+        "position": [
+          0.3,
+          0,
+          -1.75
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      }
+    },
+    "sedan_body": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.7,
+              0.58,
+              4.5
+            ]
+          }
+        },
+        "material": "car_silver"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.66,
+          0
+        ]
+      }
+    },
+    "sedan_skirt": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.74,
+              0.1,
+              4.3
+            ]
+          }
+        },
+        "material": "trim_car"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.42,
+          0
+        ]
+      }
+    },
+    "sedan_bumper_f": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.7,
+              0.18,
+              0.14
+            ]
+          }
+        },
+        "material": "trim_car"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.5,
+          -2.28
+        ]
+      }
+    },
+    "sedan_bumper_r": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.7,
+              0.18,
+              0.14
+            ]
+          }
+        },
+        "material": "trim_car"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.5,
+          2.28
+        ]
+      }
+    },
+    "sedan_cabin": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.46,
+              0.5,
+              1.45
+            ]
+          }
+        },
+        "material": "car_glass"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.2,
+          0.35
+        ]
+      }
+    },
+    "sedan_roof": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.42,
+              0.06,
+              1.55
+            ]
+          }
+        },
+        "material": "car_silver"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.47,
+          0.35
+        ]
+      }
+    },
+    "sedan_windshield": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.46,
+              0.05,
+              0.8
+            ]
+          }
+        },
+        "material": "car_glass"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.18,
+          -0.675
+        ],
+        "rotation": [
+          -38,
+          0,
+          0
+        ]
+      }
+    },
+    "sedan_rear_glass": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.46,
+              0.05,
+              0.8
+            ]
+          }
+        },
+        "material": "car_glass"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.18,
+          1.375
+        ],
+        "rotation": [
+          38,
+          0,
+          0
+        ]
+      }
+    },
+    "sedan_pillar": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.48,
+              0.48,
+              0.08
+            ]
+          }
+        },
+        "material": "car_silver"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.2,
+          0.35
+        ]
+      }
+    },
+    "sedan_head-1": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.42,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "headlight_off"
+      },
+      "transform": {
+        "position": [
+          -0.55,
+          0.74,
+          -2.26
+        ]
+      }
+    },
+    "sedan_tail-1": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.4,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "taillight_off"
+      },
+      "transform": {
+        "position": [
+          -0.55,
+          0.76,
+          2.26
+        ]
+      }
+    },
+    "sedan_wheel-1-1.45": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          -0.78,
+          0.32,
+          -1.45
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "sedan_wheel-11.4": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          -0.78,
+          0.32,
+          1.4
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "sedan_head1": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.42,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "headlight_off"
+      },
+      "transform": {
+        "position": [
+          0.55,
+          0.74,
+          -2.26
+        ]
+      }
+    },
+    "sedan_tail1": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.4,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "taillight_off"
+      },
+      "transform": {
+        "position": [
+          0.55,
+          0.76,
+          2.26
+        ]
+      }
+    },
+    "sedan_wheel1-1.45": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          0.78,
+          0.32,
+          -1.45
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "sedan_wheel11.4": {
+      "parent": "sedan",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          0.78,
+          0.32,
+          1.4
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "wagon": {
+      "transform": {},
+      "follow": {
+        "path": "lane",
+        "speed": 5.5,
+        "start": 3.4,
+        "end": "hold",
+        "orient": true
+      }
+    },
+    "wagon_body": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.7,
+              0.58,
+              4.5
+            ]
+          }
+        },
+        "material": "car_green"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.66,
+          0
+        ]
+      }
+    },
+    "wagon_skirt": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.74,
+              0.1,
+              4.3
+            ]
+          }
+        },
+        "material": "trim_car"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.42,
+          0
+        ]
+      }
+    },
+    "wagon_bumper_f": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.7,
+              0.18,
+              0.14
+            ]
+          }
+        },
+        "material": "trim_car"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.5,
+          -2.28
+        ]
+      }
+    },
+    "wagon_bumper_r": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.7,
+              0.18,
+              0.14
+            ]
+          }
+        },
+        "material": "trim_car"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.5,
+          2.28
+        ]
+      }
+    },
+    "wagon_cabin": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.46,
+              0.5,
+              2.5
+            ]
+          }
+        },
+        "material": "car_glass"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.2,
+          0.75
+        ]
+      }
+    },
+    "wagon_roof": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.42,
+              0.06,
+              2.6
+            ]
+          }
+        },
+        "material": "car_green"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.47,
+          0.75
+        ]
+      }
+    },
+    "wagon_windshield": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.46,
+              0.05,
+              0.8
+            ]
+          }
+        },
+        "material": "car_glass"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.18,
+          -0.8
+        ],
+        "rotation": [
+          -38,
+          0,
+          0
+        ]
+      }
+    },
+    "wagon_tailgate": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.46,
+              0.5,
+              0.05
+            ]
+          }
+        },
+        "material": "car_glass"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.2,
+          2
+        ]
+      }
+    },
+    "wagon_pillar": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.48,
+              0.48,
+              0.08
+            ]
+          }
+        },
+        "material": "car_green"
+      },
+      "transform": {
+        "position": [
+          0,
+          1.2,
+          0.75
+        ]
+      }
+    },
+    "wagon_head-1": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.42,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "headlight"
+      },
+      "transform": {
+        "position": [
+          -0.55,
+          0.74,
+          -2.26
+        ]
+      }
+    },
+    "wagon_tail-1": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.4,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "taillight"
+      },
+      "transform": {
+        "position": [
+          -0.55,
+          0.76,
+          2.26
+        ]
+      }
+    },
+    "wagon_wheel-1-1.45": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          -0.78,
+          0.32,
+          -1.45
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "wagon_wheel-11.4": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          -0.78,
+          0.32,
+          1.4
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "wagon_head1": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.42,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "headlight"
+      },
+      "transform": {
+        "position": [
+          0.55,
+          0.74,
+          -2.26
+        ]
+      }
+    },
+    "wagon_tail1": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.4,
+              0.13,
+              0.05
+            ]
+          }
+        },
+        "material": "taillight"
+      },
+      "transform": {
+        "position": [
+          0.55,
+          0.76,
+          2.26
+        ]
+      }
+    },
+    "wagon_wheel1-1.45": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          0.78,
+          0.32,
+          -1.45
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "wagon_wheel11.4": {
+      "parent": "wagon",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.32,
+            "height": 0.22,
+            "segments": 14
+          }
+        },
+        "material": "tyre"
+      },
+      "transform": {
+        "position": [
+          0.78,
+          0.32,
+          1.4
+        ],
+        "rotation": [
+          0,
+          0,
+          90
+        ]
+      }
+    },
+    "wagon_spray_l": {
+      "parent": "wagon",
+      "transform": {
+        "position": [
+          -0.8,
+          0.1,
+          1.5
+        ]
+      },
+      "particles": {
+        "preset": "spray",
+        "count": 220,
+        "lifetime": 0.7,
+        "speed": 1.8,
+        "direction": [
+          -0.6,
+          0.7,
+          1
+        ],
+        "spread": 30,
+        "size": 0.08,
+        "grow": 0.5,
+        "trail": true,
+        "colors": [
+          "#d8d0e8aa",
+          "#a090b000"
+        ]
+      }
+    },
+    "wagon_spray_r": {
+      "parent": "wagon",
+      "transform": {
+        "position": [
+          0.8,
+          0.1,
+          1.5
+        ]
+      },
+      "particles": {
+        "preset": "spray",
+        "count": 220,
+        "lifetime": 0.7,
+        "speed": 1.8,
+        "direction": [
+          0.6,
+          0.7,
+          1
+        ],
+        "spread": 30,
+        "size": 0.08,
+        "grow": 0.5,
+        "trail": true,
+        "colors": [
+          "#d8d0e8aa",
+          "#a090b000"
+        ]
+      }
+    },
+    "rain": {
+      "transform": {
+        "position": [
+          0,
+          12,
+          -1
+        ]
+      },
+      "particles": {
+        "preset": "snow",
+        "count": 12000,
+        "emitter": {
+          "box": {
+            "size": [
+              30,
+              0.5,
+              24
+            ]
+          }
+        },
+        "direction": [
+          0.04,
+          -1,
+          0
+        ],
+        "spread": 1,
+        "speed": 17,
+        "lifetime": 0.72,
+        "gravity": [
+          0,
+          0,
+          0
+        ],
+        "drag": 0,
+        "size": 0.009,
+        "grow": 0.009,
+        "stretch": 0.014,
+        "colors": [
+          "#b0aac4aa",
+          "#b0aac4aa"
+        ],
+        "glow": 1
+      }
+    },
+    "splashes": {
+      "transform": {
+        "position": [
+          0,
+          0.03,
+          0
+        ]
+      },
+      "particles": {
+        "preset": "spray",
+        "count": 700,
+        "emitter": {
+          "box": {
+            "size": [
+              26,
+              0.02,
+              16
+            ]
+          }
+        },
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "spread": 45,
+        "speed": 0.9,
+        "lifetime": 0.22,
+        "gravity": [
+          0,
+          -9,
+          0
+        ],
+        "size": 0.025,
+        "grow": 0.01,
+        "colors": [
+          "#c8c0e0aa",
+          "#c8c0e000"
+        ]
+      }
+    },
+    "street_splats": {
+      "splats": {
+        "spacing": 0.1,
+        "falloff": 0,
+        "shapes": [
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  60,
+                  0.2,
+                  34
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              0,
+              -0.1,
+              6
+            ],
+            "color": "#3a3646",
+            "noise": 0.35,
+            "noise_scale": 1.1,
+            "spacing": 0.16
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  60,
+                  0.15,
+                  3.2
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              0,
+              0.075,
+              -4.4
+            ],
+            "color": "#4e4a58",
+            "noise": 0.3,
+            "noise_scale": 0.4,
+            "spacing": 0.12
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  60,
+                  0.17,
+                  0.16
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              0,
+              0.085,
+              -2.8
+            ],
+            "color": "#7a2236",
+            "spacing": 0.08
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  26,
+                  13,
+                  3
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              0,
+              6.5,
+              -7.5
+            ],
+            "color": "#40354c",
+            "noise": 0.3,
+            "noise_scale": 0.8,
+            "spacing": 0.11
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  18,
+                  4.2,
+                  0.1
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              5,
+              2.25,
+              -5.95
+            ],
+            "color": "#7a7086",
+            "noise": 0.3,
+            "noise_scale": 0.5,
+            "spacing": 0.09
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  26,
+                  0.22,
+                  0.35
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              0,
+              4.45,
+              -5.85
+            ],
+            "color": "#4a4054",
+            "spacing": 0.07
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  26,
+                  0.12,
+                  0.25
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              0,
+              8.6,
+              -5.9
+            ],
+            "color": "#4a4054",
+            "spacing": 0.07
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  10,
+                  16,
+                  4
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              -9,
+              8,
+              -8
+            ],
+            "color": "#1c1724",
+            "noise": 0.3,
+            "spacing": 0.2
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  10,
+                  15,
+                  4
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              17.8,
+              7.5,
+              -7.3
+            ],
+            "color": "#1c1724",
+            "noise": 0.3,
+            "spacing": 0.2
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  1.2,
+                  0.7,
+                  0.5
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              -2.2,
+              5.6,
+              -5.75
+            ],
+            "color": "#3a3644",
+            "spacing": 0.07
+          },
+          {
+            "shape": {
+              "cylinder": {
+                "radius": 0.07,
+                "height": 12
+              }
+            },
+            "position": [
+              -3.9,
+              6,
+              -5.85
+            ],
+            "color": "#3a3644",
+            "spacing": 0.05
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  1.45,
+                  2.5,
+                  0.08
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              -1.3,
+              1.4,
+              -5.9
+            ],
+            "color": "#4a4054",
+            "spacing": 0.06
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  1.2,
+                  2.3,
+                  0.06
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              -1.3,
+              1.3,
+              -5.88
+            ],
+            "color": "#3a1a6a",
+            "emissive": true,
+            "spacing": 0.06
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  1,
+                  2.2,
+                  0.06
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              -7.2,
+              1.25,
+              -5.88
+            ],
+            "color": "#3a3644",
+            "spacing": 0.06
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  3.6,
+                  2.2,
+                  0.05
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              2.8,
+              2.4,
+              -5.89
+            ],
+            "color": "#4a4054",
+            "spacing": 0.06
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  3.4,
+                  2,
+                  0.2
+                ]
+              }
+            },
+            "position": [
+              2.8,
+              2.4,
+              -5.9
+            ],
+            "color": "#0c0c14",
+            "subtract": true,
+            "spacing": 0.07
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  0.05,
+                  2,
+                  0.08
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              1.9500000000000002,
+              2.4,
+              -5.84
+            ],
+            "color": "#4a4054",
+            "spacing": 0.05
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  0.05,
+                  2,
+                  0.08
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              2.8,
+              2.4,
+              -5.84
+            ],
+            "color": "#4a4054",
+            "spacing": 0.05
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  0.05,
+                  2,
+                  0.08
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              3.65,
+              2.4,
+              -5.84
+            ],
+            "color": "#4a4054",
+            "spacing": 0.05
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  3,
+                  1.6,
+                  0.3
+                ]
+              }
+            },
+            "position": [
+              4,
+              6.5,
+              -5.9
+            ],
+            "color": "#0c0c14",
+            "subtract": true,
+            "spacing": 0.08
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  2,
+                  1.4,
+                  0.3
+                ]
+              }
+            },
+            "position": [
+              -1,
+              6.7,
+              -5.9
+            ],
+            "color": "#0c0c14",
+            "subtract": true,
+            "spacing": 0.08
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  3.1,
+                  0.08,
+                  1.7
+                ]
+              }
+            },
+            "position": [
+              -1.9,
+              3.35,
+              -5.15
+            ],
+            "rotation": [
+              14,
+              0,
+              0
+            ],
+            "color": "#2c3448",
+            "spacing": 0.07
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  2,
+                  0.55,
+                  0.9
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              -2.75,
+              0.42,
+              -4.9
+            ],
+            "color": "#706a74",
+            "noise": 0.5,
+            "spacing": 0.06
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  0.9,
+                  0.6,
+                  0.6
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              5.2,
+              0.45,
+              -5.4
+            ],
+            "color": "#706a74",
+            "noise": 0.5,
+            "spacing": 0.06
+          },
+          {
+            "shape": {
+              "cylinder": {
+                "radius": 0.08,
+                "height": 6.6
+              }
+            },
+            "position": [
+              2.4,
+              3.3,
+              -3.2
+            ],
+            "color": "#3a3644",
+            "spacing": 0.05
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  0.08,
+                  0.08,
+                  0.9
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              2.4,
+              6.55,
+              -2.8
+            ],
+            "color": "#3a3644",
+            "spacing": 0.04
+          },
+          {
+            "shape": {
+              "box": {
+                "size": [
+                  0.08,
+                  0.08,
+                  0.5
+                ],
+                "round": 0
+              }
+            },
+            "position": [
+              0.25,
+              4.25,
+              -5.65
+            ],
+            "color": "#3a3644",
+            "spacing": 0.04
+          }
+        ],
+        "light": {
+          "sun_direction": [
+            -0.35,
+            0.8,
+            0.5
+          ],
+          "sun_color": "#7a86d8",
+          "sun_intensity": 0.3,
+          "sky": "#1c1a34",
+          "ground": "#100c18",
+          "shadows": true,
+          "lamps": [
+            {
+              "position": [
+                2.4,
+                6.3,
+                -2.4
+              ],
+              "color": "#ffb35c",
+              "intensity": 16,
+              "radius": 7.5
+            },
+            {
+              "position": [
+                0.25,
+                3.3,
+                -4.9
+              ],
+              "color": "#ff3ccf",
+              "intensity": 5,
+              "radius": 6
+            },
+            {
+              "position": [
+                0.3,
+                0.8,
+                -1
+              ],
+              "color": "#ff3ccf",
+              "intensity": 3,
+              "radius": 3.5
+            },
+            {
+              "position": [
+                -1.3,
+                1.6,
+                -5.5
+              ],
+              "color": "#8a5cff",
+              "intensity": 2.5,
+              "radius": 4
+            },
+            {
+              "position": [
+                -2.2,
+                3,
+                -4.9
+              ],
+              "color": "#d8ccf0",
+              "intensity": 2.2,
+              "radius": 5
+            }
+          ]
+        }
+      }
+    }
+  },
+  "exports": {
+    "square": {
+      "preset": "x_1x1",
+      "fps": 30,
+      "duration": 25,
+      "seamless_loop": false
+    }
+  }
+}
