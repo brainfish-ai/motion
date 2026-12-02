@@ -79,6 +79,16 @@ def _last_err(stderr: str) -> str:
     return (lines[-1] if lines else "failed")[:300]
 
 
+def _sub(cmd, timeout, retries=1, **kw):
+    """subprocess.run that turns a hang into a failed result (retried once: llvmpipe very rarely stalls)."""
+    for i in range(retries + 1):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
+        except subprocess.TimeoutExpired:
+            if i == retries:
+                return subprocess.CompletedProcess(cmd, 124, "", f"timeout after {timeout}s")
+
+
 def _run_one(work: Path, sid: str, motion: str, t: float, width: int, ref: dict | None, img2scene: str | None) -> dict:
     res: dict = {"id": sid, "exec": False, "validate": False, "render": False}
     src = work / f"{sid}.ts"
@@ -92,7 +102,7 @@ def _run_one(work: Path, sid: str, motion: str, t: float, width: int, ref: dict 
         res["exec_error"] = _last_err(r.stderr)
         return res
     res["exec"] = True
-    v = subprocess.run([motion, "validate", str(out), "--final"], capture_output=True, text=True, timeout=60)
+    v = _sub([motion, "validate", str(out), "--final"], 60)
     txt = (v.stdout + v.stderr).strip()
     res["validate"] = v.returncode == 0
     res["validate_output"] = txt[:500]
@@ -100,7 +110,7 @@ def _run_one(work: Path, sid: str, motion: str, t: float, width: int, ref: dict 
         return res
     png = work / f"{sid}.png"
     cmd = [motion, "render", str(out), "-t", str(t), "--width", str(width), "-o", str(png)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    r = _sub(cmd, 60)
     if r.returncode == 0 and png.exists():
         res["render"] = True
         try:
@@ -113,7 +123,7 @@ def _run_one(work: Path, sid: str, motion: str, t: float, width: int, ref: dict 
         res["render_error"] = (r.stderr.strip().splitlines() or [""])[-1][:300]
     if ref and res["render"] and img2scene:
         sheet = work / f"{sid}.sheet.png"
-        c = subprocess.run([img2scene, "compare", str(out), ref["png"], "--sheet", str(sheet), "--max-size", "512", "-t", str(t)], capture_output=True, text=True, timeout=120)
+        c = _sub([img2scene, "compare", str(out), ref["png"], "--sheet", str(sheet), "--max-size", "512", "-t", str(t)], 60)
         try:
             j = json.loads(c.stdout)
             res["compare"] = {"score": j["score"], "iou": j["silhouette"].get("iou"), "iou_aligned": j["silhouette"].get("iou_aligned"),
