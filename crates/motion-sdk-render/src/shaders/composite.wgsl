@@ -127,9 +127,15 @@ fn tm_agx(c: vec3<f32>) -> vec3<f32> {
 
 fn tonemap(c: vec3<f32>) -> vec3<f32> {
     let mode = i32(post.tm.x + 0.5);
+    /*#if neutral*/
     if (mode == 1) { return tm_neutral(c); }
+    /*#endif*/
+    /*#if aces*/
     if (mode == 2) { return tm_aces(c); }
+    /*#endif*/
+    /*#if agx*/
     if (mode == 3) { return tm_agx(c); }
+    /*#endif*/
     return clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
@@ -251,10 +257,13 @@ fn sky(dir: vec3<f32>) -> vec3<f32> {
 
 fn background(uv: vec2<f32>) -> vec3<f32> {
     let kind = i32(post.bg_params.x + 0.5);
+    /*#if sky*/
     if (kind == 4) {
         return sky(view_dir(uv));
     }
+    /*#endif*/
     var t = 0.0;
+    /*#if gradient*/
     if (kind == 1) {
         let a = post.bg_params.y;
         t = clamp(dot(uv - 0.5, vec2<f32>(sin(a), cos(a))) + 0.5, 0.0, 1.0);
@@ -263,11 +272,14 @@ fn background(uv: vec2<f32>) -> vec3<f32> {
         let p = (uv - 0.5) * vec2<f32>(aspect, 1.0);
         t = clamp(length(p) / (0.5 * length(vec2<f32>(aspect, 1.0))), 0.0, 1.0);
     }
+    /*#endif*/
     let c = mix(post.bg_a.rgb, post.bg_b.rgb, t);
+    /*#if legacy*/
     if (post.fx.w > 0.5) {
         // Legacy: the scene works in raw sRGB values too.
         return c;
     }
+    /*#endif*/
     return srgb_to_linear(c);
 }
 
@@ -428,21 +440,32 @@ fn rays(uv: vec2<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
+    // Lines between /*#if x*/ and /*#endif*/ are kept only when the effect
+    // is on (see `composite_source`): a software rasterizer pays for every
+    // branch of an uber-shader on every pixel.
     // #if stylise
+    /*#if boil*/
     let uv = stylise_uv(in.uv);
+    /*#else*/
+    let uv = in.uv;
+    /*#endif*/
     // #else
     let uv = in.uv;
     // #endif
-    let ca = post.fx.x * 0.006;
     var hdr = textureSample(hdr_tex, samp, uv);
+    /*#if ca*/
+    let ca = post.fx.x * 0.006;
     if (ca > 0.0) {
         let dir = (uv - 0.5) * ca;
         hdr.r = textureSample(hdr_tex, samp, uv + dir).r;
         hdr.b = textureSample(hdr_tex, samp, uv - dir).b;
     }
+    /*#endif*/
+    /*#if dof*/
     if (post.extra.x > 0.5) {
         hdr = mix(hdr, textureSample(dof_tex, samp, uv), textureSample(dof_blend, samp, uv).r);
     }
+    /*#endif*/
     let a = clamp(hdr.a, 0.0, 1.0);
     let scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4) * post.extra.z;
     let mapped = tonemap(scene);
@@ -455,30 +478,43 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     } else {
         color = mix(background(uv), mapped, a);
     }
+    /*#if bloom*/
     let bloom = textureSample(bloom_tex, samp, uv).rgb * post.tm.y;
     let glow = vec3<f32>(1.0) - exp(-bloom);
     color = color + glow * (vec3<f32>(1.0) - color);
-    // #if stylise
-    let shafts = vec3<f32>(1.0) - exp(-rays(uv));
-    color = color + shafts * (vec3<f32>(1.0) - color);
-    // #endif
     if (transparent) {
         alpha = clamp(max(alpha, max(glow.r, max(glow.g, glow.b))), 0.0, 1.0);
     }
+    /*#endif*/
+    // #if stylise
+    /*#if rays*/
+    let shafts = vec3<f32>(1.0) - exp(-rays(uv));
+    color = color + shafts * (vec3<f32>(1.0) - color);
+    /*#endif*/
+    // #endif
+    /*#if grade*/
     if (post.extra.y > 0.5) {
         color = grade(color);
     }
+    /*#endif*/
     // #if stylise
+    /*#if stylise*/
     color = stylise(uv, in.pos.xy, color);
+    /*#endif*/
     // #endif
+    /*#if vignette*/
     let d = length((uv - 0.5) * vec2<f32>(post.size.x * post.size.w, 1.0)) / length(vec2<f32>(post.size.x * post.size.w, 1.0) * 0.5);
     color = color * mix(1.0, 1.0 - smoothstep(0.35, 1.15, d) * 0.85, post.tm.z);
+    /*#endif*/
+    /*#if grain*/
     if (post.tm.w > 0.0) {
         let n = hash(floor(in.pos.xy), post.fx.y + post.fx.z * 7.0) - 0.5;
         color = color + n * post.tm.w * 0.12 * sqrt(max(color, vec3<f32>(0.0)) + 0.02);
     }
+    /*#endif*/
     color = max(color, vec3<f32>(0.0));
     // #if stylise
+    /*#if overlay*/
     // Overlay nodes: crisp over the stylised, vignetted, grained frame.
     let o = textureSampleLevel(overlay_tex, samp, in.uv, 0.0);
     let oa = clamp(o.a, 0.0, 1.0);
@@ -490,14 +526,19 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         color = mix(color, oc, oa);
         alpha = max(alpha, oa);
     }
+    /*#endif*/
     // #endif
+    /*#if transition*/
     let tc = transition(uv, vec4<f32>(color, alpha));
     color = tc.rgb;
     alpha = tc.a;
+    /*#endif*/
+    /*#if legacy*/
     if (post.fx.w > 0.5) {
         // Legacy (three.js before r152): values were already display values;
         // undo the sRGB encode the output target applies.
         color = srgb_to_linear(min(color, vec3<f32>(1.0)));
     }
+    /*#endif*/
     return vec4<f32>(color, alpha);
 }

@@ -87,6 +87,68 @@ fn compact(line: &str) -> String {
     out
 }
 
+/// Rewrite `/*#if name*/` / `/*#else*/` / `/*#endif*/` to short whole-line
+/// tokens (`#<bit>`, `#~`, `#.`). Bit numbers must match `feature::` / `fx::`
+/// in the renderer. These markers ship in the wasm as text, so the shorter
+/// form is worth the bytes.
+fn compact_markers(src: &str, names: &[&str]) -> String {
+    let mut out = String::with_capacity(src.len());
+    for line in src.lines() {
+        let mapped = if let Some(name) = line
+            .strip_prefix("/*#if ")
+            .and_then(|s| s.strip_suffix("*/"))
+        {
+            let i = names
+                .iter()
+                .position(|n| *n == name)
+                .unwrap_or_else(|| panic!("unknown shader marker {name}"));
+            format!("#{i}")
+        } else if line == "/*#else*/" {
+            "#~".into()
+        } else if line == "/*#endif*/" {
+            "#.".into()
+        } else {
+            line.to_string()
+        };
+        out.push_str(&mapped);
+        out.push('\n');
+    }
+    out
+}
+
+// Must stay in bit order with `feature::` in mesh_pass.rs and `fx::` in renderer.rs.
+const MESH_MARKERS: &[&str] = &[
+    "env1",
+    "env2",
+    "env3",
+    "env4",
+    "fog",
+    "shadow",
+    "water",
+    "clearcoat",
+    "irid",
+    "transmission",
+];
+const FX_MARKERS: &[&str] = &[
+    "ca",
+    "dof",
+    "bloom",
+    "grade",
+    "vignette",
+    "grain",
+    "legacy",
+    "sky",
+    "gradient",
+    "neutral",
+    "aces",
+    "agx",
+    "transition",
+    "stylise",
+    "boil",
+    "rays",
+    "overlay",
+];
+
 fn main() {
     let dir = Path::new("src/shaders");
     println!("cargo:rerun-if-changed={}", dir.display());
@@ -97,11 +159,14 @@ fn main() {
         if path.extension().is_some_and(|e| e == "wgsl") {
             println!("cargo:rerun-if-changed={}", path.display());
             let src = fs::read_to_string(&path).unwrap();
-            fs::write(
-                out.join(path.file_name().unwrap()),
-                minify(&select_features(&src)),
-            )
-            .unwrap();
+            let name = path.file_name().unwrap().to_string_lossy();
+            let minified = minify(&select_features(&src));
+            let body = match name.as_ref() {
+                "mesh.wgsl" => compact_markers(&minified, MESH_MARKERS),
+                "composite.wgsl" => compact_markers(&minified, FX_MARKERS),
+                _ => minified,
+            };
+            fs::write(out.join(path.file_name().unwrap()), body).unwrap();
         }
     }
 }
