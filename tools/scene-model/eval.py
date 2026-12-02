@@ -91,6 +91,13 @@ class ApiModel:
                 "latency_s": round(time.time() - t0, 1), "finish": ch.get("finish_reason")}
 
 
+class OracleModel:
+    """Replies with the gold solution stored in the data (no gold for eval_hard): validates the harness and gives the ceiling."""
+    def generate(self, row: dict, msgs: list[dict]) -> dict:
+        gold = row["messages"][2]["content"] if len(row["messages"]) > 2 else ""
+        return {"reply": gold, "out_tokens": 0}
+
+
 class HfModel:
     def __init__(self, model, adapter, max_new, batch):
         import torch
@@ -176,10 +183,12 @@ def main():
     kind, _, mid = a.model.partition(":")
     if kind == "api":
         model = ApiModel(mid, a.base_url, os.environ.get(a.api_key_env, ""), a.images, a.max_tokens, a.temperature, a.max_cost)
+    elif kind == "oracle":
+        model = OracleModel()
     elif kind == "hf":
         model = HfModel(mid, a.adapter, a.max_tokens, a.batch)
     else:
-        sys.exit("--model must start with api: or hf:")
+        sys.exit("--model must start with api:, hf: or oracle:")
     summary = {"name": a.name, "model": a.model, "adapter": a.adapter, "docs": a.docs, "images": a.images, "splits": {}}
     all_rows = []
     for split in a.splits.split(","):

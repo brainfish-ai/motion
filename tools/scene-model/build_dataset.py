@@ -71,7 +71,7 @@ def finish_refs(cands: list[dict], work: Path, refdir: Path) -> None:
             continue
         png = refdir / f"{c['id']}.png"
         shutil.copy(work / "refs" / f"{c['id']}.png", png)
-        j = subprocess.run([img2scene, "compare", str(work / "refs" / f"{c['id']}.json"), str(png), "--sheet", str(work / "refs" / "x.png")], capture_output=True, text=True)
+        j = check._sub([img2scene, "compare", str(work / "refs" / f"{c['id']}.json"), str(png), "--sheet", str(work / "refs" / "x.png")], 60)
         try:
             d = json.loads(j.stdout)
             pal = d["palette"]["reference"]
