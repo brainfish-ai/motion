@@ -13,7 +13,7 @@ use crate::gpu::{Gpu, RenderError};
 use crate::image::Image;
 use crate::mesh_pass::MeshPass;
 use crate::sprites::SpritePass;
-use crate::targets::Targets;
+use crate::targets::{TargetSpec, Targets};
 use crate::HDR_FORMAT;
 
 /// Output size and framing for a frame.
@@ -81,6 +81,76 @@ struct PostUniform {
     trans_color: [f32; 4],
     /// Stylise pass and light shafts (see `stylise_uniform`).
     sty: [[f32; 4]; 9],
+    /// Pixel-art pass (see `pixel_uniform`).
+    pix: [[f32; 4]; 66],
+}
+
+/// The pixel-art grid for a frame: art pixels across and down, and the
+/// samples per art pixel along each axis. `None` without `post.pixel_art`.
+#[cfg(feature = "stylise")]
+fn pixel_grid(p: &motion_sdk_spec::PostFx, w: u32, h: u32) -> Option<(u32, u32, u32)> {
+    let a = p.pixel_art.as_ref()?;
+    let size = a.size.clamp(1, 32);
+    let cells = |n: u32| ((n as f32 / size as f32).round() as u32).max(1);
+    Some((cells(w), cells(h), a.supersample.clamp(1, 3)))
+}
+
+/// OKLab of a linear sRGB colour, for palette matching.
+#[cfg(feature = "stylise")]
+fn oklab(c: [f32; 3]) -> [f32; 3] {
+    let l = (0.412_221_46 * c[0] + 0.536_332_55 * c[1] + 0.051_445_995 * c[2])
+        .max(0.0)
+        .cbrt();
+    let m = (0.211_903_5 * c[0] + 0.680_699_5 * c[1] + 0.107_396_96 * c[2])
+        .max(0.0)
+        .cbrt();
+    let s = (0.088_302_46 * c[0] + 0.281_718_85 * c[1] + 0.629_978_7 * c[2])
+        .max(0.0)
+        .cbrt();
+    [
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    ]
+}
+
+/// Pack `post.pixel_art` for composite.wgsl: (size, supersample, levels,
+/// dither), (palette length, vote, outline, _), then each palette colour as
+/// OKLab and linear rgb. All zero without the pass.
+#[cfg(feature = "stylise")]
+fn pixel_uniform(p: &motion_sdk_spec::PostFx, legacy: bool) -> [[f32; 4]; 66] {
+    let mut u = [[0.0; 4]; 66];
+    let Some(a) = &p.pixel_art else {
+        return u;
+    };
+    let palette = if a.palette.len() >= 2 {
+        &a.palette[..a.palette.len().min(32)]
+    } else {
+        &[]
+    };
+    u[0] = [
+        a.size as f32,
+        a.supersample.clamp(1, 3) as f32,
+        if palette.is_empty() && a.levels >= 2 {
+            a.levels.min(32) as f32
+        } else {
+            0.0
+        },
+        a.dither.clamp(0.0, 1.0),
+    ];
+    u[1] = [
+        palette.len() as f32,
+        a.vote as u8 as f32,
+        a.outline.clamp(0.0, 1.0),
+        0.0,
+    ];
+    for (i, c) in palette.iter().enumerate() {
+        let [r, g, b, _] = crate::working(*c, legacy);
+        let [l, oa, ob] = oklab([r, g, b]);
+        u[2 + 2 * i] = [l, oa, ob, 0.0];
+        u[3 + 2 * i] = [r, g, b, 0.0];
+    }
+    u
 }
 
 /// Pack `post.stylise` and `post.rays` for composite.wgsl.
@@ -195,6 +265,8 @@ mod fx {
     pub const RAYS: u32 = 1 << 15;
     #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const OVERLAY: u32 = 1 << 16;
+    #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
+    pub const PIXEL: u32 = 1 << 17;
     // Bit order must match FX_MARKERS in build.rs (`#0` is CA, …).
 }
 
@@ -209,6 +281,101 @@ struct CompositePass {
     sampler: wgpu::Sampler,
     uniform: wgpu::Buffer,
     black: wgpu::TextureView,
+    /// Draws the low-resolution pixel-art frame to the output; built when
+    /// a scene first uses `post.pixel_art`.
+    #[cfg(feature = "stylise")]
+    blit: Option<BlitPass>,
+}
+
+/// Nearest-neighbour upscale of the pixel-art target.
+#[cfg(feature = "stylise")]
+struct BlitPass {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+}
+
+#[cfg(feature = "stylise")]
+impl BlitPass {
+    fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("pixel-blit"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("pixel-blit"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("pixel-blit"),
+            source: wgpu::ShaderSource::Wgsl(crate::shader!("blit.wgsl").into()),
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("pixel-blit"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_blit"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_blit"),
+                compilation_options: Default::default(),
+                targets: &[Some(format.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("nearest-clamp"),
+            ..Default::default()
+        });
+        Self {
+            pipeline,
+            layout,
+            sampler,
+        }
+    }
+
+    fn group(&self, device: &wgpu::Device, art: &wgpu::TextureView) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("pixel-blit"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(art),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        })
+    }
 }
 
 impl CompositePass {
@@ -303,6 +470,8 @@ impl CompositePass {
             sampler,
             uniform,
             black,
+            #[cfg(feature = "stylise")]
+            blit: None,
         }
     }
 
@@ -398,6 +567,13 @@ impl CompositePass {
 /// Size-dependent GPU state.
 struct SizedState {
     targets: Targets,
+    /// Pixel-art grid (art pixels across, down, samples per axis) the
+    /// targets were made for.
+    #[cfg(feature = "stylise")]
+    grid: Option<(u32, u32, u32)>,
+    /// Draws `targets.art` to the output.
+    #[cfg(feature = "stylise")]
+    blit_group: Option<wgpu::BindGroup>,
     bloom: Option<BloomTargets>,
     dof: Option<DofTargets>,
     composite_group: wgpu::BindGroup,
@@ -791,36 +967,57 @@ impl Renderer {
             scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32;
     }
 
+    /// Size of the scene targets for an output of `w` x `h`: the output
+    /// itself, or a pixel-art frame's supersampled art grid.
+    fn scene_size(&self, w: u32, h: u32) -> (u32, u32) {
+        #[cfg(feature = "stylise")]
+        if let Some((gx, gy, ss)) = pixel_grid(&self.settings.post, w, h) {
+            return (gx * ss, gy * ss);
+        }
+        (w, h)
+    }
+
     fn ensure_size(&mut self, w: u32, h: u32) {
         let samples = self.gpu.sample_count(self.settings.post.msaa);
         #[cfg(feature = "stylise")]
         let overlay = self.meshes.has_overlay() || self.sprites.has_overlay();
         #[cfg(not(feature = "stylise"))]
         let overlay = false;
+        #[cfg(feature = "stylise")]
+        let grid = pixel_grid(&self.settings.post, w, h);
         let ok = self.sized.as_ref().is_some_and(|s| {
             #[cfg(feature = "stylise")]
-            let same = s.targets.overlay.is_some() == overlay;
+            let same = s.targets.overlay.is_some() == overlay && s.grid == grid;
             #[cfg(not(feature = "stylise"))]
             let same = !overlay;
             s.targets.width == w && s.targets.height == h && s.targets.samples == samples && same
         });
         if !ok {
+            let (sw, sh) = self.scene_size(w, h);
             self.meshes.ensure_samples(&self.gpu.device, samples);
             self.sprites.ensure_samples(&self.gpu.device, samples);
             let dof_on = self.dof_enabled(samples);
+            #[cfg(feature = "stylise")]
+            if grid.is_some() && self.composite.blit.is_none() {
+                self.composite.blit = Some(BlitPass::new(&self.gpu.device, self.composite.format));
+            }
             let targets = Targets::new(
                 &self.gpu.device,
-                w,
-                h,
-                samples,
-                self.output == Output::Headless,
-                dof_on,
-                #[cfg(feature = "stylise")]
-                overlay,
+                TargetSpec {
+                    size: (w, h),
+                    scene: (sw, sh),
+                    samples,
+                    headless: self.output == Output::Headless,
+                    depth_sampled: dof_on,
+                    #[cfg(feature = "stylise")]
+                    overlay,
+                    #[cfg(feature = "stylise")]
+                    art: grid.map(|(gx, gy, _)| ((gx, gy), self.composite.format)),
+                },
             );
             let p = &self.settings.post;
             let bloom = (p.bloom > 0.0 || p.mist > 0.0)
-                .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, w, h));
+                .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, sw, sh));
             let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.out);
             let dof = dof_on.then(|| {
                 let ms = samples > 1;
@@ -831,8 +1028,8 @@ impl Renderer {
                     &self.gpu.device,
                     &targets.hdr,
                     &targets.depth,
-                    w,
-                    h,
+                    sw,
+                    sh,
                 )
             });
             let composite_group = self.composite.bind_group(
@@ -843,8 +1040,17 @@ impl Renderer {
                 #[cfg(feature = "stylise")]
                 targets.overlay.as_ref().map(|o| &o.1),
             );
+            #[cfg(feature = "stylise")]
+            let blit_group = match (&targets.art, &self.composite.blit) {
+                (Some(art), Some(blit)) => Some(blit.group(&self.gpu.device, art)),
+                _ => None,
+            };
             self.sized = Some(SizedState {
                 targets,
+                #[cfg(feature = "stylise")]
+                grid,
+                #[cfg(feature = "stylise")]
+                blit_group,
                 bloom,
                 dof,
                 composite_group,
@@ -857,8 +1063,9 @@ impl Renderer {
     pub fn prepare(&mut self, t: f64, opts: RenderOptions) -> FrameStats {
         self.ensure_size(opts.width, opts.height);
         // Water reflects a half-size mirrored render of the scene.
+        let (sw, sh) = self.scene_size(opts.width, opts.height);
         self.meshes
-            .ensure_reflection(&self.gpu.device, opts.width / 2, opts.height / 2);
+            .ensure_reflection(&self.gpu.device, sw / 2, sh / 2);
         let stats = self.prepare_cpu(t, opts);
         let key = self.composite_key();
         self.composite.ensure(&self.gpu.device, key);
@@ -904,6 +1111,7 @@ impl Renderer {
             let stylise = post.stylise.is_some() || shots.iter().any(|s| s.stylise.is_some());
             set(fx::STYLISE, stylise || p.sty[3][3] >= 0.5);
             set(fx::BOIL, stylise || p.sty[3][1] > 0.0);
+            set(fx::PIXEL, p.pix[0][1] > 0.0);
             let rays = post.rays.is_some() || shots.iter().any(|s| s.rays.is_some());
             set(fx::RAYS, rays || p.sty[5][2] > 0.0);
             set(
@@ -965,7 +1173,7 @@ impl Renderer {
                 .map_or(d.distance, |m| {
                     (m.w_axis.truncate() - cam.position).dot(forward).max(0.01)
                 });
-            let h = opts.height as f32;
+            let h = self.scene_size(opts.width, opts.height).1 as f32;
             let perspective = cam.projection == motion_sdk_core::camera::Projection::Perspective;
             // Orthographic (2D): blur grows with the depth gap itself, about
             // a pixel per world unit per frame-height pixel over 2 x aperture,
@@ -992,7 +1200,8 @@ impl Renderer {
             cam.position.distance(cam.target),
             ambient as f32,
         );
-        let inv_size = [1.0 / opts.width as f32, 1.0 / opts.height as f32];
+        let (sw, sh) = self.scene_size(opts.width, opts.height);
+        let inv_size = [1.0 / sw as f32, 1.0 / sh as f32];
         let mirror = self.meshes.water_level().map(|y| {
             // Reflect the world about the water plane, then flip clip-space x
             // so triangles keep their winding (the water samples at 1 - u).
@@ -1117,6 +1326,10 @@ impl Renderer {
             sty: stylise_uniform(p, &self.settings.shots, t, legacy),
             #[cfg(not(feature = "stylise"))]
             sty: [[0.0; 4]; 9],
+            #[cfg(feature = "stylise")]
+            pix: pixel_uniform(p, legacy),
+            #[cfg(not(feature = "stylise"))]
+            pix: [[0.0; 4]; 66],
             trans,
             trans_color,
             grade,
@@ -1141,12 +1354,15 @@ impl Renderer {
                     0.0
                 },
             ],
-            size: [
-                opts.width as f32,
-                opts.height as f32,
-                1.0 / opts.width as f32,
-                1.0 / opts.height as f32,
-            ],
+            size: {
+                // The composite runs at the art grid on pixel-art frames.
+                #[cfg(feature = "stylise")]
+                let (w, h) = pixel_grid(p, opts.width, opts.height)
+                    .map_or((opts.width, opts.height), |(gx, gy, _)| (gx, gy));
+                #[cfg(not(feature = "stylise"))]
+                let (w, h) = (opts.width, opts.height);
+                [w as f32, h as f32, 1.0 / w as f32, 1.0 / h as f32]
+            },
             inv_vp: Mat4::IDENTITY.to_cols_array_2d(),
             cam: [0.0, 0.0, 0.0, t as f32],
             sky,
@@ -1306,6 +1522,13 @@ impl Renderer {
         if let Some(bloom) = &sized.bloom {
             self.bloom.encode(enc, bloom);
         }
+        #[cfg(feature = "stylise")]
+        let final_target = target;
+        #[cfg(feature = "stylise")]
+        let (target, blit) = match (&t.art, &sized.blit_group, &self.composite.blit) {
+            (Some(art), Some(group), Some(blit)) => (art, Some((group, blit))),
+            _ => (target, None),
+        };
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("composite"),
@@ -1325,6 +1548,28 @@ impl Renderer {
             });
             pass.set_pipeline(self.composite.pipeline());
             pass.set_bind_group(0, &sized.composite_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        #[cfg(feature = "stylise")]
+        if let Some((group, blit)) = blit {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("pixel-blit"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: final_target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&blit.pipeline);
+            pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
         }
     }

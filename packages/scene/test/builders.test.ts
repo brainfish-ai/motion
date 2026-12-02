@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boneChain, bristle, brush, cubicBezier, defineScene, inked, key, mesh, paper, patch, shape, sound, spring, steps, text, track, watercolor, wiggle } from "../src/index.ts";
+import { boneChain, bristle, brush, cubicBezier, defineScene, duskPalette, inked, pixelArt, key, mesh, paper, patch, shape, sound, spring, steps, text, track, watercolor, wiggle } from "../src/index.ts";
 
 test("helpers build the plain JSON document", () => {
   const scene = defineScene({
@@ -73,4 +73,13 @@ test("stylise and wiggle helpers", () => {
   assert.equal(look.hatch, 0.8);
   assert.equal(look.boil, 0);
   assert.equal(look.ink, 0.45);
+});
+
+test("pixelArt keeps the defaults and applies overrides", () => {
+  assert.deepEqual(pixelArt(), { size: 4, supersample: 2, vote: true, dither: 0.5 });
+  const look = pixelArt({ size: 2, palette: [...duskPalette], dither: 0 });
+  assert.equal(look.size, 2);
+  assert.equal(look.supersample, 2);
+  assert.equal(look.dither, 0);
+  assert.ok(duskPalette.length >= 2 && duskPalette.length <= 32);
 });
