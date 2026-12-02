@@ -514,6 +514,50 @@ fn canonical(scene: &Scene) -> Value {
     serde_json::from_str(&text).expect("serialized scene parses")
 }
 
+/// An `f32` as the canonical document writes it (shortest form).
+fn canonical_f32(x: f32) -> Value {
+    serde_json::from_str(&serde_json::to_string(&x).expect("finite"))
+        .expect("serialized number parses")
+}
+
+const TRANSFORM_FIELDS: [&str; 3] = ["position", "rotation", "scale"];
+
+/// A patch op that sets a node's position, rotation or scale: `replace` /
+/// `add` of `/nodes/<id>/transform/<field>` with 3 numbers, or `replace` of
+/// component `/0`..`/2`. Returns the node id, field index and the values
+/// with their first component (0 for a whole vector).
+fn transform_edit(op: &PatchOp) -> Option<(&str, usize, usize, Vec<f32>)> {
+    let (path, value, add) = match op {
+        PatchOp::Replace { path, value } => (path, value, false),
+        PatchOp::Add { path, value } => (path, value, true),
+        _ => return None,
+    };
+    let (id, rest) = path.strip_prefix("/nodes/")?.split_once("/transform/")?;
+    // Escaped ids (`~0`, `~1`) take the full path.
+    if id.is_empty() || id.contains(['~', '/']) {
+        return None;
+    }
+    let (field, comp) = rest.split_once('/').unwrap_or((rest, ""));
+    let field = TRANSFORM_FIELDS.iter().position(|n| *n == field)?;
+    // Finite and well inside f32 range, so validation could not object.
+    let num = |v: &Value| v.as_f64().filter(|x| x.abs() < 1e30).map(|x| x as f32);
+    let (first, values) = match comp {
+        "" => (
+            0,
+            value
+                .as_array()?
+                .iter()
+                .map(num)
+                .collect::<Option<Vec<_>>>()?,
+        ),
+        // `add` at an array index inserts (RFC 6902): full path.
+        _ if add => return None,
+        "0" | "1" | "2" => (comp.parse().ok()?, vec![num(value)?]),
+        _ => return None,
+    };
+    (values.len() == 3 || !comp.is_empty()).then_some((id, field, first, values))
+}
+
 /// Result of a committed patch.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Applied {
@@ -536,6 +580,9 @@ pub struct SceneStream {
     scene: Scene,
     mode: Mode,
     revision: u64,
+    /// Report of the last full validation (reused by transform-only patches,
+    /// which cannot change it).
+    report: Report,
 }
 
 impl Default for SceneStream {
@@ -551,6 +598,7 @@ impl SceneStream {
         let scene = Scene::default();
         Self {
             doc: canonical(&scene),
+            report: crate::validate_scene(&scene, Mode::Streaming),
             scene,
             mode: Mode::Streaming,
             revision: 0,
@@ -567,6 +615,7 @@ impl SceneStream {
                 scene,
                 mode: Mode::Streaming,
                 revision: 0,
+                report: v.report,
             }),
             _ => Err(v.report),
         }
@@ -575,6 +624,7 @@ impl SceneStream {
     /// Validate committed states with this mode (default: streaming).
     pub fn with_mode(mut self, mode: Mode) -> Self {
         self.mode = mode;
+        self.report = crate::validate_scene(&self.scene, mode);
         self
     }
 
@@ -593,6 +643,14 @@ impl SceneStream {
     /// Apply a patch atomically. If it fails to apply or would make the scene
     /// unrenderable, nothing changes and the report explains why (with fixes).
     pub fn apply(&mut self, patch: &[PatchOp]) -> Result<Applied, Report> {
+        if let Some(applied) = self.apply_transforms(patch) {
+            return Ok(applied);
+        }
+        self.apply_full(patch)
+    }
+
+    /// Apply to a copy of the document, re-validate and re-normalize.
+    fn apply_full(&mut self, patch: &[PatchOp]) -> Result<Applied, Report> {
         let mut next = self.doc.clone();
         if let Err(e) = apply_patch(&mut next, patch) {
             return Err(Report {
@@ -605,6 +663,7 @@ impl SceneStream {
                 self.doc = canonical(&scene);
                 self.scene = scene;
                 self.revision += 1;
+                self.report = v.report.clone();
                 Ok(Applied {
                     revision: self.revision,
                     changes: ChangeSet::from_patch(patch),
@@ -613,6 +672,45 @@ impl SceneStream {
             }
             _ => Err(v.report),
         }
+    }
+
+    /// Fast path for patches that only set node positions, rotations or
+    /// scales (`replace` / `add` of `/nodes/<id>/transform/<field>`, or
+    /// `replace` of one component): no document clone, re-parse or
+    /// re-validation, since finite values there cannot change the report
+    /// (a zero scale, which warns, takes the full path). Returns `None`, with
+    /// nothing changed, for anything else.
+    fn apply_transforms(&mut self, patch: &[PatchOp]) -> Option<Applied> {
+        if patch.is_empty() {
+            return None;
+        }
+        // Check every op before touching anything, so a patch applies whole.
+        for op in patch {
+            let (id, field, _, values) = transform_edit(op)?;
+            let t = &self.scene.nodes.get(id)?.transform;
+            if field == 2 && (t.scale.contains(&0.0) || values.contains(&0.0)) {
+                return None;
+            }
+        }
+        for op in patch {
+            let (id, field, first, values) = transform_edit(op)?;
+            let t = &mut self.scene.nodes.get_mut(id)?.transform;
+            let v = match field {
+                0 => &mut t.position,
+                1 => &mut t.rotation,
+                _ => &mut t.scale,
+            };
+            v[first..first + values.len()].copy_from_slice(&values);
+            // Keep the document canonical (the f32 values' shortest form).
+            self.doc["nodes"][id]["transform"][TRANSFORM_FIELDS[field]] =
+                Value::Array(v.iter().map(|&x| canonical_f32(x)).collect());
+        }
+        self.revision += 1;
+        Some(Applied {
+            revision: self.revision,
+            changes: ChangeSet::from_patch(patch),
+            report: self.report.clone(),
+        })
     }
 
     /// Parse and apply one patch given as JSON text (e.g. one NDJSON line).
@@ -637,6 +735,62 @@ mod tests {
 
     fn ops(v: Value) -> Patch {
         serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn transform_patches_match_the_full_path() {
+        let scene = json!({"nodes": {
+            "a": {"mesh": {"geometry": {"box": {}}}},
+            "b": {"parent": "a", "transform": {"position": [1, 2, 3], "scale": [2, 2, 2]}}
+        }});
+        let patches = [
+            json!([{"op": "replace", "path": "/nodes/a/transform/position", "value": [0.1, -2, 3.25]}]),
+            json!([
+                {"op": "replace", "path": "/nodes/b/transform/rotation/1", "value": 45.5},
+                {"op": "add", "path": "/nodes/a/transform/scale", "value": [1.5, 1, 0.3]},
+                {"op": "replace", "path": "/nodes/b/transform/position/2", "value": 7}
+            ]),
+        ];
+        let mut fast = SceneStream::from_value(&scene).unwrap();
+        let mut full = fast.clone();
+        for p in &patches {
+            let p = ops(p.clone());
+            assert!(fast.apply_transforms(&p).is_some(), "fast path taken");
+            let b = full.apply_full(&p).unwrap();
+            assert_eq!(fast.revision(), b.revision);
+            assert_eq!(fast.document(), full.document());
+            assert_eq!(fast.scene(), full.scene());
+            assert_eq!(ChangeSet::from_patch(&p).dirty, Dirty::TRANSFORM);
+        }
+    }
+
+    #[test]
+    fn other_patches_skip_the_transform_fast_path() {
+        let mut s = SceneStream::from_value(&json!({"nodes": {"a": {}}})).unwrap();
+        for p in [
+            // Unknown node: the full path reports it.
+            json!([{"op": "replace", "path": "/nodes/zz/transform/position", "value": [0, 0, 0]}]),
+            // Zero scale warns, so it is validated.
+            json!([{"op": "replace", "path": "/nodes/a/transform/scale", "value": [0, 1, 1]}]),
+            // Wrong shape, array insert, other fields.
+            json!([{"op": "replace", "path": "/nodes/a/transform/position", "value": [0, 0]}]),
+            json!([{"op": "add", "path": "/nodes/a/transform/position/1", "value": 2}]),
+            json!([{"op": "replace", "path": "/nodes/a/transform/position", "value": "up"}]),
+            json!([{"op": "replace", "path": "/nodes/a/opacity", "value": 0.5}]),
+            json!([{"op": "replace", "path": "/nodes/a/transform/position/3", "value": 1}]),
+        ] {
+            assert!(s.apply_transforms(&ops(p.clone())).is_none(), "{p}");
+        }
+        assert!(s.apply(&ops(json!([{"op": "replace", "path": "/nodes/zz/transform/position", "value": [0, 0, 0]}]))).is_err());
+        // The semantic validator (authoring) warns about it.
+        #[cfg(feature = "authoring")]
+        let warned = s
+            .apply(&ops(
+                json!([{"op": "replace", "path": "/nodes/a/transform/scale", "value": [0, 1, 1]}]),
+            ))
+            .unwrap();
+        #[cfg(feature = "authoring")]
+        assert!(warned.report.issues.iter().any(|i| i.code == "zero_scale"));
     }
 
     #[test]
