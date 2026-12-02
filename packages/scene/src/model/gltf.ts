@@ -1,0 +1,134 @@
+// Read the materials of a glTF/GLB (a Blender export, a model from a library) so a scene can
+// shade its parts the way the file does. The engine's `model` geometry already imports the
+// triangles (with node transforms and skins); this reads the part the engine leaves out: PBR
+// factors and base-colour textures. Everything stays in TypeScript.
+import type { Geometry, Material, Node, Texture } from "../generated.ts";
+import { base64, glbDataUri } from "./glb.ts";
+
+interface GltfDoc {
+  buffers?: { uri?: string; byteLength: number }[];
+  bufferViews?: { buffer: number; byteOffset?: number; byteLength: number }[];
+  images?: { uri?: string; bufferView?: number; mimeType?: string }[];
+  textures?: { source?: number }[];
+  materials?: {
+    name?: string;
+    pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; metallicFactor?: number; roughnessFactor?: number };
+    emissiveFactor?: number[];
+    alphaMode?: string;
+    extensions?: { KHR_materials_emissive_strength?: { emissiveStrength?: number }; KHR_materials_clearcoat?: { clearcoatFactor?: number } };
+  }[];
+  meshes?: { name?: string; primitives: { material?: number }[] }[];
+  nodes?: { name?: string; mesh?: number }[];
+}
+
+export interface GltfPart {
+  /** The glTF mesh name: `model.mesh` picks it. */
+  name: string;
+  /** A key of {@link GltfImport.materials} (the first primitive's material), if it has one. */
+  material?: string;
+}
+
+export interface GltfImport {
+  /** What nodes should name as `model.src` (a data URI of the file, or the path you gave). */
+  src: string;
+  parts: GltfPart[];
+  /** Scene materials from the file's PBR factors; add to `scene.materials`. */
+  materials: Record<string, Material>;
+  /** Base-colour images as data URIs; add to `scene.textures`. */
+  textures: Record<string, Texture>;
+}
+
+const u32 = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(at, true);
+
+function split(bytes: Uint8Array): { doc: GltfDoc; bin?: Uint8Array } {
+  const text = new TextDecoder();
+  if (bytes.length > 12 && text.decode(bytes.subarray(0, 4)) === "glTF") {
+    let at = 12;
+    let doc: GltfDoc | undefined;
+    let bin: Uint8Array | undefined;
+    while (at + 8 <= bytes.length) {
+      const len = u32(bytes, at);
+      const type = u32(bytes, at + 4);
+      const data = bytes.subarray(at + 8, at + 8 + len);
+      if (type === 0x4e4f534a) doc = JSON.parse(text.decode(data));
+      else if (type === 0x004e4942 && !bin) bin = data;
+      at += 8 + len;
+    }
+    if (!doc) throw new Error("glb has no JSON chunk");
+    return { doc, bin };
+  }
+  return { doc: JSON.parse(text.decode(bytes)) };
+}
+
+const srgb = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+const hex = (rgb: number[]): string => "#" + rgb.slice(0, 3).map((c) => Math.round(Math.max(0, Math.min(1, srgb(c))) * 255).toString(16).padStart(2, "0")).join("");
+const slug = (s: string) => s.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "material";
+
+/**
+ * Read a `.glb` (or `.gltf` with embedded buffers) and return its parts, materials and textures.
+ * `o.src` is the path nodes will load it from; by default the file is embedded as a data URI.
+ */
+export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImport {
+  const { doc, bin } = split(bytes);
+  const materials: Record<string, Material> = {};
+  const textures: Record<string, Texture> = {};
+  const names: string[] = [];
+  const imageOf = (index: number): string | undefined => {
+    const img = doc.images?.[doc.textures?.[index]?.source ?? -1];
+    if (!img) return undefined;
+    if (img.uri) return img.uri;
+    const view = img.bufferView === undefined ? undefined : doc.bufferViews?.[img.bufferView];
+    if (!view || !bin) return undefined;
+    const data = bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength);
+    return `data:${img.mimeType ?? "image/png"};base64,${base64(data)}`;
+  };
+  (doc.materials ?? []).forEach((m, i) => {
+    let name = slug(m.name ?? `material${i}`);
+    while (name in materials) name += "_";
+    names[i] = name;
+    const pbr = m.pbrMetallicRoughness ?? {};
+    const mat: Material = {};
+    const f = pbr.baseColorFactor;
+    if (f) mat.color = hex(f) as never;
+    mat.metalness = pbr.metallicFactor ?? 1;
+    mat.roughness = pbr.roughnessFactor ?? 1;
+    const e = m.emissiveFactor;
+    if (e && e.some((v) => v > 0)) {
+      mat.emissive = hex(e) as never;
+      mat.emissive_intensity = m.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+    }
+    const cc = m.extensions?.KHR_materials_clearcoat?.clearcoatFactor;
+    if (cc) mat.clearcoat = cc;
+    if (m.alphaMode === "BLEND" && f && f[3] < 1) mat.opacity = f[3];
+    if (pbr.baseColorTexture) {
+      const src = imageOf(pbr.baseColorTexture.index);
+      if (src) {
+        textures[`${name}_base`] = { src };
+        mat.map = { texture: `${name}_base` };
+      }
+    }
+    materials[name] = mat;
+  });
+  const parts: GltfPart[] = (doc.meshes ?? []).map((m, i) => {
+    const mi = m.primitives.find((p) => p.material !== undefined)?.material;
+    return { name: m.name ?? doc.nodes?.find((n) => n.mesh === i)?.name ?? `mesh${i}`, ...(mi !== undefined && names[mi] ? { material: names[mi] } : {}) };
+  });
+  return { src: o.src ?? glbDataUri(bytes), parts, materials, textures };
+}
+
+/**
+ * Scene nodes for an import: one mesh node per part, shaded with the file's own materials
+ * (`fallback` for parts that have none). Spread into `nodes`; spread `materials` and `textures`
+ * into the scene. A glTF mesh whose primitives use several materials gets its first one.
+ */
+export function gltfNodes(imp: GltfImport, o: { id: string; parent?: Node; fallback?: string; cast_shadows?: boolean }): Record<string, Node> {
+  const out: Record<string, Node> = { [o.id]: { ...(o.parent ?? {}) } };
+  for (const p of imp.parts) {
+    const geometry: Geometry = { model: { src: imp.src, mesh: p.name } };
+    out[`${o.id}_${slug(p.name)}`] = {
+      parent: o.id,
+      mesh: { geometry, material: p.material ?? o.fallback ?? "default", ...(o.cast_shadows === undefined ? {} : { cast_shadows: o.cast_shadows }) },
+    };
+  }
+  return out;
+}

@@ -11,7 +11,9 @@
     ".": "./src/index.ts",
     "./verify": "./src/verify.ts",
     "./plugin": "./src/plugin.ts",
-    "./xr": "./src/xr.ts"
+    "./xr": "./src/xr.ts",
+    "./model": "./src/model/index.ts",
+    "./kits": "./src/kits/index.ts"
   },
   "files": [
     "src"
