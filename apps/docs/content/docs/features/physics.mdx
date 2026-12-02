@@ -45,7 +45,8 @@ Both nodes need a `body`. Parent links must not form a cycle.
 
 `"soft": {"preset": "fingertip"}` is a flesh pad on the node, usually a finger or palm. It squashes against bodies and the ground, then returns. Presets are `fingertip`, `palm`, `jelly` and `rubber`.
 
-In the browser, physics comes with the authoring bundle.
+Native rendering and export (the CLI) include physics. The browser authoring and WebGL2 bundles leave it out for now, so they stay under the size caps; a follow-up will load it as an opt-in bundle, like WebXR.
+
 
 ## API Reference
 
