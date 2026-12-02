@@ -1,6 +1,6 @@
 ---
 title: Physics
-description: Rigid bodies that fall, tumble and collide, and boxes that shatter into debris.
+description: Rigid bodies that fall, tumble and collide, joints that link them, cloth that drapes, and soft pads that squash on contact.
 ---
 
 `"body": {}` on a node makes it a rigid body. The world is simulated once when the scene loads, then scrubs like keyframes, so it stays deterministic.
@@ -9,7 +9,7 @@ description: Rigid bodies that fall, tumble and collide, and boxes that shatter 
 
 ## Bodies
 
-- The collision shape comes from the mesh: spheres stay spheres, everything else is its box. Or set `shape` to a `box` or `sphere`.
+- The collision shape comes from the mesh: spheres stay spheres, everything else is its box. Or set `shape` to a `box`, `sphere` or `capsule`.
 - `type`: `dynamic` (simulated), `static` (walls and ramps), or `kinematic` (keyframed pushers).
 - `mass`, `bounce` (0 to 1) and `friction`.
 - `start`: until then the body follows its keyframes, then it's released with the speed it had, plus `velocity` and `spin` (degrees per second). Throw something by keyframing it, then release it.
@@ -23,6 +23,28 @@ description: Rigid bodies that fall, tumble and collide, and boxes that shatter 
 
 `"shatter": {"start": 2.5, "pieces": [6, 5, 1], "speed": 4, "from": [0, 0, -0.5]}` on a box breaks it into chunk bodies at `start`, bursting away from `from`.
 
+## Joints
+
+`"joint": {"parent": "upper", "kind": "hinge", "limits": [0, 90]}` on a body links it to another body. The chain is simulated with the rest of the physics, so it scrubs like keyframes.
+
+- `kind`: `hinge` (one axis), `universal` (two), `ball` (a socket), or `fixed` (welded).
+- `axis` and, for `universal`, `axis2`.
+- `limits` are `[min, max]` degrees. On a `ball`, `max` is the swing cone.
+- `stiffness` and `target` drive a motor. `track_keyframes: true` follows the node's keyed pose and still yields on contact.
+- `couple` copies another joint's angle, like a fingertip following the middle knuckle.
+
+Both nodes need a `body`. Parent links must not form a cycle.
+
+## Cloth
+
+`"cloth": {"size": [2, 3], "preset": "flag", "pins": [{"edge": "top_edge", "node": "pole"}]}` is a sheet in the node's local XY plane. Rotate `[-90, 0, 0]` to lay it flat. Pins hold an edge, the corners, or a UV point, and can ride on another node.
+
+`wind` blows on the sheet. `self_collide` stops it passing through itself.
+
+## Soft tissue
+
+`"soft": {"preset": "fingertip"}` is a flesh pad on the node, usually a finger or palm. It squashes against bodies and the ground, then returns. Presets are `fingertip`, `palm`, `jelly` and `rubber`.
+
 In the browser, physics comes with the authoring bundle.
 
 ## API Reference
@@ -32,3 +54,13 @@ In the browser, physics comes with the authoring bundle.
 <SchemaTable def="BodyType" />
 <SchemaTable def="BodyShape" />
 <SchemaTable def="Shatter" />
+<SchemaTable def="Joint" />
+<SchemaTable def="JointKind" />
+<SchemaTable def="JointCouple" />
+<SchemaTable def="Cloth" />
+<SchemaTable def="ClothPreset" />
+<SchemaTable def="ClothPin" />
+<SchemaTable def="ClothPinEdge" />
+<SchemaTable def="ClothWind" />
+<SchemaTable def="SoftTissue" />
+<SchemaTable def="SoftPreset" />
