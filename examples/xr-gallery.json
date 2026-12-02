@@ -1,0 +1,1080 @@
+{
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 60
+  },
+  "lighting": {
+    "rig": "studio_soft"
+  },
+  "environment": {
+    "background": {
+      "radial_gradient": {
+        "inner": "#1d2433",
+        "outer": "#07090f"
+      }
+    }
+  },
+  "post": {
+    "bloom": 0.4,
+    "vignette": 0,
+    "tone_mapping": "neutral"
+  },
+  "materials": {
+    "xr_ray": {
+      "color": "#7fe7ff",
+      "unlit": true
+    },
+    "xr_grip": {
+      "color": "#2a2f3a",
+      "roughness": 0.5
+    },
+    "xr_hand": {
+      "color": "#d8dce6",
+      "roughness": 0.6
+    },
+    "floor": {
+      "color": "#1a1e27",
+      "roughness": 0.9
+    },
+    "stone": {
+      "color": "#c9c4bb",
+      "roughness": 0.8
+    },
+    "chrome": {
+      "preset": "chrome"
+    },
+    "glow": {
+      "color": "#5eead4",
+      "emissive": "#5eead4",
+      "emissive_intensity": 0.5
+    },
+    "gold": {
+      "preset": "gold"
+    }
+  },
+  "nodes": {
+    "floor": {
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              12,
+              12
+            ]
+          }
+        },
+        "material": "floor"
+      },
+      "transform": {
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      }
+    },
+    "plinth_left": {
+      "transform": {
+        "position": [
+          -1.2,
+          0.45,
+          -1.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.5,
+              0.9,
+              0.5
+            ],
+            "radius": 0.03
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "plinth_mid": {
+      "transform": {
+        "position": [
+          0,
+          0.45,
+          -2
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.5,
+              0.9,
+              0.5
+            ],
+            "radius": 0.03
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "plinth_right": {
+      "transform": {
+        "position": [
+          1.2,
+          0.45,
+          -1.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.5,
+              0.9,
+              0.5
+            ],
+            "radius": 0.03
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "knot": {
+      "transform": {
+        "position": [
+          -1.2,
+          1.25,
+          -1.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "torus": {
+            "radius": 0.2,
+            "tube": 0.06
+          }
+        },
+        "material": "gold"
+      }
+    },
+    "orb": {
+      "transform": {
+        "position": [
+          0,
+          1.25,
+          -2
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.22
+          }
+        },
+        "material": "glow"
+      }
+    },
+    "cube": {
+      "transform": {
+        "position": [
+          1.2,
+          1.25,
+          -1.6
+        ],
+        "rotation": [
+          35,
+          45,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              0.3,
+              0.3
+            ]
+          }
+        },
+        "material": "chrome"
+      }
+    },
+    "xr_left_ray": {
+      "visible": false
+    },
+    "xr_left_ray_beam": {
+      "parent": "xr_left_ray",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.003,
+              0.003,
+              2
+            ]
+          }
+        },
+        "material": "xr_ray",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_grip": {
+      "visible": false,
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.04,
+              0.035,
+              0.11
+            ],
+            "radius": 0.012
+          }
+        },
+        "material": "xr_grip"
+      }
+    },
+    "xr_right_ray": {
+      "visible": false
+    },
+    "xr_right_ray_beam": {
+      "parent": "xr_right_ray",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.003,
+              0.003,
+              2
+            ]
+          }
+        },
+        "material": "xr_ray",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_grip": {
+      "visible": false,
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.04,
+              0.035,
+              0.11
+            ],
+            "radius": 0.012
+          }
+        },
+        "material": "xr_grip"
+      }
+    },
+    "xr_left_hand": {
+      "visible": false
+    },
+    "xr_left_hand_wrist": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_thumb_metacarpal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_thumb_phalanx_proximal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_thumb_phalanx_distal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_thumb_tip": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_index_finger_metacarpal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_index_finger_phalanx_proximal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_index_finger_phalanx_intermediate": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_index_finger_phalanx_distal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_index_finger_tip": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_middle_finger_metacarpal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_middle_finger_phalanx_proximal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_middle_finger_phalanx_intermediate": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_middle_finger_phalanx_distal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_middle_finger_tip": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_ring_finger_metacarpal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_ring_finger_phalanx_proximal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_ring_finger_phalanx_intermediate": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_ring_finger_phalanx_distal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_ring_finger_tip": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_pinky_finger_metacarpal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_pinky_finger_phalanx_proximal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_pinky_finger_phalanx_intermediate": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_pinky_finger_phalanx_distal": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_left_hand_pinky_finger_tip": {
+      "parent": "xr_left_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand": {
+      "visible": false
+    },
+    "xr_right_hand_wrist": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_thumb_metacarpal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_thumb_phalanx_proximal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_thumb_phalanx_distal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_thumb_tip": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_index_finger_metacarpal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_index_finger_phalanx_proximal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_index_finger_phalanx_intermediate": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_index_finger_phalanx_distal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_index_finger_tip": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_middle_finger_metacarpal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_middle_finger_phalanx_proximal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_middle_finger_phalanx_intermediate": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_middle_finger_phalanx_distal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_middle_finger_tip": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_ring_finger_metacarpal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_ring_finger_phalanx_proximal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_ring_finger_phalanx_intermediate": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_ring_finger_phalanx_distal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_ring_finger_tip": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_pinky_finger_metacarpal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_pinky_finger_phalanx_proximal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_pinky_finger_phalanx_intermediate": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_pinky_finger_phalanx_distal": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    },
+    "xr_right_hand_pinky_finger_tip": {
+      "parent": "xr_right_hand",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 1,
+            "segments": 12
+          }
+        },
+        "material": "xr_hand",
+        "cast_shadows": false
+      }
+    }
+  },
+  "timeline": {
+    "duration": 8,
+    "loop": "loop",
+    "tracks": {
+      "knot_spin": {
+        "target": "knot",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 8,
+            "value": [
+              360,
+              720,
+              0
+            ]
+          }
+        ]
+      },
+      "cube_spin": {
+        "target": "cube",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              35,
+              45,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 8,
+            "value": [
+              35,
+              405,
+              0
+            ]
+          }
+        ]
+      },
+      "orb_bob": {
+        "target": "orb",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              1.25,
+              -2
+            ]
+          },
+          {
+            "t": 4,
+            "value": [
+              0,
+              1.35,
+              -2
+            ]
+          },
+          {
+            "t": 8,
+            "value": [
+              0,
+              1.25,
+              -2
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "state_machines": {
+    "orb": {
+      "initial": "idle",
+      "states": {
+        "idle": {},
+        "lit": {
+          "set": [
+            {
+              "target": "glow",
+              "property": "emissive_intensity",
+              "value": 4
+            }
+          ]
+        }
+      },
+      "transitions": [
+        {
+          "from": "idle",
+          "to": "lit",
+          "trigger": {
+            "event": {
+              "name": "xr_select"
+            }
+          },
+          "duration": 0.15,
+          "easing": "ease_out_cubic"
+        },
+        {
+          "from": "lit",
+          "to": "idle",
+          "trigger": {
+            "event": {
+              "name": "xr_select"
+            }
+          },
+          "duration": 0.4
+        }
+      ]
+    }
+  },
+  "camera": {
+    "position": [
+      0,
+      1.6,
+      2.5
+    ],
+    "target": [
+      0,
+      1.2,
+      0
+    ],
+    "fov": 60
+  }
+}

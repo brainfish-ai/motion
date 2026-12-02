@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motion SDK WebXR</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; background: #07090f; color: #cbd5e1; font: 13px system-ui, sans-serif; }
+      main { position: relative; height: 100%; }
+      canvas#view { width: 100%; height: 100%; display: block; }
+      #status { position: absolute; top: 12px; left: 12px; opacity: 0.8; }
+      #error { position: absolute; top: 32px; left: 12px; color: #fca5a5; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="view"></canvas>
+      <div id="status">Loading…</div>
+      <div id="error" hidden></div>
+    </main>
+    <script type="module" src="/src/xr.ts"></script>
+  </body>
+</html>

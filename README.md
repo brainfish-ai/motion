@@ -219,6 +219,7 @@ Each feature has a docs page with a minimal scene, a render and every property.
 | Text | 3D text from bundled fonts, entrance animations | [Text](apps/docs/content/docs/features/text.mdx) |
 | Interaction | State machines with hover, click, scroll, key and timer triggers; runtime overrides for games | [State machines](apps/docs/content/docs/features/state-machines.mdx), [Player API](apps/docs/content/docs/reference/player.mdx) |
 | Export | MP4, GIF and PNG sequences, social presets with safe areas, captions, seamless loops, motion blur | [Export](apps/docs/content/docs/features/export.mdx), [CLI](apps/docs/content/docs/reference/cli.mdx) |
+| WebXR | Opt-in `@motion-sdk/core/xr`: VR/AR buttons, stereo rendering from the headset's poses, controller rays and tracked hands as scene nodes | [WebXR](apps/docs/content/docs/guides/webxr.mdx) |
 
 ## Agent Skills
 
@@ -292,7 +293,7 @@ Next: physics, simulated water, cascaded shadows, shot transitions, 3D and kinet
 | `crates/motion-sdk-export` | Headless export: frame stepping, motion blur, captions, MP4/GIF/PNG sequences, loop checks |
 | `crates/motion-sdk-verify` | Motion checks for agent loops: moves right, ends at, appears before, stays in frame, plus custom checks over the sampled trace, with fix hints |
 | `crates/motion-sdk-cli` | `motion-sdk` CLI: `render` (MP4, GIF, PNG sequence, PNG), `validate` and `verify` |
-| `packages/core` | `@motion-sdk/core`: loader (backend detection, input, patch batching) |
+| `packages/core` | `@motion-sdk/core`: loader (backend detection, input, patch batching); `@motion-sdk/core/xr` for WebXR (opt-in bundles) |
 | `apps/playground` | Vite playground and Playwright smoke tests |
 | `schema/` | Generated JSON Schemas for scenes, patches, reports, checks and verify reports |
 | `examples/` | Example scenes, validated in CI |
