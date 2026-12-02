@@ -139,6 +139,12 @@ pub struct Node {
     #[cfg(feature = "html")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub html: Option<crate::Html>,
+    /// A cloud of Gaussian splats: signed-distance shapes sampled into soft
+    /// discs, and/or a `.ply` / `.splat` file (see `Splats`). Opt-in: native
+    /// tools and the splat browser bundles draw it.
+    #[cfg(feature = "splat")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub splats: Option<crate::Splats>,
 }
 
 fn yes() -> bool {
@@ -161,6 +167,9 @@ pub enum NodeKind {
     Mesh,
     Text,
     Particles,
+    /// A Gaussian splat cloud.
+    #[cfg(feature = "splat")]
+    Splats,
 }
 
 impl Node {
@@ -173,6 +182,11 @@ impl Node {
             NodeKind::Text
         } else if self.particles.is_some() {
             NodeKind::Particles
+        } else if self.splats_set() {
+            #[cfg(feature = "splat")]
+            return NodeKind::Splats;
+            #[cfg(not(feature = "splat"))]
+            NodeKind::Group
         } else {
             NodeKind::Group
         }
@@ -183,6 +197,14 @@ impl Node {
         self.mesh.is_some() as usize
             + self.text.is_some() as usize
             + self.particles.is_some() as usize
+            + self.splats_set() as usize
+    }
+
+    fn splats_set(&self) -> bool {
+        #[cfg(feature = "splat")]
+        return self.splats.is_some();
+        #[cfg(not(feature = "splat"))]
+        false
     }
 
     /// The material reference used by this node, if any.

@@ -2185,6 +2185,108 @@ fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     );
 }
 
+#[cfg(feature = "splat")]
+fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
+    use crate::SplatSdf;
+    cx.range(
+        format!("{base}/spacing"),
+        "spacing",
+        sp.spacing as f64,
+        0.01,
+        2.0,
+    );
+    cx.range(
+        format!("{base}/falloff"),
+        "falloff",
+        sp.falloff as f64,
+        0.0,
+        1.0,
+    );
+    cx.range(format!("{base}/scale"), "scale", sp.scale as f64, 0.05, 20.0);
+    cx.range(
+        format!("{base}/opacity"),
+        "opacity",
+        sp.opacity as f64,
+        0.0,
+        1.0,
+    );
+    if sp.shapes.is_empty() && sp.src.is_none() {
+        cx.report.error(
+            "out_of_range",
+            base.to_string(),
+            "splats need `shapes` (signed-distance shapes) or a `src` (.ply or .splat)",
+            format!(
+                "{{\"op\":\"add\",\"path\":\"{base}/shapes\",\"value\":[{{\"shape\":{{\"sphere\":{{\"radius\":1}}}}}}]}}"
+            ),
+        );
+    }
+    if sp.shapes.len() > 512 {
+        cx.report.error(
+            "out_of_range",
+            format!("{base}/shapes"),
+            format!("{} shapes; at most 512 (merge repeated ones)", sp.shapes.len()),
+            format!("{{\"op\":\"remove\",\"path\":\"{base}/shapes/512\"}}"),
+        );
+    }
+    for (i, s) in sp.shapes.iter().enumerate() {
+        let sb = format!("{base}/shapes/{i}");
+        cx.range(format!("{sb}/blend"), "blend", s.blend as f64, 0.0, 4.0);
+        cx.range(format!("{sb}/noise"), "noise", s.noise as f64, 0.0, 1.0);
+        cx.range(
+            format!("{sb}/noise_scale"),
+            "noise_scale",
+            s.noise_scale as f64,
+            0.01,
+            100.0,
+        );
+        let (path, dims): (&str, Vec<f32>) = match &s.shape {
+            SplatSdf::Sphere { radius } => ("sphere/radius", vec![*radius]),
+            SplatSdf::Box { size, .. } => ("box/size", size.to_vec()),
+            SplatSdf::Cylinder { radius, height, .. } => {
+                ("cylinder/radius", vec![*radius, *height])
+            }
+            SplatSdf::Capsule { radius, length } => ("capsule/radius", vec![*radius, *length]),
+            SplatSdf::Ellipsoid { radii } => ("ellipsoid/radii", radii.to_vec()),
+        };
+        if dims.iter().any(|d| !(*d > 0.0)) {
+            cx.report.error(
+                "out_of_range",
+                format!("{sb}/shape/{path}"),
+                "shape sizes must be greater than 0",
+                format!(
+                    "{{\"op\":\"replace\",\"path\":\"{sb}/shape/{path}\",\"value\":{}}}",
+                    if dims.len() == 3 { "[1,1,1]" } else { "1" }
+                ),
+            );
+        }
+    }
+    if let Some(l) = &sp.light {
+        cx.range(
+            format!("{base}/light/sun_intensity"),
+            "sun_intensity",
+            l.sun_intensity as f64,
+            0.0,
+            16.0,
+        );
+        for (i, lamp) in l.lamps.iter().enumerate() {
+            cx.range(
+                format!("{base}/light/lamps/{i}/radius"),
+                "radius",
+                lamp.radius as f64,
+                0.05,
+                100.0,
+            );
+            cx.range(
+                format!("{base}/light/lamps/{i}/intensity"),
+                "intensity",
+                lamp.intensity as f64,
+                0.0,
+                64.0,
+            );
+        }
+    }
+}
+
 fn check_nodes(cx: &mut Ctx) {
     let scene = cx.scene;
     for (id, node) in &scene.nodes {
@@ -2333,6 +2435,10 @@ fn check_nodes(cx: &mut Ctx) {
                     o.width as f64,
                 );
             }
+        }
+        #[cfg(feature = "splat")]
+        if let Some(sp) = &node.splats {
+            check_splats(cx, sp, &format!("{base}/splats"));
         }
         if let Some(p) = &node.particles {
             cx.range(
@@ -3585,6 +3691,42 @@ mod tests {
             Mode::Final,
         );
         assert!(ok.is_empty(), "{ok:?}");
+    }
+
+    #[cfg(feature = "splat")]
+    #[test]
+    fn splat_ranges_and_content() {
+        let bad = json!({"nodes": {"s": {"splats": {
+            "spacing": 0, "falloff": 2, "scale": 0, "opacity": 3,
+            "shapes": [{"shape": {"sphere": {"radius": 0}}, "noise": 2, "blend": -1}],
+            "light": {"sun_intensity": 99, "lamps": [{"position": [0, 1, 0], "radius": 0}]}}}}});
+        let found = issues(bad, Mode::Final);
+        for p in [
+            "/nodes/s/splats/spacing",
+            "/nodes/s/splats/falloff",
+            "/nodes/s/splats/scale",
+            "/nodes/s/splats/opacity",
+            "/nodes/s/splats/shapes/0/noise",
+            "/nodes/s/splats/shapes/0/blend",
+            "/nodes/s/splats/shapes/0/shape/sphere/radius",
+            "/nodes/s/splats/light/sun_intensity",
+            "/nodes/s/splats/light/lamps/0/radius",
+        ] {
+            assert!(
+                found
+                    .iter()
+                    .any(|i| i.path == p && i.code == "out_of_range" && !i.suggested_fix.is_empty()),
+                "{p}: {found:?}"
+            );
+        }
+        let empty = issues(json!({"nodes": {"s": {"splats": {}}}}), Mode::Final);
+        assert!(empty.iter().any(|i| i.path == "/nodes/s/splats"), "{empty:?}");
+        let ok = json!({"nodes": {"s": {"splats": {"spacing": 0.1, "falloff": 0,
+            "shapes": [{"shape": {"box": {"size": [1, 2, 1], "round": 0.05}}, "color": "#aa8855"}]}}}});
+        assert!(issues(ok, Mode::Final).is_empty());
+        let both = json!({"nodes": {"s": {"splats": {"src": "a.ply"},
+            "mesh": {"geometry": {"box": {}}}}}});
+        assert!(issues(both, Mode::Final).iter().any(|i| i.code == "multiple_content"));
     }
 
     #[cfg(feature = "stylise")]
