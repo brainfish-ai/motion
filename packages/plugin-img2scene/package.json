@@ -1,0 +1,44 @@
+{
+  "name": "@motion-sdk/plugin-img2scene",
+  "version": "0.1.0",
+  "description": "Motion SDK plugin: rebuild a hard-surface prop from a reference photo as a typed scene, and compare renders with the photo (silhouette IoU, palette ΔE, pHash, a side-by-side sheet).",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brainfish-ai/motion.git",
+    "directory": "packages/plugin-img2scene"
+  },
+  "homepage": "https://github.com/brainfish-ai/motion/tree/main/packages/plugin-img2scene",
+  "bugs": {
+    "url": "https://github.com/brainfish-ai/motion/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./skills/*": "./skills/*"
+  },
+  "files": [
+    "src",
+    "skills",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "motion-sdk": {
+    "plugin": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@motion-sdk/scene": "*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node --test test/*.test.ts",
+    "demos": "node demos/build.ts"
+  }
+}

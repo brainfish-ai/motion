@@ -1,5 +1,5 @@
 // Every committed scene (examples/, the benchmarks and the ```json blocks in
-// the focused skills/motion-sdk-*) must type-check as `Scene`: the generated
+// the focused skills/motion-sdk-* and plugin skills) must type-check as `Scene`: the generated
 // types may not reject anything the engine accepts. The verify benchmark's
 // checks.json files must type-check as `Checks`, its *.trace.json files as
 // `TraceData`.
@@ -21,10 +21,22 @@ function walk(dir: string, ext: string): string[] {
   });
 }
 
+// The skill folders: `skills/` and each plugin's skills folder (packages/plugin-NAME/skills).
+const skillRoots = [
+  join(root, "skills"),
+  ...readdirSync(join(root, "packages"))
+    .filter((d) => d.startsWith("plugin-"))
+    .map((d) => join(root, "packages", d, "skills"))
+    .filter((d) => statSync(d, { throwIfNoEntry: false })?.isDirectory()),
+];
+
+/** Focused skills: every `motion-sdk-*` folder under a skill root. */
+const focused = () => skillRoots.flatMap((r) => walk(r, ".md").filter((f) => relative(r, f).startsWith("motion-sdk-")));
+
 /** ```ts blocks in the skills: complete modules that must compile. */
 function snippets(): Map<string, string> {
   const out = new Map<string, string>();
-  for (const f of walk(join(root, "skills"), ".md")) {
+  for (const f of skillRoots.flatMap((r) => walk(r, ".md"))) {
     let i = 0;
     for (const m of readFileSync(f, "utf8").matchAll(/```ts\n([\s\S]*?)```/g)) out.set(`${relative(root, f)}#ts${i++}`, m[1]);
   }
@@ -34,7 +46,7 @@ function snippets(): Map<string, string> {
 function scenes(): Map<string, string> {
   const out = new Map<string, string>();
   for (const f of walk(join(root, "examples"), ".json").filter((f) => !f.endsWith("tsconfig.json"))) out.set(relative(root, f), readFileSync(f, "utf8"));
-  for (const f of walk(join(root, "skills"), ".md").filter((f) => relative(join(root, "skills"), f).startsWith("motion-sdk-"))) {
+  for (const f of focused()) {
     const md = readFileSync(f, "utf8");
     let i = 0;
     for (const m of md.matchAll(/```json\n([\s\S]*?)```/g)) out.set(`${relative(root, f)}#${i++}`, m[1]);

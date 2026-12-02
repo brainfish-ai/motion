@@ -1,0 +1,78 @@
+{
+  "canvas": {
+    "width": 512,
+    "height": 512,
+    "fps": 30
+  },
+  "camera": {
+    "position": [
+      0,
+      0,
+      9
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 25
+  },
+  "lighting": {
+    "rig": "studio_soft"
+  },
+  "environment": {
+    "background": {
+      "solid": "#d9d9d9"
+    }
+  },
+  "post": {
+    "vignette": 0,
+    "bloom": 0
+  },
+  "materials": {
+    "clay": {
+      "preset": "matte_clay",
+      "color": "#7a7a7a"
+    }
+  },
+  "nodes": {
+    "mug": {},
+    "body": {
+      "parent": "mug",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.7,
+            "height": 1.6
+          }
+        },
+        "material": "clay"
+      }
+    },
+    "handle": {
+      "parent": "mug",
+      "transform": {
+        "position": [
+          0.95,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.5,
+              1,
+              0.15
+            ]
+          }
+        },
+        "material": "clay"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 1
+  }
+}

@@ -1,20 +1,42 @@
-//! The agent skills in `skills/` must stay correct: each has `name` and
+//! The agent skills in `skills/` and in each plugin's
+//! `packages/plugin-*/skills/` must stay correct: each has `name` and
 //! `description` frontmatter matching its folder, and every ```json block in
-//! a focused skill (`skills/motion-sdk-*`) is a complete scene that validates
+//! a focused skill (`motion-sdk-*`) is a complete scene that validates
 //! with no issues in final mode. Fragments and broken examples use ```jsonc.
 #![cfg(feature = "authoring")]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use motion_sdk_spec::{validate_str, Mode};
 
+/// Every skill folder: `skills/*` and `packages/plugin-*/skills/*`.
+fn skill_folders(root: &Path) -> Vec<PathBuf> {
+    let list = |dir: PathBuf| -> Vec<PathBuf> {
+        std::fs::read_dir(dir)
+            .map(|d| d.map(|e| e.unwrap().path()).collect())
+            .unwrap_or_default()
+    };
+    let mut out = list(root.join("skills"));
+    for pkg in list(root.join("packages")) {
+        let plugin = pkg
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with("plugin-"));
+        if plugin {
+            out.extend(list(pkg.join("skills")));
+        }
+    }
+    out.sort();
+    out
+}
+
 #[test]
 fn skills_have_frontmatter_and_valid_examples() {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skills");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = root.join("skills");
     let mut skills = 0;
     let mut scenes = 0;
-    for entry in std::fs::read_dir(&dir).unwrap() {
-        let path = entry.unwrap().path();
+    for path in skill_folders(&root) {
         let Some(folder) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else {
             continue;
         };
@@ -55,6 +77,6 @@ fn skills_have_frontmatter_and_valid_examples() {
             scenes += 1;
         }
     }
-    assert!(skills >= 10, "expected the skills in {}", dir.display());
+    assert!(skills >= 11, "expected the skills in {}", dir.display());
     assert!(scenes >= 8, "expected worked examples in the skills");
 }
