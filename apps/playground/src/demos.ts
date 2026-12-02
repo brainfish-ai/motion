@@ -1,5 +1,7 @@
 import type { Scene } from "@motion-sdk/scene";
 
+import splatCornerCode from "../../docs/examples/splats.json?raw";
+
 import viralScene from "../../../examples/ts/viral-x-loop";
 import viralCode from "../../../examples/ts/viral-x-loop.ts?raw";
 
@@ -110,6 +112,15 @@ export const DEMOS: readonly DemoEntry[] = [
   ),
   demo("rig-octopus", "Rigged octopus", "Characters & Worlds", "examples/ts/rig-octopus.ts", rigOctopusScene, rigOctopusCode),
   demo("svg-painter", "SVG painter", "Characters & Worlds", "examples/ts/svg-painter.ts", svgPainterScene, svgPainterCode),
+  // Gaussian splats: the opt-in splat bundle loads for this scene.
+  demo(
+    "splat-corner",
+    "Splat corner",
+    "Characters & Worlds",
+    "apps/docs/examples/splats.json",
+    JSON.parse(splatCornerCode) as Scene,
+    splatCornerCode,
+  ),
   demo("city-block", "City block", "Characters & Worlds", "examples/ts/city-block.ts", cityBlockScene, cityBlockCode),
 ];
 

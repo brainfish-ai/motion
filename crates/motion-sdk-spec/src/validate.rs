@@ -924,7 +924,13 @@ fn check_lighting(cx: &mut Ctx) {
         0.0,
         1e5,
     );
-    if l.rig.is_none() && l.lights.is_empty() {
+    // Splats carry their light baked in, so a scene of only splats needs none.
+    #[cfg(feature = "splat")]
+    let only_splats = cx.scene.nodes.values().any(|n| n.splats.is_some())
+        && cx.scene.nodes.values().all(|n| n.mesh.is_none());
+    #[cfg(not(feature = "splat"))]
+    let only_splats = false;
+    if l.rig.is_none() && l.lights.is_empty() && !only_splats {
         cx.report.warn(
             "no_lights",
             "/lighting".into(),

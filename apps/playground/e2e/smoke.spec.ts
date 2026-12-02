@@ -159,6 +159,21 @@ test.describe("playground", () => {
     expect(errors).toEqual([]);
   });
 
+  test("plays a Gaussian splat scene from the opt-in splat bundle", async ({ page }, info) => {
+    // A `splats` node makes the loader fetch the separate splat bundle for
+    // the backend (webgpu-splat / webgl-splat): SDF shapes sampled and lit
+    // at load, drawn as splats.
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "splat-corner");
+    await page.waitForTimeout(1500);
+    const stats = await page.evaluate(() => window.motion.player!.stats);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(stats.rejected).toBe(0);
+    expect(stats.drawCalls).toBeGreaterThan(0);
+    expect(await shoot(page, `${backend}-splats`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
   test("streams an example as patches with partial renders", async ({ page }, info) => {
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero", "&interval=250");
