@@ -90,6 +90,8 @@ mod mesh_pass;
 pub mod model;
 pub mod particles;
 mod renderer;
+#[cfg(feature = "splat")]
+pub mod splat;
 #[cfg(feature = "motion-graphics")]
 pub mod shape2d;
 mod sprites;
