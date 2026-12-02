@@ -10,6 +10,8 @@
  * and shown as crisp squares on the 800x800 frame.
  */
 import { defineScene, duskPalette, mesh, pixelArt, type Material, type Node, type Vec3 } from "@motion-sdk/scene";
+import { partNodes } from "@motion-sdk/scene/kits";
+import { carMaterials, seat, sedanKit, tip, wagonKit, woman, womanAt, womanMaterials } from "./rain-street-cast.ts";
 
 const nodes: Record<string, Node> = {};
 const add = (id: string, n: Node) => (nodes[id] = n);
@@ -63,65 +65,24 @@ box("lamp_head", [0.4, 0.12, 0.5], [2.4, 6.48, -2.4], "lamp_warm");
 add("lamp_shaft", { mesh: mesh({ cone: { radius: 0.75, height: 6.3, segments: 24 } }, { material: "shaft", cast_shadows: false }), transform: { position: [2.35, 3.2, -2.3], rotation: [180, 0, 0] } });
 
 // ---- Bench, bag, clutter ----
-box("bench", [2.0, 0.55, 0.9], [-2.75, 0.42, -4.9], "concrete");
-box("bag", [0.45, 0.3, 0.25], [-3.35, 0.85, -4.95], "bag");
+box("bench", [2.0, 0.15 + seat, 0.9], [-2.75, (0.15 + seat) / 2, -4.9], "concrete");
+box("bag", [0.45, 0.3, 0.25], [-3.35, 0.15 + seat + 0.15, -4.95], "bag");
 box("cardboard", [0.7, 0.18, 0.55], [-4.6, 0.24, -3.6], "cardboard", { transform: { position: [-4.6, 0.24, -3.6], rotation: [0, 25, 0] } });
 box("bottle", [0.07, 0.25, 0.07], [-3.9, 0.28, -3.3], "glass_green");
 box("planter", [0.9, 0.6, 0.6], [5.2, 0.45, -5.4], "concrete");
 add("plant", { mesh: mesh({ icosahedron: { radius: 0.55, detail: 1 } }, { material: "leaves" }), transform: { position: [5.2, 1.15, -5.4] } });
 
-// ---- The woman on the bench (faces +z, toward the street) ----
-const W: Vec3 = [-2.2, 0.7, -4.75];
-const at = (x: number, y: number, z: number): Vec3 => [W[0] + x, W[1] + y, W[2] + z];
-add("woman_torso", { mesh: mesh({ capsule: { radius: 0.15, length: 0.36 } }, { material: "dress" }), transform: { position: at(0, 0.42, 0), rotation: [-8, 0, 0] } });
-add("woman_head", { mesh: mesh({ sphere: { radius: 0.11 } }, { material: "skin" }), transform: { position: at(0, 0.86, 0.02) } });
-add("woman_hair", { mesh: mesh({ sphere: { radius: 0.125 } }, { material: "hair" }), transform: { position: at(0, 0.89, -0.03), scale: [1, 1.05, 1] } });
-add("woman_bun", { mesh: mesh({ sphere: { radius: 0.06 } }, { material: "hair" }), transform: { position: at(0, 0.97, -0.13) } });
-for (const s of [-1, 1]) {
-  add(`woman_thigh${s}`, { mesh: mesh({ capsule: { radius: 0.075, length: 0.34 } }, { material: "skin" }), transform: { position: at(0.08 * s, 0.1, 0.22), rotation: [90, 0, 0] } });
-  add(`woman_shin${s}`, { mesh: mesh({ capsule: { radius: 0.06, length: 0.36 } }, { material: "skin" }), transform: { position: at(0.09 * s, -0.17, 0.42), rotation: [-10, 0, 0] } });
-  add(`woman_boot${s}`, { mesh: mesh({ box: { size: [0.11, 0.1, 0.22] } }, { material: "boots" }), transform: { position: at(0.09 * s, -0.43, 0.47) } });
-}
-add("woman_arm_l", { mesh: mesh({ capsule: { radius: 0.05, length: 0.4 } }, { material: "skin" }), transform: { position: at(-0.2, 0.38, 0.06), rotation: [-20, 0, 8] } });
-add("woman_arm_r", { mesh: mesh({ capsule: { radius: 0.05, length: 0.3 } }, { material: "skin" }), transform: { position: at(0.17, 0.6, 0.12), rotation: [-60, 0, -25] } });
-add("cigarette", { mesh: mesh({ sphere: { radius: 0.025 } }, { material: "ember" }), transform: { position: at(0.13, 0.78, 0.2) } });
+// ---- The woman on the bench (modelled, faces +z toward the street) ----
+Object.assign(nodes, partNodes(woman.parts, { id: "woman", materials: womanMaterials, parent: { transform: { position: womanAt } } }));
 add("smoke", {
-  transform: { position: at(0.13, 0.82, 0.2) },
+  parent: "woman",
+  transform: { position: tip },
   particles: { preset: "smoke", count: 60, lifetime: 3, speed: 0.25, direction: [0.3, 1, 0.4], spread: 20, size: 0.06, grow: 0.5, colors: ["#c8c0d855", "#a8a0c000"] },
 });
 
-// ---- Cars (built facing -z; wheels radius 0.32) ----
-function car(id: string, paint: string, wagon: boolean, lightsOn: boolean, transform: Node["transform"], extra: Partial<Node> = {}) {
-  add(id, { transform, ...extra });
-  const part = (pid: string, size: Vec3, position: Vec3, material: string) =>
-    add(`${id}_${pid}`, { parent: id, mesh: mesh({ box: { size } }, { material }), transform: { position } });
-  const tilt = (pid: string, size: Vec3, position: Vec3, rx: number, material: string) =>
-    add(`${id}_${pid}`, { parent: id, mesh: mesh({ box: { size } }, { material }), transform: { position, rotation: [rx, 0, 0] } });
-  part("body", [1.7, 0.58, 4.5], [0, 0.66, 0], paint);
-  part("skirt", [1.74, 0.1, 4.3], [0, 0.42, 0], "trim_car");
-  part("bumper_f", [1.7, 0.18, 0.14], [0, 0.5, -2.28], "trim_car");
-  part("bumper_r", [1.7, 0.18, 0.14], [0, 0.5, 2.28], "trim_car");
-  const cabinLen = wagon ? 2.5 : 1.45;
-  const cabinZ = wagon ? 0.75 : 0.35;
-  part("cabin", [1.46, 0.5, cabinLen], [0, 1.2, cabinZ], "car_glass");
-  part("roof", [1.42, 0.06, cabinLen + 0.1], [0, 1.47, cabinZ], paint);
-  tilt("windshield", [1.46, 0.05, 0.8], [0, 1.18, cabinZ - cabinLen / 2 - 0.3], -38, "car_glass");
-  if (wagon) part("tailgate", [1.46, 0.5, 0.05], [0, 1.2, cabinZ + cabinLen / 2], "car_glass");
-  else tilt("rear_glass", [1.46, 0.05, 0.8], [0, 1.18, cabinZ + cabinLen / 2 + 0.3], 38, "car_glass");
-  part("pillar", [1.48, 0.48, 0.08], [0, 1.2, cabinZ], paint);
-  for (const s of [-1, 1]) {
-    part(`head${s}`, [0.42, 0.13, 0.05], [0.55 * s, 0.74, -2.26], lightsOn ? "headlight" : "headlight_off");
-    part(`tail${s}`, [0.4, 0.13, 0.05], [0.55 * s, 0.76, 2.26], lightsOn ? "taillight" : "taillight_off");
-    for (const z of [-1.45, 1.4])
-      add(`${id}_wheel${s}${z}`, {
-        parent: id,
-        mesh: mesh({ cylinder: { radius: 0.32, height: 0.22, segments: 14 } }, { material: "tyre" }),
-        transform: { position: [0.78 * s, 0.32, z], rotation: [0, 0, 90] },
-      });
-  }
-}
-car("sedan", "car_silver", false, false, { position: [0.3, 0, -1.75], rotation: [0, 90, 0] });
-car("wagon", "car_green", true, true, {}, { follow: { path: "lane", speed: 5.5, start: 3.4, end: "hold", orient: true } });
+// ---- Cars (modelled sedan and wagon, built facing -z) ----
+Object.assign(nodes, partNodes(sedanKit.parts, { id: "sedan", materials: carMaterials("car_silver", false), parent: { transform: { position: [0.3, 0, -1.75], rotation: [0, 90, 0] } } }));
+Object.assign(nodes, partNodes(wagonKit.parts, { id: "wagon", materials: carMaterials("car_green", true), parent: { follow: { path: "lane", speed: 5.5, start: 3.4, end: "hold", orient: true } } }));
 add("wagon_spray_l", {
   parent: "wagon",
   transform: { position: [-0.8, 0.1, 1.5] },
@@ -208,14 +169,20 @@ const scene = defineScene({
     cardboard: m({ color: "#5a4632", roughness: 0.9 }),
     glass_green: m({ color: "#2a5a3a", roughness: 0.2 }),
     leaves: m({ color: "#1e3424", roughness: 0.9, shading: "flat" }),
-    dress: m({ color: "#a8304a", roughness: 0.6 }),
-    skin: m({ color: "#d8a088", roughness: 0.7 }),
-    hair: m({ color: "#1a1216", roughness: 0.6 }),
-    boots: m({ color: "#141014", roughness: 0.5 }),
+    dress: m({ color: "#a8304a", roughness: 0.75 }),
+    skin: m({ color: "#d8a088", roughness: 0.55 }),
+    hair: m({ color: "#1a1216", roughness: 0.5 }),
+    boots: m({ color: "#141014", roughness: 0.45 }),
+    eye: m({ color: "#1a1210", roughness: 0.15 }),
+    cigarette: m({ color: "#e8e4dc", roughness: 0.8 }),
+    chrome: m({ preset: "chrome" }),
+    rim: m({ color: "#a8acb6", metalness: 0.9, roughness: 0.3 }),
+    plate: m({ color: "#c8c8c0", roughness: 0.5 }),
+    underbody: m({ color: "#08080a", roughness: 0.9 }),
     ember: m({ color: "#ff8a30", emissive: "#ff7020", emissive_intensity: 6, unlit: true }),
-    car_silver: m({ color: "#6a7080", roughness: 0.42, metalness: 0.3, clearcoat: 0.3 }),
-    car_green: m({ color: "#2e3e3a", roughness: 0.42, metalness: 0.3, clearcoat: 0.3 }),
-    car_glass: m({ color: "#14141c", roughness: 0.25, metalness: 0.3 }),
+    car_silver: m({ color: "#6a7080", roughness: 0.34, metalness: 0.45, clearcoat: 0.8 }),
+    car_green: m({ color: "#2e3e3a", roughness: 0.34, metalness: 0.45, clearcoat: 0.8 }),
+    car_glass: m({ color: "#14141c", roughness: 0.08, metalness: 0.3 }),
     trim_car: m({ color: "#26262c", roughness: 0.5 }),
     tyre: m({ color: "#0d0d10", roughness: 0.8 }),
     headlight_off: m({ color: "#9a9aa4", roughness: 0.2, metalness: 0.4 }),

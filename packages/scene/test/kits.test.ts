@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { box, detailTexture, gltfNodes, readGltf, toGlb, toMesh } from "../src/model/index.ts";
-import { humanoid, partNodes, poses, sedan, withUv } from "../src/kits/index.ts";
+import { humanoid, partNodes, partSplatMesh, poses, sedan, withUv } from "../src/kits/index.ts";
 
 const bytesOf = (uri: string) => new Uint8Array(Buffer.from(uri.split(",")[1], "base64"));
 
@@ -46,6 +46,9 @@ test("the sedan kit is a plausible car: 4.5 m long, on the ground, four wheels",
   assert.ok(Math.min(...y) > 0.05 && Math.max(...y) < 1.5);
   const nodes = partNodes(car.parts, { id: "car", materials: { paint: "p" } });
   assert.ok(nodes.car_body.mesh?.material === "p" && nodes.car_tyre3);
+  const s = partSplatMesh(car.parts, { paint: { color: "#888888" } });
+  assert.ok(s.src.startsWith("data:model/gltf-binary;base64,"));
+  assert.deepEqual(Object.keys(s.parts ?? {}), ["body", "mirrors"]);
   assert.ok(withUv(car.parts, ["paint"]).find((p) => p.name === "body")!.mesh.uvs.some((v) => v !== 0));
 });
 
