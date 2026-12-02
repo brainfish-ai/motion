@@ -183,10 +183,17 @@ mod fx {
     pub const NEUTRAL: u32 = 1 << 9;
     pub const ACES: u32 = 1 << 10;
     pub const AGX: u32 = 1 << 11;
+    // Only read when the matching crate feature is on; the bit still has to
+    // sit in `NAMES` so a specialized shader keeps a stable key.
+    #[cfg_attr(not(feature = "motion-graphics"), allow(dead_code))]
     pub const TRANSITION: u32 = 1 << 12;
+    #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const STYLISE: u32 = 1 << 13;
+    #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const BOIL: u32 = 1 << 14;
+    #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const RAYS: u32 = 1 << 15;
+    #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const OVERLAY: u32 = 1 << 16;
     /// Marker names, in bit order.
     pub const NAMES: [&str; 17] = [
