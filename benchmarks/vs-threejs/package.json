@@ -1,0 +1,25 @@
+{
+  "name": "@motion-sdk/bench-vs-threejs",
+  "version": "1.0.0",
+  "description": "Browser benchmark of Motion SDK against Three.js on identical scenes.",
+  "main": "index.js",
+  "scripts": {
+    "build": "vite build --mode webgl && vite build --mode webgpu",
+    "build:motion": "BENCH_PAGES=motion vite build --mode webgl",
+    "start": "node run.mjs",
+    "aggregate": "python3 aggregate.py",
+    "parity": "python3 parity/audit.py && python3 parity/blender_audit.py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "vite": "^8.4.0"
+  },
+  "private": true
+}

@@ -1,0 +1,411 @@
+{
+ "categories": {
+  "Core/Animation": {
+   "total": 14,
+   "supported": 5,
+   "partial": 8,
+   "missing": 0,
+   "na": 1,
+   "coverage": 69.2
+  },
+  "Core/Audio": {
+   "total": 5,
+   "supported": 0,
+   "partial": 3,
+   "missing": 2,
+   "na": 0,
+   "coverage": 30.0
+  },
+  "Core/Cameras": {
+   "total": 6,
+   "supported": 3,
+   "partial": 0,
+   "missing": 3,
+   "na": 0,
+   "coverage": 50.0
+  },
+  "Core/Core": {
+   "total": 27,
+   "supported": 3,
+   "partial": 3,
+   "missing": 1,
+   "na": 20,
+   "coverage": 64.3
+  },
+  "Core/Extras": {
+   "total": 23,
+   "supported": 13,
+   "partial": 5,
+   "missing": 1,
+   "na": 4,
+   "coverage": 81.6
+  },
+  "Core/Geometries": {
+   "total": 21,
+   "supported": 11,
+   "partial": 4,
+   "missing": 6,
+   "na": 0,
+   "coverage": 61.9
+  },
+  "Core/Helpers": {
+   "total": 13,
+   "supported": 0,
+   "partial": 1,
+   "missing": 12,
+   "na": 0,
+   "coverage": 3.8
+  },
+  "Core/Lights": {
+   "total": 14,
+   "supported": 8,
+   "partial": 2,
+   "missing": 4,
+   "na": 0,
+   "coverage": 64.3
+  },
+  "Core/Loaders": {
+   "total": 19,
+   "supported": 3,
+   "partial": 10,
+   "missing": 3,
+   "na": 3,
+   "coverage": 50.0
+  },
+  "Core/Materials": {
+   "total": 38,
+   "supported": 9,
+   "partial": 13,
+   "missing": 14,
+   "na": 2,
+   "coverage": 43.1
+  },
+  "Core/Math": {
+   "total": 28,
+   "supported": 1,
+   "partial": 0,
+   "missing": 0,
+   "na": 27,
+   "coverage": 100.0
+  },
+  "Core/Nodes": {
+   "total": 147,
+   "supported": 0,
+   "partial": 0,
+   "missing": 0,
+   "na": 147,
+   "coverage": null
+  },
+  "Core/Objects": {
+   "total": 14,
+   "supported": 7,
+   "partial": 6,
+   "missing": 1,
+   "na": 0,
+   "coverage": 71.4
+  },
+  "Core/Renderers": {
+   "total": 38,
+   "supported": 6,
+   "partial": 0,
+   "missing": 3,
+   "na": 29,
+   "coverage": 66.7
+  },
+  "Core/Scenes": {
+   "total": 3,
+   "supported": 3,
+   "partial": 0,
+   "missing": 0,
+   "na": 0,
+   "coverage": 100.0
+  },
+  "Core/Textures": {
+   "total": 18,
+   "supported": 3,
+   "partial": 0,
+   "missing": 15,
+   "na": 0,
+   "coverage": 16.7
+  },
+  "Addons/Animation": {
+   "total": 3,
+   "supported": 3,
+   "partial": 0,
+   "missing": 0,
+   "na": 0,
+   "coverage": 100.0
+  },
+  "Addons/Capabilities": {
+   "total": 2,
+   "supported": 2,
+   "partial": 0,
+   "missing": 0,
+   "na": 0,
+   "coverage": 100.0
+  },
+  "Addons/Controls": {
+   "total": 9,
+   "supported": 0,
+   "partial": 0,
+   "missing": 9,
+   "na": 0,
+   "coverage": 0.0
+  },
+  "Addons/Csm": {
+   "total": 5,
+   "supported": 3,
+   "partial": 0,
+   "missing": 0,
+   "na": 2,
+   "coverage": 100.0
+  },
+  "Addons/Curves": {
+   "total": 18,
+   "supported": 1,
+   "partial": 0,
+   "missing": 17,
+   "na": 0,
+   "coverage": 5.6
+  },
+  "Addons/Effects": {
+   "total": 5,
+   "supported": 1,
+   "partial": 0,
+   "missing": 4,
+   "na": 0,
+   "coverage": 20.0
+  },
+  "Addons/Environments": {
+   "total": 3,
+   "supported": 3,
+   "partial": 0,
+   "missing": 0,
+   "na": 0,
+   "coverage": 100.0
+  },
+  "Addons/Exporters": {
+   "total": 8,
+   "supported": 0,
+   "partial": 1,
+   "missing": 7,
+   "na": 0,
+   "coverage": 6.2
+  },
+  "Addons/Generators": {
+   "total": 15,
+   "supported": 1,
+   "partial": 14,
+   "missing": 0,
+   "na": 0,
+   "coverage": 53.3
+  },
+  "Addons/Geometries": {
+   "total": 9,
+   "supported": 2,
+   "partial": 0,
+   "missing": 7,
+   "na": 0,
+   "coverage": 22.2
+  },
+  "Addons/Gpgpu": {
+   "total": 2,
+   "supported": 0,
+   "partial": 0,
+   "missing": 0,
+   "na": 2,
+   "coverage": null
+  },
+  "Addons/Helpers": {
+   "total": 11,
+   "supported": 0,
+   "partial": 1,
+   "missing": 10,
+   "na": 0,
+   "coverage": 4.5
+  },
+  "Addons/Inspector": {
+   "total": 4,
+   "supported": 0,
+   "partial": 0,
+   "missing": 0,
+   "na": 4,
+   "coverage": null
+  },
+  "Addons/Interaction": {
+   "total": 1,
+   "supported": 1,
+   "partial": 0,
+   "missing": 0,
+   "na": 0,
+   "coverage": 100.0
+  },
+  "Addons/Interactive": {
+   "total": 4,
+   "supported": 1,
+   "partial": 0,
+   "missing": 3,
+   "na": 0,
+   "coverage": 25.0
+  },
+  "Addons/Lighting": {
+   "total": 7,
+   "supported": 0,
+   "partial": 2,
+   "missing": 5,
+   "na": 0,
+   "coverage": 14.3
+  },
+  "Addons/Lights": {
+   "total": 7,
+   "supported": 4,
+   "partial": 0,
+   "missing": 3,
+   "na": 0,
+   "coverage": 57.1
+  },
+  "Addons/Lines": {
+   "total": 7,
+   "supported": 0,
+   "partial": 7,
+   "missing": 0,
+   "na": 0,
+   "coverage": 50.0
+  },
+  "Addons/Loaders": {
+   "total": 55,
+   "supported": 1,
+   "partial": 7,
+   "missing": 47,
+   "na": 0,
+   "coverage": 8.2
+  },
+  "Addons/Materials": {
+   "total": 2,
+   "supported": 0,
+   "partial": 1,
+   "missing": 0,
+   "na": 1,
+   "coverage": 50.0
+  },
+  "Addons/Math": {
+   "total": 10,
+   "supported": 3,
+   "partial": 7,
+   "missing": 0,
+   "na": 0,
+   "coverage": 65.0
+  },
+  "Addons/Misc": {
+   "total": 18,
+   "supported": 1,
+   "partial": 2,
+   "missing": 4,
+   "na": 11,
+   "coverage": 28.6
+  },
+  "Addons/Modifiers": {
+   "total": 5,
+   "supported": 2,
+   "partial": 0,
+   "missing": 3,
+   "na": 0,
+   "coverage": 40.0
+  },
+  "Addons/Objects": {
+   "total": 14,
+   "supported": 5,
+   "partial": 4,
+   "missing": 5,
+   "na": 0,
+   "coverage": 50.0
+  },
+  "Addons/Physics": {
+   "total": 3,
+   "supported": 3,
+   "partial": 0,
+   "missing": 0,
+   "na": 0,
+   "coverage": 100.0
+  },
+  "Addons/Pipelines": {
+   "total": 2,
+   "supported": 0,
+   "partial": 0,
+   "missing": 2,
+   "na": 0,
+   "coverage": 0.0
+  },
+  "Addons/Postprocessing": {
+   "total": 32,
+   "supported": 7,
+   "partial": 18,
+   "missing": 7,
+   "na": 0,
+   "coverage": 50.0
+  },
+  "Addons/Renderers": {
+   "total": 8,
+   "supported": 0,
+   "partial": 0,
+   "missing": 8,
+   "na": 0,
+   "coverage": 0.0
+  },
+  "Addons/Shaders": {
+   "total": 50,
+   "supported": 0,
+   "partial": 0,
+   "missing": 0,
+   "na": 50,
+   "coverage": null
+  },
+  "Addons/TSL": {
+   "total": 54,
+   "supported": 9,
+   "partial": 19,
+   "missing": 18,
+   "na": 8,
+   "coverage": 40.2
+  },
+  "Addons/Textures": {
+   "total": 1,
+   "supported": 0,
+   "partial": 1,
+   "missing": 0,
+   "na": 0,
+   "coverage": 50.0
+  },
+  "Addons/Transpiler": {
+   "total": 1,
+   "supported": 0,
+   "partial": 0,
+   "missing": 0,
+   "na": 1,
+   "coverage": null
+  },
+  "Addons/Utils": {
+   "total": 16,
+   "supported": 2,
+   "partial": 1,
+   "missing": 0,
+   "na": 13,
+   "coverage": 83.3
+  },
+  "Addons/Webxr": {
+   "total": 14,
+   "supported": 1,
+   "partial": 0,
+   "missing": 13,
+   "na": 0,
+   "coverage": 7.1
+  }
+ },
+ "totals": {
+  "Partial": 140,
+  "Supported": 131,
+  "Not applicable": 325,
+  "Missing": 237
+ },
+ "coverage": 39.6
+}
