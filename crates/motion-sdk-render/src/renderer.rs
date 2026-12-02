@@ -195,26 +195,7 @@ mod fx {
     pub const RAYS: u32 = 1 << 15;
     #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const OVERLAY: u32 = 1 << 16;
-    /// Marker names, in bit order.
-    pub const NAMES: [&str; 17] = [
-        "ca",
-        "dof",
-        "bloom",
-        "grade",
-        "vignette",
-        "grain",
-        "legacy",
-        "sky",
-        "gradient",
-        "neutral",
-        "aces",
-        "agx",
-        "transition",
-        "stylise",
-        "boil",
-        "rays",
-        "overlay",
-    ];
+    // Bit order must match FX_MARKERS in build.rs (`#0` is CA, …).
 }
 
 struct CompositePass {
@@ -333,9 +314,7 @@ impl CompositePass {
         }
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("composite"),
-            source: wgpu::ShaderSource::Wgsl(
-                crate::specialize(&self.source, &fx::NAMES, key).into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(crate::specialize(&self.source, key).into()),
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("composite"),

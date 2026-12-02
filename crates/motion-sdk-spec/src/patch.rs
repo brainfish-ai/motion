@@ -524,9 +524,9 @@ const TRANSFORM_FIELDS: [&str; 3] = ["position", "rotation", "scale"];
 
 /// A patch op that sets a node's position, rotation or scale: `replace` /
 /// `add` of `/nodes/<id>/transform/<field>` with 3 numbers, or `replace` of
-/// component `/0`..`/2`. Returns the node id, field index and the values
-/// with their first component (0 for a whole vector).
-fn transform_edit(op: &PatchOp) -> Option<(&str, usize, usize, Vec<f32>)> {
+/// component `/0`..`/2`. Returns the node id, field index, first component
+/// (0 for a whole vector), the values and how many of them to write.
+fn transform_edit(op: &PatchOp) -> Option<(&str, usize, usize, [f32; 3], usize)> {
     let (path, value, add) = match op {
         PatchOp::Replace { path, value } => (path, value, false),
         PatchOp::Add { path, value } => (path, value, true),
@@ -541,21 +541,18 @@ fn transform_edit(op: &PatchOp) -> Option<(&str, usize, usize, Vec<f32>)> {
     let field = TRANSFORM_FIELDS.iter().position(|n| *n == field)?;
     // Finite and well inside f32 range, so validation could not object.
     let num = |v: &Value| v.as_f64().filter(|x| x.abs() < 1e30).map(|x| x as f32);
-    let (first, values) = match comp {
-        "" => (
-            0,
-            value
-                .as_array()?
-                .iter()
-                .map(num)
-                .collect::<Option<Vec<_>>>()?,
-        ),
+    let (first, values, n) = match comp {
+        "" => {
+            let a = value.as_array()?;
+            (a.len() == 3).then_some(())?;
+            (0, [num(&a[0])?, num(&a[1])?, num(&a[2])?], 3)
+        }
         // `add` at an array index inserts (RFC 6902): full path.
         _ if add => return None,
-        "0" | "1" | "2" => (comp.parse().ok()?, vec![num(value)?]),
+        "0" | "1" | "2" => (comp.parse().ok()?, [num(value)?, 0.0, 0.0], 1),
         _ => return None,
     };
-    (values.len() == 3 || !comp.is_empty()).then_some((id, field, first, values))
+    Some((id, field, first, values, n))
 }
 
 /// Result of a committed patch.
@@ -686,21 +683,21 @@ impl SceneStream {
         }
         // Check every op before touching anything, so a patch applies whole.
         for op in patch {
-            let (id, field, _, values) = transform_edit(op)?;
+            let (id, field, _, values, n) = transform_edit(op)?;
             let t = &self.scene.nodes.get(id)?.transform;
-            if field == 2 && (t.scale.contains(&0.0) || values.contains(&0.0)) {
+            if field == 2 && (t.scale.contains(&0.0) || values[..n].contains(&0.0)) {
                 return None;
             }
         }
         for op in patch {
-            let (id, field, first, values) = transform_edit(op)?;
+            let (id, field, first, values, n) = transform_edit(op)?;
             let t = &mut self.scene.nodes.get_mut(id)?.transform;
             let v = match field {
                 0 => &mut t.position,
                 1 => &mut t.rotation,
                 _ => &mut t.scale,
             };
-            v[first..first + values.len()].copy_from_slice(&values);
+            v[first..first + n].copy_from_slice(&values[..n]);
             // Keep the document canonical (the f32 values' shortest form).
             self.doc["nodes"][id]["transform"][TRANSFORM_FIELDS[field]] =
                 Value::Array(v.iter().map(|&x| canonical_f32(x)).collect());
