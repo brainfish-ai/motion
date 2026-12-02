@@ -1,0 +1,37 @@
+{
+  "name": "opus5-bare",
+  "model": "api:anthropic/claude-opus-5",
+  "adapter": null,
+  "docs": false,
+  "images": true,
+  "splits": {
+    "eval_iid": {
+      "n": 59,
+      "tsc": 0.0,
+      "run": 0.0,
+      "valid": 0.0,
+      "render_ok": 0.0,
+      "n_ref": 9,
+      "compare_mean": 0.0,
+      "compare_mean_when_rendered": null,
+      "mean_out_tokens": 5895,
+      "truncated": 0,
+      "api_errors": 0
+    }
+  },
+  "overall": {
+    "n": 59,
+    "tsc": 0.0,
+    "run": 0.0,
+    "valid": 0.0,
+    "render_ok": 0.0,
+    "n_ref": 9,
+    "compare_mean": 0.0,
+    "compare_mean_when_rendered": null,
+    "mean_out_tokens": 5895,
+    "truncated": 0,
+    "api_errors": 0
+  },
+  "cost_usd": 8.77,
+  "note": "stopped after eval_iid (0% type-check) to save cost"
+}

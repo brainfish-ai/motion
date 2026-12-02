@@ -42,6 +42,11 @@ def main():
 
     use_cuda = torch.cuda.is_available() and not a.cpu
     bf16 = use_cuda and torch.cuda.is_bf16_supported()
+    # TRL/transformers renamed these between versions: warmup_ratio -> warmup_steps (float < 1 = ratio), torch_dtype -> dtype
+    fields = SFTConfig.__dataclass_fields__
+    warm = {"warmup_ratio": cfg["warmup_ratio"]} if "warmup_ratio" in fields else {"warmup_steps": cfg["warmup_ratio"]}
+    import transformers
+    dtype_key = "dtype" if int(transformers.__version__.split(".")[0]) >= 5 else "torch_dtype"
     args = SFTConfig(
         output_dir=cfg["output_dir"],
         num_train_epochs=cfg["epochs"],
@@ -50,12 +55,12 @@ def main():
         gradient_accumulation_steps=cfg["grad_accum"],
         learning_rate=float(cfg["learning_rate"]),
         lr_scheduler_type="cosine",
-        warmup_ratio=cfg["warmup_ratio"],
+        **warm,
         weight_decay=cfg.get("weight_decay", 0.0),
         max_length=cfg["max_length"],
         bf16=bf16,
         fp16=False,
-        gradient_checkpointing=use_cuda and cfg.get("gradient_checkpointing", True),
+        gradient_checkpointing=cfg.get("gradient_checkpointing", True),
         logging_steps=cfg.get("logging_steps", 10),
         save_strategy="epoch" if not cfg.get("max_steps") else "no",
         save_total_limit=2,
@@ -64,7 +69,7 @@ def main():
         use_cpu=not use_cuda,
         dataloader_num_workers=2 if use_cuda else 0,
         seed=cfg.get("seed", 1),
-        model_init_kwargs={"torch_dtype": torch.bfloat16 if bf16 else torch.float32, "attn_implementation": "sdpa"},
+        model_init_kwargs={dtype_key: torch.bfloat16 if bf16 else torch.float32, "attn_implementation": "sdpa"},
     )
     peft_cfg = None
     if cfg["mode"] == "lora":

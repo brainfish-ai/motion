@@ -90,7 +90,8 @@ per epoch on an A100/H100, so 15-30 minutes for the 3 epochs, plus model downloa
 including setup and an eval pass. If LoRA plateaus, `mode: full` with `learning_rate: 2.0e-5` is the next try; 0.5B
 trains fully on one 40 GB card.
 
-Smoke test without a GPU (verified): `python3 train_lora.py --max-steps 3 --cpu --max-length 1024 --limit 8`.
+Smoke test without a GPU: `python3 train_lora.py --max-steps 3 --cpu --max-length 384 --limit 4` with `lora_r: 8` in a copy of the config.
+Verified on a 16 GB CPU box with TRL 1.19, transformers 5.25 and PEFT 0.22: 3 steps in 34 s, loss 1.41. With the full `lora_r: 64` it ran out of memory on that shared box (this is a CPU RAM limit, not a GPU problem). The GPU run itself has not been run yet, so the runtime above is an estimate.
 
 After training, run the eval with `--adapter out/scene-model-0.5b-lora` and compare with `compare_models.py`.
 For rounds 2+, sample several replies per training prompt from the tuned model, keep the ones `check.py` passes
