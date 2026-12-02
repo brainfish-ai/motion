@@ -1,0 +1,67 @@
+---
+title: Pixel Art
+description: Draw the scene at a low resolution, snap it to a palette with ordered dither and outlines, and show it as crisp squares.
+---
+
+`post.pixel_art` turns any scene into low-resolution game art. The scene is drawn at a fraction of the frame, every art pixel is voted into one palette colour and the result is drawn with nearest-neighbour sampling, so edges stay hard at any output size.
+
+<Example name="pixel-art" caption="A moonlit hut drawn in 4-pixel art pixels with a 16-colour palette, ordered dither and ink outlines." />
+
+```jsonc
+"post": {
+  "tone_mapping": "none",
+  "pixel_art": {
+    "size": 4,
+    "supersample": 2,
+    "palette": ["#07050b", "#2a1d42", "#b02e72", "#ffe0a0"],
+    "dither": 0.5,
+    "outline": 0.8
+  }
+}
+```
+
+## The pixel grid
+
+- `size` is how many frame pixels make one art pixel (4 by default). An 800x800 frame with `size` 2 is 400x400 art pixels. Pick a size that divides the frame so every art pixel is the same square.
+- The grid belongs to the frame, not the scene: moving the camera changes what is in each art pixel, never how big a pixel is.
+- The scene itself is drawn at `size` times smaller, times `supersample`. That is cheaper than drawing at full size and downscaling: an 800x800 frame at `size` 2 and `supersample` 2 renders 800x800 samples, at `size` 4 only 400x400.
+- Bloom, depth of field, fog, grade, vignette and grain all run at the low resolution, so a glow or a grain speck is a whole art pixel.
+
+## Colour
+
+- `palette` lists 2 to 32 colours. Each sample snaps to its nearest palette colour measured in OKLab, so a shaded orange becomes a darker orange, not a grey that happens to be close.
+- Without a palette, `levels` reduces each channel to that many steps (2 to 32). With neither, colours are kept and only the pixel grid applies.
+- `supersample` (1 to 3) is the number of samples per art pixel along each axis. With `vote` on (the default) every sample snaps to the palette and the pixel takes the colour most of them chose: a border between two materials gets one of them, never a third colour made by averaging. With `vote` off, or with `dither` above 0, the samples are averaged first.
+- `dither` (0 to 1) mixes the two nearest palette colours with a 4x4 Bayer pattern fixed to the art grid, in proportion to where the colour sits between them. 0 is a hard snap.
+
+## Outlines
+
+`outline` (0 to 1) gives a pixel at the edge of the drawn scene a darker version of its own colour, lifted to a minimum brightness so it still shows on a near-black background. It looks at where the scene meets the background, so it needs a sky, gradient or solid background to show against; a frame filled edge to edge (a street from kerb to roof) has no silhouettes.
+
+## Tips
+
+- Set `tone_mapping` to `none` or `neutral` and keep the grade modest: the palette does the grading.
+- Write the palette once and reuse it. `duskPalette` and `pixelArt(overrides)` in `@motion-sdk/scene` are a ready 28-colour night palette and a starting look.
+- Use an even `size` (2, 4, 6) for video: most encoders store colour at half resolution, so odd sizes blur the edges.
+- Particles, text and 2D shapes are drawn at the low resolution as well, so a caption becomes pixel text. Keep text at least 8 art pixels tall.
+
+## In TypeScript
+
+```ts
+import { defineScene, duskPalette, pixelArt } from "@motion-sdk/scene";
+
+export default defineScene({
+  canvas: { width: 800, height: 800 },
+  post: { tone_mapping: "none", pixel_art: pixelArt({ size: 2, palette: [...duskPalette], dither: 0.45 }) },
+});
+```
+
+`examples/ts/rain-street.ts` is a full scene built this way: a wet night street with a neon sign, rain, a parked sedan and a passing wagon (see [the benchmarks](https://github.com/brainfish-ai/motion/tree/main/examples/benchmarks)).
+
+## Where it Runs
+
+Native rendering and export (the CLI) have it, and in the browser the authoring bundle and the WebGL2 fallback do: `createPlayer` loads the authoring bundle for any scene that uses `pixel_art`. The small WebGPU player bundle leaves it out, like [`stylise`](/docs/features/stylise).
+
+## API Reference
+
+<SchemaTable def="PixelArt" />

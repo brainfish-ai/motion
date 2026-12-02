@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import cityBlock from "../../../examples/ts/city-block.ts";
 import svgPainter from "../../../examples/ts/svg-painter.ts";
 import rigWalk, { rigChecks } from "../../../examples/ts/rig-walk.ts";
+import rainStreet from "../../../examples/ts/rain-street.ts";
 import xrGallery from "../../../examples/ts/xr-gallery.ts";
 
 const committed = (path: string) => JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8"));
@@ -24,4 +25,8 @@ test("examples/ts/rig-walk.ts emits examples/rig-walk.json and its checks", () =
 
 test("examples/ts/xr-gallery.ts emits examples/xr-gallery.json", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(xrGallery)), committed("examples/xr-gallery.json"));
+});
+
+test("examples/ts/rain-street.ts emits examples/benchmarks/rain-street.json", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(rainStreet)), committed("examples/benchmarks/rain-street.json"));
 });

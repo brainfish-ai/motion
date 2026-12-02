@@ -104,6 +104,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 
 - Materials: `"shading": "flat"` (faceted matte, low-poly) or `"toon"` with `"bands": 3`; `"outline": {"color": "#111", "width": 0.04}` (world units).
 - `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows). Big scenes under a sun (streets, cities, landscapes over ~50 units) get cascaded shadows automatically: crisp up close and still reaching the far end. Force it with `"cascades": 1` (one map around everything, best for a single subject) to `4`, and cap how far they reach with `"distance": 80`. In the browser, cascades come with the authoring bundle; the lean player uses one map.
+- Pixel art: `post.pixel_art: {"size": 2, "supersample": 2, "palette": ["#07050b", "#2a1d42", "#b02e72", "#ffe0a0"], "dither": 0.5, "outline": 0.8}` draws the scene at 1/`size` of the frame, snaps each art pixel to the palette (OKLab, 2x2 vote) and shows crisp squares. `size` should divide the frame; with TypeScript, `pixelArt({...})` and `duskPalette` from `@motion-sdk/scene`. Docs: [Pixel Art](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/pixel-art.mdx).
 - `post.color_management: "legacy"` + `"tone_mapping": "none"` reproduces the flat, washed-out look of older three.js demos (colors used as written, no linear-light conversion).
 
 ## Lens and grade (`post`)
