@@ -1,6 +1,6 @@
 ---
 name: motion-sdk-modelling
-description: Model realistic objects for a Motion SDK scene in TypeScript - cars, people, furniture, props - with extrude, lathe, loft, sweep, subdivision, booleans and SDF blends, the sedan and humanoid kits, glTF/GLB import with materials. Use when boxes, capsules and cylinders look too crude, when a scene needs a car or a person, or when the user brings a Blender or glTF model.
+description: Model realistic objects for a Motion SDK scene in TypeScript - cars, people, furniture, props - with extrude, lathe, loft, sweep, subdivision, booleans and SDF blends, the sedan and humanoid kits, glTF/GLB import with materials, and splat sampling of meshes. Use when boxes, capsules and cylinders look too crude, when a scene needs a car or a person, or when the user brings a Blender or glTF model.
 ---
 
 # Modelling
@@ -47,6 +47,10 @@ nodes = {
 ## Cost
 
 A sedan is about 40,000 triangles and takes about a second to build; a person is 60,000 to 80,000 and takes a few seconds (`voxel` 0.014 default; 0.03 is plenty at pixel-art scale). Each mesh is embedded in the scene JSON as base64 (a few hundred kB for a car and a person), so build them in a `.ts` script that emits the scene, not by hand. Meshes the camera never nears can use a smaller `detail` (sedan) or larger `voxel` (humanoid).
+
+## Splats
+
+To draw modelled objects as Gaussian splats, add `splats.meshes` with `partSplatMesh(parts, { role: { color } })`: the splat pass samples the triangles and bakes the cloud's `light` into them. Mesh and splat versions of a scene can share the same kit objects.
 
 ## Known Limits
 

@@ -33,7 +33,7 @@ A `Poly` has shared vertices and n-gon faces (`measure`, `isWatertight`, `weld`,
 - `sedan({ style: "sedan" | "wagon" })`: a body lofted through cross-sections with wheel arches, glass, window frames, panel gaps, sills, bumpers, lamps, grille, mirrors, plates and four wheels (lathe tyre, rim, spokes, brake disc). It faces -z and sits on y = 0.
 - `humanoid({ sex, height, pose, outfit })`: a smooth skin mesh from blended signed-distance limbs, with separate hands, head, eyes, hair, clothes and shoes. `poses.standing`, `poses.seated`, `poses.smoking` and `poses.walking` place the joints with two-bone IK, or give your own `Pose`. It faces +z.
 
-Both return `parts`: meshes with a material *role* (`paint`, `glass`, `skin`, `top`...). `partNodes(parts, { id, materials })` turns them into nodes under one group, `withUv(parts, roles)` gives chosen roles box UVs so a material `map` can detail them.
+Both return `parts`: meshes with a material *role* (`paint`, `glass`, `skin`, `top`...). `partNodes(parts, { id, materials })` turns them into nodes under one group, `withUv(parts, roles)` gives chosen roles box UVs so a material `map` can detail them, and `partSplatMesh(parts, look)` turns them into a splat model (below).
 
 ## Surface detail
 
@@ -50,6 +50,10 @@ scene.textures = { ...scene.textures, ...imp.textures };
 nodes = { ...nodes, ...gltfNodes(imp, { id: "chair", parent: { transform: { position: [1, 0, 0] } } }) };
 ```
 
+## Splats
+
+[Splat](/docs/features/splats) clouds sample meshes too: `splats.meshes` takes a glTF `src` and a colour per part, spreads splats over its triangles at the cloud's `spacing`, and bakes the cloud's `light` into them (shadows come from the cloud's SDF shapes). `partSplatMesh` builds the entry from kit parts.
+
 ## The rain street
 
-The kits are used by the rain street example (`examples/ts/rain-street.ts`) in a follow-up PR.
+`examples/ts/rain-street.ts` builds the woman on the bench, the parked sedan and the passing wagon with the kits; `rain-street-splats.ts` samples the woman and the sedan into the splat street.

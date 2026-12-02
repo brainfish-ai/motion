@@ -3961,6 +3961,82 @@ export interface SplatLight {
 }
 
 /**
+ * A glTF/GLB model whose surface is sampled into splats.
+ */
+export interface SplatMesh {
+  /**
+   * Scale the model so its largest side is this long, standing on its
+   * base (as `model.fit` does).
+   *
+   * Range: min 0.001, max 1000.
+   */
+  fit?: number | null;
+  /**
+   * Colour and noise per glTF mesh or node name. Only the named parts
+   * are sampled; when empty, every part is, in the default grey.
+   */
+  parts?: { [id: string]: SplatPart };
+  /**
+   * Offset of the model in the node's space.
+   * @default [0, 0, 0]
+   */
+  position?: Vec3;
+  /**
+   * Euler rotation in degrees (XYZ).
+   * @default [0, 0, 0]
+   */
+  rotation?: Vec3;
+  /**
+   * Uniform scale.
+   *
+   * Range: min 0.001, max 1000.
+   * @default 1
+   */
+  scale?: number;
+  /**
+   * Splat spacing for this model. Defaults to the cloud's `spacing`.
+   *
+   * Range: min 0.01, max 2.
+   */
+  spacing?: number | null;
+  /**
+   * The model: a path relative to the scene, a URL (browser) or a
+   * `data:model/gltf-binary;base64,` URI.
+   */
+  src: string;
+}
+
+/**
+ * Look of one part of a [`SplatMesh`].
+ */
+export interface SplatPart {
+  /**
+   * Surface colour.
+   * @default "#cccccc"
+   */
+  color?: Color;
+  /**
+   * Glows: skips the baked light.
+   * @default false
+   */
+  emissive?: boolean;
+  /**
+   * Colour variation from 3D noise, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  noise?: number;
+  /**
+   * Size of the noise features in world units.
+   *
+   * Range: min 0.01, max 100.
+   * @default 0.3
+   */
+  noise_scale?: number;
+}
+
+/**
  * A signed-distance primitive, centred on the shape's position. Single
  * key, like the mesh geometries.
  */
@@ -4143,6 +4219,12 @@ export interface Splats {
    * splats keep their plain shape colours.
    */
   light?: SplatLight | null;
+  /**
+   * Triangle meshes (glTF or GLB: Blender and modelling-kit exports)
+   * sampled into splats at the cloud's spacing, with the cloud's baked
+   * `light`. The shapes' signed-distance field casts their shadows.
+   */
+  meshes?: SplatMesh[];
   /**
    * Opacity multiplier, 0..1.
    *

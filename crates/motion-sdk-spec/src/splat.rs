@@ -17,6 +17,11 @@ pub struct Splats {
     /// the others.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub shapes: Vec<SplatShape>,
+    /// Triangle meshes (glTF or GLB: Blender and modelling-kit exports)
+    /// sampled into splats at the cloud's spacing, with the cloud's baked
+    /// `light`. The shapes' signed-distance field casts their shadows.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub meshes: Vec<SplatMesh>,
     /// A `.ply` (3D Gaussian Splatting export) or `.splat` file: a path
     /// relative to the scene, a URL (browser) or a data URI. Its splats
     /// are drawn along with the shapes' and are not re-lit.
@@ -49,12 +54,72 @@ impl Default for Splats {
     fn default() -> Self {
         Self {
             shapes: Vec::new(),
+            meshes: Vec::new(),
             src: None,
             spacing: 0.08,
             falloff: 1.0,
             scale: 1.0,
             opacity: 1.0,
             light: None,
+        }
+    }
+}
+
+/// A glTF/GLB model whose surface is sampled into splats.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SplatMesh {
+    /// The model: a path relative to the scene, a URL (browser) or a
+    /// `data:model/gltf-binary;base64,` URI.
+    pub src: String,
+    /// Colour and noise per glTF mesh or node name. Only the named parts
+    /// are sampled; when empty, every part is, in the default grey.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub parts: std::collections::BTreeMap<String, SplatPart>,
+    /// Scale the model so its largest side is this long, standing on its
+    /// base (as `model.fit` does).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.001, max = 1000.0))]
+    pub fit: Option<f32>,
+    /// Offset of the model in the node's space.
+    #[serde(default)]
+    pub position: Vec3,
+    /// Euler rotation in degrees (XYZ).
+    #[serde(default)]
+    pub rotation: Vec3,
+    /// Uniform scale.
+    #[serde(default = "one")]
+    #[schemars(range(min = 0.001, max = 1000.0))]
+    pub scale: f32,
+    /// Splat spacing for this model. Defaults to the cloud's `spacing`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.01, max = 2.0))]
+    pub spacing: Option<f32>,
+}
+
+/// Look of one part of a [`SplatMesh`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct SplatPart {
+    /// Surface colour.
+    pub color: Color,
+    /// Colour variation from 3D noise, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub noise: f32,
+    /// Size of the noise features in world units.
+    #[schemars(range(min = 0.01, max = 100.0))]
+    pub noise_scale: f32,
+    /// Glows: skips the baked light.
+    pub emissive: bool,
+}
+
+impl Default for SplatPart {
+    fn default() -> Self {
+        Self {
+            color: default_color(),
+            noise: 0.0,
+            noise_scale: default_noise_scale(),
+            emissive: false,
         }
     }
 }
