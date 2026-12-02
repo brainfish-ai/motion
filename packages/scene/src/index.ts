@@ -32,6 +32,7 @@ import type {
   Easing,
   Constraint,
   Geometry,
+  Html,
   Ik,
   Keyframe,
   Light,
@@ -397,13 +398,64 @@ export function bones<const S extends string, Id extends string = SvgIds<S>>(
   return rig;
 }
 
+/** An `html` node, remembering its element ids for `parts()`. */
+export type HtmlNode<Id extends string = string> = Node & { html: Html; readonly __ids?: Id };
+
+/** Options for `html()`: layout viewport, 3D slab depth, layer step, anchor, material, plus node fields. */
+export interface HtmlOptions<Id extends string = string> extends Omit<Node, "html" | "with"> {
+  /** Width in world units of the root layout container (default `viewport[0] * 0.005`). */
+  width?: number;
+  /** CSS layout viewport `[width, height]` in pixels (`0` height = auto). */
+  viewport?: [number, number];
+  /** Default 3D slab thickness in world units (default `0.06`). */
+  depth?: number;
+  /** Default Z lift per nested container with a visible surface (default `0.025`). */
+  layer_step?: number;
+  /** Origin fraction from top-left (default `[0.5, 0.5]`, centred). */
+  anchor?: [number, number];
+  /** Default base material for generated 3D panels. */
+  material?: string;
+  /** Node overrides per HTML element `id`, e.g. `{ cta: { interactive: true } }`. */
+  with?: Partial<Record<Id, Node>>;
+}
+
 /**
- * Track targets for a drawing's parts: `parts("pip", pip)("arm")` is
- * `"pip#arm"`, autocompleting the drawing's ids.
+ * A node that lays out HTML + CSS (Flexbox/Grid/Block) with `taffy` and
+ * expands elements into real 3D `rounded_box` panels and `text` nodes. Every
+ * element with an `id` becomes `<node>#<id>` wrapped under `<node>#<id>.rest`,
+ * so `parts("ui", card)("cta")` autocompletes `"ui#cta"` for keyframe tracks.
+ */
+export function html<const S extends string, Id extends string = SvgIds<S>>(
+  src: S,
+  options: HtmlOptions<NoInfer<Id>> = {},
+): HtmlNode<Id> {
+  const { width, viewport, depth, layer_step, anchor, material, with: overrides, ...node } = options;
+  const spec: Html = { src };
+  if (width !== undefined) spec.width = width;
+  if (viewport !== undefined) spec.viewport = viewport;
+  if (depth !== undefined) spec.depth = depth;
+  if (layer_step !== undefined) spec.layer_step = layer_step;
+  if (anchor !== undefined) spec.anchor = anchor;
+  if (material !== undefined) spec.material = material;
+  const out: HtmlNode<Id> = { ...node, html: spec };
+  if (overrides && Object.keys(overrides).length) out.with = overrides as Record<string, Node>;
+  return out;
+}
+
+/** The `id` attributes in HTML markup, in document order. */
+export function htmlIds(markup: string): string[] {
+  return [...markup.matchAll(/<([A-Za-z][\w:-]*)\s[^>]*?\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(
+    (m) => m[2] ?? m[3] ?? "",
+  );
+}
+
+/**
+ * Track targets for a drawing's or HTML layout's parts: `parts("pip", pip)("arm")`
+ * or `parts("card", ui)("cta")` autocompletes the element ids.
  */
 export function parts<N extends string, const S extends string = string, Id extends string = SvgIds<S>>(
   nodeId: N,
-  _drawing?: S | SvgNode<Id> | SvgFile<Id>,
+  _drawing?: S | SvgNode<Id> | HtmlNode<Id> | SvgFile<Id>,
 ): <P extends Id>(id: P) => `${N}#${P}` {
   return (id) => `${nodeId}#${id}`;
 }

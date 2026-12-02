@@ -13,7 +13,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["webgpu", "authoring", "svg", "stylise"]
+default = ["webgpu", "authoring", "svg", "html", "stylise"]
 # Browser backends. Each build gets one: the small WebGPU player, a WebGPU
 # authoring bundle, and a WebGL2 fallback bundle (wgpu-core + naga, with
 # authoring); the loader fetches only the one it needs.
@@ -35,6 +35,9 @@ authoring = [
 # SVG drawings (`svg` nodes) in the browser: in the authoring and WebGL2
 # bundles (scripts/build-wasm.sh), not the lean player.
 svg = ["authoring", "motion-sdk-spec/svg"]
+# HTML/CSS 3D layouts (`html` nodes) in the browser: in the authoring and
+# WebGL2 bundles, not the lean player.
+html = ["authoring", "motion-sdk-spec/html"]
 # Stylise pass and light shafts (`post.stylise`, `post.rays`) in the
 # browser: in the authoring and WebGL2 bundles, not the lean player.
 stylise = ["authoring", "motion-sdk-render/stylise"]

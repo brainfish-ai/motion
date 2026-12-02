@@ -653,8 +653,8 @@ fn check_templates(cx: &mut Ctx, authored: &Scene) {
                 let empty = if field == "params" {
                     node.params.is_empty()
                 } else {
-                    // (SVG drawings take `with` per part too.)
-                    node.with.is_empty() || draws_svg(node)
+                    // (SVG drawings and HTML 3D layouts take `with` per part too.)
+                    node.with.is_empty() || draws_svg(node) || draws_html(node)
                 };
                 if !empty {
                     cx.report.warn(
@@ -1580,6 +1580,15 @@ fn draws_svg(node: &crate::Node) -> bool {
 }
 #[cfg(not(feature = "svg"))]
 fn draws_svg(_: &crate::Node) -> bool {
+    false
+}
+
+#[cfg(feature = "html")]
+fn draws_html(node: &crate::Node) -> bool {
+    node.html.is_some()
+}
+#[cfg(not(feature = "html"))]
+fn draws_html(_: &crate::Node) -> bool {
     false
 }
 

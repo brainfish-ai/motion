@@ -62,9 +62,9 @@ fi
 for bundle in "${bundles[@]}"; do
   case "$bundle" in
     webgpu) features=webgpu ;;
-    # Authoring and the WebGL2 fallback include SVG drawings and the stylise pass.
-    webgpu-authoring) features=webgpu,authoring,svg,stylise ;;
-    webgl) features=webgl,authoring,svg,stylise ;;
+    # Authoring and the WebGL2 fallback include SVG drawings, HTML 3D layouts and the stylise pass.
+    webgpu-authoring) features=webgpu,authoring,svg,html,stylise ;;
+    webgl) features=webgl,authoring,svg,html,stylise ;;
     *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2

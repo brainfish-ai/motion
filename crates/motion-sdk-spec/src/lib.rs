@@ -20,6 +20,8 @@ pub mod export;
 pub mod expr;
 #[cfg(feature = "authoring")]
 pub mod gradient;
+#[cfg(feature = "html")]
+pub mod html;
 pub mod instancing;
 pub mod light;
 pub mod material;
@@ -61,6 +63,8 @@ pub use easing::*;
 pub use export::*;
 #[cfg(feature = "authoring")]
 pub use gradient::Gradient;
+#[cfg(feature = "html")]
+pub use html::Html;
 pub use instancing::*;
 pub use light::*;
 pub use material::*;

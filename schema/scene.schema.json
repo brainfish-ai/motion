@@ -2473,6 +2473,65 @@
       },
       "type": "object"
     },
+    "Html": {
+      "additionalProperties": false,
+      "description": "An HTML + CSS layout expanded into 3D `rounded_box` and `text` nodes.",
+      "properties": {
+        "anchor": {
+          "description": "Origin point of the laid-out root box as fractions from its top-left\ncorner (default `[0.5, 0.5]`, centred).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "depth": {
+          "description": "Default 3D slab thickness in world units for elements with a visible\nbackground or border (default `0.06`). Override per element with\n`data-depth`.",
+          "format": "float",
+          "type": "number"
+        },
+        "layer_step": {
+          "description": "Default Z lift in world units added for each nested container with a\nvisible surface, so child cards/buttons protrude cleanly in front of\ntheir parent without z-fighting (default `0.025`).",
+          "format": "float",
+          "type": "number"
+        },
+        "material": {
+          "description": "Default base material for generated 3D panels (e.g. `\"preset:matte\"`\nor a named material in `scene.materials`). Default: generated satin\nPBR material (`roughness: 0.38`, `metalness: 0.05`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "HTML markup (with optional `<style>...</style>`), or a file path\nrelative to the scene (the CLI inlines file paths automatically).",
+          "type": "string"
+        },
+        "viewport": {
+          "description": "CSS layout viewport `[width, height]` in pixels. Default: `[800, 0]`\nwhere height `0` means auto-size vertically to fit content.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "width": {
+          "description": "Width in world units of the root layout viewport (height follows the\nlaid-out aspect ratio). Default: `viewport[0] * 0.005` (4.0 units for\nan 800 px viewport).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "type": "object"
+    },
     "Ik": {
       "additionalProperties": false,
       "description": "Inverse kinematics: turn the bones above this node (the chain's end,\ne.g. an ankle) so it reaches `target`. Without a `pole` the chain bends\nin the screen plane (2D rigs).",
@@ -3854,6 +3913,17 @@
             }
           ],
           "description": "Ride a path from `paths` (adds to `transform.position`; turns to\nface along the path)."
+        },
+        "html": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Html"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An HTML + CSS Flexbox/Grid layout expanded into 3D `rounded_box` and\n`text` nodes `<id>#<element id>` under this one (see `Html`)."
         },
         "ik": {
           "anyOf": [
