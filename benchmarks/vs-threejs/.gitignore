@@ -1,0 +1,9 @@
+node_modules
+node_modules/
+dist/
+previews/
+scenes-out/
+results/**
+!results/summary.csv
+!results/parity-summary.json
+!results/blender-parity-summary.json

@@ -1,0 +1,5000 @@
+[
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "AnimationAction"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "AnimationClip"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "AnimationMixer"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "AnimationObjectGroup"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "AnimationUtils"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "BooleanKeyframeTrack"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "ColorKeyframeTrack"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "KeyframeTrack"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "NumberKeyframeTrack"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "PropertyBinding"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "PropertyMixer"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "QuaternionKeyframeTrack"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "StringKeyframeTrack"
+},
+{
+"section": "Core",
+"category": "Animation",
+"sub": null,
+"cls": "VectorKeyframeTrack"
+},
+{
+"section": "Core",
+"category": "Audio",
+"sub": null,
+"cls": "Audio"
+},
+{
+"section": "Core",
+"category": "Audio",
+"sub": null,
+"cls": "AudioAnalyser"
+},
+{
+"section": "Core",
+"category": "Audio",
+"sub": null,
+"cls": "AudioContext"
+},
+{
+"section": "Core",
+"category": "Audio",
+"sub": null,
+"cls": "AudioListener"
+},
+{
+"section": "Core",
+"category": "Audio",
+"sub": null,
+"cls": "PositionalAudio"
+},
+{
+"section": "Core",
+"category": "Cameras",
+"sub": null,
+"cls": "ArrayCamera"
+},
+{
+"section": "Core",
+"category": "Cameras",
+"sub": null,
+"cls": "Camera"
+},
+{
+"section": "Core",
+"category": "Cameras",
+"sub": null,
+"cls": "CubeCamera"
+},
+{
+"section": "Core",
+"category": "Cameras",
+"sub": null,
+"cls": "OrthographicCamera"
+},
+{
+"section": "Core",
+"category": "Cameras",
+"sub": null,
+"cls": "PerspectiveCamera"
+},
+{
+"section": "Core",
+"category": "Cameras",
+"sub": null,
+"cls": "StereoCamera"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "BufferGeometry"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Clock"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "EventDispatcher"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Float16BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Float32BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "GLBufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "InstancedBufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "InstancedBufferGeometry"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "InstancedInterleavedBuffer"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Int16BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Int32BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Int8BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "InterleavedBuffer"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "InterleavedBufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Layers"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Object3D"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Raycaster"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "RenderTarget"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "RenderTarget3D"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Timer"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Uint16BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Uint32BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Uint8BufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Uint8ClampedBufferAttribute"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "Uniform"
+},
+{
+"section": "Core",
+"category": "Core",
+"sub": null,
+"cls": "UniformsGroup"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "ArcCurve"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "CatmullRomCurve3"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "Controls"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "CubicBezierCurve"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "CubicBezierCurve3"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "Curve"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "CurvePath"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "DataUtils"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "Earcut"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "EllipseCurve"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "ImageUtils"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "LineCurve"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "LineCurve3"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "PMREMGenerator"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "Path"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "QuadraticBezierCurve"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "QuadraticBezierCurve3"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "Shape"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "ShapePath"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "ShapeUtils"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "SplineCurve"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "TextureUtils"
+},
+{
+"section": "Core",
+"category": "Extras",
+"sub": null,
+"cls": "Interpolations"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "BoxGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "CapsuleGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "CircleGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "ConeGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "CylinderGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "DodecahedronGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "EdgesGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "ExtrudeGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "IcosahedronGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "LatheGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "OctahedronGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "PlaneGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "PolyhedronGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "RingGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "ShapeGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "SphereGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "TetrahedronGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "TorusGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "TorusKnotGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "TubeGeometry"
+},
+{
+"section": "Core",
+"category": "Geometries",
+"sub": null,
+"cls": "WireframeGeometry"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "ArrowHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "AxesHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "Box3Helper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "BoxHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "CameraHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "DirectionalLightHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "GridHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "HemisphereLightHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "PlaneHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "PointLightHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "PolarGridHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "SkeletonHelper"
+},
+{
+"section": "Core",
+"category": "Helpers",
+"sub": null,
+"cls": "SpotLightHelper"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "AmbientLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "DirectionalLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "DirectionalLightShadow"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "HemisphereLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "IESSpotLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "Light"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "LightProbe"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "LightShadow"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "PointLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "PointLightShadow"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "ProjectorLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "RectAreaLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "SpotLight"
+},
+{
+"section": "Core",
+"category": "Lights",
+"sub": null,
+"cls": "SpotLightShadow"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "AnimationLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "AudioLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "BufferGeometryLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "Cache"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "CompressedTextureLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "CubeTextureLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "DataTextureLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "FileLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "ImageBitmapLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "ImageLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "Loader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "LoaderUtils"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "LoadingManager"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "MaterialLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "NodeLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "NodeMaterialLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "NodeObjectLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "ObjectLoader"
+},
+{
+"section": "Core",
+"category": "Loaders",
+"sub": null,
+"cls": "TextureLoader"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "Line2NodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "LineBasicMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "LineBasicNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "LineDashedMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "LineDashedNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "Material"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshBasicMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshBasicNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshDepthMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshDistanceMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshLambertMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshLambertNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshMatcapMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshMatcapNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshNormalMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshNormalNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshPhongMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshPhongNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshPhysicalMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshPhysicalNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshSSSNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshStandardMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshStandardNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshToonMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "MeshToonNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "NodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "NodeMaterialInstance"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "NodeMaterialObserver"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "PointsMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "PointsNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "RawShaderMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "SSSLightingModel"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "ShaderMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "ShadowMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "ShadowNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "SpriteMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "SpriteNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Materials",
+"sub": null,
+"cls": "VolumeNodeMaterial"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "BezierInterpolant"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Box2"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Box3"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Color"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "CubicInterpolant"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Cylindrical"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "DiscreteInterpolant"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Euler"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Frustum"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "FrustumArray"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Interpolant"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Line3"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "LinearInterpolant"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "MathUtils"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Matrix2"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Matrix3"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Matrix4"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Plane"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Quaternion"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "QuaternionLinearInterpolant"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Ray"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Sphere"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Spherical"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "SphericalHarmonics3"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Triangle"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Vector2"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Vector3"
+},
+{
+"section": "Core",
+"category": "Math",
+"sub": null,
+"cls": "Vector4"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "AONode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "AmbientLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "AnalyticLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ArrayElementNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ArrayNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "AssignNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "AtomicFunctionNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "AttributeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BarrierNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BasicEnvironmentNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BasicLightMapNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BasicLightingModel"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BitcastNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BitcountNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BufferAttributeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BufferNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BuiltinNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BumpMapNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "BypassNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ClippingNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "CodeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ColorSpaceNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ComputeBuiltinNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ComputeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ConditionalNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ConstNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ContextNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ConvertNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "CubeMapNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "CubeTextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "DirectionalLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "EnvironmentNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "EventNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ExpressionNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "FlipNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "FrontFacingNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "FunctionCallNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "FunctionNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "FunctionOverloadingNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "GLSLNodeFunction"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "GLSLNodeParser"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "HemisphereLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "IESSpotLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "IndexNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "InputNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "InspectorNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "IrradianceNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "IsolateNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "JoinNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "LightProbeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "LightingContextNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "LightingModel"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "LightingNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "LightsNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "LoopNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "MRTNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "MaterialNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "MaterialReferenceNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "MathNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "MaxMipLevelNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "MemberNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ModelNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "Node"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeAttribute"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeBuilder"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeCache"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeCode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeError"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeFrame"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeFunction"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeFunctionInput"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeParser"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeUniform"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeVar"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NodeVarying"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "NormalMapNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "Object3DNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "OperatorNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "OutputStructNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "OverrideContextNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PMREMNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PackFloatNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "Packed4x8IntegerNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ParameterNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PassMultipleTextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PassNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PassTextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PhongLightingModel"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PhysicalLightingModel"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PointLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PointShadowNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PointUVNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ProjectorLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "PropertyNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "RTTNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "RangeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "RectAreaLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ReferenceAttributeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ReferenceBaseNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ReferenceElementNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ReferenceNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ReflectorNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "RenderOutputNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "RendererReferenceNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "RotateNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "SampleNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ScreenNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "SetNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ShadowBaseNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ShadowMaskModel"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ShadowNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "SplitNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "SpotLightNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StackNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StackTrace"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StorageArrayElementNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StorageBufferNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StorageTexture3DNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StorageTextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StructNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "StructTypeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "SubBuildNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "SubgroupFunctionNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "TempNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "Texture3DNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "TextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "TextureSizeNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ToneMappingNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ToonLightingModel"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ToonOutlinePassNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "UniformArrayElementNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "UniformArrayNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "UniformGroupNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "UniformNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "UnpackFloatNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "UserDataNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "VarNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "VaryingNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "VelocityNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "VertexColorNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ViewportDepthNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ViewportDepthTextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ViewportSharedTextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "ViewportTextureNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "VolumetricLightingModel"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "WorkgroupInfoElementNode"
+},
+{
+"section": "Core",
+"category": "Nodes",
+"sub": null,
+"cls": "WorkgroupInfoNode"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "BatchedMesh"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "Bone"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "ClippingGroup"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "Group"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "InstancedMesh"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "LOD"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "Line"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "LineLoop"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "LineSegments"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "Mesh"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "Points"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "Skeleton"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "SkinnedMesh"
+},
+{
+"section": "Core",
+"category": "Objects",
+"sub": null,
+"cls": "Sprite"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "Backend"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "BlendMode"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "BundleGroup"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "CanvasTarget"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "CubeRenderTarget"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "DirectRenderPipeline"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "GLSLNodeBuilder"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "IndirectStorageBufferAttribute"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "Info"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "InspectorBase"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "PostProcessing"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "QuadMesh"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "ReadbackBuffer"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "RenderPipeline"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "Renderer"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "StandardDrawingPipeline"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "StandardNodeLibrary"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "Storage3DTexture"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "StorageArrayTexture"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "StorageBufferAttribute"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "StorageInstancedBufferAttribute"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "StorageTexture"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "TimestampQueryPool"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WGSLNodeBuilder"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WGSLNodeFunction"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WGSLNodeParser"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGL3DRenderTarget"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGLArrayRenderTarget"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGLCubeRenderTarget"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGLRenderTarget"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGLRenderer"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGLTimestampQueryPool"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGPURenderer"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebGPUTimestampQueryPool"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebXRDepthSensing"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "WebXRManager"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "XRManager"
+},
+{
+"section": "Core",
+"category": "Renderers",
+"sub": null,
+"cls": "UniformsUtils"
+},
+{
+"section": "Core",
+"category": "Scenes",
+"sub": null,
+"cls": "Fog"
+},
+{
+"section": "Core",
+"category": "Scenes",
+"sub": null,
+"cls": "FogExp2"
+},
+{
+"section": "Core",
+"category": "Scenes",
+"sub": null,
+"cls": "Scene"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "CanvasTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "CompressedArrayTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "CompressedCubeTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "CompressedTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "CubeDepthTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "CubeTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "Data3DTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "DataArrayTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "DataTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "DepthTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "ExternalTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "FramebufferTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "HTMLTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "Source"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "Texture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "TextureSource"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "VideoFrameTexture"
+},
+{
+"section": "Core",
+"category": "Textures",
+"sub": null,
+"cls": "VideoTexture"
+},
+{
+"section": "Addons",
+"category": "Animation",
+"sub": null,
+"cls": "AnimationClipCreator"
+},
+{
+"section": "Addons",
+"category": "Animation",
+"sub": null,
+"cls": "CCDIKHelper"
+},
+{
+"section": "Addons",
+"category": "Animation",
+"sub": null,
+"cls": "CCDIKSolver"
+},
+{
+"section": "Addons",
+"category": "Capabilities",
+"sub": null,
+"cls": "WebGL"
+},
+{
+"section": "Addons",
+"category": "Capabilities",
+"sub": null,
+"cls": "WebGPU"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "ArcballControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "DragControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "FirstPersonControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "FlyControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "MapControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "OrbitControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "PointerLockControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "TrackballControls"
+},
+{
+"section": "Addons",
+"category": "Controls",
+"sub": null,
+"cls": "TransformControls"
+},
+{
+"section": "Addons",
+"category": "Csm",
+"sub": null,
+"cls": "CSM"
+},
+{
+"section": "Addons",
+"category": "Csm",
+"sub": null,
+"cls": "CSMFrustum"
+},
+{
+"section": "Addons",
+"category": "Csm",
+"sub": null,
+"cls": "CSMHelper"
+},
+{
+"section": "Addons",
+"category": "Csm",
+"sub": null,
+"cls": "CSMShadowNode"
+},
+{
+"section": "Addons",
+"category": "Csm",
+"sub": null,
+"cls": "CSMShader"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "CinquefoilKnot"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "DecoratedTorusKnot4a"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "DecoratedTorusKnot4b"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "DecoratedTorusKnot5a"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "DecoratedTorusKnot5c"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "FigureEightPolynomialKnot"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "GrannyKnot"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "HeartCurve"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "HelixCurve"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "KnotCurve"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "NURBSCurve"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "NURBSSurface"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "NURBSVolume"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "TorusKnot"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "TrefoilKnot"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "TrefoilPolynomialKnot"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "VivianiCurve"
+},
+{
+"section": "Addons",
+"category": "Curves",
+"sub": null,
+"cls": "NURBSUtils"
+},
+{
+"section": "Addons",
+"category": "Effects",
+"sub": null,
+"cls": "AnaglyphEffect"
+},
+{
+"section": "Addons",
+"category": "Effects",
+"sub": null,
+"cls": "AsciiEffect"
+},
+{
+"section": "Addons",
+"category": "Effects",
+"sub": null,
+"cls": "OutlineEffect"
+},
+{
+"section": "Addons",
+"category": "Effects",
+"sub": null,
+"cls": "ParallaxBarrierEffect"
+},
+{
+"section": "Addons",
+"category": "Effects",
+"sub": null,
+"cls": "StereoEffect"
+},
+{
+"section": "Addons",
+"category": "Environments",
+"sub": null,
+"cls": "ColorEnvironment"
+},
+{
+"section": "Addons",
+"category": "Environments",
+"sub": null,
+"cls": "DebugEnvironment"
+},
+{
+"section": "Addons",
+"category": "Environments",
+"sub": null,
+"cls": "RoomEnvironment"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "DRACOExporter"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "EXRExporter"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "GLTFExporter"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "KTX2Exporter"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "OBJExporter"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "PLYExporter"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "STLExporter"
+},
+{
+"section": "Addons",
+"category": "Exporters",
+"sub": null,
+"cls": "USDZExporter"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "BenchGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "CarGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "CityGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "FaceFrame"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "ForestGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "HydrantGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "PersonGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "SidewalkGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "SkyscraperGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "StreetTreeGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "StreetlightGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "TerrainGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "TrafficlightGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "TrashcanGenerator"
+},
+{
+"section": "Addons",
+"category": "Generators",
+"sub": null,
+"cls": "TreeGenerator"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "BoxLineGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "ConvexGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "DecalGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "LoftGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "ParametricGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "RoundedBoxGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "TeapotGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "TextGeometry"
+},
+{
+"section": "Addons",
+"category": "Geometries",
+"sub": null,
+"cls": "ParametricFunctions"
+},
+{
+"section": "Addons",
+"category": "Gpgpu",
+"sub": null,
+"cls": "BitonicSort"
+},
+{
+"section": "Addons",
+"category": "Gpgpu",
+"sub": null,
+"cls": "CountingSort"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "AnimationPathHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "LightProbeGridHelperWebGL"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "LightProbeHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "OctreeHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "PositionalAudioHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "RapierHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "RectAreaLightHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "TextureHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "VertexNormalsHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "VertexTangentsHelper"
+},
+{
+"section": "Addons",
+"category": "Helpers",
+"sub": null,
+"cls": "ViewHelper"
+},
+{
+"section": "Addons",
+"category": "Inspector",
+"sub": null,
+"cls": "ColorWheel"
+},
+{
+"section": "Addons",
+"category": "Inspector",
+"sub": null,
+"cls": "LUT3DStyle"
+},
+{
+"section": "Addons",
+"category": "Inspector",
+"sub": null,
+"cls": "Module"
+},
+{
+"section": "Addons",
+"category": "Inspector",
+"sub": null,
+"cls": "Tab"
+},
+{
+"section": "Addons",
+"category": "Interaction",
+"sub": null,
+"cls": "InteractionManager"
+},
+{
+"section": "Addons",
+"category": "Interactive",
+"sub": null,
+"cls": "HTMLMesh"
+},
+{
+"section": "Addons",
+"category": "Interactive",
+"sub": null,
+"cls": "InteractiveGroup"
+},
+{
+"section": "Addons",
+"category": "Interactive",
+"sub": null,
+"cls": "SelectionBox"
+},
+{
+"section": "Addons",
+"category": "Interactive",
+"sub": null,
+"cls": "SelectionHelper"
+},
+{
+"section": "Addons",
+"category": "Lighting",
+"sub": null,
+"cls": "ClusteredLighting"
+},
+{
+"section": "Addons",
+"category": "Lighting",
+"sub": null,
+"cls": "DynamicLighting"
+},
+{
+"section": "Addons",
+"category": "Lighting",
+"sub": null,
+"cls": "LightMapper"
+},
+{
+"section": "Addons",
+"category": "Lighting",
+"sub": null,
+"cls": "LightProbeGrid"
+},
+{
+"section": "Addons",
+"category": "Lighting",
+"sub": null,
+"cls": "LightProbeGridWebGL"
+},
+{
+"section": "Addons",
+"category": "Lighting",
+"sub": null,
+"cls": "VXGINode"
+},
+{
+"section": "Addons",
+"category": "Lighting",
+"sub": null,
+"cls": "VXGIVolume"
+},
+{
+"section": "Addons",
+"category": "Lights",
+"sub": null,
+"cls": "LightProbeGenerator"
+},
+{
+"section": "Addons",
+"category": "Lights",
+"sub": null,
+"cls": "RectAreaLightTexturesLib"
+},
+{
+"section": "Addons",
+"category": "Lights",
+"sub": null,
+"cls": "RectAreaLightUniformsLib"
+},
+{
+"section": "Addons",
+"category": "Lights",
+"sub": null,
+"cls": "SunLight"
+},
+{
+"section": "Addons",
+"category": "Lights",
+"sub": null,
+"cls": "SunLightNode"
+},
+{
+"section": "Addons",
+"category": "Lights",
+"sub": null,
+"cls": "SunLightShadow"
+},
+{
+"section": "Addons",
+"category": "Lights",
+"sub": null,
+"cls": "SunShadowNode"
+},
+{
+"section": "Addons",
+"category": "Lines",
+"sub": null,
+"cls": "Line2"
+},
+{
+"section": "Addons",
+"category": "Lines",
+"sub": null,
+"cls": "LineGeometry"
+},
+{
+"section": "Addons",
+"category": "Lines",
+"sub": null,
+"cls": "LineMaterial"
+},
+{
+"section": "Addons",
+"category": "Lines",
+"sub": null,
+"cls": "LineSegments2"
+},
+{
+"section": "Addons",
+"category": "Lines",
+"sub": null,
+"cls": "LineSegmentsGeometry"
+},
+{
+"section": "Addons",
+"category": "Lines",
+"sub": null,
+"cls": "Wireframe"
+},
+{
+"section": "Addons",
+"category": "Lines",
+"sub": null,
+"cls": "WireframeGeometry2"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "AMFLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "BVHLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "ColladaComposer"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "ColladaLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "ColladaParser"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "DDSLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "DRACOLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "EXRLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "FBXLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "Font"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "FontLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "GCodeLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "GLTFGaussianSplatLoaderExtension"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "GLTFLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "GaussianSplatPLYLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "HDRCubeTextureLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "HDRLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "IESLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "JXLLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "KMZLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "KSPLATLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "KTX2Loader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "KTXLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "LDrawLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "LUT3dlLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "LUTCubeLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "LUTImageLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "LWOLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "MD2Loader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "MDDLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "MTLLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "MaterialXLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "NRRDLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "OBJLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "PCDLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "PDBLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "PLYLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "PVRLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "Rhino3dmLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "SPLATLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "SPZLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "STLLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "SVGLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "TDSLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "TGALoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "TIFFLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "TTFLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "ThreeMFLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "USDComposer"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "USDLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "UltraHDRLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "VOXLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "VRMLLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "VTKLoader"
+},
+{
+"section": "Addons",
+"category": "Loaders",
+"sub": null,
+"cls": "XYZLoader"
+},
+{
+"section": "Addons",
+"category": "Materials",
+"sub": null,
+"cls": "LDrawConditionalLineMaterial"
+},
+{
+"section": "Addons",
+"category": "Materials",
+"sub": null,
+"cls": "WoodNodeMaterial"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "Capsule"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "ColorConverter"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "ConvexHull"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "ImprovedNoise"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "Lut"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "MeshSurfaceSampler"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "OBB"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "Octree"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "SimplexNoise"
+},
+{
+"section": "Addons",
+"category": "Math",
+"sub": null,
+"cls": "ColorSpaces"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "ConvexObjectBreaker"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "GPUComputationRenderer"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "Gyroscope"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "MD2Character"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "MD2CharacterComplex"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "MorphAnimMesh"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "MorphBlendMesh"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "ProgressiveLightMap"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "RollerCoasterGeometry"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "RollerCoasterLiftersGeometry"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "RollerCoasterShadowGeometry"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "Sculptor"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "SkyGeometry"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "TileCreasedNormalsPlugin"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "TreesGeometry"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "TubePainter"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "Volume"
+},
+{
+"section": "Addons",
+"category": "Misc",
+"sub": null,
+"cls": "VolumeSlice"
+},
+{
+"section": "Addons",
+"category": "Modifiers",
+"sub": null,
+"cls": "EdgeSplitModifier"
+},
+{
+"section": "Addons",
+"category": "Modifiers",
+"sub": null,
+"cls": "Flow"
+},
+{
+"section": "Addons",
+"category": "Modifiers",
+"sub": null,
+"cls": "InstancedFlow"
+},
+{
+"section": "Addons",
+"category": "Modifiers",
+"sub": null,
+"cls": "SimplifyModifier"
+},
+{
+"section": "Addons",
+"category": "Modifiers",
+"sub": null,
+"cls": "TessellateModifier"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "GaussianSplat"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "GroundedSkybox"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "Lensflare"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "LensflareElement"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "LensflareMesh"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "MarchingCubes"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "Reflector"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "ReflectorForSSRPass"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "Refractor"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "ShadowMesh"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "Sky"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "SkyMesh"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "Water"
+},
+{
+"section": "Addons",
+"category": "Objects",
+"sub": null,
+"cls": "WaterMesh"
+},
+{
+"section": "Addons",
+"category": "Physics",
+"sub": null,
+"cls": "AmmoPhysics"
+},
+{
+"section": "Addons",
+"category": "Physics",
+"sub": null,
+"cls": "JoltPhysics"
+},
+{
+"section": "Addons",
+"category": "Physics",
+"sub": null,
+"cls": "RapierPhysics"
+},
+{
+"section": "Addons",
+"category": "Pipelines",
+"sub": null,
+"cls": "MeshletDrawingPipeline"
+},
+{
+"section": "Addons",
+"category": "Pipelines",
+"sub": null,
+"cls": "VisibilityBufferDrawingPipeline"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "AfterimagePass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "BloomPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "BokehPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "ClearMaskPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "ClearPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "CubeTexturePass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "DotScreenPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "EffectComposer"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "FXAAPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "FilmPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "FullScreenQuad"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "GTAOPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "GlitchPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "HalftonePass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "LUTPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "MaskPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "OutlinePass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "OutputPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "Pass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "RenderPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "RenderPixelatedPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "RenderTransitionPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "SAOPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "SMAAPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "SSAARenderPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "SSAOPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "SSRPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "SavePass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "ShaderPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "TAARenderPass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "TexturePass"
+},
+{
+"section": "Addons",
+"category": "Postprocessing",
+"sub": null,
+"cls": "UnrealBloomPass"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "CSS2DObject"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "CSS2DRenderer"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "CSS3DObject"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "CSS3DRenderer"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "CSS3DSprite"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "Projector"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "SVGObject"
+},
+{
+"section": "Addons",
+"category": "Renderers",
+"sub": null,
+"cls": "SVGRenderer"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "ACESFilmicToneMappingShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "AfterimageShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "BasicShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "BleachBypassShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "BlendShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "BokehShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "BokehShader2"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "BrightnessContrastShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "ColorCorrectionShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "ColorifyShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "ConvolutionShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "CopyShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "DOFMipMapShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "DepthLimitedBlurShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "DigitalGlitch"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "DotScreenShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "ExposureShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "FXAAShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "FilmShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "FocusShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "FreiChenShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "GTAOShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "GammaCorrectionShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "HalftoneShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "HorizontalBlurShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "HorizontalTiltShiftShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "HueSaturationShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "KaleidoShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "LuminosityHighPassShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "LuminosityShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "MirrorShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "NormalMapShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "OutputShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "PoissonDenoiseShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "RGBShiftShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "SAOShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "SMAAShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "SSAOShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "SSRShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "SepiaShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "SobelOperatorShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "SubsurfaceScatteringShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "TriangleBlurShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "UnpackDepthRGBAShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "VelocityShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "VerticalBlurShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "VerticalTiltShiftShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "VignetteShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "VolumeShader"
+},
+{
+"section": "Addons",
+"category": "Shaders",
+"sub": null,
+"cls": "WaterRefractionShader"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "AfterImageNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "AmbientLightDataNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "AnaglyphPassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "BilateralBlurNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "BloomNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "ChromaticAberrationNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "ClusteredLightsNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "DenoiseNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "DepthOfFieldNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "DirectionalLightDataNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "DotScreenNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "DynamicLightsNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "EnvMapCDFGenerator"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "FSR1Node"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "FXAANode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "FilmNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "GTAONode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "GaussianBlurNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "GodraysNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "HemisphereLightDataNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "ImportanceSampledEnvironment"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "LensflareNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "Lut3DNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "OITPassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "OutlineNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "ParallaxBarrierPassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "PixelationPassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "PointLightDataNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "RGBShiftNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "RecurrentDenoiseNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "RetroPassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SMAANode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SSAAPassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SSAONode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SSGINode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SSRNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SSSNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SharpenNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SobelOperatorNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SpotLightDataNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "StereoCompositePassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "StereoPassNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "TAAUNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "TRAANode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "TemporalReprojectNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "TileShadowNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "TileShadowNodeHelper"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "TransitionNode"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "WebGLNodesHandler"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "Bayer"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "GroundedSkybox"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "Raymarching"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "SoftParticles"
+},
+{
+"section": "Addons",
+"category": "TSL",
+"sub": null,
+"cls": "VoronoiNoise"
+},
+{
+"section": "Addons",
+"category": "Textures",
+"sub": null,
+"cls": "FlakesTexture"
+},
+{
+"section": "Addons",
+"category": "Transpiler",
+"sub": null,
+"cls": "Transpiler"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "LDrawUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "SceneOptimizer"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "ShadowMapViewer"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "WorkerPool"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "BufferGeometryUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "CameraUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "ColorUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "GeometryCompressionUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "GeometryUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "MeshletGeometryUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "SceneUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "SkeletonUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "SortUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "UVsDebug"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "WebGLTextureUtils"
+},
+{
+"section": "Addons",
+"category": "Utils",
+"sub": null,
+"cls": "WebGPUTextureUtils"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "ARButton"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "OculusHandModel"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "OculusHandPointerModel"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "VRButton"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRButton"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRControllerModel"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRControllerModelFactory"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XREstimatedLight"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRHandMeshModel"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRHandModel"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRHandModelFactory"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRHandPrimitiveModel"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "XRPlanes"
+},
+{
+"section": "Addons",
+"category": "Webxr",
+"sub": null,
+"cls": "Text2D"
+}
+]
