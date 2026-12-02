@@ -80,13 +80,16 @@ for bundle in "${bundles[@]}"; do
     # welds big functions together and compresses badly: capping it at small
     # functions (-ocimfs) trims tens of KB brotli. Memory is our own (not
     # imported), so it starts zeroed and Rust leaves the low 1 KB unused.
+    # Functions are laid out by name, so the monomorphizations of one generic
+    # and the functions of one module sit together and compress far better
+    # (about 7 KB brotli on the authoring bundle).
     # -Oz repeated to a fixed point suits the player and the authoring
     # bundle; -Os repeated to a fixed point suits the larger WebGL2 bundle.
     level=(-Os --converge)
     if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring ]]; then
       level=(-Oz --converge)
     fi
-    "$wasm_opt" "${level[@]}" -ocimfs 20 --low-memory-unused --zero-filled-memory --strip-debug --strip-producers \
+    "$wasm_opt" "${level[@]}" -ocimfs 20 --reorder-functions-by-name --low-memory-unused --zero-filled-memory --strip-debug --strip-producers \
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
       --enable-mutable-globals --enable-reference-types --enable-multivalue \
       -o "$out/$bundle/motion_sdk_bg.wasm" "$out/$bundle/motion_sdk_bg.wasm"
