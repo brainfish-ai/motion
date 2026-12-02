@@ -30,7 +30,10 @@ Primitives (`box`, `capsule`, `cylinder`) read as toys. For anything that should
 5. Check with `motion-sdk validate`, then `motion-sdk render scene.json --t 0 -o out.png` from a few angles.
 
 ```ts
+import type { Node } from "@motion-sdk/scene";
 import { sedan, humanoid, poses, partNodes } from "@motion-sdk/scene/kits";
+
+let nodes: Record<string, Node> = {};
 
 const car = sedan({ style: "wagon" });
 const woman = humanoid({ pose: poses.smoking({ seatHeight: 0.45 }), cigarette: true, outfit: { top: "dress", shoes: "boots", hair: "bun" } });

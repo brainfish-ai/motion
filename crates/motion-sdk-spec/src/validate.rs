@@ -3748,6 +3748,32 @@ mod tests {
 
     #[cfg(feature = "splat")]
     #[test]
+    fn splat_meshes_are_checked_and_count_as_content() {
+        let ok = issues(
+            json!({"nodes": {"s": {"splats": {"meshes": [{"src": "a.glb",
+                "parts": {"body": {"color": "#fff", "noise": 0.2}}}]}}}}),
+            Mode::Final,
+        );
+        assert!(ok.is_empty(), "{ok:?}");
+        let bad = issues(
+            json!({"nodes": {"s": {"splats": {"meshes": [{"src": "a.glb", "scale": 0,
+                "spacing": 9, "parts": {"p": {"noise": 3}}}]}}}}),
+            Mode::Final,
+        );
+        for p in [
+            "/nodes/s/splats/meshes/0/scale",
+            "/nodes/s/splats/meshes/0/spacing",
+            "/nodes/s/splats/meshes/0/parts/p/noise",
+        ] {
+            assert!(
+                bad.iter().any(|i| i.path == p && i.code == "out_of_range"),
+                "{p}: {bad:?}"
+            );
+        }
+    }
+
+    #[cfg(feature = "splat")]
+    #[test]
     fn splat_ranges_and_content() {
         let bad = json!({"nodes": {"s": {"splats": {
             "spacing": 0, "falloff": 2, "scale": 0, "opacity": 3,

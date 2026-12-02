@@ -221,3 +221,91 @@ fn docs_example_matches_its_golden() {
         "splats golden: {diff:?}"
     );
 }
+
+fn b64(bytes: &[u8]) -> String {
+    const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::new();
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
+        for k in 0..4 {
+            if k <= c.len() {
+                s.push(A[(n >> (18 - 6 * k) & 63) as usize] as char);
+            } else {
+                s.push('=');
+            }
+        }
+    }
+    s
+}
+
+/// A 4 x 4 square in the xy plane facing +z, as glTF text with its buffer embedded.
+fn square_gltf() -> Vec<u8> {
+    let mut buf = Vec::new();
+    for p in [
+        [-2.0f32, -2.0, 0.0],
+        [2.0, -2.0, 0.0],
+        [2.0, 2.0, 0.0],
+        [-2.0, 2.0, 0.0],
+    ] {
+        for v in p {
+            buf.extend(v.to_le_bytes());
+        }
+    }
+    for i in [0u16, 1, 2, 0, 2, 3] {
+        buf.extend(i.to_le_bytes());
+    }
+    json!({
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": 60, "uri": format!("data:application/octet-stream;base64,{}", b64(&buf))}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 48, "target": 34962},
+            {"buffer": 0, "byteOffset": 48, "byteLength": 12, "target": 34963}
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3",
+             "min": [-2, -2, 0], "max": [2, 2, 0]},
+            {"bufferView": 1, "componentType": 5123, "count": 6, "type": "SCALAR"}
+        ],
+        "meshes": [{"name": "panel", "primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "nodes": [{"mesh": 0, "name": "panel"}],
+        "scenes": [{"nodes": [0]}],
+        "scene": 0
+    })
+    .to_string()
+    .into_bytes()
+}
+
+#[test]
+fn glb_meshes_are_sampled_into_splats_and_lit() {
+    let cloud = |sun: f32| {
+        let mut n = json!({"splats": {
+            "falloff": 0.0, "spacing": 0.1,
+            "meshes": [{"src": "panel.gltf", "parts": {"panel": {"color": "#ffffff"}}}],
+            "light": {"sun_direction": [0, 0, 1], "sun_intensity": sun,
+                      "sky": "#000000", "ground": "#000000", "shadows": false}
+        }});
+        n["splats"]["scale"] = json!(1.0);
+        n
+    };
+    let mut out = Vec::new();
+    for sun in [1.0, 0.0] {
+        let sc = scene(base(json!({"m": cloud(sun)})));
+        let Some(mut r) = common::renderer(&sc) else {
+            return;
+        };
+        assert_eq!(r.missing_splats(), ["panel.gltf".to_string()]);
+        let before = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+        assert!(
+            centre(&before)[0] < 4,
+            "nothing draws before the model loads"
+        );
+        r.load_splat(&sc, "panel.gltf", &square_gltf()).unwrap();
+        assert!(r.missing_splats().is_empty());
+        out.push(centre(&r.render(0.0, RenderOptions::new(W, H)).unwrap()));
+    }
+    // Facing the sun it is bright; with no light it is black.
+    assert!(out[0][0] > 150, "{:?}", out[0]);
+    assert!(out[1][0] < 20, "{:?}", out[1]);
+}
