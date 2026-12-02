@@ -355,7 +355,9 @@ pub fn sample(
                     }
                     // One splat per surface patch: a cell keeps the point
                     // only if it lands near it, not in a neighbour's cell.
-                    if ((q - cell) / size).abs().max_element() > 0.6 {
+                    // Half-open, so a surface on a cell boundary counts once.
+                    let v = (q - cell) / size;
+                    if v.min_element() < -0.5 + 1e-3 || v.max_element() >= 0.5 + 1e-3 {
                         continue;
                     }
                     let mut p = s.center + s.rot * q;
