@@ -82,6 +82,10 @@ struct Item {
     scratch: Vec<u32>,
     /// The model-view the order was computed for.
     last: Option<Mat4>,
+    /// Middle of the cloud, in node space, to order clouds by depth.
+    middle: Vec3,
+    /// View depth of the middle this frame (more negative is farther).
+    depth: f32,
     live: bool,
     dirty: std::cell::Cell<bool>,
     uni: SplatUniform,
@@ -101,6 +105,8 @@ pub(crate) struct SplatPass {
     soft: wgpu::RenderPipeline,
     samples: u32,
     items: Vec<Item>,
+    /// Items far to near, for this frame.
+    order: Vec<usize>,
     /// Procedural splats already baked, by node and spec.
     baked: HashMap<String, Arc<Vec<RawSplat>>>,
     /// Loaded files by `src` (colours converted to the working space).
@@ -191,6 +197,7 @@ impl SplatPass {
             bgl,
             samples,
             items: Vec::new(),
+            order: Vec::new(),
             baked: HashMap::new(),
             files: HashMap::new(),
             wanted: Vec::new(),
@@ -324,6 +331,7 @@ impl SplatPass {
             queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&base));
         }
         let n = base.len();
+        let middle = middle(&base);
         Item {
             node,
             falloff: sp.falloff,
@@ -342,6 +350,8 @@ impl SplatPass {
             scratch: Vec::new(),
             base,
             last: None,
+            middle,
+            depth: 0.0,
             live: false,
             dirty: std::cell::Cell::new(true),
             uni: Zeroable::zeroed(),
@@ -374,6 +384,7 @@ impl SplatPass {
                 continue;
             }
             let mv = view * model;
+            it.depth = mv.transform_point3(it.middle).z;
             if it.last == Some(mv) {
                 continue;
             }
@@ -381,6 +392,14 @@ impl SplatPass {
             sort_back_to_front(it, mv);
             it.dirty.set(true);
         }
+        // Soft clouds blend over each other, so draw them far to near.
+        self.order.clear();
+        self.order.extend(
+            (0..self.items.len()).filter(|&i| self.items[i].live && !self.items[i].hard()),
+        );
+        let items = &self.items;
+        self.order
+            .sort_by(|&a, &b| items[a].depth.total_cmp(&items[b].depth));
     }
 
     pub fn upload(&self, queue: &wgpu::Queue) {
@@ -411,16 +430,36 @@ impl SplatPass {
     }
 
     fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, hard: bool) {
-        let mut any = false;
-        for it in self.items.iter().filter(|i| i.live && i.hard() == hard) {
-            if !any {
-                pass.set_pipeline(if hard { &self.hard } else { &self.soft });
-                any = true;
-            }
+        pass.set_pipeline(if hard { &self.hard } else { &self.soft });
+        let one = |it: &'a Item, pass: &mut wgpu::RenderPass<'a>| {
             pass.set_bind_group(0, &it.group, &[]);
             pass.set_vertex_buffer(0, it.buffer.slice(..));
             pass.draw(0..4, 0..it.base.len() as u32);
+        };
+        if hard {
+            for it in self.items.iter().filter(|i| i.live && i.hard()) {
+                one(it, pass);
+            }
+        } else {
+            for &i in &self.order {
+                one(&self.items[i], pass);
+            }
         }
+    }
+}
+
+/// Middle of the splats' bounding box.
+fn middle(splats: &[RawSplat]) -> Vec3 {
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for s in splats {
+        let c = Vec3::from(s.center);
+        lo = lo.min(c);
+        hi = hi.max(c);
+    }
+    if splats.is_empty() {
+        Vec3::ZERO
+    } else {
+        (lo + hi) * 0.5
     }
 }
 
