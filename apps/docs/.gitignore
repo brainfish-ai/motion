@@ -4,6 +4,7 @@ out/
 next-env.d.ts
 public/docs/
 public/benchmarks/
+public/plugins/
 public/llms.txt
 public/llms-full.txt
 tsconfig.tsbuildinfo

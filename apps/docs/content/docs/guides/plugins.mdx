@@ -1,0 +1,124 @@
+---
+title: Plugins
+description: Extend Motion SDK with opt-in packages that add agent skills, typed scene helpers, CLI commands and verify checks, starting with img2scene, which rebuilds a prop from a photo.
+---
+
+A plugin is a separate package you install when you need it. It can add four things:
+
+- **Skills.** `SKILL.md` files that teach an agent a workflow.
+- **Helpers.** Typed functions that build `@motion-sdk/scene` objects.
+- **CLI commands.** `motion-sdk <plugin> ...` runs a native `motion-sdk-<plugin>` binary.
+- **Checks.** Custom checks for [`motion-sdk verify`](/docs/agents/verify).
+
+The engine doesn't change. Plugins add no new primitives, and the player, authoring and WebGL2 bundles stay the same size whether you use plugins or not.
+
+## The Contract
+
+```ts title="my-plugin/src/index.ts"
+import { definePlugin } from "@motion-sdk/scene/plugin";
+import { expect } from "@motion-sdk/scene";
+
+export default definePlugin({
+  name: "spin",                     // lowercase, digits, dashes
+  version: "0.1.0",
+  description: "Spin props on a turntable.",
+  package: "@acme/motion-plugin-spin",
+  skills: [{ name: "motion-sdk-spin", path: "skills/motion-sdk-spin/SKILL.md", description: "Load to show a prop off." }],
+  helpers: { turns: (n: number) => n * 360 },
+  cli: {
+    bin: "motion-sdk-spin",
+    commands: [{ name: "go", usage: "motion-sdk spin go scene.json", description: "Add a turntable track." }],
+  },
+  checks: { inFrame: (node: string) => expect(node).staysInFrame() },
+});
+```
+
+`definePlugin` checks the manifest when the plugin loads and throws a `PluginError` with a `fix`. These are the rules:
+
+- The `name` must be lowercase letters, digits and dashes, and `version` must be semver.
+- Skills are named `motion-sdk-*`, and their paths are relative.
+- `cli.bin` must be `motion-sdk-<name>`, and every command's usage must start with `motion-sdk <name>`.
+- Helpers and checks must be functions.
+
+The literal types survive, so `plugin.helpers.turns` is typed.
+
+Your app registers the plugins it uses:
+
+```ts title="motion.ts"
+import { registerPlugins } from "@motion-sdk/scene/plugin";
+import img2scene from "@motion-sdk/plugin-img2scene";
+
+export const motion = registerPlugins(img2scene);
+motion.helpers.img2scene.referenceCamera({ distance: 9, elevation: 10 });
+motion.checks.img2scene.propInFrame("mug");
+motion.skills();     // every skill with its plugin and package
+motion.commands();   // every CLI command
+motion.agentsNote(); // a Markdown block for AGENTS.md
+```
+
+Helpers and checks are namespaced by plugin. `registerPlugins` refuses two plugins with the same name or the same skill name.
+
+## Commands
+
+The CLI finds plugins the way `cargo` and `git` find subcommands. An executable named `motion-sdk-<name>`, either next to `motion-sdk` or on `PATH`, runs as `motion-sdk <name> ...`. It gets the same arguments, stdio and exit code, and `MOTION_SDK_BIN` is set so it can call back into `motion-sdk`.
+
+```bash title="Terminal"
+motion-sdk plugins             # name and path of each one
+motion-sdk plugins --json
+motion-sdk img2scene info      # runs motion-sdk-img2scene info
+```
+
+A plugin binary can be written in any language. A Rust one can link the engine crates, the way `motion-sdk-img2scene` links the render and export crates to render stills.
+
+## Skills for Agents
+
+Ship skills in the package under `skills/<name>/SKILL.md`, in the same format as the [core skills](/docs/agents/skills). Paste `motion.agentsNote()` into your project's `AGENTS.md`. It lists each skill's path under `node_modules` and each command, so an agent knows they exist. In this repo, `skills.sh.json` also lists the plugin skill folders, so `npx skills add` installs them.
+
+## img2scene
+
+`@motion-sdk/plugin-img2scene` is the first plugin. It takes one photo of a hard-surface prop and turns it into a typed scene file.
+
+The [skill](https://github.com/brainfish-ai/motion/blob/main/packages/plugin-img2scene/skills/motion-sdk-img2scene/SKILL.md) walks the agent through three passes: a grey-clay blockout, then form, then materials. Each pass is validated, rendered and compared with the photo, then patched.
+
+```bash title="Terminal"
+cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene
+motion-sdk img2scene compare scene.json reference.png --sheet pass-1.png
+```
+
+`compare` renders a still at the photo's size through the normal headless render path, with no browser. It prints a JSON report:
+
+- **`silhouette`.** `iou` as framed. `iou_aligned` with both subjects centred and scaled the same, which measures shape alone. `missing` and `extra` shares, the offset and the scale.
+- **`palette`.** Weighted CIEDE2000 between the two k-means palettes, with each colour pair.
+- **`phash`.** A 63-bit DCT perceptual hash and its similarity.
+- **`score` and `hints`.** A rough 0 to 1 score, and the biggest differences written as edits, such as "subject is 19% too small: move the camera closer".
+
+It also writes a sheet showing the photo, the render and an overlay. In the overlay, green is both, red is missing and blue is extra. Palette strips sit underneath. The agent reads the hints, looks at the sheet, and decides what to fix.
+
+From TypeScript, `compare(scene, "reference.png")` in `@motion-sdk/plugin-img2scene/node` returns the typed report. The helpers are:
+
+- `propScene` frames a scene like its photo: the photo's canvas size, a flat backdrop, no vignette or bloom, and a studio light rig.
+- `referenceCamera` places the camera by distance, elevation and azimuth.
+- `frameHeight` turns photo fractions into world units.
+- `turntable` adds a turntable track.
+- The checks `propInFrame` and `matchesFraming` need no GPU.
+
+### Demos
+
+Two original objects, each rebuilt in three passes. The photo, every pass's TS and JSON, the sheets and `metrics.json` are in [`packages/plugin-img2scene/demos`](https://github.com/brainfish-ai/motion/tree/main/packages/plugin-img2scene/demos).
+
+| Demo | Pass | Score | IoU | Palette ΔE |
+| --- | --- | --- | --- | --- |
+| Ceramic mug | 1 blockout | 0.653 | 0.596 | 26.6 |
+| | 2 form | 0.766 | 0.848 | 26.4 |
+| | 3 materials | 0.89 | 0.895 | 3.5 |
+| Desk lamp | 1 blockout | 0.431 | 0.291 | 8.9 |
+| | 2 form | 0.658 | 0.631 | 7.5 |
+| | 3 materials | 0.687 | 0.721 | 6.4 |
+
+![Mug, pass 3: reference, render and overlay](/plugins/img2scene/mug/pass-3-materials.png)
+
+![Desk lamp, pass 3: reference, render and overlay](/plugins/img2scene/desk-lamp/pass-3-materials.png)
+
+<Callout type="note">
+Comparing a silhouette, a palette and a perceptual hash between a photo and a render follows ideas from the img2threejs project (Apache 2.0). img2scene is a separate implementation for Motion SDK's renderer.
+</Callout>

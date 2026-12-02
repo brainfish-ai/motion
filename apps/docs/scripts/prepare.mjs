@@ -14,6 +14,12 @@ const pub = path.join(docsRoot, "public")
 const content = path.join(docsRoot, "content/docs")
 const bench = path.join(repoRoot, "assets/benchmarks")
 if (existsSync(bench)) cpSync(bench, path.join(pub, "benchmarks"), { recursive: true })
+// The img2scene plugin's demo sheets, for the Plugins guide.
+const img2scene = path.join(repoRoot, "packages/plugin-img2scene/demos")
+for (const demo of ["mug", "desk-lamp"]) {
+  const sheets = path.join(img2scene, demo, "sheets")
+  if (existsSync(sheets)) cpSync(sheets, path.join(pub, "plugins/img2scene", demo), { recursive: true })
+}
 
 const mdUrl = (url) => `${url === "/docs" ? "/docs/index" : url}.md`
 const write = (rel, text) => {
