@@ -13,16 +13,30 @@ use crate::graph::{NodeIndex, SceneGraph};
 
 /// Depths are recorded every this many simulation steps (30 per second).
 pub(crate) const RECORD_EVERY: usize = 4;
-/// Current kept from one substep to the next (the rest is lost to drag).
-const DAMP: f32 = 0.998;
+/// Water drag rate per second (applied as `exp(-DRAG * dt)` so damping does
+/// not depend on the CFL substep count).
+const DRAG: f32 = 0.25;
 /// Thinner than this counts as dry.
 const DRY: f32 = 0.004;
 
 /// Something water cannot enter: a static body.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Solid {
-    Box { pos: Vec3, rot: Quat, half: Vec3 },
-    Sphere { pos: Vec3, radius: f32 },
+    Box {
+        pos: Vec3,
+        rot: Quat,
+        half: Vec3,
+    },
+    Sphere {
+        pos: Vec3,
+        radius: f32,
+    },
+    Capsule {
+        pos: Vec3,
+        rot: Quat,
+        radius: f32,
+        half_len: f32,
+    },
 }
 
 impl Solid {
@@ -54,6 +68,16 @@ impl Solid {
                 }
                 (t0 <= t1 && t1 > 0.0).then_some(UP - t0)
             }
+            Solid::Capsule {
+                pos,
+                rot,
+                radius,
+                half_len,
+            } => {
+                // Conservative bounding-box ray top for water displacement around capsules.
+                let half = Vec3::new(radius, half_len + radius, radius);
+                Solid::Box { pos, rot, half }.top(x, z)
+            }
         }
     }
 }
@@ -65,8 +89,13 @@ pub(crate) struct Sim {
     nx: usize,
     nz: usize,
     dx: f32,
-    /// Floor height per cell (world y).
+    /// Floor height per cell (world y), including any currently closed gates.
     bed: Vec<f32>,
+    /// Static floor height per cell (terrain + static bodies, without gates).
+    base_bed: Vec<f32>,
+    /// Delayed-release obstacles (e.g. a shattering dam) that block water until
+    /// their release time: `(release_time, opened, solid)`.
+    gates: Vec<(f64, bool, Solid)>,
     /// Water depth per cell.
     depth: Vec<f32>,
     /// Velocity on the faces between cells along x ((nx + 1) x nz) and
@@ -94,6 +123,7 @@ impl Sim {
         f: &Flood,
         worlds: &[Mat4],
         solids: &[Solid],
+        gates: &[(f64, Solid)],
     ) -> Self {
         let origin = worlds
             .get(node as usize)
@@ -121,6 +151,8 @@ impl Sim {
             nz,
             dx,
             bed: Vec::with_capacity(nx * nz),
+            base_bed: Vec::with_capacity(nx * nz),
+            gates: gates.iter().map(|&(t, s)| (t, false, s)).collect(),
             depth: vec![0.0; nx * nz],
             u: vec![0.0; (nx + 1) * nz],
             w: vec![0.0; nx * (nz + 1)],
@@ -129,7 +161,7 @@ impl Sim {
             limit: vec![1.0; nx * nz],
             sources: Vec::new(),
             open: f.edges == FloodEdges::Open,
-            g: Vec3::from(scene.physics.gravity).length(),
+            g: (-scene.physics.gravity[1]).max(0.0),
             frames: Vec::new(),
         };
         for j in 0..nz {
@@ -148,7 +180,14 @@ impl Sim {
                         b = b.max(top);
                     }
                 }
-                sim.bed.push(b);
+                sim.base_bed.push(b);
+                let mut active = b;
+                for &(_, _, s) in &sim.gates {
+                    if let Some(top) = s.top(x, z) {
+                        active = active.max(top);
+                    }
+                }
+                sim.bed.push(active);
             }
         }
         // Standing water: the still level, then the fill blocks.
@@ -202,6 +241,29 @@ impl Sim {
 
     /// Advance by `dt` seconds starting at time `t`.
     pub(crate) fn step(&mut self, t: f64, dt: f32) {
+        let mut opened_any = false;
+        for (release, opened, _) in &mut self.gates {
+            if !*opened && t + 1e-9 >= *release {
+                *opened = true;
+                opened_any = true;
+            }
+        }
+        if opened_any {
+            self.bed.copy_from_slice(&self.base_bed);
+            for j in 0..self.nz {
+                for i in 0..self.nx {
+                    let c = j * self.nx + i;
+                    let (x, z) = self.center(i, j);
+                    for &(_, opened, s) in &self.gates {
+                        if !opened {
+                            if let Some(top) = s.top(x, z) {
+                                self.bed[c] = self.bed[c].max(top);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         for (cells, per, start, end) in &self.sources {
             if t >= *start && t < *end {
                 for &c in cells {
@@ -304,10 +366,12 @@ impl Sim {
         }
         std::mem::swap(&mut self.u, &mut self.u2);
         std::mem::swap(&mut self.w, &mut self.w2);
-        // 2. Pressure: water accelerates down the surface slope. A face
-        // whose upwind cell is dry carries nothing (no climbing walls).
+        // 2. Pressure: hydrostatic reconstruction (Audusse / Kurganov-Noelle)
+        // at each face guarantees exact lake-at-rest balance and zero climbing
+        // onto dry walls taller than the water surface.
         let eta = |s: &Self, c: usize| s.bed[c] + s.depth[c];
         let gr = self.g * r;
+        let damp = (-DRAG * dt).exp();
         for j in 0..nz {
             for i in 0..=nx {
                 let f = j * (nx + 1) + i;
@@ -317,20 +381,34 @@ impl Sim {
                 );
                 self.u[f] = match (l, rr) {
                     (Some(a), Some(b)) => {
-                        let v = (self.u[f] - gr * (eta(self, b) - eta(self, a))) * DAMP;
-                        let up = if v > 0.0 { a } else { b };
-                        if wet(self, up) {
-                            v
-                        } else {
+                        let b_face = self.bed[a].max(self.bed[b]);
+                        let ha = (eta(self, a) - b_face).max(0.0);
+                        let hb = (eta(self, b) - b_face).max(0.0);
+                        if ha <= 0.0 && hb <= 0.0 {
                             0.0
+                        } else {
+                            let v = (self.u[f] + gr * (ha - hb)) * damp;
+                            let (h_up, h_dn, up, down) = if v > 0.0 {
+                                (ha, hb, a, b)
+                            } else {
+                                (hb, ha, b, a)
+                            };
+                            if wet(self, up)
+                                && h_up > 0.0
+                                && (wet(self, down) || h_dn > 0.0 || eta(self, up) > self.bed[down])
+                            {
+                                v
+                            } else {
+                                0.0
+                            }
                         }
                     }
                     // Open border: water at the edge runs out, never in.
                     (Some(a), None) if self.open && wet(self, a) => {
-                        (self.u[f] + gr * self.depth[a]).max(0.0) * DAMP
+                        (self.u[f] + gr * self.depth[a]).max(0.0) * damp
                     }
                     (None, Some(b)) if self.open && wet(self, b) => {
-                        (self.u[f] - gr * self.depth[b]).min(0.0) * DAMP
+                        (self.u[f] - gr * self.depth[b]).min(0.0) * damp
                     }
                     _ => 0.0,
                 };
@@ -345,19 +423,33 @@ impl Sim {
                 );
                 self.w[f] = match (a, b) {
                     (Some(a), Some(b)) => {
-                        let v = (self.w[f] - gr * (eta(self, b) - eta(self, a))) * DAMP;
-                        let up = if v > 0.0 { a } else { b };
-                        if wet(self, up) {
-                            v
-                        } else {
+                        let b_face = self.bed[a].max(self.bed[b]);
+                        let ha = (eta(self, a) - b_face).max(0.0);
+                        let hb = (eta(self, b) - b_face).max(0.0);
+                        if ha <= 0.0 && hb <= 0.0 {
                             0.0
+                        } else {
+                            let v = (self.w[f] + gr * (ha - hb)) * damp;
+                            let (h_up, h_dn, up, down) = if v > 0.0 {
+                                (ha, hb, a, b)
+                            } else {
+                                (hb, ha, b, a)
+                            };
+                            if wet(self, up)
+                                && h_up > 0.0
+                                && (wet(self, down) || h_dn > 0.0 || eta(self, up) > self.bed[down])
+                            {
+                                v
+                            } else {
+                                0.0
+                            }
                         }
                     }
                     (Some(a), None) if self.open && wet(self, a) => {
-                        (self.w[f] + gr * self.depth[a]).max(0.0) * DAMP
+                        (self.w[f] + gr * self.depth[a]).max(0.0) * damp
                     }
                     (None, Some(b)) if self.open && wet(self, b) => {
-                        (self.w[f] - gr * self.depth[b]).min(0.0) * DAMP
+                        (self.w[f] - gr * self.depth[b]).min(0.0) * damp
                     }
                     _ => 0.0,
                 };
@@ -457,13 +549,66 @@ impl Sim {
         )
     }
 
+    /// Two-way fluid–rigid coupling: a submerged rigid-body part transfers
+    /// horizontal momentum (wake / bow wave) and downward plunge velocity
+    /// (radial splash ring) into the water faces around `(x, z)`. Modifying
+    /// face velocities preserves total water volume exactly.
+    pub(crate) fn interact(&mut self, x: f32, z: f32, body_vel: Vec3, part_mass: f32, dt: f32) {
+        if part_mass <= 0.0 {
+            return;
+        }
+        let fx = (x - self.origin.x) / self.dx + self.nx as f32 * 0.5;
+        let fz = (z - self.origin.z) / self.dx + self.nz as f32 * 0.5;
+        if fx < 0.0 || fz < 0.0 || fx >= self.nx as f32 || fz >= self.nz as f32 {
+            return;
+        }
+        let (i, j) = (fx as usize, fz as usize);
+        let c = j * self.nx + i;
+        let d = self.depth[c];
+        if d <= DRY {
+            return;
+        }
+        // Water mass in this cell (density normalized to 1.0 in engine units,
+        // matching rigid-body unit mass scaling).
+        let water_mass = (d * self.dx * self.dx).max(0.05);
+        let ratio = part_mass / (part_mass + water_mass);
+        let alpha = (ratio * 6.0 * dt).min(0.45);
+        let eta_c = self.bed[c] + d;
+        // Downward plunge displaces water radially outward across open faces,
+        // scaled by dt so the impulse is timestep-independent.
+        let splash = if body_vel.y < -0.4 {
+            (-body_vel.y * ratio * 18.0 * dt).min(1.5)
+        } else {
+            0.0
+        };
+        let clamp_v = |v: f32| v.clamp(-18.0, 18.0);
+        let can_push = |nb: usize| self.depth[nb] > DRY || eta_c > self.bed[nb];
+
+        if i > 0 && can_push(c - 1) {
+            let f = j * (self.nx + 1) + i;
+            self.u[f] = clamp_v(self.u[f] + (body_vel.x - self.u[f]) * alpha - splash);
+        }
+        if i + 1 < self.nx && can_push(c + 1) {
+            let f = j * (self.nx + 1) + i + 1;
+            self.u[f] = clamp_v(self.u[f] + (body_vel.x - self.u[f]) * alpha + splash);
+        }
+        if j > 0 && can_push(c - self.nx) {
+            let f = j * self.nx + i;
+            self.w[f] = clamp_v(self.w[f] + (body_vel.z - self.w[f]) * alpha - splash);
+        }
+        if j + 1 < self.nz && can_push(c + self.nx) {
+            let f = (j + 1) * self.nx + i;
+            self.w[f] = clamp_v(self.w[f] + (body_vel.z - self.w[f]) * alpha + splash);
+        }
+    }
+
     pub(crate) fn finish(self) -> BakedFlood {
         BakedFlood {
             node: self.node,
             nx: self.nx as u32,
             nz: self.nz as u32,
             cell: self.dx,
-            bed: self.bed.iter().map(|b| b - self.origin.y).collect(),
+            bed: self.base_bed.iter().map(|b| b - self.origin.y).collect(),
             frames: self.frames,
         }
     }

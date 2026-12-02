@@ -440,6 +440,9 @@ pub struct Renderer {
     dof_params: DofParams,
     /// The node `post.dof.focus` names, if it exists.
     dof_focus: Option<motion_sdk_core::graph::NodeIndex>,
+    /// View and projection set by an XR host for the next frames.
+    #[cfg(feature = "xr")]
+    xr_view: Option<(Mat4, Mat4)>,
 }
 
 impl Renderer {
@@ -495,6 +498,8 @@ impl Renderer {
             dof: None,
             dof_params: DofParams::default(),
             dof_focus: None,
+            #[cfg(feature = "xr")]
+            xr_view: None,
             gpu,
         }
         .with_focus(scene)
@@ -538,6 +543,15 @@ impl Renderer {
 
     pub fn evaluator(&self) -> &Evaluator {
         &self.evaluator
+    }
+
+    /// Render from `view` (world to eye) through `projection` (right-handed,
+    /// 0..1 depth) instead of the scene camera, as an XR headset's eye
+    /// dictates (asymmetric frusta included); `None` returns to the scene
+    /// camera.
+    #[cfg(feature = "xr")]
+    pub fn set_view(&mut self, view: Option<(Mat4, Mat4)>) {
+        self.xr_view = view;
     }
 
     /// For delivering input events to state machines.
@@ -927,7 +941,19 @@ impl Renderer {
         if opts.framing == Framing::Contain {
             cam.fov = cam.contain_fov(self.settings.design_aspect, aspect);
         }
+        #[cfg(not(feature = "xr"))]
         let view_proj: Mat4 = cam.projection(aspect) * cam.view();
+        #[cfg(feature = "xr")]
+        let view_proj: Mat4 = match self.xr_view {
+            Some((view, proj)) => {
+                let eye = view.inverse();
+                cam.position = eye.w_axis.truncate();
+                cam.target = cam.position - eye.z_axis.truncate();
+                cam.up = eye.y_axis.truncate();
+                proj * view
+            }
+            None => cam.projection(aspect) * cam.view(),
+        };
         self.view_proj = view_proj;
         self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
         self.post.cam[..3].copy_from_slice(&cam.position.to_array());

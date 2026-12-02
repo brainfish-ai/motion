@@ -405,11 +405,11 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
     })
 }
 
-/// Read a scene, inlining `svg.src` file paths (relative to the scene) so
-/// the engine only ever sees SVG markup.
+/// Read a scene, inlining `svg.src` and `html.src` file paths (relative to the
+/// scene) so the engine only ever sees markup.
 fn read_scene(path: &std::path::Path) -> Result<String, BoxError> {
     let text = std::fs::read_to_string(path)?;
-    if !text.contains("\"svg\"") {
+    if !text.contains("\"svg\"") && !text.contains("\"html\"") {
         return Ok(text);
     }
     let Ok(mut doc) = serde_json::from_str::<serde_json::Value>(&text) else {
@@ -422,16 +422,18 @@ fn read_scene(path: &std::path::Path) -> Result<String, BoxError> {
         .map(|n| n.values_mut().collect())
         .unwrap_or_default();
     for node in nodes.iter_mut() {
-        let Some(src) = node.pointer_mut("/svg/src") else {
-            continue;
-        };
-        let Some(file) = src.as_str().filter(|s| !s.trim_start().starts_with('<')) else {
-            continue;
-        };
-        let full = base.join(file);
-        let markup = std::fs::read_to_string(&full)
-            .map_err(|e| format!("svg file {}: {e}", full.display()))?;
-        *src = serde_json::Value::String(markup);
+        for (kind, ptr) in [("svg", "/svg/src"), ("html", "/html/src")] {
+            let Some(src) = node.pointer_mut(ptr) else {
+                continue;
+            };
+            let Some(file) = src.as_str().filter(|s| !s.trim_start().starts_with('<')) else {
+                continue;
+            };
+            let full = base.join(file);
+            let markup = std::fs::read_to_string(&full)
+                .map_err(|e| format!("{kind} file {}: {e}", full.display()))?;
+            *src = serde_json::Value::String(markup);
+        }
     }
     Ok(serde_json::to_string(&doc)?)
 }

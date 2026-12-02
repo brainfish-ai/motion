@@ -331,6 +331,16 @@ impl Engine {
             }));
     }
 
+    /// Render the next frames from one XR eye: `view` is the eye's
+    /// world-to-view matrix (`XRView.transform.inverse.matrix`) and
+    /// `projection` its `XRView.projectionMatrix` (column-major, WebGL's -1..1
+    /// depth; converted here). Empty slices return to the scene camera.
+    #[cfg(feature = "xr")]
+    pub fn set_view(&mut self, view: &[f32], projection: &[f32]) {
+        self.renderer
+            .set_view(crate::xr::eye_matrices(view, projection));
+    }
+
     /// Return the camera to the scene's.
     pub fn clear_camera(&mut self) {
         self.renderer

@@ -176,6 +176,73 @@ fn a_rising_flood_lifts_resting_crates_and_carries_them() {
 }
 
 #[test]
+fn a_shattering_dam_holds_water_until_release() {
+    // A reservoir held back by a dynamic dam released at t = 0.6s: the street
+    // ahead must stay dry while the dam is intact, then flood once it releases.
+    let s = scene(
+        json!({
+            "tank": {"flood": {"size": [12, 4], "cells": 48,
+                "fill": [{"from": [-6, -2], "to": [-0.5, 2], "height": 1.2}]}},
+            "dam": {"transform": {"position": [0.0, 1.0, 0.0]},
+                "mesh": {"geometry": {"box": {"size": [0.6, 2.0, 4.0]}}},
+                "body": {"start": 0.6, "velocity": [4, 0, 0]}}
+        }),
+        3.0,
+    );
+    let mut e = Evaluator::new(&s);
+    // Before release (t = 0.4s): downstream stays completely dry.
+    let before = surface(&mut e, 0.4);
+    assert!(
+        before.wet[(8 * before.nx + 10) as usize],
+        "reservoir should be wet"
+    );
+    assert!(
+        !before.wet[(8 * before.nx + 32) as usize],
+        "water leaked past the intact dam before release"
+    );
+    // After release (t = 2.0s): the wave rushes downstream.
+    let after = surface(&mut e, 2.0);
+    assert!(
+        after.wet[(8 * after.nx + 32) as usize],
+        "water did not flow downstream after dam release"
+    );
+}
+
+#[test]
+fn falling_body_creates_a_splash_wave_and_preserves_water_volume() {
+    let s = scene(
+        json!({
+            "t": {"flood": {"size": [6, 6], "cells": 24, "level": 0.6}},
+            "rock": {"transform": {"position": [0.0, 2.2, 0.0]},
+                "mesh": {"geometry": {"box": {"size": [0.8, 0.8, 0.8]}}},
+                "body": {"mass": 4.0, "buoyancy": 0.6}}
+        }),
+        2.0,
+    );
+    let mut e = Evaluator::new(&s);
+    let rest = surface(&mut e, 0.0);
+    let rest_vol: f32 = rest.heights.iter().sum();
+    // After the heavy box plunges into the still pool, it creates a measurable
+    // surface wave (max - min height > 0.02) while preserving total volume.
+    let splash = surface(&mut e, 0.85);
+    let min_h = splash.heights.iter().copied().fold(f32::INFINITY, f32::min);
+    let max_h = splash
+        .heights
+        .iter()
+        .copied()
+        .fold(f32::NEG_INFINITY, f32::max);
+    let splash_vol: f32 = splash.heights.iter().sum();
+    assert!(
+        max_h - min_h > 0.02,
+        "expected a splash wave, got range {min_h:.4}..{max_h:.4}"
+    );
+    assert!(
+        (splash_vol - rest_vol).abs() / rest_vol < 0.02,
+        "water volume drifted: rest={rest_vol:.3}, splash={splash_vol:.3}"
+    );
+}
+
+#[test]
 fn floods_evaluate_without_allocating_after_warm_up() {
     let s = scene(
         json!({"t": {"flood": {"size": [4, 4], "cells": 16, "level": 0.3}}}),

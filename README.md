@@ -220,6 +220,7 @@ Each feature has a docs page with a minimal scene, a render and every property.
 | Interaction | State machines with hover, click, scroll, key and timer triggers; runtime overrides for games | [State machines](apps/docs/content/docs/features/state-machines.mdx), [Player API](apps/docs/content/docs/reference/player.mdx) |
 | Export | MP4, GIF and PNG sequences, social presets with safe areas, captions, seamless loops, motion blur | [Export](apps/docs/content/docs/features/export.mdx), [CLI](apps/docs/content/docs/reference/cli.mdx) |
 | Plugins | Opt-in packages that add agent skills, typed scene helpers, `motion-sdk <plugin>` commands and verify checks, with no change to the engine or bundle sizes. The first one, [img2scene](packages/plugin-img2scene), rebuilds a prop from one photo and compares each render with it | [Plugins](apps/docs/content/docs/guides/plugins.mdx) |
+| WebXR | Opt-in `@motion-sdk/core/xr`: VR/AR buttons, stereo rendering from the headset's poses, controller rays and tracked hands as scene nodes | [WebXR](apps/docs/content/docs/guides/webxr.mdx) |
 
 ## Agent Skills
 
@@ -295,7 +296,7 @@ Next: physics, simulated water, cascaded shadows, shot transitions, 3D and kinet
 | `crates/motion-sdk-verify` | Motion checks for agent loops: moves right, ends at, appears before, stays in frame, plus custom checks over the sampled trace, with fix hints |
 | `crates/motion-sdk-cli` | `motion-sdk` CLI: `render` (MP4, GIF, PNG sequence, PNG), `validate` and `verify`, and `motion-sdk <plugin>` runs `motion-sdk-<plugin>` executables |
 | `crates/motion-sdk-img2scene` | `motion-sdk-img2scene`, the img2scene plugin's binary: renders a still and compares it with a photo (silhouette IoU, palette ΔE, pHash, side-by-side sheet) |
-| `packages/core` | `@motion-sdk/core`: loader (backend detection, input, patch batching) |
+| `packages/core` | `@motion-sdk/core`: loader (backend detection, input, patch batching); `@motion-sdk/core/xr` for WebXR (opt-in bundles) |
 | `packages/scene` | `@motion-sdk/scene`: typed scene builders, `./verify`, and `./plugin` (`definePlugin`, `registerPlugins`) |
 | `packages/plugin-img2scene` | `@motion-sdk/plugin-img2scene`: the photo-to-scene plugin (skill, helpers, checks, demos) |
 | `apps/playground` | Vite playground and Playwright smoke tests |

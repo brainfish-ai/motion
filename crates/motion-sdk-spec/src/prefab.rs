@@ -243,6 +243,8 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
     }
     #[cfg(feature = "svg")]
     let drawn = svg(&mut ex);
+    #[cfg(feature = "html")]
+    let html_drawn = html(&mut ex);
     let mut issues = ex.issues;
     let mut seen = std::collections::BTreeSet::new();
     issues.retain(|i| seen.insert((i.code.clone(), i.path.clone(), i.message.clone())));
@@ -251,6 +253,15 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
     #[cfg(feature = "svg")]
     for (materials, textures, morphed) in drawn {
         retarget_morphs(&mut out, &morphed);
+        for (k, m) in materials {
+            out.materials.entry(k).or_insert(m);
+        }
+        for (k, t) in textures {
+            out.textures.entry(k).or_insert(t);
+        }
+    }
+    #[cfg(feature = "html")]
+    for (materials, textures) in html_drawn {
         for (k, m) in materials {
             out.materials.entry(k).or_insert(m);
         }
@@ -467,6 +478,45 @@ fn svg(ex: &mut Expander) -> Drawn {
         drawn.push((d.materials, d.textures, d.morphed));
     }
     drawn
+}
+
+/// Expand every `html` node into 3D `rounded_box` and `text` nodes `<id>#<element id>`.
+#[cfg(feature = "html")]
+fn html(
+    ex: &mut Expander,
+) -> Vec<(
+    BTreeMap<String, crate::Material>,
+    BTreeMap<String, crate::Texture>,
+)> {
+    let docs: Vec<(String, Node)> = ex
+        .out
+        .iter()
+        .filter(|(_, n)| n.html.is_some())
+        .map(|(id, n)| (id.clone(), n.clone()))
+        .collect();
+    let mut out = Vec::new();
+    for (id, mut node) in docs {
+        let Some(html) = node.html.take() else {
+            continue;
+        };
+        let path = pointer(["nodes", &id, "html"]);
+        let d = crate::html::expand(&id, &html, &node.with);
+        node.with.clear();
+        ex.out.insert(id.clone(), node);
+        for (error, code, message, fix) in d.issues {
+            let severity = if error {
+                Severity::Error
+            } else {
+                Severity::Warning
+            };
+            ex.issue(severity, code, path.clone(), message, fix);
+        }
+        for (k, n) in d.nodes {
+            ex.insert(k, n, Some(&path));
+        }
+        out.push((d.materials, d.textures));
+    }
+    out
 }
 
 /// Replace a shattering box with a group of chunk bodies (`<id>.chunk.<k>`).
