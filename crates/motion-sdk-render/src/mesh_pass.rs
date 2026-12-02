@@ -140,6 +140,37 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     src
 }
 
+/// Optional mesh shader features (`/*#if name*/` blocks in mesh.wgsl).
+pub(crate) mod feature {
+    pub const ENV1: u32 = 1 << 0;
+    pub const ENV2: u32 = 1 << 1;
+    pub const ENV3: u32 = 1 << 2;
+    pub const ENV4: u32 = 1 << 3;
+    pub const FOG: u32 = 1 << 4;
+    pub const SHADOW: u32 = 1 << 5;
+    pub const WATER: u32 = 1 << 6;
+    pub const CLEARCOAT: u32 = 1 << 7;
+    pub const IRID: u32 = 1 << 8;
+    pub const TRANSMISSION: u32 = 1 << 9;
+    /// Marker names, in bit order.
+    pub const NAMES: [&str; 10] = [
+        "env1",
+        "env2",
+        "env3",
+        "env4",
+        "fog",
+        "shadow",
+        "water",
+        "clearcoat",
+        "irid",
+        "transmission",
+    ];
+}
+
+/// `src` (mesh.wgsl or its surface variant) with only `features`' code.
+pub(crate) fn specialized(src: &str, features: u32) -> String {
+    crate::specialize(src, &feature::NAMES, features)
+}
 /// mesh.wgsl with the procedural surface hook spliced into `fs_mesh`.
 pub(crate) fn surface_source() -> String {
     let mut src = mesh_source().into_owned();
@@ -339,6 +370,8 @@ impl Frustum {
 
 pub(crate) struct MeshPass {
     module: wgpu::ShaderModule,
+    /// Shader features the pipelines were built with (`feature::*`).
+    features: u32,
     layout: wgpu::PipelineLayout,
     samples: u32,
     opaque_pipeline: wgpu::RenderPipeline,
@@ -531,9 +564,11 @@ fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
 
 impl MeshPass {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, samples: u32) -> Self {
+        // The smallest variant until the first frame picks the scene's
+        // (see `ensure_specialized`): cheap to compile.
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("mesh"),
-            source: wgpu::ShaderSource::Wgsl(mesh_source()),
+            source: wgpu::ShaderSource::Wgsl(specialized(&mesh_source(), 0).into()),
         });
         let uniform_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -730,6 +765,7 @@ impl MeshPass {
         let shadow_pipeline = build_shadow_pipeline(device, &module, &shadow_pl);
         Self {
             module,
+            features: 0,
             layout: pl,
             samples,
             opaque_pipeline,
@@ -978,27 +1014,94 @@ impl MeshPass {
         );
     }
 
+    /// Shader features this scene uses: env map kind, fog, shadows, water and
+    /// the material features of the materials actually drawn.
+    fn scene_features(&self) -> u32 {
+        let mut f = match (self.frame.ambient[3] + 0.5) as u32 {
+            1 => feature::ENV1,
+            2 => feature::ENV2,
+            3 => feature::ENV3,
+            4 => feature::ENV4,
+            _ => 0,
+        };
+        if self.frame.env[2] > 0.0 {
+            f |= feature::FOG;
+        }
+        if self.shadow_light.is_some() {
+            f |= feature::SHADOW;
+        }
+        if self.has_water {
+            f |= feature::WATER;
+        }
+        for item in &self.items {
+            let Some(m) = self.materials.get(item.material as usize) else {
+                continue;
+            };
+            if m.extra[0] > 0.0 {
+                f |= feature::CLEARCOAT;
+            }
+            if m.extra[1] > 0.0 {
+                f |= feature::IRID;
+            }
+            if m.pbr[2] > 0.0 {
+                f |= feature::TRANSMISSION;
+            }
+        }
+        f
+    }
+
+    /// Rebuild the pipelines from a shader with only the features this scene
+    /// uses, when they changed (after `rebuild` / `set_lighting`).
+    pub fn ensure_specialized(&mut self, device: &wgpu::Device) {
+        self.rebuild_pipelines(device, self.samples, self.scene_features());
+    }
+
     /// Recreate pipelines when the MSAA sample count changes.
     pub fn ensure_samples(&mut self, device: &wgpu::Device, samples: u32) {
-        if samples != self.samples {
-            (
-                self.opaque_pipeline,
-                self.blend_pipeline,
-                self.outline_pipeline,
-            ) = build_pipelines(device, &self.module, &self.layout, samples);
-            self.samples = samples;
-            if self.matte_pipelines.is_some() {
-                self.matte_pipelines = Some(build_matte_pipelines(
-                    device,
-                    &self.module,
-                    &self.layout,
-                    samples,
-                ));
-            }
-            if let Some((module, ..)) = self.surface_pipelines.take() {
-                let (o, b) = build_surface_pipelines(device, &module, &self.layout, samples);
-                self.surface_pipelines = Some((module, o, b));
-            }
+        self.rebuild_pipelines(device, samples, self.features);
+    }
+
+    /// Recreate the pipelines for `samples` and shader `features`, compiling
+    /// the shaders again only when the features changed.
+    fn rebuild_pipelines(&mut self, device: &wgpu::Device, samples: u32, features: u32) {
+        if samples == self.samples && features == self.features {
+            return;
+        }
+        let changed = features != self.features;
+        if changed {
+            self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("mesh"),
+                source: wgpu::ShaderSource::Wgsl(specialized(&mesh_source(), features).into()),
+            });
+        }
+        self.features = features;
+        self.samples = samples;
+        (
+            self.opaque_pipeline,
+            self.blend_pipeline,
+            self.outline_pipeline,
+        ) = build_pipelines(device, &self.module, &self.layout, samples);
+        if self.matte_pipelines.is_some() {
+            self.matte_pipelines = Some(build_matte_pipelines(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
+        if let Some((module, ..)) = self.surface_pipelines.take() {
+            let module = if changed {
+                device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("mesh-surface"),
+                    source: wgpu::ShaderSource::Wgsl(
+                        specialized(&surface_source(), features).into(),
+                    ),
+                })
+            } else {
+                module
+            };
+            let (o, b) = build_surface_pipelines(device, &module, &self.layout, samples);
+            self.surface_pipelines = Some((module, o, b));
         }
     }
 
@@ -2057,7 +2160,9 @@ impl MeshPass {
         {
             let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("mesh-surface"),
-                source: wgpu::ShaderSource::Wgsl(surface_source().into()),
+                source: wgpu::ShaderSource::Wgsl(
+                    specialized(&surface_source(), self.features).into(),
+                ),
             });
             let (o, b) = build_surface_pipelines(device, &module, &self.layout, self.samples);
             self.surface_pipelines = Some((module, o, b));

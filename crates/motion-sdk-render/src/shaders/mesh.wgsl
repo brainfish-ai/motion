@@ -278,12 +278,16 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     if (frame.env.z <= 0.0) {
         return premul;
     }
+    /*#if fog*/
     let dist = length(frame.cam_pos.xyz - world_pos);
     // Squared exponential (like three.js FogExp2), starting at the
     // camera's focus distance (fog_color.w): crisp subject, soft horizon.
     let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
     let fog = 1.0 - exp(-fd * fd);
     return mix(premul, frame.fog_color.rgb * alpha, fog);
+    /*#else*/
+    return premul;
+    /*#endif*/
 }
 
 // ---------------------------------------------------------------- outlines
@@ -353,6 +357,7 @@ fn strip(d: vec3<f32>, l: vec3<f32>, rough: f32) -> f32 {
 fn env_radiance(d: vec3<f32>, rough: f32) -> vec3<f32> {
     let kind = i32(frame.ambient.w + 0.5);
     let y = d.y;
+    /*#if env1*/
     if (kind == 1) {
         // Studio: soft gray cyclorama, two strip boxes and an overhead key.
         var c = mix(vec3<f32>(0.10, 0.10, 0.11), vec3<f32>(0.55, 0.57, 0.62), smoothstep(-0.4, 0.8, y));
@@ -361,6 +366,8 @@ fn env_radiance(d: vec3<f32>, rough: f32) -> vec3<f32> {
         c = c + vec3<f32>(2.0) * lobe(d, vec3<f32>(0.0, 1.0, 0.2), 40.0, rough);
         return c;
     }
+    /*#endif*/
+    /*#if env2*/
     if (kind == 2) {
         // Sunset: warm horizon, purple zenith, low sun.
         var c = mix(vec3<f32>(1.1, 0.45, 0.2), vec3<f32>(0.18, 0.12, 0.35), smoothstep(0.0, 0.7, y));
@@ -368,6 +375,8 @@ fn env_radiance(d: vec3<f32>, rough: f32) -> vec3<f32> {
         c = c + vec3<f32>(9.0, 5.0, 2.2) * lobe(d, vec3<f32>(0.6, 0.12, -0.8), 900.0, rough);
         return c;
     }
+    /*#endif*/
+    /*#if env3*/
     if (kind == 3) {
         // City: cool overcast sky, bright horizon band, warm street glow.
         var c = mix(vec3<f32>(0.12, 0.12, 0.14), vec3<f32>(0.45, 0.52, 0.62), smoothstep(-0.2, 0.6, y));
@@ -375,6 +384,8 @@ fn env_radiance(d: vec3<f32>, rough: f32) -> vec3<f32> {
         c = c + vec3<f32>(1.6, 1.0, 0.5) * lobe(d, vec3<f32>(-0.7, -0.05, 0.7), 120.0, rough);
         return c;
     }
+    /*#endif*/
+    /*#if env4*/
     if (kind == 4) {
         // Night: deep navy with magenta and cyan neon reflections.
         var c = mix(vec3<f32>(0.01, 0.01, 0.02), vec3<f32>(0.03, 0.035, 0.08), smoothstep(-0.3, 0.8, y));
@@ -383,6 +394,7 @@ fn env_radiance(d: vec3<f32>, rough: f32) -> vec3<f32> {
         c = c + vec3<f32>(0.8, 0.8, 1.2) * lobe(d, vec3<f32>(0.0, 1.0, -0.3), 60.0, rough);
         return c;
     }
+    /*#endif*/
     // None: a dim neutral ambience so metals are not black.
     return mix(vec3<f32>(0.05), vec3<f32>(0.2), smoothstep(-0.5, 0.8, y));
 }
@@ -432,9 +444,11 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
     let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
     var shadow = 1.0;
+    /*#if shadow*/
     if (frame.shadow.x > 0.5 && receives) {
         shadow = shadow_factor(in.world_pos, n);
     }
+    /*#endif*/
     let shadow_light = u32(frame.shadow.y + 0.5);
     let bands = shading;
     var direct = vec3<f32>(0.0);
@@ -442,9 +456,11 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
         let li = frame.lights[i];
         let la = light_at(li, in.world_pos);
         var k = max(dot(n, la.xyz), 0.0) * la.w;
+        /*#if shadow*/
         if (i == shadow_light) {
             k = k * shadow;
         }
+        /*#endif*/
         if (bands >= 2.0) {
             k = min(floor(k * bands) / (bands - 1.0), 1.0);
         }
@@ -537,9 +553,14 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         n = -n;
     }
     let is_water = mat.water.x >= 0.0;
+    // Lines between /*#if x*/ and /*#endif*/ are kept only when the scene
+    // uses that feature (see `MeshPass::specialize`): a software rasterizer
+    // pays for every branch of an uber-shader on every pixel.
+    /*#if water*/
     if (is_water) {
         n = water_normal(in.world_pos.xz, mat.water, distance(frame.cam_pos.xyz, in.world_pos));
     }
+    /*#endif*/
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x, 0.0, 1.0);
     let rough = clamp(mat.pbr.y, 0.03, 1.0);
@@ -551,7 +572,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     let dielectric = pow((ior - 1.0) / (ior + 1.0), 2.0);
     var f0 = mix(vec3<f32>(dielectric), base, metal);
+    /*#if irid*/
     f0 = mix(f0, thin_film(nv) * mix(0.6, 1.0, metal), irid * 0.85);
+    /*#endif*/
     let diffuse_color = base * (1.0 - metal) * (1.0 - transmission);
     let light_scale = frame.env.w;
 
@@ -560,18 +583,22 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
     let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
     var shadow = 1.0;
+    /*#if shadow*/
     if (frame.shadow.x > 0.5 && receives) {
         shadow = shadow_factor(in.world_pos, n);
     }
+    /*#endif*/
     let shadow_light = u32(frame.shadow.y + 0.5);
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
         let la = light_at(li, in.world_pos);
         let l = la.xyz;
         var atten = la.w;
+        /*#if shadow*/
         if (i == shadow_light) {
             atten = atten * shadow;
         }
+        /*#endif*/
         let nl = dot(n, l);
         if (nl <= 0.0 || atten <= 0.0) {
             continue;
@@ -582,10 +609,12 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let f = f_schlick(f0, vh);
         let spec = f * d_ggx(nh, a) * v_smith(nv, nl, a);
         var cc = 0.0;
+        /*#if clearcoat*/
         if (clearcoat > 0.0) {
             let fc = 0.04 + 0.96 * pow(1.0 - vh, 5.0);
             cc = clearcoat * fc * d_ggx(nh, 0.0025) * v_smith(nv, nl, 0.0025);
         }
+        /*#endif*/
         let radiance = li.color.rgb * atten * nl * light_scale;
         let kd = (vec3<f32>(1.0) - f);
         direct = direct + kd * diffuse_color / PI * radiance;
@@ -598,6 +627,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let irradiance = env_radiance(n, 1.0) * env_k * 0.6 + frame.ambient.rgb;
     var color = direct + diffuse_color * irradiance;
     spec_sum = spec_sum + spec_env;
+    /*#if water*/
     if (is_water) {
         // Fresnel-weighted mirror image of the scene above (the mirrored pass
         // is flipped in x), rippled by the waves.
@@ -614,12 +644,16 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         }
         spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
     }
+    /*#endif*/
+    /*#if clearcoat*/
     if (clearcoat > 0.0) {
         let fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
         spec_sum = spec_sum + env_radiance(r, 0.05) * fc * clearcoat * env_k;
     }
+    /*#endif*/
 
     var alpha = opacity;
+    /*#if transmission*/
     if (transmission > 0.0) {
         // See-through body: refracted environment tinted by the base color,
         // with coverage rising toward grazing angles (Fresnel).
@@ -630,6 +664,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         color = color + body * transmission * coverage;
         alpha = alpha * mix(1.0, coverage, transmission);
     }
+    /*#endif*/
 
     // Emission reads as a glowing tube: brightest facing the camera, falling
     // off toward silhouettes so shape survives tone mapping.
