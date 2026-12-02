@@ -16,7 +16,7 @@ from collections import Counter
 from pathlib import Path
 
 import check
-from gen_scenes import make_sample, ref_prompt, SYSTEM
+from gen_scenes import make_sample, ref_prompt, SYSTEM, OOD_KINDS
 from harvest import harvest
 from hard_prompts import HARD
 
@@ -48,6 +48,8 @@ def gen_candidates(seed0: int, n: int, ood: bool, ref_frac: float) -> list[dict]
         key = hashlib.md5(smp["code"].encode()).hexdigest()
         if key in seen or len(smp["code"]) + len(smp["prompt"]) > MAX_CHARS:
             continue
+        if ood and not (set(smp["kinds"]) & OOD_KINDS):
+            continue  # an "unseen" eval prompt must contain at least one prop kind that training never shows
         seen.add(key)
         out.append(smp)
     return out
@@ -158,7 +160,7 @@ def main():
     refdir = out / "ref"
 
     # over-generate so that after rejects we still reach the target
-    train_c = gen_candidates(1_000_000, int(a.n_train * 1.08), False, a.ref_frac)
+    train_c = gen_candidates(1_000_000, int(a.n_train * 1.08), False, a.ref_frac) if a.n_train else []
     iid_c = gen_candidates(2_000_000, int(a.n_eval_iid * 1.3), False, 0.2)
     ood_c = gen_candidates(3_000_000, int(a.n_eval_ood * 1.3), True, 0.2)
     print(f"candidates: train {len(train_c)}, eval iid {len(iid_c)}, ood {len(ood_c)}")
@@ -166,12 +168,14 @@ def main():
     run_checks(allc, work / "gen", a.jobs)
     finish_refs(allc, work, refdir)
     harv = []
-    if not a.no_harvest:
+    if not a.no_harvest and a.n_train:
         harv = harvest()
         for h in harv:
             h.update(tier="harvest", recipe="harvest", hero="harvest")
         run_checks(harv, work / "harvest", a.jobs)
     rejected = [c for c in allc + harv if not c["ok"]]
+    leaked = [c["id"] for c in train_c if c["ok"] and set(c["kinds"]) & OOD_KINDS]
+    assert not leaked, f"OOD props leaked into train: {leaked[:5]}"
     harv_ok = [h for h in harv if h["ok"]]
     # the harvested pairs are the only hand-written ones: repeat each with a reworded request
     leads = ["Write this scene as a typed TypeScript file:", "Create a Motion SDK scene in TypeScript for this brief:", "Build this with @motion-sdk/scene:"]
@@ -189,6 +193,8 @@ def main():
     hard = [dict(id=f"hard{i:02d}", tier="hard", hero="hard", prompt=p, code=None) for i, p in enumerate(HARD)] + photo_tasks(refdir)
     random.Random(1).shuffle(train)
     for name, rows in (("train", train), ("eval_iid", iid), ("eval_ood", ood), ("eval_hard", hard)):
+        if name == "train" and a.n_train == 0:
+            continue  # --n-train 0: refresh only the eval splits
         with open(out / f"{name}.jsonl", "w") as f:
             for c in rows:
                 f.write(json.dumps(record(c, name)) + "\n")
@@ -196,6 +202,7 @@ def main():
         for c in rejected:
             f.write(json.dumps({"id": c["id"], "reject": c.get("reject"), "prompt": c.get("prompt", "")[:200]}, default=str) + "\n")
     texts = [c["prompt"] + c["code"] for c in train]
+    tok_stats = tokens_estimate(texts) if train else {}
     stats = {
         "train": len(train), "eval_iid": len(iid), "eval_ood": len(ood), "eval_hard": len(hard),
         "generated_candidates": len(allc), "harvest_candidates": len(harv), "rejected": len(rejected),
@@ -205,10 +212,10 @@ def main():
         "train_by_hero": Counter(c["hero"] for c in train), "train_by_code_style": Counter(c.get("style", "harvest") for c in train),
         "train_ref_tasks": sum(1 for c in train if c.get("ref")),
         "eval_ood_props": sorted({c["hero"] for c in ood}),
-        "train_tokens": tokens_estimate(texts) if train else {},
+        "train_tokens": tok_stats,
         "reject_reasons": Counter((str(c.get("reject"))[:70]) for c in rejected).most_common(8),
     }
-    (out / "stats.json").write_text(json.dumps(stats, indent=2, default=str))
+    (out / ("stats.json" if a.n_train else "stats_eval_only.json")).write_text(json.dumps(stats, indent=2, default=str))
     print(json.dumps(stats, indent=2, default=str))
 
 

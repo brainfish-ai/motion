@@ -14,6 +14,7 @@ from props import (Builder, PROPS, Prop, car, human, chair, bench, plane, box, c
 
 # prop kinds never seen in training; used for the out-of-distribution eval split
 OOD_PROPS = {"lighthouse", "windmill", "snowman", "trophy", "teapot", "hydrant", "balloons", "cactus"}
+OOD_KINDS = {"lighthouse", "windmill", "snowman", "trophy", "teapot", "fire hydrant", "balloons", "cactus"}  # Prop.kind values of OOD_PROPS
 OOD_RECIPES = {"winter", "harbor"}
 SINGLE_WEIGHTS = {k: w for k, (_, w) in PROPS.items()}
 
@@ -216,7 +217,7 @@ def make_scene(rng, tier, ood=False, ref=False, kind=None):
         for i in range(R.randint(0, 2)):
             s.add(human, "person", (R.uniform(-6, 6), 0.15, -5.7), R.choice([0, 180, 90]), pose=R.choice(["standing", "walking", "waving", "arms crossed"]))
         if R.random() < 0.4:
-            s.add(PROPS["hydrant"][0] if not ood else PROPS["crates"][0], "prop", (R.uniform(-6, 6), 0.15, -4.4), 0)
+            s.add(PROPS["hydrant"][0] if ood else PROPS["traffic_cone"][0], "prop", (R.uniform(-6, 6), 0.15, -4.4), 0)
         for i in range(R.randint(0, 3)):
             s.add(PROPS["skyscraper"][0], "tower", (-20 + i * 14 + R.uniform(-2, 2), 0, -16), 0)
         if drive:
@@ -260,7 +261,7 @@ def make_scene(rng, tier, ood=False, ref=False, kind=None):
                 if R.random() < 0.35:
                     s.add(human, "person", (rr * math.sin(a) * 0.95, 0, rr * math.cos(a) * 0.95), math.degrees(a) + 180, pose="sitting", seat_h=0.45)
             th = t.facts["top_h"]
-            s.add(PROPS["teapot"][0] if not ood else PROPS["vase"][0], "item", (0, th, 0), 0)
+            s.add(PROPS["teapot"][0] if ood else PROPS["vase"][0], "item", (0, th, 0), 0)
             s.add(PROPS["cupcake"][0], "cake", (0.3, th, 0.2), 0)
             s.add(PROPS["mug"][0], "mug", (-0.3, th, -0.15), 0)
     elif r == "park":
@@ -855,7 +856,8 @@ def make_sample(seed: int, tier: str = "auto", ood: bool = False, ref: bool = Fa
     if rng.random() < 0.4:
         comment = desc.split(". ")[0].rstrip(".")
     code = emit_ts(s.scene, style, comment)
-    return dict(id=f"s{seed}", seed=seed, tier=("ref" if ref else tier), recipe=s.recipe, hero=s.hero.kind, ood=ood, env=s.envname,
+    kinds = sorted({p.kind for p, _ in s.props})
+    return dict(id=f"s{seed}", seed=seed, tier=("ref" if ref else tier), recipe=s.recipe, hero=s.hero.kind, kinds=kinds, ood=ood, env=s.envname,
                 style=style, desc_style=dstyle, prompt=desc, code=code, scene=s.scene,
                 facts=dict(hero=s.hero.facts, noun=s.hero.noun, camera=s.camera, canvas=s.scene["canvas"], bg=s.scene["environment"]["background"]))
 
