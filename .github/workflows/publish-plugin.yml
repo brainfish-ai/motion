@@ -1,0 +1,158 @@
+# Publish a `packages/plugin-*` package to npm as `@motion-sdk/<dir>`.
+#
+# Pack (dry-run) runs on PRs that touch a plugin, and before every publish.
+# It never publishes. A real publish runs only from:
+#   - a tag `plugin-<name>-v<semver>`, e.g. `plugin-img2scene-v0.1.0`
+#   - workflow_dispatch with `dry_run` left unchecked
+#
+# Auth is npm trusted publishing (OIDC, `id-token: write`). There is no
+# `NPM_TOKEN`. Provenance is attached automatically. See
+# apps/docs/content/docs/guides/plugins.mdx, "Publishing a plugin".
+#
+# Tags are a separate `push` filter, not combined with `paths`, so a tag
+# always starts this workflow.
+name: publish plugin
+
+on:
+  pull_request:
+    paths:
+      - "packages/plugin-*/**"
+      - "scripts/pack-plugin.mjs"
+      - ".github/workflows/publish-plugin.yml"
+  push:
+    tags:
+      - "plugin-*-v*"
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Plugin directory under packages/ (e.g. plugin-img2scene)"
+        required: true
+        type: string
+      dry_run:
+        description: "Pack only, do not publish to npm"
+        type: boolean
+        default: true
+
+concurrency:
+  group: publish-plugin-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: discover
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.list.outputs.packages }}
+      version: ${{ steps.list.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PACKAGE: ${{ inputs.package }}
+        run: |
+          set -euo pipefail
+          version=""
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            pkg="$INPUT_PACKAGE"
+            if [[ ! "$pkg" =~ ^plugin-[a-z0-9-]+$ ]]; then
+              echo "invalid package directory: $pkg (expected plugin-<name>)"
+              exit 1
+            fi
+            if [ ! -d "packages/$pkg" ]; then
+              echo "packages/$pkg does not exist"
+              exit 1
+            fi
+            packages="$(jq -cn --arg p "$pkg" '[$p]')"
+          elif [[ "$REF_NAME" =~ ^(plugin-[a-z0-9-]+)-v([0-9][0-9A-Za-z._-]*)$ ]]; then
+            pkg="${BASH_REMATCH[1]}"
+            version="${BASH_REMATCH[2]}"
+            if [ ! -d "packages/$pkg" ]; then
+              echo "tag $REF_NAME does not match a package directory packages/$pkg"
+              exit 1
+            fi
+            packages="$(jq -cn --arg p "$pkg" '[$p]')"
+          else
+            packages="$(find packages -maxdepth 1 -type d -name 'plugin-*' -printf '%f\n' | sort | jq -R -s -c 'split("\n")|map(select(length>0))')"
+          fi
+          if [ "$packages" = "[]" ] || [ -z "$packages" ]; then
+            echo "no packages/plugin-* to pack"
+            exit 1
+          fi
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "packages=$packages version=$version"
+
+  pack:
+    name: pack (${{ matrix.package }})
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.discover.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Typecheck and test
+        run: npx tsc -p "packages/${{ matrix.package }}" && npm test -w "@motion-sdk/${{ matrix.package }}"
+      - name: Pack and check the tarball
+        env:
+          EXPECT: ${{ needs.discover.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "$EXPECT" ]; then
+            node scripts/pack-plugin.mjs --expect-version "$EXPECT" "${{ matrix.package }}"
+          else
+            node scripts/pack-plugin.mjs "${{ matrix.package }}"
+          fi
+      - name: Save the tarball
+        run: |
+          set -euo pipefail
+          mkdir -p packed
+          npm pack -w "@motion-sdk/${{ matrix.package }}" --pack-destination packed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}
+          path: packed/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: publish (${{ matrix.package }})
+    needs: [discover, pack]
+    if: ${{ startsWith(github.ref, 'refs/tags/plugin-') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      matrix:
+        package: ${{ fromJSON(needs.discover.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: Check this version is not already on npm
+        run: |
+          set -euo pipefail
+          name="$(jq -r .name "packages/${{ matrix.package }}/package.json")"
+          ver="$(jq -r .version "packages/${{ matrix.package }}/package.json")"
+          if npm view "$name@$ver" version >/dev/null 2>&1; then
+            echo "$name@$ver is already on npm; bump the version and retag"
+            exit 1
+          fi
+          echo "publishing $name@$ver"
+      - name: Publish to npm with provenance
+        working-directory: packages/${{ matrix.package }}
+        run: npm publish --access public --provenance

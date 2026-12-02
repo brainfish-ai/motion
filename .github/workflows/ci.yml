@@ -279,6 +279,8 @@ jobs:
         run: npx tsc -p packages/scene && npx tsc -p examples/ts && npx tsc -p packages/plugin-img2scene
       - run: npm run test:scene
       - run: npm run test:plugins
+      - name: Pack each plugin and check the tarball
+        run: node scripts/pack-plugin.mjs
 
   # Same name as the old single web job: passes when every browser job passed,
   # or when they were skipped for a docs-only change.
