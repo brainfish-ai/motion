@@ -1704,6 +1704,51 @@ export interface HorizonGlow {
 }
 
 /**
+ * An HTML + CSS layout expanded into 3D `rounded_box` and `text` nodes.
+ */
+export interface Html {
+  /**
+   * Origin point of the laid-out root box as fractions from its top-left
+   * corner (default `[0.5, 0.5]`, centred).
+   */
+  anchor?: Vec2;
+  /**
+   * Default 3D slab thickness in world units for elements with a visible
+   * background or border (default `0.06`). Override per element with
+   * `data-depth`.
+   */
+  depth?: number;
+  /**
+   * Default Z lift in world units added for each nested container with a
+   * visible surface, so child cards/buttons protrude cleanly in front of
+   * their parent without z-fighting (default `0.025`).
+   */
+  layer_step?: number;
+  /**
+   * Default base material for generated 3D panels (e.g. `"preset:matte"`
+   * or a named material in `scene.materials`). Default: generated satin
+   * PBR material (`roughness: 0.38`, `metalness: 0.05`).
+   */
+  material?: string | null;
+  /**
+   * HTML markup (with optional `<style>...</style>`), or a file path
+   * relative to the scene (the CLI inlines file paths automatically).
+   */
+  src: string;
+  /**
+   * CSS layout viewport `[width, height]` in pixels. Default: `[800, 0]`
+   * where height `0` means auto-size vertically to fit content.
+   */
+  viewport?: Vec2;
+  /**
+   * Width in world units of the root layout viewport (height follows the
+   * laid-out aspect ratio). Default: `viewport[0] * 0.005` (4.0 units for
+   * an 800 px viewport).
+   */
+  width?: number | null;
+}
+
+/**
  * Inverse kinematics: turn the bones above this node (the chain's end,
  * e.g. an ankle) so it reaches `target`. Without a `pole` the chain bends
  * in the screen plane (2D rigs).
@@ -2527,6 +2572,11 @@ export interface Node {
    * face along the path).
    */
   follow?: Follow | null;
+  /**
+   * An HTML + CSS Flexbox/Grid layout expanded into 3D `rounded_box` and
+   * `text` nodes `<id>#<element id>` under this one (see `Html`).
+   */
+  html?: Html | null;
   /**
    * Inverse kinematics: turn the bones above this node so it reaches a
    * goal (see `Ik`). Authoring builds.

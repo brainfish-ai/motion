@@ -134,6 +134,11 @@ pub struct Node {
     #[cfg(feature = "svg")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub svg: Option<crate::Svg>,
+    /// An HTML + CSS Flexbox/Grid layout expanded into 3D `rounded_box` and
+    /// `text` nodes `<id>#<element id>` under this one (see `Html`).
+    #[cfg(feature = "html")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html: Option<crate::Html>,
 }
 
 fn yes() -> bool {
@@ -196,10 +201,14 @@ impl Node {
     }
 
     /// Expands into generated nodes: a prefab placement, a `repeat`, a
-    /// `shatter` or (with the `svg` feature) an SVG drawing.
+    /// `shatter`, an SVG drawing (`svg`), or an HTML 3D layout (`html`).
     pub fn templated(&self) -> bool {
         #[cfg(feature = "svg")]
         if self.svg.is_some() {
+            return true;
+        }
+        #[cfg(feature = "html")]
+        if self.html.is_some() {
             return true;
         }
         self.use_prefab.is_some() || self.repeat.is_some() || self.shatters()
