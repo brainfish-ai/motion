@@ -205,6 +205,30 @@ pub struct FrameState {
     pub paths: Vec<(NodeIndex, Vec<Mat4>)>,
     /// Water surfaces of `flood` nodes (with the `physics` feature).
     pub floods: Vec<FloodFrame>,
+    /// Deformed vertex positions of `cloth` nodes (with the `physics` feature).
+    pub cloths: Vec<ClothFrame>,
+    /// Deformed vertex positions of `soft` tissue pads (with the `physics` feature).
+    pub softs: Vec<SoftFrame>,
+}
+
+/// A `soft` tissue pad's deformed surface vertices this frame, in the node's
+/// local space (`(rings + 1) * (sectors + 1)` vertices).
+#[derive(Debug, Clone, Default)]
+pub struct SoftFrame {
+    pub node: NodeIndex,
+    pub rings: u32,
+    pub sectors: u32,
+    pub positions: Vec<[f32; 3]>,
+}
+
+/// A `cloth` node's deformed mesh vertices this frame, in the node's local
+/// space, ordered row-by-row (`(cols + 1) * (rows + 1)` vertices).
+#[derive(Debug, Clone, Default)]
+pub struct ClothFrame {
+    pub node: NodeIndex,
+    pub cols: u32,
+    pub rows: u32,
+    pub positions: Vec<[f32; 3]>,
 }
 
 /// A `flood` node's water surface this frame: a grid of heights centred on
@@ -406,7 +430,7 @@ impl Evaluator {
         if !scene
             .nodes
             .values()
-            .any(|n| n.body.is_some() || n.flood.is_some())
+            .any(|n| n.body.is_some() || n.flood.is_some() || n.cloth.is_some() || n.soft.is_some())
         {
             return;
         }
@@ -532,7 +556,11 @@ impl Evaluator {
             return;
         }
         #[cfg(feature = "physics")]
-        self.physics.floods_at(lt, &mut out.floods);
+        {
+            self.physics.floods_at(lt, &mut out.floods);
+            self.physics.cloths_at(lt, &mut out.cloths);
+            self.physics.softs_at(lt, &mut out.softs);
+        }
         if let Some(cam) = self.shot_camera(lt, out) {
             out.camera = Some(cam);
         }

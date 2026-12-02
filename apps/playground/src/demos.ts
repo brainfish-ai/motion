@@ -1,0 +1,116 @@
+import type { Scene } from "@motion-sdk/scene";
+
+import viralScene from "../../../examples/ts/viral-x-loop";
+import viralCode from "../../../examples/ts/viral-x-loop.ts?raw";
+
+import slideScene from "../../../examples/ts/slide-hero";
+import slideCode from "../../../examples/ts/slide-hero.ts?raw";
+
+import interactiveScene from "../../../examples/ts/interactive-state-machine";
+import interactiveCode from "../../../examples/ts/interactive-state-machine.ts?raw";
+
+import physicsClothScene from "../../../examples/ts/physics-cloth";
+import physicsClothCode from "../../../examples/ts/physics-cloth.ts?raw";
+
+import physicsFlagScene from "../../../examples/ts/physics-flag";
+import physicsFlagCode from "../../../examples/ts/physics-flag.ts?raw";
+
+import physicsDemolitionScene from "../../../examples/ts/physics-demolition";
+import physicsDemolitionCode from "../../../examples/ts/physics-demolition.ts?raw";
+
+import physicsFloodScene from "../../../examples/ts/physics-flood";
+import physicsFloodCode from "../../../examples/ts/physics-flood.ts?raw";
+
+import physicsHandScene from "../../../examples/ts/physics-hand";
+import physicsHandCode from "../../../examples/ts/physics-hand.ts?raw";
+
+import rigOctopusScene from "../../../examples/ts/rig-octopus";
+import rigOctopusCode from "../../../examples/ts/rig-octopus.ts?raw";
+
+import svgPainterScene from "../../../examples/ts/svg-painter";
+import svgPainterCode from "../../../examples/ts/svg-painter.ts?raw";
+
+import cityBlockScene from "../../../examples/ts/city-block";
+import cityBlockCode from "../../../examples/ts/city-block.ts?raw";
+
+import { scene as helloOrbScene } from "../../../examples/ts/hello-orb";
+import helloOrbCode from "../../../examples/ts/hello-orb.ts?raw";
+
+export type DemoCategory = "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
+
+export interface DemoEntry {
+  id: string;
+  label: string;
+  category: DemoCategory;
+  file: string;
+  scene: Scene;
+  code: string;
+  duration: number;
+}
+
+const durationOf = (scene: Scene, fallback = 6): number => {
+  const d = scene.timeline?.duration;
+  return typeof d === "number" && d > 0 ? d : fallback;
+};
+
+const demo = (
+  id: string,
+  label: string,
+  category: DemoCategory,
+  file: string,
+  scene: Scene,
+  code: string,
+): DemoEntry => ({
+  id,
+  label,
+  category,
+  file,
+  scene,
+  code: code.trimEnd(),
+  duration: durationOf(scene),
+});
+
+export const DEMO_CATEGORIES: readonly DemoCategory[] = [
+  "Motion & UI",
+  "Interactive",
+  "Physics",
+  "Characters & Worlds",
+];
+
+export const DEMOS: readonly DemoEntry[] = [
+  demo("viral-x-loop", "Viral X loop", "Motion & UI", "examples/ts/viral-x-loop.ts", viralScene, viralCode),
+  demo("slide-hero", "Slide hero", "Motion & UI", "examples/ts/slide-hero.ts", slideScene, slideCode),
+  demo("hello-orb", "Hello orb", "Motion & UI", "examples/ts/hello-orb.ts", helloOrbScene, helloOrbCode),
+  demo(
+    "interactive-state-machine",
+    "Interactive CTA orb",
+    "Interactive",
+    "examples/ts/interactive-state-machine.ts",
+    interactiveScene,
+    interactiveCode,
+  ),
+  demo("physics-cloth", "Cloth simulation", "Physics", "examples/ts/physics-cloth.ts", physicsClothScene, physicsClothCode),
+  demo("physics-flag", "Flag wind dynamics", "Physics", "examples/ts/physics-flag.ts", physicsFlagScene, physicsFlagCode),
+  demo(
+    "physics-demolition",
+    "Demolition",
+    "Physics",
+    "examples/ts/physics-demolition.ts",
+    physicsDemolitionScene,
+    physicsDemolitionCode,
+  ),
+  demo("physics-flood", "Flash flood", "Physics", "examples/ts/physics-flood.ts", physicsFloodScene, physicsFloodCode),
+  demo(
+    "physics-hand",
+    "Articulated hand",
+    "Physics",
+    "examples/ts/physics-hand.ts",
+    physicsHandScene,
+    physicsHandCode,
+  ),
+  demo("rig-octopus", "Rigged octopus", "Characters & Worlds", "examples/ts/rig-octopus.ts", rigOctopusScene, rigOctopusCode),
+  demo("svg-painter", "SVG painter", "Characters & Worlds", "examples/ts/svg-painter.ts", svgPainterScene, svgPainterCode),
+  demo("city-block", "City block", "Characters & Worlds", "examples/ts/city-block.ts", cityBlockScene, cityBlockCode),
+];
+
+export const DEMO_BY_ID: ReadonlyMap<string, DemoEntry> = new Map(DEMOS.map((d) => [d.id, d]));

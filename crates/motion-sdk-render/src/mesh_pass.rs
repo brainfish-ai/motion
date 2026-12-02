@@ -256,6 +256,13 @@ enum DeformKind {
         nz: u32,
         cell: f32,
     },
+    /// A `cloth` node's deforming double-sided sheet: `(cols + 1) * (rows + 1)`
+    /// front vertices followed by their back-face twins with flipped normals.
+    #[cfg(feature = "physics")]
+    Cloth { node: u32, cols: u32, rows: u32 },
+    /// A `soft` tissue pad's deforming closed parametric surface: `(rings + 1) * (sectors + 1)`.
+    #[cfg(feature = "physics")]
+    Soft { node: u32, rings: u32, sectors: u32 },
     /// A shape blended through its `morph` outlines by the node's `morph`
     /// value, or with an animated stroke `trim`, re-tessellated when either
     /// changes.
@@ -274,6 +281,162 @@ enum DeformKind {
         clip: usize,
         anim: motion_sdk_spec::ModelAnimation,
     },
+    /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
+    #[cfg(feature = "models")]
+    ModelBones {
+        node: u32,
+        src: String,
+        name: Option<String>,
+        /// Rest-pose `fit_matrix * joint_world` for every glTF node.
+        rest_fitted: Vec<Mat4>,
+        /// `(gltf_node_idx, scene_node_idx, bind_offset)` for each bound bone.
+        bones: Vec<(usize, u32, Mat4)>,
+        /// Preallocated per-frame fitted joint matrices (zero-alloc update).
+        work: Vec<Mat4>,
+    },
+}
+
+// Keep the body-center -> glTF joint-origin bridge explicit and independently
+// testable. These are the same products used by ModelBones before extraction.
+#[cfg(feature = "models")]
+fn model_bone_bind_offset(body_rest: Mat4, model_rest: Mat4, rest_fitted: Mat4) -> Mat4 {
+    body_rest.inverse() * model_rest * rest_fitted
+}
+
+#[cfg(feature = "models")]
+fn model_bone_fitted_world(model_inverse: Mat4, body_world: Mat4, bind_offset: Mat4) -> Mat4 {
+    model_inverse * body_world * bind_offset
+}
+
+#[cfg(all(test, feature = "models"))]
+mod rig_verification {
+    use super::{model_bone_bind_offset, model_bone_fitted_world};
+    use glam::{Mat4, Quat, Vec3, Vec4};
+
+    fn close(actual: Vec3, expected: Vec3) {
+        assert!(
+            actual.distance(expected) < 2e-5,
+            "{actual:?} != {expected:?}"
+        );
+    }
+
+    fn matrix_close(actual: Mat4, expected: Mat4) {
+        for (a, b) in actual
+            .to_cols_array()
+            .into_iter()
+            .zip(expected.to_cols_array())
+        {
+            assert!((a - b).abs() < 2e-5, "{actual:?} != {expected:?}");
+        }
+    }
+
+    // Three.js r180 Skeleton.update + skinning_vertex.glsl.js, identity bindMatrix:
+    // boneMatrix = bone.matrixWorld * boneInverse;
+    // worldVertex = meshWorld * bindMatrixInverse * sum(weight * boneMatrix * vertex).
+    // Attached SkinnedMesh uses bindMatrixInverse = inverse(meshWorld).
+    fn three_world(
+        mesh_world: Mat4,
+        joints: &[Mat4; 2],
+        inverse_bind: &[Mat4; 2],
+        p: Vec3,
+    ) -> Vec3 {
+        let skin_vertex = Mat4::IDENTITY * p.extend(1.0);
+        let mut skinned = Vec4::ZERO;
+        for (i, weight) in [0.3, 0.7].into_iter().enumerate() {
+            skinned += (joints[i] * inverse_bind[i] * skin_vertex) * weight;
+        }
+        (mesh_world * (mesh_world.inverse() * skinned)).truncate()
+    }
+
+    #[test]
+    fn rig_rest_pose_preserves_joint_origin_and_orientation() {
+        let model =
+            Mat4::from_rotation_translation(Quat::from_rotation_z(0.4), Vec3::new(2.0, -1.0, 3.0));
+        let joint =
+            Mat4::from_rotation_translation(Quat::from_rotation_x(-0.7), Vec3::new(0.2, 0.6, -0.1));
+        let body =
+            Mat4::from_rotation_translation(Quat::from_rotation_y(0.8), Vec3::new(1.0, 2.0, 0.0));
+        let offset = model_bone_bind_offset(body, model, joint);
+        matrix_close(
+            model_bone_fitted_world(model.inverse(), body, offset),
+            joint,
+        );
+        close(
+            (body * offset).transform_point3(Vec3::ZERO),
+            (model * joint).transform_point3(Vec3::ZERO),
+        );
+    }
+
+    #[test]
+    fn rig_pivot_rotation_keeps_origin_not_body_center_fixed() {
+        let pivot = Vec3::new(1.0, 2.0, 3.0);
+        let joint = Mat4::from_translation(pivot);
+        let body_rest = Mat4::from_translation(pivot + Vec3::Y * 0.5);
+        let turn = Mat4::from_translation(pivot)
+            * Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2)
+            * Mat4::from_translation(-pivot);
+        let body_now = turn * body_rest;
+        let offset = model_bone_bind_offset(body_rest, Mat4::IDENTITY, joint);
+        let actual = model_bone_fitted_world(Mat4::IDENTITY, body_now, offset);
+        close(actual.transform_point3(Vec3::ZERO), pivot);
+        close(actual.transform_point3(Vec3::Y), pivot - Vec3::X);
+        close(body_now.transform_point3(Vec3::ZERO), pivot - Vec3::X * 0.5);
+        let p = pivot + Vec3::Y;
+        close(
+            (actual * joint.inverse()).transform_point3(p),
+            three_world(Mat4::IDENTITY, &[turn * joint; 2], &[joint.inverse(); 2], p),
+        );
+    }
+
+    #[test]
+    fn rig_translated_scaled_placement_and_shared_body_match_three() {
+        let model_rest = Mat4::from_scale_rotation_translation(
+            Vec3::splat(8.5),
+            Quat::from_euler(
+                glam::EulerRot::XYZ,
+                0.0,
+                -std::f32::consts::FRAC_PI_2,
+                std::f32::consts::FRAC_PI_2,
+            ),
+            Vec3::new(0.06, 0.92, -0.05),
+        );
+        let fit =
+            Mat4::from_scale(Vec3::splat(1.3)) * Mat4::from_translation(Vec3::new(-0.1, 0.2, 0.3));
+        let joints = [
+            Mat4::from_rotation_translation(Quat::from_rotation_x(0.3), Vec3::new(0.1, 0.2, 0.0)),
+            Mat4::from_rotation_translation(Quat::from_rotation_y(-0.6), Vec3::new(-0.2, 0.4, 0.1)),
+        ];
+        // Both joints follow the same rigid body, with distinct origin/rotation offsets.
+        let body_rest =
+            Mat4::from_rotation_translation(Quat::from_rotation_z(0.5), Vec3::new(0.3, 1.2, 0.1));
+        let delta =
+            Mat4::from_rotation_translation(Quat::from_rotation_x(-0.9), Vec3::new(0.0, 0.7, 0.2));
+        let body_now = delta * body_rest;
+        // The render model can itself move after binding; its inverse must cancel.
+        let model_now = Mat4::from_translation(Vec3::new(3.0, -2.0, 1.0)) * model_rest;
+        let mut fitted = [Mat4::IDENTITY; 2];
+        for i in 0..2 {
+            let offset = model_bone_bind_offset(body_rest, model_rest, fit * joints[i]);
+            matrix_close(
+                model_bone_fitted_world(model_rest.inverse(), body_rest, offset),
+                fit * joints[i],
+            );
+            fitted[i] = model_bone_fitted_world(model_now.inverse(), body_now, offset);
+            matrix_close(model_now * fitted[i], delta * model_rest * fit * joints[i]);
+        }
+        let p = Vec3::new(0.25, 0.6, -0.1);
+        let inverse_bind = joints.map(|j| j.inverse());
+        let sdk = model_now.transform_point3(
+            (fitted[0] * inverse_bind[0]).transform_point3(p) * 0.3
+                + (fitted[1] * inverse_bind[1]).transform_point3(p) * 0.7,
+        );
+        let expected_joints = joints.map(|j| delta * model_rest * fit * j);
+        close(
+            sdk,
+            three_world(model_now, &expected_joints, &inverse_bind, p),
+        );
+        close(sdk, (delta * model_rest * fit).transform_point3(p));
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1361,6 +1524,100 @@ impl MeshPass {
         Some((self.meshes.len() - 1) as u32)
     }
 
+    /// A model whose glTF skin joints are driven by scene nodes (`model.bones`)
+    /// gets its own mesh, re-skinned every frame from those nodes' world transforms.
+    #[cfg(feature = "models")]
+    fn model_bones_index(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        (graph, rest): (&SceneGraph, &[Mat4]),
+        node: u32,
+        g: &Geometry,
+    ) -> Option<u32> {
+        let Geometry::Model(m) = g else {
+            return None;
+        };
+        if m.bones.is_empty() {
+            return None;
+        }
+        let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
+        let data = model.select(m.mesh.as_deref(), m.fit);
+        let fit_mat = model.fit_matrix(m.mesh.as_deref(), m.fit);
+        let rest_world = model.rest_world();
+        let rest_fitted: Vec<Mat4> = rest_world.iter().map(|&jw| fit_mat * jw).collect();
+        let model_rest = rest.get(node as usize).copied().unwrap_or(Mat4::IDENTITY);
+        let mut bones = Vec::with_capacity(m.bones.len());
+        for (joint_name, target_id) in &m.bones {
+            let Some(gltf_idx) = model.node_index(joint_name) else {
+                continue;
+            };
+            let Some(scene_idx) = graph.index_of(target_id) else {
+                continue;
+            };
+            let bone_rest = rest
+                .get(scene_idx as usize)
+                .copied()
+                .unwrap_or(Mat4::IDENTITY);
+            let bind_offset = model_bone_bind_offset(bone_rest, model_rest, rest_fitted[gltf_idx]);
+            bones.push((gltf_idx, scene_idx, bind_offset));
+        }
+        if bones.is_empty() {
+            return None;
+        }
+        let vertices = upload_buffer(
+            device,
+            queue,
+            "posed vertices",
+            bytemuck::cast_slice(&data.vertices),
+            wgpu::BufferUsages::VERTEX,
+        );
+        let indices = upload_buffer(
+            device,
+            queue,
+            "indices",
+            bytemuck::cast_slice(&data.indices),
+            wgpu::BufferUsages::INDEX,
+        );
+        self.meshes.push(GpuMesh {
+            geometry: g.clone(),
+            vertices,
+            indices,
+            index_count: data.indices.len() as u32,
+            // Room for physics-driven limbs to travel well beyond rest bounds.
+            radius: (data.radius * 4.0).max(4.0),
+            owned: true,
+        });
+        let mesh = (self.meshes.len() - 1) as u32;
+        let work = rest_fitted.clone();
+        self.deforms.push(Deform {
+            mesh,
+            kind: DeformKind::ModelBones {
+                node,
+                src: m.src.clone(),
+                name: m.mesh.clone(),
+                rest_fitted,
+                bones,
+                work,
+            },
+            out: Vec::with_capacity(data.vertices.len()),
+            tris: Vec::new(),
+        });
+        Some(mesh)
+    }
+
+    #[cfg(not(feature = "models"))]
+    fn model_bones_index(
+        &mut self,
+        _: &wgpu::Device,
+        _: &wgpu::Queue,
+        _: (&SceneGraph, &[Mat4]),
+        _: u32,
+        _: &Geometry,
+    ) -> Option<u32> {
+        None
+    }
+
     /// A model playing a clip gets its own mesh, posed every frame. `None`
     /// for anything else (and while the model is loading).
     #[cfg(feature = "models")]
@@ -1754,7 +2011,7 @@ impl MeshPass {
                 }
                 continue;
             }
-            match &d.kind {
+            match &mut d.kind {
                 #[cfg(feature = "physics")]
                 DeformKind::Flood { node, nx, nz, cell } => {
                     let Some(f) = frame.floods.iter().find(|f| f.node == *node) else {
@@ -1767,6 +2024,30 @@ impl MeshPass {
                     if let Some(m) = self.meshes.get_mut(d.mesh as usize) {
                         m.index_count = d.tris.len() as u32;
                     }
+                }
+                #[cfg(feature = "physics")]
+                DeformKind::Cloth { node, cols, rows } => {
+                    let Some(c) = frame.cloths.iter().find(|c| c.node == *node) else {
+                        continue;
+                    };
+                    if (c.cols, c.rows) != (*cols, *rows) {
+                        continue;
+                    }
+                    cloth_surface(c, &mut d.out);
+                }
+                #[cfg(feature = "physics")]
+                DeformKind::Soft {
+                    node,
+                    rings,
+                    sectors,
+                } => {
+                    let Some(s) = frame.softs.iter().find(|s| s.node == *node) else {
+                        continue;
+                    };
+                    if (s.rings, s.sectors) != (*rings, *sectors) {
+                        continue;
+                    }
+                    soft_surface(s, &mut d.out);
                 }
                 DeformKind::Rig {
                     node,
@@ -1826,6 +2107,33 @@ impl MeshPass {
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
                         model.posed(name.as_deref(), *fit, *clip, t, anim.looped, &mut d.out);
+                    }
+                }
+                #[cfg(feature = "models")]
+                DeformKind::ModelBones {
+                    node,
+                    src,
+                    name,
+                    rest_fitted,
+                    bones,
+                    work,
+                } => {
+                    if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
+                        let get = |i: u32| world.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
+                        let inv = get(*node).inverse();
+                        work.clear();
+                        work.extend_from_slice(rest_fitted);
+                        for &(gltf_idx, scene_idx, bind_offset) in bones.iter() {
+                            if let Some(slot) = work.get_mut(gltf_idx) {
+                                *slot = model_bone_fitted_world(inv, get(scene_idx), bind_offset);
+                            }
+                        }
+                        model.posed_with_fitted_world(
+                            name.as_deref(),
+                            work,
+                            &mut self.rig_scratch,
+                            &mut d.out,
+                        );
                     }
                 }
             }
@@ -1934,6 +2242,254 @@ impl MeshPass {
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
+            });
+        }
+    }
+
+    /// A draw item and double-sided deforming grid for every `cloth` node.
+    #[cfg(feature = "physics")]
+    fn add_cloths(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        graph: &SceneGraph,
+        mats: &BTreeMap<String, ResolvedMat>,
+    ) {
+        for (i, id) in graph.ids.iter().enumerate() {
+            let Some(cloth) = scene.nodes.get(id).and_then(|n| n.cloth.as_ref()) else {
+                continue;
+            };
+            let (cols, rows) = cloth.grid();
+            let nx = cols + 1;
+            let ny = rows + 1;
+            let n = nx * ny;
+            let w = cloth.size[0].max(0.05);
+            let h = cloth.size[1].max(0.05);
+
+            // Front face (0..n) + back face (n..2n) so opaque cloth renders
+            // double-sided with depth writes and proper shadows.
+            let mut vertices = Vec::with_capacity(n * 2);
+            for face in 0..2 {
+                let nz = if face == 0 { 1.0 } else { -1.0 };
+                for r in 0..ny {
+                    let v = r as f32 / rows as f32;
+                    let ly = (0.5 - v) * h;
+                    for c in 0..nx {
+                        let u = c as f32 / cols as f32;
+                        let lx = (u - 0.5) * w;
+                        vertices.push(Vertex {
+                            position: [lx, ly, 0.0],
+                            normal: [0.0, 0.0, nz],
+                            uv: [u, v],
+                        });
+                    }
+                }
+            }
+            let mut indices: Vec<u32> = Vec::with_capacity(cols * rows * 12);
+            let n_u32 = n as u32;
+            for r in 0..rows {
+                for c in 0..cols {
+                    let a = (r * nx + c) as u32;
+                    let b = a + 1;
+                    let d = a + nx as u32;
+                    let e = d + 1;
+                    // Front face (+Z normal)
+                    indices.extend_from_slice(&[a, d, b, b, d, e]);
+                    // Back face (-Z normal, reversed winding)
+                    let ba = a + n_u32;
+                    let bb = b + n_u32;
+                    let bd = d + n_u32;
+                    let be = e + n_u32;
+                    indices.extend_from_slice(&[ba, bb, bd, bb, be, bd]);
+                }
+            }
+            let vbuf = upload_buffer(
+                device,
+                queue,
+                "cloth vertices",
+                bytemuck::cast_slice(&vertices),
+                wgpu::BufferUsages::VERTEX,
+            );
+            let ibuf = upload_buffer(
+                device,
+                queue,
+                "cloth indices",
+                bytemuck::cast_slice(&indices),
+                wgpu::BufferUsages::INDEX,
+            );
+            // Generous bounding radius so falling/draping cloth stays unculled.
+            let half = Vec3::new(w, h, 0.0).length() * 0.5;
+            self.meshes.push(GpuMesh {
+                geometry: Geometry::Plane { size: cloth.size },
+                vertices: vbuf,
+                indices: ibuf,
+                index_count: indices.len() as u32,
+                radius: half * 3.0 + 10.0,
+                owned: true,
+            });
+            let mesh = (self.meshes.len() - 1) as u32;
+            self.deforms.push(Deform {
+                mesh,
+                kind: DeformKind::Cloth {
+                    node: i as u32,
+                    cols: cols as u32,
+                    rows: rows as u32,
+                },
+                out: vertices,
+                tris: Vec::new(),
+            });
+            let mat = cloth
+                .material
+                .as_deref()
+                .and_then(|m| mats.get(m))
+                .or_else(|| mats.get(""))
+                .copied()
+                .unwrap_or(ResolvedMat {
+                    index: 0,
+                    transparent: false,
+                    variant: Variant::Pbr,
+                    water: false,
+                });
+            self.items.push(Item {
+                node: i as u32,
+                mesh,
+                material: mat.index,
+                transparent: mat.transparent,
+                variant: mat.variant,
+                // Both casts and receives shadows (bit 0 = cast, bit 1 = receive).
+                shadow_flags: 3.0,
+                interactive: false,
+                water: mat.water,
+                instances: vec![(Mat4::IDENTITY, [1.0; 3])],
+                #[cfg(feature = "text3d")]
+                glyphs: None,
+                clip: None,
+                #[cfg(feature = "stylise")]
+                overlay: overlay_of(scene, graph, i),
+            });
+        }
+    }
+
+    /// A draw item and deforming closed parametric surface for every `soft` node.
+    #[cfg(feature = "physics")]
+    fn add_softs(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        graph: &SceneGraph,
+        mats: &BTreeMap<String, ResolvedMat>,
+    ) {
+        for (i, id) in graph.ids.iter().enumerate() {
+            let Some(node) = scene.nodes.get(id) else {
+                continue;
+            };
+            let Some(soft) = node.soft.as_ref() else {
+                continue;
+            };
+            let rings = soft.segments.clamp(8, 32) as usize;
+            let sectors = rings;
+            let nx = sectors + 1;
+            let ny = rings + 1;
+            let n = nx * ny;
+            let mut vertices = Vec::with_capacity(n);
+            for r in 0..ny {
+                let v = r as f32 / rings as f32;
+                let theta = v * std::f32::consts::PI;
+                let sin_t = theta.sin();
+                let cos_t = theta.cos();
+                for c in 0..nx {
+                    let u = c as f32 / sectors as f32;
+                    let phi = u * std::f32::consts::TAU;
+                    let dir = [sin_t * phi.cos(), cos_t, sin_t * phi.sin()];
+                    vertices.push(Vertex {
+                        position: dir,
+                        normal: dir,
+                        uv: [u, v],
+                    });
+                }
+            }
+            let mut indices: Vec<u32> = Vec::with_capacity(rings * sectors * 6);
+            for r in 0..rings {
+                for c in 0..sectors {
+                    let a = (r * nx + c) as u32;
+                    let b = a + 1;
+                    let d = a + nx as u32;
+                    let e = d + 1;
+                    indices.extend_from_slice(&[a, b, d, b, e, d]);
+                }
+            }
+            let vbuf = upload_buffer(
+                device,
+                queue,
+                "soft vertices",
+                bytemuck::cast_slice(&vertices),
+                wgpu::BufferUsages::VERTEX,
+            );
+            let ibuf = upload_buffer(
+                device,
+                queue,
+                "soft indices",
+                bytemuck::cast_slice(&indices),
+                wgpu::BufferUsages::INDEX,
+            );
+            let geom = node
+                .mesh
+                .as_ref()
+                .map(|m| m.geometry.clone())
+                .unwrap_or(Geometry::Sphere {
+                    radius: 0.12,
+                    segments: 16,
+                });
+            self.meshes.push(GpuMesh {
+                geometry: geom,
+                vertices: vbuf,
+                indices: ibuf,
+                index_count: indices.len() as u32,
+                radius: 2.0,
+                owned: true,
+            });
+            let mesh = (self.meshes.len() - 1) as u32;
+            self.deforms.push(Deform {
+                mesh,
+                kind: DeformKind::Soft {
+                    node: i as u32,
+                    rings: rings as u32,
+                    sectors: sectors as u32,
+                },
+                out: vertices,
+                tris: Vec::new(),
+            });
+            let mat_name = soft
+                .material
+                .as_deref()
+                .or_else(|| node.mesh.as_ref().and_then(|m| m.material.as_deref()));
+            let mat = mat_name
+                .and_then(|m| mats.get(m))
+                .or_else(|| mats.get(""))
+                .copied()
+                .unwrap_or(ResolvedMat {
+                    index: 0,
+                    transparent: false,
+                    variant: Variant::Pbr,
+                    water: false,
+                });
+            self.items.push(Item {
+                node: i as u32,
+                mesh,
+                material: mat.index,
+                transparent: mat.transparent,
+                variant: mat.variant,
+                shadow_flags: 3.0,
+                interactive: false,
+                water: mat.water,
+                instances: vec![(Mat4::IDENTITY, [1.0; 3])],
+                #[cfg(feature = "text3d")]
+                glyphs: None,
+                clip: None,
+                #[cfg(feature = "stylise")]
+                overlay: overlay_of(scene, graph, i),
             });
         }
     }
@@ -2066,10 +2622,12 @@ impl MeshPass {
         // Bind pose of rigs: every node's world matrix from its `transform`.
         let mut rest: Vec<Mat4> = Vec::new();
         if graph.ids.iter().any(|id| {
-            scene
-                .nodes
-                .get(id)
-                .is_some_and(|n| n.mesh.as_ref().is_some_and(|m| m.skin.is_some()))
+            scene.nodes.get(id).is_some_and(|n| {
+                n.mesh.as_ref().is_some_and(|m| {
+                    m.skin.is_some()
+                        || matches!(&m.geometry, Geometry::Model(gm) if !gm.bones.is_empty())
+                })
+            })
         }) {
             for (i, id) in graph.ids.iter().enumerate() {
                 let local = scene.nodes.get(id).map_or(Mat4::IDENTITY, |n| {
@@ -2091,6 +2649,8 @@ impl MeshPass {
         #[cfg(feature = "physics")]
         {
             self.add_floods(device, queue, scene, graph, &mats);
+            self.add_cloths(device, queue, scene, graph, &mats);
+            self.add_softs(device, queue, scene, graph, &mats);
             used.resize(self.meshes.len(), false);
             for it in &self.items {
                 used[it.mesh as usize] = true;
@@ -2111,6 +2671,10 @@ impl MeshPass {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
             };
+            #[cfg(feature = "physics")]
+            if node.soft.is_some() {
+                continue;
+            }
             let Some(mesh) = node.mesh.as_ref() else {
                 continue;
             };
@@ -2120,7 +2684,12 @@ impl MeshPass {
                 let trimmed = trim_targets.contains(&id.as_str());
                 self.morph_index(device, queue, i as u32, &mesh.geometry, trimmed)
             });
-            let mesh_idx = match rig.or_else(|| self.deform_index(device, queue, &mesh.geometry)) {
+            let mesh_idx = match rig
+                .or_else(|| {
+                    self.model_bones_index(device, queue, (graph, &rest), i as u32, &mesh.geometry)
+                })
+                .or_else(|| self.deform_index(device, queue, &mesh.geometry))
+            {
                 Some(m) => Some(m),
                 None => self.mesh_index(device, queue, &mesh.geometry),
             };
@@ -3412,6 +3981,122 @@ fn flood_surface(
                 tris.extend_from_slice(&[a, d, b, b, d, e]);
             }
         }
+    }
+}
+
+/// Update a double-sided cloth mesh's vertex positions and smooth area-weighted
+/// normals in-place from `c` (front face in `0..n`, back face in `n..2n`).
+#[cfg(feature = "physics")]
+fn cloth_surface(c: &motion_sdk_core::ClothFrame, out: &mut [Vertex]) {
+    let cols = c.cols as usize;
+    let rows = c.rows as usize;
+    let nx = cols + 1;
+    let ny = rows + 1;
+    let n = nx * ny;
+    if c.positions.len() != n || out.len() < n * 2 {
+        return;
+    }
+    for (v, &pos) in out.iter_mut().take(n).zip(&c.positions) {
+        v.position = pos;
+        v.normal = [0.0; 3];
+    }
+    for r in 0..rows {
+        for col in 0..cols {
+            let a = r * nx + col;
+            let b = a + 1;
+            let d = a + nx;
+            let e = d + 1;
+            let pa = Vec3::from(c.positions[a]);
+            let pb = Vec3::from(c.positions[b]);
+            let pd = Vec3::from(c.positions[d]);
+            let pe = Vec3::from(c.positions[e]);
+            let n1 = (pd - pa).cross(pb - pa);
+            let n2 = (pd - pb).cross(pe - pb);
+            for k in [a, d, b] {
+                out[k].normal[0] += n1.x;
+                out[k].normal[1] += n1.y;
+                out[k].normal[2] += n1.z;
+            }
+            for k in [b, d, e] {
+                out[k].normal[0] += n2.x;
+                out[k].normal[1] += n2.y;
+                out[k].normal[2] += n2.z;
+            }
+        }
+    }
+    for i in 0..n {
+        let mut nrm = Vec3::from(out[i].normal);
+        let len2 = nrm.length_squared();
+        nrm = if len2 > 1e-12 {
+            nrm / len2.sqrt()
+        } else {
+            Vec3::Z
+        };
+        out[i].normal = nrm.into();
+        out[n + i].position = c.positions[i];
+        out[n + i].normal = (-nrm).into();
+    }
+}
+
+/// Update a soft tissue pad's vertex positions and smooth area-weighted normals
+/// in-place from `s`, welding normals across the UV seam.
+#[cfg(feature = "physics")]
+fn soft_surface(s: &motion_sdk_core::SoftFrame, out: &mut [Vertex]) {
+    let rings = s.rings as usize;
+    let sectors = s.sectors as usize;
+    let nx = sectors + 1;
+    let ny = rings + 1;
+    let n = nx * ny;
+    if s.positions.len() != n || out.len() < n {
+        return;
+    }
+    for (v, &pos) in out.iter_mut().take(n).zip(&s.positions) {
+        v.position = pos;
+        v.normal = [0.0; 3];
+    }
+    for r in 0..rings {
+        for c in 0..sectors {
+            let a = r * nx + c;
+            let b = a + 1;
+            let d = a + nx;
+            let e = d + 1;
+            let pa = Vec3::from(s.positions[a]);
+            let pb = Vec3::from(s.positions[b]);
+            let pd = Vec3::from(s.positions[d]);
+            let pe = Vec3::from(s.positions[e]);
+            let n1 = (pb - pa).cross(pd - pa);
+            let n2 = (pe - pb).cross(pd - pb);
+            for k in [a, b, d] {
+                out[k].normal[0] += n1.x;
+                out[k].normal[1] += n1.y;
+                out[k].normal[2] += n1.z;
+            }
+            for k in [b, e, d] {
+                out[k].normal[0] += n2.x;
+                out[k].normal[1] += n2.y;
+                out[k].normal[2] += n2.z;
+            }
+        }
+    }
+    for r in 0..ny {
+        let first = r * nx;
+        let last = first + sectors;
+        let sum = [
+            out[first].normal[0] + out[last].normal[0],
+            out[first].normal[1] + out[last].normal[1],
+            out[first].normal[2] + out[last].normal[2],
+        ];
+        out[first].normal = sum;
+        out[last].normal = sum;
+    }
+    for v in out.iter_mut().take(n) {
+        let nrm = Vec3::from(v.normal);
+        let len2 = nrm.length_squared();
+        v.normal = if len2 > 1e-12 {
+            (nrm / len2.sqrt()).into()
+        } else {
+            [0.0, 1.0, 0.0]
+        };
     }
 }
 

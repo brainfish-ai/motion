@@ -10,20 +10,26 @@
 //! After warm-up, [`Evaluator::evaluate_into`] does not allocate.
 
 pub mod camera;
+#[cfg(feature = "physics")]
+mod cloth;
 pub mod eval;
 #[cfg(feature = "physics")]
 mod flood;
 pub mod follow;
 pub mod graph;
 #[cfg(feature = "physics")]
+mod joints;
+#[cfg(feature = "physics")]
 pub mod physics;
 #[cfg(feature = "rig")]
 pub mod rig;
 pub mod runtime;
+#[cfg(feature = "physics")]
+mod soft;
 pub mod state_machine;
 
 pub use camera::{CameraState, Projection};
-pub use eval::{Evaluator, FloodFrame, FrameState, NodeAnim};
+pub use eval::{ClothFrame, Evaluator, FloodFrame, FrameState, NodeAnim, SoftFrame};
 pub use follow::Traffic;
 pub use graph::{NodeIndex, SceneGraph};
 pub use motion_sdk_spec as spec;

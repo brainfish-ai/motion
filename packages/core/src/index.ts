@@ -121,7 +121,7 @@ async function decodeImage(url: string) {
 
 /** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics, SVG drawings, extruded text, 3D text entrances, the stylise look or rigging (IK, constraints, planted goals) (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition|svg)"\s*:|"(clip|stroke|ground)"\s*:\s*\{|"(ik|constrain|plant)"\s*:|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|cloth|physics|shape|dynamic|layer|transition|svg)"\s*:|"(clip|stroke|ground)"\s*:\s*\{|"(ik|constrain|plant)"\s*:|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {
