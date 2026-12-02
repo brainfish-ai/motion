@@ -27,7 +27,7 @@ export interface PlayerOptions {
   /** Force a backend; default picks WebGPU when an adapter is available. */
   backend?: "auto" | Backend;
   /**
-   * Load the authoring bundle (prefabs, repeats, glTF models, rigid bodies, full
+   * Load the authoring bundle (prefabs, repeats, glTF models, full
    * validation with JSON Pointer paths). `"auto"` (default) picks it when the
    * initial scene uses templates or models; pass `true` when you will stream
    * them in later (agents, editors). The WebGL2 fallback always includes
