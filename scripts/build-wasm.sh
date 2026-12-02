@@ -80,10 +80,12 @@ for bundle in "${bundles[@]}"; do
     # welds big functions together and compresses badly: capping it at small
     # functions (-ocimfs) trims tens of KB brotli. Memory is our own (not
     # imported), so it starts zeroed and Rust leaves the low 1 KB unused.
-    # -Oz repeated to a fixed point suits the player; -Os once suits the
-    # bigger authoring and WebGL bundles.
-    level=(-Os)
-    [[ "$bundle" == webgpu ]] && level=(-Oz --converge)
+    # -Oz repeated to a fixed point suits the player and the authoring
+    # bundle; -Os repeated to a fixed point suits the larger WebGL2 bundle.
+    level=(-Os --converge)
+    if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring ]]; then
+      level=(-Oz --converge)
+    fi
     "$wasm_opt" "${level[@]}" -ocimfs 20 --low-memory-unused --zero-filled-memory --strip-debug --strip-producers \
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
       --enable-mutable-globals --enable-reference-types --enable-multivalue \
