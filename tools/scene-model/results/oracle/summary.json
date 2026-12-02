@@ -1,0 +1,48 @@
+{
+  "name": "oracle",
+  "model": "oracle:gold",
+  "adapter": null,
+  "docs": false,
+  "images": false,
+  "splits": {
+    "eval_iid": {
+      "n": 59,
+      "tsc": 1.0,
+      "run": 1.0,
+      "valid": 1.0,
+      "render_ok": 1.0,
+      "n_ref": 9,
+      "compare_mean": 1.0,
+      "compare_mean_when_rendered": 1.0,
+      "mean_out_tokens": 0,
+      "truncated": 0,
+      "api_errors": 0
+    },
+    "eval_ood": {
+      "n": 40,
+      "tsc": 1.0,
+      "run": 1.0,
+      "valid": 1.0,
+      "render_ok": 1.0,
+      "n_ref": 11,
+      "compare_mean": 1.0,
+      "compare_mean_when_rendered": 1.0,
+      "mean_out_tokens": 0,
+      "truncated": 0,
+      "api_errors": 0
+    }
+  },
+  "overall": {
+    "n": 99,
+    "tsc": 1.0,
+    "run": 1.0,
+    "valid": 1.0,
+    "render_ok": 1.0,
+    "n_ref": 20,
+    "compare_mean": 1.0,
+    "compare_mean_when_rendered": 1.0,
+    "mean_out_tokens": 0,
+    "truncated": 0,
+    "api_errors": 0
+  }
+}

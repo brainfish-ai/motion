@@ -9,7 +9,7 @@ grad_accum: 4
 learning_rate: 2.0e-4      # LoRA; use 2e-5 for mode: full
 warmup_ratio: 0.03
 weight_decay: 0.0
-max_length: 8192           # p95 of the data is under 6k tokens (see stats.json)
+max_length: 12288          # data p95 is 8.1k tokens, max 10.8k (stats.json); nothing is truncated
 gradient_checkpointing: true
 lora_r: 64
 lora_alpha: 128
