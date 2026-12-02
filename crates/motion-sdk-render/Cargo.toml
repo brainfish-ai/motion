@@ -25,7 +25,7 @@ pollster.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
-default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig"]
+default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -52,6 +52,9 @@ text3d = ["motion-sdk-spec/authoring"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`):
 # in the authoring and WebGL2 browser bundles, not the lean player.
 stylise = ["motion-sdk-spec/stylise", "motion-graphics"]
+# Per-eye view and projection from an XR host (`Renderer::set_view`): in the
+# opt-in WebXR browser bundles, not the others.
+xr = []
 
 [lints]
 workspace = true
