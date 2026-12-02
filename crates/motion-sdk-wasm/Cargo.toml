@@ -46,6 +46,10 @@ html = ["authoring", "motion-sdk-spec/html"]
 # Stylise pass and light shafts (`post.stylise`, `post.rays`) in the
 # browser: in the authoring and WebGL2 bundles, not the lean player.
 stylise = ["authoring", "motion-sdk-render/stylise"]
+# WebXR: per-eye view and projection (`Engine::set_view`). Only in the opt-in
+# XR bundles (`webgpu-xr`, `webgl-xr`) that `@motion-sdk/core/xr` loads, so
+# the player, authoring and WebGL2 bundles do not grow.
+xr = ["motion-sdk-render/xr"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

@@ -18,12 +18,17 @@
 //!   transform [`overrides`] into a second shared array and set the camera
 //!   directly, skipping patch parsing and validation.
 //!
+//! * The opt-in WebXR bundles (feature `xr`) add `set_view`: the host
+//!   renders each eye with the headset's view and projection ([`xr`]).
+//!
 //! The input and message handling in this crate is platform independent and
 //! tested natively; only the canvas glue in `web` is wasm-specific.
 
 pub mod input;
 pub mod messages;
 pub mod overrides;
+#[cfg(any(feature = "xr", test))]
+pub mod xr;
 
 #[cfg(target_arch = "wasm32")]
 mod web;
