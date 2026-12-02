@@ -330,3 +330,16 @@ export function fromMesh(m: Mesh): Poly {
   return weld({ verts, faces, uv: uv.length === verts.length ? uv : undefined }, 1e-6);
 }
 
+
+/** A copy of `m` with box-projected UVs (each vertex projects along its normal's dominant axis, `scale` uv units per metre). */
+export function boxUv(m: Mesh, scale = 1): Mesh {
+  const uvs = new Float32Array((m.positions.length / 3) * 2);
+  for (let i = 0; i < m.positions.length / 3; i++) {
+    const p = [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]];
+    const a = [Math.abs(m.normals[i * 3]), Math.abs(m.normals[i * 3 + 1]), Math.abs(m.normals[i * 3 + 2])];
+    const [u, v] = a[0] >= a[1] && a[0] >= a[2] ? [p[2], p[1]] : a[1] >= a[2] ? [p[0], p[2]] : [p[0], p[1]];
+    uvs[i * 2] = u * scale + 0.001;
+    uvs[i * 2 + 1] = v * scale + 0.001;
+  }
+  return { ...m, uvs };
+}

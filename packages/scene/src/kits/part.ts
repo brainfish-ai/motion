@@ -1,6 +1,6 @@
 import type { Material, Node, SplatMesh, SplatPart, Vec3 } from "../generated.ts";
 import type { Mesh, Poly } from "../model/index.ts";
-import { eulerDeg, glbDataUri, mat4Mul, modelMesh, toGlb, toMesh, transformMesh, translation } from "../model/index.ts";
+import { boxUv, eulerDeg, glbDataUri, mat4Mul, modelMesh, toGlb, toMesh, transformMesh, translation } from "../model/index.ts";
 
 /** One piece of a modelled object: a mesh, the material role it wants, and where copies go. */
 export interface Part {
@@ -71,6 +71,9 @@ export function partSplatMesh(parts: Part[], look: Record<string, Partial<SplatP
   }
   return { ...o, src: glbDataUri(toGlb(glb)), parts: named };
 }
+
+/** Give the parts with these roles box-projected UVs (`scale` uv units per metre) so a material's `map` can detail them. */
+export const withUv = (parts: Part[], roles: string[], scale = 1): Part[] => parts.map((p) => (roles.includes(p.role) ? { ...p, mesh: boxUv(p.mesh, scale) } : p));
 
 /** The total triangle count of parts (each placed copy counts). */
 export const partTriangles = (parts: Part[]): number => parts.reduce((n, p) => n + (p.mesh.indices.length / 3) * (p.at?.length ?? 1), 0);

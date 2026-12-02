@@ -39,6 +39,7 @@ export {
   transformMesh,
   mergeMeshes,
   faceNormal,
+  boxUv,
 } from "./mesh.ts";
 export { area2, triangulate, triangulate3 } from "./triangulate.ts";
 export * from "./curves.ts";
@@ -52,3 +53,7 @@ export { toGlb, glbDataUri, base64 } from "./glb.ts";
 export * from "./scene.ts";
 export type { PatchOptions } from "./surface.ts";
 export { Surface, patch, ribbon } from "./surface.ts";
+export { detailTexture, pngDataUri, pngRgb } from "./texture.ts";
+export type { DetailKind, DetailOptions } from "./texture.ts";
+export { gltfNodes, readGltf } from "./gltf.ts";
+export type { GltfImport, GltfPart } from "./gltf.ts";

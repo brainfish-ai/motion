@@ -505,7 +505,7 @@ fn sample_model(
             if area < 1e-9 {
                 continue;
             }
-            let count = ((1.3 * area / (h * h)).ceil() as u32).clamp(1, 4096);
+            let count = ((1.6 * area / (h * h)).ceil() as u32).clamp(1, 4096);
             let phase = hash3(ti as i32, 7, 13);
             for k in 0..count {
                 let kf = k as f32 + phase * 1024.0;
@@ -534,7 +534,7 @@ fn sample_model(
                                     continue;
                                 }
                                 let d = q.p.distance(p);
-                                if q.part == pi && d < 0.6 * h {
+                                if q.part == pi && d < 0.55 * h {
                                     skip = true;
                                 } else if q.part < pi && d < 0.85 * h {
                                     cover.push(i);
@@ -563,7 +563,8 @@ fn sample_model(
             }
         }
     }
-    let (st, sn) = ((0.375 + 0.25 * falloff) * h, 0.06 * h);
+    // Randomly spread points need wider discs than the shapes' grid does.
+    let (st, sn) = ((0.6 + 0.2 * falloff) * h, 0.06 * h);
     for q in pts.iter().filter(|q| q.alive) {
         let part = &parts[q.part].part;
         let c = working(part.color);
@@ -717,7 +718,7 @@ mod tests {
         // 4 square units at one splat per 0.1 x 0.1, give or take thinning.
         let want = 4.0 / 0.01;
         assert!(
-            (a.len() as f32) > want * 0.4 && (a.len() as f32) < want * 1.5,
+            (a.len() as f32) > want * 0.4 && (a.len() as f32) < want * 2.0,
             "{} vs {want}",
             a.len()
         );
