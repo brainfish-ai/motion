@@ -147,6 +147,7 @@ const FX_MARKERS: &[&str] = &[
     "boil",
     "rays",
     "overlay",
+    "pixel",
 ];
 
 fn main() {

@@ -1157,6 +1157,58 @@ fn check_post(cx: &mut Ctx) {
             }
         }
     }
+    #[cfg(feature = "stylise")]
+    if let Some(px) = &p.pixel_art {
+        let base = "/post/pixel_art";
+        cx.range(format!("{base}/size"), "size", px.size as f64, 1.0, 32.0);
+        cx.range(
+            format!("{base}/supersample"),
+            "supersample",
+            px.supersample as f64,
+            1.0,
+            3.0,
+        );
+        cx.range(
+            format!("{base}/levels"),
+            "levels",
+            px.levels as f64,
+            0.0,
+            32.0,
+        );
+        cx.range(
+            format!("{base}/dither"),
+            "dither",
+            px.dither as f64,
+            0.0,
+            1.0,
+        );
+        cx.range(
+            format!("{base}/outline"),
+            "outline",
+            px.outline as f64,
+            0.0,
+            1.0,
+        );
+        if px.levels == 1 {
+            cx.report.error(
+                "out_of_range",
+                format!("{base}/levels"),
+                "levels must be 0 (off) or at least 2",
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/levels\",\"value\":4}}"),
+            );
+        }
+        if px.palette.len() == 1 || px.palette.len() > 32 {
+            cx.report.error(
+                "out_of_range",
+                format!("{base}/palette"),
+                format!(
+                    "palette needs 2 to 32 colours (got {}); remove it to keep the scene's colours",
+                    px.palette.len()
+                ),
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/palette\"}}"),
+            );
+        }
+    }
     if ![1, 2, 4, 8].contains(&p.msaa) {
         cx.report.error(
             "out_of_range",
@@ -3533,6 +3585,34 @@ mod tests {
             Mode::Final,
         );
         assert!(ok.is_empty(), "{ok:?}");
+    }
+
+    #[cfg(feature = "stylise")]
+    #[test]
+    fn pixel_art_ranges_and_palette() {
+        let bad = json!({"post": {"pixel_art": {
+            "size": 0, "supersample": 4, "levels": 1, "dither": 2, "outline": -1,
+            "palette": ["#000000"]}}});
+        let found = issues(bad, Mode::Final);
+        for k in [
+            "size",
+            "supersample",
+            "levels",
+            "dither",
+            "outline",
+            "palette",
+        ] {
+            let p = format!("/post/pixel_art/{k}");
+            assert!(
+                found.iter().any(|i| i.path == p
+                    && i.code == "out_of_range"
+                    && !i.suggested_fix.is_empty()),
+                "{p}: {found:?}"
+            );
+        }
+        let ok = json!({"post": {"pixel_art": {
+            "size": 4, "levels": 6, "dither": 0.5, "palette": ["#000000", "#ffffff"]}}});
+        assert!(issues(ok, Mode::Final).is_empty());
     }
 
     #[test]

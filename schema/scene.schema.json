@@ -4527,6 +4527,65 @@
       },
       "type": "object"
     },
+    "PixelArt": {
+      "additionalProperties": false,
+      "description": "Pixel-art look: the scene is drawn at a low resolution (`size` screen\npixels per art pixel) and every art pixel is drawn as a crisp square.\nColours can snap to a fixed palette (nearest in OKLab, the majority of\nthe samples in a pixel wins) or to `levels` steps per channel, with an\nordered 4x4 Bayer dither and an ink outline on silhouettes.\n\nThe low-resolution grid belongs to the frame, not the scene: moving the\ncamera changes what is in each pixel, never how big a pixel is.",
+      "properties": {
+        "dither": {
+          "default": 0.0,
+          "description": "Ordered dither between the two nearest colours, 0..1 (0 = off).\nUses a 4x4 Bayer pattern fixed to the art grid.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "levels": {
+          "default": 0,
+          "description": "Without a palette: reduce each channel to this many steps (0 = off,\n2..32).",
+          "format": "uint32",
+          "maximum": 32,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outline": {
+          "default": 0.0,
+          "description": "Ink outline on silhouettes, 0..1: a pixel at the edge of the drawn\nscene takes a darker version of its own colour. Needs a background\nthat shows (sky, solid or gradient); frames filled edge to edge have\nno silhouettes.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "palette": {
+          "description": "Colours to snap to (2..32). Each sample takes its nearest colour in\nOKLab. Leave empty to keep the scene's colours (or use `levels`).",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "size": {
+          "default": 4,
+          "description": "Frame pixels per art pixel (1..32). A 800x800 frame with `size` 4 is\n200x200 art pixels. Pick a size that divides the frame so every art\npixel is the same square.",
+          "format": "uint32",
+          "maximum": 32,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "supersample": {
+          "default": 2,
+          "description": "Samples per art pixel along each axis (1..3). 2 draws the scene at\ntwice the art resolution and takes a 2x2 vote per pixel, which keeps\nthin shapes and edges clean; 1 is cheapest.",
+          "format": "uint32",
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "vote": {
+          "default": true,
+          "description": "Majority vote: with `supersample` above 1, each sample snaps to its\npalette colour and the pixel takes the one most samples chose, so a\nborder between two materials never turns into a third colour. Off\naverages the samples first. Dithering always averages.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "PostFx": {
       "additionalProperties": false,
       "description": "Post-processing. Defaults are subtle and cinematic.",
@@ -4617,6 +4676,17 @@
           "maximum": 255,
           "minimum": 0,
           "type": "integer"
+        },
+        "pixel_art": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PixelArt"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Pixel-art look: low-resolution rendering drawn as crisp squares,\nwith palette snapping, ordered dither and outlines."
         },
         "rays": {
           "anyOf": [

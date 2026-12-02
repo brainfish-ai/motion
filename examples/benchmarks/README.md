@@ -86,6 +86,22 @@ Timings are llvmpipe (software Vulkan) on a shared 8-core box.
 
 **Source:** a viral AI-generated Claude Opus 5.6 Three.js artifact. An airliner rolls down a lit runway, lifts off and climbs out over a moonlit sea toward a coastal city. Five shots (26 s at 30 fps): cockpit, ground chase, side fly-by, wide over the sea, tail cam. It uses `trail` spray particles off the engines, `sky.glow` for the city on the horizon, and a reflective `water` sea.
 
+## rain-street.json
+
+**Source:** a viral 25 s clip of a pixel-art rainy night street: a neon sign over a doorway, a woman smoking on a bench, a parked sedan, puddles, a lamp beam and a wagon driving past, with one slow camera move. No source was published; the maker describes it as procedural JavaScript on Three.js, drawn with real-time Gaussian splats and a dithered pixel pass. This scene is rebuilt by eye from the clip (written in TypeScript: `examples/ts/rain-street.ts`).
+
+**What it shows:**
+- `post.pixel_art` (see [Pixel Art](../../apps/docs/content/docs/features/pixel-art.mdx)): the scene is drawn at 400x400 art pixels with a 2x2 vote each, snapped to the 28-colour `duskPalette` with an ordered dither, and shown as crisp squares on the 800x800 frame.
+- Rain as 12k closed-form streak particles with 700 ground splashes, a wet road with a water reflection, fog with a light scatter, bloom and mist, a lamp spot and headlight spots, and a 25 s camera drift (`shots`).
+
+**Render:** `motion-sdk render examples/benchmarks/rain-street.json --export square` gives a 25 s, 30 fps, 800x800 MP4. A single frame: `motion-sdk render examples/benchmarks/rain-street.json --t 9 -o frame.png`.
+
+**Where it still falls short:**
+- **Surfaces.** The original's lighting is baked per splat; here materials are plain boxes, cylinders and noise textures, so walls and the road lack the painted brick and puddle detail.
+- **Models.** The woman, bench and cars are made of boxes and capsules; there is no seated humanoid or car model.
+- **Rain.** Rain is not lit by the lamps and neon, and drops spray up from the ground without ripples.
+- **Splats.** The original is made of Gaussian splats; this scene uses meshes. Gaussian splat rendering is added separately as an opt-in feature, not in this scene.
+
 ## snowplow.json
 
 **Source:** a viral AI-generated animation, Opus 5.6 vs 5.5 stacked; we recreate the Opus 5.6 half. A snowplow clears a dark forest highway in falling snow. Six chase shots (18 s at 30 fps).

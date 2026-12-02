@@ -85,7 +85,7 @@ pub use shape::Shape;
 pub use shot::*;
 pub use state_machine::*;
 #[cfg(feature = "stylise")]
-pub use stylise::{Rays, Stylise};
+pub use stylise::{PixelArt, Rays, Stylise};
 #[cfg(feature = "svg")]
 pub use svg::{Svg, SvgBone};
 #[cfg(feature = "authoring")]

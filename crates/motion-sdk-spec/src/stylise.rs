@@ -1,6 +1,7 @@
-//! Screen-space stylise pass (`post.stylise`) and light shafts
-//! (`post.rays`): drawn-and-printed looks made from the rendered frame, so
-//! simple flat art reads as inked, hatched and printed on paper.
+//! Screen-space stylise pass (`post.stylise`), light shafts (`post.rays`)
+//! and the pixel-art pass (`post.pixel_art`): drawn-and-printed looks made
+//! from the rendered frame, so simple flat art reads as inked, hatched and
+//! printed on paper, or as low-resolution game art.
 
 use crate::Color;
 use schemars::JsonSchema;
@@ -131,6 +132,66 @@ impl Default for Rays {
             length: 0.6,
             threshold: 0.7,
             color: Color::rgb(1.0, 1.0, 1.0),
+        }
+    }
+}
+
+/// Pixel-art look: the scene is drawn at a low resolution (`size` screen
+/// pixels per art pixel) and every art pixel is drawn as a crisp square.
+/// Colours can snap to a fixed palette (nearest in OKLab, the majority of
+/// the samples in a pixel wins) or to `levels` steps per channel, with an
+/// ordered 4x4 Bayer dither and an ink outline on silhouettes.
+///
+/// The low-resolution grid belongs to the frame, not the scene: moving the
+/// camera changes what is in each pixel, never how big a pixel is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct PixelArt {
+    /// Frame pixels per art pixel (1..32). A 800x800 frame with `size` 4 is
+    /// 200x200 art pixels. Pick a size that divides the frame so every art
+    /// pixel is the same square.
+    #[schemars(range(min = 1, max = 32))]
+    pub size: u32,
+    /// Samples per art pixel along each axis (1..3). 2 draws the scene at
+    /// twice the art resolution and takes a 2x2 vote per pixel, which keeps
+    /// thin shapes and edges clean; 1 is cheapest.
+    #[schemars(range(min = 1, max = 3))]
+    pub supersample: u32,
+    /// Colours to snap to (2..32). Each sample takes its nearest colour in
+    /// OKLab. Leave empty to keep the scene's colours (or use `levels`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub palette: Vec<Color>,
+    /// Without a palette: reduce each channel to this many steps (0 = off,
+    /// 2..32).
+    #[schemars(range(min = 0, max = 32))]
+    pub levels: u32,
+    /// Ordered dither between the two nearest colours, 0..1 (0 = off).
+    /// Uses a 4x4 Bayer pattern fixed to the art grid.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub dither: f32,
+    /// Majority vote: with `supersample` above 1, each sample snaps to its
+    /// palette colour and the pixel takes the one most samples chose, so a
+    /// border between two materials never turns into a third colour. Off
+    /// averages the samples first. Dithering always averages.
+    pub vote: bool,
+    /// Ink outline on silhouettes, 0..1: a pixel at the edge of the drawn
+    /// scene takes a darker version of its own colour. Needs a background
+    /// that shows (sky, solid or gradient); frames filled edge to edge have
+    /// no silhouettes.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub outline: f32,
+}
+
+impl Default for PixelArt {
+    fn default() -> Self {
+        Self {
+            size: 4,
+            supersample: 2,
+            palette: Vec::new(),
+            levels: 0,
+            dither: 0.0,
+            vote: true,
+            outline: 0.0,
         }
     }
 }

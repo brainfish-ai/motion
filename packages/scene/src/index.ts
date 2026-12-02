@@ -48,6 +48,7 @@ import type {
   Scene,
   Shape,
   Spring,
+  PixelArt,
   Stylise,
   Svg,
   SvgBone,
@@ -232,6 +233,27 @@ export function wiggle(amount: AnimValue, options: Omit<Wiggle, "amount"> = {}):
  */
 export function inked(overrides: Stylise = {}): Stylise {
   return { hatch: 0.6, hatch_threshold: 0.45, cross_threshold: 0.22, ink: 0.45, paper: 0.6, posterize: 12, dither: 0.9, boil: 1, boil_fps: 12, ...overrides };
+}
+
+/**
+ * A 28-colour night palette for `post.pixel_art`: ink blues and purples,
+ * magentas, cool greys and a few warm lamp ambers.
+ */
+export const duskPalette: readonly Color[] = [
+  "#07050b", "#0d0a14", "#15101e", "#1e1630", "#2a1d42", "#3a2858", "#4d3470", "#664a8c", "#8a62a8",
+  "#2a1020", "#4a1838", "#7a2250", "#b02e72", "#ff4fb0", "#ff9ad8",
+  "#10161c", "#1c2630", "#2e3a46", "#465562", "#66777f", "#8c9aa0", "#b8c0c4",
+  "#3a2a1a", "#6a4a26", "#b07a34", "#f0b45c", "#ffe0a0", "#243a34",
+];
+
+/**
+ * The pixel-art look for `post.pixel_art`: the scene is drawn at 1/`size`
+ * of the frame (with a 2x2 vote per pixel), snapped to a palette with an
+ * ordered dither and shown as crisp squares. Pass `palette` (2..32 colours,
+ * such as `duskPalette`) or `levels`; `overrides` win over the defaults.
+ */
+export function pixelArt(overrides: PixelArt = {}): PixelArt {
+  return { size: 4, supersample: 2, vote: true, dither: 0.5, ...overrides };
 }
 
 /** A CSS-style cubic bezier easing. */
