@@ -27,7 +27,7 @@ export interface PlayerOptions {
   /** Force a backend; default picks WebGPU when an adapter is available. */
   backend?: "auto" | Backend;
   /**
-   * Load the authoring bundle (prefabs, repeats, glTF models, rigid bodies, full
+   * Load the authoring bundle (prefabs, repeats, glTF models, full
    * validation with JSON Pointer paths). `"auto"` (default) picks it when the
    * initial scene uses templates or models; pass `true` when you will stream
    * them in later (agents, editors). The WebGL2 fallback always includes
@@ -121,7 +121,7 @@ async function decodeImage(url: string) {
 
 /** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics, SVG drawings, extruded text, 3D text entrances, the stylise look or rigging (IK, constraints, planted goals) (cheap, may over-report). */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|physics|shape|dynamic|layer|transition|svg)"\s*:|"(clip|stroke|ground)"\s*:\s*\{|"(ik|constrain|plant)"\s*:|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
+  return /"(prefabs|use|repeat|model|body|shatter|flood|cloth|physics|shape|dynamic|layer|transition|svg)"\s*:|"(clip|stroke|ground)"\s*:\s*\{|"(ik|constrain|plant)"\s*:|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
 }
 
 async function loadBundle(backend: Backend, authoring: boolean) {

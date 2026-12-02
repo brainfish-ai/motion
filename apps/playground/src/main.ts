@@ -1,19 +1,13 @@
 import { createPlayer, type Player } from "@motion-sdk/core";
-import viral from "../../../examples/viral-x-loop.json";
-import slide from "../../../examples/slide-hero.json";
-import interactive from "../../../examples/interactive-state-machine.json";
+import { DEMO_BY_ID, DEMO_CATEGORIES, DEMOS, type DemoEntry } from "./demos";
 import { toPatches } from "./stream";
-
-const EXAMPLES: Record<string, object> = {
-  "viral-x-loop": viral,
-  "slide-hero": slide,
-  "interactive-state-machine": interactive,
-};
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
 let current = params.get("example") ?? "viral-x-loop";
-if (!(current in EXAMPLES)) current = "viral-x-loop";
+if (!DEMO_BY_ID.has(current)) current = "viral-x-loop";
+
+const getDemo = (id: string): DemoEntry => DEMO_BY_ID.get(id) ?? DEMOS[0];
 
 /** Exposed for the Playwright smoke test. */
 declare global {
@@ -29,11 +23,83 @@ function showError(msg: string) {
   el.textContent = msg;
 }
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const TS_KEYWORDS = new Set([
+  "import",
+  "export",
+  "from",
+  "const",
+  "let",
+  "var",
+  "for",
+  "of",
+  "in",
+  "while",
+  "if",
+  "else",
+  "return",
+  "function",
+  "type",
+  "interface",
+  "as",
+  "default",
+  "new",
+  "true",
+  "false",
+  "null",
+  "undefined",
+  "break",
+  "continue",
+]);
+
+const TOKEN_RE =
+  /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Z][A-Za-z0-9_]*\b|\b[a-z_][A-Za-z0-9_]*\b)/g;
+
+function wrapToken(cls: string, raw: string): string {
+  return raw
+    .split("\n")
+    .map((part) => `<span class="${cls}">${escapeHtml(part)}</span>`)
+    .join("\n");
+}
+
+/** Lightweight, zero-dependency TypeScript highlighter returning numbered HTML lines. */
+function highlightTypeScript(source: string): string {
+  let highlighted = "";
+  let lastIndex = 0;
+  for (const match of source.matchAll(TOKEN_RE)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) highlighted += escapeHtml(source.slice(lastIndex, idx));
+    const token = match[0];
+    if (token.startsWith("//") || token.startsWith("/*")) highlighted += wrapToken("tok-com", token);
+    else if (token.startsWith('"') || token.startsWith("'") || token.startsWith("`")) {
+      highlighted += wrapToken("tok-str", token);
+    } else if (/^\d/.test(token)) highlighted += `<span class="tok-num">${escapeHtml(token)}</span>`;
+    else if (TS_KEYWORDS.has(token)) highlighted += `<span class="tok-kw">${escapeHtml(token)}</span>`;
+    else if (/^[A-Z]/.test(token)) highlighted += `<span class="tok-typ">${escapeHtml(token)}</span>`;
+    else highlighted += escapeHtml(token);
+    lastIndex = idx + token.length;
+  }
+  if (lastIndex < source.length) highlighted += escapeHtml(source.slice(lastIndex));
+
+  const lines = highlighted.split("\n");
+  return lines
+    .map(
+      (line, i) =>
+        `<span class="code-line"><span class="code-ln">${i + 1}</span><span class="code-src">${line || " "}</span></span>`,
+    )
+    .join("");
+}
+
 async function main() {
   const backend = (params.get("backend") ?? "auto") as "auto" | "webgpu" | "webgl2";
+  const initialDemo = getDemo(current);
+
   let player: Player;
   try {
-    player = await createPlayer($("view"), EXAMPLES[current], {
+    player = await createPlayer($("view"), initialDemo.scene, {
       backend,
       // Streams arbitrary agent output, which may use prefabs mid-stream.
       authoring: true,
@@ -55,17 +121,78 @@ async function main() {
   $("status").textContent = player.adapter();
 
   const examples = $("examples");
-  for (const name of Object.keys(EXAMPLES)) {
-    const b = document.createElement("button");
-    b.textContent = name.replace(/-/g, " ");
-    b.dataset.example = name;
-    b.onclick = () => select(name);
-    examples.append(b);
+  for (const category of DEMO_CATEGORIES) {
+    const items = DEMOS.filter((d) => d.category === category);
+    if (!items.length) continue;
+    const group = document.createElement("div");
+    const heading = document.createElement("div");
+    heading.className = "demo-group-label";
+    heading.textContent = category;
+    const list = document.createElement("div");
+    list.className = "buttons";
+    for (const item of items) {
+      const b = document.createElement("button");
+      b.textContent = item.label;
+      b.dataset.example = item.id;
+      b.onclick = () => select(item.id);
+      list.append(b);
+    }
+    group.append(heading, list);
+    examples.append(group);
   }
-  const markActive = () => {
-    for (const b of examples.querySelectorAll("button")) b.classList.toggle("active", b.dataset.example === current);
-    $("machines-section").hidden = current !== "interactive-state-machine";
+
+  const play = $("play");
+  const scrub = $<HTMLInputElement>("scrub");
+  const timeReadout = $("time-readout");
+  const codePanel = $("code-panel");
+  const codeFile = $("code-file");
+  const codeContent = $("code-content");
+  const toggleCode = $("toggle-code");
+  const copyCode = $("copy-code");
+  const closeCode = $("close-code");
+
+  const renderCodePanel = (demo: DemoEntry) => {
+    codeFile.textContent = demo.file;
+    codeContent.innerHTML = highlightTypeScript(demo.code);
   };
+
+  const setCodeOpen = (open: boolean) => {
+    codePanel.hidden = !open;
+    document.body.classList.toggle("code-open", open);
+    toggleCode.classList.toggle("active", open);
+    toggleCode.setAttribute("aria-expanded", String(open));
+  };
+
+  toggleCode.onclick = () => setCodeOpen(codePanel.hidden);
+  closeCode.onclick = () => setCodeOpen(false);
+  copyCode.onclick = async () => {
+    const demo = getDemo(current);
+    try {
+      await navigator.clipboard.writeText(demo.code);
+      copyCode.textContent = "Copied!";
+      window.setTimeout(() => {
+        copyCode.textContent = "Copy TS";
+      }, 1400);
+    } catch {
+      copyCode.textContent = "Copy failed";
+      window.setTimeout(() => {
+        copyCode.textContent = "Copy TS";
+      }, 1400);
+    }
+  };
+  if (params.get("code") === "1") setCodeOpen(true);
+
+  const syncDemoUi = (demo: DemoEntry) => {
+    for (const b of examples.querySelectorAll("button")) {
+      b.classList.toggle("active", b.dataset.example === demo.id);
+    }
+    $("machines-section").hidden = demo.id !== "interactive-state-machine";
+    scrub.max = String(demo.duration);
+    scrub.value = "0";
+    timeReadout.textContent = "0.0s";
+    renderCodePanel(demo);
+  };
+
   let streamTimer = 0;
   const stopStream = () => {
     clearInterval(streamTimer);
@@ -74,33 +201,35 @@ async function main() {
   const select = (name: string) => {
     stopStream();
     current = name;
-    player.load(EXAMPLES[name]);
+    const demo = getDemo(name);
+    player.load(demo.scene);
     showError("");
     $("patch").textContent = "-";
-    history.replaceState(null, "", `?example=${name}${backend !== "auto" ? `&backend=${backend}` : ""}`);
-    markActive();
+    const codeParam = codePanel.hidden ? "" : "&code=1";
+    const backendParam = backend !== "auto" ? `&backend=${backend}` : "";
+    history.replaceState(null, "", `?example=${demo.id}${backendParam}${codeParam}`);
+    syncDemoUi(demo);
   };
-  markActive();
+  syncDemoUi(initialDemo);
 
   const stream = (interval: number) => {
     stopStream();
-    const { skeleton, patches } = toPatches(EXAMPLES[current] as Record<string, unknown>);
-    player.load(skeleton);
     showError("");
+    const { skeleton, patches } = toPatches(getDemo(current).scene as Record<string, unknown>);
+    player.load(skeleton);
+    let i = 0;
     window.motion.streamed = 0;
     window.motion.streaming = true;
-    let i = 0;
     const step = () => {
       if (i >= patches.length) {
         stopStream();
-        $("patch").textContent += "\n✓ done";
+        $("patch").textContent = `done (${patches.length} patches)`;
         return;
       }
       const p = patches[i++];
-      player.patch(p);
+      player.patch([p]);
       window.motion.streamed = i;
-      const text = JSON.stringify(p);
-      $("patch").textContent = `${i}/${patches.length}  ${text.length > 220 ? `${text.slice(0, 220)}…` : text}`;
+      $("patch").textContent = `${i}/${patches.length} ${JSON.stringify(p)}`;
     };
     step();
     streamTimer = window.setInterval(step, interval);
@@ -108,8 +237,6 @@ async function main() {
   $("stream").onclick = () => stream(Number(params.get("interval") ?? 350));
   $("stream-fast").onclick = () => stream(16);
 
-  const play = $("play");
-  const scrub = $<HTMLInputElement>("scrub");
   play.onclick = () => {
     if (player.playing) player.pause();
     else player.play();
@@ -118,7 +245,9 @@ async function main() {
   scrub.oninput = () => {
     player.pause();
     play.textContent = "Play";
-    player.seek(Number(scrub.value));
+    const t = Number(scrub.value);
+    player.seek(t);
+    timeReadout.textContent = `${t.toFixed(1)}s`;
   };
 
   const hud = $("hud");
@@ -143,7 +272,12 @@ async function main() {
       machines.innerHTML = Object.entries(player.machineStates())
         .map(([k, v]) => row(k, v))
         .join("");
-      if (player.playing) scrub.value = String(player.time % Number(scrub.max));
+      if (player.playing) {
+        const max = Number(scrub.max) || 1;
+        const t = player.time % max;
+        scrub.value = String(t);
+        timeReadout.textContent = `${t.toFixed(1)}s`;
+      }
     }
   };
   requestAnimationFrame(render);

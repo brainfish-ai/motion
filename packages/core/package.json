@@ -9,7 +9,8 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./validate": "./src/validate.ts"
+    "./validate": "./src/validate.ts",
+    "./xr": "./src/xr.ts"
   },
   "files": [
     "src",
@@ -20,6 +21,7 @@
     "@motion-sdk/scene": "0.1.0"
   },
   "scripts": {
-    "test:validate": "node --test test/validate.test.ts"
+    "test:validate": "node --test test/validate.test.ts",
+    "test:xr": "node --test test/xr.test.ts"
   }
 }

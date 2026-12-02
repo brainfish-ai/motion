@@ -380,11 +380,29 @@ export type BodyShape = {
     size: Vec3;
   };
   sphere?: never;
+  capsule?: never;
 } | {
   sphere: {
     radius: number;
   };
   box?: never;
+  capsule?: never;
+} | {
+  /**
+   * Capsule along the local Y axis: cylinder of `length` capped by hemispheres of `radius`.
+   */
+  capsule: {
+    /**
+     * Length of the straight middle part, along the local Y axis, in the node's local units.
+     */
+    length: number;
+    /**
+     * Radius of the cylindrical body and the hemispherical caps, in the node's local units.
+     */
+    radius: number;
+  };
+  box?: never;
+  sphere?: never;
 };
 
 /**
@@ -562,6 +580,139 @@ export interface Clip {
    * `[width, height]`, centred on the node (plus `offset`).
    */
   rect: Vec2;
+}
+
+/**
+ * Simulated cloth sheet lying in the node's local XY plane (like `plane`,
+ * rotate `[-90, 0, 0]` to lay flat for a drape or tablecloth). Simulated
+ * once on load with rigid bodies using deterministic substepped XPBD, so
+ * every frame scrubs like keyframes.
+ */
+export interface Cloth {
+  /**
+   * Bending compliance (`0` = stiff cardboard, higher = softer drape; overrides preset).
+   */
+  bend?: number | null;
+  /**
+   * Velocity damping fraction (`0..=1`; overrides preset).
+   */
+  damping?: number | null;
+  /**
+   * Aerodynamic drag coefficient (overrides preset).
+   */
+  drag?: number | null;
+  /**
+   * Total cloth mass in kg (overrides preset).
+   */
+  mass?: number | null;
+  /**
+   * Material reference for rendering the cloth surface.
+   */
+  material?: string | null;
+  /**
+   * Pinned edges, corners, UV points, or attachments to animated nodes.
+   */
+  pins?: ClothPin[];
+  /**
+   * Material preset controlling default stiffness, mass, damping and drag.
+   */
+  preset?: ClothPreset;
+  /**
+   * Grid subdivisions `[cols, rows]` (`2..=64` each). More is finer and slower.
+   * @default [20, 20]
+   */
+  segments?: Vec2;
+  /**
+   * Enable deterministic spatial-hash self-collision (off by default).
+   */
+  self_collide?: boolean;
+  /**
+   * Width (local x) and height (local y) of the sheet, world units.
+   * @default [2, 2]
+   */
+  size?: Vec2;
+  /**
+   * Release time in seconds (stays in rest pose until `start`).
+   */
+  start?: number;
+  /**
+   * Structural (warp) stretch compliance (`0` = inextensible; overrides preset).
+   */
+  stretch?: number | null;
+  /**
+   * XPBD substeps per physics tick (`1..=20`, default `6`).
+   *
+   * Range: min 0.
+   * Integer.
+   * @default 6
+   */
+  substeps?: number;
+  /**
+   * Collision thickness / offset in world units.
+   * @default 0.02
+   */
+  thickness?: number;
+  /**
+   * Horizontal (weft) stretch compliance for anisotropic weaves (defaults to `stretch`).
+   */
+  weft_stretch?: number | null;
+  /**
+   * Optional wind blowing on the cloth.
+   */
+  wind?: ClothWind | null;
+}
+
+/**
+ * Pins vertices of a [`Cloth`] sheet in place, or attaches them to another
+ * node so the cloth moves with an animated/kinematic carrier (e.g. a
+ * flagpole, curtain rod, or character shoulder).
+ */
+export interface ClothPin {
+  /**
+   * Preset edge or corner selection.
+   */
+  edge?: ClothPinEdge | null;
+  /**
+   * Optional node id whose world transform carries the pinned vertices.
+   */
+  node?: string | null;
+  /**
+   * Pin the vertex nearest to normalized `[u, v]` (`0..=1` across width
+   * and height, where `v = 0` is the top edge and `v = 1` is the bottom).
+   */
+  uv?: Vec2 | null;
+}
+
+/**
+ * Edge or corner shorthand for pinning vertices of a [`Cloth`] sheet.
+ */
+export type ClothPinEdge = "top_edge" | "bottom_edge" | "left_edge" | "right_edge" | "top_corners" | "all_corners";
+
+/**
+ * Material preset for a [`Cloth`] node: tuned defaults for stretch,
+ * bending, mass, damping and wind drag.
+ */
+export type ClothPreset = "cotton" | "silk" | "denim" | "flag" | "curtain";
+
+/**
+ * Wind field acting on a [`Cloth`] sheet via aerodynamic drag and lift.
+ */
+export interface ClothWind {
+  /**
+   * World-space wind direction (normalized by the solver).
+   * @default [1, 0, 0]
+   */
+  direction?: Vec3;
+  /**
+   * Wind speed in m/s.
+   * @default 0
+   */
+  strength?: number;
+  /**
+   * Deterministic gust/turbulence amplitude (`0` = steady wind).
+   * @default 0.3
+   */
+  turbulence?: number;
 }
 
 /**
@@ -1559,6 +1710,51 @@ export interface HorizonGlow {
 }
 
 /**
+ * An HTML + CSS layout expanded into 3D `rounded_box` and `text` nodes.
+ */
+export interface Html {
+  /**
+   * Origin point of the laid-out root box as fractions from its top-left
+   * corner (default `[0.5, 0.5]`, centred).
+   */
+  anchor?: Vec2;
+  /**
+   * Default 3D slab thickness in world units for elements with a visible
+   * background or border (default `0.06`). Override per element with
+   * `data-depth`.
+   */
+  depth?: number;
+  /**
+   * Default Z lift in world units added for each nested container with a
+   * visible surface, so child cards/buttons protrude cleanly in front of
+   * their parent without z-fighting (default `0.025`).
+   */
+  layer_step?: number;
+  /**
+   * Default base material for generated 3D panels (e.g. `"preset:matte"`
+   * or a named material in `scene.materials`). Default: generated satin
+   * PBR material (`roughness: 0.38`, `metalness: 0.05`).
+   */
+  material?: string | null;
+  /**
+   * HTML markup (with optional `<style>...</style>`), or a file path
+   * relative to the scene (the CLI inlines file paths automatically).
+   */
+  src: string;
+  /**
+   * CSS layout viewport `[width, height]` in pixels. Default: `[800, 0]`
+   * where height `0` means auto-size vertically to fit content.
+   */
+  viewport?: Vec2;
+  /**
+   * Width in world units of the root layout viewport (height follows the
+   * laid-out aspect ratio). Default: `viewport[0] * 0.005` (4.0 units for
+   * an 800 px viewport).
+   */
+  width?: number | null;
+}
+
+/**
  * Inverse kinematics: turn the bones above this node (the chain's end,
  * e.g. an ankle) so it reaches `target`. Without a `pole` the chain bends
  * in the screen plane (2D rigs).
@@ -1790,6 +1986,99 @@ export type Instances = {
   ring?: never;
   on_terrain?: never;
 };
+
+/**
+ * Articulated rigid-body joint constraint (XPBD) connecting this node's
+ * `body` to `parent`'s `body`. Supports angular limits, compliant PD motors,
+ * half-physics keyframe tracking, and anatomical tendon coupling.
+ */
+export interface Joint {
+  /**
+   * Local-space anchor point on this node.
+   */
+  anchor?: Vec3;
+  /**
+   * Primary rotation axis in this node's local space (default `[1, 0, 0]`).
+   */
+  axis?: Vec3;
+  /**
+   * Secondary rotation axis for `universal` joints (default `[0, 0, 1]`).
+   */
+  axis2?: Vec3;
+  /**
+   * Allow collision between this body and `parent` (default `false`).
+   */
+  collide_connected?: boolean;
+  /**
+   * Anatomical tendon coupling to another joint's flexion angle.
+   */
+  couple?: JointCouple | null;
+  /**
+   * Angular velocity damping across the joint (`0..=10`, default `0.15`).
+   * @default 0.15
+   */
+  damping?: number;
+  /**
+   * Constraint topology: `hinge` (1-DOF), `universal` (2-DOF), `ball` (3-DOF), or `fixed`.
+   */
+  kind?: JointKind;
+  /**
+   * Primary angular limits `[min_deg, max_deg]` (for `ball`, `max_deg` is the swing cone).
+   */
+  limits?: Vec2 | null;
+  /**
+   * Secondary angular limits `[min_deg, max_deg]` for `universal` joints.
+   */
+  limits2?: Vec2 | null;
+  /**
+   * Node id of the parent rigid body this joint attaches to.
+   */
+  parent: string;
+  /**
+   * Local-space anchor point on `parent`. When omitted, inferred from the
+   * initial world poses at `t = 0` so the joint starts aligned.
+   */
+  parent_anchor?: Vec3 | null;
+  /**
+   * Compliant angular PD motor stiffness (0 = passive/free, higher = stiffer tracking).
+   */
+  stiffness?: number;
+  /**
+   * Fixed motor target angle in degrees along `axis`.
+   */
+  target?: number | null;
+  /**
+   * Half-physics mode: when `true`, the PD motor tracks this node's
+   * keyframed orientation relative to `parent` while still deflecting on contact.
+   */
+  track_keyframes?: boolean;
+}
+
+/**
+ * Tendon coupling: drives this joint's target angle proportionally to another
+ * joint's current flexion angle (e.g. human finger DIP ≈ 0.67 × PIP).
+ */
+export interface JointCouple {
+  /**
+   * Node id of the driving joint.
+   */
+  from: string;
+  /**
+   * Multiplier applied to `from`'s primary angle (default `0.67`).
+   * @default 0.67
+   */
+  ratio?: number;
+}
+
+/**
+ * Type of articulated constraint connecting two rigid bodies.
+ *
+ * - `"hinge"`: 1-DOF revolute hinge about `axis` (e.g. finger PIP/DIP knuckles).
+ * - `"universal"`: 2-DOF universal joint about `axis` and `axis2` (e.g. finger MCP knuckle).
+ * - `"ball"`: 3-DOF ball-and-socket joint with optional swing cone `limits` (e.g. thumb CMC).
+ * - `"fixed"`: 0-DOF rigid attachment (welds two bodies together).
+ */
+export type JointKind = "hinge" | "universal" | "ball" | "fixed";
 
 /**
  * What `attach` keeps from the rest pose.
@@ -2176,6 +2465,14 @@ export interface Model {
    */
   animation?: ModelAnimation | null;
   /**
+   * Drive glTF skin joints from scene nodes (glTF joint node name -> scene
+   * node id). Unmapped joints stay in their glTF rest pose (or follow their
+   * parent joint). Each mapped joint inherits the scene node's world delta
+   * from its rest transform, so articulated physics bodies or keyframed
+   * nodes can directly deform a rigged `.glb`.
+   */
+  bones?: { [id: string]: string };
+  /**
    * Scale it so its largest side is this long, centred on the node with
    * its base at y = 0 (default: the file's own units, metres in glTF).
    * glTF models face +z.
@@ -2258,6 +2555,10 @@ export interface Node {
    */
   clip?: Clip | null;
   /**
+   * Simulated cloth sheet on this node (see `Cloth`).
+   */
+  cloth?: Cloth | null;
+  /**
    * Replaces the material's base color for this node only, so one
    * material can serve many differently colored nodes (animated `color`
    * tracks still win). Per-instance colors multiply it.
@@ -2278,6 +2579,11 @@ export interface Node {
    */
   follow?: Follow | null;
   /**
+   * An HTML + CSS Flexbox/Grid layout expanded into 3D `rounded_box` and
+   * `text` nodes `<id>#<element id>` under this one (see `Html`).
+   */
+  html?: Html | null;
+  /**
    * Inverse kinematics: turn the bones above this node so it reaches a
    * goal (see `Ik`). Authoring builds.
    */
@@ -2286,6 +2592,10 @@ export interface Node {
    * Whether pointer events (hover/click triggers) hit this node.
    */
   interactive?: boolean;
+  /**
+   * Articulated XPBD joint connecting this node's `body` to another rigid body (see `Joint`).
+   */
+  joint?: Joint | null;
   /**
    * 2D stacking order: each layer sits 0.01 world units nearer the
    * viewer (+Z), so with an orthographic camera looking down -Z higher
@@ -2340,6 +2650,10 @@ export interface Node {
    * Visible only while a signal shows one of these states.
    */
   show_when?: ShowWhen | null;
+  /**
+   * PhysHand-style layered soft tissue pad on this node (see `SoftTissue`).
+   */
+  soft?: SoftTissue | null;
   /**
    * An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
    * one (see `Svg`). In the browser it loads the authoring bundle (or the
@@ -3425,6 +3739,69 @@ export interface Sky {
    * @default "#3a3d8f"
    */
   zenith?: Color;
+}
+
+/**
+ * Material preset for a [`SoftTissue`] pad (PhysHand-style skin-flesh-bone XPBD).
+ *
+ * - `"fingertip"`: Compliant palmar fingertip pad with stiff dorsal/nail backing.
+ * - `"palm"`: Thicker, firmer palm cushion.
+ * - `"jelly"`: Very soft, bouncy isotropic gel.
+ * - `"rubber"`: Firm elastomer gripper pad.
+ */
+export type SoftPreset = "fingertip" | "palm" | "jelly" | "rubber";
+
+/**
+ * PhysHand-style layered skin–flesh–bone XPBD soft tissue pad attached to a
+ * node (typically a phalanx rigid body or kinematic bone). Deforms smoothly
+ * on contact with other rigid bodies and the ground while preserving local
+ * pad volume, baked deterministically for zero-alloc scrubbing.
+ */
+export interface SoftTissue {
+  /**
+   * Lateral volume-preservation bulge factor (`0..=1`).
+   */
+  bulge?: number | null;
+  /**
+   * XPBD bone-anchor compliance override (lower = stiffer).
+   */
+  compliance?: number | null;
+  /**
+   * Velocity damping (`0..=1`).
+   */
+  damping?: number | null;
+  /**
+   * Keep the dorsal (+Z) hemisphere stiff like a fingernail backing.
+   */
+  dorsal_stiff?: boolean | null;
+  /**
+   * Optional material override (defaults to the node's mesh material).
+   */
+  material?: string | null;
+  /**
+   * Tuned material preset (`fingertip`, `palm`, `jelly`, `rubber`).
+   */
+  preset?: SoftPreset;
+  /**
+   * Surface subdivision rings (`8..=32`, default `14`).
+   *
+   * Range: min 0.
+   * Integer.
+   * @default 14
+   */
+  segments?: number;
+  /**
+   * XPBD substeps per physics tick (`1..=16`, default `4`).
+   *
+   * Range: min 0.
+   * Integer.
+   * @default 4
+   */
+  substeps?: number;
+  /**
+   * Maximum soft flesh compression depth in world units.
+   */
+  thickness?: number | null;
 }
 
 /**

@@ -10,7 +10,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./verify": "./src/verify.ts",
-    "./plugin": "./src/plugin.ts"
+    "./plugin": "./src/plugin.ts",
+    "./xr": "./src/xr.ts"
   },
   "files": [
     "src"
