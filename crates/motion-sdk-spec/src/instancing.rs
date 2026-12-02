@@ -430,6 +430,19 @@ impl Scene {
             if let Some(f) = &node.flood {
                 batches.insert(("flood".into(), f.material.as_deref().unwrap_or("")));
             }
+            #[cfg(feature = "authoring")]
+            if let Some(c) = &node.cloth {
+                batches.insert(("cloth".into(), c.material.as_deref().unwrap_or("")));
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(sf) = &node.soft {
+                let mat = sf
+                    .material
+                    .as_deref()
+                    .or_else(|| node.mesh.as_ref().and_then(|m| m.material.as_deref()))
+                    .unwrap_or("");
+                batches.insert(("soft".into(), mat));
+            }
             if node.text.is_some() {
                 s.text_nodes += 1;
             }

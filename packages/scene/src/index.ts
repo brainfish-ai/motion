@@ -421,7 +421,12 @@ function readSvg(path: string): string {
     "node:fs",
   ) as { readFileSync(p: string, e: string): string } | undefined;
   if (!fs) throw new Error(`svg(file("${path}")): files can only be read in Node; pass the markup string instead`);
-  return fs.readFileSync(path, "utf8");
+  try {
+    return fs.readFileSync(path, "utf8");
+  } catch (err) {
+    if (path.includes("%")) return fs.readFileSync(decodeURIComponent(path), "utf8");
+    throw err;
+  }
 }
 
 function checkRig(markup: string, rig: Record<string, Bone>, overrides: string[], morph: Record<string, string[]>): void {

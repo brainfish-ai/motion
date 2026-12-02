@@ -116,6 +116,18 @@ pub struct Node {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plant: Vec<[f64; 2]>,
+    /// Simulated cloth sheet on this node (see `Cloth`).
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloth: Option<crate::Cloth>,
+    /// Articulated XPBD joint connecting this node's `body` to another rigid body (see `Joint`).
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint: Option<crate::Joint>,
+    /// PhysHand-style layered soft tissue pad on this node (see `SoftTissue`).
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soft: Option<crate::SoftTissue>,
     /// An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
     /// one (see `Svg`). In the browser it loads the authoring bundle (or the
     /// WebGL2 fallback); `motion-sdk expand` turns it into plain shapes.
@@ -176,7 +188,10 @@ impl Node {
             .and_then(|m| m.material.as_deref())
             .or_else(|| self.text.as_ref().and_then(|t| t.material.as_deref()));
         #[cfg(feature = "authoring")]
-        let m = m.or_else(|| self.flood.as_ref().and_then(|f| f.material.as_deref()));
+        let m = m
+            .or_else(|| self.flood.as_ref().and_then(|f| f.material.as_deref()))
+            .or_else(|| self.cloth.as_ref().and_then(|c| c.material.as_deref()))
+            .or_else(|| self.soft.as_ref().and_then(|s| s.material.as_deref()));
         m
     }
 
@@ -392,6 +407,13 @@ pub struct Model {
     /// clip runs on scene time, so it scrubs and loops with the timeline.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animation: Option<ModelAnimation>,
+    /// Drive glTF skin joints from scene nodes (glTF joint node name -> scene
+    /// node id). Unmapped joints stay in their glTF rest pose (or follow their
+    /// parent joint). Each mapped joint inherits the scene node's world delta
+    /// from its rest transform, so articulated physics bodies or keyframed
+    /// nodes can directly deform a rigged `.glb`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bones: BTreeMap<String, String>,
 }
 
 /// Which glTF clip a model plays, and how fast.

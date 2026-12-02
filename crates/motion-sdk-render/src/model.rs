@@ -35,9 +35,10 @@ struct Part {
     indices: Vec<u32>,
 }
 
-/// A glTF node's parent and rest transform (what clips animate).
+/// A glTF node's name, parent and rest transform (what clips animate).
 #[derive(Debug, Clone)]
 struct Joint {
+    name: String,
     parent: Option<usize>,
     t: Vec3,
     r: Quat,
@@ -104,6 +105,7 @@ impl Model {
         for n in nodes {
             let (s, r, t) = local(n).to_scale_rotation_translation();
             model.nodes.push(Joint {
+                name: n["name"].as_str().unwrap_or_default().to_string(),
                 parent: None,
                 t,
                 r,
@@ -345,6 +347,67 @@ impl Model {
         }
     }
 
+    /// Index of the first glTF node with the given name.
+    pub fn node_index(&self, name: &str) -> Option<usize> {
+        self.nodes.iter().position(|n| n.name == name)
+    }
+
+    /// Rest-pose world matrices of every glTF node.
+    pub fn rest_world(&self) -> Vec<Mat4> {
+        world_from(&self.nodes)
+    }
+
+    /// Fit transform `p -> (p - c) * s` as a `Mat4`.
+    pub fn fit_matrix(&self, name: Option<&str>, fit: Option<f32>) -> Mat4 {
+        let (c, s) = self.fitting(name, fit).unwrap_or((Vec3::ZERO, 1.0));
+        Mat4::from_scale(Vec3::splat(s)) * Mat4::from_translation(-c)
+    }
+
+    /// Write the vertices of [`Model::select`] skinned with pre-fitted glTF
+    /// node matrices (`fit_matrix * joint_world`) into `out`. Allocation-free
+    /// when `out` and `mats` already have capacity.
+    pub fn posed_with_fitted_world(
+        &self,
+        name: Option<&str>,
+        fitted_world: &[Mat4],
+        mats: &mut Vec<Mat4>,
+        out: &mut Vec<Vertex>,
+    ) {
+        out.clear();
+        for p in self.picked(name) {
+            mats.clear();
+            match p.skin.and_then(|k| self.skins.get(k)) {
+                Some(skin) => {
+                    mats.extend(skin.joints.iter().zip(&skin.inverse_bind).map(|(&j, ib)| {
+                        fitted_world.get(j).copied().unwrap_or(Mat4::IDENTITY) * *ib
+                    }))
+                }
+                None => mats.push(fitted_world.get(p.at).copied().unwrap_or(Mat4::IDENTITY)),
+            }
+            for (e, v) in p.local.iter().enumerate() {
+                let m = match p.weights.get(e) {
+                    Some((j, w)) if !p.weights.is_empty() => {
+                        let mut m = Mat4::ZERO;
+                        for k in 0..4 {
+                            if w[k] != 0.0 {
+                                m += *mats.get(j[k] as usize).unwrap_or(&Mat4::IDENTITY) * w[k];
+                            }
+                        }
+                        m
+                    }
+                    _ => mats[0],
+                };
+                let pos = m.transform_point3(v.position.into());
+                let n = Mat3::from_mat4(m).inverse().transpose() * Vec3::from(v.normal);
+                out.push(Vertex {
+                    position: pos.into(),
+                    normal: n.normalize_or_zero().into(),
+                    uv: v.uv,
+                });
+            }
+        }
+    }
+
     /// World matrices of every glTF node with clip `clip` applied at `time`.
     fn pose(&self, clip: usize, time: f32, looped: bool) -> Vec<Mat4> {
         let mut nodes = self.nodes.clone();
@@ -364,26 +427,7 @@ impl Model {
                 }
             }
         }
-        let mut world: Vec<Option<Mat4>> = vec![None; nodes.len()];
-        for i in 0..nodes.len() {
-            // Walk up to the first placed ancestor, then back down.
-            let mut chain = vec![i];
-            while let Some(p) = nodes[*chain.last().unwrap_or(&i)].parent {
-                if world[p].is_some() || chain.len() > 64 {
-                    break;
-                }
-                chain.push(p);
-            }
-            for &k in chain.iter().rev() {
-                let j = &nodes[k];
-                let m = Mat4::from_scale_rotation_translation(j.s, j.r, j.t);
-                world[k] = Some(match j.parent.and_then(|p| world[p]) {
-                    Some(pm) => pm * m,
-                    None => m,
-                });
-            }
-        }
-        world.into_iter().map(|m| m.unwrap_or_default()).collect()
+        world_from(&nodes)
     }
 
     /// Names of the meshes and nodes it has (for error messages).
@@ -402,6 +446,29 @@ impl Model {
     pub fn triangle_count(&self) -> usize {
         self.parts.iter().map(|p| p.indices.len() / 3).sum()
     }
+}
+
+fn world_from(nodes: &[Joint]) -> Vec<Mat4> {
+    let mut world: Vec<Option<Mat4>> = vec![None; nodes.len()];
+    for i in 0..nodes.len() {
+        // Walk up to the first placed ancestor, then back down.
+        let mut chain = vec![i];
+        while let Some(p) = nodes[*chain.last().unwrap_or(&i)].parent {
+            if world[p].is_some() || chain.len() > 64 {
+                break;
+            }
+            chain.push(p);
+        }
+        for &k in chain.iter().rev() {
+            let j = &nodes[k];
+            let m = Mat4::from_scale_rotation_translation(j.s, j.r, j.t);
+            world[k] = Some(match j.parent.and_then(|p| world[p]) {
+                Some(pm) => pm * m,
+                None => m,
+            });
+        }
+    }
+    world.into_iter().map(|m| m.unwrap_or_default()).collect()
 }
 
 fn glb(b: &[u8]) -> Result<(&[u8], Option<&[u8]>), String> {
@@ -706,5 +773,114 @@ impl Channel {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod rig_verification {
+    use super::*;
+
+    fn hand() -> Model {
+        Model::parse(
+            include_bytes!("../assets/models/webxr-right-hand.glb"),
+            &mut |_| Err("hand fixture must be self-contained".into()),
+        )
+        .expect("valid WebXR hand")
+    }
+
+    // Explicit Three.js r180 Skeleton.update / skinning_vertex.glsl.js equations.
+    // The imported mesh uses identity bindMatrix; attached bindMatrixInverse is
+    // inverse(meshWorld). Compare world positions, not unlike local spaces.
+    // https://github.com/mrdoob/three.js/blob/r180/src/objects/Skeleton.js
+    // https://github.com/mrdoob/three.js/blob/r180/src/renderers/shaders/ShaderChunk/skinning_vertex.glsl.js
+    fn check_three(model: &Model, fitted: &[Mat4], placement: Mat4) {
+        let mut out = Vec::new();
+        model.posed_with_fitted_world(None, fitted, &mut Vec::new(), &mut out);
+        assert!(!out.is_empty());
+        let mut cursor = 0;
+        for part in &model.parts {
+            let skin = &model.skins[part.skin.expect("skinned hand")];
+            for (vertex, (indices, weights)) in part.local.iter().zip(&part.weights) {
+                let skin_vertex = Mat4::IDENTITY * Vec3::from(vertex.position).extend(1.0);
+                let mut skinned = glam::Vec4::ZERO;
+                for k in 0..4 {
+                    let j = indices[k] as usize;
+                    let bone_world = placement * fitted[skin.joints[j]];
+                    let bone_matrix = bone_world * skin.inverse_bind[j];
+                    skinned += (bone_matrix * skin_vertex) * weights[k];
+                }
+                let expected = placement * (placement.inverse() * skinned);
+                let actual = placement.transform_point3(out[cursor].position.into());
+                assert!(
+                    actual.distance(expected.truncate()) < 2e-5,
+                    "vertex {cursor}: {actual:?} != {expected:?}"
+                );
+                let normal = Vec3::from(out[cursor].normal);
+                assert!(normal.is_finite() && (normal.length() - 1.0).abs() < 1e-4);
+                cursor += 1;
+            }
+        }
+        assert_eq!(cursor, out.len());
+    }
+
+    #[test]
+    fn rig_hand_rest_pose_matches_imported_vertices_and_three() {
+        let model = hand();
+        assert_eq!(model.skins.len(), 1);
+        assert_eq!(model.skins[0].joints.len(), 25);
+        let rest = model.rest_world();
+        check_three(&model, &rest, Mat4::IDENTITY);
+        let mut out = Vec::new();
+        model.posed_with_fitted_world(None, &rest, &mut Vec::new(), &mut out);
+        let original: Vec<_> = model.parts.iter().flat_map(|p| &p.vertices).collect();
+        assert_eq!(out.len(), original.len());
+        for (actual, expected) in out.iter().zip(original) {
+            assert!(Vec3::from(actual.position).distance(expected.position.into()) < 2e-5);
+        }
+    }
+
+    #[test]
+    fn rig_hand_posed_vertices_match_three_under_placement_and_fit() {
+        let model = hand();
+        let rest = model.rest_world();
+        let fit = model.fit_matrix(None, Some(0.7));
+        let mut posed: Vec<_> = rest.iter().map(|j| fit * *j).collect();
+        let joint = model.node_index("index-finger-phalanx-proximal").unwrap();
+        let pivot = rest[joint].transform_point3(Vec3::ZERO);
+        let turn = Mat4::from_translation(pivot)
+            * Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2)
+            * Mat4::from_translation(-pivot);
+        posed[joint] = fit * turn * rest[joint];
+        let placement = Mat4::from_scale_rotation_translation(
+            Vec3::splat(8.5),
+            Quat::from_rotation_y(-0.6),
+            Vec3::new(0.06, 0.92, -0.05),
+        );
+        check_three(&model, &posed, placement);
+    }
+
+    #[test]
+    fn rig_demo_coordinates_match_asset_rest_origins() {
+        let model = hand();
+        let source = include_str!("../../../examples/ts/physics-hand.ts");
+        let block = source
+            .split("const GLTF_JOINTS = {")
+            .nth(1)
+            .unwrap()
+            .split("} as const")
+            .next()
+            .unwrap();
+        let mut count = 0;
+        for line in block.lines().filter(|l| l.contains(':')) {
+            let (name, values) = line.split_once(':').unwrap();
+            let name = name.trim().trim_matches('"');
+            let values = values.trim().trim_end_matches(',');
+            let coordinates: [f32; 3] = serde_json::from_str(values).unwrap();
+            let joint = model.node_index(name).expect("demo joint exists in asset");
+            let origin = model.rest_world()[joint].transform_point3(Vec3::ZERO);
+            assert_eq!(coordinates, origin.to_array(), "{name}");
+            count += 1;
+        }
+        assert_eq!(count, 25);
     }
 }
