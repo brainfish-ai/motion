@@ -30,5 +30,10 @@ export default defineConfig({
   // Serves crates/motion-sdk-render/assets/fonts at /fonts/ (loaded on demand).
   publicDir: fileURLToPath(new URL("../../crates/motion-sdk-render/assets", import.meta.url)),
   server: { fs: { allow: [repo] } },
-  build: { target: "es2022", chunkSizeWarningLimit: 4096 },
+  build: {
+    target: "es2022",
+    chunkSizeWarningLimit: 4096,
+    // The WebXR demo (xr.html) is its own page so the playground never loads the XR bundles.
+    rollupOptions: { input: { main: fileURLToPath(new URL("index.html", import.meta.url)), xr: fileURLToPath(new URL("xr.html", import.meta.url)) } },
+  },
 });
