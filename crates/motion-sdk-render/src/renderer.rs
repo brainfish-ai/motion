@@ -169,8 +169,54 @@ fn sky_uniform(sky: &Sky, seed: u64) -> [[f32; 4]; 11] {
     u
 }
 
+/// Composite effects a frame uses; each one off drops its shader code.
+mod fx {
+    pub const CA: u32 = 1 << 0;
+    pub const DOF: u32 = 1 << 1;
+    pub const BLOOM: u32 = 1 << 2;
+    pub const GRADE: u32 = 1 << 3;
+    pub const VIGNETTE: u32 = 1 << 4;
+    pub const GRAIN: u32 = 1 << 5;
+    pub const LEGACY: u32 = 1 << 6;
+    pub const SKY: u32 = 1 << 7;
+    pub const GRADIENT: u32 = 1 << 8;
+    pub const NEUTRAL: u32 = 1 << 9;
+    pub const ACES: u32 = 1 << 10;
+    pub const AGX: u32 = 1 << 11;
+    pub const TRANSITION: u32 = 1 << 12;
+    pub const STYLISE: u32 = 1 << 13;
+    pub const BOIL: u32 = 1 << 14;
+    pub const RAYS: u32 = 1 << 15;
+    pub const OVERLAY: u32 = 1 << 16;
+    /// Marker names, in bit order.
+    pub const NAMES: [&str; 17] = [
+        "ca",
+        "dof",
+        "bloom",
+        "grade",
+        "vignette",
+        "grain",
+        "legacy",
+        "sky",
+        "gradient",
+        "neutral",
+        "aces",
+        "agx",
+        "transition",
+        "stylise",
+        "boil",
+        "rays",
+        "overlay",
+    ];
+}
+
 struct CompositePass {
-    pipeline: wgpu::RenderPipeline,
+    /// Pipelines specialized by effect key; the frame's is `current`.
+    pipelines: Vec<(u32, wgpu::RenderPipeline)>,
+    current: usize,
+    source: String,
+    format: wgpu::TextureFormat,
+    pipeline_layout: wgpu::PipelineLayout,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     uniform: wgpu::Buffer,
@@ -179,22 +225,16 @@ struct CompositePass {
 
 impl CompositePass {
     fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("composite"),
-            #[cfg(feature = "motion-graphics")]
-            source: wgpu::ShaderSource::Wgsl(
-                crate::splice_stub(
-                    crate::shader!("composite.wgsl"),
-                    "fn transition(",
-                    "return c;",
-                    "return transition_overlay(uv,c);",
-                    crate::shader!("transition.wgsl"),
-                )
-                .into(),
-            ),
-            #[cfg(not(feature = "motion-graphics"))]
-            source: wgpu::ShaderSource::Wgsl(crate::shader!("composite.wgsl").into()),
-        });
+        #[cfg(feature = "motion-graphics")]
+        let source = crate::splice_stub(
+            crate::shader!("composite.wgsl"),
+            "fn transition(",
+            "return c;",
+            "return transition_overlay(uv,c);",
+            crate::shader!("transition.wgsl"),
+        );
+        #[cfg(not(feature = "motion-graphics"))]
+        let source = crate::shader!("composite.wgsl").to_string();
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -232,31 +272,10 @@ impl CompositePass {
                 tex_entry(6),
             ],
         });
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("composite"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
-        });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("composite"),
-            layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs_fullscreen"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs_composite"),
-                compilation_options: Default::default(),
-                targets: &[Some(format.into())],
-            }),
-            multiview_mask: None,
-            cache: None,
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("linear-clamp"),
@@ -287,12 +306,57 @@ impl CompositePass {
             })
             .create_view(&Default::default());
         Self {
-            pipeline,
+            pipelines: Vec::new(),
+            current: 0,
+            source,
+            format,
+            pipeline_layout,
             layout,
             sampler,
             uniform,
             black,
         }
+    }
+
+    /// Select (building on first use) the pipeline for effect `key`.
+    fn ensure(&mut self, device: &wgpu::Device, key: u32) {
+        if let Some(i) = self.pipelines.iter().position(|(k, _)| *k == key) {
+            self.current = i;
+            return;
+        }
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("composite"),
+            source: wgpu::ShaderSource::Wgsl(
+                crate::specialize(&self.source, &fx::NAMES, key).into(),
+            ),
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("composite"),
+            layout: Some(&self.pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_fullscreen"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_composite"),
+                compilation_options: Default::default(),
+                targets: &[Some(self.format.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        self.pipelines.push((key, pipeline));
+        self.current = self.pipelines.len() - 1;
+    }
+
+    fn pipeline(&self) -> &wgpu::RenderPipeline {
+        &self.pipelines[self.current].1
     }
 
     fn bind_group(
@@ -796,8 +860,60 @@ impl Renderer {
         self.meshes
             .ensure_reflection(&self.gpu.device, opts.width / 2, opts.height / 2);
         let stats = self.prepare_cpu(t, opts);
+        let key = self.composite_key();
+        self.composite.ensure(&self.gpu.device, key);
+        self.meshes.ensure_specialized(&self.gpu.device);
         self.upload();
         stats
+    }
+
+    /// Composite effects this frame needs. Effects that can switch on during
+    /// playback (shot transitions, per-shot stylise) count as on for the
+    /// whole scene, so playback never stalls on a shader compile.
+    fn composite_key(&self) -> u32 {
+        let p = &self.post;
+        let mut key = 0;
+        let mut set = |bit: u32, on: bool| {
+            if on {
+                key |= bit;
+            }
+        };
+        set(fx::CA, p.fx[0] > 0.0);
+        set(fx::DOF, p.extra[0] > 0.5);
+        set(fx::BLOOM, p.tm[1] != 0.0);
+        set(fx::GRADE, p.extra[1] > 0.5);
+        set(fx::VIGNETTE, p.tm[2] != 0.0);
+        set(fx::GRAIN, p.tm[3] > 0.0);
+        set(fx::LEGACY, p.fx[3] > 0.5);
+        let kind = (p.bg_params[0] + 0.5) as i32;
+        set(fx::SKY, kind == 4);
+        set(fx::GRADIENT, kind == 1 || kind == 2);
+        let mode = (p.tm[0] + 0.5) as i32;
+        set(fx::NEUTRAL, mode == 1);
+        set(fx::ACES, mode == 2);
+        set(fx::AGX, mode == 3);
+        #[cfg(feature = "motion-graphics")]
+        set(
+            fx::TRANSITION,
+            p.trans[0] > 0.0 || self.settings.shots.iter().any(|s| s.transition.is_some()),
+        );
+        #[cfg(feature = "stylise")]
+        {
+            let shots = &self.settings.shots;
+            let post = &self.settings.post;
+            let stylise = post.stylise.is_some() || shots.iter().any(|s| s.stylise.is_some());
+            set(fx::STYLISE, stylise || p.sty[3][3] >= 0.5);
+            set(fx::BOIL, stylise || p.sty[3][1] > 0.0);
+            let rays = post.rays.is_some() || shots.iter().any(|s| s.rays.is_some());
+            set(fx::RAYS, rays || p.sty[5][2] > 0.0);
+            set(
+                fx::OVERLAY,
+                self.sized
+                    .as_ref()
+                    .is_some_and(|s| s.targets.overlay.is_some()),
+            );
+        }
+        key
     }
 
     /// The CPU half of [`Renderer::prepare`]: evaluation, culling, batching,
@@ -1195,7 +1311,7 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.composite.pipeline);
+            pass.set_pipeline(self.composite.pipeline());
             pass.set_bind_group(0, &sized.composite_group, &[]);
             pass.draw(0..3, 0..1);
         }
