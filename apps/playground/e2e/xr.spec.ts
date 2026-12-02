@@ -1,7 +1,7 @@
 // WebXR through @motion-sdk/core/xr on an emulated headset (IWER, installed
 // by xr.html?emulate): enter an immersive session, render both eyes with the
 // headset's poses, and drive the controller and hand rig.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { decodePng } from "./png";
@@ -24,7 +24,13 @@ declare global {
 }
 
 async function eyes(page: Page, name: string) {
-  const png = await page.locator("canvas[data-motion-xr]").screenshot({ path: join(outDir, `${name}.png`) });
+  // Read the layer from the player after the next XR frame. Playwright's
+  // element screenshot of the XR canvas hangs in CI: IWER reparents that
+  // canvas into a fullscreen overlay and resizes it, so the locator waits
+  // for layout stability until the test times out ("Frame has been detached").
+  const dataUrl = await page.evaluate(() => window.motionXR.player!.snapshot());
+  const png = Buffer.from(dataUrl.split(",")[1]!, "base64");
+  writeFileSync(join(outDir, `${name}.png`), png);
   const { width, height, channels, data } = decodePng(png);
   /** Mean luma over a box given in 0..1 of each eye (left half, right half). */
   const luma = (eye: 0 | 1, x0: number, y0: number, x1: number, y1: number) => {
