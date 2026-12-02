@@ -428,10 +428,12 @@
               "additionalProperties": false,
               "properties": {
                 "length": {
+                  "description": "Length of the straight middle part, along the local Y axis, in the node's local units.",
                   "format": "float",
                   "type": "number"
                 },
                 "radius": {
+                  "description": "Radius of the cylindrical body and the hemispherical caps, in the node's local units.",
                   "format": "float",
                   "type": "number"
                 }

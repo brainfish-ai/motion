@@ -137,7 +137,9 @@ pub enum BodyShape {
     },
     /// Capsule along the local Y axis: cylinder of `length` capped by hemispheres of `radius`.
     Capsule {
+        /// Radius of the cylindrical body and the hemispherical caps, in the node's local units.
         radius: f32,
+        /// Length of the straight middle part, along the local Y axis, in the node's local units.
         length: f32,
     },
 }

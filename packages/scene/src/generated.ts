@@ -392,7 +392,13 @@ export type BodyShape = {
    * Capsule along the local Y axis: cylinder of `length` capped by hemispheres of `radius`.
    */
   capsule: {
+    /**
+     * Length of the straight middle part, along the local Y axis, in the node's local units.
+     */
     length: number;
+    /**
+     * Radius of the cylindrical body and the hemispherical caps, in the node's local units.
+     */
     radius: number;
   };
   box?: never;
