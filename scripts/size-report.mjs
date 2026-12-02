@@ -33,6 +33,8 @@ for (const [key, bundle] of [
   ["@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)", "webgl"],
   ["@motion-sdk/core/xr (wasm, webgpu xr, brotli, opt-in)", "webgpu-xr"],
   ["@motion-sdk/core/xr (wasm, webgl2 xr, brotli, opt-in)", "webgl-xr"],
+  ["@motion-sdk/core (wasm, webgpu splats, brotli, opt-in)", "webgpu-splat"],
+  ["@motion-sdk/core (wasm, webgl2 splats, brotli, opt-in)", "webgl-splat"],
 ]) {
   if (existsSync(wasm(bundle))) measured[key] = sizes(readFileSync(wasm(bundle)));
 }

@@ -2655,6 +2655,12 @@ export interface Node {
    */
   soft?: SoftTissue | null;
   /**
+   * A cloud of Gaussian splats: signed-distance shapes sampled into soft
+   * discs, and/or a `.ply` / `.splat` file (see `Splats`). Opt-in: native
+   * tools and the splat browser bundles draw it.
+   */
+  splats?: Splats | null;
+  /**
    * An SVG drawing, expanded into shape nodes `<id>#<svg id>` under this
    * one (see `Svg`). In the browser it loads the authoring bundle (or the
    * WebGL2 fallback); `motion-sdk expand` turns it into plain shapes.
@@ -3880,6 +3886,297 @@ export interface SoftTissue {
    * Maximum soft flesh compression depth in world units.
    */
   thickness?: number | null;
+}
+
+/**
+ * A point light baked into splat colours.
+ */
+export interface SplatLamp {
+  /**
+   * Light colour.
+   * @default "#cccccc"
+   */
+  color?: Color;
+  /**
+   * Strength at the lamp's own surface.
+   *
+   * Range: min 0, max 64.
+   * @default 1
+   */
+  intensity?: number;
+  /**
+   * Where the lamp is, in the node's space.
+   */
+  position: Vec3;
+  /**
+   * Distance at which its light has faded out, in world units.
+   *
+   * Range: min 0.05, max 100.
+   * @default 3
+   */
+  radius?: number;
+}
+
+/**
+ * Light baked into splat colours.
+ */
+export interface SplatLight {
+  /**
+   * Ambient light from below (surfaces facing down).
+   * @default "#4d474d"
+   */
+  ground?: Color;
+  /**
+   * Point lights that colour what is near them.
+   */
+  lamps?: SplatLamp[];
+  /**
+   * Soft shadows from the sun and the lamps, marched through the
+   * shapes' distance field.
+   * @default true
+   */
+  shadows?: boolean;
+  /**
+   * Ambient light from above (surfaces facing up).
+   * @default "#8c9ecc"
+   */
+  sky?: Color;
+  /**
+   * Sunlight colour.
+   * @default "#fff2d9"
+   */
+  sun_color?: Color;
+  /**
+   * Direction toward the sun.
+   * @default [0.45, 0.8, 0.4]
+   */
+  sun_direction?: Vec3;
+  /**
+   * Sun strength (0 turns the sun off).
+   *
+   * Range: min 0, max 16.
+   * @default 1
+   */
+  sun_intensity?: number;
+}
+
+/**
+ * A signed-distance primitive, centred on the shape's position. Single
+ * key, like the mesh geometries.
+ */
+export type SplatSdf = {
+  /**
+   * A ball.
+   */
+  sphere: {
+    /**
+     * Ball radius in world units.
+     * @default 1
+     */
+    radius?: number;
+  };
+  box?: never;
+  cylinder?: never;
+  capsule?: never;
+  ellipsoid?: never;
+} | {
+  /**
+   * A box with optionally rounded edges.
+   */
+  box: {
+    /**
+     * Edge rounding radius.
+     * @default 0
+     */
+    round?: number;
+    /**
+     * Width, height and depth in world units.
+     * @default [1, 1, 1]
+     */
+    size?: Vec3;
+  };
+  sphere?: never;
+  cylinder?: never;
+  capsule?: never;
+  ellipsoid?: never;
+} | {
+  /**
+   * An upright (Y axis) cylinder.
+   */
+  cylinder: {
+    /**
+     * Height in world units.
+     * @default 1
+     */
+    height?: number;
+    /**
+     * Radius in world units.
+     * @default 0.5
+     */
+    radius?: number;
+    /**
+     * Edge rounding radius.
+     * @default 0
+     */
+    round?: number;
+  };
+  sphere?: never;
+  box?: never;
+  capsule?: never;
+  ellipsoid?: never;
+} | {
+  /**
+   * An upright (Y axis) capsule: a cylinder of `length` between two
+   * hemispheres.
+   */
+  capsule: {
+    /**
+     * Length of the straight part between the caps, in world units.
+     * @default 1
+     */
+    length?: number;
+    /**
+     * Radius of the cylinder and its caps, in world units.
+     * @default 0.5
+     */
+    radius?: number;
+  };
+  sphere?: never;
+  box?: never;
+  cylinder?: never;
+  ellipsoid?: never;
+} | {
+  /**
+   * A stretched ball.
+   */
+  ellipsoid: {
+    /**
+     * Radius along each axis, in world units.
+     * @default [1, 1, 1]
+     */
+    radii?: Vec3;
+  };
+  sphere?: never;
+  box?: never;
+  cylinder?: never;
+  capsule?: never;
+};
+
+/**
+ * One signed-distance shape of a splat cloud.
+ */
+export interface SplatShape {
+  /**
+   * Smooth-union radius with the shapes before it, in world units (0 is
+   * a hard union).
+   *
+   * Range: min 0, max 4.
+   */
+  blend?: number;
+  /**
+   * Surface colour.
+   * @default "#cccccc"
+   */
+  color?: Color;
+  /**
+   * Skip the baked light for this shape: lamp glass, neon or a lit
+   * window keeps its colour, drawn 4x brighter so it can glow.
+   */
+  emissive?: boolean;
+  /**
+   * Colour variation from 3D noise, 0..1: stonework, plaster, grain.
+   *
+   * Range: min 0, max 1.
+   */
+  noise?: number;
+  /**
+   * Size of the noise features in world units.
+   *
+   * Range: min 0.01, max 100.
+   * @default 0.3
+   */
+  noise_scale?: number;
+  /**
+   * Centre of the shape in the node's space.
+   * @default [0, 0, 0]
+   */
+  position?: Vec3;
+  /**
+   * Euler rotation in degrees (XYZ).
+   * @default [0, 0, 0]
+   */
+  rotation?: Vec3;
+  /**
+   * The primitive.
+   */
+  shape: SplatSdf;
+  /**
+   * Splat spacing for this shape (a coarse one for a big flat road, a
+   * fine one for a face). Defaults to the cloud's `spacing`.
+   *
+   * Range: min 0.01, max 2.
+   */
+  spacing?: number | null;
+  /**
+   * Carve this shape out of the shapes before it instead of adding it.
+   */
+  subtract?: boolean;
+}
+
+/**
+ * A node's cloud of Gaussian splats.
+ */
+export interface Splats {
+  /**
+   * Edge softness, 0..1. 1 is a Gaussian that fades into its
+   * neighbours (sorted back to front and blended); 0 is a solid disc
+   * that writes depth, with no sorting and no blending, which keeps
+   * pixel-art frames crisp.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  falloff?: number;
+  /**
+   * Light baked into the procedural splats' colours once, when the
+   * scene loads: sun with soft shadows, sky and lamps. Without it the
+   * splats keep their plain shape colours.
+   */
+  light?: SplatLight | null;
+  /**
+   * Opacity multiplier, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  opacity?: number;
+  /**
+   * Size multiplier for every splat (procedural and loaded).
+   *
+   * Range: min 0.05, max 20.
+   * @default 1
+   */
+  scale?: number;
+  /**
+   * Signed-distance shapes, combined into one surface that is sampled
+   * into splats. Shapes with `subtract` are carved out of the union of
+   * the others.
+   */
+  shapes?: SplatShape[];
+  /**
+   * Distance between neighbouring splats on a shape's surface, in
+   * world units (0.01 to 2). Smaller is denser and slower.
+   *
+   * Range: min 0.01, max 2.
+   * @default 0.08
+   */
+  spacing?: number;
+  /**
+   * A `.ply` (3D Gaussian Splatting export) or `.splat` file: a path
+   * relative to the scene, a URL (browser) or a data URI. Its splats
+   * are drawn along with the shapes' and are not re-lit.
+   */
+  src?: string | null;
 }
 
 /**

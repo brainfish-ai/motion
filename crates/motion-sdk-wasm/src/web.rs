@@ -19,6 +19,9 @@ pub const TEXTURES_MISSING: u32 = 1 << 30;
 /// Bit of [`Engine::frame`]'s result: some glTF model is not loaded (see
 /// [`Engine::missing_models`]).
 pub const MODELS_MISSING: u32 = 1 << 29;
+/// Bit of [`Engine::frame`]'s result while splat files wait for loading
+/// (splat bundles only).
+pub const SPLATS_MISSING: u32 = 1 << 28;
 
 /// Floats in the shared stats array (see [`Engine::stats_ptr`]).
 const STATS_LEN: usize = 9;
@@ -377,7 +380,15 @@ impl Engine {
         } else {
             MODELS_MISSING
         };
-        self.renderer.missing_fonts() | textures | models
+        #[cfg(feature = "splat")]
+        let splats = if self.renderer.missing_splats().is_empty() {
+            0
+        } else {
+            SPLATS_MISSING
+        };
+        #[cfg(not(feature = "splat"))]
+        let splats = 0;
+        self.renderer.missing_fonts() | textures | models | splats
     }
 
     /// Models to load, one `src` per line: the loader fetches each and calls
@@ -395,6 +406,26 @@ impl Engine {
     pub fn load_model(&mut self, src: &str, bytes: &[u8]) -> Result<(), JsError> {
         self.renderer
             .load_model(self.stream.scene(), src, bytes)
+            .map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    /// Splat files to load, one `src` per line: the loader fetches each and
+    /// calls [`Engine::load_splat`].
+    #[cfg(feature = "splat")]
+    pub fn missing_splats(&self) -> String {
+        let mut out = String::new();
+        for src in self.renderer.missing_splats() {
+            out.push_str(src);
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Load a `.ply` or `.splat` file's bytes for `src`.
+    #[cfg(feature = "splat")]
+    pub fn load_splat(&mut self, src: &str, bytes: &[u8]) -> Result<(), JsError> {
+        self.renderer
+            .load_splat(self.stream.scene(), src, bytes)
             .map_err(|e| JsError::new(&e.to_string()))
     }
 
