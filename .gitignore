@@ -8,3 +8,5 @@ node_modules/
 /apps/playground/test-results/
 /apps/playground/playwright-report/
 /.web-tools
+tools/scene-model/.work/
+tools/scene-model/__pycache__/
