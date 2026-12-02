@@ -216,6 +216,9 @@ struct GpuMesh {
     radius: f32,
     /// Re-posed every frame for one node (a [`Deform`]), so never shared.
     owned: bool,
+    /// CPU copy of a 2D shape's triangles, kept to merge shapes into batches.
+    #[cfg_attr(not(feature = "motion-graphics"), allow(dead_code))]
+    cpu: Option<Box<geometry::MeshData>>,
 }
 
 /// A mesh whose vertices are recomputed every frame: a model playing a
@@ -305,7 +308,37 @@ struct Item {
     /// Drawn in the overlay pass, after `post.stylise` (node `overlay`).
     #[cfg(feature = "stylise")]
     overlay: bool,
+    /// The `Batch` that draws this item, or `NO_BATCH`.
+    #[cfg_attr(not(feature = "motion-graphics"), allow(dead_code))]
+    batch: u32,
 }
+
+#[cfg_attr(not(feature = "motion-graphics"), allow(dead_code))]
+const NO_BATCH: u32 = u32::MAX;
+
+/// Many static 2D shapes merged into one mesh, drawn in a single call while
+/// every member sits where it was baked (checked each frame).
+#[cfg(feature = "motion-graphics")]
+struct Batch {
+    mesh: u32,
+    /// Nearest animated ancestor of the members (`None`: the scene root).
+    root: Option<u32>,
+    variant: Variant,
+    material: u32,
+    flags: f32,
+    /// Colours ride in the vertices (`color` nodes on a plain material).
+    packed: bool,
+    /// Member node, its transform relative to `root`, its node color.
+    members: Vec<(u32, Mat4, Option<motion_sdk_spec::Color>)>,
+}
+
+/// What shapes share to merge: root, variant, material, shadow flags, packed colors.
+#[cfg(feature = "motion-graphics")]
+type GroupKey = (Option<u32>, Variant, u32, u32, bool);
+
+/// Fewer shapes than this aren't worth merging.
+#[cfg(feature = "motion-graphics")]
+const MIN_BATCH: usize = 16;
 
 /// Whether node `i` or an ancestor is an overlay (kept out of stylise).
 #[cfg(feature = "stylise")]
@@ -412,6 +445,11 @@ pub(crate) struct MeshPass {
     deforms: Vec<Deform>,
     rig_scratch: Vec<Mat4>,
     items: Vec<Item>,
+    /// Merged static 2D shapes, and whether each is still in place this frame.
+    #[cfg(feature = "motion-graphics")]
+    batches: Vec<Batch>,
+    #[cfg(feature = "motion-graphics")]
+    batch_ok: Vec<bool>,
     materials: Vec<MaterialRaw>,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
@@ -791,6 +829,10 @@ impl MeshPass {
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
+            #[cfg(feature = "motion-graphics")]
+            batches: Vec::new(),
+            #[cfg(feature = "motion-graphics")]
+            batch_ok: Vec::new(),
             blend_scratch: Vec::new(),
             draws: Vec::new(),
             opaque_draws: 0,
@@ -1302,13 +1344,19 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        let (index_count, radius) = (data.indices.len() as u32, data.radius);
+        #[cfg(feature = "motion-graphics")]
+        let cpu = matches!(g, Geometry::Shape(_)).then(|| Box::new(data));
+        #[cfg(not(feature = "motion-graphics"))]
+        let cpu = None;
         self.meshes.push(GpuMesh {
             geometry: g.clone(),
             vertices,
             indices,
-            index_count: data.indices.len() as u32,
-            radius: data.radius,
+            index_count,
+            radius,
             owned: false,
+            cpu,
         });
         Some((self.meshes.len() - 1) as u32)
     }
@@ -1351,6 +1399,7 @@ impl MeshPass {
             // Room for limbs to swing out of the rest pose's bounds.
             radius: data.radius * 2.0,
             owned: true,
+            cpu: None,
         });
         let mesh = (self.meshes.len() - 1) as u32;
         self.deforms.push(Deform {
@@ -1436,6 +1485,7 @@ impl MeshPass {
             index_count: 0,
             radius,
             owned: true,
+            cpu: None,
         });
         let mesh = (self.meshes.len() - 1) as u32;
         self.deforms.push(Deform {
@@ -1643,6 +1693,7 @@ impl MeshPass {
             index_count: data.indices.len() as u32,
             radius: data.radius + reach,
             owned: true,
+            cpu: None,
         });
         (self.meshes.len() - 1) as u32
     }
@@ -1840,6 +1891,7 @@ impl MeshPass {
                 index_count: indices.len() as u32,
                 radius: half + 10.0,
                 owned: true,
+                cpu: None,
             });
             let mesh = (self.meshes.len() - 1) as u32;
             self.deforms.push(Deform {
@@ -1881,6 +1933,7 @@ impl MeshPass {
                 clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
+                batch: NO_BATCH,
             });
         }
     }
@@ -1947,6 +2000,7 @@ impl MeshPass {
                     index_count: data.indices.len() as u32,
                     radius: data.radius,
                     owned: true,
+                    cpu: None,
                 });
                 let mine = || {
                     built
@@ -1979,6 +2033,7 @@ impl MeshPass {
                     overlay: overlay_of(scene, graph, i),
                     instances,
                     glyphs,
+                    batch: NO_BATCH,
                 });
             }
         }
@@ -2133,6 +2188,7 @@ impl MeshPass {
                 instances,
                 #[cfg(feature = "text3d")]
                 glyphs: None,
+                batch: NO_BATCH,
             });
         }
         #[cfg(feature = "text3d")]
@@ -2177,6 +2233,8 @@ impl MeshPass {
         // State sorting: opaque first, grouped by mesh (one draw per mesh).
         self.items
             .sort_by_key(|it| (it.transparent, it.variant, it.mesh, it.material, it.node));
+        #[cfg(feature = "motion-graphics")]
+        self.batch_shapes(device, queue, scene, graph);
         let total: usize = self.items.iter().map(|it| it.instances.len()).sum();
         self.instance_data
             .reserve(total.saturating_sub(self.instance_data.len()));
@@ -2187,6 +2245,166 @@ impl MeshPass {
         if total > self.instance_capacity {
             self.instance_capacity = total.next_power_of_two();
             self.instance_buf = instance_buffer(device, self.instance_capacity);
+        }
+    }
+
+    /// Merge static 2D shapes that share a material into one mesh each, so
+    /// an SVG with thousands of parts draws in a few calls. A batch hangs
+    /// below the nearest ancestor a track drives; each member's transform
+    /// relative to it, and its color, are baked into the vertices. `build`
+    /// checks the members still sit there every frame and falls back to
+    /// per-shape draws when one moved (a patch, an override, a rig).
+    #[cfg(feature = "motion-graphics")]
+    fn batch_shapes(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene,
+        graph: &SceneGraph,
+    ) {
+        use motion_sdk_core::{eval::LAYER_DEPTH, graph::transform_matrix};
+        self.batches.clear();
+        let mut driven = vec![false; graph.len()];
+        for t in std::iter::once(&scene.timeline)
+            .chain(scene.clips.values())
+            .flat_map(|tl| tl.tracks.values())
+        {
+            if let Some(i) = graph.index_of(&t.target) {
+                driven[i as usize] = true;
+            }
+        }
+        let local = |i: u32| {
+            scene
+                .nodes
+                .get(&graph.ids[i as usize])
+                .map_or(Mat4::IDENTITY, |n| {
+                    let mut m = transform_matrix(&n.transform);
+                    m.w_axis.z += n.layer as f32 * LAYER_DEPTH;
+                    m
+                })
+        };
+        // Candidates by (root, variant, material, shadow flags, packed
+        // colors), each with its item and transform relative to the root.
+        let mut groups: Vec<(GroupKey, Vec<(usize, Mat4)>)> = Vec::new();
+        for (k, it) in self.items.iter().enumerate() {
+            let Some(node) = scene.nodes.get(&graph.ids[it.node as usize]) else {
+                continue;
+            };
+            let m = &self.meshes[it.mesh as usize];
+            #[cfg(feature = "stylise")]
+            let overlay = it.overlay;
+            #[cfg(not(feature = "stylise"))]
+            let overlay = false;
+            let mat = node
+                .mesh
+                .as_ref()
+                .and_then(|me| me.material.as_deref())
+                .and_then(|n| scene.materials.get(n));
+            if it.transparent
+                || it.water
+                || overlay
+                || it.shadow_flags as u32 & 1 == 1
+                || it.clip.is_some()
+                || it.instances.len() != 1
+                || it.instances[0].0 != Mat4::IDENTITY
+                || m.owned
+                || m.cpu.is_none()
+                || node.opacity != 1.0
+                || !node.visible
+                || driven[it.node as usize]
+                || mat.is_some_and(|mt| {
+                    mt.outline.is_some()
+                        || mt.surface.is_some()
+                        || mt.emissive_map.is_some()
+                        || (node.color.is_some() && mt.map.is_some())
+                })
+            {
+                continue;
+            }
+            let mut rel = local(it.node);
+            let mut at = graph.parents[it.node as usize];
+            while let Some(p) = at.filter(|&p| !driven[p as usize]) {
+                rel = local(p) * rel;
+                at = graph.parents[p as usize];
+            }
+            let key = (
+                at,
+                it.variant,
+                it.material,
+                it.shadow_flags as u32,
+                node.color.is_some(),
+            );
+            match groups.iter_mut().find(|g| g.0 == key) {
+                Some(g) => g.1.push((k, rel)),
+                None => groups.push((key, vec![(k, rel)])),
+            }
+        }
+        for ((root, variant, material, flags, packed), group) in groups {
+            if group.len() < MIN_BATCH {
+                continue;
+            }
+            let mut data = geometry::MeshData::default();
+            let mut members = Vec::with_capacity(group.len());
+            for &(k, rel) in &group {
+                let it = &self.items[k];
+                let src = self.meshes[it.mesh as usize].cpu.as_ref().unwrap();
+                let color = scene.nodes[&graph.ids[it.node as usize]].color;
+                // Packed colors: 16 bits per linear channel over the two uv
+                // floats (each exact up to 2^24); the vertex shader unpacks.
+                let [r, g, b, _] = color
+                    .map_or([0.0; 4], |c| working(c, self.legacy))
+                    .map(|v| (v.clamp(0.0, 1.0) * 65535.0).round() as u32);
+                let packed_uv = [(r * 256 + (g >> 8)) as f32, ((g & 255) * 65536 + b) as f32];
+                let nm = Mat3::from_mat4(rel).inverse().transpose();
+                let base = data.vertices.len() as u32;
+                for v in &src.vertices {
+                    let p = rel.transform_point3(Vec3::from(v.position));
+                    data.radius = data.radius.max(p.length());
+                    data.vertices.push(geometry::Vertex {
+                        position: p.into(),
+                        normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
+                        uv: if packed { packed_uv } else { v.uv },
+                    });
+                }
+                data.indices.extend(src.indices.iter().map(|i| i + base));
+                members.push((it.node, rel, color));
+            }
+            let first = &self.meshes[self.items[group[0].0].mesh as usize];
+            let geometry = first.geometry.clone();
+            let mesh = GpuMesh {
+                geometry,
+                vertices: upload_buffer(
+                    device,
+                    queue,
+                    "batch vertices",
+                    bytemuck::cast_slice(&data.vertices),
+                    wgpu::BufferUsages::VERTEX,
+                ),
+                indices: upload_buffer(
+                    device,
+                    queue,
+                    "batch indices",
+                    bytemuck::cast_slice(&data.indices),
+                    wgpu::BufferUsages::INDEX,
+                ),
+                index_count: data.indices.len() as u32,
+                radius: data.radius,
+                owned: true,
+                cpu: None,
+            };
+            self.meshes.push(mesh);
+            for &(k, _) in &group {
+                self.items[k].batch = self.batches.len() as u32;
+            }
+            self.batches.push(Batch {
+                mesh: (self.meshes.len() - 1) as u32,
+                root,
+                variant,
+                material,
+                flags: flags as f32,
+                packed,
+                members,
+            });
         }
     }
 
@@ -2430,7 +2648,28 @@ impl MeshPass {
         {
             self.flat = ortho;
         }
+        // A batch draws as one only while every member is where it was baked.
+        #[cfg(feature = "motion-graphics")]
+        {
+            self.batch_ok.clear();
+            for b in &self.batches {
+                let root = b.root.map_or(Mat4::IDENTITY, |r| frame.world[r as usize]);
+                self.batch_ok.push(b.members.iter().all(|(n, rel, color)| {
+                    let n = *n as usize;
+                    n < frame.world.len()
+                        && frame.world_visible[n]
+                        && frame.world_opacity[n] == 1.0
+                        && frame.local[n].color == *color
+                        && frame.local[n].emissive_intensity.is_none()
+                        && frame.world[n].abs_diff_eq(root * *rel, 1e-4)
+                }));
+            }
+        }
         for item in &self.items {
+            #[cfg(feature = "motion-graphics")]
+            if item.batch != NO_BATCH && self.batch_ok[item.batch as usize] {
+                continue;
+            }
             let n = item.node as usize;
             if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
                 continue;
@@ -2529,6 +2768,47 @@ impl MeshPass {
                     self.instance_data.push(raw);
                 }
             }
+        }
+        #[cfg(feature = "motion-graphics")]
+        for (b, _) in self
+            .batches
+            .iter()
+            .zip(&self.batch_ok)
+            .filter(|(_, ok)| **ok)
+        {
+            let model = b.root.map_or(Mat4::IDENTITY, |r| frame.world[r as usize]);
+            if cull {
+                let scale = model
+                    .x_axis
+                    .truncate()
+                    .length()
+                    .max(model.y_axis.truncate().length())
+                    .max(model.z_axis.truncate().length());
+                if !frustum.sphere_visible(
+                    model.w_axis.truncate(),
+                    self.meshes[b.mesh as usize].radius * scale,
+                ) {
+                    culled += b.members.len() as u32;
+                    continue;
+                }
+            }
+            push_draw(
+                &mut self.draws,
+                b.mesh,
+                b.variant,
+                self.instance_data.len() as u32,
+            );
+            self.instance_data.push(InstanceRaw {
+                model: model.to_cols_array_2d(),
+                tint: [1.0; 4],
+                params: [
+                    b.material as f32,
+                    -1.0,
+                    if b.packed { 2.0 } else { 0.0 },
+                    b.flags,
+                ],
+                clip: [[0.0; 4]; 2],
+            });
         }
         self.opaque_draws = self.draws.len();
         self.overlay_draws = usize::MAX;

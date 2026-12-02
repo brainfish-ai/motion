@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><canvas id=c></canvas><script type=module>
+const info = { ua: navigator.userAgent, webgpu: null, webgl: null };
+try { const a = await navigator.gpu?.requestAdapter(); if (a) { const i = a.info ?? (await a.requestAdapterInfo?.()) ?? {}; info.webgpu = { vendor: i.vendor, architecture: i.architecture, device: i.device, description: i.description, features: [...a.features].filter((f) => /timestamp|float32|bgra|indirect/.test(f)) }; } } catch (e) { info.webgpuErr = String(e); }
+try { const gl = document.getElementById("c").getContext("webgl2"); if (gl) { const x = gl.getExtension("WEBGL_debug_renderer_info"); info.webgl = { vendor: x ? gl.getParameter(x.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR), renderer: x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) }; } } catch (e) { info.webglErr = String(e); }
+window.__gpuInfo = info;
+</script>

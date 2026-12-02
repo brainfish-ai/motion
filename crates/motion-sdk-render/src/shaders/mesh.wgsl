@@ -167,6 +167,16 @@ fn vs_mesh(v: VsIn) -> VsOut {
     out.uv = v.uv;
     out.tint = v.tint;
     out.params = v.params;
+// #if motion-graphics
+    if (v.params.z > 1.5) {
+        // A batch of shapes: the colour is packed into the uv (16 bits per channel).
+        let xh = floor(v.uv.x / 256.0);
+        let yh = floor(v.uv.y / 65536.0);
+        out.tint = vec4<f32>(xh, (v.uv.x - xh * 256.0) * 256.0 + yh, v.uv.y - yh * 65536.0, 65535.0 * v.tint.w) / 65535.0;
+        out.uv = vec2<f32>(0.0);
+        out.params.z = 1.0;
+    }
+// #endif
     out.clip0 = v.clip0;
     out.clip1 = v.clip1;
     return out;
