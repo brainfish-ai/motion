@@ -420,6 +420,94 @@ pub fn sample(
     }
 }
 
+/// A model prepared for sampling: one selected part's triangles.
+pub struct MeshInput<'a> {
+    pub data: crate::geometry::MeshData,
+    pub spec: &'a motion_sdk_spec::SplatMesh,
+    pub part: motion_sdk_spec::SplatPart,
+}
+
+/// Splats over the surface of triangle meshes. Points are spread over each
+/// triangle by a low-discrepancy sequence (so the cloud is the same every
+/// run), thinned to about one per `h` cell, and lit like the shapes'.
+pub fn sample_meshes(
+    meshes: &[MeshInput],
+    shapes: &[SplatShape],
+    spacing: f32,
+    falloff: f32,
+    light: Option<&SplatLight>,
+    working: &dyn Fn(motion_sdk_spec::Color) -> [f32; 4],
+    out: &mut Vec<RawSplat>,
+) {
+    let field = Field::new(shapes, working);
+    let lit = light.map(|l| Lit::new(l, working));
+    for m in meshes {
+        let h = m.spec.spacing.unwrap_or(spacing).max(0.01);
+        let rot = euler(m.spec.rotation);
+        let place =
+            |p: [f32; 3]| Vec3::from(m.spec.position) + rot * (Vec3::from(p) * m.spec.scale);
+        let c = working(m.part.color);
+        let base = Vec3::new(c[0], c[1], c[2]);
+        let cell = 0.6 * h;
+        let mut taken = std::collections::HashSet::new();
+        let (st, sn) = ((0.375 + 0.25 * falloff) * h, 0.06 * h);
+        for (ti, t) in m.data.indices.chunks_exact(3).enumerate() {
+            let v = [
+                &m.data.vertices[t[0] as usize],
+                &m.data.vertices[t[1] as usize],
+                &m.data.vertices[t[2] as usize],
+            ];
+            let (a, b, c) = (
+                place(v[0].position),
+                place(v[1].position),
+                place(v[2].position),
+            );
+            let area = 0.5 * (b - a).cross(c - a).length();
+            if area < 1e-9 {
+                continue;
+            }
+            let count = ((1.3 * area / (h * h)).ceil() as u32).clamp(1, 4096);
+            let phase = hash3(ti as i32, 7, 13);
+            for k in 0..count {
+                let kf = k as f32 + phase * 1024.0;
+                let mut u = (0.5 + kf * 0.754_877_7).fract();
+                let mut w = (0.5 + kf * 0.569_840_3).fract();
+                if u + w > 1.0 {
+                    u = 1.0 - u;
+                    w = 1.0 - w;
+                }
+                let p = a + (b - a) * u + (c - a) * w;
+                let key = (p / cell).floor();
+                if !taken.insert((key.x as i32, key.y as i32, key.z as i32)) {
+                    continue;
+                }
+                let nl = Vec3::from(v[0].normal) * (1.0 - u - w)
+                    + Vec3::from(v[1].normal) * u
+                    + Vec3::from(v[2].normal) * w;
+                let n = (rot * nl).try_normalize().unwrap_or(Vec3::Y);
+                let mut color = base;
+                if m.part.noise > 0.0 {
+                    let s = m.part.noise_scale;
+                    let nz = vnoise(p / s) * 0.6 + vnoise(p / (s * 0.37)) * 0.4;
+                    color *= (1.0 + m.part.noise * (nz - 0.5) * 1.6).max(0.0);
+                }
+                if m.part.emissive {
+                    color *= EMISSIVE;
+                } else if let Some(l) = &lit {
+                    color *= shade(&field, l, p, n, h);
+                }
+                out.push(RawSplat::new(
+                    p,
+                    n,
+                    st,
+                    sn,
+                    [color.x, color.y, color.z, 1.0],
+                ));
+            }
+        }
+    }
+}
+
 fn shade(field: &Field, l: &Lit, p: Vec3, n: Vec3, h: f32) -> Vec3 {
     // Ambient occlusion: how much of a few distances out along the normal
     // is free space.
@@ -509,6 +597,55 @@ mod tests {
         );
         for s in &out {
             assert!((Vec3::from(s.center).length() - 1.0).abs() < 0.03);
+        }
+    }
+
+    #[test]
+    fn mesh_triangles_are_sampled_evenly_and_the_same_every_run() {
+        use crate::geometry::{MeshData, Vertex};
+        // A 2 x 2 square in the xz plane, facing up.
+        let v = |x: f32, z: f32| Vertex {
+            position: [x, 0.0, z],
+            normal: [0.0, 1.0, 0.0],
+            uv: [0.0; 2],
+        };
+        let data = MeshData {
+            vertices: vec![v(-1.0, -1.0), v(1.0, -1.0), v(1.0, 1.0), v(-1.0, 1.0)],
+            indices: vec![0, 2, 1, 0, 3, 2],
+            radius: 1.5,
+        };
+        let spec = motion_sdk_spec::SplatMesh {
+            src: "x".into(),
+            parts: Default::default(),
+            fit: None,
+            position: [0.0, 0.5, 0.0],
+            rotation: [0.0; 3],
+            scale: 1.0,
+            spacing: None,
+        };
+        let input = [MeshInput {
+            data,
+            spec: &spec,
+            part: Default::default(),
+        }];
+        let run = || {
+            let mut out = Vec::new();
+            sample_meshes(&input, &[], 0.1, 1.0, None, &lin, &mut out);
+            out
+        };
+        let (a, b) = (run(), run());
+        // 4 square units at one splat per 0.1 x 0.1, give or take thinning.
+        let want = 4.0 / 0.01;
+        assert!(
+            (a.len() as f32) > want * 0.4 && (a.len() as f32) < want * 1.3,
+            "{} vs {want}",
+            a.len()
+        );
+        assert_eq!(a.len(), b.len());
+        for (x, y) in a.iter().zip(&b) {
+            assert_eq!(x.center, y.center);
+            assert!((x.center[1] - 0.5).abs() < 1e-5);
+            assert!(x.center[0].abs() <= 1.0 && x.center[2].abs() <= 1.0);
         }
     }
 

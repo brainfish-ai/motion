@@ -2222,11 +2222,11 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
         0.0,
         1.0,
     );
-    if sp.shapes.is_empty() && sp.src.is_none() {
+    if sp.shapes.is_empty() && sp.meshes.is_empty() && sp.src.is_none() {
         cx.report.error(
             "out_of_range",
             base.to_string(),
-            "splats need `shapes` (signed-distance shapes) or a `src` (.ply or .splat)",
+            "splats need `shapes` (signed-distance shapes), `meshes` (glTF) or a `src` (.ply or .splat)",
             format!(
                 "{{\"op\":\"add\",\"path\":\"{base}/shapes\",\"value\":[{{\"shape\":{{\"sphere\":{{\"radius\":1}}}}}}]}}"
             ),
@@ -2242,6 +2242,44 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
             ),
             format!("{{\"op\":\"remove\",\"path\":\"{base}/shapes/512\"}}"),
         );
+    }
+    if sp.meshes.len() > 64 {
+        cx.report.error(
+            "out_of_range",
+            format!("{base}/meshes"),
+            format!(
+                "{} meshes; at most 64 (merge parts into one model)",
+                sp.meshes.len()
+            ),
+            format!("{{\"op\":\"remove\",\"path\":\"{base}/meshes/64\"}}"),
+        );
+    }
+    for (i, m) in sp.meshes.iter().enumerate() {
+        let mb = format!("{base}/meshes/{i}");
+        cx.range(
+            format!("{mb}/scale"),
+            "scale",
+            m.scale as f64,
+            0.001,
+            1000.0,
+        );
+        if let Some(h) = m.spacing {
+            cx.range(format!("{mb}/spacing"), "spacing", h as f64, 0.01, 2.0);
+        }
+        if let Some(f) = m.fit {
+            cx.range(format!("{mb}/fit"), "fit", f as f64, 0.001, 1000.0);
+        }
+        for (name, part) in &m.parts {
+            let pb = format!("{mb}/parts/{name}");
+            cx.range(format!("{pb}/noise"), "noise", part.noise as f64, 0.0, 1.0);
+            cx.range(
+                format!("{pb}/noise_scale"),
+                "noise_scale",
+                part.noise_scale as f64,
+                0.01,
+                100.0,
+            );
+        }
     }
     for (i, s) in sp.shapes.iter().enumerate() {
         let sb = format!("{base}/shapes/{i}");
