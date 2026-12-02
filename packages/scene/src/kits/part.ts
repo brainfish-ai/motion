@@ -1,6 +1,6 @@
-import type { Material, Node, Vec3 } from "../generated.ts";
+import type { Material, Node, SplatMesh, SplatPart, Vec3 } from "../generated.ts";
 import type { Mesh, Poly } from "../model/index.ts";
-import { modelMesh, toMesh } from "../model/index.ts";
+import { eulerDeg, glbDataUri, mat4Mul, modelMesh, toGlb, toMesh, transformMesh, translation } from "../model/index.ts";
 
 /** One piece of a modelled object: a mesh, the material role it wants, and where copies go. */
 export interface Part {
@@ -48,6 +48,28 @@ export function partNodes(parts: Part[], o: PartNodeOptions): Record<string, Nod
     });
   }
   return out;
+}
+
+/**
+ * The same parts as one splat model: a `SplatMesh` for `splats.meshes`, so the splat pass samples
+ * them (placed copies such as wheels are baked in as `name0`, `name1`...). `look` maps a material
+ * role to its splat colour and noise; roles it leaves out are skipped.
+ */
+export function partSplatMesh(parts: Part[], look: Record<string, Partial<SplatPart>>, o: Partial<Omit<SplatMesh, "src" | "parts">> = {}): SplatMesh {
+  const glb: { name: string; mesh: Part["mesh"] }[] = [];
+  const named: Record<string, SplatPart> = {};
+  for (const p of parts) {
+    const l = look[p.role];
+    if (!l) continue;
+    const places = p.at ?? [{ position: [0, 0, 0] as Vec3 }];
+    places.forEach((pl, i) => {
+      const name = places.length > 1 ? `${p.name}${i}` : p.name;
+      const m = mat4Mul(translation(pl.position), eulerDeg(pl.rotation ?? [0, 0, 0]));
+      glb.push({ name, mesh: pl.rotation || pl.position.some((v) => v !== 0) ? transformMesh(p.mesh, m) : p.mesh });
+      named[name] = l as SplatPart;
+    });
+  }
+  return { ...o, src: glbDataUri(toGlb(glb)), parts: named };
 }
 
 /** The total triangle count of parts (each placed copy counts). */

@@ -1,5 +1,5 @@
 export type { Part, PartNodeOptions } from "./part.ts";
-export { part, partNodes, partTriangles } from "./part.ts";
+export { part, partNodes, partSplatMesh, partTriangles } from "./part.ts";
 export type { SedanOptions, Vehicle } from "./sedan.ts";
 export { sedan } from "./sedan.ts";
 export type { Sex, Limb, Pose, Outfit, HumanoidOptions, Humanoid } from "./humanoid.ts";

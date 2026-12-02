@@ -386,6 +386,8 @@ export function humanoid(o: HumanoidOptions = {}): Humanoid {
   const sk = skinSdf(rig);
   const parts: Part[] = [];
   const vox = o.voxel ?? 0.014;
+  // Hands, feet, hair and shoes are meshed finer than the body, coarser when the body is.
+  const fine = Math.max(1, vox / 0.02);
   const mesh = (f: SDF, pts: V3[], pad: number, voxel: number, smoothIt = 1): Poly => {
     const b = boundsOf(pts, pad);
     return smooth(surfaceNets(f, { min: b.min, max: b.max, voxel }), smoothIt);
@@ -398,8 +400,8 @@ export function humanoid(o: HumanoidOptions = {}): Humanoid {
     parts.push(part(sg > 0 ? "eyeL" : "eyeR", "eye", transform(lathe(Array.from({ length: 9 }, (_, i) => [Math.sin((i / 8) * Math.PI) * 0.0095 * k, -Math.cos((i / 8) * Math.PI) * 0.0095 * k] as [number, number]), { segments: 10 }), translation(c)), { crease: 120 }));
   }
   for (const [i, s] of (["L", "R"] as const).entries()) {
-    parts.push(part(`hand${s}`, "skin", mesh(sk.hands[i], [J[`wrist${s}`]], 0.2 * k, 0.006, 1), { crease: 120 }));
-    parts.push(part(`foot${s}`, "skin", mesh(sk.feet[i], [J[`ankle${s}`]], 0.18 * k, 0.009, 1), { crease: 120 }));
+    parts.push(part(`hand${s}`, "skin", mesh(sk.hands[i], [J[`wrist${s}`]], 0.2 * k, 0.006 * fine, 1), { crease: 120 }));
+    parts.push(part(`foot${s}`, "skin", mesh(sk.feet[i], [J[`ankle${s}`]], 0.18 * k, 0.009 * fine, 1), { crease: 120 }));
   }
   // ---- Hair ----
   const h = rig.Mhead;
@@ -417,7 +419,7 @@ export function humanoid(o: HumanoidOptions = {}): Humanoid {
     return sdUnion(0.02 * k, ...bits);
   };
   const hs = hairSdf(outfit.hair);
-  if (hs) parts.push(part("hair", "hair", mesh(hs, [J.head, add(J.head, [0, -0.25 * k, 0])], 0.22 * k, 0.0085, 2), { crease: 100 }));
+  if (hs) parts.push(part("hair", "hair", mesh(hs, [J.head, add(J.head, [0, -0.25 * k, 0])], 0.22 * k, 0.0085 * fine, 2), { crease: 100 }));
 
   // ---- Clothes ----
   const th = 0.011 * k;
@@ -508,7 +510,7 @@ export function humanoid(o: HumanoidOptions = {}): Humanoid {
       const a = J[`ankle${s}`];
       const kn = J[`knee${s}`];
       const shaft = sdCapsule(a, add(a, mul(sub(kn, a), boot ? 0.4 : 0.08)), (boot ? 0.043 : 0.04) * k, (boot ? 0.047 : 0.04) * k);
-      parts.push(part(`shoe${s}`, "shoes", mesh(sdUnion(0.02 * k, sole, shaft), [a], 0.25 * k, 0.008, 1), { crease: 100 }));
+      parts.push(part(`shoe${s}`, "shoes", mesh(sdUnion(0.02 * k, sole, shaft), [a], 0.25 * k, 0.008 * fine, 1), { crease: 100 }));
     }
   }
 

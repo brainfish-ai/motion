@@ -8,6 +8,7 @@
 
 use glam::{Mat3, Vec3};
 use motion_sdk_spec::{SplatLight, SplatSdf, SplatShape};
+use std::collections::HashMap;
 
 use super::RawSplat;
 
@@ -429,7 +430,9 @@ pub struct MeshInput<'a> {
 
 /// Splats over the surface of triangle meshes. Points are spread over each
 /// triangle by a low-discrepancy sequence (so the cloud is the same every
-/// run), thinned to about one per `h` cell, and lit like the shapes'.
+/// run), thinned to about one per `h`, and lit like the shapes'. Where parts
+/// of one model overlap (glass on a body, clothes on skin) the later part
+/// covers the earlier one, so buried surfaces don't speckle through.
 pub fn sample_meshes(
     meshes: &[MeshInput],
     shapes: &[SplatShape],
@@ -441,16 +444,52 @@ pub fn sample_meshes(
 ) {
     let field = Field::new(shapes, working);
     let lit = light.map(|l| Lit::new(l, working));
-    for m in meshes {
-        let h = m.spec.spacing.unwrap_or(spacing).max(0.01);
-        let rot = euler(m.spec.rotation);
-        let place =
-            |p: [f32; 3]| Vec3::from(m.spec.position) + rot * (Vec3::from(p) * m.spec.scale);
-        let c = working(m.part.color);
-        let base = Vec3::new(c[0], c[1], c[2]);
-        let cell = 0.6 * h;
-        let mut taken = std::collections::HashSet::new();
-        let (st, sn) = ((0.375 + 0.25 * falloff) * h, 0.06 * h);
+    let mut start = 0;
+    while start < meshes.len() {
+        // One model's parts are consecutive inputs.
+        let spec = meshes[start].spec;
+        let end = start
+            + meshes[start..]
+                .iter()
+                .take_while(|m| std::ptr::eq(m.spec, spec))
+                .count();
+        sample_model(
+            &meshes[start..end],
+            &field,
+            lit.as_ref(),
+            falloff,
+            spacing,
+            working,
+            out,
+        );
+        start = end;
+    }
+}
+
+struct Pending {
+    p: Vec3,
+    n: Vec3,
+    part: usize,
+    alive: bool,
+}
+
+fn sample_model(
+    parts: &[MeshInput],
+    field: &Field,
+    lit: Option<&Lit>,
+    falloff: f32,
+    spacing: f32,
+    working: &dyn Fn(motion_sdk_spec::Color) -> [f32; 4],
+    out: &mut Vec<RawSplat>,
+) {
+    let spec = parts[0].spec;
+    let h = spec.spacing.unwrap_or(spacing).max(0.01);
+    let rot = euler(spec.rotation);
+    let place = |p: [f32; 3]| Vec3::from(spec.position) + rot * (Vec3::from(p) * spec.scale);
+    let cell = 0.9 * h;
+    let mut pts: Vec<Pending> = Vec::new();
+    let mut grid: HashMap<(i32, i32, i32), Vec<usize>> = HashMap::new();
+    for (pi, m) in parts.iter().enumerate() {
         for (ti, t) in m.data.indices.chunks_exact(3).enumerate() {
             let v = [
                 &m.data.vertices[t[0] as usize],
@@ -477,34 +516,75 @@ pub fn sample_meshes(
                     w = 1.0 - w;
                 }
                 let p = a + (b - a) * u + (c - a) * w;
-                let key = (p / cell).floor();
-                if !taken.insert((key.x as i32, key.y as i32, key.z as i32)) {
+                let cl = (p / cell).floor();
+                let key = (cl.x as i32, cl.y as i32, cl.z as i32);
+                // A neighbour of this part is too close: skip. Earlier
+                // parts that are close are covered.
+                let mut skip = false;
+                let mut cover = Vec::new();
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        for dz in -1..=1 {
+                            let Some(list) = grid.get(&(key.0 + dx, key.1 + dy, key.2 + dz)) else {
+                                continue;
+                            };
+                            for &i in list {
+                                let q = &pts[i];
+                                if !q.alive {
+                                    continue;
+                                }
+                                let d = q.p.distance(p);
+                                if q.part == pi && d < 0.6 * h {
+                                    skip = true;
+                                } else if q.part < pi && d < 0.85 * h {
+                                    cover.push(i);
+                                }
+                            }
+                        }
+                    }
+                }
+                if skip {
                     continue;
+                }
+                for i in cover {
+                    pts[i].alive = false;
                 }
                 let nl = Vec3::from(v[0].normal) * (1.0 - u - w)
                     + Vec3::from(v[1].normal) * u
                     + Vec3::from(v[2].normal) * w;
                 let n = (rot * nl).try_normalize().unwrap_or(Vec3::Y);
-                let mut color = base;
-                if m.part.noise > 0.0 {
-                    let s = m.part.noise_scale;
-                    let nz = vnoise(p / s) * 0.6 + vnoise(p / (s * 0.37)) * 0.4;
-                    color *= (1.0 + m.part.noise * (nz - 0.5) * 1.6).max(0.0);
-                }
-                if m.part.emissive {
-                    color *= EMISSIVE;
-                } else if let Some(l) = &lit {
-                    color *= shade(&field, l, p, n, h);
-                }
-                out.push(RawSplat::new(
+                grid.entry(key).or_default().push(pts.len());
+                pts.push(Pending {
                     p,
                     n,
-                    st,
-                    sn,
-                    [color.x, color.y, color.z, 1.0],
-                ));
+                    part: pi,
+                    alive: true,
+                });
             }
         }
+    }
+    let (st, sn) = ((0.375 + 0.25 * falloff) * h, 0.06 * h);
+    for q in pts.iter().filter(|q| q.alive) {
+        let part = &parts[q.part].part;
+        let c = working(part.color);
+        let mut color = Vec3::new(c[0], c[1], c[2]);
+        if part.noise > 0.0 {
+            let s = part.noise_scale;
+            let nz = vnoise(q.p / s) * 0.6 + vnoise(q.p / (s * 0.37)) * 0.4;
+            color *= (1.0 + part.noise * (nz - 0.5) * 1.6).max(0.0);
+        }
+        if part.emissive {
+            color *= EMISSIVE;
+        } else if let Some(l) = lit {
+            color *= shade(field, l, q.p, q.n, h);
+        }
+        out.push(RawSplat::new(
+            q.p,
+            q.n,
+            st,
+            sn,
+            [color.x, color.y, color.z, 1.0],
+        ));
     }
 }
 
@@ -637,7 +717,7 @@ mod tests {
         // 4 square units at one splat per 0.1 x 0.1, give or take thinning.
         let want = 4.0 / 0.01;
         assert!(
-            (a.len() as f32) > want * 0.4 && (a.len() as f32) < want * 1.3,
+            (a.len() as f32) > want * 0.4 && (a.len() as f32) < want * 1.5,
             "{} vs {want}",
             a.len()
         );
