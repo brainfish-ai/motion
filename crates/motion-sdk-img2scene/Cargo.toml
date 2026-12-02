@@ -1,0 +1,28 @@
+[package]
+name = "motion-sdk-img2scene"
+description = "img2scene, the first Motion SDK plugin: rebuild a hard-surface prop from a reference photo as a scene, and compare the render with the photo (silhouette IoU, palette ΔE, pHash, a side-by-side sheet)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "stylise"] }
+motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig"] }
+motion-sdk-export.workspace = true
+clap.workspace = true
+png.workspace = true
+serde = { workspace = true }
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+# Plugin binaries are named `motion-sdk-<plugin>`: `motion-sdk img2scene ...`
+# finds this one next to `motion-sdk` or on PATH.
+[[bin]]
+name = "motion-sdk-img2scene"
+path = "src/main.rs"

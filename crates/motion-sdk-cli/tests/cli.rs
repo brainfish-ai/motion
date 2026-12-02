@@ -882,3 +882,77 @@ fn preset_with_format_fps_and_duration_overrides() {
     assert!(is_mp4(&dir.join("p.mp4")));
     assert!(stderr(&o).contains("[x_1x1]"));
 }
+
+/// `motion-sdk hello ...` runs a `motion-sdk-hello` executable from PATH with
+/// the same arguments and exit code and `MOTION_SDK_BIN` set; `plugins`
+/// lists it; an unknown name is a clear error.
+#[cfg(unix)]
+#[test]
+fn plugins_are_found_on_path_and_dispatched() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = scratch("plugins");
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let script = write(
+        &bin,
+        "motion-sdk-hello",
+        "#!/bin/sh\necho \"hello $*\"\necho \"bin=${MOTION_SDK_BIN:+set}\"\nexit 3\n",
+    );
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Not executable, and not a valid name: both ignored.
+    write(&bin, "motion-sdk-quiet", "#!/bin/sh\n");
+    let bad = write(&bin, "motion-sdk-Bad", "#!/bin/sh\n");
+    std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let path = std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    )))
+    .unwrap();
+    let with_path = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_motion-sdk"))
+            .args(args)
+            .current_dir(&dir)
+            .env("PATH", &path)
+            .output()
+            .expect("run motion-sdk")
+    };
+
+    let o = with_path(&["hello", "a", "--flag", "b c"]);
+    assert_eq!(code(&o), 3, "{}", stderr(&o));
+    assert_eq!(stdout(&o), "hello a --flag b c\nbin=set\n");
+
+    let o = with_path(&["plugins", "--json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let list: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let names: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"hello"), "{names:?}");
+    assert!(
+        !names.contains(&"quiet") && !names.contains(&"Bad"),
+        "{names:?}"
+    );
+    let hello = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "hello")
+        .unwrap();
+    assert_eq!(hello["path"], script.to_str().unwrap());
+
+    let o = with_path(&["plugins"]);
+    assert!(stdout(&o).contains("hello\t"), "{}", stdout(&o));
+
+    let o = with_path(&["quiet"]);
+    assert_eq!(code(&o), 2);
+    assert!(
+        stderr(&o).contains("unknown command or plugin \"quiet\""),
+        "{}",
+        stderr(&o)
+    );
+    assert!(stderr(&o).contains("hello"), "{}", stderr(&o));
+}

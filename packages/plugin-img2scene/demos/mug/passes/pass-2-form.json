@@ -1,0 +1,133 @@
+{
+  "canvas": {
+    "width": 512,
+    "height": 512,
+    "fps": 30
+  },
+  "camera": {
+    "position": [
+      0,
+      1.563,
+      8.863
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 25
+  },
+  "lighting": {
+    "rig": "studio_soft"
+  },
+  "environment": {
+    "background": {
+      "solid": "#d9d9d9"
+    }
+  },
+  "post": {
+    "vignette": 0,
+    "bloom": 0
+  },
+  "materials": {
+    "clay": {
+      "preset": "matte_clay",
+      "color": "#7a7a7a"
+    }
+  },
+  "nodes": {
+    "mug": {
+      "transform": {
+        "position": [
+          -0.1,
+          -0.05,
+          0
+        ]
+      }
+    },
+    "body": {
+      "parent": "mug",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.82,
+            "height": 1.95,
+            "segments": 64
+          }
+        },
+        "material": "clay"
+      }
+    },
+    "rim": {
+      "parent": "mug",
+      "transform": {
+        "position": [
+          0,
+          0.975,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "torus": {
+            "radius": 0.79,
+            "tube": 0.035
+          }
+        },
+        "material": "clay"
+      }
+    },
+    "inside": {
+      "parent": "mug",
+      "transform": {
+        "position": [
+          0,
+          0.97,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.76,
+            "height": 0.02,
+            "segments": 64
+          }
+        },
+        "material": "clay"
+      }
+    },
+    "handle": {
+      "parent": "mug",
+      "transform": {
+        "position": [
+          0.95,
+          0.12,
+          0
+        ],
+        "rotation": [
+          90,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1.18
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "torus": {
+            "radius": 0.5,
+            "tube": 0.1
+          }
+        },
+        "material": "clay"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 1
+  }
+}
