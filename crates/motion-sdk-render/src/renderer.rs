@@ -652,7 +652,8 @@ impl Renderer {
         sprites.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
         #[cfg(feature = "splat")]
         let splats = {
-            let mut s = crate::splat::SplatPass::new(&gpu.device, gpu.sample_count(scene.post.msaa));
+            let mut s =
+                crate::splat::SplatPass::new(&gpu.device, gpu.sample_count(scene.post.msaa));
             s.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
             s
         };
@@ -920,11 +921,6 @@ impl Renderer {
         self.splats.missing()
     }
 
-    #[cfg(not(feature = "splat"))]
-    pub fn missing_splats(&self) -> &[String] {
-        &[]
-    }
-
     /// Load a splat file's bytes for `src` (see [`Renderer::missing_splats`]).
     #[cfg(feature = "splat")]
     pub fn load_splat(
@@ -943,15 +939,6 @@ impl Renderer {
             self.evaluator.graph(),
         );
         Ok(())
-    }
-
-    /// Without the `splat` feature (the default browser bundles), splat
-    /// files cannot load: the loader picks the splat bundle for them.
-    #[cfg(not(feature = "splat"))]
-    pub fn load_splat(&mut self, _: &Scene, src: &str, _: &[u8]) -> Result<(), RenderError> {
-        Err(RenderError::Splat(format!(
-            "`{src}`: this build has no Gaussian splats (load a splat bundle)"
-        )))
     }
 
     /// Load every missing splat file: data URIs, and files relative to

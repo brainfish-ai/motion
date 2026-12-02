@@ -251,8 +251,10 @@ impl SplatPass {
             let mut all: Vec<RawSplat> = Vec::new();
             let mut base: Option<Arc<Vec<RawSplat>>> = None;
             if !sp.shapes.is_empty() {
-                let key = format!("{id}\u{0}{:?}\u{0}{}\u{0}{}", sp.shapes, sp.spacing, sp.falloff)
-                    + &format!("{:?}{}", sp.light, self.legacy);
+                let key = format!(
+                    "{id}\u{0}{:?}\u{0}{}\u{0}{}",
+                    sp.shapes, sp.spacing, sp.falloff
+                ) + &format!("{:?}{}", sp.light, self.legacy);
                 let legacy = self.legacy;
                 let cloud = self
                     .baked
@@ -372,12 +374,7 @@ impl SplatPass {
                 view: view.to_cols_array_2d(),
                 proj: proj.to_cols_array_2d(),
                 model: model.to_cols_array_2d(),
-                params: [
-                    viewport[0] as f32,
-                    viewport[1] as f32,
-                    it.falloff,
-                    opacity,
-                ],
+                params: [viewport[0] as f32, viewport[1] as f32, it.falloff, opacity],
                 extra: [it.scale, 0.0, 0.0, 0.0],
             };
             if it.hard() {
@@ -394,9 +391,8 @@ impl SplatPass {
         }
         // Soft clouds blend over each other, so draw them far to near.
         self.order.clear();
-        self.order.extend(
-            (0..self.items.len()).filter(|&i| self.items[i].live && !self.items[i].hard()),
-        );
+        self.order
+            .extend((0..self.items.len()).filter(|&i| self.items[i].live && !self.items[i].hard()));
         let items = &self.items;
         self.order
             .sort_by(|&a, &b| items[a].depth.total_cmp(&items[b].depth));
@@ -468,7 +464,8 @@ fn middle(splats: &[RawSplat]) -> Vec3 {
 fn sort_back_to_front(it: &mut Item, mv: Mat4) {
     let n = it.base.len();
     let row = mv.row(2);
-    let depth = |s: &RawSplat| row.x * s.center[0] + row.y * s.center[1] + row.z * s.center[2] + row.w;
+    let depth =
+        |s: &RawSplat| row.x * s.center[0] + row.y * s.center[1] + row.z * s.center[2] + row.w;
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
     for s in it.base.iter() {
         let d = depth(s);
@@ -479,8 +476,11 @@ fn sort_back_to_front(it: &mut Item, mv: Mat4) {
     let span = (hi - lo).max(1e-9);
     // View-space z is negative in front of the camera: smallest (most
     // negative) is the farthest, which draws first.
-    it.keys
-        .extend(it.base.iter().map(|s| ((depth(s) - lo) / span * 65535.0) as u16));
+    it.keys.extend(
+        it.base
+            .iter()
+            .map(|s| ((depth(s) - lo) / span * 65535.0) as u16),
+    );
     it.order.clear();
     it.order.extend(0..n as u32);
     it.scratch.clear();

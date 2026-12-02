@@ -228,85 +228,6 @@
     }
   },
   "materials": {
-    "wet_road": {
-      "color": "#24222c",
-      "roughness": 0.4,
-      "surface": {
-        "pattern": "noise",
-        "color": "#0a090e",
-        "scale": 1.1
-      },
-      "water": {
-        "waves": 0.18,
-        "scale": 0.4,
-        "speed": 0.3,
-        "reflect": 0.7
-      }
-    },
-    "sidewalk": {
-      "color": "#47444e",
-      "roughness": 0.45,
-      "surface": {
-        "pattern": "noise",
-        "color": "#2a2633",
-        "scale": 0.4
-      }
-    },
-    "curb_paint": {
-      "color": "#7a2236",
-      "roughness": 0.5
-    },
-    "wall_upper": {
-      "color": "#2a2332",
-      "roughness": 0.9,
-      "surface": {
-        "pattern": "stucco",
-        "color": "#2e2638",
-        "scale": 0.6
-      }
-    },
-    "wall_lower": {
-      "color": "#7a7086",
-      "roughness": 0.85,
-      "surface": {
-        "pattern": "stucco",
-        "color": "#594c63",
-        "scale": 0.4
-      }
-    },
-    "wall_dark": {
-      "color": "#16121c",
-      "roughness": 0.95
-    },
-    "trim": {
-      "color": "#4a4054",
-      "roughness": 0.7
-    },
-    "door_purple": {
-      "color": "#3a1a6a",
-      "emissive": "#5a24a8",
-      "emissive_intensity": 0.8
-    },
-    "metal_door": {
-      "color": "#3a3644",
-      "roughness": 0.5,
-      "metalness": 0.4
-    },
-    "awning": {
-      "color": "#2c3448",
-      "roughness": 0.6,
-      "metalness": 0.3
-    },
-    "awning_rib": {
-      "color": "#404a62",
-      "roughness": 0.5,
-      "metalness": 0.3
-    },
-    "dark_glass": {
-      "color": "#141420",
-      "roughness": 0.15,
-      "metalness": 0.6
-    },
     "sign_box": {
       "color": "#2a1024",
       "roughness": 0.5,
@@ -324,15 +245,6 @@
       "emissive": "#ffb35c",
       "emissive_intensity": 6,
       "unlit": true
-    },
-    "concrete": {
-      "color": "#706a74",
-      "roughness": 0.8,
-      "surface": {
-        "pattern": "noise",
-        "color": "#56505a",
-        "scale": 0.3
-      }
     },
     "bag": {
       "color": "#6a4a2a",
@@ -1945,8 +1857,8 @@
               -0.1,
               6
             ],
-            "color": "#24222c",
-            "noise": 0.6,
+            "color": "#3a3646",
+            "noise": 0.35,
             "noise_scale": 1.1,
             "spacing": 0.16
           },
@@ -1966,8 +1878,8 @@
               0.075,
               -4.4
             ],
-            "color": "#47444e",
-            "noise": 0.5,
+            "color": "#4e4a58",
+            "noise": 0.3,
             "noise_scale": 0.4,
             "spacing": 0.12
           },
@@ -2006,9 +1918,9 @@
               6.5,
               -7.5
             ],
-            "color": "#3a3046",
-            "noise": 0.7,
-            "noise_scale": 0.6,
+            "color": "#40354c",
+            "noise": 0.3,
+            "noise_scale": 0.8,
             "spacing": 0.11
           },
           {
@@ -2028,8 +1940,8 @@
               -5.95
             ],
             "color": "#7a7086",
-            "noise": 0.6,
-            "noise_scale": 0.4,
+            "noise": 0.3,
+            "noise_scale": 0.5,
             "spacing": 0.09
           },
           {
@@ -2459,8 +2371,8 @@
             0.5
           ],
           "sun_color": "#7a86d8",
-          "sun_intensity": 0.45,
-          "sky": "#2a2848",
+          "sun_intensity": 0.3,
+          "sky": "#1c1a34",
           "ground": "#100c18",
           "shadows": true,
           "lamps": [
@@ -2471,8 +2383,8 @@
                 -2.4
               ],
               "color": "#ffb35c",
-              "intensity": 9,
-              "radius": 9
+              "intensity": 16,
+              "radius": 7.5
             },
             {
               "position": [
@@ -2481,8 +2393,18 @@
                 -4.9
               ],
               "color": "#ff3ccf",
-              "intensity": 4,
+              "intensity": 5,
               "radius": 6
+            },
+            {
+              "position": [
+                0.3,
+                0.8,
+                -1
+              ],
+              "color": "#ff3ccf",
+              "intensity": 3,
+              "radius": 3.5
             },
             {
               "position": [

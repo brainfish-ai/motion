@@ -85,11 +85,11 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 #[cfg(feature = "authoring")]
 pub use shape::Shape;
 pub use shot::*;
+#[cfg(feature = "splat")]
+pub use splat::{SplatLamp, SplatLight, SplatSdf, SplatShape, Splats};
 pub use state_machine::*;
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};
-#[cfg(feature = "splat")]
-pub use splat::{SplatLamp, SplatLight, SplatSdf, SplatShape, Splats};
 #[cfg(feature = "svg")]
 pub use svg::{Svg, SvgBone};
 #[cfg(feature = "authoring")]

@@ -33,13 +33,13 @@ const hole = (size: Vec3, position: Vec3, color: Color, extra: Partial<SplatShap
   shapes.push({ shape: { box: { size } }, position, color, subtract: true, ...extra });
 
 // Ground: wet asphalt, a kerb painted red, and the pavement.
-box([60, 0.2, 34], [0, -0.1, 6], "#24222c", { noise: 0.6, noise_scale: 1.1, spacing: 0.16 });
-box([60, 0.15, 3.2], [0, 0.075, -4.4], "#47444e", { noise: 0.5, noise_scale: 0.4, spacing: 0.12 });
+box([60, 0.2, 34], [0, -0.1, 6], "#3a3646", { noise: 0.35, noise_scale: 1.1, spacing: 0.16 });
+box([60, 0.15, 3.2], [0, 0.075, -4.4], "#4e4a58", { noise: 0.3, noise_scale: 0.4, spacing: 0.12 });
 box([60, 0.17, 0.16], [0, 0.085, -2.8], "#7a2236", { spacing: 0.08 });
 
 // The building and its neighbours.
-box([26, 13, 3], [0, 6.5, -7.5], "#3a3046", { noise: 0.7, noise_scale: 0.6, spacing: 0.11 });
-box([18, 4.2, 0.1], [5.0, 2.25, -5.95], "#7a7086", { noise: 0.6, noise_scale: 0.4, spacing: 0.09 });
+box([26, 13, 3], [0, 6.5, -7.5], "#40354c", { noise: 0.3, noise_scale: 0.8, spacing: 0.11 });
+box([18, 4.2, 0.1], [5.0, 2.25, -5.95], "#7a7086", { noise: 0.3, noise_scale: 0.5, spacing: 0.09 });
 box([26, 0.22, 0.35], [0, 4.45, -5.85], "#4a4054", { spacing: 0.07 });
 box([26, 0.12, 0.25], [0, 8.6, -5.9], "#4a4054", { spacing: 0.07 });
 box([10, 16, 4], [-9.0, 8, -8.0], "#1c1724", { noise: 0.3, spacing: 0.2 });
@@ -73,13 +73,15 @@ nodes.street_splats = {
     light: {
       sun_direction: [-0.35, 0.8, 0.5],
       sun_color: "#7a86d8",
-      sun_intensity: 0.45,
-      sky: "#2a2848",
+      sun_intensity: 0.3,
+      sky: "#1c1a34",
       ground: "#100c18",
       shadows: true,
       lamps: [
-        { position: [2.4, 6.3, -2.4], color: "#ffb35c", intensity: 9, radius: 9 },
-        { position: [0.25, 3.3, -4.9], color: "#ff3ccf", intensity: 4, radius: 6 },
+        { position: [2.4, 6.3, -2.4], color: "#ffb35c", intensity: 16, radius: 7.5 },
+        { position: [0.25, 3.3, -4.9], color: "#ff3ccf", intensity: 5, radius: 6 },
+        // The neon's reflection in the wet road.
+        { position: [0.3, 0.8, -1.0], color: "#ff3ccf", intensity: 3, radius: 3.5 },
         { position: [-1.3, 1.6, -5.5], color: "#8a5cff", intensity: 2.5, radius: 4 },
         { position: [-2.2, 3.0, -4.9], color: "#d8ccf0", intensity: 2.2, radius: 5 },
       ],
@@ -87,8 +89,17 @@ nodes.street_splats = {
   },
 };
 
+// Keep only the materials the remaining meshes still use.
+const used = new Set<string>();
+for (const n of Object.values(nodes)) {
+  const material = n.mesh?.material ?? n.text?.material;
+  if (material) used.add(material);
+}
+const materials = Object.fromEntries(Object.entries(street.materials ?? {}).filter(([id]) => used.has(id)));
+
 const scene = defineScene({
   ...street,
+  materials,
   meta: {
     title: "Rainy night street (Gaussian splats)",
     description: "The rainy street with its architecture drawn as Gaussian splats, light baked in, and the pixel-art pass on top.",

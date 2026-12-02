@@ -58,8 +58,16 @@ pub fn read_splat(bytes: &[u8]) -> Result<Vec<RawSplat>, String> {
             from_parts(
                 Vec3::new(f(b, 0), f(b, 4), f(b, 8)),
                 Vec3::new(f(b, 12), f(b, 16), f(b, 20)),
-                if rot.length_squared() > 1e-6 { rot } else { Quat::IDENTITY },
-                [b[24] as f32 / 255.0, b[25] as f32 / 255.0, b[26] as f32 / 255.0],
+                if rot.length_squared() > 1e-6 {
+                    rot
+                } else {
+                    Quat::IDENTITY
+                },
+                [
+                    b[24] as f32 / 255.0,
+                    b[25] as f32 / 255.0,
+                    b[26] as f32 / 255.0,
+                ],
                 b[27] as f32 / 255.0,
             )
         })
@@ -142,7 +150,9 @@ pub fn read_ply(bytes: &[u8]) -> Result<Vec<RawSplat>, String> {
         let w: Vec<&str> = line.split_whitespace().collect();
         match w.as_slice() {
             ["format", f, ..] if *f != "binary_little_endian" => {
-                return Err(format!("`{f}` .ply files are not supported; export binary little endian"));
+                return Err(format!(
+                    "`{f}` .ply files are not supported; export binary little endian"
+                ));
             }
             ["element", name, n] => {
                 in_vertex = *name == "vertex";
@@ -224,13 +234,19 @@ pub fn read_ply(bytes: &[u8]) -> Result<Vec<RawSplat>, String> {
 
 /// Read by file extension (or sniffing a `ply` magic).
 pub fn read(src: &str, bytes: &[u8]) -> Result<Vec<RawSplat>, String> {
-    let s = src.split(['?', '#']).next().unwrap_or(src).to_ascii_lowercase();
+    let s = src
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(src)
+        .to_ascii_lowercase();
     if s.ends_with(".ply") || bytes.starts_with(b"ply") {
         read_ply(bytes)
     } else if s.ends_with(".splat") || s.starts_with("data:") {
         read_splat(bytes)
     } else {
-        Err(format!("`{src}`: splats are read from .ply or .splat files"))
+        Err(format!(
+            "`{src}`: splats are read from .ply or .splat files"
+        ))
     }
 }
 
