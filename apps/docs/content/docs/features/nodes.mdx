@@ -22,7 +22,11 @@ Set `parent` to another node's id. A child's `transform` is relative to its pare
 - `visible: false` hides a node and its children.
 - `interactive: true` makes a node pickable for hover and click [triggers](/docs/features/state-machines).
 
-The other node fields are documented with their features: [`follow`](/docs/features/paths), [`show_when`](/docs/features/paths#signals), [`use`, `params`, `with` and `repeat`](/docs/features/prefabs), [`body` and `shatter`](/docs/features/physics).
+The other node fields are documented with their features: [`follow`](/docs/features/paths), [`show_when`](/docs/features/paths#signals), [`use`, `params`, `with` and `repeat`](/docs/features/prefabs), [`body`, `shatter`, `joint`, `cloth` and `soft`](/docs/features/physics).
+
+## HTML layouts
+
+`"html": {"src": "<div style='padding:24px;background:#0f172a'>Hello</div>", "width": 4}` lays out HTML and CSS with Flexbox, Grid and Block, then turns each visible box into a 3D panel and each run of text into a `text` node. Elements with an `id` become child nodes `<host>#<id>`, so you can keyframe `card#cta`. Set thickness with `data-depth`, and a material with `data-material`.
 
 ## API Reference
 
@@ -30,3 +34,4 @@ The other node fields are documented with their features: [`follow`](/docs/featu
 <SchemaTable def="Transform" />
 <SchemaTable def="Canvas" />
 <SchemaTable def="Meta" />
+<SchemaTable def="Html" />

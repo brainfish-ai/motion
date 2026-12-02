@@ -20,23 +20,28 @@ default = ["webgpu", "authoring", "svg", "html", "stylise"]
 webgpu = ["wgpu/webgpu"]
 webgl = ["wgpu/webgl"]
 # Prefabs, repeats, glTF import and full validation (the lazily loaded
-# authoring bundle).
+# authoring bundle). Physics and HTML are separate features: together they
+# add ~100 kB brotli, which does not fit in the authoring (475 kB) or
+# WebGL2 (950 kB) caps. They stay available for native/CLI and for a
+# follow-up opt-in bundle, like WebXR.
 authoring = [
     "motion-sdk-spec/authoring",
     "motion-sdk-render/models",
     "motion-sdk-render/fog-scatter",
-    "motion-sdk-render/physics",
     "motion-sdk-render/motion-graphics",
     "motion-sdk-render/cascades",
     "motion-sdk-render/text3d",
     "motion-sdk-render/rig",
 ]
+# Rigid bodies, cloth, joints and soft tissue. Not in the measured
+# authoring or WebGL2 bundles (see `authoring` above).
+physics = ["authoring", "motion-sdk-render/physics"]
 
 # SVG drawings (`svg` nodes) in the browser: in the authoring and WebGL2
 # bundles (scripts/build-wasm.sh), not the lean player.
 svg = ["authoring", "motion-sdk-spec/svg"]
-# HTML/CSS 3D layouts (`html` nodes) in the browser: in the authoring and
-# WebGL2 bundles, not the lean player.
+# HTML/CSS 3D layouts (`html` nodes) in the browser. Not in the measured
+# authoring or WebGL2 bundles (same size-cap reason as `physics`).
 html = ["authoring", "motion-sdk-spec/html"]
 # Stylise pass and light shafts (`post.stylise`, `post.rays`) in the
 # browser: in the authoring and WebGL2 bundles, not the lean player.
