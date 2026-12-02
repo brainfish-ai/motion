@@ -54,13 +54,15 @@ Useful flags:
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--runs N` | 3 | repeats per config, each in a fresh page |
-| `--only substring` | (all) | keep configs whose key contains this string (for example `cubes-instanced\|1000\|\|` for exactly 1k instanced cubes, or `motion` for Motion only) |
+| `--only substring` | (all) | keep configs whose key contains this string (for example `cubes-instanced\|1000\|\|` for exactly 1k instanced cubes, or `motion` for Motion only); separate several with commas (`vector,pbr`) |
 | `--backends webgpu,webgl2` | both | which Chromium backends to launch |
 | `--resume` | off | skip rows already successfully written to `--out` |
 | `--shots 1` | off | save a JPEG of each config under `previews/` |
 | `--frames N` / `--maxms N` / `--warm N` | 180 / 8000 / 30 | measured frames, time cap, warm-up frames |
 | `--out path` | `results/raw-<timestamp>.jsonl` | raw results |
 | `--diag` | off | a smaller matrix: empty scene, MSAA off, reflections off |
+| `--gpu 1` | off | real GPU: drop the SwiftShader flags, launch installed Chrome, and abort a backend whose renderer turns out to be software (the adapter is logged and written to `--out`) |
+| `--channel name` / `--headed 1` | `chrome` with `--gpu` | browser channel (`chrome`, `chromium`, `msedge`), and a visible window |
 | `--dist prefix` | (none) | use `dist/<prefix>webgl` and `dist/<prefix>webgpu`, for a side-by-side build |
 
 Aggregate a raw file:
@@ -69,7 +71,7 @@ Aggregate a raw file:
 python3 aggregate.py results/raw-….jsonl results/summary
 ```
 
-Chromium is launched the same way as the playground Playwright tests (SwiftShader, vsync off). Point `PLAYWRIGHT_BROWSERS_PATH` at an existing browser install if you have one.
+Chromium is launched the same way as the playground Playwright tests (SwiftShader, vsync off), unless `--gpu` is passed. Point `PLAYWRIGHT_BROWSERS_PATH` at an existing browser install if you have one.
 
 ## Caveats
 
