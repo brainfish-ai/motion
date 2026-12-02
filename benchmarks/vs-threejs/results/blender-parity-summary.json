@@ -1,0 +1,123 @@
+{
+ "categories": {
+  "Armature & bones": {
+   "total": 12,
+   "supported": 3,
+   "partial": 6,
+   "missing": 2,
+   "na": 1,
+   "coverage": 54.5
+  },
+  "Bone constraints": {
+   "total": 30,
+   "supported": 7,
+   "partial": 12,
+   "missing": 7,
+   "na": 4,
+   "coverage": 50.0
+  },
+  "Animation: keyframes & F-curves": {
+   "total": 25,
+   "supported": 15,
+   "partial": 5,
+   "missing": 5,
+   "na": 0,
+   "coverage": 70.0
+  },
+  "Actions, NLA & drivers": {
+   "total": 7,
+   "supported": 1,
+   "partial": 4,
+   "missing": 1,
+   "na": 1,
+   "coverage": 50.0
+  },
+  "Shape keys & morphs": {
+   "total": 4,
+   "supported": 1,
+   "partial": 1,
+   "missing": 2,
+   "na": 0,
+   "coverage": 37.5
+  },
+  "Grease Pencil 2D": {
+   "total": 32,
+   "supported": 12,
+   "partial": 12,
+   "missing": 6,
+   "na": 2,
+   "coverage": 60.0
+  },
+  "Deform modifiers (real-time)": {
+   "total": 17,
+   "supported": 1,
+   "partial": 7,
+   "missing": 8,
+   "na": 1,
+   "coverage": 28.1
+  },
+  "Generate modifiers": {
+   "total": 20,
+   "supported": 2,
+   "partial": 5,
+   "missing": 7,
+   "na": 6,
+   "coverage": 32.1
+  },
+  "Edit modifiers": {
+   "total": 10,
+   "supported": 0,
+   "partial": 0,
+   "missing": 0,
+   "na": 10,
+   "coverage": null
+  },
+  "Physics & dynamics": {
+   "total": 13,
+   "supported": 3,
+   "partial": 6,
+   "missing": 4,
+   "na": 0,
+   "coverage": 46.2
+  },
+  "Materials & shading (light pass)": {
+   "total": 8,
+   "supported": 4,
+   "partial": 2,
+   "missing": 2,
+   "na": 0,
+   "coverage": 62.5
+  },
+  "Cameras & lights (light pass)": {
+   "total": 8,
+   "supported": 5,
+   "partial": 1,
+   "missing": 2,
+   "na": 0,
+   "coverage": 68.8
+  },
+  "Geometry & procedural (light pass)": {
+   "total": 4,
+   "supported": 3,
+   "partial": 1,
+   "missing": 0,
+   "na": 0,
+   "coverage": 87.5
+  },
+  "Offline-only (not applicable)": {
+   "total": 10,
+   "supported": 0,
+   "partial": 0,
+   "missing": 0,
+   "na": 10,
+   "coverage": null
+  }
+ },
+ "totals": {
+  "Supported": 57,
+  "Partial": 62,
+  "Missing": 46,
+  "Not applicable": 35
+ },
+ "coverage": 53.3
+}

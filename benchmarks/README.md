@@ -1,8 +1,11 @@
 # Benchmarks
 
-Motion SDK has to beat Three.js on performance. This folder will hold the browser harness that proves it on identical scenes; this file is the plan it implements.
+Motion SDK has to beat Three.js on performance.
 
-## Native micro-benchmarks (today)
+- **Browser vs Three.js:** [`vs-threejs/`](vs-threejs/) is the harness that runs identical scenes in both engines (WebGPU and WebGL2), plus the Three.js-docs and Blender parity audits. See that README for how to build the wasm, run, and interpret the caveats.
+- **Native micro-benchmarks:** `cargo bench -p motion-sdk-render` (below).
+
+## Native micro-benchmarks
 
 `cargo bench -p motion-sdk-render` runs criterion benches for the per-frame CPU path (`prepare_cpu`: timeline evaluation, culling, batching, text animation, particles), command encoding, a full headless frame with readback, and patch-apply latency (`SceneStream::apply`, then renderer sync and the next frame's CPU work). First numbers, 1080x1080, on a shared cloud VM with Mesa llvmpipe (software rasterizer), so GPU-bound numbers are pessimistic:
 
@@ -18,7 +21,7 @@ Motion SDK has to beat Three.js on performance. This folder will hold the browse
 
 Patch-apply currently revalidates the whole document; scoped validation is the planned fix.
 
-## Method
+## Planned method (not what vs-threejs runs today)
 
 - Each scene exists twice: a Motion SDK spec in `scenes/<name>.json` and a hand-optimized Three.js version in `three/<name>.ts` (latest Three.js, `WebGPURenderer` and `WebGLRenderer`, instancing where Three.js supports it). Both render the same frames: same camera path, same seed, same resolution.
 - Runs in headless Chrome through Playwright on pinned hardware (one Apple Silicon and one Linux + NVIDIA runner), plus a mid-range Android device for mobile numbers.
