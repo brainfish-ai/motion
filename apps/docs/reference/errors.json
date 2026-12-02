@@ -44,6 +44,15 @@
     "severity": "warning",
     "suggested_fix": "use a shot's `to` for moves, or remove the track: {\"op\":\"remove\",\"path\":\"/timeline/tracks/c\"}"
   },
+  "cloth_pin_empty": {
+    "description": "A cloth pin has neither `edge` nor `uv` set.",
+    "message": "a cloth pin needs either `edge` or `uv`",
+    "mode": "final",
+    "path": "/nodes/flag/cloth/pins/0",
+    "scene": "{\"nodes\": {\"flag\": {\"cloth\": {\"pins\": [{}]}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/flag/cloth/pins/0/edge\",\"value\":\"top_edge\"}"
+  },
   "cut_between_frames": {
     "description": "A shot cut that doesn't land on a frame.",
     "message": "the cut after shot 0 falls between frames (30.300 at 30 fps), so exports would show it a frame early or late",
@@ -276,6 +285,78 @@
     "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"map\": {\"texture\": \"t\", \"repeat\": [0, 1]}}}, \"nodes\": {\"a\": {\"mesh\": {\"geometry\": {\"plane\": {}}, \"material\": \"m\"}}}}",
     "severity": "error",
     "suggested_fix": "use 1 for one copy of the image across the surface"
+  },
+  "joint_axis_zero": {
+    "description": "A joint rotation axis is the zero vector.",
+    "message": "joint `axis` must be a non-zero vector",
+    "mode": "final",
+    "path": "/nodes/c/joint/axis",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"axis\": [0, 0, 0]}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/c/joint/axis\",\"value\":[1,0,0]}"
+  },
+  "joint_couple_no_joint": {
+    "description": "A coupled joint references a node that has no `joint`.",
+    "message": "coupled source node `p` does not have a `joint`",
+    "mode": "final",
+    "path": "/nodes/c/joint/couple/from",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"couple\": {\"from\": \"p\"}}}}}",
+    "severity": "error",
+    "suggested_fix": "add a `joint` to `p` or remove `couple`"
+  },
+  "joint_couple_self": {
+    "description": "A joint cannot couple to itself.",
+    "message": "joint on `c` cannot couple to itself",
+    "mode": "final",
+    "path": "/nodes/c/joint/couple/from",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"couple\": {\"from\": \"c\"}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/c/joint/couple\"}"
+  },
+  "joint_cycle": {
+    "description": "Joint parent links form a cycle.",
+    "message": "joint chain through `a` forms a cycle",
+    "mode": "final",
+    "path": "/nodes/a/joint/parent",
+    "scene": "{\"nodes\": {\"a\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"b\"}}, \"b\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"a\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/a/joint\"}"
+  },
+  "joint_limits_inverted": {
+    "description": "A joint's minimum angle limit is greater than its maximum.",
+    "message": "joint `limits` min (90) must be <= max (10)",
+    "mode": "final",
+    "path": "/nodes/c/joint/limits",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"limits\": [90, 10]}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/c/joint/limits\",\"value\":[10,90]}"
+  },
+  "joint_needs_body": {
+    "description": "A node with a `joint` must also have a `body`.",
+    "message": "node `c` has a `joint` but no `body`",
+    "mode": "final",
+    "path": "/nodes/c/joint",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"joint\": {\"parent\": \"p\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/c/body\",\"value\":{\"type\":\"dynamic\"}}"
+  },
+  "joint_parent_needs_body": {
+    "description": "A joint's parent node must also have a `body`.",
+    "message": "joint parent `p` must also have a `body`",
+    "mode": "final",
+    "path": "/nodes/c/joint/parent",
+    "scene": "{\"nodes\": {\"p\": {}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/p/body\",\"value\":{\"type\":\"kinematic\"}}"
+  },
+  "joint_self_parent": {
+    "description": "A joint cannot attach a node to itself.",
+    "message": "joint on `c` cannot attach to itself",
+    "mode": "final",
+    "path": "/nodes/c/joint/parent",
+    "scene": "{\"nodes\": {\"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"c\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/c/joint\"}"
   },
   "loop_seam": {
     "description": "A looping export that would visibly jump.",
@@ -572,6 +653,15 @@
     "scene": "{\"version\": \"9.0\"}",
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/version\",\"value\":\"0.1\"}"
+  },
+  "wind_direction_zero": {
+    "description": "A cloth wind has non-zero `strength` with a zero `direction` vector.",
+    "message": "wind direction must be non-zero when wind strength > 0",
+    "mode": "final",
+    "path": "/nodes/flag/cloth/wind/direction",
+    "scene": "{\"nodes\": {\"flag\": {\"cloth\": {\"wind\": {\"direction\": [0, 0, 0], \"strength\": 5}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/flag/cloth/wind/direction\",\"value\":[1,0,0]}"
   },
   "zero_scale": {
     "description": "A zero scale hides the node.",

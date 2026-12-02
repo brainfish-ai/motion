@@ -1618,6 +1618,20 @@ fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
             "box size",
             size.iter().copied().fold(f32::INFINITY, f32::min) as f64,
         ),
+        Some(crate::BodyShape::Capsule { radius, length }) => {
+            cx.positive(
+                format!("{base}/shape/capsule/radius"),
+                "capsule radius",
+                radius as f64,
+            );
+            cx.range(
+                format!("{base}/shape/capsule/length"),
+                "capsule length",
+                length as f64,
+                0.0,
+                1e4,
+            );
+        }
         None => {}
     }
 }
@@ -1678,6 +1692,397 @@ fn check_flood(cx: &mut Ctx, f: &crate::Flood, base: String) {
         }
     }
     if let Some(m) = &f.material {
+        check_material_ref(cx, m, format!("{base}/material"));
+    }
+}
+
+fn check_cloth(cx: &mut Ctx, c: &crate::Cloth, base: String) {
+    for (k, v) in c.size.iter().enumerate() {
+        cx.range(
+            format!("{base}/size/{k}"),
+            "cloth size",
+            *v as f64,
+            0.05,
+            1e3,
+        );
+    }
+    for (k, v) in c.segments.iter().enumerate() {
+        cx.range(
+            format!("{base}/segments/{k}"),
+            "cloth segments",
+            *v as f64,
+            2.0,
+            64.0,
+        );
+    }
+    if let Some(m) = c.mass {
+        cx.positive(format!("{base}/mass"), "cloth mass", m as f64);
+    }
+    if let Some(s) = c.stretch {
+        cx.range(
+            format!("{base}/stretch"),
+            "cloth stretch",
+            s as f64,
+            0.0,
+            10.0,
+        );
+    }
+    if let Some(s) = c.weft_stretch {
+        cx.range(
+            format!("{base}/weft_stretch"),
+            "cloth weft_stretch",
+            s as f64,
+            0.0,
+            10.0,
+        );
+    }
+    if let Some(b) = c.bend {
+        cx.range(format!("{base}/bend"), "cloth bend", b as f64, 0.0, 10.0);
+    }
+    if let Some(d) = c.damping {
+        cx.range(
+            format!("{base}/damping"),
+            "cloth damping",
+            d as f64,
+            0.0,
+            1.0,
+        );
+    }
+    if let Some(d) = c.drag {
+        cx.range(format!("{base}/drag"), "cloth drag", d as f64, 0.0, 10.0);
+    }
+    cx.range(
+        format!("{base}/thickness"),
+        "cloth thickness",
+        c.thickness as f64,
+        0.001,
+        1.0,
+    );
+    cx.range(
+        format!("{base}/substeps"),
+        "cloth substeps",
+        c.substeps as f64,
+        1.0,
+        20.0,
+    );
+    cx.range(format!("{base}/start"), "cloth start", c.start, 0.0, 1e6);
+    if let Some(w) = &c.wind {
+        cx.range(
+            format!("{base}/wind/strength"),
+            "wind strength",
+            w.strength as f64,
+            0.0,
+            200.0,
+        );
+        cx.range(
+            format!("{base}/wind/turbulence"),
+            "wind turbulence",
+            w.turbulence as f64,
+            0.0,
+            10.0,
+        );
+        let len2 = w.direction[0] * w.direction[0]
+            + w.direction[1] * w.direction[1]
+            + w.direction[2] * w.direction[2];
+        if w.strength > 0.0 && len2 < 1e-8 {
+            cx.report.error(
+                "wind_direction_zero",
+                format!("{base}/wind/direction"),
+                "wind direction must be non-zero when wind strength > 0",
+                format!(
+                    "{{\"op\":\"replace\",\"path\":\"{base}/wind/direction\",\"value\":[1,0,0]}}"
+                ),
+            );
+        }
+    }
+    for (i, pin) in c.pins.iter().enumerate() {
+        let p = format!("{base}/pins/{i}");
+        if pin.edge.is_none() && pin.uv.is_none() {
+            cx.report.error(
+                "cloth_pin_empty",
+                p.clone(),
+                "a cloth pin needs either `edge` or `uv`",
+                format!("{{\"op\":\"add\",\"path\":\"{p}/edge\",\"value\":\"top_edge\"}}"),
+            );
+        }
+        if let Some(uv) = pin.uv {
+            for (k, v) in uv.iter().enumerate() {
+                cx.range(format!("{p}/uv/{k}"), "pin uv", *v as f64, 0.0, 1.0);
+            }
+        }
+        if let Some(target) = &pin.node {
+            if !cx.scene.nodes.contains_key(target) {
+                let fix = match did_you_mean(target, cx.scene.nodes.keys().map(String::as_str)) {
+                    Some(s) => format!("did you mean node `{s}`?"),
+                    None => format!(
+                        "define node `{target}` under `/nodes/{}` or remove `node`",
+                        escape_pointer(target)
+                    ),
+                };
+                cx.dangling(
+                    format!("{p}/node"),
+                    format!("cloth pin references unknown node `{target}`"),
+                    fix,
+                );
+            }
+        }
+    }
+    if let Some(m) = &c.material {
+        check_material_ref(cx, m, format!("{base}/material"));
+    }
+}
+
+#[cfg(feature = "authoring")]
+fn check_joint(cx: &mut Ctx, id: &str, node: &crate::Node, j: &crate::Joint, base: String) {
+    let node_path = format!("/nodes/{}", escape_pointer(id));
+    if node.body.is_none() {
+        cx.report.error(
+            "joint_needs_body",
+            base.clone(),
+            format!("node `{id}` has a `joint` but no `body`"),
+            format!("{{\"op\":\"add\",\"path\":\"{node_path}/body\",\"value\":{{\"type\":\"dynamic\"}}}}"),
+        );
+    }
+    if j.parent == id {
+        cx.report.error(
+            "joint_self_parent",
+            format!("{base}/parent"),
+            format!("joint on `{id}` cannot attach to itself"),
+            format!("{{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+        );
+    } else if let Some(parent_node) = cx.scene.nodes.get(&j.parent) {
+        if parent_node.body.is_none() {
+            let parent_path = format!("/nodes/{}", escape_pointer(&j.parent));
+            cx.report.error(
+                "joint_parent_needs_body",
+                format!("{base}/parent"),
+                format!("joint parent `{}` must also have a `body`", j.parent),
+                format!(
+                    "{{\"op\":\"add\",\"path\":\"{parent_path}/body\",\"value\":{{\"type\":\"kinematic\"}}}}"
+                ),
+            );
+        }
+        // Detect joint parent cycles.
+        let mut cur = parent_node.joint.as_ref().map(|pj| pj.parent.as_str());
+        let mut hops = 0usize;
+        while let Some(next) = cur {
+            if next == id {
+                cx.report.error(
+                    "joint_cycle",
+                    format!("{base}/parent"),
+                    format!("joint chain through `{id}` forms a cycle"),
+                    format!("{{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+                );
+                break;
+            }
+            hops += 1;
+            if hops > cx.scene.nodes.len() {
+                break;
+            }
+            cur = cx
+                .scene
+                .nodes
+                .get(next)
+                .and_then(|n| n.joint.as_ref())
+                .map(|pj| pj.parent.as_str());
+        }
+    } else {
+        let fix = match did_you_mean(&j.parent, cx.scene.nodes.keys().map(String::as_str)) {
+            Some(s) => format!("did you mean node `{s}`?"),
+            None => format!(
+                "define parent node `{}` with a `body` under `/nodes/{}`",
+                j.parent,
+                escape_pointer(&j.parent)
+            ),
+        };
+        cx.dangling(
+            format!("{base}/parent"),
+            format!("joint references unknown parent node `{}`", j.parent),
+            fix,
+        );
+    }
+
+    let axis_len2 = j.axis[0] * j.axis[0] + j.axis[1] * j.axis[1] + j.axis[2] * j.axis[2];
+    if axis_len2 < 1e-8 {
+        cx.report.error(
+            "joint_axis_zero",
+            format!("{base}/axis"),
+            "joint `axis` must be a non-zero vector",
+            format!("{{\"op\":\"replace\",\"path\":\"{base}/axis\",\"value\":[1,0,0]}}"),
+        );
+    }
+    if j.kind == crate::JointKind::Universal {
+        let a2_len2 = j.axis2[0] * j.axis2[0] + j.axis2[1] * j.axis2[1] + j.axis2[2] * j.axis2[2];
+        if a2_len2 < 1e-8 {
+            cx.report.error(
+                "joint_axis_zero",
+                format!("{base}/axis2"),
+                "universal joint `axis2` must be a non-zero vector",
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/axis2\",\"value\":[0,0,1]}}"),
+            );
+        }
+    }
+    if let Some([lo, hi]) = j.limits {
+        cx.range(
+            format!("{base}/limits/0"),
+            "joint limit min",
+            lo as f64,
+            -360.0,
+            360.0,
+        );
+        cx.range(
+            format!("{base}/limits/1"),
+            "joint limit max",
+            hi as f64,
+            -360.0,
+            360.0,
+        );
+        if lo > hi {
+            cx.report.error(
+                "joint_limits_inverted",
+                format!("{base}/limits"),
+                format!("joint `limits` min ({lo}) must be <= max ({hi})"),
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/limits\",\"value\":[{hi},{lo}]}}"),
+            );
+        }
+    }
+    if let Some([lo, hi]) = j.limits2 {
+        cx.range(
+            format!("{base}/limits2/0"),
+            "joint limit2 min",
+            lo as f64,
+            -360.0,
+            360.0,
+        );
+        cx.range(
+            format!("{base}/limits2/1"),
+            "joint limit2 max",
+            hi as f64,
+            -360.0,
+            360.0,
+        );
+        if lo > hi {
+            cx.report.error(
+                "joint_limits_inverted",
+                format!("{base}/limits2"),
+                format!("joint `limits2` min ({lo}) must be <= max ({hi})"),
+                format!("{{\"op\":\"replace\",\"path\":\"{base}/limits2\",\"value\":[{hi},{lo}]}}"),
+            );
+        }
+    }
+    cx.range(
+        format!("{base}/stiffness"),
+        "joint stiffness",
+        j.stiffness as f64,
+        0.0,
+        1e5,
+    );
+    cx.range(
+        format!("{base}/damping"),
+        "joint damping",
+        j.damping as f64,
+        0.0,
+        100.0,
+    );
+    if let Some(target) = j.target {
+        cx.range(
+            format!("{base}/target"),
+            "joint target",
+            target as f64,
+            -360.0,
+            360.0,
+        );
+    }
+    if let Some(couple) = &j.couple {
+        cx.range(
+            format!("{base}/couple/ratio"),
+            "joint couple ratio",
+            couple.ratio as f64,
+            -4.0,
+            4.0,
+        );
+        if couple.from == id {
+            cx.report.error(
+                "joint_couple_self",
+                format!("{base}/couple/from"),
+                format!("joint on `{id}` cannot couple to itself"),
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/couple\"}}"),
+            );
+        } else if let Some(src) = cx.scene.nodes.get(&couple.from) {
+            if src.joint.is_none() {
+                cx.report.error(
+                    "joint_couple_no_joint",
+                    format!("{base}/couple/from"),
+                    format!(
+                        "coupled source node `{}` does not have a `joint`",
+                        couple.from
+                    ),
+                    format!("add a `joint` to `{}` or remove `couple`", couple.from),
+                );
+            }
+        } else {
+            let fix = match did_you_mean(&couple.from, cx.scene.nodes.keys().map(String::as_str)) {
+                Some(s) => format!("did you mean node `{s}`?"),
+                None => format!(
+                    "reference an existing joint node in `couple.from` or remove `{base}/couple`"
+                ),
+            };
+            cx.dangling(
+                format!("{base}/couple/from"),
+                format!("joint couple references unknown node `{}`", couple.from),
+                fix,
+            );
+        }
+    }
+}
+
+#[cfg(feature = "authoring")]
+fn check_soft(cx: &mut Ctx, s: &crate::SoftTissue, base: String) {
+    if let Some(c) = s.compliance {
+        cx.range(
+            format!("{base}/compliance"),
+            "soft compliance",
+            c as f64,
+            0.0,
+            10.0,
+        );
+    }
+    if let Some(d) = s.damping {
+        cx.range(
+            format!("{base}/damping"),
+            "soft damping",
+            d as f64,
+            0.0,
+            1.0,
+        );
+    }
+    if let Some(t) = s.thickness {
+        cx.range(
+            format!("{base}/thickness"),
+            "soft thickness",
+            t as f64,
+            0.001,
+            2.0,
+        );
+    }
+    if let Some(b) = s.bulge {
+        cx.range(format!("{base}/bulge"), "soft bulge", b as f64, 0.0, 1.0);
+    }
+    cx.range(
+        format!("{base}/segments"),
+        "soft segments",
+        s.segments as f64,
+        8.0,
+        32.0,
+    );
+    cx.range(
+        format!("{base}/substeps"),
+        "soft substeps",
+        s.substeps as f64,
+        1.0,
+        16.0,
+    );
+    if let Some(m) = &s.material {
         check_material_ref(cx, m, format!("{base}/material"));
     }
 }
@@ -1795,6 +2200,18 @@ fn check_nodes(cx: &mut Ctx) {
         }
         #[cfg(feature = "authoring")]
         check_rig(cx, id, node, &base);
+        #[cfg(feature = "authoring")]
+        if let Some(c) = &node.cloth {
+            check_cloth(cx, c, format!("{base}/cloth"));
+        }
+        #[cfg(feature = "authoring")]
+        if let Some(j) = &node.joint {
+            check_joint(cx, id, node, j, format!("{base}/joint"));
+        }
+        #[cfg(feature = "authoring")]
+        if let Some(s) = &node.soft {
+            check_soft(cx, s, format!("{base}/soft"));
+        }
         if let Some(f) = &node.follow {
             let fb = format!("{base}/follow");
             let len = check_path_ref(cx, &f.path, format!("{fb}/path"));
@@ -1902,7 +2319,7 @@ fn check_nodes(cx: &mut Ctx) {
                 );
             }
             if let Emitter::Surface { node: src } = &p.emitter {
-                if !scene.nodes.get(src).is_some_and(|n| n.mesh.is_some()) {
+                if scene.nodes.get(src).is_none_or(|n| n.mesh.is_none()) {
                     let fix = cx.suggest_node(src);
                     cx.dangling(
                         format!("{base}/particles/emitter/surface/node"),
@@ -2496,6 +2913,20 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                     -100.0,
                     100.0,
                 );
+            }
+            for (joint, target) in &m.bones {
+                if !cx.scene.nodes.contains_key(target) {
+                    let fix = match did_you_mean(target, cx.scene.nodes.keys().map(String::as_str))
+                    {
+                        Some(s) => format!("did you mean node `{s}`?"),
+                        None => "add a node with that id to drive this glTF joint".into(),
+                    };
+                    cx.dangling(
+                        format!("{base}/model/bones/{joint}"),
+                        format!("model bone `{joint}` references unknown node `{target}`"),
+                        fix,
+                    );
+                }
             }
         }
         Geometry::Terrain(t) => {
@@ -3258,6 +3689,26 @@ mod tests {
             "{}",
             typo.suggested_fix
         );
+        let bone_scene = json!({
+            "nodes": {
+                "wrist": {},
+                "hand": {"mesh": {"geometry": {"model": {
+                    "src": "hand.glb",
+                    "bones": {"wrist": "wrist", "thumb-tip": "wrst"}
+                }}}}
+            }
+        });
+        let bone_issues = issues(bone_scene, Mode::Final);
+        assert_eq!(bone_issues.len(), 1, "{bone_issues:?}");
+        assert_eq!(
+            bone_issues[0].path,
+            "/nodes/hand/mesh/geometry/model/bones/thumb-tip"
+        );
+        assert!(
+            bone_issues[0].suggested_fix.contains("`wrist`"),
+            "{}",
+            bone_issues[0].suggested_fix
+        );
     }
 
     #[test]
@@ -3705,5 +4156,50 @@ mod tests {
         for k in ["path", "message", "suggested_fix", "severity", "code"] {
             assert!(v.get(k).is_some(), "missing {k}");
         }
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn cloth_values_and_pins_are_checked() {
+        let bad = issues(
+            json!({
+                "nodes": {
+                    "c": {
+                        "cloth": {
+                            "size": [0.0, 2.0],
+                            "segments": [1, 100],
+                            "damping": 2.0,
+                            "substeps": 0,
+                            "wind": {"direction": [0, 0, 0], "strength": 5.0},
+                            "pins": [
+                                {},
+                                {"uv": [1.5, 0.0], "node": "missing_pole"}
+                            ],
+                            "material": "missing_mat"
+                        }
+                    }
+                }
+            }),
+            Mode::Final,
+        );
+        let codes: Vec<(&str, &str)> = bad
+            .iter()
+            .map(|x| (x.code.as_str(), x.path.as_str()))
+            .collect();
+        for want in [
+            ("out_of_range", "/nodes/c/cloth/size/0"),
+            ("out_of_range", "/nodes/c/cloth/segments/0"),
+            ("out_of_range", "/nodes/c/cloth/segments/1"),
+            ("out_of_range", "/nodes/c/cloth/damping"),
+            ("out_of_range", "/nodes/c/cloth/substeps"),
+            ("wind_direction_zero", "/nodes/c/cloth/wind/direction"),
+            ("cloth_pin_empty", "/nodes/c/cloth/pins/0"),
+            ("out_of_range", "/nodes/c/cloth/pins/1/uv/0"),
+            ("dangling_ref", "/nodes/c/cloth/pins/1/node"),
+            ("dangling_ref", "/nodes/c/cloth/material"),
+        ] {
+            assert!(codes.contains(&want), "{want:?} not in {codes:?}");
+        }
+        assert!(bad.iter().all(|x| !x.suggested_fix.is_empty()));
     }
 }
