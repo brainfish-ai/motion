@@ -1,6 +1,6 @@
 ---
 title: Gaussian Splats
-description: Draw surfaces as clouds of soft discs: sample signed-distance shapes with baked light, or load .ply and .splat captures.
+description: Draw surfaces as clouds of soft discs, sampled from signed-distance shapes with baked light or loaded from .ply and .splat captures.
 ---
 
 A `splats` node draws a surface as thousands of small oriented discs ("Gaussian splats"). They come from signed-distance shapes that Motion samples at a spacing you choose (a procedural city block, a hut, a rock), from a `.ply` or `.splat` capture, or both. Light is baked into the colours once, when the scene loads, so shadows and lamp pools cost nothing per frame.
