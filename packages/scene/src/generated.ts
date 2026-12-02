@@ -2916,6 +2916,79 @@ export interface Physics {
 }
 
 /**
+ * Pixel-art look: the scene is drawn at a low resolution (`size` screen
+ * pixels per art pixel) and every art pixel is drawn as a crisp square.
+ * Colours can snap to a fixed palette (nearest in OKLab, the majority of
+ * the samples in a pixel wins) or to `levels` steps per channel, with an
+ * ordered 4x4 Bayer dither and an ink outline on silhouettes.
+ *
+ * The low-resolution grid belongs to the frame, not the scene: moving the
+ * camera changes what is in each pixel, never how big a pixel is.
+ */
+export interface PixelArt {
+  /**
+   * Ordered dither between the two nearest colours, 0..1 (0 = off).
+   * Uses a 4x4 Bayer pattern fixed to the art grid.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  dither?: number;
+  /**
+   * Without a palette: reduce each channel to this many steps (0 = off,
+   * 2..32).
+   *
+   * Range: min 0, max 32.
+   * Integer.
+   * @default 0
+   */
+  levels?: number;
+  /**
+   * Ink outline on silhouettes, 0..1: a pixel at the edge of the drawn
+   * scene takes a darker version of its own colour. Needs a background
+   * that shows (sky, solid or gradient); frames filled edge to edge have
+   * no silhouettes.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  outline?: number;
+  /**
+   * Colours to snap to (2..32). Each sample takes its nearest colour in
+   * OKLab. Leave empty to keep the scene's colours (or use `levels`).
+   */
+  palette?: Color[];
+  /**
+   * Frame pixels per art pixel (1..32). A 800x800 frame with `size` 4 is
+   * 200x200 art pixels. Pick a size that divides the frame so every art
+   * pixel is the same square.
+   *
+   * Range: min 1, max 32.
+   * Integer.
+   * @default 4
+   */
+  size?: number;
+  /**
+   * Samples per art pixel along each axis (1..3). 2 draws the scene at
+   * twice the art resolution and takes a 2x2 vote per pixel, which keeps
+   * thin shapes and edges clean; 1 is cheapest.
+   *
+   * Range: min 1, max 3.
+   * Integer.
+   * @default 2
+   */
+  supersample?: number;
+  /**
+   * Majority vote: with `supersample` above 1, each sample snaps to its
+   * palette colour and the pixel takes the one most samples chose, so a
+   * border between two materials never turns into a third colour. Off
+   * averages the samples first. Dithering always averages.
+   * @default true
+   */
+  vote?: boolean;
+}
+
+/**
  * Post-processing. Defaults are subtle and cinematic.
  */
 export interface PostFx {
@@ -2992,6 +3065,11 @@ export interface PostFx {
    * @default 4
    */
   msaa?: number;
+  /**
+   * Pixel-art look: low-resolution rendering drawn as crisp squares,
+   * with palette snapping, ordered dither and outlines.
+   */
+  pixel_art?: PixelArt | null;
   /**
    * Light shafts (god rays) from a point on screen.
    */

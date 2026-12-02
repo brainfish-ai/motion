@@ -27,11 +27,12 @@ fn load(name: &str) -> String {
 }
 
 /// Benchmark recreations of viral posts (examples/benchmarks/).
-const BENCHMARKS: [&str; 6] = [
+const BENCHMARKS: [&str; 7] = [
     "benchmarks/city-block.json",
     "benchmarks/gas-station.json",
     "benchmarks/live-city.json",
     "benchmarks/night-airport.json",
+    "benchmarks/rain-street.json",
     "benchmarks/snowplow.json",
     "benchmarks/tank.json",
 ];

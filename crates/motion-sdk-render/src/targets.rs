@@ -3,6 +3,7 @@
 use crate::{DEPTH_FORMAT, HDR_FORMAT, OUTPUT_FORMAT};
 
 pub struct Targets {
+    /// Output size (the frame handed to the host).
     pub width: u32,
     pub height: u32,
     pub samples: u32,
@@ -17,6 +18,10 @@ pub struct Targets {
     pub overlay: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
     /// Offscreen output and readback (headless rendering only).
     pub output: Option<Headless>,
+    /// The composite's low-resolution target (pixel-art frames only); the
+    /// frame is then drawn from it to the output with nearest sampling.
+    #[cfg(feature = "stylise")]
+    pub art: Option<wgpu::TextureView>,
 }
 
 pub struct Headless {
@@ -51,24 +56,44 @@ pub(crate) fn tex(
     })
 }
 
+/// What [`Targets::new`] builds.
+pub struct TargetSpec {
+    /// Output size.
+    pub size: (u32, u32),
+    /// Size of the scene targets: the output size, or a pixel-art frame's
+    /// supersampled art grid.
+    pub scene: (u32, u32),
+    pub samples: u32,
+    pub headless: bool,
+    pub depth_sampled: bool,
+    #[cfg(feature = "stylise")]
+    pub overlay: bool,
+    /// Pixel-art composite target: art grid size and output format.
+    #[cfg(feature = "stylise")]
+    pub art: Option<((u32, u32), wgpu::TextureFormat)>,
+}
+
 impl Targets {
-    pub fn new(
-        device: &wgpu::Device,
-        width: u32,
-        height: u32,
-        samples: u32,
-        headless: bool,
-        depth_sampled: bool,
-        #[cfg(feature = "stylise")] overlay: bool,
-    ) -> Self {
+    pub fn new(device: &wgpu::Device, spec: TargetSpec) -> Self {
+        let TargetSpec {
+            size: (width, height),
+            scene: (sw, sh),
+            samples,
+            headless,
+            depth_sampled,
+            #[cfg(feature = "stylise")]
+            overlay,
+            #[cfg(feature = "stylise")]
+            art,
+        } = spec;
         use wgpu::TextureUsages as U;
         let view = |t: wgpu::Texture| t.create_view(&Default::default());
         let msaa = (samples > 1).then(|| {
             view(tex(
                 device,
                 "hdr-msaa",
-                width,
-                height,
+                sw,
+                sh,
                 samples,
                 HDR_FORMAT,
                 U::RENDER_ATTACHMENT,
@@ -77,8 +102,8 @@ impl Targets {
         let hdr = view(tex(
             device,
             "hdr",
-            width,
-            height,
+            sw,
+            sh,
             1,
             HDR_FORMAT,
             U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
@@ -86,8 +111,8 @@ impl Targets {
         let depth = view(tex(
             device,
             "depth",
-            width,
-            height,
+            sw,
+            sh,
             samples,
             DEPTH_FORMAT,
             if depth_sampled {
@@ -102,8 +127,8 @@ impl Targets {
                 view(tex(
                     device,
                     "overlay-msaa",
-                    width,
-                    height,
+                    sw,
+                    sh,
                     samples,
                     HDR_FORMAT,
                     U::RENDER_ATTACHMENT,
@@ -112,8 +137,8 @@ impl Targets {
             let one = view(tex(
                 device,
                 "overlay",
-                width,
-                height,
+                sw,
+                sh,
                 1,
                 HDR_FORMAT,
                 U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
@@ -146,6 +171,18 @@ impl Targets {
                 padded_row,
             }
         });
+        #[cfg(feature = "stylise")]
+        let art = art.map(|((w, h), format)| {
+            view(tex(
+                device,
+                "pixel-art",
+                w,
+                h,
+                1,
+                format,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ))
+        });
         Self {
             width,
             height,
@@ -156,6 +193,8 @@ impl Targets {
             #[cfg(feature = "stylise")]
             overlay,
             output,
+            #[cfg(feature = "stylise")]
+            art,
         }
     }
 }

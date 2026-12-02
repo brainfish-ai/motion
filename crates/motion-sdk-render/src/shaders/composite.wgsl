@@ -22,6 +22,10 @@ struct Post {
     trans_color: vec4<f32>,
     // Stylise (see renderer.rs `stylise_uniform`).
     sty: array<vec4<f32>, 9>,
+    // Pixel art (see renderer.rs `pixel_uniform`): (size, supersample,
+    // levels, dither), (palette length, vote, outline, _), then per palette
+    // colour its OKLab and its linear rgb.
+    pix: array<vec4<f32>, 66>,
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -438,32 +442,21 @@ fn rays(uv: vec2<f32>) -> vec3<f32> {
 }
 // #endif
 
-@fragment
-fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
-    // Lines between /*#if x*/ and /*#endif*/ are kept only when the effect
-    // is on (see `composite_source`): a software rasterizer pays for every
-    // branch of an uber-shader on every pixel.
-    // #if stylise
-    /*#if boil*/
-    let uv = stylise_uv(in.uv);
-    /*#else*/
-    let uv = in.uv;
-    /*#endif*/
-    // #else
-    let uv = in.uv;
-    // #endif
-    var hdr = textureSample(hdr_tex, samp, uv);
+// Everything from the scene texture to the graded colour, for one sample:
+// `uv` reads the scene, `guv` the (low-frequency) bloom and light shafts.
+fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
+    var hdr = textureSampleLevel(hdr_tex, samp, uv, 0.0);
     /*#if ca*/
     let ca = post.fx.x * 0.006;
     if (ca > 0.0) {
         let dir = (uv - 0.5) * ca;
-        hdr.r = textureSample(hdr_tex, samp, uv + dir).r;
-        hdr.b = textureSample(hdr_tex, samp, uv - dir).b;
+        hdr.r = textureSampleLevel(hdr_tex, samp, uv + dir, 0.0).r;
+        hdr.b = textureSampleLevel(hdr_tex, samp, uv - dir, 0.0).b;
     }
     /*#endif*/
     /*#if dof*/
     if (post.extra.x > 0.5) {
-        hdr = mix(hdr, textureSample(dof_tex, samp, uv), textureSample(dof_blend, samp, uv).r);
+        hdr = mix(hdr, textureSampleLevel(dof_tex, samp, uv, 0.0), textureSampleLevel(dof_blend, samp, uv, 0.0).r);
     }
     /*#endif*/
     let a = clamp(hdr.a, 0.0, 1.0);
@@ -479,7 +472,7 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         color = mix(background(uv), mapped, a);
     }
     /*#if bloom*/
-    let bloom = textureSample(bloom_tex, samp, uv).rgb * post.tm.y;
+    let bloom = textureSampleLevel(bloom_tex, samp, guv, 0.0).rgb * post.tm.y;
     let glow = vec3<f32>(1.0) - exp(-bloom);
     color = color + glow * (vec3<f32>(1.0) - color);
     if (transparent) {
@@ -488,7 +481,7 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
     /*#endif*/
     // #if stylise
     /*#if rays*/
-    let shafts = vec3<f32>(1.0) - exp(-rays(uv));
+    let shafts = vec3<f32>(1.0) - exp(-rays(guv));
     color = color + shafts * (vec3<f32>(1.0) - color);
     /*#endif*/
     // #endif
@@ -497,6 +490,168 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
         color = grade(color);
     }
     /*#endif*/
+    return vec4<f32>(color, alpha);
+}
+
+// #if stylise
+fn pa_oklab(c: vec3<f32>) -> vec3<f32> {
+    let l = pow(max(dot(c, vec3<f32>(0.4122214708, 0.5363325363, 0.0514459929)), 0.0), 0.33333334);
+    let m = pow(max(dot(c, vec3<f32>(0.2119034982, 0.6806995451, 0.1073969566)), 0.0), 0.33333334);
+    let s = pow(max(dot(c, vec3<f32>(0.0883024619, 0.2817188376, 0.6299787005)), 0.0), 0.33333334);
+    return vec3<f32>(
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
+}
+
+// 4x4 Bayer threshold in (0, 1) for an art pixel.
+fn pa_bayer(p: vec2<f32>) -> f32 {
+    let x = u32(p.x) & 3u;
+    let y = u32(p.y) & 3u;
+    let d = x ^ y;
+    let i = ((d & 1u) << 3u) | ((y & 1u) << 2u) | (d & 2u) | ((y >> 1u) & 1u);
+    return (f32(i) + 0.5) / 16.0;
+}
+
+// Snap a linear colour to the palette (or to `levels` steps per channel),
+// ordered-dithering between the two nearest choices when `dither` > 0.
+fn pa_snap(c: vec3<f32>, ap: vec2<f32>, dither: f32) -> vec3<f32> {
+    let thr = mix(0.5, pa_bayer(ap), dither);
+    let n = i32(post.pix[1].x + 0.5);
+    if (n >= 2) {
+        let o = pa_oklab(c);
+        var d1 = 1e9;
+        var d2 = 1e9;
+        var i1 = 0;
+        var i2 = 0;
+        for (var i = 0; i < 32; i = i + 1) {
+            if (i >= n) { break; }
+            let e = o - post.pix[2 + 2 * i].xyz;
+            let d = dot(e, e);
+            if (d < d1) {
+                d2 = d1;
+                i2 = i1;
+                d1 = d;
+                i1 = i;
+            } else if (d < d2) {
+                d2 = d;
+                i2 = i;
+            }
+        }
+        let c1 = post.pix[3 + 2 * i1].xyz;
+        if (dither <= 0.0) {
+            return c1;
+        }
+        let o1 = post.pix[2 + 2 * i1].xyz;
+        let seg = post.pix[2 + 2 * i2].xyz - o1;
+        let t = clamp(dot(o - o1, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
+        return select(c1, post.pix[3 + 2 * i2].xyz, t > thr);
+    }
+    let levels = post.pix[0].z;
+    if (levels >= 2.0) {
+        let e = pow(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+        return pow(floor(e * (levels - 1.0) + thr) / (levels - 1.0), vec3<f32>(2.2));
+    }
+    return c;
+}
+
+// One art pixel: `ss` x `ss` samples of the low-resolution scene, voted or
+// averaged into a single colour, snapped to the palette and outlined.
+// `pos` is the pixel's position in the art grid (`post.size`).
+fn pixel_art(pos: vec2<f32>, cen: vec2<f32>) -> vec4<f32> {
+    let ss = max(i32(post.pix[0].y + 0.5), 1);
+    let g = post.size.xy;
+    let ap = floor(pos);
+    let dither = post.pix[0].w;
+    var cs: array<vec3<f32>, 9>;
+    var sum = vec3<f32>(0.0);
+    var asum = 0.0;
+    for (var j = 0; j < 3; j = j + 1) {
+        if (j >= ss) { break; }
+        for (var k = 0; k < 3; k = k + 1) {
+            if (k >= ss) { break; }
+            let suv = (ap + (vec2<f32>(f32(k), f32(j)) + 0.5) / f32(ss)) / g;
+            let s = shade(suv, cen);
+            cs[j * ss + k] = s.rgb;
+            sum = sum + s.rgb;
+            asum = asum + s.a;
+        }
+    }
+    let n = ss * ss;
+    let quant = post.pix[1].x >= 2.0 || post.pix[0].z >= 2.0;
+    var color = sum / f32(n);
+    if (post.pix[1].y > 0.5 && dither <= 0.0 && quant && n > 1) {
+        for (var i = 0; i < 9; i = i + 1) {
+            if (i >= n) { break; }
+            cs[i] = pa_snap(cs[i], ap, 0.0);
+        }
+        var best = 0;
+        var best_count = 0;
+        for (var i = 0; i < 9; i = i + 1) {
+            if (i >= n) { break; }
+            var count = 0;
+            for (var q = 0; q < 9; q = q + 1) {
+                if (q >= n) { break; }
+                let e = abs(cs[q] - cs[i]);
+                count = count + select(0, 1, max(e.x, max(e.y, e.z)) < 1e-4);
+            }
+            if (count > best_count) {
+                best_count = count;
+                best = i;
+            }
+        }
+        color = cs[best];
+    } else {
+        color = pa_snap(color, ap, dither);
+    }
+    let cover = asum / f32(n);
+    let outline = post.pix[1].z;
+    if (outline > 0.0 && textureSampleLevel(hdr_tex, samp, cen, 0.0).a >= 0.5) {
+        let h = 1.0 / g;
+        var edge = false;
+        for (var i = 0; i < 4; i = i + 1) {
+            let step_ = select(vec2<f32>(h.x, 0.0), vec2<f32>(0.0, h.y), i >= 2) * select(1.0, -1.0, (i & 1) == 1);
+            let q = cen + step_;
+            let inside = all(q > vec2<f32>(0.0)) && all(q < vec2<f32>(1.0));
+            if (inside && textureSampleLevel(hdr_tex, samp, q, 0.0).a < 0.5) {
+                edge = true;
+            }
+        }
+        if (edge) {
+            let ink = max(color * 0.4, vec3<f32>(0.02));
+            color = mix(color, ink, outline);
+        }
+    }
+    return vec4<f32>(color, cover);
+}
+// #endif
+
+@fragment
+fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
+    // Lines between /*#if x*/ and /*#endif*/ are kept only when the effect
+    // is on (see `composite_source`): a software rasterizer pays for every
+    // branch of an uber-shader on every pixel.
+    // #if stylise
+    /*#if boil*/
+    let uv = stylise_uv(in.uv);
+    /*#else*/
+    let uv = in.uv;
+    /*#endif*/
+    /*#if pixel*/
+    let pa = pixel_art(in.pos.xy, uv);
+    var color = pa.rgb;
+    var alpha = pa.a;
+    /*#else*/
+    let sc = shade(uv, uv);
+    var color = sc.rgb;
+    var alpha = sc.a;
+    /*#endif*/
+    // #else
+    let uv = in.uv;
+    let sc = shade(uv, uv);
+    var color = sc.rgb;
+    var alpha = sc.a;
+    // #endif
     // #if stylise
     /*#if stylise*/
     color = stylise(uv, in.pos.xy, color);

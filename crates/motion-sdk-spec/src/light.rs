@@ -556,6 +556,11 @@ pub struct PostFx {
     #[cfg(feature = "stylise")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rays: Option<crate::Rays>,
+    /// Pixel-art look: low-resolution rendering drawn as crisp squares,
+    /// with palette snapping, ordered dither and outlines.
+    #[cfg(feature = "stylise")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pixel_art: Option<crate::PixelArt>,
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -676,6 +681,8 @@ impl Default for PostFx {
             stylise: None,
             #[cfg(feature = "stylise")]
             rays: None,
+            #[cfg(feature = "stylise")]
+            pixel_art: None,
         }
     }
 }
