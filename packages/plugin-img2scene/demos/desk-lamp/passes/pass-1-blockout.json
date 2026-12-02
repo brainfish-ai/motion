@@ -1,0 +1,128 @@
+{
+  "canvas": {
+    "width": 512,
+    "height": 512,
+    "fps": 30
+  },
+  "camera": {
+    "position": [
+      0,
+      1.6,
+      10
+    ],
+    "target": [
+      0,
+      1.6,
+      0
+    ],
+    "fov": 25
+  },
+  "lighting": {
+    "rig": "studio_soft"
+  },
+  "environment": {
+    "background": {
+      "solid": "#d9d9d9"
+    }
+  },
+  "post": {
+    "vignette": 0,
+    "bloom": 0
+  },
+  "materials": {
+    "clay": {
+      "preset": "matte_clay",
+      "color": "#7a7a7a"
+    }
+  },
+  "nodes": {
+    "lamp": {},
+    "base": {
+      "parent": "lamp",
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.7,
+            "height": 0.15
+          }
+        },
+        "material": "clay"
+      }
+    },
+    "arm": {
+      "parent": "lamp",
+      "transform": {
+        "position": [
+          -0.3,
+          1.4,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          15
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.06,
+            "height": 2.8
+          }
+        },
+        "material": "clay"
+      }
+    },
+    "forearm": {
+      "parent": "lamp",
+      "transform": {
+        "position": [
+          0,
+          2.7,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -100
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.06,
+            "height": 1.2
+          }
+        },
+        "material": "clay"
+      }
+    },
+    "shade": {
+      "parent": "lamp",
+      "transform": {
+        "position": [
+          0.6,
+          2.4,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          30
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.35,
+            "height": 0.7
+          }
+        },
+        "material": "clay"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 1
+  }
+}

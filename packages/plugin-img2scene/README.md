@@ -1,0 +1,65 @@
+# @motion-sdk/plugin-img2scene
+
+The first Motion SDK plugin. Give it one photo of a hard-surface prop. Your agent rebuilds the prop as a typed `@motion-sdk/scene` file in staged passes, and the plugin checks each pass against the photo.
+
+It has four parts:
+
+- **Skill.** [`skills/motion-sdk-img2scene`](skills/motion-sdk-img2scene/SKILL.md) teaches the loop: blockout, then form, then materials. After each pass it validates, renders, compares and patches.
+- **Helpers.** `propScene`, `referenceCamera`, `frameHeight`, `backdrop` and `turntable` frame a scene like its photo.
+- **CLI.** `motion-sdk img2scene compare scene.json reference.png` renders a still at the photo's size and camera through the normal headless render path. It prints silhouette IoU, palette ΔE (CIEDE2000) and a perceptual hash as JSON, with the biggest differences written as next edits. It also writes a side-by-side sheet. `metrics` compares two existing images without a GPU, and `info` prints the manifest.
+- **Checks.** `propInFrame` and `matchesFraming` work with `motion-sdk verify` and need no GPU.
+
+The numbers show which pass helped. The agent's own look at the sheet decides what to fix next.
+
+Scope: rigid props built from primitives and material presets. It doesn't add engine primitives, and it doesn't handle characters, cloth or scans.
+
+## Use
+
+```bash
+cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene   # motion-sdk finds motion-sdk-img2scene next to it
+motion-sdk plugins                                                 # img2scene
+motion-sdk img2scene compare scene.json reference.png --sheet pass-1.png
+```
+
+```ts
+import { registerPlugins } from "@motion-sdk/scene/plugin";
+import img2scene, { propScene, referenceCamera } from "@motion-sdk/plugin-img2scene";
+import { compare, formatReport } from "@motion-sdk/plugin-img2scene/node";
+
+const motion = registerPlugins(img2scene);
+console.log(motion.agentsNote()); // paste into AGENTS.md so agents find the skill and commands
+
+const report = await compare(scene, "reference.png", { sheet: "pass-1.png" });
+console.log(formatReport(report));
+```
+
+## Demos
+
+[`demos/`](demos) has two original objects, a ceramic mug and a desk lamp. Each has its reference photo, three passes as TS, the generated scene JSON, the comparison sheets and `metrics.json`. Rebuild them with `MOTION_SDK_BIN=target/release/motion-sdk npm run demos -w @motion-sdk/plugin-img2scene`.
+
+| Demo | Pass | Score | IoU | IoU aligned | Palette ΔE | pHash |
+| --- | --- | --- | --- | --- | --- | --- |
+| mug | 1 blockout | 0.653 | 0.596 | 0.82 | 26.61 | 0.651 |
+| mug | 2 form | 0.766 | 0.848 | 0.884 | 26.41 | 0.873 |
+| mug | 3 materials | **0.89** | **0.895** | **0.894** | **3.5** | 0.841 |
+| desk lamp | 1 blockout | 0.431 | 0.291 | 0.286 | 8.88 | 0.587 |
+| desk lamp | 2 form | 0.658 | 0.631 | 0.572 | 7.54 | 0.746 |
+| desk lamp | 3 materials | **0.687** | **0.721** | 0.552 | **6.4** | **0.841** |
+
+The lamp's thin rods keep its aligned IoU low. A one-pixel offset on a rod three pixels wide costs a third of its area, so judge those parts by eye.
+
+![Mug, pass 3: reference, render, overlay](demos/mug/sheets/pass-3-materials.png)
+
+![Desk lamp, pass 3: reference, render, overlay](demos/desk-lamp/sheets/pass-3-materials.png)
+
+## Metrics
+
+All metrics are computed on both images scaled to a working size of 256 px on the longest side.
+
+- **Mask.** A pixel counts as subject when its CIE76 distance from the backdrop is more than 14. The backdrop colour is the median of a border band. A 3x3 majority filter is applied, and specks smaller than 0.2% of the frame are dropped.
+- **Silhouette.** `iou` is the IoU as framed. `iou_aligned` is the IoU after centring both subjects on their bounding boxes and scaling them to a 128 px grid. The report also gives `missing` and `extra` shares, the offset, the scale and the aspect.
+- **Palette.** k-means with k=5 in Lab, inside the mask. The score is the weighted mean CIEDE2000 between matched swatches, averaged in both directions.
+- **pHash.** A 32x32 DCT of the subject's square crop, giving 63 bits. Similarity is 1 minus the Hamming distance over 63.
+- **Score.** `0.45 iou_aligned + 0.2 iou + 0.15 phash + 0.2 (1 - ΔE/40)`.
+
+Comparing a silhouette, a palette and a perceptual hash between a photo and a render follows ideas from the img2threejs project (Apache 2.0). This is a separate implementation in Rust for Motion SDK's renderer. No code or models were taken from it.
