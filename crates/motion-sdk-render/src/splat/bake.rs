@@ -405,7 +405,7 @@ pub fn sample(
                         color *= EMISSIVE;
                     }
                     // Soft splats are wider so neighbours overlap without gaps.
-                    let st = (0.375 + 0.15 * falloff) * h;
+                    let st = (0.375 + 0.25 * falloff) * h;
                     let sn = 0.06 * h;
                     out.push(RawSplat::new(
                         p,
