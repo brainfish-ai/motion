@@ -332,6 +332,10 @@ struct Batch {
     members: Vec<(u32, Mat4, Option<motion_sdk_spec::Color>)>,
 }
 
+/// What shapes share to merge: root, variant, material, shadow flags, packed colors.
+#[cfg(feature = "motion-graphics")]
+type GroupKey = (Option<u32>, Variant, u32, u32, bool);
+
 /// Fewer shapes than this aren't worth merging.
 #[cfg(feature = "motion-graphics")]
 const MIN_BATCH: usize = 16;
@@ -2281,8 +2285,7 @@ impl MeshPass {
         };
         // Candidates by (root, variant, material, shadow flags, packed
         // colors), each with its item and transform relative to the root.
-        let mut groups: Vec<((Option<u32>, Variant, u32, u32, bool), Vec<(usize, Mat4)>)> =
-            Vec::new();
+        let mut groups: Vec<(GroupKey, Vec<(usize, Mat4)>)> = Vec::new();
         for (k, it) in self.items.iter().enumerate() {
             let Some(node) = scene.nodes.get(&graph.ids[it.node as usize]) else {
                 continue;
