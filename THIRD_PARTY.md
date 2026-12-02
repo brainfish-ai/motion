@@ -1,6 +1,6 @@
 # Third-party notices
 
-Motion SDK is MIT licensed. The Gaussian splat feature (`splat`) is an
+Motion SDK is licensed MIT OR Apache-2.0. The Gaussian splat feature (`splat`) is an
 independent Rust implementation; these MIT-licensed projects informed its
 design, and we credit them here.
 

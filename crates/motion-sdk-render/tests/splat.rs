@@ -51,9 +51,15 @@ fn a_splat_ball_draws_in_its_colour_and_leaves_the_corners() {
             return;
         };
         let c = centre(&img);
-        assert!(c[0] > 150 && c[1] < 60 && c[2] < 60, "falloff {falloff}: {c:?}");
+        assert!(
+            c[0] > 150 && c[1] < 60 && c[2] < 60,
+            "falloff {falloff}: {c:?}"
+        );
         let corner = img.pixel(1, 1);
-        assert!(corner[0] < 4 && corner[1] < 4, "falloff {falloff}: {corner:?}");
+        assert!(
+            corner[0] < 4 && corner[1] < 4,
+            "falloff {falloff}: {corner:?}"
+        );
     }
 }
 
@@ -95,9 +101,7 @@ fn nearer_soft_splats_cover_farther_ones_from_either_side() {
 #[test]
 fn separate_soft_clouds_are_ordered_by_depth_too() {
     for (red_z, want_red) in [(1.0, true), (-1.0, false)] {
-        let cloud = |z: f32, color: &str| {
-            json!({"splats": {"falloff": 1.0, "spacing": 0.05, "shapes": [wall(z, color)]}})
-        };
+        let cloud = |z: f32, color: &str| json!({"splats": {"falloff": 1.0, "spacing": 0.05, "shapes": [wall(z, color)]}});
         let Some(img) = render(base(json!({
             "red": cloud(red_z, "#ff0000"),
             "blue": cloud(-red_z, "#0000ff"),
@@ -112,14 +116,16 @@ fn separate_soft_clouds_are_ordered_by_depth_too() {
 
 #[test]
 fn solid_splats_write_depth_so_meshes_in_front_hide_them() {
-    let Some(img) = render(base(json!({
-        "b": ball(0.0, "#ff0000"),
-        "front": {"transform": {"position": [0, 0, 2]},
-            "mesh": {"geometry": {"sphere": {"radius": 0.8}}, "material": "g"}}
-    }))
-    .tap(|v| {
-        v["materials"] = json!({"g": {"color": "#00ff00", "emissive": "#00ff00"}});
-    })) else {
+    let Some(img) = render(
+        base(json!({
+            "b": ball(0.0, "#ff0000"),
+            "front": {"transform": {"position": [0, 0, 2]},
+                "mesh": {"geometry": {"sphere": {"radius": 0.8}}, "material": "g"}}
+        }))
+        .tap(|v| {
+            v["materials"] = json!({"g": {"color": "#00ff00", "emissive": "#00ff00"}});
+        }),
+    ) else {
         return;
     };
     let c = centre(&img);
@@ -149,7 +155,9 @@ fn record(pos: [f32; 3], scale: f32, rgba: [u8; 4]) -> Vec<u8> {
 
 #[test]
 fn splat_files_load_after_the_scene_asks_for_them() {
-    let sc = scene(base(json!({"cloud": {"splats": {"src": "cloud.splat", "falloff": 0.0}}})));
+    let sc = scene(base(
+        json!({"cloud": {"splats": {"src": "cloud.splat", "falloff": 0.0}}}),
+    ));
     let Some(mut r) = common::renderer(&sc) else {
         return;
     };

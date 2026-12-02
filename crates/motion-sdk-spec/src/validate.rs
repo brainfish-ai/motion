@@ -2202,7 +2202,13 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
         0.0,
         1.0,
     );
-    cx.range(format!("{base}/scale"), "scale", sp.scale as f64, 0.05, 20.0);
+    cx.range(
+        format!("{base}/scale"),
+        "scale",
+        sp.scale as f64,
+        0.05,
+        20.0,
+    );
     cx.range(
         format!("{base}/opacity"),
         "opacity",
@@ -2224,7 +2230,10 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
         cx.report.error(
             "out_of_range",
             format!("{base}/shapes"),
-            format!("{} shapes; at most 512 (merge repeated ones)", sp.shapes.len()),
+            format!(
+                "{} shapes; at most 512 (merge repeated ones)",
+                sp.shapes.len()
+            ),
             format!("{{\"op\":\"remove\",\"path\":\"{base}/shapes/512\"}}"),
         );
     }
@@ -2248,7 +2257,7 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
             SplatSdf::Capsule { radius, length } => ("capsule/radius", vec![*radius, *length]),
             SplatSdf::Ellipsoid { radii } => ("ellipsoid/radii", radii.to_vec()),
         };
-        if dims.iter().any(|d| !(*d > 0.0)) {
+        if dims.iter().any(|d| d.is_nan() || *d <= 0.0) {
             cx.report.error(
                 "out_of_range",
                 format!("{sb}/shape/{path}"),
@@ -3713,20 +3722,25 @@ mod tests {
             "/nodes/s/splats/light/lamps/0/radius",
         ] {
             assert!(
-                found
-                    .iter()
-                    .any(|i| i.path == p && i.code == "out_of_range" && !i.suggested_fix.is_empty()),
+                found.iter().any(|i| i.path == p
+                    && i.code == "out_of_range"
+                    && !i.suggested_fix.is_empty()),
                 "{p}: {found:?}"
             );
         }
         let empty = issues(json!({"nodes": {"s": {"splats": {}}}}), Mode::Final);
-        assert!(empty.iter().any(|i| i.path == "/nodes/s/splats"), "{empty:?}");
+        assert!(
+            empty.iter().any(|i| i.path == "/nodes/s/splats"),
+            "{empty:?}"
+        );
         let ok = json!({"nodes": {"s": {"splats": {"spacing": 0.1, "falloff": 0,
             "shapes": [{"shape": {"box": {"size": [1, 2, 1], "round": 0.05}}, "color": "#aa8855"}]}}}});
         assert!(issues(ok, Mode::Final).is_empty());
         let both = json!({"nodes": {"s": {"splats": {"src": "a.ply"},
             "mesh": {"geometry": {"box": {}}}}}});
-        assert!(issues(both, Mode::Final).iter().any(|i| i.code == "multiple_content"));
+        assert!(issues(both, Mode::Final)
+            .iter()
+            .any(|i| i.code == "multiple_content"));
     }
 
     #[cfg(feature = "stylise")]

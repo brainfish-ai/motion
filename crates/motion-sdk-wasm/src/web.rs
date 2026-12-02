@@ -21,6 +21,7 @@ pub const TEXTURES_MISSING: u32 = 1 << 30;
 pub const MODELS_MISSING: u32 = 1 << 29;
 /// Bit of [`Engine::frame`]'s result while splat files wait for loading
 /// (splat bundles only).
+#[cfg(feature = "splat")]
 pub const SPLATS_MISSING: u32 = 1 << 28;
 
 /// Floats in the shared stats array (see [`Engine::stats_ptr`]).

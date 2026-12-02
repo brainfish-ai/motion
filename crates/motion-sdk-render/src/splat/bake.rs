@@ -139,11 +139,16 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
 
 fn euler(deg: [f32; 3]) -> Mat3 {
     let r = |d: f32| d.to_radians();
-    Mat3::from_rotation_z(r(deg[2])) * Mat3::from_rotation_y(r(deg[1])) * Mat3::from_rotation_x(r(deg[0]))
+    Mat3::from_rotation_z(r(deg[2]))
+        * Mat3::from_rotation_y(r(deg[1]))
+        * Mat3::from_rotation_x(r(deg[0]))
 }
 
 impl Field {
-    pub fn new(shapes: &[SplatShape], working: &dyn Fn(motion_sdk_spec::Color) -> [f32; 4]) -> Self {
+    pub fn new(
+        shapes: &[SplatShape],
+        working: &dyn Fn(motion_sdk_spec::Color) -> [f32; 4],
+    ) -> Self {
         let shapes = shapes
             .iter()
             .map(|s| {
@@ -268,8 +273,16 @@ fn vnoise(p: Vec3) -> f32 {
     let l = |a: f32, b: f32, t: f32| a + (b - a) * t;
     let c = |dx, dy, dz| hash3(x + dx, y + dy, z + dz);
     l(
-        l(l(c(0, 0, 0), c(1, 0, 0), u.x), l(c(0, 1, 0), c(1, 1, 0), u.x), u.y),
-        l(l(c(0, 0, 1), c(1, 0, 1), u.x), l(c(0, 1, 1), c(1, 1, 1), u.x), u.y),
+        l(
+            l(c(0, 0, 0), c(1, 0, 0), u.x),
+            l(c(0, 1, 0), c(1, 1, 0), u.x),
+            u.y,
+        ),
+        l(
+            l(c(0, 0, 1), c(1, 0, 1), u.x),
+            l(c(0, 1, 1), c(1, 1, 1), u.x),
+            u.y,
+        ),
         u.z,
     )
 }
@@ -291,7 +304,9 @@ impl Lit {
             Vec3::new(c[0], c[1], c[2])
         };
         Self {
-            sun_dir: Vec3::from(l.sun_direction).try_normalize().unwrap_or(Vec3::Y),
+            sun_dir: Vec3::from(l.sun_direction)
+                .try_normalize()
+                .unwrap_or(Vec3::Y),
             sun: v(l.sun_color) * l.sun_intensity,
             sky: v(l.sky),
             ground: v(l.ground),
@@ -332,7 +347,8 @@ pub fn sample(
         for iz in 0..nz {
             for iy in 0..ny {
                 for ix in 0..nx {
-                    let q = lo + size * Vec3::new(ix as f32 + 0.5, iy as f32 + 0.5, iz as f32 + 0.5);
+                    let q =
+                        lo + size * Vec3::new(ix as f32 + 0.5, iy as f32 + 0.5, iz as f32 + 0.5);
                     let d0 = s.prim.dist(q);
                     if d0.abs() > reach {
                         continue;
