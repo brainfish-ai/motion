@@ -40,6 +40,8 @@ pub mod schema;
 #[cfg(feature = "authoring")]
 pub mod shape;
 pub mod shot;
+#[cfg(feature = "splat")]
+pub mod splat;
 pub mod state_machine;
 #[cfg(feature = "stylise")]
 pub mod stylise;
@@ -83,6 +85,8 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 #[cfg(feature = "authoring")]
 pub use shape::Shape;
 pub use shot::*;
+#[cfg(feature = "splat")]
+pub use splat::{SplatLamp, SplatLight, SplatSdf, SplatShape, Splats};
 pub use state_machine::*;
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};

@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "stylise"] }
-motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig"] }
+motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "splat"] }
 motion-sdk-export.workspace = true
 motion-sdk-verify.workspace = true
 clap.workspace = true

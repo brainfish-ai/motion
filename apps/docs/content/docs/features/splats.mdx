@@ -1,0 +1,78 @@
+---
+title: Gaussian Splats
+description: Draw surfaces as clouds of soft discs, sampled from signed-distance shapes with baked light or loaded from .ply and .splat captures.
+---
+
+A `splats` node draws a surface as thousands of small oriented discs ("Gaussian splats"). They come from signed-distance shapes that Motion samples at a spacing you choose (a procedural city block, a hut, a rock), from a `.ply` or `.splat` capture, or both. Light is baked into the colours once, when the scene loads, so shadows and lamp pools cost nothing per frame.
+
+<Example name="splats" caption="A lamp-lit corner made of box and cylinder shapes sampled into splats: moonlight with soft shadows, a warm street lamp baked in, and a glowing window carved into the wall." />
+
+```jsonc
+"nodes": {
+  "street": {
+    "splats": {
+      "spacing": 0.08,
+      "falloff": 1,
+      "light": { "sun_direction": [-0.5, 0.7, 0.5], "sun_intensity": 0.7, "shadows": true,
+                 "lamps": [{ "position": [1.9, 2.5, 1.2], "color": "#ffb060", "intensity": 3, "radius": 6 }] },
+      "shapes": [
+        { "shape": { "box": { "size": [14, 0.2, 8] } }, "position": [0, -0.1, 0], "color": "#3b4252", "noise": 0.5, "spacing": 0.1 },
+        { "shape": { "box": { "size": [4, 4.5, 3], "round": 0.05 } }, "position": [-2.4, 2.25, -1], "color": "#7a5a52" },
+        { "shape": { "box": { "size": [0.9, 1.3, 0.8] } }, "position": [-2.4, 1.6, 0.5], "subtract": true, "color": "#ffc070", "emissive": true }
+      ]
+    }
+  }
+}
+```
+
+## Shapes
+
+- `shape` is one of `sphere`, `box` (with `round`ed edges), `cylinder` and `capsule` (upright, along Y) or `ellipsoid`. `position` and `rotation` (degrees) place it in the node's space.
+- Shapes are united in order. `blend` is a smooth-union radius, so two shapes can melt into each other. A shape with `subtract` is carved out of the union of all the others, and the faces it opens up take the carving shape's own `color`. Make it `emissive` and the opening glows: a lit window, a doorway.
+- `color` sets the surface; `noise` (0 to 1, at `noise_scale` world units) breaks it up with stone-like variation.
+- Only the visible surface becomes splats: whatever is buried inside another shape is dropped, so overlapping shapes cost nothing extra.
+
+## Density and speed
+
+`spacing` is the distance between neighbouring splats on a surface, in world units. Halving it quadruples the splats. Give big flat things (a road, a far wall) their own coarser `spacing` and faces the camera comes close to a finer one. A hundred thousand splats is comfortable; a million is for powerful GPUs.
+
+The bake runs once per load (and when the node's shapes change), on the CPU. A 150,000-splat street with four lamps takes a few seconds native and noticeably longer in the browser; the scene shows when it is done.
+
+## Light
+
+`light` bakes colour into the splats; without it they keep their shape colours. It has a `sun` (direction, colour, intensity), a `sky` and `ground` ambient, optional point `lamps` (position, colour, intensity, radius) and `shadows`, which marches each splat toward every light through the shapes. Ambient occlusion darkens creases. `emissive` shapes skip the light and are drawn 4x brighter, so they bloom.
+
+The mesh lights, fog and shadow maps of the rest of the scene do not touch splats, and splats cast no shadow maps; bake any light that should be on them.
+
+## Solid or soft
+
+- `falloff` 1 (the default) draws Gaussians that fade into their neighbours. They blend, so they are sorted back to front on the CPU whenever the view changes, and separate soft clouds are ordered by their centres.
+- `falloff` 0 draws solid discs that write depth and are never sorted or blended. They intersect meshes and each other exactly, and they stay crisp: pair them with [`post.pixel_art`](/docs/features/pixel-art).
+
+## Files
+
+`src` points at a `.ply` (a 3D Gaussian Splatting export, binary little endian) or a `.splat` file: a path relative to the scene, a URL in the browser or a data URI. The browser loader and the CLI fetch it after the scene starts; until then only the shapes draw. File splats are drawn as captured and are not re-lit. `scale` and `opacity` apply to every splat. Files up to 4 million splats load.
+
+## Where it Runs
+
+Splats are opt-in, so the default bundles do not grow:
+
+- The CLI, the exporter and native renders have them (feature `splat`).
+- In the browser, `createPlayer` loads the separate `webgpu-splat` or `webgl-splat` bundle for a scene with a `splats` node (or when you pass `splats: true`). They are the authoring bundles plus the splat module and are fetched only then.
+- The small player, the authoring bundle, the standard WebGL2 bundle and the WebXR bundles do not know `splats`. `validate()` in `@motion-sdk/core` uses the authoring bundle, so it reports `splats` as an unknown field; `motion-sdk validate` knows it.
+
+## The rain street
+
+`examples/ts/rain-street-splats.ts` rebuilds the rain street's architecture as splat shapes with the moon, neon, doorway and street lamp baked in, and keeps the car, the woman, the rain and the neon letters as meshes and particles, all under the pixel-art pass. Render it with `motion-sdk render examples/rain-street-splats.json --frame 12 -o frame.png`.
+
+## Credits
+
+The sampling and baked lighting follow [pixelart-gaussiansplat](https://github.com/cobanov/pixelart-gaussiansplat) and the file formats and projection follow [Spark](https://github.com/sparkjsdev/spark) (both MIT); see `THIRD_PARTY.md`.
+
+## API Reference
+
+<SchemaTable def="Splats" />
+<SchemaTable def="SplatShape" />
+<SchemaTable def="SplatSdf" />
+<SchemaTable def="SplatLight" />
+<SchemaTable def="SplatLamp" />

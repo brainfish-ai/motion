@@ -34,6 +34,13 @@ export interface PlayerOptions {
    * authoring.
    */
   authoring?: boolean | "auto";
+  /**
+   * Load the Gaussian splat bundle (`splats` nodes, `.ply` / `.splat`
+   * files). It is a separate, larger download that includes authoring,
+   * so `"auto"` (default) picks it only when the initial scene has a
+   * `splats` node; pass `true` when you will stream them in later.
+   */
+  splats?: boolean | "auto";
   /** Base URL that relative texture and model `src` paths resolve against (default: the page). */
   textureBase?: string;
   /** Base URL for the font files (default `/fonts/`). Fonts load on demand. */
@@ -102,6 +109,8 @@ export async function detectBackend(): Promise<Backend> {
 const TEXTURES_MISSING = 1 << 30;
 /** Bit of `Engine.frame`'s result: glTF models wait for loading. */
 const MODELS_MISSING = 1 << 29;
+/** Bit of `Engine.frame`'s result: splat files wait for loading (splat bundles). */
+const SPLATS_MISSING = 1 << 28;
 /** The engine's texture layer edge: images are stretched to this square. */
 const TEXTURE_EDGE = 1024;
 
@@ -124,12 +133,21 @@ export function needsAuthoring(json: string): boolean {
   return /"(prefabs|use|repeat|model|body|shatter|flood|cloth|physics|shape|dynamic|layer|transition|svg)"\s*:|"(clip|stroke|ground)"\s*:\s*\{|"(ik|constrain|plant)"\s*:|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|pixel_art|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
 }
 
-async function loadBundle(backend: Backend, authoring: boolean) {
+/** Whether a scene has Gaussian splats (cheap, may over-report). */
+export function needsSplats(json: string): boolean {
+  return /"splats"\s*:/.test(json);
+}
+
+async function loadBundle(backend: Backend, authoring: boolean, splats = false) {
   // Literal imports so bundlers emit one chunk each; only one is fetched.
   const mod =
     backend === "webgl2"
-      ? await import("../wasm/webgl/motion_sdk.js")
-      : authoring
+      ? splats
+        ? await import("../wasm/webgl-splat/motion_sdk.js")
+        : await import("../wasm/webgl/motion_sdk.js")
+      : splats
+        ? await import("../wasm/webgpu-splat/motion_sdk.js")
+        : authoring
         ? await import("../wasm/webgpu-authoring/motion_sdk.js")
         : await import("../wasm/webgpu/motion_sdk.js");
   const wasm = await mod.default();
@@ -177,7 +195,12 @@ async function startEngine(
 ): Promise<Started> {
   sizeCanvas(canvas, options.maxPixelRatio ?? 2);
   const wanted = options.authoring ?? "auto";
-  const bundle = await loadBundle(backend, wanted === "auto" ? needsAuthoring(json) : wanted);
+  const splats = options.splats ?? "auto";
+  const bundle = await loadBundle(
+    backend,
+    wanted === "auto" ? needsAuthoring(json) : wanted,
+    splats === "auto" ? needsSplats(json) : splats,
+  );
   return { json, canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }
 
@@ -244,6 +267,7 @@ export class Player {
   /** `name\u0000src` of textures being fetched (a changed src reloads). */
   private loadingTextures = new Set<string>();
   private loadingModels = new Set<string>();
+  private loadingSplats = new Set<string>();
   private rejectedSeen = 0;
   private readonly cleanup: (() => void)[] = [];
   private sound: AudioSync | null = null;
@@ -283,6 +307,7 @@ export class Player {
     this.loadingFonts = 0;
     this.loadingTextures.clear();
     this.loadingModels.clear();
+    this.loadingSplats.clear();
     this.bindInput();
   }
 
@@ -504,10 +529,11 @@ export class Player {
       void this.recover();
       return;
     }
-    const fonts = missing & ~(TEXTURES_MISSING | MODELS_MISSING) & ~this.loadingFonts;
+    const fonts = missing & ~(TEXTURES_MISSING | MODELS_MISSING | SPLATS_MISSING) & ~this.loadingFonts;
     if (fonts) this.loadFonts(fonts);
     if (missing & TEXTURES_MISSING) this.loadTextures();
     if (missing & MODELS_MISSING) this.loadModels();
+    if (missing & SPLATS_MISSING) this.loadSplats();
   };
 
   private loadModels(): void {
@@ -526,6 +552,25 @@ export class Player {
           this.modelsLoaded++;
         })
         .catch((e) => this.options.onError?.(`could not load model ${src}: ${e}`));
+    }
+  }
+
+  /** Splat bundles only: fetch each `.ply` / `.splat` the scene names. */
+  private loadSplats(): void {
+    const engine = this.engine as Engine & { missing_splats(): string; load_splat(src: string, bytes: Uint8Array): void };
+    for (const src of engine.missing_splats().split("\n")) {
+      if (!src || this.loadingSplats.has(src)) continue;
+      this.loadingSplats.add(src);
+      fetch(new URL(src, this.options.textureBase ?? document.baseURI).href)
+        .then((r) => {
+          if (!r.ok) throw new Error(`${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((buf) => {
+          if (engine !== this.engine) return;
+          engine.load_splat(src, new Uint8Array(buf));
+        })
+        .catch((e) => this.options.onError?.(`could not load splats ${src}: ${e}`));
     }
   }
 
