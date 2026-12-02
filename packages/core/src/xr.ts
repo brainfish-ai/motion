@@ -201,6 +201,7 @@ export class XRPlayer {
   private loading = new Set<string>();
   private rejectedSeen = 0;
   private readonly cleanup: (() => void)[] = [];
+  private captureWaiters: { resolve: (url: string) => void; reject: (e: Error) => void }[] = [];
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -287,6 +288,18 @@ export class XRPlayer {
     return (this.gl?.canvas as HTMLCanvasElement | undefined) ?? null;
   }
 
+  /**
+   * PNG data URL of the next XR frame's layer (both eyes, as blitted into
+   * the `XRWebGLLayer`). Resolves after that frame is drawn, so it stays
+   * correct even if the runtime reparents the canvas (IWER does, for the
+   * fullscreen preview) or the drawing buffer is cleared after present.
+   * Rejects outside a session.
+   */
+  snapshot(): Promise<string> {
+    if (!this.session || !this.gl) return Promise.reject(new Error("not in an XR session"));
+    return new Promise((resolve, reject) => this.captureWaiters.push({ resolve, reject }));
+  }
+
   gpuError(): string {
     return this.engine.gpu_error();
   }
@@ -364,6 +377,8 @@ export class XRPlayer {
     this.refSpace = null;
     this.blit = null;
     this.gl = null;
+    const pending = this.captureWaiters.splice(0);
+    for (const w of pending) w.reject(new Error("XR session ended"));
     this.engine.set_view(NONE, NONE);
     this.hideRig();
     this.last = 0;
@@ -421,7 +436,43 @@ export class XRPlayer {
     this.stats.views = pose.views.length;
     this.stats.xrFrames++;
     this.after(missing);
+    this.fulfillSnapshots(layer);
   };
+
+  /** Read the layer after this frame's blits and resolve {@link XRPlayer.snapshot} waiters. */
+  private fulfillSnapshots(layer: XRWebGLLayer): void {
+    const waiters = this.captureWaiters;
+    if (!waiters.length || !this.gl) return;
+    this.captureWaiters = [];
+    try {
+      const url = this.layerPng(layer);
+      for (const w of waiters) w.resolve(url);
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      for (const w of waiters) w.reject(err);
+    }
+  }
+
+  /** PNG of the XR layer's framebuffer, origin at the top left. */
+  private layerPng(layer: XRWebGLLayer): string {
+    const gl = this.gl!;
+    const w = layer.framebufferWidth;
+    const h = layer.framebufferHeight;
+    if (w < 1 || h < 1) throw new Error("XR layer has no framebuffer");
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+    const src = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    const data = new Uint8ClampedArray(w * h * 4);
+    const stride = w * 4;
+    for (let y = 0; y < h; y++) data.set(src.subarray((h - 1 - y) * stride, (h - y) * stride), y * stride);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("could not encode the XR frame");
+    ctx.putImageData(new ImageData(data, w, h), 0, 0);
+    return canvas.toDataURL("image/png");
+  }
 
   /** The index of rig node `id` (cached), or -1. */
   private node(id: string): number {

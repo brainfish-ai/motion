@@ -76,7 +76,7 @@ The XR layer is always a WebGL2 `XRWebGLLayer`, because that is what headsets sh
 
 ## Testing Without a Headset
 
-The playground's Playwright test (`apps/playground/e2e/xr.spec.ts`) loads `/xr.html?emulate`. That page installs an emulated headset ([IWER](https://github.com/meta-quest/immersive-web-emulation-runtime), a dev dependency of the playground only) with two controllers and hand tracking. The test enters a session through the VR button and then checks:
+The playground's Playwright test (`apps/playground/e2e/xr.spec.ts`) loads `/xr.html?emulate`. That page installs an emulated headset ([IWER](https://github.com/meta-quest/immersive-web-emulation-runtime), a dev dependency of the playground only) with two controllers and hand tracking. The test enters a session through the VR button, then reads each stereo frame with `player.snapshot()` (a PNG of the layer framebuffer after the next tick). It does not screenshot the XR canvas in the page: IWER moves that canvas into a fullscreen overlay and resizes it, which makes Playwright's element screenshot wait for layout stability until the test times out. It then checks:
 
 - Both eyes render, and they differ by parallax.
 - Moving the headset changes the view.
