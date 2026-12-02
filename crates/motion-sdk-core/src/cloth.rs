@@ -777,25 +777,22 @@ impl<'a> Sim<'a> {
                             let dx = ext.x - lp.x.abs();
                             let dy = ext.y - lp.y.abs();
                             let dz = ext.z - lp.z.abs();
-                            let mut pushed = lp;
-                            let local_n;
-                            let pen;
-                            if dx <= dy && dx <= dz {
+                            let (pushed, local_n, pen) = if dx <= dy && dx <= dz {
                                 let s = if lp.x >= 0.0 { 1.0 } else { -1.0 };
+                                let mut pushed = lp;
                                 pushed.x = ext.x * s;
-                                local_n = Vec3::X * s;
-                                pen = dx;
+                                (pushed, Vec3::X * s, dx)
                             } else if dy <= dz {
                                 let s = if lp.y >= 0.0 { 1.0 } else { -1.0 };
+                                let mut pushed = lp;
                                 pushed.y = ext.y * s;
-                                local_n = Vec3::Y * s;
-                                pen = dy;
+                                (pushed, Vec3::Y * s, dy)
                             } else {
                                 let s = if lp.z >= 0.0 { 1.0 } else { -1.0 };
+                                let mut pushed = lp;
                                 pushed.z = ext.z * s;
-                                local_n = Vec3::Z * s;
-                                pen = dz;
-                            }
+                                (pushed, Vec3::Z * s, dz)
+                            };
                             total_pen += pen;
                             p = bc + rot * pushed;
                             contact_normal += rot * local_n;
