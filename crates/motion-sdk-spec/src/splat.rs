@@ -118,11 +118,13 @@ fn is_zero(v: &f32) -> bool {
 pub enum SplatSdf {
     /// A ball.
     Sphere {
+        /// Ball radius in world units.
         #[serde(default = "one")]
         radius: f32,
     },
     /// A box with optionally rounded edges.
     Box {
+        /// Width, height and depth in world units.
         #[serde(default = "ones")]
         size: Vec3,
         /// Edge rounding radius.
@@ -131,8 +133,10 @@ pub enum SplatSdf {
     },
     /// An upright (Y axis) cylinder.
     Cylinder {
+        /// Radius in world units.
         #[serde(default = "half")]
         radius: f32,
+        /// Height in world units.
         #[serde(default = "one")]
         height: f32,
         /// Edge rounding radius.
@@ -142,13 +146,16 @@ pub enum SplatSdf {
     /// An upright (Y axis) capsule: a cylinder of `length` between two
     /// hemispheres.
     Capsule {
+        /// Radius of the cylinder and its caps, in world units.
         #[serde(default = "half")]
         radius: f32,
+        /// Length of the straight part between the caps, in world units.
         #[serde(default = "one")]
         length: f32,
     },
     /// A stretched ball.
     Ellipsoid {
+        /// Radius along each axis, in world units.
         #[serde(default = "ones")]
         radii: Vec3,
     },
@@ -170,6 +177,7 @@ fn ones() -> Vec3 {
 pub struct SplatLight {
     /// Direction toward the sun.
     pub sun_direction: Vec3,
+    /// Sunlight colour.
     pub sun_color: Color,
     /// Sun strength (0 turns the sun off).
     #[schemars(range(min = 0.0, max = 16.0))]
@@ -204,7 +212,9 @@ impl Default for SplatLight {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SplatLamp {
+    /// Where the lamp is, in the node's space.
     pub position: Vec3,
+    /// Light colour.
     #[serde(default = "default_color")]
     pub color: Color,
     /// Strength at the lamp's own surface.
