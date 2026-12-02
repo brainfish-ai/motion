@@ -35,6 +35,7 @@ clap = { version = "4", features = ["derive"] }
 gif = "0.14"
 color_quant = "1.1"
 openh264 = { version = "0.9.10", default-features = false }
+taffy = { version = "0.9", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "taffy_tree"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

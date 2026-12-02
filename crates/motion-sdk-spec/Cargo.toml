@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg", "stylise"]
+default = ["authoring", "svg", "html", "stylise"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -18,6 +18,10 @@ authoring = []
 # into shape nodes. Native tools keep it; so do the authoring and WebGL2
 # browser bundles (the lean player leaves it out).
 svg = ["authoring"]
+# HTML/CSS layouts (`html` on nodes): Flexbox/Grid layout via `taffy` that
+# expands elements into 3D `rounded_box` and `text` nodes. Native tools and
+# authoring builds keep it; the lean browser player leaves it out.
+html = ["authoring", "dep:taffy"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`).
 # Native tools keep it; browser bundles opt in.
 stylise = []
@@ -27,6 +31,7 @@ serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
 serde_path_to_error.workspace = true
+taffy = { workspace = true, optional = true }
 
 [lints]
 workspace = true

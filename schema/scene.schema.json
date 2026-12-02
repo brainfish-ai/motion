@@ -419,6 +419,34 @@
             "sphere"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Capsule along the local Y axis: cylinder of `length` capped by hemispheres of `radius`.",
+          "properties": {
+            "capsule": {
+              "additionalProperties": false,
+              "properties": {
+                "length": {
+                  "format": "float",
+                  "type": "number"
+                },
+                "radius": {
+                  "format": "float",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "radius",
+                "length"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "capsule"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -736,6 +764,236 @@
       "required": [
         "rect"
       ],
+      "type": "object"
+    },
+    "Cloth": {
+      "additionalProperties": false,
+      "description": "Simulated cloth sheet lying in the node's local XY plane (like `plane`,\nrotate `[-90, 0, 0]` to lay flat for a drape or tablecloth). Simulated\nonce on load with rigid bodies using deterministic substepped XPBD, so\nevery frame scrubs like keyframes.",
+      "properties": {
+        "bend": {
+          "description": "Bending compliance (`0` = stiff cardboard, higher = softer drape; overrides preset).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "damping": {
+          "description": "Velocity damping fraction (`0..=1`; overrides preset).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "drag": {
+          "description": "Aerodynamic drag coefficient (overrides preset).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mass": {
+          "description": "Total cloth mass in kg (overrides preset).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "material": {
+          "description": "Material reference for rendering the cloth surface.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pins": {
+          "description": "Pinned edges, corners, UV points, or attachments to animated nodes.",
+          "items": {
+            "$ref": "#/$defs/ClothPin"
+          },
+          "type": "array"
+        },
+        "preset": {
+          "$ref": "#/$defs/ClothPreset",
+          "description": "Material preset controlling default stiffness, mass, damping and drag."
+        },
+        "segments": {
+          "default": [
+            20,
+            20
+          ],
+          "description": "Grid subdivisions `[cols, rows]` (`2..=64` each). More is finer and slower.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "self_collide": {
+          "description": "Enable deterministic spatial-hash self-collision (off by default).",
+          "type": "boolean"
+        },
+        "size": {
+          "default": [
+            2.0,
+            2.0
+          ],
+          "description": "Width (local x) and height (local y) of the sheet, world units.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "start": {
+          "description": "Release time in seconds (stays in rest pose until `start`).",
+          "format": "double",
+          "type": "number"
+        },
+        "stretch": {
+          "description": "Structural (warp) stretch compliance (`0` = inextensible; overrides preset).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "substeps": {
+          "default": 6,
+          "description": "XPBD substeps per physics tick (`1..=20`, default `6`).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thickness": {
+          "default": 0.019999999552965164,
+          "description": "Collision thickness / offset in world units.",
+          "format": "float",
+          "type": "number"
+        },
+        "weft_stretch": {
+          "description": "Horizontal (weft) stretch compliance for anisotropic weaves (defaults to `stretch`).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClothWind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional wind blowing on the cloth."
+        }
+      },
+      "type": "object"
+    },
+    "ClothPin": {
+      "additionalProperties": false,
+      "description": "Pins vertices of a [`Cloth`] sheet in place, or attaches them to another\nnode so the cloth moves with an animated/kinematic carrier (e.g. a\nflagpole, curtain rod, or character shoulder).",
+      "properties": {
+        "edge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClothPinEdge"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Preset edge or corner selection."
+        },
+        "node": {
+          "description": "Optional node id whose world transform carries the pinned vertices.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uv": {
+          "description": "Pin the vertex nearest to normalized `[u, v]` (`0..=1` across width\nand height, where `v = 0` is the top edge and `v = 1` is the bottom).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ClothPinEdge": {
+      "description": "Edge or corner shorthand for pinning vertices of a [`Cloth`] sheet.",
+      "enum": [
+        "top_edge",
+        "bottom_edge",
+        "left_edge",
+        "right_edge",
+        "top_corners",
+        "all_corners"
+      ],
+      "type": "string"
+    },
+    "ClothPreset": {
+      "description": "Material preset for a [`Cloth`] node: tuned defaults for stretch,\nbending, mass, damping and wind drag.",
+      "enum": [
+        "cotton",
+        "silk",
+        "denim",
+        "flag",
+        "curtain"
+      ],
+      "type": "string"
+    },
+    "ClothWind": {
+      "additionalProperties": false,
+      "description": "Wind field acting on a [`Cloth`] sheet via aerodynamic drag and lift.",
+      "properties": {
+        "direction": {
+          "default": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "description": "World-space wind direction (normalized by the solver).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "strength": {
+          "default": 0.0,
+          "description": "Wind speed in m/s.",
+          "format": "float",
+          "type": "number"
+        },
+        "turbulence": {
+          "default": 0.30000001192092896,
+          "description": "Deterministic gust/turbulence amplitude (`0` = steady wind).",
+          "format": "float",
+          "type": "number"
+        }
+      },
       "type": "object"
     },
     "Clouds": {
@@ -2215,6 +2473,65 @@
       },
       "type": "object"
     },
+    "Html": {
+      "additionalProperties": false,
+      "description": "An HTML + CSS layout expanded into 3D `rounded_box` and `text` nodes.",
+      "properties": {
+        "anchor": {
+          "description": "Origin point of the laid-out root box as fractions from its top-left\ncorner (default `[0.5, 0.5]`, centred).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "depth": {
+          "description": "Default 3D slab thickness in world units for elements with a visible\nbackground or border (default `0.06`). Override per element with\n`data-depth`.",
+          "format": "float",
+          "type": "number"
+        },
+        "layer_step": {
+          "description": "Default Z lift in world units added for each nested container with a\nvisible surface, so child cards/buttons protrude cleanly in front of\ntheir parent without z-fighting (default `0.025`).",
+          "format": "float",
+          "type": "number"
+        },
+        "material": {
+          "description": "Default base material for generated 3D panels (e.g. `\"preset:matte\"`\nor a named material in `scene.materials`). Default: generated satin\nPBR material (`roughness: 0.38`, `metalness: 0.05`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "HTML markup (with optional `<style>...</style>`), or a file path\nrelative to the scene (the CLI inlines file paths automatically).",
+          "type": "string"
+        },
+        "viewport": {
+          "description": "CSS layout viewport `[width, height]` in pixels. Default: `[800, 0]`\nwhere height `0` means auto-size vertically to fit content.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "width": {
+          "description": "Width in world units of the root layout viewport (height follows the\nlaid-out aspect ratio). Default: `viewport[0] * 0.005` (4.0 units for\nan 800 px viewport).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "type": "object"
+    },
     "Ik": {
       "additionalProperties": false,
       "description": "Inverse kinematics: turn the bones above this node (the chain's end,\ne.g. an ankle) so it reaches `target`. Without a `pole` the chain bends\nin the screen plane (2D rigs).",
@@ -2573,6 +2890,176 @@
             "scatter"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "Joint": {
+      "additionalProperties": false,
+      "description": "Articulated rigid-body joint constraint (XPBD) connecting this node's\n`body` to `parent`'s `body`. Supports angular limits, compliant PD motors,\nhalf-physics keyframe tracking, and anatomical tendon coupling.",
+      "properties": {
+        "anchor": {
+          "description": "Local-space anchor point on this node.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "axis": {
+          "description": "Primary rotation axis in this node's local space (default `[1, 0, 0]`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "axis2": {
+          "description": "Secondary rotation axis for `universal` joints (default `[0, 0, 1]`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "collide_connected": {
+          "description": "Allow collision between this body and `parent` (default `false`).",
+          "type": "boolean"
+        },
+        "couple": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JointCouple"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Anatomical tendon coupling to another joint's flexion angle."
+        },
+        "damping": {
+          "default": 0.15000000596046448,
+          "description": "Angular velocity damping across the joint (`0..=10`, default `0.15`).",
+          "format": "float",
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/$defs/JointKind",
+          "description": "Constraint topology: `hinge` (1-DOF), `universal` (2-DOF), `ball` (3-DOF), or `fixed`."
+        },
+        "limits": {
+          "description": "Primary angular limits `[min_deg, max_deg]` (for `ball`, `max_deg` is the swing cone).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "limits2": {
+          "description": "Secondary angular limits `[min_deg, max_deg]` for `universal` joints.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "parent": {
+          "description": "Node id of the parent rigid body this joint attaches to.",
+          "type": "string"
+        },
+        "parent_anchor": {
+          "description": "Local-space anchor point on `parent`. When omitted, inferred from the\ninitial world poses at `t = 0` so the joint starts aligned.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stiffness": {
+          "description": "Compliant angular PD motor stiffness (0 = passive/free, higher = stiffer tracking).",
+          "format": "float",
+          "type": "number"
+        },
+        "target": {
+          "description": "Fixed motor target angle in degrees along `axis`.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "track_keyframes": {
+          "description": "Half-physics mode: when `true`, the PD motor tracks this node's\nkeyframed orientation relative to `parent` while still deflecting on contact.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "parent"
+      ],
+      "type": "object"
+    },
+    "JointCouple": {
+      "additionalProperties": false,
+      "description": "Tendon coupling: drives this joint's target angle proportionally to another\njoint's current flexion angle (e.g. human finger DIP ≈ 0.67 × PIP).",
+      "properties": {
+        "from": {
+          "description": "Node id of the driving joint.",
+          "type": "string"
+        },
+        "ratio": {
+          "default": 0.6700000166893005,
+          "description": "Multiplier applied to `from`'s primary angle (default `0.67`).",
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "type": "object"
+    },
+    "JointKind": {
+      "description": "Type of articulated constraint connecting two rigid bodies.",
+      "oneOf": [
+        {
+          "const": "hinge",
+          "description": "1-DOF revolute hinge about `axis` (e.g. finger PIP/DIP knuckles).",
+          "type": "string"
+        },
+        {
+          "const": "universal",
+          "description": "2-DOF universal joint about `axis` and `axis2` (e.g. finger MCP knuckle).",
+          "type": "string"
+        },
+        {
+          "const": "ball",
+          "description": "3-DOF ball-and-socket joint with optional swing cone `limits` (e.g. thumb CMC).",
+          "type": "string"
+        },
+        {
+          "const": "fixed",
+          "description": "0-DOF rigid attachment (welds two bodies together).",
+          "type": "string"
         }
       ]
     },
@@ -3264,6 +3751,13 @@
           ],
           "description": "Play one of the file's animation clips: skinned characters bend\nwith their skeleton, and animated parts move with their nodes. The\nclip runs on scene time, so it scrubs and loops with the timeline."
         },
+        "bones": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Drive glTF skin joints from scene nodes (glTF joint node name -> scene\nnode id). Unmapped joints stay in their glTF rest pose (or follow their\nparent joint). Each mapped joint inherits the scene node's world delta\nfrom its rest transform, so articulated physics bodies or keyframed\nnodes can directly deform a rigged `.glb`.",
+          "type": "object"
+        },
         "fit": {
           "description": "Scale it so its largest side is this long, centred on the node with\nits base at y = 0 (default: the file's own units, metres in glTF).\nglTF models face +z.",
           "format": "float",
@@ -3369,6 +3863,17 @@
           ],
           "description": "2D mask: only the part of this node and its descendants inside this\nrectangle (in the node's XY plane, moving with it) is drawn. Slide\ncontent in from outside it for reveals. The nearest clip wins."
         },
+        "cloth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cloth"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Simulated cloth sheet on this node (see `Cloth`)."
+        },
         "color": {
           "anyOf": [
             {
@@ -3409,6 +3914,17 @@
           ],
           "description": "Ride a path from `paths` (adds to `transform.position`; turns to\nface along the path)."
         },
+        "html": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Html"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An HTML + CSS Flexbox/Grid layout expanded into 3D `rounded_box` and\n`text` nodes `<id>#<element id>` under this one (see `Html`)."
+        },
         "ik": {
           "anyOf": [
             {
@@ -3423,6 +3939,17 @@
         "interactive": {
           "description": "Whether pointer events (hover/click triggers) hit this node.",
           "type": "boolean"
+        },
+        "joint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Joint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Articulated XPBD joint connecting this node's `body` to another rigid body (see `Joint`)."
         },
         "layer": {
           "description": "2D stacking order: each layer sits 0.01 world units nearer the\nviewer (+Z), so with an orthographic camera looking down -Z higher\nlayers draw on top. Inherited by children (a group's layer lifts\neverything in it).\nAuthoring builds only (the browser loads the authoring bundle for it).",
@@ -3519,6 +4046,17 @@
             }
           ],
           "description": "Visible only while a signal shows one of these states."
+        },
+        "soft": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SoftTissue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "PhysHand-style layered soft tissue pad on this node (see `SoftTissue`)."
         },
         "svg": {
           "anyOf": [
@@ -5338,6 +5876,102 @@
           "$ref": "#/$defs/Color",
           "default": "#3a3d8f",
           "description": "Colour straight up."
+        }
+      },
+      "type": "object"
+    },
+    "SoftPreset": {
+      "description": "Material preset for a [`SoftTissue`] pad (PhysHand-style skin-flesh-bone XPBD).",
+      "oneOf": [
+        {
+          "const": "fingertip",
+          "description": "Compliant palmar fingertip pad with stiff dorsal/nail backing.",
+          "type": "string"
+        },
+        {
+          "const": "palm",
+          "description": "Thicker, firmer palm cushion.",
+          "type": "string"
+        },
+        {
+          "const": "jelly",
+          "description": "Very soft, bouncy isotropic gel.",
+          "type": "string"
+        },
+        {
+          "const": "rubber",
+          "description": "Firm elastomer gripper pad.",
+          "type": "string"
+        }
+      ]
+    },
+    "SoftTissue": {
+      "additionalProperties": false,
+      "description": "PhysHand-style layered skin–flesh–bone XPBD soft tissue pad attached to a\nnode (typically a phalanx rigid body or kinematic bone). Deforms smoothly\non contact with other rigid bodies and the ground while preserving local\npad volume, baked deterministically for zero-alloc scrubbing.",
+      "properties": {
+        "bulge": {
+          "description": "Lateral volume-preservation bulge factor (`0..=1`).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "compliance": {
+          "description": "XPBD bone-anchor compliance override (lower = stiffer).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "damping": {
+          "description": "Velocity damping (`0..=1`).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dorsal_stiff": {
+          "description": "Keep the dorsal (+Z) hemisphere stiff like a fingernail backing.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "material": {
+          "description": "Optional material override (defaults to the node's mesh material).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "preset": {
+          "$ref": "#/$defs/SoftPreset",
+          "description": "Tuned material preset (`fingertip`, `palm`, `jelly`, `rubber`)."
+        },
+        "segments": {
+          "default": 14,
+          "description": "Surface subdivision rings (`8..=32`, default `14`).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "substeps": {
+          "default": 4,
+          "description": "XPBD substeps per physics tick (`1..=16`, default `4`).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thickness": {
+          "description": "Maximum soft flesh compression depth in world units.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "type": "object"
