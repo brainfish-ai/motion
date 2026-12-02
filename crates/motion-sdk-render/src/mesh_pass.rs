@@ -1587,6 +1587,7 @@ impl MeshPass {
             // Room for physics-driven limbs to travel well beyond rest bounds.
             radius: (data.radius * 4.0).max(4.0),
             owned: true,
+            cpu: None,
         });
         let mesh = (self.meshes.len() - 1) as u32;
         let work = rest_fitted.clone();
@@ -2327,6 +2328,7 @@ impl MeshPass {
                 index_count: indices.len() as u32,
                 radius: half * 3.0 + 10.0,
                 owned: true,
+                cpu: None,
             });
             let mesh = (self.meshes.len() - 1) as u32;
             self.deforms.push(Deform {
@@ -2367,6 +2369,7 @@ impl MeshPass {
                 clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
+                batch: NO_BATCH,
             });
         }
     }
@@ -2449,6 +2452,7 @@ impl MeshPass {
                 index_count: indices.len() as u32,
                 radius: 2.0,
                 owned: true,
+                cpu: None,
             });
             let mesh = (self.meshes.len() - 1) as u32;
             self.deforms.push(Deform {
@@ -2490,6 +2494,7 @@ impl MeshPass {
                 clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
+                batch: NO_BATCH,
             });
         }
     }
