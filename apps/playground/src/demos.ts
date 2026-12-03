@@ -35,6 +35,9 @@ import svgPainterCode from "../../../examples/ts/svg-painter.ts?raw";
 import cityBlockScene from "../../../examples/ts/city-block";
 import cityBlockCode from "../../../examples/ts/city-block.ts?raw";
 
+import orbitalBoosterScene from "../../../examples/ts/orbital-booster";
+import orbitalBoosterCode from "../../../examples/ts/orbital-booster.ts?raw";
+
 import { scene as helloOrbScene } from "../../../examples/ts/hello-orb";
 import helloOrbCode from "../../../examples/ts/hello-orb.ts?raw";
 
@@ -109,6 +112,14 @@ export const DEMOS: readonly DemoEntry[] = [
     "examples/ts/physics-hand.ts",
     physicsHandScene,
     physicsHandCode,
+  ),
+  demo(
+    "orbital-booster",
+    "Heavy-lift booster",
+    "Characters & Worlds",
+    "examples/ts/orbital-booster.ts",
+    orbitalBoosterScene,
+    orbitalBoosterCode,
   ),
   demo("rig-octopus", "Rigged octopus", "Characters & Worlds", "examples/ts/rig-octopus.ts", rigOctopusScene, rigOctopusCode),
   demo("svg-painter", "SVG painter", "Characters & Worlds", "examples/ts/svg-painter.ts", svgPainterScene, svgPainterCode),
