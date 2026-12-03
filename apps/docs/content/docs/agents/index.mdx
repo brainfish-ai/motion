@@ -1,12 +1,20 @@
 ---
 title: Agents
-description: Motion SDK is built for agents. Here's how to give yours the right context.
+description: Give your agent the skills, typed scene tools, and a render inspection loop.
 ---
 
-An agent works best with three things: the skills, the docs as Markdown, and a way to look at its own renders.
+Motion SDK is a library of motion for agents to build scenes, animations, and interactive worlds. Give your agent the skills, the docs as Markdown, and a way to inspect its renders.
+
+```bash
+npx skills@latest add brainfish-ai/motion
+```
+
+Use the [repository setup](/docs) for the CLI. `@motion-sdk/scene` and `@motion-sdk/core` are private workspace packages: author inside the checkout, not with a public npm install.
+
+Start with [typed TypeScript](/docs/concepts/typescript); use JSON and [patches](/docs/concepts/streaming) for transport and streaming. The working loop is **write → validate → verify → inspect renders → export**. Fix failures and repeat before delivering the result.
 
 <Cards>
-  <Card title="Build With an Agent" href="/docs/agents/build-with-an-agent" description="The loop an agent follows: write, validate, verify, render, look, fix." />
+  <Card title="Build With an Agent" href="/docs/agents/build-with-an-agent" description="Set up the tools, write a typed scene, check it, inspect renders, and export." />
   <Card title="Verify Motion" href="/docs/agents/verify" description="Check that the scene does what the brief asked for, with fix hints for every failure." />
   <Card title="Skills" href="/docs/agents/skills" description="Agent Skills for scene authoring, camera work, look-dev, FX, export and debugging." />
   <Card title="llms.txt" href="/docs/agents/llms-txt" description="Every page as Markdown, for any model." />

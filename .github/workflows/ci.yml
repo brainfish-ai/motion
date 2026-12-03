@@ -251,13 +251,28 @@ jobs:
   docs:
     name: docs (build)
     runs-on: ubuntu-latest
+    env:
+      # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
+      MOTION_TOOLS: ${{ github.workspace }}/.web-tools
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm
+      - uses: actions/cache@v4
+        with:
+          path: .web-tools
+          key: web-tools-${{ runner.os }}-${{ hashFiles('scripts/build-wasm.sh') }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Build WASM bundles for live browser demos
+        run: scripts/build-wasm.sh
       - name: Check the docs cover the spec, CLI and error codes
         run: npm run check -w @motion-sdk/docs
       - name: Build the docs site (static export)
