@@ -1,6 +1,7 @@
 """Score a model on the scene-writing eval.
 
     # a hosted model through any OpenAI-compatible endpoint (OpenRouter by default)
+    python3 eval.py --model featherless:brainfish/motion-scene-coder-0.5b --name tuned-0.5b-featherless --temperature 0.2 --max-tokens 6144
     python3 eval.py --model api:anthropic/claude-opus-5 --name opus5 --data /var/tmp/scene-model/data
     # a local checkpoint (base model, or base + LoRA adapter)
     python3 eval.py --model hf:Qwen/Qwen2.5-Coder-0.5B-Instruct --name base05b
@@ -56,6 +57,21 @@ class ApiModel:
         self.cost = 0.0
         self.tokens_out = 0
 
+    RETRY_CODES = {408, 409, 429, 500, 502, 503, 504}
+    RETRY_MARKERS = ("capacity_exhausted", "pending_deploy", "overloaded", "try again", "too many requests")
+
+    def _retryable(self, code, body):
+        if code in self.RETRY_CODES:
+            return True
+        b = (body or "").lower()
+        return any(m in b for m in self.RETRY_MARKERS)
+
+    def _backoff(self, attempt, err):
+        delay = min(60, 2 ** (attempt + 1))
+        # never log headers or keys; err is a status / short body
+        print(f"  retry {attempt + 1} in {delay}s ({str(err)[:160]})", file=sys.stderr, flush=True)
+        time.sleep(delay)
+
     def generate(self, row: dict, msgs: list[dict]) -> dict:
         if self.max_cost and self.cost >= self.max_cost:
             return {"reply": "", "error": f"cost cap ${self.max_cost} reached"}
@@ -63,26 +79,44 @@ class ApiModel:
             data = base64.b64encode(Path(row["ref"]["png"]).read_bytes()).decode()
             msgs = msgs[:-1] + [{"role": "user", "content": [{"type": "text", "text": msgs[-1]["content"]},
                                                           {"type": "image_url", "image_url": {"url": "data:image/png;base64," + data}}]}]
-        body = {"model": self.model, "messages": msgs, "max_tokens": self.max_tokens, "temperature": self.temperature, "usage": {"include": True}}
-        req = urllib.request.Request(self.base_url + "/chat/completions", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {self.key}"} if self.key else {})})
+        body = {"model": self.model, "messages": msgs, "max_tokens": self.max_tokens, "temperature": self.temperature}
+        if "openrouter.ai" in self.base_url:
+            body["usage"] = {"include": True}
+        headers = {"Content-Type": "application/json"}
+        if self.key:
+            headers["Authorization"] = f"Bearer {self.key}"
+        payload = json.dumps(body).encode()
         t0 = time.time()
-        for attempt in range(3):
+        j = None
+        last_err = None
+        # Featherless (and similar hosts) may return capacity_exhausted or pending_deploy while a model boots.
+        for attempt in range(12):
+            req = urllib.request.Request(self.base_url + "/chat/completions", data=payload, headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=600) as r:
                     j = json.loads(r.read())
+                if "choices" not in j:
+                    err = json.dumps(j)[:400]
+                    if self._retryable(200, err) and attempt < 11:
+                        self._backoff(attempt, err)
+                        continue
+                    return {"reply": "", "error": err}
                 break
             except urllib.error.HTTPError as e:
-                err = e.read().decode()[:300]
-                if e.code in (429, 500, 502, 503) and attempt < 2:
-                    time.sleep(5 * (attempt + 1))
+                err = e.read().decode()[:400]
+                last_err = f"HTTP {e.code}: {err}"
+                if self._retryable(e.code, err) and attempt < 11:
+                    self._backoff(attempt, last_err)
                     continue
-                return {"reply": "", "error": f"HTTP {e.code}: {err}"}
+                return {"reply": "", "error": last_err}
             except Exception as e:  # network
-                if attempt < 2:
-                    time.sleep(5)
+                last_err = repr(e)[:300]
+                if attempt < 11:
+                    self._backoff(attempt, last_err)
                     continue
-                return {"reply": "", "error": repr(e)[:300]}
+                return {"reply": "", "error": last_err}
+        if j is None:
+            return {"reply": "", "error": last_err or "no response"}
         ch = j["choices"][0]
         u = j.get("usage", {})
         self.cost += float(u.get("cost") or 0)
@@ -159,7 +193,7 @@ def summarize(rows: list[dict]) -> dict:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", required=True, help="api:<model id> or hf:<model id or path>")
+    ap.add_argument("--model", required=True, help="api:<model id>, featherless:<model id>, hf:<model id or path>, or oracle:")
     ap.add_argument("--adapter", help="LoRA adapter dir (hf: models)")
     ap.add_argument("--name", required=True)
     ap.add_argument("--data", default="/var/tmp/scene-model/data")
@@ -181,6 +215,11 @@ def main():
     out = Path(a.out) / a.name
     out.mkdir(parents=True, exist_ok=True)
     kind, _, mid = a.model.partition(":")
+    if kind == "featherless":
+        # OpenAI-compatible Featherless host; auth is FEATHERLESS_API_KEY
+        a.base_url = "https://api.featherless.ai/v1"
+        a.api_key_env = "FEATHERLESS_API_KEY"
+        kind = "api"
     if kind == "api":
         model = ApiModel(mid, a.base_url, os.environ.get(a.api_key_env, ""), a.images, a.max_tokens, a.temperature, a.max_cost)
     elif kind == "oracle":
@@ -188,7 +227,7 @@ def main():
     elif kind == "hf":
         model = HfModel(mid, a.adapter, a.max_tokens, a.batch)
     else:
-        sys.exit("--model must start with api:, hf: or oracle:")
+        sys.exit("--model must start with api:, featherless:, hf: or oracle:")
     summary = {"name": a.name, "model": a.model, "adapter": a.adapter, "docs": a.docs, "images": a.images, "splits": {}}
     all_rows = []
     for split in a.splits.split(","):
