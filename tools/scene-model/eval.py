@@ -2,6 +2,7 @@
 
     # a hosted model through any OpenAI-compatible endpoint (OpenRouter by default)
     python3 eval.py --model featherless:brainfish/motion-scene-coder-0.5b --name tuned-0.5b-featherless --temperature 0.2 --max-tokens 6144
+    python3 eval.py --model featherless:brainfish/motion-scene-coder-0.5b --loop --name tuned-0.5b-featherless-loop --temperature 0.2 --max-tokens 6144 --max-cost 3
     python3 eval.py --model api:anthropic/claude-opus-5 --name opus5 --data /var/tmp/scene-model/data
     # a local checkpoint (base model, or base + LoRA adapter)
     python3 eval.py --model hf:Qwen/Qwen2.5-Coder-0.5B-Instruct --name base05b
@@ -56,6 +57,8 @@ class ApiModel:
         self.max_tokens, self.temperature, self.max_cost = max_tokens, temperature, max_cost
         self.cost = 0.0
         self.tokens_out = 0
+        import threading
+        self._lock = threading.Lock()
 
     RETRY_CODES = {408, 409, 429, 500, 502, 503, 504}
     RETRY_MARKERS = ("capacity_exhausted", "pending_deploy", "overloaded", "try again", "too many requests")
@@ -72,14 +75,20 @@ class ApiModel:
         print(f"  retry {attempt + 1} in {delay}s ({str(err)[:160]})", file=sys.stderr, flush=True)
         time.sleep(delay)
 
-    def generate(self, row: dict, msgs: list[dict]) -> dict:
-        if self.max_cost and self.cost >= self.max_cost:
+    def generate(self, row: dict, msgs: list[dict], temperature: float | None = None) -> dict:
+        with self._lock:
+            if self.max_cost and self.cost >= self.max_cost:
+                over = True
+            else:
+                over = False
+        if over:
             return {"reply": "", "error": f"cost cap ${self.max_cost} reached"}
         if self.images and row.get("ref"):
             data = base64.b64encode(Path(row["ref"]["png"]).read_bytes()).decode()
             msgs = msgs[:-1] + [{"role": "user", "content": [{"type": "text", "text": msgs[-1]["content"]},
                                                           {"type": "image_url", "image_url": {"url": "data:image/png;base64," + data}}]}]
-        body = {"model": self.model, "messages": msgs, "max_tokens": self.max_tokens, "temperature": self.temperature}
+        temp = self.temperature if temperature is None else temperature
+        body = {"model": self.model, "messages": msgs, "max_tokens": self.max_tokens, "temperature": temp}
         if "openrouter.ai" in self.base_url:
             body["usage"] = {"include": True}
         headers = {"Content-Type": "application/json"}
@@ -119,9 +128,12 @@ class ApiModel:
             return {"reply": "", "error": last_err or "no response"}
         ch = j["choices"][0]
         u = j.get("usage", {})
-        self.cost += float(u.get("cost") or 0)
-        self.tokens_out += int(u.get("completion_tokens") or 0)
-        return {"reply": ch["message"].get("content") or "", "out_tokens": u.get("completion_tokens"), "cost": u.get("cost"),
+        cost = float(u.get("cost") or 0)
+        tok = int(u.get("completion_tokens") or 0)
+        with self._lock:
+            self.cost += cost
+            self.tokens_out += tok
+        return {"reply": ch["message"].get("content") or "", "out_tokens": tok, "cost": cost,
                 "latency_s": round(time.time() - t0, 1), "finish": ch.get("finish_reason")}
 
 
@@ -176,7 +188,7 @@ def summarize(rows: list[dict]) -> dict:
     refs = [r for r in rows if r.get("is_ref")]
     cmp_all = [r["check"].get("compare", {}).get("score", 0.0) if r["check"].get("render") else 0.0 for r in refs]
     cmp_ok = [r["check"]["compare"]["score"] for r in refs if r["check"].get("compare")]
-    return {
+    out = {
         "n": len(rows),
         "tsc": rate(lambda r: r["check"]["tsc"]),
         "run": rate(lambda r: r["check"]["exec"]),
@@ -189,6 +201,13 @@ def summarize(rows: list[dict]) -> dict:
         "truncated": sum(1 for r in rows if r.get("finish") == "length"),
         "api_errors": sum(1 for r in rows if r.get("error")),
     }
+    if any("n_attempts" in r for r in rows):
+        n = max(1, len(rows))
+        out["mean_attempts"] = round(sum(r.get("n_attempts") or 1 for r in rows) / n, 2)
+        out["mean_loop_tokens"] = round(sum(r.get("loop_tokens") or 0 for r in rows) / n)
+        out["mean_cost_per_scene"] = round(sum(r.get("loop_cost") or 0 for r in rows) / n, 6)
+        out["passed_on_first"] = round(sum(1 for r in rows if r.get("chosen_kind") == "sample" and r["check"].get("ok")) / n, 4)
+    return out
 
 
 def main():
@@ -210,6 +229,11 @@ def main():
     ap.add_argument("--batch", type=int, default=8, help="hf generation batch size")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--out", default=str(HERE / "results"))
+    ap.add_argument("--loop", action="store_true",
+                    help="generate-check-repair: up to 3 repair turns on checker errors, then up to 4 fresh samples at --resample-temperature")
+    ap.add_argument("--repair-rounds", type=int, default=3)
+    ap.add_argument("--resamples", type=int, default=4)
+    ap.add_argument("--resample-temperature", type=float, default=0.7)
     a = ap.parse_args()
     data = Path(a.data)
     out = Path(a.out) / a.name
@@ -228,30 +252,43 @@ def main():
         model = HfModel(mid, a.adapter, a.max_tokens, a.batch)
     else:
         sys.exit("--model must start with api:, featherless:, hf: or oracle:")
-    summary = {"name": a.name, "model": a.model, "adapter": a.adapter, "docs": a.docs, "images": a.images, "splits": {}}
+    summary = {"name": a.name, "model": a.model, "adapter": a.adapter, "docs": a.docs, "images": a.images, "loop": a.loop, "splits": {}}
     all_rows = []
     for split in a.splits.split(","):
         rows = load(data, split, a.limit)
         msgs = [prompt_messages(r, a.docs) for r in rows]
-        print(f"[{split}] generating {len(rows)} replies", file=sys.stderr, flush=True)
-        if kind == "hf":
-            gens = model.generate_many(msgs)
-        else:
-            with ThreadPoolExecutor(a.concurrency) as ex:
-                gens = list(ex.map(lambda p: model.generate(*p), zip(rows, msgs)))
-        items = []
-        for r, g in zip(rows, gens):
-            code = check.extract_code(g["reply"]) if g["reply"] else "// no reply\n"
-            it = {"id": r["id"], "code": code}
-            if r.get("ref"):
-                it.update(ref={"png": r["ref"]["png"]}, t=0)
-            items.append(it)
-        res = check.check_batch(items, HERE / ".work" / f"eval-{a.name}-{split}", jobs=a.jobs, t=0.5, width=384)
+        print(f"[{split}] generating {len(rows)} replies" + (" [loop]" if a.loop else ""), file=sys.stderr, flush=True)
         recs = []
-        for r, g, c in zip(rows, gens, res):
-            rec = {"id": r["id"], "split": split, "tier": r.get("tier"), "hero": r.get("hero"), "is_ref": bool(r.get("ref")), "prompt": r["prompt"],
-                   "check": c, **{k: v for k, v in g.items() if k != "reply"}, "reply": g["reply"]}
-            recs.append(rec)
+        if a.loop:
+            import loop as loopmod
+            def one(r, m):
+                work = HERE / ".work" / f"eval-{a.name}-{split}-{r['id']}"
+                g = loopmod.run_loop(model, r, m, work, repair_rounds=a.repair_rounds, resamples=a.resamples,
+                                     resample_temperature=a.resample_temperature, t=0 if r.get("ref") else 0.5, width=384)
+                rec = {"id": r["id"], "split": split, "tier": r.get("tier"), "hero": r.get("hero"), "is_ref": bool(r.get("ref")),
+                       "prompt": r["prompt"], **{k: v for k, v in g.items()}}
+                print(f"  {r['id']} attempts={g['n_attempts']} passed={g['passed']} kind={g['chosen_kind']} "
+                      f"stage={loopmod.stage(g['check'])} loop_cost={g['loop_cost']}", file=sys.stderr, flush=True)
+                return rec
+            with ThreadPoolExecutor(a.concurrency) as ex:
+                recs = list(ex.map(lambda p: one(*p), zip(rows, msgs)))
+        else:
+            if kind == "hf":
+                gens = model.generate_many(msgs)
+            else:
+                with ThreadPoolExecutor(a.concurrency) as ex:
+                    gens = list(ex.map(lambda p: model.generate(*p), zip(rows, msgs)))
+            items = []
+            for r, g in zip(rows, gens):
+                code = check.extract_code(g["reply"]) if g["reply"] else "// no reply\n"
+                it = {"id": r["id"], "code": code}
+                if r.get("ref"):
+                    it.update(ref={"png": r["ref"]["png"]}, t=0)
+                items.append(it)
+            res = check.check_batch(items, HERE / ".work" / f"eval-{a.name}-{split}", jobs=a.jobs, t=0.5, width=384)
+            for r, g, c in zip(rows, gens, res):
+                recs.append({"id": r["id"], "split": split, "tier": r.get("tier"), "hero": r.get("hero"), "is_ref": bool(r.get("ref")),
+                             "prompt": r["prompt"], "check": c, **{k: v for k, v in g.items() if k != "reply"}, "reply": g["reply"]})
         with open(out / f"{split}.jsonl", "w") as f:
             for rec in recs:
                 f.write(json.dumps(rec) + "\n")
