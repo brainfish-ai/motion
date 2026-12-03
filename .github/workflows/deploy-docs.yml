@@ -79,6 +79,8 @@ jobs:
         run: npm run check -w @motion-sdk/docs
 
       - name: Build static website export
+        env:
+          DOCS_URL: ${{ vars.DOCS_URL }}
         run: npm run build -w @motion-sdk/docs
 
       - name: Verify exported static assets
