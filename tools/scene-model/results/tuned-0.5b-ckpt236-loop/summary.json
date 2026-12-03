@@ -1,0 +1,63 @@
+{
+  "name": "tuned-0.5b-ckpt236-loop",
+  "model": "featherless:brainfish/motion-scene-coder-0.5b-ckpt236",
+  "adapter": null,
+  "docs": false,
+  "images": false,
+  "loop": true,
+  "splits": {
+    "eval_iid": {
+      "n": 20,
+      "tsc": 1.0,
+      "run": 1.0,
+      "valid": 1.0,
+      "render_ok": 1.0,
+      "n_ref": 4,
+      "compare_mean": 0.8702,
+      "compare_mean_when_rendered": 0.8702,
+      "mean_out_tokens": 2150,
+      "truncated": 0,
+      "api_errors": 0,
+      "mean_attempts": 2.5,
+      "mean_loop_tokens": 10945,
+      "mean_cost_per_scene": 0.001092,
+      "passed_on_first": 0.75
+    },
+    "eval_ood": {
+      "n": 20,
+      "tsc": 0.95,
+      "run": 0.95,
+      "valid": 0.95,
+      "render_ok": 0.95,
+      "n_ref": 4,
+      "compare_mean": 0.304,
+      "compare_mean_when_rendered": 0.304,
+      "mean_out_tokens": 2945,
+      "truncated": 1,
+      "api_errors": 0,
+      "mean_attempts": 3.7,
+      "mean_loop_tokens": 12420,
+      "mean_cost_per_scene": 0.001309,
+      "passed_on_first": 0.45
+    }
+  },
+  "overall": {
+    "n": 40,
+    "tsc": 0.975,
+    "run": 0.975,
+    "valid": 0.975,
+    "render_ok": 0.975,
+    "n_ref": 8,
+    "compare_mean": 0.5871,
+    "compare_mean_when_rendered": 0.5871,
+    "mean_out_tokens": 2548,
+    "truncated": 1,
+    "api_errors": 0,
+    "mean_attempts": 3.1,
+    "mean_loop_tokens": 11683,
+    "mean_cost_per_scene": 0.001201,
+    "passed_on_first": 0.6
+  },
+  "cost_usd": 0.048,
+  "note": "eval_hard did not finish: the job hung for 20+ minutes with no progress after hard00\u2013hard03 and was stopped. overall is iid+ood only (n=40)."
+}
