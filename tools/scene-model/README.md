@@ -111,3 +111,23 @@ For rounds 2+, sample several replies per training prompt from the tuned model, 
 - The reference tasks are rendered from the same primitives, plus two real demo photos. A model can score well
   on the synthetic ones by learning the prop library; the OOD split and `eval_hard` test generalisation.
 - The compare score measures silhouette, palette and hash match from one camera, not 3D correctness.
+
+## Phase 2 continue-train (not started)
+
+A one-epoch continued LoRA, mixing the original train set with rejection-sampled
+passing loop replies on *new* prompts (`build_rs.py`, `config-rs.yaml`). GPU spend
+needs Ajain's approval in the Tiny Model bot chat; do not start this run here.
+
+```bash
+# on this box (CPU / Featherless only): write new prompts, then score them with --loop
+python3 tools/scene-model/build_rs.py --prompts 300 --out /var/tmp/scene-model/data
+python3 tools/scene-model/eval.py --model featherless:brainfish/motion-scene-coder-0.5b --loop \
+    --data /var/tmp/scene-model/data --splits rs_prompts --name rs-loop --max-tokens 6144 \
+    --temperature 0.2 --concurrency 4 --max-cost 1
+python3 tools/scene-model/build_rs.py --from-results tools/scene-model/results/rs-loop --out /var/tmp/scene-model/data
+# on the GPU host, after approval (~$5 cap, one epoch, resume the chosen adapter):
+# copy train_rs.jsonl to <data>/train.jsonl and the adapter to init_adapter:
+cd tools/scene-model && python3 train_lora.py --config config-rs.yaml --merge
+```
+
+`build_rs.py` refuses eval_iid / eval_ood / eval_hard prompts so the mix cannot leak the held-out set.
