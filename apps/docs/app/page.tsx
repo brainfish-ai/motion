@@ -1,59 +1,34 @@
+import type { Metadata } from "next"
 import Link from "next/link"
+import { HomeDemo } from "@/components/home-demo"
+import { HomeGallery } from "@/components/home-gallery"
+import { CopyButton } from "@/components/copy-button"
+import { Quickstart } from "@/components/quickstart"
 
-const points = [
-  ["A JSON scene spec", "Nodes, materials, lights, shots, keyframes, springs, particles, terrain, water and text in one document. `{}` is a valid scene."],
-  ["Streamed patches", "RFC 6902 patches that render as they arrive. A transform patch updates one instance slot."],
-  ["Errors with fixes", "Every issue has a JSON Pointer path and a suggested fix, often a ready patch."],
-  ["Deterministic renders", "Same spec, same seed, same pixels, in the browser, natively and in CI."],
-  ["One small runtime", "About 289 kB brotli on WebGPU, with the timeline, text, particles and post effects included."],
-  ["Native and headless", "MP4, GIF and PNG from the CLI, with social presets, captions and loop checks."],
+export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } }
+const prompt = "Read https://motionsdk.dev/llms.txt and use the motion-sdk skill to build a scene. Start with a small typed scene, validate it, verify the motion, and inspect rendered frames before exporting."
+const pieces = [
+  ["Scenes", "Objects, transforms, and a camera. One document, with useful defaults.", "/docs/concepts/scene-document"],
+  ["Materials", "Clay, chrome, glass. A surface and a light rig, without shader code.", "/docs/features/materials"],
+  ["Timelines", "Keyframes, easing, and springs. Motion you can inspect at any time.", "/docs/features/timeline"],
+  ["Cameras", "Frame a subject, follow a path, or cut between shots.", "/docs/features/shots"],
+  ["Interactions", "Turn pointer, keyboard, and scroll input into state changes.", "/docs/features/state-machines"],
+  ["Patches", "Build a scene a little at a time, with errors your agent can act on.", "/docs/concepts/streaming"],
 ]
 
 export default function Home() {
-  return (
-    <main className="container flex-1 pb-24">
-      <section className="mx-auto max-w-3xl pt-20 pb-14 text-center">
-        <h1 className="text-[40px] leading-[1.1] font-medium tracking-[-0.03em] text-balance sm:text-[52px]">
-          An agent-native alternative to Three.js
-        </h1>
-        <p className="mx-auto mt-5 max-w-2xl text-lg text-foreground/65 text-balance">
-          Written in Rust on WebGPU. Agents write a JSON scene, or stream it as
-          patches. Motion SDK checks every step and renders the same pixels every
-          time, live in the browser or headless to MP4.
-        </p>
-        <div className="mt-8 flex justify-center gap-3">
-          <Link href="/docs" className="bg-foreground px-4 py-2 text-sm font-medium text-background hover:bg-foreground/85">
-            Get Started
-          </Link>
-          <Link href="/docs/agents/skills" className="border border-border px-4 py-2 text-sm font-medium hover:bg-foreground/[0.04]">
-            Agent Skills
-          </Link>
-        </div>
-        <pre className="mx-auto mt-8 inline-block border border-border bg-card px-4 py-2 text-start font-mono text-[13px]">
-          npx skills@latest add brainfish-ai/motion
-        </pre>
-      </section>
-      <section className="mx-auto grid max-w-5xl gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-        {points.map(([title, body]) => (
-          <div key={title} className="bg-background p-6">
-            <h2 className="font-medium">{title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-foreground/65">{body.replace(/`/g, "")}</p>
-          </div>
-        ))}
-      </section>
-      <section className="mx-auto mt-16 max-w-5xl">
-        <h2 className="text-xl font-medium tracking-[-0.01em]">Viral Opus 5.6 animations, rebuilt as scenes</h2>
-        <p className="mt-2 text-foreground/65">
-          The original Three.js render on the left, Motion SDK on the right. See the{" "}
-          <Link href="/docs/guides/performance" className="underline underline-offset-2">numbers</Link>.
-        </p>
-        <div className="mt-6 flex flex-col gap-4">
-          {["night-airport", "snowplow", "tank", "live-city"].map((name) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={name} src={`/benchmarks/${name}.jpg`} alt={`${name}: original and Motion SDK side by side`} className="w-full border border-border" />
-          ))}
-        </div>
-      </section>
-    </main>
-  )
+  return <main id="main-content" className="home">
+    <section className="home-hero">
+      <h1>A library of motion for agents to build scenes, animations, and interactive worlds.</h1>
+      <div className="home-intro"><div><p>Give an agent a finished animation and it can change the animation.</p><p>Give it the pieces — <strong>a scene, a material, a timeline, a camera</strong> — and it can build something you haven’t imagined yet.</p></div><div><p>Motion SDK turns those pieces into a small, declarative scene. Your agent composes it. The engine validates it and brings it to life, in the browser or as a rendered video.</p><div className="home-actions"><Link href="/docs" className="button button-primary">Read the docs</Link><CopyButton text={prompt} /></div></div></div>
+    </section>
+    <section className="home-section" aria-labelledby="pieces-title"><h2 id="pieces-title">The pieces that make<br />a scene move.</h2><p className="section-intro">Your agent describes what happens. Motion SDK handles how it gets rendered. Combine the same pieces into a product film, an interactive diagram, or a world.</p><div className="capability-list">{pieces.map(([name, description, href]) => <Link key={name} href={href}><strong>{name}</strong><span>{description}</span></Link>)}</div></section>
+    <section className="home-section" aria-labelledby="workflow-title"><h2 id="workflow-title">How do you build with it?<br />Ask your agent.</h2><p className="section-intro">Start with a small brief. Make one thing move. Then check it, change it, and build from there.</p>
+      <div className="workflow"><div><h3><span>1</span>Describe the motion.</h3><p>“Move a sphere across the scene. Ease it in and out, change its color, and give it a little squash.”</p></div><div><h3><span>2</span>Compose a scene.</h3><p>The agent writes typed TypeScript, then validates the scene. Geometry, materials, and three tracks become one inspectable document.</p></div><div><h3><span>3</span>Play it. Check it. Ship it.</h3><p>This authored demonstration runs in the actual Motion SDK renderer. Pause, scrub, or copy the JSON to keep building.</p></div></div>
+      <HomeDemo />
+    </section>
+    <section className="home-section" aria-labelledby="gallery-title"><h2 id="gallery-title">A few places<br />your agent can start.</h2><p className="section-intro">These are real Motion SDK renders. Each example is a scene you can read, change, and combine with something else.</p><HomeGallery /><p className="mt-8"><Link href="/demos" className="button">Play the live demos →</Link></p></section>
+    <section className="home-section home-setup" aria-labelledby="agents-title"><div><h2 id="agents-title">Give your agent<br />a little direction.</h2><p className="section-intro">The skill teaches scene authoring, lighting, motion, and the feedback loop: validate, verify, render, inspect, repeat.</p><p className="section-intro">The docs are available as Markdown too. No screenshots needed to learn the API.</p><div className="home-actions"><Link className="button" href="/docs/agents">Build with an agent</Link><a className="button" href="/llms.txt">Read llms.txt</a></div></div><Quickstart /></section>
+    <section className="home-section home-end"><h2>Make something move.</h2><div className="home-actions"><Link href="/docs" className="button button-primary">Start building</Link><Link href="/docs/features" className="button">Explore the library</Link></div></section>
+  </main>
 }

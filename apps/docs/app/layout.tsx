@@ -3,22 +3,29 @@ import { GeistMono } from "geist/font/mono"
 import { GeistSans } from "geist/font/sans"
 import type { ReactNode } from "react"
 import { SiteHeader } from "@/components/site-header"
+import { SiteFooter } from "@/components/site-footer"
 import "./global.css"
 
 const DESCRIPTION =
-  "An agent-native alternative to Three.js, written in Rust on WebGPU. Agents write JSON scenes; Motion SDK validates and renders them the same way every time."
+  "A library of motion for agents to build scenes, animations, and interactive worlds. Compose, validate, and render with Motion SDK."
 
 export const metadata: Metadata = {
   title: { default: "Motion SDK", template: "%s · Motion SDK" },
   description: DESCRIPTION,
+  metadataBase: new URL("https://motionsdk.dev"),
+  openGraph: { title: "Motion SDK", description: DESCRIPTION, siteName: "Motion SDK", type: "website" },
+  twitter: { card: "summary", title: "Motion SDK", description: DESCRIPTION },
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <head><script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('motion-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}` }} /></head>
       <body className="flex min-h-dvh flex-col bg-background font-sans text-foreground antialiased">
+        <a href="#main-content" className="skip-link">Skip to content</a>
         <SiteHeader />
         {children}
+        <SiteFooter />
       </body>
     </html>
   )

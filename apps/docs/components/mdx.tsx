@@ -2,6 +2,7 @@ import Link from "next/link"
 import type { ComponentProps, ReactNode } from "react"
 import { ErrorCode } from "./error-code"
 import { Example } from "./example"
+import { Quickstart } from "./quickstart"
 import { SchemaTable } from "./schema-table"
 import { TypeIndex } from "./type-index"
 
@@ -109,6 +110,7 @@ export function getMDXComponents() {
     Cards,
     Card,
     Callout,
+    Quickstart,
     Steps,
     Example,
     SchemaTable,
