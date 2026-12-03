@@ -8,6 +8,9 @@ export const sections = [
   { id: "agents", title: "Agents", href: "/docs/agents" },
 ] as const
 
+// Header-only links that are not docs sections (no sidebar).
+export const extraNav = [{ id: "demos", title: "Demos", href: "/demos" }] as const
+
 export type Section = (typeof sections)[number]["id"]
 
 export function sectionOf(slugs: string[]): Section {

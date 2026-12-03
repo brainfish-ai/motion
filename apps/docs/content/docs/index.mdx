@@ -1,36 +1,46 @@
 ---
 title: Get Started
-description: Install the CLI, give your agent the skills, and render your first scene in a minute.
+description: A library of motion for agents to build scenes, animations, and interactive worlds.
 ---
 
-Motion SDK is an agent-native alternative to Three.js, written in Rust on WebGPU. Your agent writes a scene as JSON, or streams it as small patches. Motion SDK checks every step, answers mistakes with a fix, and renders the same pixels every time: live in the browser, or headless to MP4, GIF and PNG.
+Start with typed TypeScript, not renderer code. Motion SDK turns a scene document into a live browser experience or a rendered export. JSON and streaming patches carry the same scene data when your agent needs to build incrementally.
 
-New here? The [Introduction](/docs/concepts) explains why it exists and how it fits together.
+New here? The [Introduction](/docs/concepts) explains how it fits together.
 
 ## Quick Start
 
-Install the CLI from the repo. You need Rust and any GPU, or a software Vulkan driver like Mesa lavapipe.
+Install the CLI from the repository. You need Rust and a supported GPU or a software Vulkan driver such as Mesa lavapipe for rendering.
 
 ```bash
 git clone https://github.com/brainfish-ai/motion && cd motion
 cargo install --locked --path crates/motion-sdk-cli
 ```
 
-Give your agent the skills:
+Give your agent the [skills](/docs/agents/skills), then copy the setup prompt:
 
 ```bash
 npx skills@latest add brainfish-ai/motion
 ```
 
-Then ask it for a scene:
-
 ```text
-Use motion-sdk to make a 6 second seamless loop for X: a neon torus knot
-spinning inside a ring of chrome spheres, with the hook "Made by an agent".
-Validate it, render a frame to check it, then export it with the x_1x1 preset.
+Use Motion SDK in this repository to build a six-second seamless loop:
+a blue orb floating above a ring, with a slow orbiting camera.
+Follow the motion-sdk skill. Write typed TypeScript with @motion-sdk/scene,
+validate it, verify the motion against the brief, inspect renders at key
+moments, then export with the x_1x1 preset and inspect the final loop.
 ```
 
-Or render one of the examples yourself:
+For typed authoring, run `npm install` at the repository root. `@motion-sdk/scene` and `@motion-sdk/core` are private workspace packages, not public npm installs. Follow the [TypeScript SDK](/docs/concepts/typescript) guide inside the checkout.
+
+## Build, Check, Look
+
+1. **Write typed TypeScript.** Use `defineScene` and presets, then type-check and serialize to JSON.
+2. **Validate the scene.** Fix structural errors before checking motion.
+3. **Verify the brief.** Turn expected movement and timing into checks.
+4. **Inspect renders.** Look at frames at key moments; fix and rerun the checks.
+5. **Export.** Choose the output format and preset only after inspection.
+
+Follow [Build With an Agent](/docs/agents/build-with-an-agent) for the commands, or render a repository example:
 
 ```bash
 motion-sdk render examples/viral-x-loop.json --export x_square
