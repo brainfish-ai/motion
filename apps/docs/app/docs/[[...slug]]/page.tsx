@@ -67,8 +67,9 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
           <Sidebar nodes={nodes} />
         </div>
       </aside>
-      <div className="min-w-0 flex-1">
-        <article className="mx-auto w-full max-w-3xl px-6 pt-10 pb-24 sm:px-10">
+      <main id="main-content" className="min-w-0 flex-1">
+        <details className="mobile-docs"><summary>In this section</summary><Sidebar nodes={nodes} /></details>
+        <article className="mx-auto w-full max-w-3xl px-6 pt-12 pb-24 sm:px-10">
           <header className="mb-8">
             <h1 className="text-[28px] leading-tight font-medium tracking-[-0.02em] text-balance">
               {page.data.title}
@@ -92,8 +93,9 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
               </Link>
             )}
           </nav>
+          <p className="mt-6 text-sm text-subtle"><a href={markdown}>Open as Markdown</a></p>
         </article>
-      </div>
+      </main>
       <Toc toc={page.data.toc} markdown={markdown} />
     </div>
   )
@@ -109,5 +111,5 @@ export async function generateMetadata(props: {
   const { slug = [] } = await props.params
   const page = source.getPage(slug)
   if (!page) notFound()
-  return { title: page.data.title, description: page.data.description }
+  return { title: page.data.title, description: page.data.description, alternates: { canonical: page.url }, openGraph: { title: page.data.title, description: page.data.description, url: page.url } }
 }

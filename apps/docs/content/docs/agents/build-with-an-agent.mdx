@@ -1,19 +1,35 @@
 ---
 title: Build With an Agent
-description: The loop an agent follows to make a scene. Write, validate, verify, render, look, fix.
+description: Write typed scenes, validate them, verify motion, inspect renders, then export.
 ---
 
-Motion SDK is designed so an agent can make a scene without a person checking each step. The scene is data, mistakes come back as fixes, and the agent can render a frame and look at it.
+Give the agent a brief, typed scene tools, and access to rendered images. It writes the scene, checks structure and motion, then inspects the result before exporting. Passing checks does not replace looking at the renders.
 
 <Steps>
 
 ### Give It Context
 
-Install the [skills](/docs/agents/skills) or point the agent at [/llms-full.txt](/docs/agents/llms-txt). Both teach the scene format, the presets and the fix loop. The JSON Schema in `schema/scene.schema.json` lets it check field names.
+Follow the [repository setup](/docs) to install the CLI, then install the [skills](/docs/agents/skills):
+
+```bash
+npx skills@latest add brainfish-ai/motion
+```
+
+Point the agent at the [Markdown docs](/docs/agents/llms-txt) for scene fields, presets, and fixes. The JSON Schema in `schema/scene.schema.json` also describes the fields.
+
+For typed authoring, run `npm install` at the repository root. `@motion-sdk/scene` and `@motion-sdk/core` are private workspace packages, not packages you can install from public npm.
 
 ### Write the Scene
 
-The agent writes the scene as TypeScript with [`@motion-sdk/scene`](/docs/concepts/typescript) and runs `tsc --noEmit`, so typos, wrong presets and wrong value shapes come back as compile errors with suggestions. It can also write the JSON directly, or stream it as [patches](/docs/reference/patch). Start with the camera, lighting and the main shapes. Use presets first. They're short and they look good.
+Start with `defineScene` from [`@motion-sdk/scene`](/docs/concepts/typescript). Build the camera, lighting, and main shapes with presets; run `tsc --noEmit` in the configured authoring project after each edit. Types catch field names and value shapes before runtime validation.
+
+Serialize the module for the CLI (Node 24 supports TypeScript type stripping):
+
+```bash
+node -e 'import("./scene.ts").then((m) => console.log(JSON.stringify(m.default)))' > scene.json
+```
+
+JSON is the scene's transport format. Use it directly or send [RFC 6902 patches](/docs/reference/patch) when streaming incremental changes.
 
 ### Validate
 
@@ -37,11 +53,17 @@ The agent writes the brief down as checks, such as `expect("ball").movesRight({ 
 motion-sdk render scene.json -t 2 -o check.png
 ```
 
-The agent opens the image and compares it with the brief or a reference. Renders are [deterministic](/docs/concepts/determinism), so a change it didn't make never shows up.
+Open the image and compare it with the brief or reference. Inspect frames at the start, key transitions, and end for framing, readability, materials, and motion. [Deterministic rendering](/docs/concepts/determinism) makes comparisons repeatable under the same rendering conditions.
 
-### Fix and Repeat
+### Fix, Recheck, and Export
 
-Change one thing at a time, then render the same frame again. When stills look right, render the export.
+Change one thing at a time, rerun validation and motion checks, then inspect the same frames again. Once they look right, export:
+
+```bash title="Terminal"
+motion-sdk render scene.json --preset x_1x1 --format mp4 -o scene.mp4
+```
+
+`--preset` selects an output preset; `--export <name>` selects a named target in the scene's `exports` map. See [Export](/docs/features/export) for formats, presets, and encoder requirements. Watch the final output too: stills cannot confirm smooth motion or a seamless loop.
 
 </Steps>
 

@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/prepare.mjs && next dev --port ${DOCS_PORT:-5400}",
-    "build": "node scripts/prepare.mjs && next build",
+    "dev": "node --experimental-strip-types --no-warnings scripts/prepare.mjs && next dev --port ${DOCS_PORT:-5400}",
+    "build": "node --experimental-strip-types --no-warnings scripts/prepare.mjs && next build",
     "start": "next start --port ${DOCS_PORT:-5400}",
     "check": "node scripts/check-reference.mjs && node scripts/format-examples.mjs --check",
     "format-examples": "node scripts/format-examples.mjs",
-    "renders": "node scripts/render-examples.mjs"
+    "renders": "node scripts/render-examples.mjs",
+    "render-demos": "node scripts/render-demos.mjs"
   },
   "dependencies": {
     "fumadocs-core": "16.16.2",
