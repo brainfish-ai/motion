@@ -65,6 +65,8 @@ python3 tools/scene-model/eval.py --model hf:Qwen/Qwen2.5-Coder-0.5B-Instruct --
 python3 tools/scene-model/eval.py --model hf:Qwen/Qwen2.5-Coder-0.5B-Instruct --adapter out/scene-model-0.5b-lora --name tuned-0.5b
 # a served model (vLLM, llama.cpp)
 python3 tools/scene-model/eval.py --model api:scene-model --base-url http://localhost:8000/v1 --api-key-env NONE --name tuned-0.5b
+# Featherless-hosted merged model (fp8); uses FEATHERLESS_API_KEY and the training system prompt (no --docs)
+python3 tools/scene-model/eval.py --model featherless:brainfish/motion-scene-coder-0.5b --name tuned-0.5b-featherless --limit 20 --max-tokens 6144 --temperature 0.2 --concurrency 4
 python3 tools/scene-model/compare_models.py tools/scene-model/results > head-to-head.md
 ```
 
