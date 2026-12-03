@@ -1,4 +1,15 @@
 {
   "title": "Concepts",
-  "pages": ["index", "installation", "first-scene", "typescript", "scene-document", "streaming", "validation", "determinism", "runtimes"]
+  "pages": [
+    "index",
+    "why",
+    "installation",
+    "first-scene",
+    "typescript",
+    "scene-document",
+    "streaming",
+    "validation",
+    "determinism",
+    "runtimes"
+  ]
 }

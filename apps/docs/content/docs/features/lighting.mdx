@@ -7,6 +7,12 @@ Start from a rig and add lights only where you need them. Up to 8 lights in tota
 
 <Example name="lighting" caption="dramatic_noir dimmed, with a warm shadowed spot and a blue rim light." />
 
+## In TypeScript
+
+The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
+
+<TsExample file="docs/lighting.ts" />
+
 ## Rigs
 
 `studio_soft` (default), `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key` and `moonlight`. `rig_intensity` scales the whole rig.

@@ -1,0 +1,147 @@
+---
+title: Benchmarks & Comparison
+description: Motion SDK compared with Three.js and with frontier models on bundle size, frame time, draw calls, load time and agent authoring, using only measured numbers.
+---
+
+Every number on this page comes from a measurement committed in this repository. Each section names its source file, the method and the hardware. Where we have no measurement, the page says **not yet measured**.
+
+<Callout type="note">
+Short version: Motion SDK draws batched scenes in far fewer draw calls and is faster on separate cubes and live edits. Three.js is faster on instanced cubes and rigged walkers, and a minimal Three.js app downloads less. Our tuned 0.5B scene model with a repair loop renders 87% of held-out prompts, against 52% for Opus 5 with a cheatsheet.
+</Callout>
+
+## Bundle Size
+
+What a page downloads to show one lit, spinning cube, compressed with brotli. The harness records every JS and wasm response the page fetches ([`benchmarks/vs-threejs/results/bundle.json`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/results/bundle.json), Three.js r187, 2 December 2026).
+
+<BarChart
+  title="Download size of a one-cube app (brotli)"
+  unit=" kB"
+  groups={[
+    { label: "Three.js, WebGLRenderer", bars: [{ label: "three", value: 106.5, kind: "three" }] },
+    { label: "Three.js, WebGPURenderer", bars: [{ label: "three", value: 176.2, kind: "three" }] },
+    { label: "Motion SDK, WebGPU player", bars: [{ label: "motion", value: 275.4, kind: "motion" }] },
+    { label: "Motion SDK, WebGL2 fallback", bars: [{ label: "motion", value: 958.1, kind: "motion" }] },
+  ]}
+  caption="Three.js is smaller here. The Motion SDK player includes the scene validator, timeline, state machines, text, particles and post effects, which Three.js leaves to add-ons or your own code. The WebGL2 fallback is fetched only when the browser has no WebGPU."
+/>
+
+CI also measures the wasm bundles on their own and fails a build that goes over its cap ([`size-limit.json`](https://github.com/brainfish-ai/motion/blob/main/size-limit.json)). Current sizes from the CI run on `main` (`fe78526`):
+
+| Bundle | Brotli | Cap |
+| --- | --- | --- |
+| WebGPU player | 264,211 B | 272,000 B |
+| WebGPU authoring (lazy) | 472,300 B | 475,000 B |
+| WebGL2 fallback (lazy) | 940,989 B | 950,000 B |
+
+## Frame Time
+
+The browser harness in [`benchmarks/vs-threejs`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/README.md) runs the same scenes in Motion SDK and Three.js r187. Frame time is the median interval between presented frames after 30 warm-up frames, with a 1×1 readback so a frame counts only once the GPU has finished it. Each bar is the median of 3 runs in fresh pages.
+
+**Hardware:** Apple M4 Max, headless Chrome 158 (`--gpu` mode, which aborts if the adapter is a software renderer). Sources: [`results/gpu-m4-max/full.csv`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/results/gpu-m4-max/full.csv) for every scene, except the SVG paths rows, which come from the later run after 2D shape batching landed ([`results/gpu-m4-max/svg-batch-after.csv`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/results/gpu-m4-max/svg-batch-after.csv)). Lower is better.
+
+<BenchChart metric="frame" backend="webgpu" title="Frame time p50, WebGPU (ms)" log seriesNames />
+
+| Scene | Motion SDK | Three.js | Faster |
+| --- | --- | --- | --- |
+| Instanced cubes (1,000) | 1.4 ms | 0.9 ms | Three.js |
+| Instanced cubes (10,000) | 2.3 ms | 1.0 ms | Three.js |
+| Instanced cubes (50,000) | 5.8 ms | 1.5 ms | Three.js |
+| Separate cubes (1,000) | 1.0 ms | 6.5 ms | Motion SDK, 6.5× |
+| Separate cubes (10,000) | 2.8 ms | 76.3 ms | Motion SDK, 27× |
+| Lit PBR + shadows | 1.4 ms | 1.2 ms | Three.js, close |
+| SVG paths (500) | 1.3 ms | 6.0 ms naive, 1.2 ms merged | close to merged |
+| SVG paths (2,000) | 1.6 ms | 22.0 ms naive, 1.1 ms merged | close to merged |
+| Rigged walkers (1) | 1.4 ms | 1.0 ms | Three.js |
+| Rigged walkers (20) | 8.5 ms | 1.2 ms | Three.js |
+| Live edits, 100 per frame | 1.3 ms (`setTransforms`) | 3.4 ms (object mutation) | Motion SDK |
+| Live edits, 1,000 per frame | 1.3 ms (`setTransforms`) | 5.6 ms (object mutation) | Motion SDK |
+
+The axis is logarithmic because the separate-cubes gap is large. On WebGL2 the picture is similar: Motion SDK is faster on separate cubes, SVG paths against a naive Three.js scene, and live edits with `setTransforms`. Three.js is faster on instanced cubes and rigged walkers.
+
+| Scene, WebGL2 | Motion SDK | Three.js |
+| --- | --- | --- |
+| Instanced cubes (10,000) | 2.5 ms | 1.1 ms |
+| Separate cubes (10,000) | 3.1 ms | 13.5 ms |
+| Lit PBR + shadows | 1.9 ms | 1.7 ms |
+| SVG paths (2,000) | 1.9 ms | 9.7 ms naive, 2.0 ms merged |
+| Rigged walkers (20) | 11.8 ms | 1.5 ms |
+| Live edits, 1,000 per frame | 1.5 ms (`setTransforms`), 6.6 ms (JSON patches) | 2.4 ms (object mutation) |
+
+## Draw Calls
+
+Draw calls per frame, from the same runs. Motion SDK batches identical geometry and material automatically, and batches static 2D shapes that share a material.
+
+<BenchChart metric="draws" backend="webgpu" title="Draw calls per frame, WebGPU" log seriesNames />
+
+| Scene | Motion SDK | Three.js |
+| --- | --- | --- |
+| Separate cubes (10,000) | 1 | 10,001 |
+| Lit PBR + shadows | 3 | 63 |
+| SVG paths (2,000) | 1 | 4,001 naive, 2 merged |
+| Rigged walkers (20) | 305 | 21 |
+
+## Load Time
+
+Time to first frame: from the start of the page to the frame after the first rendered frame. Same runs, WebGPU.
+
+<BenchChart metric="ttff" backend="webgpu" title="Time to first frame, WebGPU (ms)" log seriesNames />
+
+Motion SDK reaches its first frame sooner on most cube, PBR and live-edit scenes, and much later on rigged walkers (2,140 ms for 20 walkers against 90 ms).
+
+## Agent Authoring Success
+
+How often a model writes a Motion SDK scene that passes the real toolchain: `tsc --strict`, the file runs, `motion-sdk validate --final`, and `motion-sdk render` gives a non-blank frame. The held-out prompts come in three splits of 20: in-distribution, out-of-distribution (props never seen in training) and hard hand-written prompts. Source: [`benchmarks/scene-model-head-to-head.md`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/scene-model-head-to-head.md), from the scene-model work in [PR #102](https://github.com/brainfish-ai/motion/pull/102).
+
+<AuthoringChart metric="renders" />
+
+| Model | Prompts | Type-checks | Renders | Compare score | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Base Qwen2.5-Coder 0.5B | 24 | 0% | 0% | 0.000 | — |
+| Opus 5, no docs (in-distribution only) | 59 | 0% | 0% | 0.000 | $8.77 |
+| Opus 5 + Motion SDK cheatsheet | 60 | 85% | 52% | 0.498 | $12.97 |
+| Tuned 0.5B, no loop | 60 | 75% | 48% | 0.381 | $0.01 |
+| Tuned 0.5B + repair loop | 60 | 83% | 75% | 0.534 | $0.08 |
+| **Tuned 0.5B, checkpoint 472 + repair loop** | 60 | 88% | **87%** | 0.537 | $0.08 |
+
+Caveats from the source: checkpoint 236 with the loop scored 98%, but only on the in-distribution and out-of-distribution splits (40 prompts), because its hard split hung and was stopped. Opus 5 + cheatsheet on the hard split is a lower bound: 5 of 20 replies hit a cost cap and 5 more were cut off. The compare score measures silhouette, palette and hash match against reference images, not 3D correctness.
+
+## Scene Size for Authors
+
+Lines of scene code for the harness scenes, counting non-blank, non-comment lines after formatting both sides with Prettier ([`results/loc.json`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/results/loc.json)).
+
+| Scene | Motion SDK | Three.js |
+| --- | --- | --- |
+| Instanced cubes | 58 lines | 60 lines |
+| Separate cubes | 56 lines | 65 lines |
+| Lit PBR | 70 lines | 70 lines |
+| SVG paths | 33 lines | 71 lines |
+| Live edits | 39 lines | 77 lines |
+| Rigged walkers (crowd) | 58 lines | 180 lines |
+
+The crowd row counts only the code that places the crowd. The rigged soldier it copies is [`examples/ts/rig-walk.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/rig-walk.ts), 127 lines including its checks, while the Three.js character is a primitive capsule figure.
+
+## Feature Coverage
+
+Two audits score Motion SDK against the class lists in the Three.js docs and against Blender's animation and rigging features. Coverage counts supported features as 1 and partial ones as 0.5, over everything that applies.
+
+| Compared with | Supported | Partial | Missing | Not applicable | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| Three.js docs | 131 | 140 | 237 | 325 | 39.6% |
+| Blender animation and rigging | 57 | 62 | 46 | 35 | 53.3% |
+
+Sources: [`results/parity-summary.json`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/results/parity-summary.json) and [`results/blender-parity-summary.json`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/results/blender-parity-summary.json).
+
+## Not Yet Measured
+
+- Frame time on phones, mid-range laptops and Windows or Linux GPUs. All browser numbers here are from one Apple M4 Max.
+- GPU time from timestamp queries. The frame times above are presented-frame intervals.
+- Memory on the GPU (buffers and textures).
+- Headless export time compared with a Three.js capture pipeline.
+- Scene size in tokens against published Three.js source. The viral originals didn't publish theirs.
+
+## Method Notes
+
+- **Software GPU snapshot.** [`results/summary.csv`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/results/summary.csv) is an earlier run on SwiftShader, a software renderer, on a loaded machine. Its absolute frame times are far higher and it is kept as a method check, not used for the charts here.
+- **Walkers are not identical.** Motion uses the repo's rigged soldier; Three.js uses a simpler capsule figure, which flatters Three.js.
+- **Live edits.** `setTransforms` is the fair Motion comparison to Three.js object mutation. JSON patches are a second Motion path and cost more.
+- **Rerun it.** See the [harness README](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/README.md) for `node run.mjs --gpu 1`.

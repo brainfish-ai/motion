@@ -295,7 +295,9 @@ jobs:
       - name: Generated types are up to date with schema/
         run: npm run gen:types -- --check
       - name: Typecheck (includes the @ts-expect-error type tests), the typed examples and the plugins
-        run: npx tsc -p packages/scene && npx tsc -p examples/ts && npx tsc -p packages/plugin-img2scene
+        run: npx tsc -p packages/scene && npx tsc -p examples/ts && npx tsc -p examples/ts/browser && npx tsc -p packages/plugin-img2scene
+      - name: Docs TypeScript examples are up to date
+        run: node scripts/gen-docs-ts.mjs --check
       - run: npm run test:scene
       - run: npm run test:plugins
       - name: Pack each plugin and check the tarball
