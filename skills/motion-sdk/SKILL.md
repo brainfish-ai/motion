@@ -104,8 +104,6 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 
 - Materials: `"shading": "flat"` (faceted matte, low-poly) or `"toon"` with `"bands": 3`; `"outline": {"color": "#111", "width": 0.04}` (world units).
 - `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows). Big scenes under a sun (streets, cities, landscapes over ~50 units) get cascaded shadows automatically: crisp up close and still reaching the far end. Force it with `"cascades": 1` (one map around everything, best for a single subject) to `4`, and cap how far they reach with `"distance": 80`. In the browser, cascades come with the authoring bundle; the lean player uses one map.
-- Pixel art: `post.pixel_art: {"size": 2, "supersample": 2, "palette": ["#07050b", "#2a1d42", "#b02e72", "#ffe0a0"], "dither": 0.5, "outline": 0.8}` draws the scene at 1/`size` of the frame, snaps each art pixel to the palette (OKLab, 2x2 vote) and shows crisp squares. `size` should divide the frame; with TypeScript, `pixelArt({...})` and `duskPalette` from `@motion-sdk/scene`. Docs: [Pixel Art](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/pixel-art.mdx).
-- Gaussian splats (opt-in; CLI and the splat browser bundles only): `"splats": {"spacing": 0.08, "falloff": 1, "shapes": [{"shape": {"box": {"size": [4, 3, 1]}}, "position": [0, 1.5, 0], "color": "#7a5a52"}], "light": {"sun_direction": [-0.5, 0.7, 0.5], "lamps": []}}` samples signed-distance shapes into soft discs with sun, sky and lamp light baked in; `subtract` carves a shape out and `emissive` makes it glow; `src` loads a `.ply`/`.splat`; `falloff` 0 draws solid depth-writing discs that suit `post.pixel_art`. Docs: [Gaussian Splats](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/splats.mdx).
 - `post.color_management: "legacy"` + `"tone_mapping": "none"` reproduces the flat, washed-out look of older three.js demos (colors used as written, no linear-light conversion).
 
 ## Lens and grade (`post`)
@@ -193,6 +191,8 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 
 ## Making it look good
 
+**For anything someone will watch (a launch film, promo, logo sting, demo reel), load `motion-sdk-direction` first.** Write the director's brief, give each shot one hero move, check the banned-looks list, and critique the result from a contact sheet (`node scripts/contact-sheet.mjs scene.json`) with three timestamped defects per round. To fix them, run `node --experimental-strip-types scripts/review.mjs scene.ts`. Each round writes the frames plus `review.md`: per frame, the moving tracks with their source `file:line`, evaluated values and pixel flags. Edit those lines and run it again: it reports which frames changed since the last round. Rendering stills and saying they "look good" is not a review.
+
 - Start from a rig and material presets, then adjust colors.
 - Loops for X: `"loop": "loop"` on the timeline and make every track end where it starts (rotations may end a full turn later). The validator flags loop seams.
 - Put the hook in the first second. In a seamless loop keep it on screen from frame 0 (no `animate_in`, which would pop in again on every loop); use entrances in one-shot slides and clips.
@@ -203,6 +203,7 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 
 Load these for deeper work. Each one links to its docs pages and has a worked example that validates.
 
+- `motion-sdk-direction`: the director's brief, taste rules, banned looks, timing tables and the contact-sheet critique loop. Load before any film or promo.
 - `motion-sdk-scene-authoring`: write a scene from a brief, block it out and check it.
 - `motion-sdk-camera`: framing, lenses, move presets and edits with shots.
 - `motion-sdk-look-dev`: materials, light rigs, sky, fog, water and post.
