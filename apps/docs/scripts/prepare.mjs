@@ -65,4 +65,13 @@ for (const s of sections) {
   if (s.id === "start") continue
   write(`docs/${s.id}/llms.txt`, `# Motion SDK: ${s.title}\n\n${s.pages.map((p) => p.markdown.trim()).join("\n\n---\n\n")}\n`)
 }
+// robots.txt and sitemap.xml. Sitemap URLs are absolute only when DOCS_URL is set.
+write("robots.txt", `User-agent: *\nAllow: /\n${site ? `\nSitemap: ${site}/sitemap.xml\n` : ""}`)
+const urls = ["/", ...ordered.map((p) => p.url)]
+write(
+  "sitemap.xml",
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map((u) => `  <url><loc>${site}${u}</loc></url>`)
+    .join("\n")}\n</urlset>\n`
+)
 console.log(`prepare: wrote ${ordered.length} Markdown pages and llms.txt (${sections.length} sections)`)
