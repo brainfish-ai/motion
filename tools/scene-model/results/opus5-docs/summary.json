@@ -1,0 +1,63 @@
+{
+  "name": "opus5-docs",
+  "model": "api:anthropic/claude-opus-5",
+  "adapter": null,
+  "docs": true,
+  "images": true,
+  "splits": {
+    "eval_iid": {
+      "n": 20,
+      "tsc": 0.9,
+      "run": 0.9,
+      "valid": 0.7,
+      "render_ok": 0.7,
+      "n_ref": 4,
+      "compare_mean": 0.7438,
+      "compare_mean_when_rendered": 0.7438,
+      "mean_out_tokens": 7277,
+      "truncated": 2,
+      "api_errors": 0
+    },
+    "eval_ood": {
+      "n": 20,
+      "tsc": 0.9,
+      "run": 0.9,
+      "valid": 0.7,
+      "render_ok": 0.7,
+      "n_ref": 4,
+      "compare_mean": 0.5025,
+      "compare_mean_when_rendered": 0.5025,
+      "mean_out_tokens": 8510,
+      "truncated": 2,
+      "api_errors": 0
+    },
+    "eval_hard": {
+      "n": 20,
+      "tsc": 0.75,
+      "run": 0.5,
+      "valid": 0.15,
+      "render_ok": 0.15,
+      "n_ref": 2,
+      "compare_mean": 0.0,
+      "compare_mean_when_rendered": null,
+      "mean_out_tokens": 9074,
+      "truncated": 5,
+      "api_errors": 5
+    }
+  },
+  "overall": {
+    "n": 60,
+    "tsc": 0.85,
+    "run": 0.7667,
+    "valid": 0.5167,
+    "render_ok": 0.5167,
+    "n_ref": 10,
+    "compare_mean": 0.4985,
+    "compare_mean_when_rendered": 0.6231,
+    "mean_out_tokens": 8287,
+    "truncated": 9,
+    "api_errors": 5
+  },
+  "cost_usd": 12.9717,
+  "out_tokens": 497223
+}
