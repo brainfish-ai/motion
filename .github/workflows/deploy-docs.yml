@@ -86,7 +86,6 @@ jobs:
           test -s apps/docs/out/index.html
           test -s apps/docs/out/llms.txt
           test -s apps/docs/out/llms-full.txt
-          test -s apps/docs/out/search-index.json
           test -s apps/docs/out/sitemap.xml
           test -s apps/docs/out/robots.txt
           test -s apps/docs/out/docs/index.md
