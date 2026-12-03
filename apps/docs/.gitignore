@@ -8,3 +8,5 @@ public/plugins/
 public/llms.txt
 public/llms-full.txt
 tsconfig.tsbuildinfo
+public/robots.txt
+public/sitemap.xml
