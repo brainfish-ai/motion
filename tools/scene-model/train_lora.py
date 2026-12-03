@@ -24,11 +24,14 @@ def main():
     ap.add_argument("--cpu", action="store_true", help="force CPU, fp32 (smoke test)")
     ap.add_argument("--mode", choices=["lora", "full"])
     ap.add_argument("--merge", action="store_true", help="also save a merged full model at the end")
+    ap.add_argument("--init-adapter", help="resume LoRA training from an existing adapter dir")
     a = ap.parse_args()
     cfg = yaml.safe_load(Path(a.config).read_text())
     for k in ("data", "output_dir", "max_steps", "max_length", "mode"):
         if getattr(a, k.replace("-", "_")) is not None:
             cfg[k] = getattr(a, k)
+    if a.init_adapter:
+        cfg["init_adapter"] = a.init_adapter
     import torch
     from datasets import Dataset
     from peft import LoraConfig
@@ -72,11 +75,20 @@ def main():
         model_init_kwargs={dtype_key: torch.bfloat16 if bf16 else torch.float32, "attn_implementation": "sdpa"},
     )
     peft_cfg = None
-    if cfg["mode"] == "lora":
+    model = cfg["model"]
+    if cfg["mode"] == "lora" and cfg.get("init_adapter"):
+        from peft import PeftModel
+        from transformers import AutoModelForCausalLM
+        dtype = torch.bfloat16 if bf16 else torch.float32
+        base = AutoModelForCausalLM.from_pretrained(cfg["model"], **{dtype_key: dtype})
+        model = PeftModel.from_pretrained(base, cfg["init_adapter"], is_trainable=True)
+        print(f"resuming LoRA from {cfg['init_adapter']}", flush=True)
+        # already a PeftModel: do not pass a fresh LoraConfig
+    elif cfg["mode"] == "lora":
         peft_cfg = LoraConfig(r=cfg["lora_r"], lora_alpha=cfg["lora_alpha"], lora_dropout=cfg["lora_dropout"], bias="none", task_type="CAUSAL_LM",
                               target_modules=cfg["lora_targets"])
-    trainer = SFTTrainer(model=cfg["model"], args=args, train_dataset=ds, peft_config=peft_cfg)
-    if peft_cfg is not None:
+    trainer = SFTTrainer(model=model, args=args, train_dataset=ds, peft_config=peft_cfg)
+    if cfg["mode"] == "lora":
         trainer.model.print_trainable_parameters()
     t0 = time.time()
     trainer.train()

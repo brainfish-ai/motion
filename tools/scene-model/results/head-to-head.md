@@ -32,3 +32,12 @@ Notes:
 - Several no-loop failures were truncations at 6144 tokens. On ood and hard, many no-loop replies type-checked and ran but failed `motion-sdk validate`. The loop is meant to catch both.
 - Opus 5 + cheatsheet `eval_hard` is a lower bound: 5/20 replies hit a $12 cost cap (API errors) and 5 more were truncated. Neither photo reference rendered.
 - Checkpoint-236 was not scored. It would need a separate Hugging Face upload before it can be served on Featherless; local CPU eval is too slow. Training loss fell to 0.05 and flattened after half an epoch, so an earlier checkpoint may generalize better on ood.
+
+- Intermediate checkpoints were merged to fp16 safetensors and uploaded as private HF repos:
+  `brainfish/motion-scene-coder-0.5b-ckpt236` (1 epoch, train loss 0.070) and
+  `brainfish/motion-scene-coder-0.5b-ckpt472` (2 epochs, train loss 0.060). They are not yet
+  in the Featherless catalog (`model_not_found` / 404 as of the upload). The already-served
+  final run `brainfish/motion-scene-coder-0.5b` (step 708) still answers. Ajain may need to
+  add the two new repos on the Featherless Private Models page; once they answer, score them
+  with `eval.py --loop` under a $3 cap and add the rows here. Checkpoint-236 is the leading
+  overfitting check (loss had already flattened by half an epoch).
