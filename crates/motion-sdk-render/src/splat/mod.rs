@@ -111,6 +111,8 @@ pub(crate) struct SplatPass {
     baked: HashMap<String, Arc<Vec<RawSplat>>>,
     /// Loaded files by `src` (colours converted to the working space).
     files: HashMap<String, Arc<Vec<RawSplat>>>,
+    /// Loaded glTF models by `src`, for `meshes`.
+    models: HashMap<String, Arc<crate::model::Model>>,
     wanted: Vec<String>,
     legacy: bool,
 }
@@ -200,6 +202,7 @@ impl SplatPass {
             order: Vec::new(),
             baked: HashMap::new(),
             files: HashMap::new(),
+            models: HashMap::new(),
             wanted: Vec::new(),
             legacy: false,
         }
@@ -218,8 +221,17 @@ impl SplatPass {
         &self.wanted
     }
 
-    /// Decode a `.ply` or `.splat` file for `src`.
+    /// Decode a `.ply`, `.splat` or glTF/GLB (for `meshes`) file for `src`.
     pub fn insert_file(&mut self, src: &str, bytes: &[u8]) -> Result<usize, String> {
+        let head = bytes.iter().find(|b| !b.is_ascii_whitespace());
+        if bytes.starts_with(b"glTF") || head == Some(&b'{') {
+            let mut none =
+                |u: &str| Err(format!("`{u}`: use a .glb or embed buffers as data URIs"));
+            let model = crate::model::Model::parse(bytes, &mut none)?;
+            let n = model.triangle_count();
+            self.models.insert(src.to_string(), Arc::new(model));
+            return Ok(n);
+        }
         let mut splats = load::read(src, bytes)?;
         if !self.legacy {
             for s in &mut splats {
@@ -250,11 +262,40 @@ impl SplatPass {
             };
             let mut all: Vec<RawSplat> = Vec::new();
             let mut base: Option<Arc<Vec<RawSplat>>> = None;
-            if !sp.shapes.is_empty() {
+            let mut inputs: Vec<bake::MeshInput> = Vec::new();
+            for m in &sp.meshes {
+                let Some(model) = self.models.get(&m.src) else {
+                    if !self.wanted.contains(&m.src) {
+                        self.wanted.push(m.src.clone());
+                    }
+                    continue;
+                };
+                if m.parts.is_empty() {
+                    inputs.push(bake::MeshInput {
+                        data: model.select(None, m.fit),
+                        spec: m,
+                        part: Default::default(),
+                    });
+                }
+                for (name, part) in &m.parts {
+                    inputs.push(bake::MeshInput {
+                        data: model.select(Some(name), m.fit),
+                        spec: m,
+                        part: part.clone(),
+                    });
+                }
+            }
+            if !sp.shapes.is_empty() || !inputs.is_empty() {
                 let key = format!(
                     "{id}\u{0}{:?}\u{0}{}\u{0}{}",
                     sp.shapes, sp.spacing, sp.falloff
-                ) + &format!("{:?}{}", sp.light, self.legacy);
+                ) + &format!(
+                    "{:?}{}{:?}{}",
+                    sp.light,
+                    self.legacy,
+                    sp.meshes,
+                    inputs.len()
+                );
                 let legacy = self.legacy;
                 let cloud = self
                     .baked
@@ -262,6 +303,15 @@ impl SplatPass {
                     .or_insert_with(|| {
                         let mut out = Vec::new();
                         bake::sample(
+                            &sp.shapes,
+                            sp.spacing,
+                            sp.falloff,
+                            sp.light.as_ref(),
+                            &|c| working(c, legacy),
+                            &mut out,
+                        );
+                        bake::sample_meshes(
+                            &inputs,
                             &sp.shapes,
                             sp.spacing,
                             sp.falloff,

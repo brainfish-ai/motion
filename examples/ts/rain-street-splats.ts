@@ -3,16 +3,20 @@
  * splats instead of meshes: the street, kerb, buildings, doorways, windows,
  * bench and lamp post are signed-distance shapes sampled into splats, with
  * the moonlight, the neon, the doorway glow and the street lamp baked into
- * their colours (soft shadows included). The car, the woman, the rain, the
- * neon letters and the lamp's light shaft stay meshes and particles, and
- * the whole frame still goes through `post.pixel_art`.
+ * their colours (soft shadows included). The woman and the parked sedan are
+ * modelled meshes (`@motion-sdk/scene/kits`) that the splat pass samples too
+ * (`splats.meshes`), so the same light falls on them. The driving wagon, the
+ * rain, the neon letters and the lamp's light shaft stay meshes and
+ * particles, and the whole frame still goes through `post.pixel_art`.
  *
  *   node examples/ts/rain-street-splats.ts > examples/rain-street-splats.json
  *
  * Splats are opt-in: render it with the CLI or the splat browser bundles.
  */
 import { defineScene, type Color, type Node, type SplatShape, type Vec3 } from "@motion-sdk/scene";
+import { partSplatMesh } from "@motion-sdk/scene/kits";
 import street from "./rain-street.ts";
+import { sedanKit, tip, woman, womanAt } from "./rain-street-cast.ts";
 
 // What the splats replace: every static piece of the street's architecture.
 const replaced = new Set([
@@ -22,6 +26,7 @@ const replaced = new Set([
 ]);
 const nodes: Record<string, Node> = {};
 for (const [id, node] of Object.entries(street.nodes ?? {})) {
+  if (id.startsWith("woman_") || id.startsWith("sedan_") || id === "woman" || id === "sedan") continue;
   if (replaced.has(id) || id.startsWith("awning_rib") || id.startsWith("window_bar")) continue;
   nodes[id] = node;
 }
@@ -65,11 +70,45 @@ shapes.push({ shape: { cylinder: { radius: 0.08, height: 6.6 } }, position: [2.4
 box([0.08, 0.08, 0.9], [2.4, 6.55, -2.8], "#3a3644", { spacing: 0.04 });
 box([0.08, 0.08, 0.5], [0.25, 4.25, -5.65], "#3a3644", { spacing: 0.04 });
 
+// The woman and the sedan, as sampled meshes. `smoke` was parented to the woman.
+nodes.smoke = { ...nodes.smoke, parent: undefined, transform: { position: [womanAt[0] + tip[0], womanAt[1] + tip[1], womanAt[2] + tip[2]] } };
+const person = partSplatMesh(
+  woman.parts,
+  {
+    skin: { color: "#d8a088", noise: 0.12, noise_scale: 0.05 },
+    hair: { color: "#1a1216" },
+    top: { color: "#a8304a", noise: 0.15, noise_scale: 0.06 },
+    bottom: { color: "#a8304a", noise: 0.15, noise_scale: 0.06 },
+    shoes: { color: "#141014" },
+    eye: { color: "#1a1210" },
+    cigarette: { color: "#e8e4dc" },
+    ember: { color: "#ff8a30", emissive: true },
+  },
+  { position: womanAt, spacing: 0.022 },
+);
+const parked = partSplatMesh(
+  sedanKit.parts,
+  {
+    paint: { color: "#6a7080", noise: 0.08, noise_scale: 0.4 },
+    glass: { color: "#14141c" },
+    trim: { color: "#26262c" },
+    chrome: { color: "#9a9aa4" },
+    tyre: { color: "#0d0d10" },
+    rim: { color: "#8a8e98" },
+    headlight: { color: "#9a9aa4" },
+    taillight: { color: "#5a1018" },
+    plate: { color: "#a8a8a0" },
+    underbody: { color: "#08080a" },
+  },
+  { position: [0.3, 0, -1.75], rotation: [0, 90, 0], spacing: 0.032 },
+);
+
 nodes.street_splats = {
   splats: {
     spacing: 0.1,
     falloff: 0,
     shapes,
+    meshes: [person, parked],
     light: {
       sun_direction: [-0.35, 0.8, 0.5],
       sun_color: "#7a86d8",

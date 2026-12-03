@@ -6157,6 +6157,118 @@
       },
       "type": "object"
     },
+    "SplatMesh": {
+      "additionalProperties": false,
+      "description": "A glTF/GLB model whose surface is sampled into splats.",
+      "properties": {
+        "fit": {
+          "description": "Scale the model so its largest side is this long, standing on its\nbase (as `model.fit` does).",
+          "format": "float",
+          "maximum": 1000.0,
+          "minimum": 0.001,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parts": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SplatPart"
+          },
+          "description": "Colour and noise per glTF mesh or node name. Only the named parts\nare sampled; when empty, every part is, in the default grey.",
+          "type": "object"
+        },
+        "position": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Offset of the model in the node's space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "rotation": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Euler rotation in degrees (XYZ).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "scale": {
+          "default": 1.0,
+          "description": "Uniform scale.",
+          "format": "float",
+          "maximum": 1000.0,
+          "minimum": 0.001,
+          "type": "number"
+        },
+        "spacing": {
+          "description": "Splat spacing for this model. Defaults to the cloud's `spacing`.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.01,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "The model: a path relative to the scene, a URL (browser) or a\n`data:model/gltf-binary;base64,` URI.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "type": "object"
+    },
+    "SplatPart": {
+      "additionalProperties": false,
+      "description": "Look of one part of a [`SplatMesh`].",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#cccccc",
+          "description": "Surface colour."
+        },
+        "emissive": {
+          "default": false,
+          "description": "Glows: skips the baked light.",
+          "type": "boolean"
+        },
+        "noise": {
+          "default": 0.0,
+          "description": "Colour variation from 3D noise, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "noise_scale": {
+          "default": 0.30000001192092896,
+          "description": "Size of the noise features in world units.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.01,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "SplatSdf": {
       "description": "A signed-distance primitive, centred on the shape's position. Single\nkey, like the mesh geometries.",
       "oneOf": [
@@ -6425,6 +6537,13 @@
             }
           ],
           "description": "Light baked into the procedural splats' colours once, when the\nscene loads: sun with soft shadows, sky and lamps. Without it the\nsplats keep their plain shape colours."
+        },
+        "meshes": {
+          "description": "Triangle meshes (glTF or GLB: Blender and modelling-kit exports)\nsampled into splats at the cloud's spacing, with the cloud's baked\n`light`. The shapes' signed-distance field casts their shadows.",
+          "items": {
+            "$ref": "#/$defs/SplatMesh"
+          },
+          "type": "array"
         },
         "opacity": {
           "default": 1.0,

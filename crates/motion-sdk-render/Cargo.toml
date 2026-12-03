@@ -58,7 +58,7 @@ xr = []
 # Gaussian splats (`splats` on nodes): SDF-shape sampling, baked light,
 # .ply/.splat loading and the splat pass. Opt-in: not in the default
 # browser bundles (see the `webgpu-splat` and `webgl-splat` bundles).
-splat = ["motion-sdk-spec/splat"]
+splat = ["motion-sdk-spec/splat", "models"]
 
 [lints]
 workspace = true
