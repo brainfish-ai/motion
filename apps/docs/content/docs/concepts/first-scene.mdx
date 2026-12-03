@@ -128,3 +128,10 @@ The finished scene is [`examples/viral-x-loop.json`](https://github.com/brainfis
   <Card title="The Scene Document" href="/docs/concepts/scene-document" description="The shapes every part of the spec follows." />
   <Card title="Features" href="/docs/features" description="Every feature, with an example and its properties." />
 </Cards>
+
+## In TypeScript
+
+Agents write scenes as typed TypeScript with [`@motion-sdk/scene`](/docs/concepts/typescript). The helpers `defineScene`, `mesh`, `text`, `track`, `key` and `spring` return plain JSON, so a typed scene is the same scene document, checked by the compiler as you type.
+
+<TsExample file="hello-orb.ts" caption="A small typed scene: one chrome orb, a label and a spring." />
+

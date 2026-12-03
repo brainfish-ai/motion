@@ -1,0 +1,67 @@
+{
+  "budget": {
+    "@motion-sdk/core (js, gzip)": 12000,
+    "@motion-sdk/core (wasm, webgpu, brotli)": 300000,
+    "@motion-sdk/core (wasm, webgpu authoring, brotli, lazy)": 465000,
+    "@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)": 940000,
+    "@motion-sdk/react (js, gzip)": 4000,
+    "motion-sdk-spec (wasm, brotli)": 120000
+  },
+  "caps": {
+    "@motion-sdk/core (js, gzip)": 11000,
+    "@motion-sdk/core (wasm, webgpu, brotli)": 272000,
+    "@motion-sdk/core (wasm, webgpu authoring, brotli, lazy)": 475000,
+    "@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)": 950000,
+    "@motion-sdk/core/xr (wasm, webgpu xr, brotli, opt-in)": 272000,
+    "@motion-sdk/core/xr (wasm, webgl2 xr, brotli, opt-in)": 950000,
+    "@motion-sdk/core (wasm, webgpu splats, brotli, opt-in)": 500000,
+    "@motion-sdk/core (wasm, webgl2 splats, brotli, opt-in)": 975000
+  },
+  "measured": {
+    "@motion-sdk/core (wasm, webgpu, brotli)": {
+      "raw": 891987,
+      "gzip": 323326,
+      "brotli": 264211
+    },
+    "@motion-sdk/core (wasm, webgpu authoring, brotli, lazy)": {
+      "raw": 1917197,
+      "gzip": 589868,
+      "brotli": 472300
+    },
+    "@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)": {
+      "raw": 3748861,
+      "gzip": 1189494,
+      "brotli": 940989
+    },
+    "@motion-sdk/core/xr (wasm, webgpu xr, brotli, opt-in)": {
+      "raw": 893846,
+      "gzip": 324092,
+      "brotli": 264907
+    },
+    "@motion-sdk/core/xr (wasm, webgl2 xr, brotli, opt-in)": {
+      "raw": 3750823,
+      "gzip": 1190174,
+      "brotli": 941625
+    },
+    "@motion-sdk/core (wasm, webgpu splats, brotli, opt-in)": {
+      "raw": 2034232,
+      "gzip": 623470,
+      "brotli": 497807
+    },
+    "@motion-sdk/core (wasm, webgl2 splats, brotli, opt-in)": {
+      "raw": 3872008,
+      "gzip": 1222276,
+      "brotli": 965106
+    },
+    "@motion-sdk/core (loader js, gzip)": {
+      "raw": 10321,
+      "gzip": 3922,
+      "brotli": 3524
+    },
+    "@motion-sdk/core (js, gzip)": {
+      "raw": 34940,
+      "gzip": 10669,
+      "brotli": 9519
+    }
+  }
+}

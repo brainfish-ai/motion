@@ -7,6 +7,12 @@ description: Perspective or orthographic, a target to look at, and eight move pr
 
 <Example name="camera" caption="A gold knot with the orbit move." />
 
+## In TypeScript
+
+The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
+
+<TsExample file="docs/camera.ts" />
+
 ## Lens
 
 - `fov`: vertical field of view in degrees. 15 to 30 is a long lens, 50+ is wide.

@@ -1,0 +1,73 @@
+---
+title: Why Motion SDK
+description: Why an agent should write a typed scene instead of a Three.js program, how the pipeline checks it, and what the numbers say today.
+---
+
+AI models can now make striking 3D animations. Usually they write a whole Three.js program to do it, and that has three problems:
+
+- **It costs a lot of tokens.** Every scene is hundreds of lines of setup: renderer, loaders, materials, render loop, resizing, post passes. To change one thing, the agent rewrites most of it.
+- **It isn't deterministic.** Frame timing, `Math.random()` and the browser decide what you see. The same code makes a different video every run, so you can't diff it, test it or export it reliably.
+- **Nothing checks it.** A typo in a property name fails silently. The agent finds out by looking at a black screen, if it can look at all.
+
+Motion SDK replaces the program with a typed scene. The agent describes *what* is in the scene and how it moves, in TypeScript that the compiler checks. The engine owns *how* it's drawn.
+
+## The Pipeline
+
+<Pipeline />
+
+1. **The agent writes typed TypeScript.** [`@motion-sdk/scene`](/docs/concepts/typescript) has types generated from the Rust spec, so a misspelled field or a wrong preset fails `tsc`.
+2. **The checks run.** `tsc --strict`, the engine's [validator](/docs/concepts/validation) and [motion checks](/docs/agents/verify). Each issue comes back with a JSON Pointer path and a `suggested_fix`, so the agent can repair its own output.
+3. **The scene is one JSON document.** It can be streamed as [RFC 6902 patches](/docs/concepts/streaming), and every accepted patch leaves a renderable scene.
+4. **One wgpu renderer draws it.** The same Rust code runs in the browser (WebGPU, with a WebGL2 fallback), natively, and headless in CI. It renders the same pixels every time for the same scene, time and seed.
+
+## Write a Scene
+
+<TsExample file="hello-orb.ts" />
+
+
+## What Agents Produce
+
+<div className="not-prose my-6 grid gap-6 sm:grid-cols-2">
+  <figure className="my-0">
+    <img src="/renders/demos/hello-orb.gif" alt="Hello orb: a chrome orb bobbing on a spring above the word hello" className="my-0 block h-auto w-full border border-border" />
+    <figcaption className="mt-2 text-[13px] text-subtle">Hello orb, from <a href="https://github.com/brainfish-ai/motion/blob/main/examples/ts/hello-orb.ts"><code>examples/ts/hello-orb.ts</code></a></figcaption>
+  </figure>
+  <figure className="my-0">
+    <img src="/renders/demos/viral-x-loop.gif" alt="Viral loop: a neon torus knot spinning in a ring of chrome spheres" className="my-0 block h-auto w-full border border-border" />
+    <figcaption className="mt-2 text-[13px] text-subtle">Viral loop, from <a href="https://github.com/brainfish-ai/motion/blob/main/examples/ts/viral-x-loop.ts"><code>examples/ts/viral-x-loop.ts</code></a></figcaption>
+  </figure>
+  <figure className="my-0">
+    <img src="/renders/demos/city-block.gif" alt="City block: a small low-poly city with traffic" className="my-0 block h-auto w-full border border-border" />
+    <figcaption className="mt-2 text-[13px] text-subtle">City block, from <a href="https://github.com/brainfish-ai/motion/blob/main/examples/ts/city-block.ts"><code>examples/ts/city-block.ts</code></a></figcaption>
+  </figure>
+  <figure className="my-0">
+    <img src="/renders/demos/orbital-booster.webp" alt="Heavy-lift booster lifting off a dusk launch pad" className="my-0 block h-auto w-full border border-border" />
+    <figcaption className="mt-2 text-[13px] text-subtle">Heavy-lift booster, hand-authored in <a href="https://github.com/brainfish-ai/motion/blob/main/examples/ts/orbital-booster.ts"><code>examples/ts/orbital-booster.ts</code></a>, not model output</figcaption>
+  </figure>
+</div>
+
+## Side by Side with the Originals
+
+We rebuilt viral AI-generated Three.js animations as Motion SDK scenes. Left is the original, right is ours. We're close on composition, lighting and motion, and still behind on modelling detail.
+
+![Night airport, original and Motion SDK](/benchmarks/night-airport.jpg)
+
+![Snowplow, original and Motion SDK](/benchmarks/snowplow.jpg)
+
+## What the Numbers Say
+
+The [Benchmarks & Comparison](/docs/guides/benchmarks) page has every chart, the method and the hardware. The short version:
+
+- **Agent authoring.** On held-out prompts, our tuned 0.5B scene model with a generate-check-repair loop produced a scene that renders for **87%** of prompts. Opus 5 with a Motion SDK cheatsheet reached **52%**.
+- **Fewer draw calls where the engine batches.** 10,000 separate cubes draw in **1** call in Motion SDK and **10,001** in Three.js.
+- **Frame time is mixed.** On an Apple M4 Max, Motion SDK is faster on separate cubes and live edits, and slower on instanced cubes and rigged walkers. Beating Three.js on frame time everywhere is still open work.
+- **Bundle size.** The Motion SDK WebGPU player is larger than a minimal Three.js app. It includes the validator, timeline, state machines, text, particles and post effects.
+
+## Next
+
+<Cards>
+  <Card title="Benchmarks & Comparison" href="/docs/guides/benchmarks" description="Bundle size, frame time, draw calls, load time and agent authoring, with the method." />
+  <Card title="TypeScript SDK" href="/docs/concepts/typescript" description="defineScene, typed helpers and path-checked patches." />
+  <Card title="Build With an Agent" href="/docs/agents/build-with-an-agent" description="The write, validate, verify, look and export loop." />
+  <Card title="Determinism" href="/docs/concepts/determinism" description="Same spec, same seed, same pixels." />
+</Cards>

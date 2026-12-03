@@ -6,7 +6,9 @@
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { prettyJson } from "./json.mjs"
-import { contentFiles, defPages, describeDef, docsRoot, sceneSchema, urlOf } from "./schema.mjs"
+import { contentFiles, defPages, describeDef, docsRoot, repoRoot, sceneSchema, urlOf } from "./schema.mjs"
+// The chart and pipeline components read the same file.
+import benchData from "../data/benchmarks.json" with { type: "json" }
 
 export function frontmatter(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n?/)
@@ -55,6 +57,11 @@ function renderPath(name) {
   }
 }
 
+function tsExampleMarkdown(file, caption) {
+  const code = readFileSync(path.join(repoRoot, "examples/ts", file), "utf8").trim()
+  return [`\`\`\`ts title="examples/ts/${file}"`, code, "```", caption ? `\n${caption}` : ""].join("\n").trim()
+}
+
 function exampleMarkdown(name, site) {
   const code = readFileSync(path.join(docsRoot, "examples", `${name}.json`), "utf8").trim()
   const render = renderPath(name)
@@ -98,6 +105,15 @@ export function toMarkdown(body, { site = "" } = {}) {
         .replace(/<TypeIndex\s*\/>/g, () => typeIndexMarkdown(site))
         .replace(/<ErrorCode\s+([^>]*?)\/>/g, (_, a) => errorMarkdown(attr(a, "code")))
         .replace(/<Example\s+([^>]*?)\/>/g, (_, a) => exampleMarkdown(attr(a, "name"), site))
+        .replace(/<TsExample\s+([^>]*?)\/>/g, (_, a) => tsExampleMarkdown(attr(a, "file"), attr(a, "caption")))
+        .replace(/<Pipeline\s*\/>/g, () => pipelineMarkdown())
+        .replace(/<AuthoringChart[^>]*?\/>/g, () => authoringMarkdown())
+        .replace(/<BenchChart\s+([\s\S]*?)\/>/g, (_, a) => benchMarkdown(attr(a, "metric"), attr(a, "backend")))
+        .replace(/<BarChart[\s\S]*?\/>/g, () => bundleMarkdown())
+        .replace(/<figure className="my-0">\s*<img src="([^"]+)" alt="([^"]*)"[^>]*\/>\s*<figcaption[^>]*>([\s\S]*?)<\/figcaption>\s*<\/figure>/g,
+          (_, src, alt, cap) => `![${alt}](${src})\n\n${cap.replace(/<[^>]+>/g, "").trim()}`)
+        .replace(/(?:<div className="not-prose my-6 grid gap-6 sm:grid-cols-2">|<\/div>)\n?/g, "")
+        .replace(/!\[([^\]]*)\]\((\/(?:renders|benchmarks)\/[^)]+)\)/g, (_, alt, src) => `![${alt}](${site}${src})`)
         .replace(/<Card\s+([\s\S]*?)\/>/g, (_, a) => {
           const d = attr(a, "description")
           return `- [${attr(a, "title")}](${site}${attr(a, "href")})${d ? `: ${d}` : ""}`
@@ -111,6 +127,39 @@ export function toMarkdown(body, { site = "" } = {}) {
     .join("")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
+}
+
+
+function pipelineMarkdown() {
+  return [
+    "```text",
+    "agent -> typed TypeScript (@motion-sdk/scene) -> checks (tsc --strict, validate, verify) -> scene JSON",
+    "                                                   ^  errors with a path and a suggested fix  |",
+    "scene JSON -> wgpu renderer (Rust) -> browser player (WebGPU, WebGL2 fallback, wasm)",
+    "                                   -> motion-sdk CLI: MP4, GIF, PNG",
+    "```",
+  ].join("\n")
+}
+
+const num = (v) => (v == null ? "not yet measured" : String(v))
+
+function benchMarkdown(metric, backend) {
+  const key = { frame: "frame_p50_ms", p95: "frame_p95_ms", js: "js_p50_ms", ttff: "ttff_ms", draws: "draw_calls" }[metric ?? "frame"]
+  const groups = benchData.gpu.groups.filter((g) => g.backend === (backend ?? "webgpu"))
+  return groups
+    .map((g) => `- ${g.label}: ` + g.series.map((s) => `${s.name} ${num(s[key])}${metric === "draws" ? "" : " ms"}`).join("; "))
+    .join("\n")
+}
+
+function bundleMarkdown() {
+  return benchData.bundle.cases.map((c) => `- ${c.name}: ${c.brotli.toLocaleString("en-US")} B brotli`).join("\n")
+}
+
+function authoringMarkdown() {
+  return benchData.authoring
+    .filter((r) => r.split === "overall" && r.model !== "oracle")
+    .map((r) => `- ${r.model}: renders ${r.renders}% (${r.n} prompts)`)
+    .join("\n")
 }
 
 /** Every page: its URL, title, description, section and Markdown. */

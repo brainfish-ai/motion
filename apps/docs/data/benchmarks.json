@@ -1,0 +1,1680 @@
+{
+ "gpu": {
+  "hardware": "Apple M4 Max (MacBook, macOS), headless Chrome 158",
+  "runs": 3,
+  "source_full": "benchmarks/vs-threejs/results/gpu-m4-max/full.csv",
+  "source_svg": "benchmarks/vs-threejs/results/gpu-m4-max/svg-batch-after.csv",
+  "groups": [
+   {
+    "backend": "webgpu",
+    "scene": "cubes-instanced",
+    "n": "1000",
+    "k": "",
+    "label": "Instanced cubes (1,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.4,
+      "frame_p95_ms": 2.6,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 69.2,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 0.9,
+      "frame_p95_ms": 2.1,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 81.2,
+      "draw_calls": 2.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "cubes-instanced",
+    "n": "10000",
+    "k": "",
+    "label": "Instanced cubes (10,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 2.3,
+      "frame_p95_ms": 4.5,
+      "js_p50_ms": 0.8,
+      "ttff_ms": 68.6,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.0,
+      "frame_p95_ms": 2.1,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 83.4,
+      "draw_calls": 2.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "cubes-instanced",
+    "n": "50000",
+    "k": "",
+    "label": "Instanced cubes (50,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 5.8,
+      "frame_p95_ms": 8.4,
+      "js_p50_ms": 1.8,
+      "ttff_ms": 75.1,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.5,
+      "frame_p95_ms": 2.7,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 94.5,
+      "draw_calls": 2.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "cubes-separate",
+    "n": "1000",
+    "k": "",
+    "label": "Separate cubes (1,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.0,
+      "frame_p95_ms": 2.1,
+      "js_p50_ms": 0.2,
+      "ttff_ms": 83.4,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 6.5,
+      "frame_p95_ms": 8.2,
+      "js_p50_ms": 3.0,
+      "ttff_ms": 125.4,
+      "draw_calls": 1001.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "cubes-separate",
+    "n": "10000",
+    "k": "",
+    "label": "Separate cubes (10,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 2.8,
+      "frame_p95_ms": 3.8,
+      "js_p50_ms": 1.4,
+      "ttff_ms": 222.5,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 76.3,
+      "frame_p95_ms": 86.1,
+      "js_p50_ms": 42.1,
+      "ttff_ms": 460.4,
+      "draw_calls": 10001.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "pbr",
+    "n": "",
+    "k": "",
+    "label": "Lit PBR + shadows",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.4,
+      "frame_p95_ms": 2.0,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 83.3,
+      "draw_calls": 3.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.2,
+      "frame_p95_ms": 2.3,
+      "js_p50_ms": 0.3,
+      "ttff_ms": 95.9,
+      "draw_calls": 63.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "vector",
+    "n": "500",
+    "k": "",
+    "label": "SVG paths (500)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.3,
+      "frame_p95_ms": 2.1,
+      "js_p50_ms": 0.2,
+      "ttff_ms": 120.8,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "naive",
+      "name": "Three.js (one object per path)",
+      "frame_p50_ms": 6.0,
+      "frame_p95_ms": 6.8,
+      "js_p50_ms": 2.4,
+      "ttff_ms": 182.5,
+      "draw_calls": 973.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "merged",
+      "name": "Three.js (merged geometry)",
+      "frame_p50_ms": 1.2,
+      "frame_p95_ms": 2.5,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 117.0,
+      "draw_calls": 2.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "vector",
+    "n": "2000",
+    "k": "",
+    "label": "SVG paths (2,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.6,
+      "frame_p95_ms": 2.1,
+      "js_p50_ms": 0.5,
+      "ttff_ms": 280.5,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "naive",
+      "name": "Three.js (one object per path)",
+      "frame_p50_ms": 22.0,
+      "frame_p95_ms": 23.7,
+      "js_p50_ms": 9.4,
+      "ttff_ms": 461.6,
+      "draw_calls": 4001.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "merged",
+      "name": "Three.js (merged geometry)",
+      "frame_p50_ms": 1.1,
+      "frame_p95_ms": 1.4,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 268.7,
+      "draw_calls": 2.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "crowd",
+    "n": "1",
+    "k": "",
+    "label": "Rigged walkers (1)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.4,
+      "frame_p95_ms": 1.9,
+      "js_p50_ms": 0.4,
+      "ttff_ms": 174.2,
+      "draw_calls": 40.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.0,
+      "frame_p95_ms": 2.5,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 60.8,
+      "draw_calls": 2.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "crowd",
+    "n": "20",
+    "k": "",
+    "label": "Rigged walkers (20)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 8.5,
+      "frame_p95_ms": 9.4,
+      "js_p50_ms": 5.5,
+      "ttff_ms": 2139.6,
+      "draw_calls": 305.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.2,
+      "frame_p95_ms": 2.5,
+      "js_p50_ms": 0.3,
+      "ttff_ms": 89.5,
+      "draw_calls": 21.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "wall",
+    "n": "",
+    "k": "100",
+    "label": "Live edits (100 edits/frame)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "patch",
+      "name": "Motion SDK (JSON patches)",
+      "frame_p50_ms": 1.7,
+      "frame_p95_ms": 2.4,
+      "js_p50_ms": 0.7,
+      "ttff_ms": 79.1,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "motion",
+      "mode": "overrides",
+      "name": "Motion SDK (setTransforms)",
+      "frame_p50_ms": 1.3,
+      "frame_p95_ms": 3.2,
+      "js_p50_ms": 0.2,
+      "ttff_ms": 78.6,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "mutate",
+      "name": "Three.js (object mutation)",
+      "frame_p50_ms": 3.4,
+      "frame_p95_ms": 5.1,
+      "js_p50_ms": 1.3,
+      "ttff_ms": 120.6,
+      "draw_calls": 1001.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "json",
+      "name": "Three.js (JSON ops in JS)",
+      "frame_p50_ms": 3.4,
+      "frame_p95_ms": 4.9,
+      "js_p50_ms": 1.4,
+      "ttff_ms": 121.8,
+      "draw_calls": 1001.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgpu",
+    "scene": "wall",
+    "n": "",
+    "k": "1000",
+    "label": "Live edits (1,000 edits/frame)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "patch",
+      "name": "Motion SDK (JSON patches)",
+      "frame_p50_ms": 5.2,
+      "frame_p95_ms": 7.3,
+      "js_p50_ms": 3.8,
+      "ttff_ms": 87.1,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "motion",
+      "mode": "overrides",
+      "name": "Motion SDK (setTransforms)",
+      "frame_p50_ms": 1.3,
+      "frame_p95_ms": 2.7,
+      "js_p50_ms": 0.3,
+      "ttff_ms": 76.0,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "mutate",
+      "name": "Three.js (object mutation)",
+      "frame_p50_ms": 5.6,
+      "frame_p95_ms": 7.1,
+      "js_p50_ms": 2.8,
+      "ttff_ms": 125.6,
+      "draw_calls": 1001.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "json",
+      "name": "Three.js (JSON ops in JS)",
+      "frame_p50_ms": 6.4,
+      "frame_p95_ms": 8.2,
+      "js_p50_ms": 3.4,
+      "ttff_ms": 126.9,
+      "draw_calls": 1001.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "cubes-instanced",
+    "n": "1000",
+    "k": "",
+    "label": "Instanced cubes (1,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.4,
+      "frame_p95_ms": 2.2,
+      "js_p50_ms": 0.2,
+      "ttff_ms": 172.8,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.1,
+      "frame_p95_ms": 2.3,
+      "js_p50_ms": 0.0,
+      "ttff_ms": 76.3,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "cubes-instanced",
+    "n": "10000",
+    "k": "",
+    "label": "Instanced cubes (10,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 2.5,
+      "frame_p95_ms": 3.7,
+      "js_p50_ms": 0.5,
+      "ttff_ms": 166.5,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.1,
+      "frame_p95_ms": 2.2,
+      "js_p50_ms": 0.0,
+      "ttff_ms": 73.0,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "cubes-instanced",
+    "n": "50000",
+    "k": "",
+    "label": "Instanced cubes (50,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 5.8,
+      "frame_p95_ms": 9.5,
+      "js_p50_ms": 2.1,
+      "ttff_ms": 200.8,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.6,
+      "frame_p95_ms": 3.1,
+      "js_p50_ms": 0.0,
+      "ttff_ms": 89.6,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "cubes-separate",
+    "n": "1000",
+    "k": "",
+    "label": "Separate cubes (1,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.6,
+      "frame_p95_ms": 2.5,
+      "js_p50_ms": 0.3,
+      "ttff_ms": 217.4,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 2.6,
+      "frame_p95_ms": 3.9,
+      "js_p50_ms": 1.1,
+      "ttff_ms": 99.0,
+      "draw_calls": 1000.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "cubes-separate",
+    "n": "10000",
+    "k": "",
+    "label": "Separate cubes (10,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 3.1,
+      "frame_p95_ms": 3.9,
+      "js_p50_ms": 1.4,
+      "ttff_ms": 406.6,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 13.5,
+      "frame_p95_ms": 15.5,
+      "js_p50_ms": 10.0,
+      "ttff_ms": 118.7,
+      "draw_calls": 10000.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "pbr",
+    "n": "",
+    "k": "",
+    "label": "Lit PBR + shadows",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.9,
+      "frame_p95_ms": 2.8,
+      "js_p50_ms": 0.2,
+      "ttff_ms": 193.7,
+      "draw_calls": 3.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.7,
+      "frame_p95_ms": 3.2,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 91.0,
+      "draw_calls": 62.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "vector",
+    "n": "500",
+    "k": "",
+    "label": "SVG paths (500)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.4,
+      "frame_p95_ms": 2.2,
+      "js_p50_ms": 0.3,
+      "ttff_ms": 183.5,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "naive",
+      "name": "Three.js (one object per path)",
+      "frame_p50_ms": 3.2,
+      "frame_p95_ms": 3.9,
+      "js_p50_ms": 1.0,
+      "ttff_ms": 134.4,
+      "draw_calls": 1000.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "merged",
+      "name": "Three.js (merged geometry)",
+      "frame_p50_ms": 1.3,
+      "frame_p95_ms": 1.9,
+      "js_p50_ms": 0.0,
+      "ttff_ms": 113.0,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "vector",
+    "n": "2000",
+    "k": "",
+    "label": "SVG paths (2,000)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 1.9,
+      "frame_p95_ms": 2.4,
+      "js_p50_ms": 0.6,
+      "ttff_ms": 350.8,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "naive",
+      "name": "Three.js (one object per path)",
+      "frame_p50_ms": 9.7,
+      "frame_p95_ms": 10.9,
+      "js_p50_ms": 5.3,
+      "ttff_ms": 352.6,
+      "draw_calls": 3872.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     },
+     {
+      "engine": "three",
+      "mode": "merged",
+      "name": "Three.js (merged geometry)",
+      "frame_p50_ms": 2.0,
+      "frame_p95_ms": 2.6,
+      "js_p50_ms": 0.0,
+      "ttff_ms": 265.8,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "svg-batch-after"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "crowd",
+    "n": "1",
+    "k": "",
+    "label": "Rigged walkers (1)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 2.5,
+      "frame_p95_ms": 3.9,
+      "js_p50_ms": 0.8,
+      "ttff_ms": 293.2,
+      "draw_calls": 40.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.2,
+      "frame_p95_ms": 2.9,
+      "js_p50_ms": 0.1,
+      "ttff_ms": 56.3,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "crowd",
+    "n": "20",
+    "k": "",
+    "label": "Rigged walkers (20)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "",
+      "name": "Motion SDK",
+      "frame_p50_ms": 11.8,
+      "frame_p95_ms": 14.1,
+      "js_p50_ms": 7.8,
+      "ttff_ms": 3097.2,
+      "draw_calls": 305.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "",
+      "name": "Three.js",
+      "frame_p50_ms": 1.5,
+      "frame_p95_ms": 3.6,
+      "js_p50_ms": 0.2,
+      "ttff_ms": 82.0,
+      "draw_calls": 20.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "wall",
+    "n": "",
+    "k": "100",
+    "label": "Live edits (100 edits/frame)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "patch",
+      "name": "Motion SDK (JSON patches)",
+      "frame_p50_ms": 2.3,
+      "frame_p95_ms": 3.8,
+      "js_p50_ms": 1.0,
+      "ttff_ms": 181.4,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "motion",
+      "mode": "overrides",
+      "name": "Motion SDK (setTransforms)",
+      "frame_p50_ms": 1.4,
+      "frame_p95_ms": 2.3,
+      "js_p50_ms": 0.3,
+      "ttff_ms": 188.5,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "mutate",
+      "name": "Three.js (object mutation)",
+      "frame_p50_ms": 2.5,
+      "frame_p95_ms": 3.4,
+      "js_p50_ms": 1.0,
+      "ttff_ms": 84.9,
+      "draw_calls": 1000.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "json",
+      "name": "Three.js (JSON ops in JS)",
+      "frame_p50_ms": 2.6,
+      "frame_p95_ms": 4.3,
+      "js_p50_ms": 1.0,
+      "ttff_ms": 82.9,
+      "draw_calls": 1000.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   },
+   {
+    "backend": "webgl2",
+    "scene": "wall",
+    "n": "",
+    "k": "1000",
+    "label": "Live edits (1,000 edits/frame)",
+    "series": [
+     {
+      "engine": "motion",
+      "mode": "patch",
+      "name": "Motion SDK (JSON patches)",
+      "frame_p50_ms": 6.6,
+      "frame_p95_ms": 8.9,
+      "js_p50_ms": 4.7,
+      "ttff_ms": 203.8,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "motion",
+      "mode": "overrides",
+      "name": "Motion SDK (setTransforms)",
+      "frame_p50_ms": 1.5,
+      "frame_p95_ms": 2.7,
+      "js_p50_ms": 0.3,
+      "ttff_ms": 179.8,
+      "draw_calls": 1.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "mutate",
+      "name": "Three.js (object mutation)",
+      "frame_p50_ms": 2.4,
+      "frame_p95_ms": 3.8,
+      "js_p50_ms": 0.9,
+      "ttff_ms": 80.6,
+      "draw_calls": 1000.0,
+      "runs": 3,
+      "source": "full"
+     },
+     {
+      "engine": "three",
+      "mode": "json",
+      "name": "Three.js (JSON ops in JS)",
+      "frame_p50_ms": 3.2,
+      "frame_p95_ms": 4.4,
+      "js_p50_ms": 1.6,
+      "ttff_ms": 86.0,
+      "draw_calls": 1000.0,
+      "runs": 3,
+      "source": "full"
+     }
+    ]
+   }
+  ],
+  "svg_batching": [
+   {
+    "backend": "webgpu",
+    "n": "500",
+    "before": {
+     "frame_p50_ms": 2.8,
+     "draw_calls": 1000.0
+    },
+    "after": {
+     "frame_p50_ms": 1.3,
+     "draw_calls": 1.0
+    }
+   },
+   {
+    "backend": "webgpu",
+    "n": "2000",
+    "before": {
+     "frame_p50_ms": 7.6,
+     "draw_calls": 3886.0
+    },
+    "after": {
+     "frame_p50_ms": 1.6,
+     "draw_calls": 1.0
+    }
+   },
+   {
+    "backend": "webgl2",
+    "n": "500",
+    "before": {
+     "frame_p50_ms": 7.2,
+     "draw_calls": 968.0
+    },
+    "after": {
+     "frame_p50_ms": 1.4,
+     "draw_calls": 1.0
+    }
+   },
+   {
+    "backend": "webgl2",
+    "n": "2000",
+    "before": {
+     "frame_p50_ms": 18.5,
+     "draw_calls": 3978.0
+    },
+    "after": {
+     "frame_p50_ms": 1.9,
+     "draw_calls": 1.0
+    }
+   }
+  ]
+ },
+ "bundle": {
+  "cases": [
+   {
+    "name": "motion (WebGPU, lean player)",
+    "brotli": 275449,
+    "gzip": 342967
+   },
+   {
+    "name": "motion (WebGL2 fallback)",
+    "brotli": 958051,
+    "gzip": 1263463
+   },
+   {
+    "name": "three WebGLRenderer (classic)",
+    "brotli": 106526,
+    "gzip": 129762
+   },
+   {
+    "name": "three WebGPURenderer (three/webgpu)",
+    "brotli": 176153,
+    "gzip": 216887
+   }
+  ],
+  "ci_measured": {
+   "@motion-sdk/core (wasm, webgpu, brotli)": 264211,
+   "@motion-sdk/core (wasm, webgpu authoring, brotli, lazy)": 472300,
+   "@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)": 940989,
+   "@motion-sdk/core/xr (wasm, webgpu xr, brotli, opt-in)": 264907,
+   "@motion-sdk/core/xr (wasm, webgl2 xr, brotli, opt-in)": 941625,
+   "@motion-sdk/core (wasm, webgpu splats, brotli, opt-in)": 497807,
+   "@motion-sdk/core (wasm, webgl2 splats, brotli, opt-in)": 965106,
+   "@motion-sdk/core (loader js, gzip)": 3524,
+   "@motion-sdk/core (js, gzip)": 9519
+  },
+  "caps": {
+   "@motion-sdk/core (js, gzip)": 11000,
+   "@motion-sdk/core (wasm, webgpu, brotli)": 272000,
+   "@motion-sdk/core (wasm, webgpu authoring, brotli, lazy)": 475000,
+   "@motion-sdk/core (wasm, webgl2 fallback, brotli, lazy)": 950000,
+   "@motion-sdk/core/xr (wasm, webgpu xr, brotli, opt-in)": 272000,
+   "@motion-sdk/core/xr (wasm, webgl2 xr, brotli, opt-in)": 950000,
+   "@motion-sdk/core (wasm, webgpu splats, brotli, opt-in)": 500000,
+   "@motion-sdk/core (wasm, webgl2 splats, brotli, opt-in)": 975000
+  }
+ },
+ "loc": {
+  "cubes-instanced": {
+   "motion": {
+    "lines": 58,
+    "chars": 1271
+   },
+   "three": {
+    "lines": 60,
+    "chars": 1519
+   },
+   "motionFns": [
+    "base",
+    "lights",
+    "spin",
+    "cubesInstanced"
+   ],
+   "threeFns": [
+    "persp",
+    "baseScene",
+    "addLights",
+    "cubeMat",
+    "cubesInstanced"
+   ]
+  },
+  "cubes-separate": {
+   "motion": {
+    "lines": 56,
+    "chars": 1308
+   },
+   "three": {
+    "lines": 65,
+    "chars": 1505
+   },
+   "motionFns": [
+    "base",
+    "lights",
+    "spin",
+    "cubesSeparate"
+   ],
+   "threeFns": [
+    "persp",
+    "baseScene",
+    "addLights",
+    "cubeMat",
+    "cubesSeparate"
+   ]
+  },
+  "pbr": {
+   "motion": {
+    "lines": 70,
+    "chars": 1653
+   },
+   "three": {
+    "lines": 70,
+    "chars": 1890
+   },
+   "motionFns": [
+    "base",
+    "lights",
+    "spin",
+    "pbr"
+   ],
+   "threeFns": [
+    "persp",
+    "baseScene",
+    "addLights",
+    "pbr"
+   ]
+  },
+  "vector": {
+   "motion": {
+    "lines": 33,
+    "chars": 876
+   },
+   "three": {
+    "lines": 71,
+    "chars": 2009
+   },
+   "motionFns": [
+    "base",
+    "spin",
+    "vector"
+   ],
+   "threeFns": [
+    "ortho",
+    "baseScene",
+    "vector"
+   ]
+  },
+  "crowd (rig walk)": {
+   "motion": {
+    "lines": 58,
+    "chars": 1525
+   },
+   "three": {
+    "lines": 180,
+    "chars": 4983
+   },
+   "motionFns": [
+    "crowd"
+   ],
+   "threeFns": [
+    "ortho",
+    "baseScene",
+    "makeCharacter",
+    "walkClip",
+    "crowd"
+   ],
+   "note": "Motion's crowd() copies examples/rig-walk.json, authored as examples/ts/rig-walk.ts (160 lines incl. checks); that is the fair Motion count for the character. Three's character is a primitive capsule man.",
+   "motionRigTs": {
+    "lines": 160,
+    "chars": 3836
+   }
+  },
+  "wall (agent edits)": {
+   "motion": {
+    "lines": 39,
+    "chars": 953
+   },
+   "three": {
+    "lines": 77,
+    "chars": 1921
+   },
+   "motionFns": [
+    "base",
+    "lights",
+    "wall"
+   ],
+   "threeFns": [
+    "persp",
+    "baseScene",
+    "addLights",
+    "cubeMat",
+    "wall"
+   ]
+  }
+ },
+ "authoring": [
+  {
+   "model": "base-0.5b",
+   "docs": false,
+   "loop": false,
+   "split": "eval_iid",
+   "n": 8,
+   "type_check": 0.0,
+   "runs": 0.0,
+   "valid": 0.0,
+   "renders": 0.0,
+   "compare": 0.0,
+   "out_tokens": 330.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "base-0.5b",
+   "docs": false,
+   "loop": false,
+   "split": "eval_ood",
+   "n": 8,
+   "type_check": 0.0,
+   "runs": 0.0,
+   "valid": 0.0,
+   "renders": 0.0,
+   "compare": 0.0,
+   "out_tokens": 284.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "base-0.5b",
+   "docs": false,
+   "loop": false,
+   "split": "eval_hard",
+   "n": 8,
+   "type_check": 0.0,
+   "runs": 0.0,
+   "valid": 0.0,
+   "renders": 0.0,
+   "compare": 0.0,
+   "out_tokens": 385.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "base-0.5b",
+   "docs": false,
+   "loop": false,
+   "split": "overall",
+   "n": 24,
+   "type_check": 0.0,
+   "runs": 0.0,
+   "valid": 0.0,
+   "renders": 0.0,
+   "compare": 0.0,
+   "out_tokens": 333.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "opus5-bare",
+   "docs": false,
+   "loop": false,
+   "split": "eval_iid",
+   "n": 59,
+   "type_check": 0.0,
+   "runs": 0.0,
+   "valid": 0.0,
+   "renders": 0.0,
+   "compare": 0.0,
+   "out_tokens": 5895.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "opus5-bare",
+   "docs": false,
+   "loop": false,
+   "split": "overall",
+   "n": 59,
+   "type_check": 0.0,
+   "runs": 0.0,
+   "valid": 0.0,
+   "renders": 0.0,
+   "compare": 0.0,
+   "out_tokens": 5895.0,
+   "cost_usd": 8.77,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "opus5-docs",
+   "docs": true,
+   "loop": false,
+   "split": "eval_iid",
+   "n": 20,
+   "type_check": 90.0,
+   "runs": 90.0,
+   "valid": 70.0,
+   "renders": 70.0,
+   "compare": 0.744,
+   "out_tokens": 7277.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "opus5-docs",
+   "docs": true,
+   "loop": false,
+   "split": "eval_ood",
+   "n": 20,
+   "type_check": 90.0,
+   "runs": 90.0,
+   "valid": 70.0,
+   "renders": 70.0,
+   "compare": 0.502,
+   "out_tokens": 8510.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "opus5-docs",
+   "docs": true,
+   "loop": false,
+   "split": "eval_hard",
+   "n": 20,
+   "type_check": 75.0,
+   "runs": 50.0,
+   "valid": 15.0,
+   "renders": 15.0,
+   "compare": 0.0,
+   "out_tokens": 9074.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "opus5-docs",
+   "docs": true,
+   "loop": false,
+   "split": "overall",
+   "n": 60,
+   "type_check": 85.0,
+   "runs": 77.0,
+   "valid": 52.0,
+   "renders": 52.0,
+   "compare": 0.498,
+   "out_tokens": 8287.0,
+   "cost_usd": 12.97,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "oracle",
+   "docs": false,
+   "loop": false,
+   "split": "eval_iid",
+   "n": 59,
+   "type_check": 100.0,
+   "runs": 100.0,
+   "valid": 100.0,
+   "renders": 100.0,
+   "compare": 1.0,
+   "out_tokens": 0.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "oracle",
+   "docs": false,
+   "loop": false,
+   "split": "eval_ood",
+   "n": 40,
+   "type_check": 100.0,
+   "runs": 100.0,
+   "valid": 100.0,
+   "renders": 100.0,
+   "compare": 1.0,
+   "out_tokens": 0.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "oracle",
+   "docs": false,
+   "loop": false,
+   "split": "overall",
+   "n": 99,
+   "type_check": 100.0,
+   "runs": 100.0,
+   "valid": 100.0,
+   "renders": 100.0,
+   "compare": 1.0,
+   "out_tokens": 0.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "tuned-0.5b",
+   "docs": false,
+   "loop": false,
+   "split": "eval_iid",
+   "n": 20,
+   "type_check": 80.0,
+   "runs": 80.0,
+   "valid": 80.0,
+   "renders": 80.0,
+   "compare": 0.66,
+   "out_tokens": 2426.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "tuned-0.5b",
+   "docs": false,
+   "loop": false,
+   "split": "overall",
+   "n": 20,
+   "type_check": 80.0,
+   "runs": 80.0,
+   "valid": 80.0,
+   "renders": 80.0,
+   "compare": 0.66,
+   "out_tokens": 2426.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "tuned-0.5b-ckpt236-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_iid",
+   "n": 20,
+   "type_check": 100.0,
+   "runs": 100.0,
+   "valid": 100.0,
+   "renders": 100.0,
+   "compare": 0.87,
+   "out_tokens": 2150.0,
+   "cost_usd": null,
+   "attempts": 2.5,
+   "usd_per_scene": 0.0011
+  },
+  {
+   "model": "tuned-0.5b-ckpt236-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_ood",
+   "n": 20,
+   "type_check": 95.0,
+   "runs": 95.0,
+   "valid": 95.0,
+   "renders": 95.0,
+   "compare": 0.304,
+   "out_tokens": 2945.0,
+   "cost_usd": null,
+   "attempts": 3.7,
+   "usd_per_scene": 0.0013
+  },
+  {
+   "model": "tuned-0.5b-ckpt236-loop",
+   "docs": false,
+   "loop": true,
+   "split": "overall",
+   "n": 40,
+   "type_check": 98.0,
+   "runs": 98.0,
+   "valid": 98.0,
+   "renders": 98.0,
+   "compare": 0.587,
+   "out_tokens": 2548.0,
+   "cost_usd": 0.05,
+   "attempts": 3.1,
+   "usd_per_scene": 0.0012
+  },
+  {
+   "model": "tuned-0.5b-ckpt472-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_iid",
+   "n": 20,
+   "type_check": 90.0,
+   "runs": 90.0,
+   "valid": 90.0,
+   "renders": 90.0,
+   "compare": 0.834,
+   "out_tokens": 2194.0,
+   "cost_usd": null,
+   "attempts": 2.25,
+   "usd_per_scene": 0.001
+  },
+  {
+   "model": "tuned-0.5b-ckpt472-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_ood",
+   "n": 20,
+   "type_check": 85.0,
+   "runs": 85.0,
+   "valid": 85.0,
+   "renders": 85.0,
+   "compare": 0.416,
+   "out_tokens": 3260.0,
+   "cost_usd": null,
+   "attempts": 2.6,
+   "usd_per_scene": 0.0011
+  },
+  {
+   "model": "tuned-0.5b-ckpt472-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_hard",
+   "n": 20,
+   "type_check": 90.0,
+   "runs": 90.0,
+   "valid": 85.0,
+   "renders": 85.0,
+   "compare": 0.186,
+   "out_tokens": 3291.0,
+   "cost_usd": null,
+   "attempts": 4.7,
+   "usd_per_scene": 0.0019
+  },
+  {
+   "model": "tuned-0.5b-ckpt472-loop",
+   "docs": false,
+   "loop": true,
+   "split": "overall",
+   "n": 60,
+   "type_check": 88.0,
+   "runs": 88.0,
+   "valid": 87.0,
+   "renders": 87.0,
+   "compare": 0.537,
+   "out_tokens": 2915.0,
+   "cost_usd": 0.08,
+   "attempts": 3.18,
+   "usd_per_scene": 0.0014
+  },
+  {
+   "model": "tuned-0.5b-featherless",
+   "docs": false,
+   "loop": false,
+   "split": "eval_iid",
+   "n": 20,
+   "type_check": 75.0,
+   "runs": 70.0,
+   "valid": 70.0,
+   "renders": 70.0,
+   "compare": 0.616,
+   "out_tokens": 2404.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "tuned-0.5b-featherless",
+   "docs": false,
+   "loop": false,
+   "split": "eval_ood",
+   "n": 20,
+   "type_check": 80.0,
+   "runs": 70.0,
+   "valid": 50.0,
+   "renders": 50.0,
+   "compare": 0.242,
+   "out_tokens": 2812.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "tuned-0.5b-featherless",
+   "docs": false,
+   "loop": false,
+   "split": "eval_hard",
+   "n": 20,
+   "type_check": 70.0,
+   "runs": 70.0,
+   "valid": 25.0,
+   "renders": 25.0,
+   "compare": 0.186,
+   "out_tokens": 4002.0,
+   "cost_usd": null,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "tuned-0.5b-featherless",
+   "docs": false,
+   "loop": false,
+   "split": "overall",
+   "n": 60,
+   "type_check": 75.0,
+   "runs": 70.0,
+   "valid": 48.0,
+   "renders": 48.0,
+   "compare": 0.381,
+   "out_tokens": 3073.0,
+   "cost_usd": 0.01,
+   "attempts": null,
+   "usd_per_scene": null
+  },
+  {
+   "model": "tuned-0.5b-featherless-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_iid",
+   "n": 20,
+   "type_check": 95.0,
+   "runs": 95.0,
+   "valid": 90.0,
+   "renders": 90.0,
+   "compare": 0.883,
+   "out_tokens": 2264.0,
+   "cost_usd": null,
+   "attempts": 2.0,
+   "usd_per_scene": 0.0008
+  },
+  {
+   "model": "tuned-0.5b-featherless-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_ood",
+   "n": 20,
+   "type_check": 80.0,
+   "runs": 80.0,
+   "valid": 80.0,
+   "renders": 80.0,
+   "compare": 0.358,
+   "out_tokens": 3032.0,
+   "cost_usd": null,
+   "attempts": 2.9,
+   "usd_per_scene": 0.001
+  },
+  {
+   "model": "tuned-0.5b-featherless-loop",
+   "docs": false,
+   "loop": true,
+   "split": "eval_hard",
+   "n": 20,
+   "type_check": 75.0,
+   "runs": 75.0,
+   "valid": 55.0,
+   "renders": 55.0,
+   "compare": 0.186,
+   "out_tokens": 3378.0,
+   "cost_usd": null,
+   "attempts": 5.2,
+   "usd_per_scene": 0.0023
+  },
+  {
+   "model": "tuned-0.5b-featherless-loop",
+   "docs": false,
+   "loop": true,
+   "split": "overall",
+   "n": 60,
+   "type_check": 83.0,
+   "runs": 83.0,
+   "valid": 75.0,
+   "renders": 75.0,
+   "compare": 0.534,
+   "out_tokens": 2892.0,
+   "cost_usd": 0.08,
+   "attempts": 3.37,
+   "usd_per_scene": 0.0014
+  }
+ ],
+ "parity": {
+  "three": {
+   "totals": {
+    "Partial": 140,
+    "Supported": 131,
+    "Not applicable": 325,
+    "Missing": 237
+   },
+   "coverage": 39.6
+  },
+  "blender": {
+   "totals": {
+    "Supported": 57,
+    "Partial": 62,
+    "Missing": 46,
+    "Not applicable": 35
+   },
+   "coverage": 53.3
+  }
+ }
+}
