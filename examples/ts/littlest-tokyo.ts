@@ -33,12 +33,16 @@ const PARTS: Record<string, Material> = {
   paintmat: { roughness: 0.45, map: { texture: "base" }, occlusion_map: { texture: "ao" } },
   glassmat: { roughness: 0.05, map: { texture: "base" }, occlusion_map: { texture: "ao" } },
   Material_5511: { roughness: 0.89, map: { texture: "base" } },
-  // Cut-out and see-through parts (leaves, wires, signs, shop glass).
+  // Cut-out parts (glTF MASK: leaves, wires, signs) and see-through ones
+  // (BLEND: shop glass, the lantern glow). The file marks every material
+  // double-sided; only the single-sheet cut-outs need it here (blended
+  // parts always draw both sides, and the closed opaque meshes look the
+  // same culled while rasterizing about a third faster in software).
   alpha_glass: { roughness: 0.05, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
   Material_5512: { roughness: 0.89, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
-  alpha: { roughness: 0.3, metalness: 1, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
-  Material_5516: { roughness: 0.89, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
-  alpha_0: { roughness: 1, map: { texture: "alpha" } },
+  alpha: { roughness: 0.3, metalness: 1, alpha_cutoff: 0.369, double_sided: true, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
+  Material_5516: { roughness: 0.89, alpha_cutoff: 0.413, double_sided: true, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
+  alpha_0: { roughness: 1, alpha_cutoff: 0.514, double_sided: true, map: { texture: "alpha" } },
   Material_5518: { roughness: 1, map: { texture: "alpha" }, opacity: 0.05, emissive: "#d39e8f", emissive_intensity: 1 },
   glass_transp: { roughness: 0.05, color: "#1a2a22", opacity: 0.67 },
   // Lit shop interiors behind the windows.

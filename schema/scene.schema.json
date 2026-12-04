@@ -3434,6 +3434,16 @@
       "additionalProperties": false,
       "description": "A physically based material. Start from a `preset` and override any field.",
       "properties": {
+        "alpha_cutoff": {
+          "description": "Cut-out transparency, like glTF `alphaMode: MASK`: pixels whose\nalpha (`map` alpha times `opacity`) is below this are dropped and\nthe rest draw fully opaque. Cut-outs write depth, need no sorting\nand cast shadows with their holes (leaves, wires, fences, signs).\nWithout it, a `map` with alpha blends (glTF `BLEND`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "bands": {
           "description": "Number of light bands for `toon` shading (2-8, default 3).",
           "format": "uint32",
@@ -3475,6 +3485,13 @@
             }
           ],
           "description": "Base color (albedo)."
+        },
+        "double_sided": {
+          "description": "Draw the back of each triangle too (glTF `doubleSided`), for\nsingle-sheet geometry such as leaf cards, flags and signs. Opaque\nsurfaces otherwise skip back faces; see-through ones always draw\nboth sides.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "emissive": {
           "anyOf": [
