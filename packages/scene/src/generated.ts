@@ -971,12 +971,21 @@ export interface Environment {
    * @default "studio"
    */
   reflections?: EnvironmentMap;
+  /**
+   * The sky that `reflections: "sky"` lights with when the background
+   * isn't a sky itself (like three.js lighting a model from an
+   * off-screen `Sky` through PMREM). Default: the background's sky, or
+   * a golden-hour sky.
+   */
+  sky?: Sky | null;
 }
 
 /**
  * Built-in environment maps (no external assets, fully deterministic).
+ *
+ * - `"sky"`: Lit and reflected by a procedural sky (`sky`, or the background's): blue from above, the horizon's colour from the sides and warm light around the sun. Pairs with a directional light along the sun.
  */
-export type EnvironmentMap = "none" | "studio" | "sunset" | "city" | "night";
+export type EnvironmentMap = "none" | "studio" | "sunset" | "city" | "night" | "sky";
 
 /**
  * A circle on the ground (`[x, z]` in the terrain's local space).
@@ -2293,6 +2302,16 @@ export type LoopMode = "once" | "loop" | "ping_pong";
  */
 export interface Material {
   /**
+   * Cut-out transparency, like glTF `alphaMode: MASK`: pixels whose
+   * alpha (`map` alpha times `opacity`) is below this are dropped and
+   * the rest draw fully opaque. Cut-outs write depth, need no sorting
+   * and cast shadows with their holes (leaves, wires, fences, signs).
+   * Without it, a `map` with alpha blends (glTF `BLEND`).
+   *
+   * Range: min 0, max 1.
+   */
+  alpha_cutoff?: number | null;
+  /**
    * Number of light bands for `toon` shading (2-8, default 3).
    *
    * Range: min 2, max 8.
@@ -2315,6 +2334,13 @@ export interface Material {
    * Base color (albedo).
    */
   color?: Color | null;
+  /**
+   * Draw the back of each triangle too (glTF `doubleSided`), for
+   * single-sheet geometry such as leaf cards, flags and signs. Opaque
+   * surfaces otherwise skip back faces; see-through ones always draw
+   * both sides.
+   */
+  double_sided?: boolean | null;
   /**
    * Emitted light color (glows with bloom).
    */
