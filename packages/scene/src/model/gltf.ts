@@ -1,20 +1,38 @@
 // Read the materials of a glTF/GLB (a Blender export, a model from a library) so a scene can
 // shade its parts the way the file does. The engine's `model` geometry already imports the
 // triangles (with node transforms and skins); this reads the part the engine leaves out: PBR
-// factors and base-colour textures. Everything stays in TypeScript.
-import type { Geometry, Material, Node, Texture } from "../generated.ts";
+// factors, alpha modes and the embedded images. Everything stays in TypeScript.
+import type { Geometry, Material, Node, Texture, TextureMap } from "../generated.ts";
 import { base64, glbDataUri } from "./glb.ts";
+
+interface TexInfo {
+  index: number;
+  texCoord?: number;
+  strength?: number;
+  extensions?: { KHR_texture_transform?: { offset?: number[]; scale?: number[]; rotation?: number; texCoord?: number } };
+}
 
 interface GltfDoc {
   buffers?: { uri?: string; byteLength: number }[];
   bufferViews?: { buffer: number; byteOffset?: number; byteLength: number }[];
-  images?: { uri?: string; bufferView?: number; mimeType?: string }[];
+  images?: { uri?: string; bufferView?: number; mimeType?: string; name?: string }[];
   textures?: { source?: number }[];
   materials?: {
     name?: string;
-    pbrMetallicRoughness?: { baseColorFactor?: number[]; baseColorTexture?: { index: number }; metallicFactor?: number; roughnessFactor?: number };
+    pbrMetallicRoughness?: {
+      baseColorFactor?: number[];
+      baseColorTexture?: TexInfo;
+      metallicFactor?: number;
+      roughnessFactor?: number;
+      metallicRoughnessTexture?: TexInfo;
+    };
+    normalTexture?: TexInfo;
+    occlusionTexture?: TexInfo;
+    emissiveTexture?: TexInfo;
     emissiveFactor?: number[];
     alphaMode?: string;
+    alphaCutoff?: number;
+    doubleSided?: boolean;
     extensions?: { KHR_materials_emissive_strength?: { emissiveStrength?: number }; KHR_materials_clearcoat?: { clearcoatFactor?: number } };
   }[];
   meshes?: { name?: string; primitives: { material?: number }[] }[];
@@ -34,8 +52,12 @@ export interface GltfImport {
   parts: GltfPart[];
   /** Scene materials from the file's PBR factors; add to `scene.materials`. */
   materials: Record<string, Material>;
-  /** Base-colour images as data URIs; add to `scene.textures`. */
+  /** The file's images (base colour, emissive, occlusion) as data URIs, one per image
+   * however many materials share it; add to `scene.textures`. */
   textures: Record<string, Texture>;
+  /** What the engine can't show yet, per material (normal and metallic-roughness maps,
+   * a part whose primitives use several materials). Empty when everything maps across. */
+  skipped: string[];
 }
 
 const u32 = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(at, true);
@@ -67,20 +89,49 @@ const slug = (s: string) => s.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g
 /**
  * Read a `.glb` (or `.gltf` with embedded buffers) and return its parts, materials and textures.
  * `o.src` is the path nodes will load it from; by default the file is embedded as a data URI.
+ *
+ * Mapped across: PBR metallic-roughness factors, base-colour, emissive and occlusion textures
+ * (embedded or by URI, with `KHR_texture_transform`), emissive strength, clearcoat, `alphaMode`
+ * (`MASK` -> `alpha_cutoff`, `BLEND` -> blended `opacity`) and `doubleSided`. Normal and
+ * metallic-roughness textures are listed in `skipped`: the factors still apply.
  */
 export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImport {
   const { doc, bin } = split(bytes);
   const materials: Record<string, Material> = {};
   const textures: Record<string, Texture> = {};
+  const skipped: string[] = [];
   const names: string[] = [];
-  const imageOf = (index: number): string | undefined => {
-    const img = doc.images?.[doc.textures?.[index]?.source ?? -1];
-    if (!img) return undefined;
-    if (img.uri) return img.uri;
-    const view = img.bufferView === undefined ? undefined : doc.bufferViews?.[img.bufferView];
-    if (!view || !bin) return undefined;
-    const data = bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength);
-    return `data:${img.mimeType ?? "image/png"};base64,${base64(data)}`;
+  const imageKeys = new Map<number, string>();
+  // One scene texture per glTF image, so materials sharing an atlas share one copy.
+  const textureOf = (index: number): string | undefined => {
+    const source = doc.textures?.[index]?.source;
+    const img = source === undefined ? undefined : doc.images?.[source];
+    if (source === undefined || !img) return undefined;
+    const known = imageKeys.get(source);
+    if (known) return known;
+    let src = img.uri;
+    if (!src) {
+      const view = img.bufferView === undefined ? undefined : doc.bufferViews?.[img.bufferView];
+      if (!view || !bin) return undefined;
+      const data = bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength);
+      src = `data:${img.mimeType ?? "image/png"};base64,${base64(data)}`;
+    }
+    let key = slug((img.name ?? `image${source}`).replace(/\.(png|jpe?g|webp|ktx2)$/i, ""));
+    while (key in textures) key += "_";
+    textures[key] = { src };
+    imageKeys.set(source, key);
+    return key;
+  };
+  const mapOf = (info: TexInfo): TextureMap | undefined => {
+    const texture = textureOf(info.index);
+    if (!texture) return undefined;
+    const map: TextureMap = { texture };
+    const t = info.extensions?.KHR_texture_transform;
+    if (t?.scale && (t.scale[0] !== 1 || t.scale[1] !== 1)) map.repeat = [t.scale[0], t.scale[1]];
+    if (t?.offset && (t.offset[0] !== 0 || t.offset[1] !== 0)) map.offset = [t.offset[0], t.offset[1]];
+    // glTF rotates UVs clockwise in radians; scene maps turn counter-clockwise in degrees.
+    if (t?.rotation) map.rotation = (-t.rotation * 180) / Math.PI;
+    return map;
   };
   (doc.materials ?? []).forEach((m, i) => {
     let name = slug(m.name ?? `material${i}`);
@@ -96,24 +147,34 @@ export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImpor
     if (e && e.some((v) => v > 0)) {
       mat.emissive = hex(e) as never;
       mat.emissive_intensity = m.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+      const em = m.emissiveTexture && mapOf(m.emissiveTexture);
+      if (em) mat.emissive_map = em;
     }
     const cc = m.extensions?.KHR_materials_clearcoat?.clearcoatFactor;
     if (cc) mat.clearcoat = cc;
-    if (m.alphaMode === "BLEND" && f && f[3] < 1) mat.opacity = f[3];
     if (pbr.baseColorTexture) {
-      const src = imageOf(pbr.baseColorTexture.index);
-      if (src) {
-        textures[`${name}_base`] = { src };
-        mat.map = { texture: `${name}_base` };
-      }
+      const map = mapOf(pbr.baseColorTexture);
+      if (map) mat.map = map;
     }
+    if (m.occlusionTexture && (m.occlusionTexture.strength ?? 1) > 0) {
+      const ao = mapOf(m.occlusionTexture);
+      if (ao) mat.occlusion_map = ao;
+    }
+    if (m.alphaMode === "MASK") mat.alpha_cutoff = Math.max(0, Math.min(1, m.alphaCutoff ?? 0.5));
+    else if (m.alphaMode === "BLEND" && f && f[3] < 1) mat.opacity = f[3];
+    if (m.doubleSided) mat.double_sided = true;
+    if (m.normalTexture) skipped.push(`${name}: normalTexture`);
+    if (pbr.metallicRoughnessTexture) skipped.push(`${name}: metallicRoughnessTexture`);
     materials[name] = mat;
   });
   const parts: GltfPart[] = (doc.meshes ?? []).map((m, i) => {
-    const mi = m.primitives.find((p) => p.material !== undefined)?.material;
-    return { name: m.name ?? doc.nodes?.find((n) => n.mesh === i)?.name ?? `mesh${i}`, ...(mi !== undefined && names[mi] ? { material: names[mi] } : {}) };
+    const name = m.name ?? doc.nodes?.find((n) => n.mesh === i)?.name ?? `mesh${i}`;
+    const used = [...new Set(m.primitives.map((p) => p.material).filter((x) => x !== undefined))];
+    if (used.length > 1) skipped.push(`${name}: ${used.length} materials on one mesh (shaded with the first)`);
+    const mi = used[0];
+    return { name, ...(mi !== undefined && names[mi] ? { material: names[mi] } : {}) };
   });
-  return { src: o.src ?? glbDataUri(bytes), parts, materials, textures };
+  return { src: o.src ?? glbDataUri(bytes), parts, materials, textures, skipped };
 }
 
 /**
