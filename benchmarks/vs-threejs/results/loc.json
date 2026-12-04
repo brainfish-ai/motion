@@ -1,0 +1,137 @@
+{
+ "cubes-instanced": {
+  "motion": {
+   "lines": 58,
+   "chars": 1271
+  },
+  "three": {
+   "lines": 60,
+   "chars": 1519
+  },
+  "motionFns": [
+   "base",
+   "lights",
+   "spin",
+   "cubesInstanced"
+  ],
+  "threeFns": [
+   "persp",
+   "baseScene",
+   "addLights",
+   "cubeMat",
+   "cubesInstanced"
+  ]
+ },
+ "cubes-separate": {
+  "motion": {
+   "lines": 56,
+   "chars": 1308
+  },
+  "three": {
+   "lines": 65,
+   "chars": 1505
+  },
+  "motionFns": [
+   "base",
+   "lights",
+   "spin",
+   "cubesSeparate"
+  ],
+  "threeFns": [
+   "persp",
+   "baseScene",
+   "addLights",
+   "cubeMat",
+   "cubesSeparate"
+  ]
+ },
+ "pbr": {
+  "motion": {
+   "lines": 70,
+   "chars": 1653
+  },
+  "three": {
+   "lines": 70,
+   "chars": 1890
+  },
+  "motionFns": [
+   "base",
+   "lights",
+   "spin",
+   "pbr"
+  ],
+  "threeFns": [
+   "persp",
+   "baseScene",
+   "addLights",
+   "pbr"
+  ]
+ },
+ "vector": {
+  "motion": {
+   "lines": 33,
+   "chars": 876
+  },
+  "three": {
+   "lines": 71,
+   "chars": 2009
+  },
+  "motionFns": [
+   "base",
+   "spin",
+   "vector"
+  ],
+  "threeFns": [
+   "ortho",
+   "baseScene",
+   "vector"
+  ]
+ },
+ "crowd (rig walk)": {
+  "motion": {
+   "lines": 58,
+   "chars": 1525
+  },
+  "three": {
+   "lines": 180,
+   "chars": 4983
+  },
+  "motionFns": [
+   "crowd"
+  ],
+  "threeFns": [
+   "ortho",
+   "baseScene",
+   "makeCharacter",
+   "walkClip",
+   "crowd"
+  ],
+  "note": "Motion's crowd() copies examples/rig-walk.json, authored as examples/ts/rig-walk.ts (160 lines incl. checks); that is the fair Motion count for the character. Three's character is a primitive capsule man.",
+  "motionRigTs": {
+   "lines": 160,
+   "chars": 3836
+  }
+ },
+ "wall (agent edits)": {
+  "motion": {
+   "lines": 39,
+   "chars": 953
+  },
+  "three": {
+   "lines": 77,
+   "chars": 1921
+  },
+  "motionFns": [
+   "base",
+   "lights",
+   "wall"
+  ],
+  "threeFns": [
+   "persp",
+   "baseScene",
+   "addLights",
+   "cubeMat",
+   "wall"
+  ]
+ }
+}

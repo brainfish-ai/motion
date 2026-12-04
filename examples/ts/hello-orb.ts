@@ -35,3 +35,5 @@ export const edits = [
 ];
 
 if (import.meta.main) console.log(JSON.stringify(scene, null, 2));
+
+export default scene;

@@ -7,6 +7,12 @@ Declare materials once in `materials` and refer to them by id from a mesh or tex
 
 <Example name="materials" caption="The twelve look presets under the studio_soft rig." />
 
+## In TypeScript
+
+The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
+
+<TsExample file="docs/materials.ts" />
+
 ## Presets
 
 A preset sets sensible values; any field you write overrides it.
