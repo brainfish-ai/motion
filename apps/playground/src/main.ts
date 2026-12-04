@@ -1,4 +1,4 @@
-import { createPlayer, type Player } from "@motion-sdk/core";
+import { createPlayer, needsPhysics, needsSplats, type Player } from "@motion-sdk/core";
 import { DEMO_BY_ID, DEMO_CATEGORIES, DEMOS, type DemoEntry } from "./demos";
 import { toPatches } from "./stream";
 
@@ -8,6 +8,16 @@ let current = params.get("example") ?? "viral-x-loop";
 if (!DEMO_BY_ID.has(current)) current = "viral-x-loop";
 
 const getDemo = (id: string): DemoEntry => DEMO_BY_ID.get(id) ?? DEMOS[0];
+
+/**
+ * The wasm bundle a demo needs: splat and physics scenes get their own opt-in
+ * bundles, everything else the authoring one. A player keeps the bundle it
+ * started with, so switching to a demo that needs another one reloads the page.
+ */
+const bundleKind = (demo: DemoEntry) => {
+  const json = JSON.stringify(demo.scene);
+  return needsSplats(json) ? "splat" : needsPhysics(json) ? "physics" : "authoring";
+};
 
 /** Exposed for the Playwright smoke test. */
 declare global {
@@ -96,6 +106,7 @@ function highlightTypeScript(source: string): string {
 async function main() {
   const backend = (params.get("backend") ?? "auto") as "auto" | "webgpu" | "webgl2";
   const initialDemo = getDemo(current);
+  const startedWith = bundleKind(initialDemo);
 
   let player: Player;
   try {
@@ -200,13 +211,17 @@ async function main() {
   };
   const select = (name: string) => {
     stopStream();
-    current = name;
     const demo = getDemo(name);
+    const codeParam = codePanel.hidden ? "" : "&code=1";
+    const backendParam = backend !== "auto" ? `&backend=${backend}` : "";
+    if (bundleKind(demo) !== startedWith) {
+      location.search = `?example=${demo.id}${backendParam}${codeParam}`;
+      return;
+    }
+    current = name;
     player.load(demo.scene);
     showError("");
     $("patch").textContent = "-";
-    const codeParam = codePanel.hidden ? "" : "&code=1";
-    const backendParam = backend !== "auto" ? `&backend=${backend}` : "";
     history.replaceState(null, "", `?example=${demo.id}${backendParam}${codeParam}`);
     syncDemoUi(demo);
   };
