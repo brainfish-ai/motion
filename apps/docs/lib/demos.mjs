@@ -2,16 +2,35 @@
 // used by apps/playground); scripts/prepare.mjs serializes it to
 // public/demos/<id>.json with its source as <id>.ts.txt.
 
-// `poster` is a looping GIF from scripts/render-demos.mjs.
-/** @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number] }} Demo */
+// `poster` is a looping GIF from scripts/render-demos.mjs, or (for `.webp`
+// posters) a still at 2x the card size rendered at `still` seconds.
+// Showcase demos set `orbit` (the camera starts there and you can orbit,
+// zoom and pan it with @motion-sdk/core/controls), `views` (fly-to camera
+// buttons), `director` (a button that hands the camera back to the scene's
+// shots) and `credit` (asset attribution shown under the stage).
+/**
+ * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
+ * @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number,
+ *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
+ *   views?: (View & { label: string })[], director?: boolean, credit?: { text: string, href: string, license: string, licenseHref: string } }} Demo
+ */
+
+// Littlest Tokyo (both showcase demos): camera limits and fly-to views.
+const TOKYO_ORBIT = { position: [5, 2, 8], target: [0, 0.7, 0], fov: 40, minDistance: 0.35, maxDistance: 16, maxPolar: 96, bounds: { min: [-2.6, -1.1, -3], max: [2.9, 3.25, 2.5] } }
+const TOKYO_VIEWS = [
+  { label: "Overview", position: [5, 2, 8], target: [0, 0.7, 0] },
+  { label: "Lucky cat", position: [2.3, 3.3, 3.6], target: [0.8, 2.75, 0.5] },
+  { label: "Corner shop", position: [1.5, -0.2, 2.9], target: [0.7, -0.45, 1.3] },
+  { label: "Street level", position: [1.6, -0.3, 4.0], target: [0.2, -0.4, 1.0] },
+  { label: "Rooftop garden", position: [-1.2, 3.6, 3.4], target: [-0.3, 2.4, 0.4] },
+  { label: "Back alley", position: [3.4, -0.55, 2.2], target: [1.4, -0.7, 0.6] },
+]
+const TOKYO_CREDIT = { text: "Littlest Tokyo by Glen Fox", href: "https://artstation.com/artwork/1AGwX", license: "CC BY 4.0", licenseHref: "https://creativecommons.org/licenses/by/4.0/" }
 
 /** @type {Demo[]} */
 export const demos = [
-  { id: "launch-promo", title: "Launch promo: Off Register", category: "Motion & UI", description: "Three ink rings line up on paper, then lift off the page as a metal gyroscope.", href: "/docs/features/motion-graphics", poster: "/renders/demos/launch-promo.gif", gif: [0, 6] },
-  { id: "comet-orb", title: "Comet orb", category: "Motion & UI", description: "The logo in motion: an orb orbits the wordmark and draws a fading particle comet trail.", href: "/docs/features/particles", poster: "/renders/demos/comet-orb.gif", gif: [0, 3] },
-  { id: "viral-x-loop", title: "Viral X loop", category: "Motion & UI", description: "A seamless six-second loop built from keyframes and easing, ready for a social export.", href: "/docs/features/timeline", poster: "/renders/demos/viral-x-loop.gif", gif: [0, 2] },
-  { id: "slide-hero", title: "Slide hero", category: "Motion & UI", description: "Product-style type and geometry moving together on one timeline.", href: "/docs/features/text", poster: "/renders/demos/slide-hero.gif" },
-  { id: "hello-orb", title: "Hello orb", category: "Motion & UI", description: "The smallest typed scene: one orb, a label and a spring.", href: "/docs/concepts/typescript", poster: "/renders/demos/hello-orb.gif" },
+  { id: "littlest-tokyo", title: "Littlest Tokyo", category: "Showcase", description: "The three.js keyframe example, ported: a 4K-textured diorama with baked occlusion and its own animation clip. Drag to orbit, scroll or pinch to zoom right in. Model by Glen Fox, CC BY 4.0.", href: "/docs/features/models", poster: "/renders/demos/littlest-tokyo.webp", still: 3, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, credit: TOKYO_CREDIT },
+  { id: "tokyo-after-dark", title: "Tokyo after dark", category: "Showcase", description: "Our night-time take on the same diorama: shops flicker on, neon spills onto wet streets, rain catches the glow, and a three-shot camera plays until you grab the view.", href: "/docs/features/models", poster: "/renders/demos/tokyo-after-dark.webp", still: 5, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, director: true, credit: TOKYO_CREDIT },
   { id: "interactive-state-machine", title: "Interactive CTA orb", category: "Interactive", description: "Hover and click drive a state machine. Try it once the scene is playing.", href: "/docs/features/state-machines", poster: "/renders/demos/interactive-state-machine.gif" },
   { id: "orbital-booster", title: "Heavy-lift booster", category: "Characters & Worlds", description: "A hand-authored two-stage orbital booster on a dusk launch pad, with a lathed ogive fairing, lathed engine bells and extruded landing legs from the modelling kit. Seven seconds from ignition to climb. Not model output.", href: "/docs/features/modelling", poster: "/renders/demos/orbital-booster.webp", gif: [1.7, 5] },
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },

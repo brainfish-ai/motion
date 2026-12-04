@@ -342,6 +342,7 @@ impl Model {
                     position: pos.into(),
                     normal: n.normalize_or_zero().into(),
                     uv: v.uv,
+                    uv1: v.uv1,
                 });
             }
         }
@@ -403,6 +404,7 @@ impl Model {
                     position: pos.into(),
                     normal: n.normalize_or_zero().into(),
                     uv: v.uv,
+                    uv1: v.uv1,
                 });
             }
         }
@@ -639,6 +641,10 @@ impl Gltf<'_> {
             let uvs = index(&at["TEXCOORD_0"])
                 .map(|i| self.accessor(i))
                 .transpose()?;
+            // Baked lightmaps and AO usually live in a second UV set.
+            let uvs1 = index(&at["TEXCOORD_1"])
+                .map(|i| self.accessor(i))
+                .transpose()?;
             let get = |a: &Option<Accessor>, e: usize, c: usize| {
                 a.as_ref()
                     .and_then(|a| a.values.get(e * a.n + c))
@@ -650,6 +656,11 @@ impl Gltf<'_> {
                     position: [0, 1, 2].map(|c| pos.values[e * pos.n + c]),
                     normal: [0, 1, 2].map(|c| get(&normals, e, c)),
                     uv: [get(&uvs, e, 0), get(&uvs, e, 1)],
+                    uv1: if uvs1.is_some() {
+                        [get(&uvs1, e, 0), get(&uvs1, e, 1)]
+                    } else {
+                        [get(&uvs, e, 0), get(&uvs, e, 1)]
+                    },
                 })
                 .collect();
             let weights: Vec<([u16; 4], [f32; 4])> = match (skin, &joints, &wts) {
@@ -689,6 +700,7 @@ impl Gltf<'_> {
                     position: m.transform_point3(v.position.into()).into(),
                     normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
                     uv: v.uv,
+                    uv1: v.uv1,
                 })
                 .collect();
             model.parts.push(Part {

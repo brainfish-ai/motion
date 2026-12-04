@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./validate": "./src/validate.ts",
+    "./controls": "./src/controls.ts",
     "./xr": "./src/xr.ts"
   },
   "files": [

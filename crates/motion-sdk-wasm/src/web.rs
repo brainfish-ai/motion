@@ -443,8 +443,14 @@ impl Engine {
         out
     }
 
+    /// Edge in pixels the loader should resize texture `name` to (1024
+    /// unless it asks for a larger `size`).
+    pub fn texture_edge(&self, name: &str) -> u32 {
+        self.renderer.texture_edge(name)
+    }
+
     /// Load decoded, non-premultiplied RGBA8 pixels for texture `name`,
-    /// resized to [`motion_sdk_render::texture::LAYER`] square.
+    /// resized to [`Engine::texture_edge`] square.
     pub fn load_texture(
         &mut self,
         name: &str,

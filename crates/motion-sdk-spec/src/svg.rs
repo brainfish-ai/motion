@@ -2209,7 +2209,7 @@ mod expand {
                 Paint::Url(g) => match self.rd.gradient(g, bb, m) {
                     Some(src) => {
                         let id = &safe(id);
-                        let tex = Texture { src };
+                        let tex = Texture { src, size: None };
                         self.d.textures.push((id.to_string(), tex));
                         let map = TextureMap::new(id);
                         let mat = Material {

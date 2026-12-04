@@ -36,7 +36,7 @@ struct Material {
     extra: vec4<f32>,    // clearcoat, iridescence, unlit, shading (0 pbr, 1 flat, n>=2 toon bands)
     emissive: vec4<f32>, // linear rgb, intensity
     outline: vec4<f32>,  // rgb, width (0 = none)
-    tex: vec4<f32>,      // map slot, emissive map slot (-1 none), additive, _
+    tex: vec4<f32>,      // map slot, emissive map slot (-1 none), additive, occlusion map slot (-1 none; uv1)
     water: vec4<f32>,    // waves (-1 not water), scale, speed, reflect
 };
 
@@ -62,6 +62,8 @@ struct Materials {
 @group(0) @binding(6) var tex_array: texture_2d_array<f32>;
 @group(0) @binding(7) var tex_samp: sampler;
 @group(0) @binding(8) var refl_tex: texture_2d<f32>;
+// Textures with a `size` above 1024 (slot flag 4).
+@group(0) @binding(9) var tex_array_hi: texture_2d_array<f32>;
 
 // Water surface normal: four travelling waves, each shorter and faster.
 fn water_normal(p: vec2<f32>, w: vec4<f32>, dist: f32) -> vec3<f32> {
@@ -89,6 +91,14 @@ fn mirror_clip(y: f32, water: f32) -> bool {
     return frame.water.z > 1.5 && (y < frame.water.w - 0.02 || water >= 0.0);
 }
 
+// One layer of the small array, or of the large one (flag 4).
+fn sample_layer(st: vec2<f32>, layer: i32, dx: vec2<f32>, dy: vec2<f32>, flags: u32) -> vec4<f32> {
+    if ((flags & 4u) != 0u) {
+        return textureSampleGrad(tex_array_hi, tex_samp, st, layer, dx, dy);
+    }
+    return textureSampleGrad(tex_array, tex_samp, st, layer, dx, dy);
+}
+
 // Sample texture slot `slot` (white when < 0). Explicit gradients, so it is
 // safe in non-uniform control flow; take duv_dx/duv_dy at the top of the
 // fragment shader. Linear colour unless the material is legacy.
@@ -109,12 +119,13 @@ fn sample_map(slot: f32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>) ->
         let h = max(max(length(m * duv_dx), length(m * duv_dy)), 0.5 / 1024.0);
         st = clamp(st, vec2<f32>(h), vec2<f32>(1.0 - h));
     }
-    var c = textureSampleGrad(tex_array, tex_samp, st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy);
+    var c = sample_layer(st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy, flags);
     if ((flags & 1u) != 0u) {
 // #else
     let st = m * uv + vec2<f32>(t.u.z, t.v.z);
-    var c = textureSampleGrad(tex_array, tex_samp, st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy);
-    if (t.v.w > 0.5) {
+    let flags = u32(t.v.w + 0.5);
+    var c = sample_layer(st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy, flags);
+    if ((flags & 1u) != 0u) {
 // #endif
         c = vec4<f32>(pow(c.rgb, vec3<f32>(1.0 / 2.2)), c.a);
     }
@@ -133,6 +144,7 @@ struct VsIn {
     @location(8) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, shadow flags (1 cast, 2 receive)
     @location(9) clip0: vec4<f32>,  // 2D clip: centre xy, x axis
     @location(10) clip1: vec4<f32>, // half size, radius, enabled
+    @location(11) uv1: vec2<f32>,   // second UV set (occlusion map)
 };
 
 struct VsOut {
@@ -144,6 +156,7 @@ struct VsOut {
     @location(4) @interpolate(flat) params: vec4<f32>,
     @location(6) @interpolate(flat) clip0: vec4<f32>,
     @location(7) @interpolate(flat) clip1: vec4<f32>,
+    @location(5) uv1: vec2<f32>,
 };
 
 // 2D clip region (node `clip`). This stub never clips; with the
@@ -165,6 +178,7 @@ fn vs_mesh(v: VsIn) -> VsOut {
     out.world_pos = world.xyz;
     out.normal = n;
     out.uv = v.uv;
+    out.uv1 = v.uv1;
     out.tint = v.tint;
     out.params = v.params;
 // #if motion-graphics
@@ -533,8 +547,13 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
 fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
+    let duv1_dx = dpdx(in.uv1);
+    let duv1_dy = dpdy(in.uv1);
     let mat = materials.m[u32(in.params.x + 0.5)];
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy);
+    // Baked ambient occlusion (red channel, glTF convention) on uv1: dims
+    // only indirect light (environment and ambient), like three.js aoMap.
+    let ao = sample_map(mat.tex.w, in.uv1, duv1_dx, duv1_dy).r;
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
         base = in.tint.rgb;
@@ -633,8 +652,8 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     let env_k = frame.env.x;
     let r = reflect(-v, n);
-    let spec_env = env_radiance(r, rough) * env_brdf(f0, rough, nv) * env_k;
-    let irradiance = env_radiance(n, 1.0) * env_k * 0.6 + frame.ambient.rgb;
+    let spec_env = env_radiance(r, rough) * env_brdf(f0, rough, nv) * env_k * ao;
+    let irradiance = (env_radiance(n, 1.0) * env_k * 0.6 + frame.ambient.rgb) * ao;
     var color = direct + diffuse_color * irradiance;
     spec_sum = spec_sum + spec_env;
     /*#if water*/
