@@ -266,3 +266,175 @@ fn gradients_do_not_wrap_at_their_edges() {
         px(right - 1)
     );
 }
+
+/// The quads image with alpha 0, 0.3, 0.8 and 1 in its red, green, blue
+/// and white quadrants.
+fn graded() -> Image {
+    let mut img = quads();
+    for px in img.data.chunks_exact_mut(4) {
+        px[3] = match px[..3] {
+            [255, 0, 0] => 0,
+            [0, 255, 0] => 77,
+            [0, 0, 255] => 204,
+            _ => 255,
+        };
+    }
+    img
+}
+
+#[test]
+fn alpha_cutoff_drops_pixels_below_it_and_draws_the_rest_opaque() {
+    // Blended (no cutoff): blue at alpha 0.8 lets the black through
+    // (about 231 after sRGB encoding).
+    let s = scene(json!({"map": {"texture": "quads"}}), &graded());
+    let Some(mut r) = loaded(&s) else {
+        return;
+    };
+    let blended = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    assert!(blended.pixel(8, 56)[2] < 240, "{:?}", blended.pixel(8, 56));
+    let s = scene(
+        json!({"map": {"texture": "quads"}, "alpha_cutoff": 0.5}),
+        &graded(),
+    );
+    let img = loaded(&s)
+        .unwrap()
+        .render(0.0, RenderOptions::new(W, H))
+        .unwrap();
+    assert!(
+        close(img.pixel(8, 8), [0, 0, 0]),
+        "cut {:?}",
+        img.pixel(8, 8)
+    );
+    assert!(
+        close(img.pixel(56, 8), [0, 0, 0]),
+        "0.3 is below 0.5 {:?}",
+        img.pixel(56, 8)
+    );
+    assert!(
+        img.pixel(8, 56)[2] >= 250,
+        "0.8 draws fully opaque {:?}",
+        img.pixel(8, 56)
+    );
+    assert!(close(img.pixel(56, 56), [255, 255, 255]));
+}
+
+#[test]
+fn cutouts_write_depth_so_order_does_not_matter() {
+    // A cut-out card in front of a red wall, listed before or after it: an
+    // opaque pixel of the card hides the wall entirely (no blend, no sort).
+    let render = |card_first: bool| {
+        let card = json!({"transform": {"position": [0, 0, 0]},
+            "mesh": {"geometry": {"plane": {"size": [2, 2]}}, "material": "m"}});
+        let wall = json!({"transform": {"position": [0, 0, -0.3]},
+            "mesh": {"geometry": {"plane": {"size": [4, 4]}}, "material": "red"}});
+        let mut nodes = serde_json::Map::new();
+        if card_first {
+            nodes.insert("card".into(), card);
+            nodes.insert("wall".into(), wall);
+        } else {
+            nodes.insert("wall".into(), wall);
+            nodes.insert("card".into(), card);
+        }
+        let s: Scene = serde_json::from_value(json!({
+            "camera": {"position": [0, 0, 0.5], "target": [0, 0, 0], "fov": 90},
+            "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+            "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+            "textures": {"quads": {"src": data_uri(&graded())}},
+            "materials": {
+                "m": {"color": "#ffffff", "unlit": true, "alpha_cutoff": 0.5, "map": {"texture": "quads"}},
+                "red": {"color": "#ff0000", "unlit": true}
+            },
+            "nodes": nodes
+        }))
+        .unwrap();
+        loaded(&s).map(|mut r| r.render(0.0, RenderOptions::new(W, H)).unwrap())
+    };
+    let Some(a) = render(true) else {
+        return;
+    };
+    let b = render(false).unwrap();
+    for img in [&a, &b] {
+        assert!(
+            close(img.pixel(8, 56), [0, 0, 255]),
+            "{:?}",
+            img.pixel(8, 56)
+        );
+        assert!(
+            close(img.pixel(8, 8), [255, 0, 0]),
+            "wall through the hole {:?}",
+            img.pixel(8, 8)
+        );
+    }
+}
+
+#[test]
+fn double_sided_draws_the_back_of_a_plane() {
+    let make = |double: bool| -> Scene {
+        serde_json::from_value(json!({
+            // Behind the plane (which faces +z), looking at its back.
+            "camera": {"position": [0, 0, -0.5], "target": [0, 0, 0], "fov": 90},
+            "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+            "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+            "materials": {"m": {"color": "#ffffff", "unlit": true, "double_sided": double}},
+            "nodes": {"p": {"mesh": {"geometry": {"plane": {"size": [2, 2]}}, "material": "m"}}}
+        }))
+        .unwrap()
+    };
+    let Some(mut r) = common::renderer(&make(false)) else {
+        return;
+    };
+    let one = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    assert!(
+        close(one.pixel(32, 32), [0, 0, 0]),
+        "back face culled {:?}",
+        one.pixel(32, 32)
+    );
+    let two = common::renderer(&make(true))
+        .unwrap()
+        .render(0.0, RenderOptions::new(W, H))
+        .unwrap();
+    assert!(
+        close(two.pixel(32, 32), [255, 255, 255]),
+        "back face drawn {:?}",
+        two.pixel(32, 32)
+    );
+}
+
+#[test]
+fn cutouts_cast_shadows_with_their_holes() {
+    // A horizontal card at y = 1 whose -x half is see-through; light from
+    // -x at 45 degrees drops its shadow 1 unit to +x on the floor, and the
+    // camera looks straight down (like `shadow_darkens_the_floor_under_a_caster`).
+    let mut half = quads();
+    for (i, px) in half.data.chunks_exact_mut(4).enumerate() {
+        px[3] = if i % 32 < 16 { 0 } else { 255 };
+    }
+    let make = |cast: bool| -> Scene {
+        serde_json::from_value(json!({
+            "camera": {"position": [0, 6, 0.01], "target": [0, 0, 0], "fov": 50},
+            "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+            "post": {"vignette": 0, "bloom": 0, "msaa": 1},
+            "lighting": {"rig_intensity": 0, "lights": {"sun": {"directional": {"direction": [1, -1, 0], "intensity": 3, "cast_shadows": cast}}}},
+            "textures": {"quads": {"src": data_uri(&half)}},
+            "materials": {"card": {"color": "#ffffff", "alpha_cutoff": 0.5, "double_sided": true, "map": {"texture": "quads"}}},
+            "nodes": {
+                "floor": {"transform": {"rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [10, 10]}}, "cast_shadows": false}},
+                "card": {"transform": {"position": [-1.5, 1, 0], "rotation": [-90, 0, 0]},
+                    "mesh": {"geometry": {"plane": {"size": [1, 1]}}, "material": "card"}}
+            }
+        }))
+        .unwrap()
+    };
+    let Some(mut lit) = loaded(&make(false)) else {
+        return;
+    };
+    let mut shadowed = loaded(&make(true)).unwrap();
+    let opts = RenderOptions::new(96, 96);
+    let a = lit.render(0.0, opts).unwrap();
+    let b = shadowed.render(0.0, opts).unwrap();
+    let d = |x: u32| b.pixel(x, 48)[0] as i32 - a.pixel(x, 48)[0] as i32;
+    let row: Vec<i32> = (20..60).map(d).collect();
+    // Floor x -0.87 (under the hole) and -0.17 (under the solid half).
+    assert!(d(33) > -15, "light through the hole: {row:?}");
+    assert!(d(45) < -40, "shadow under the solid half: {row:?}");
+}

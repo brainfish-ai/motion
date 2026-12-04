@@ -54,7 +54,7 @@
     "hook_text": {
       "transform": { "position": [0, 1.8, 0.4] },
       "text": {
-        "content": "Made by an agent in 3 seconds",
+        "content": "One typed scene. Every format.",
         "font": "display_black",
         "size": 0.17,
         "max_width": 2.8,

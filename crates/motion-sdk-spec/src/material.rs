@@ -89,6 +89,20 @@ pub struct Material {
     /// (environment and ambient), like glTF `occlusionTexture`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occlusion_map: Option<TextureMap>,
+    /// Cut-out transparency, like glTF `alphaMode: MASK`: pixels whose
+    /// alpha (`map` alpha times `opacity`) is below this are dropped and
+    /// the rest draw fully opaque. Cut-outs write depth, need no sorting
+    /// and cast shadows with their holes (leaves, wires, fences, signs).
+    /// Without it, a `map` with alpha blends (glTF `BLEND`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub alpha_cutoff: Option<f32>,
+    /// Draw the back of each triangle too (glTF `doubleSided`), for
+    /// single-sheet geometry such as leaf cards, flags and signs. Opaque
+    /// surfaces otherwise skip back faces; see-through ones always draw
+    /// both sides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub double_sided: Option<bool>,
     /// Water: moving waves and a mirror reflection of the scene above it.
     /// Put it on a flat, horizontal plane (one water level per scene);
     /// `color` is the deep water colour.

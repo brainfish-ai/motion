@@ -78,6 +78,9 @@ pub(crate) struct FrameRaw {
     pub cascades: [[[f32; 4]; 4]; MAX_CASCADES - 1],
     /// World size of one shadow texel in each cascade.
     pub cascade_texel: [f32; 4],
+    /// `reflections: "sky"`: zenith (linear rgb, haze), horizon, ground,
+    /// sun direction (xyz, glow) and sun colour (rgb, 1 with a sun).
+    pub sky: [[f32; 4]; 5],
 }
 
 #[repr(C)]
@@ -121,6 +124,12 @@ enum Variant {
     Matte = 1,
     /// `fs_mesh` from the surface module: PBR plus procedural detail.
     Surface = 2,
+    /// PBR drawing back faces too (`double_sided`).
+    TwoSided = 3,
+    /// PBR cut-out (`alpha_cutoff`): opaque, but its shadow keeps the holes.
+    Cutout = 4,
+    /// Both of the above.
+    CutoutTwoSided = 5,
 }
 
 /// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
@@ -153,6 +162,7 @@ pub(crate) mod feature {
     pub const CLEARCOAT: u32 = 1 << 7;
     pub const IRID: u32 = 1 << 8;
     pub const TRANSMISSION: u32 = 1 << 9;
+    pub const ENV5: u32 = 1 << 10;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -572,6 +582,14 @@ pub(crate) struct MeshPass {
     matte_pipelines: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
     /// Some material is flat or toon.
     has_matte: bool,
+    /// The two-sided opaque pipeline and the cut-out shadow pipeline, built
+    /// on first use of `double_sided` or `alpha_cutoff`.
+    cutout_pipelines: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
+    /// Some material is double-sided or a cut-out.
+    has_cutout: bool,
+    /// The main bind group with a stand-in shadow map, for drawing cut-out
+    /// shadows (a pass can't sample the map it renders).
+    cut_group: Option<wgpu::BindGroup>,
     /// Opaque and blended pipelines for procedural surfaces, from their own
     /// shader module, built on first use.
     surface_pipelines: Option<(
@@ -985,7 +1003,7 @@ impl MeshPass {
             bind_group_layouts: &[Some(&shadow_layout)],
             immediate_size: 0,
         });
-        let shadow_pipeline = build_shadow_pipeline(device, &module, &shadow_pl);
+        let shadow_pipeline = build_shadow_pipeline(device, &module, &shadow_pl, false);
         Self {
             module,
             features: 0,
@@ -996,6 +1014,9 @@ impl MeshPass {
             outline_pipeline,
             matte_pipelines: None,
             has_matte: false,
+            cutout_pipelines: None,
+            has_cutout: false,
+            cut_group: None,
             surface_pipelines: None,
             surface_buf,
             surfaces: Vec::new(),
@@ -1143,6 +1164,34 @@ impl MeshPass {
         };
         self.bind_group = group(&self.frame_buf, refl);
         self.mirror_group = group(&self.mirror_buf, &self.refl_dummy);
+        self.cut_group = self.has_cutout.then(|| self.make_cut_group(device));
+    }
+
+    fn make_cut_group(&self, device: &wgpu::Device) -> wgpu::BindGroup {
+        let none = crate::targets::tex(
+            device,
+            "shadow-none",
+            1,
+            1,
+            1,
+            DEPTH_FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING,
+        )
+        .create_view(&Default::default());
+        mesh_bind_group(
+            device,
+            &self.bind_layout,
+            [
+                &self.frame_buf,
+                &self.material_buf,
+                &self.surface_buf,
+                &self.slot_buf,
+            ],
+            &none,
+            &self.shadow_sampler,
+            &self.textures,
+            &self.refl_dummy,
+        )
     }
 
     /// World height of the water this frame (after `build`).
@@ -1231,27 +1280,15 @@ impl MeshPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let alts = |o: usize| {
-            [
-                self.matte_pipelines
-                    .as_ref()
-                    .map(|m| if o == 0 { &m.0 } else { &m.1 }),
-                self.surface_pipelines
-                    .as_ref()
-                    .map(|m| if o == 0 { &m.1 } else { &m.2 }),
-            ]
-        };
         self.draw_range(
             &mut pass,
-            &self.opaque_pipeline,
-            Some(alts(0)),
+            self.pipes(0),
             &self.mirror_group,
             0..self.opaque_draws,
         );
         self.draw_range(
             &mut pass,
-            &self.blend_pipeline,
-            Some(alts(1)),
+            self.pipes(1),
             &self.mirror_group,
             self.opaque_draws..self.draws.len(),
         );
@@ -1265,6 +1302,7 @@ impl MeshPass {
             2 => feature::ENV2,
             3 => feature::ENV3,
             4 => feature::ENV4,
+            5 => feature::ENV5,
             _ => 0,
         };
         if self.frame.env[2] > 0.0 {
@@ -1332,6 +1370,14 @@ impl MeshPass {
                 samples,
             ));
         }
+        if self.cutout_pipelines.is_some() {
+            self.cutout_pipelines = Some(build_cutout_pipelines(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
         if let Some((module, ..)) = self.surface_pipelines.take() {
             let module = if changed {
                 device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -1363,6 +1409,7 @@ impl MeshPass {
         self.legacy = legacy;
         let mut has_outline = false;
         let mut has_matte = false;
+        let mut has_cutout = false;
         let surfaces = &mut self.surfaces;
         let (slots, wanted, textures, large) = (
             &mut self.slots,
@@ -1445,6 +1492,12 @@ impl MeshPass {
             };
             let matte = r.shading != Shading::Pbr && !r.unlit && surface.is_none();
             has_matte |= matte;
+            // Cut-outs draw opaque: depth-tested and depth-writing, so they
+            // need no sorting (glTF `MASK`).
+            let cutoff = m.alpha_cutoff.filter(|_| m.water.is_none());
+            let transparent =
+                cutoff.is_none() && (r.opacity < 1.0 || r.transmission > 0.0 || alpha_map || add);
+            let two_sided = m.double_sided == Some(true) && !transparent;
             let variant = if m.water.is_some() {
                 Variant::Pbr
             } else if surface.is_some() {
@@ -1452,14 +1505,20 @@ impl MeshPass {
             } else if matte {
                 Variant::Matte
             } else {
-                Variant::Pbr
+                match (cutoff.is_some(), two_sided) {
+                    (true, true) => Variant::CutoutTwoSided,
+                    (true, _) => Variant::Cutout,
+                    (_, true) => Variant::TwoSided,
+                    _ => Variant::Pbr,
+                }
             };
+            has_cutout |= variant as u8 >= Variant::TwoSided as u8;
             map.insert(
                 name,
                 ResolvedMat {
                     variant,
                     index: materials.len() as u32,
-                    transparent: r.opacity < 1.0 || r.transmission > 0.0 || alpha_map || add,
+                    transparent,
                     water: m.water.is_some(),
                 },
             );
@@ -1474,7 +1533,13 @@ impl MeshPass {
                 ],
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
                 outline,
-                tex: [map_slot, emissive_slot, add as u8 as f32, occlusion_slot],
+                // z: 0/1 additive, or 2 + the cut-out threshold.
+                tex: [
+                    map_slot,
+                    emissive_slot,
+                    cutoff.map_or(add as u8 as f32, |c| 2.0 + c.clamp(0.0, 1.0)),
+                    occlusion_slot,
+                ],
                 water: m.water.as_ref().map_or([-1.0, 0.0, 0.0, 0.0], |w| {
                     [w.waves, w.scale, w.speed, w.reflect]
                 }),
@@ -1502,6 +1567,7 @@ impl MeshPass {
         }
         self.has_outline = has_outline;
         self.has_matte = has_matte;
+        self.has_cutout = has_cutout;
         map
     }
 
@@ -2721,6 +2787,17 @@ impl MeshPass {
                 self.samples,
             ));
         }
+        if self.has_cutout && self.cutout_pipelines.is_none() {
+            self.cutout_pipelines = Some(build_cutout_pipelines(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
+        if self.has_cutout && self.cut_group.is_none() {
+            self.cut_group = Some(self.make_cut_group(device));
+        }
         self.items.clear();
         self.wanted_models.clear();
         self.meshes.retain(|m| !m.owned);
@@ -3205,7 +3282,25 @@ impl MeshPass {
             EnvironmentMap::Sunset => 2.0,
             EnvironmentMap::City => 3.0,
             EnvironmentMap::Night => 4.0,
+            EnvironmentMap::Sky => 5.0,
         };
+        if env.reflections == EnvironmentMap::Sky {
+            let s = env.light_sky();
+            let c = |c, w: f32| {
+                let v = working(c, legacy);
+                [v[0], v[1], v[2], w]
+            };
+            self.frame.sky[0] = c(s.zenith, s.haze);
+            self.frame.sky[1] = c(s.horizon, 0.0);
+            self.frame.sky[2] = c(s.ground, 0.0);
+            if let Some(sun) = &s.sun {
+                let d = sun.direction();
+                self.frame.sky[3] = [d[0], d[1], d[2], sun.glow];
+                self.frame.sky[4] = c(sun.color, 1.0);
+            } else {
+                self.frame.sky[4] = [0.0; 4];
+            }
+        }
         let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
         self.frame.style[2] = env.fog.as_ref().map_or(0.0, |f| f.scatter);
@@ -3723,34 +3818,42 @@ impl MeshPass {
                 0 => &self.shadow_group,
                 k => &self.cascade_groups[k - 1].1,
             };
+            // Cut-outs cast shadows with their holes, through the main
+            // bind group (the first map's light matrix); the native extra
+            // cascades draw them solid.
+            let mask = self
+                .cutout_pipelines
+                .as_ref()
+                .zip(self.cut_group.as_ref())
+                .filter(|_| k == 0);
+            let solid = Some(&self.shadow_pipeline);
+            let cut = if mask.is_some() { None } else { solid };
             self.draw_range(
                 &mut pass,
-                &self.shadow_pipeline,
-                None,
+                [solid, solid, solid, solid, cut, cut],
                 group,
                 0..self.opaque_draws,
             );
+            if let Some(((_, m), g)) = mask {
+                let m = Some(m);
+                self.draw_range(
+                    &mut pass,
+                    [None, None, None, None, m, m],
+                    g,
+                    0..self.opaque_draws,
+                );
+            }
         }
     }
 
     pub fn draw_opaque<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
-        self.draw_range(
-            pass,
-            &self.opaque_pipeline,
-            Some([
-                self.matte_pipelines.as_ref().map(|m| &m.0),
-                self.surface_pipelines.as_ref().map(|m| &m.1),
-            ]),
-            &self.bind_group,
-            0..self.opaque_draws,
-        );
+        self.draw_range(pass, self.pipes(0), &self.bind_group, 0..self.opaque_draws);
         if self.has_outline {
             // Inverted hulls: back faces pushed outward, so only the rim
             // around each silhouette survives the depth test.
             self.draw_range(
                 pass,
-                &self.outline_pipeline,
-                None,
+                [Some(&self.outline_pipeline); 6],
                 &self.bind_group,
                 0..self.opaque_draws,
             );
@@ -3768,11 +3871,7 @@ impl MeshPass {
     pub fn draw_transparent<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         self.draw_range(
             pass,
-            &self.blend_pipeline,
-            Some([
-                self.matte_pipelines.as_ref().map(|m| &m.1),
-                self.surface_pipelines.as_ref().map(|m| &m.2),
-            ]),
+            self.pipes(1),
             &self.bind_group,
             self.opaque_draws..self.overlay_draws,
         );
@@ -3795,11 +3894,7 @@ impl MeshPass {
     pub fn draw_overlay<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         self.draw_range(
             pass,
-            &self.blend_pipeline,
-            Some([
-                self.matte_pipelines.as_ref().map(|m| &m.1),
-                self.surface_pipelines.as_ref().map(|m| &m.2),
-            ]),
+            self.pipes(1),
             &self.bind_group,
             self.overlay_draws..self.draws.len(),
         );
@@ -3808,35 +3903,26 @@ impl MeshPass {
     fn draw_range<'a>(
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
-        pipeline: &'a wgpu::RenderPipeline,
-        // `Some`: the matte and surface pipelines to switch to for those
-        // variants (`None` entries aren't built, which can't happen once
-        // such a material is in use). `None`: one pipeline for every draw
-        // (shadows, outlines).
-        alts: Option<[Option<&'a wgpu::RenderPipeline>; 2]>,
+        // The pipeline for each `Variant`; draws whose entry is `None` are
+        // skipped (pipelines not built, or drawn by another call).
+        pipes: [Option<&'a wgpu::RenderPipeline>; 6],
         group: &'a wgpu::BindGroup,
         range: std::ops::Range<usize>,
     ) {
         if range.is_empty() {
             return;
         }
-        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, group, &[]);
         pass.set_vertex_buffer(1, self.instance_buf.slice(..));
         let mut bound = u32::MAX;
-        let mut variant_bound = Variant::Pbr;
+        let mut set: Option<&wgpu::RenderPipeline> = None;
         for d in &self.draws[range] {
-            if let Some(alts) = alts {
-                if d.variant != variant_bound {
-                    let p = match d.variant {
-                        Variant::Pbr => Some(pipeline),
-                        Variant::Matte => alts[0],
-                        Variant::Surface => alts[1],
-                    };
-                    let Some(p) = p else { continue };
-                    pass.set_pipeline(p);
-                    variant_bound = d.variant;
-                }
+            let Some(p) = pipes[d.variant as usize] else {
+                continue;
+            };
+            if !set.is_some_and(|s| std::ptr::eq(s, p)) {
+                pass.set_pipeline(p);
+                set = Some(p);
             }
             let m = &self.meshes[d.mesh as usize];
             if bound != d.mesh {
@@ -3846,6 +3932,28 @@ impl MeshPass {
             }
             pass.draw_indexed(0..m.index_count, 0, d.first..d.first + d.count);
         }
+    }
+}
+
+impl MeshPass {
+    /// Per-variant pipelines for a main pass: `o` 0 opaque, 1 blended.
+    fn pipes(&self, o: usize) -> [Option<&wgpu::RenderPipeline>; 6] {
+        let base = [&self.opaque_pipeline, &self.blend_pipeline][o];
+        let matte = self
+            .matte_pipelines
+            .as_ref()
+            .map(|m| if o == 0 { &m.0 } else { &m.1 });
+        let surface = self
+            .surface_pipelines
+            .as_ref()
+            .map(|m| if o == 0 { &m.1 } else { &m.2 });
+        // The blended pipeline already draws both sides.
+        let two = if o == 0 {
+            self.cutout_pipelines.as_ref().map(|c| &c.0)
+        } else {
+            Some(base)
+        };
+        [Some(base), matte, surface, two, Some(base), two]
     }
 }
 
@@ -3860,7 +3968,7 @@ fn build_pipelines(
     wgpu::RenderPipeline,
 ) {
     let pipeline = |blend: bool, outline: bool| {
-        mesh_pipeline(device, module, pl, samples, blend, outline, false)
+        mesh_pipeline(device, module, pl, samples, blend, outline, false, false)
     };
     (
         pipeline(false, false),
@@ -3877,8 +3985,8 @@ fn build_matte_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(device, module, pl, samples, false, false, true),
-        mesh_pipeline(device, module, pl, samples, true, false, true),
+        mesh_pipeline(device, module, pl, samples, false, false, true, false),
+        mesh_pipeline(device, module, pl, samples, true, false, true, false),
     )
 }
 
@@ -3891,8 +3999,22 @@ fn build_surface_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(device, module, pl, samples, false, false, false),
-        mesh_pipeline(device, module, pl, samples, true, false, false),
+        mesh_pipeline(device, module, pl, samples, false, false, false, false),
+        mesh_pipeline(device, module, pl, samples, true, false, false, false),
+    )
+}
+
+/// The two-sided opaque PBR pipeline and the cut-out shadow pipeline
+/// (depth only, discarding below each material's threshold).
+fn build_cutout_pipelines(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    (
+        mesh_pipeline(device, module, pl, samples, false, false, false, true),
+        build_shadow_pipeline(device, module, pl, true),
     )
 }
 
@@ -3905,6 +4027,7 @@ fn mesh_pipeline(
     blend: bool,
     outline: bool,
     matte: bool,
+    two_sided: bool,
 ) -> wgpu::RenderPipeline {
     let vertex_attrs =
         wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2];
@@ -3936,7 +4059,7 @@ fn mesh_pipeline(
                 ],
             },
             primitive: wgpu::PrimitiveState {
-                cull_mode: match (blend, outline) {
+                cull_mode: match (blend || two_sided, outline) {
                     (_, true) => Some(wgpu::Face::Front),
                     (true, _) => None,
                     _ => Some(wgpu::Face::Back),
@@ -3978,6 +4101,7 @@ fn build_shadow_pipeline(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     pl: &wgpu::PipelineLayout,
+    mask: bool,
 ) -> wgpu::RenderPipeline {
     let vertex_attrs =
         wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2];
@@ -3986,7 +4110,7 @@ fn build_shadow_pipeline(
         layout: Some(pl),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some("vs_shadow"),
+            entry_point: Some(if mask { "vs_shadow_mask" } else { "vs_shadow" }),
             compilation_options: Default::default(),
             buffers: &[
                 Some(wgpu::VertexBufferLayout {
@@ -4014,7 +4138,12 @@ fn build_shadow_pipeline(
             },
         }),
         multisample: Default::default(),
-        fragment: None,
+        fragment: mask.then_some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_shadow_mask"),
+            compilation_options: Default::default(),
+            targets: &[],
+        }),
         multiview_mask: None,
         cache: None,
     })

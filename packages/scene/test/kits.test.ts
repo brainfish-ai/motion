@@ -35,6 +35,59 @@ test("readGltf reads parts, PBR factors and embedded textures from a GLB", () =>
   assert.equal(m.materials.Red_Paint.emissive, "#00ff00");
 });
 
+function glbOf(json: object, bin: Uint8Array): Uint8Array {
+  const pad = (b: Uint8Array, fill: number) => { const out = new Uint8Array(Math.ceil(b.length / 4) * 4).fill(fill); out.set(b); return out; };
+  const j = pad(new TextEncoder().encode(JSON.stringify(json)), 0x20);
+  const b = pad(bin, 0);
+  const out = new Uint8Array(12 + 8 + j.length + 8 + b.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+  dv.setUint32(12, j.length, true); dv.setUint32(16, 0x4e4f534a, true); out.set(j, 20);
+  dv.setUint32(20 + j.length, b.length, true); dv.setUint32(24 + j.length, 0x004e4942, true); out.set(b, 28 + j.length);
+  return out;
+}
+
+test("readGltf maps alpha modes, double-sided, emissive and occlusion maps, and shares embedded images", () => {
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 5, 6]);
+  const bin = new Uint8Array(16);
+  bin.set(png, 0);
+  const gltf = {
+    asset: { version: "2.0" },
+    buffers: [{ byteLength: 16 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 12 }],
+    images: [{ name: "leaves.png", mimeType: "image/png", bufferView: 0 }, { uri: `data:image/jpeg;base64,${Buffer.from(jpg).toString("base64")}` }],
+    textures: [{ source: 0 }, { source: 1 }, { source: 0 }],
+    materials: [
+      { name: "leaf", alphaMode: "MASK", alphaCutoff: 0.37, doubleSided: true, occlusionTexture: { index: 1, texCoord: 1 }, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } },
+      { name: "glass", alphaMode: "BLEND", pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 0.25], baseColorTexture: { index: 2 } } },
+      { name: "neon", emissiveFactor: [1, 0.5, 0], emissiveTexture: { index: 1, extensions: { KHR_texture_transform: { scale: [2, 2], offset: [0.5, 0], rotation: Math.PI / 2 } } }, normalTexture: { index: 1 }, extensions: { KHR_materials_emissive_strength: { emissiveStrength: 4 } } },
+      { name: "card", alphaMode: "MASK" },
+    ],
+    meshes: [{ name: "tree", primitives: [{ material: 0 }, { material: 3 }] }],
+  };
+  const imp = readGltf(glbOf(gltf, bin), { src: "t.glb" });
+  // Both textures pointing at leaves.png share one scene texture.
+  assert.deepEqual(Object.keys(imp.textures).sort(), ["image1", "leaves"]);
+  assert.equal(imp.textures.leaves.src, `data:image/png;base64,${Buffer.from(png).toString("base64")}`);
+  assert.match(imp.textures.image1.src, /^data:image\/jpeg;base64,/);
+  const { leaf, glass, neon, card } = imp.materials;
+  assert.equal(leaf.alpha_cutoff, 0.37);
+  assert.equal(leaf.double_sided, true);
+  assert.deepEqual(leaf.map, { texture: "leaves" });
+  assert.deepEqual(leaf.occlusion_map, { texture: "image1" });
+  assert.equal(leaf.opacity, undefined);
+  assert.equal(glass.opacity, 0.25);
+  assert.equal(glass.alpha_cutoff, undefined);
+  assert.deepEqual(glass.map, { texture: "leaves" });
+  assert.equal(neon.emissive, "#ffbc00");
+  assert.equal(neon.emissive_intensity, 4);
+  assert.deepEqual(neon.emissive_map, { texture: "image1", repeat: [2, 2], offset: [0.5, 0], rotation: -90 });
+  assert.equal(card.alpha_cutoff, 0.5);
+  assert.deepEqual(imp.parts, [{ name: "tree", material: "leaf" }]);
+  assert.deepEqual(imp.skipped, ["neon: normalTexture", "tree: 2 materials on one mesh (shaded with the first)"]);
+});
+
 test("the sedan kit is a plausible car: 4.5 m long, on the ground, four wheels", () => {
   const car = sedan({ style: "sedan", detail: 24 });
   const wheel = car.parts.find((p) => p.name === "tyre");
