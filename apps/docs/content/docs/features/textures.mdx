@@ -70,7 +70,9 @@ export default defineScene({
 
 ## Mapping
 
-- `map` multiplies `color`, so keep `color` white for the image's own colours. Its alpha cuts the material out.
+- `map` multiplies `color`, so keep `color` white for the image's own colours. Its alpha makes the material see-through (blended, like glTF `alphaMode: BLEND`).
+- `alpha_cutoff` makes it a cut-out instead (glTF `MASK`): pixels whose alpha is below the cutoff are dropped and the rest draw fully opaque. Cut-outs write depth, so overlapping leaves, wires and fences need no sorting, and they cast shadows with their holes. Use it for foliage, chain-link and signs; keep blending for glass and glows. Flat, toon and procedural-surface cut-outs cast solid shadows, as do cut-outs in the far shadow cascades of large native renders.
+- `double_sided: true` draws the back of each triangle too (glTF `doubleSided`), for single-sheet cards such as leaves, flags and signs seen from both sides. It applies to PBR materials; see-through materials always draw both sides.
 - `emissive_map` multiplies `emissive`, for lit signs, screens and windows.
 - `occlusion_map` is baked ambient occlusion: the red channel (white is open, black fully occluded) dims environment and ambient light, like glTF `occlusionTexture`. It reads the geometry's second UV set (glTF `TEXCOORD_1`), or the first when there is none. Direct lights and shadows are not affected.
 - `repeat`, `offset` and `rotation` (degrees) transform the UVs.
