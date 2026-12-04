@@ -131,7 +131,7 @@ The interaction model follows three.js `OrbitControls` (MIT). See [Third-party n
 
 ## Pointer Gaze
 
-`@motion-sdk/core/gaze` turns nodes (eyeballs, a framed picture) toward the pointer, a finger on the canvas, or the phone's tilt. Like the orbit controls it is a separate entry, and it moves nodes through runtime overrides, so the scene document never changes.
+`@motion-sdk/core/gaze` turns nodes (eyeballs, a head, a framed picture) toward the pointer, a finger on the canvas, or the phone's tilt. Like the orbit controls it is a separate entry, and it moves nodes through runtime overrides, so the scene document never changes.
 
 Describe what follows the pointer in the scene's TypeScript with the typed `PointerGaze` from `@motion-sdk/scene/gaze`:
 
@@ -139,12 +139,14 @@ Describe what follows the pointer in the scene's TypeScript with the typed `Poin
 import { pointerGaze, type PointerGaze } from "@motion-sdk/scene/gaze";
 
 export const gaze: PointerGaze = pointerGaze({
+  // Eye positions are relative to their parent, the head.
   eyes: [
-    { node: "eye_l", position: [-0.185, 0.806, -0.0665], maxYaw: 12, maxPitch: 7 },
-    { node: "eye_r", position: [0.006, 0.808, -0.0665], maxYaw: 12, maxPitch: 7 },
+    { node: "eye_l", position: [-0.093, 0.434, 0.234], maxYaw: 16, maxPitch: 10 },
+    { node: "eye_r", position: [0.098, 0.435, 0.234], maxYaw: 16, maxPitch: 10 },
   ],
-  lids: [{ node: "lid_l", position: [-0.185, 0.806, -0.0665], closed: [58, 0, 0] }],
-  tilt: { node: "portrait", maxYaw: 4, maxPitch: 2.5 },
+  head: { node: "head", position: [-0.092, 0.373, -0.3], maxYaw: 7, maxPitch: 4.5, maxRoll: 3, lag: 0.7 },
+  lids: [{ node: "lid_l", position: [-0.093, 0.434, 0.234], closed: [58, 0, 0], followDown: 0.3 }],
+  tilt: { node: "portrait", maxYaw: 2.5, maxPitch: 1.5 },
   idleAfter: 3,
 });
 ```
@@ -163,7 +165,10 @@ const eyes = gazeControls(player, canvas, gaze);
 - **Mouse:** the eyes follow the pointer anywhere over the page, measured from the canvas centre (`pointerTarget` changes where it listens).
 - **Touch and pen:** the eyes follow a finger while it touches the canvas. Set `touchAction: "none"` to stop the page scrolling while the finger drags on the canvas.
 - **Phone tilt:** `enableTilt()` follows `deviceorientation`, relative to how the phone was held when it started. Returns `"granted"`, `"denied"` or `"unsupported"`.
-- The gaze is smoothed (`smoothing`, seconds), with small saccades (`saccade`, degrees). After `idleAfter` seconds without input the eyes ease back to centre.
+- The eyes are smoothed (`smoothing`, seconds), with small saccades (`saccade`, degrees).
+- **Head:** an optional `head` node turns (`maxYaw`), nods (`maxPitch`) and leans toward the pointer's side (`maxRoll`, degrees) on a critically damped spring that settles in about `lag` seconds. The eyes lead: they turn first, past their own range if needed, then ease back in their sockets as the head catches up, so the gaze direction stays on the pointer. Parent the eyes and lids to the head node and give their positions relative to it. To bend a flat picture with the head, skin it to two bones (a fixed anchor and the head) with per-vertex weights that fade out into the neck and background (see `examples/gen/gen_mona_lisa_painting.py`).
+- **Idle:** a mouse resting anywhere on the page keeps the gaze. `idleAfter` seconds after the mouse leaves the page, the window loses focus or a finger lifts, the eyes and head ease back to centre.
+- Lids can follow the gaze down (`followDown`, the share of `closed` applied when looking fully down).
 - Eyelid nodes blink at random intervals (`blinkEvery`), swinging by their `closed` rotation. `blink()` blinks once.
 - `lookAt(x, y)` points the eyes at a canvas-relative position (-1..1), `gaze()` reads the current gaze, `enabled` pauses following, and `dispose()` removes the listeners and clears the overrides.
 
