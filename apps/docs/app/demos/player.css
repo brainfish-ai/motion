@@ -10,3 +10,97 @@
 @media (max-width: 540px) {
   .gallery.demos-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- Viewing layout: sticky picker, viewport-fit stage, full screen ---- */
+.demos { --site-header: 65px; --picker-h: 56px; --bar-h: 54px; }
+.demos-picker { position:sticky; top:var(--site-header); z-index:20; display:flex; align-items:center; gap:16px; margin:0 -40px; padding:8px 40px; background:color-mix(in srgb, var(--background) 88%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-bottom:1px solid var(--border); }
+.demos-picker-title { font-size:20px; font-weight:500; letter-spacing:-.04em; flex:none; }
+.demos-picker-track { display:flex; gap:8px; flex:1 1 0; width:0; min-width:0; contain:inline-size; overflow-x:auto; scrollbar-width:none; padding:2px; mask-image:linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.demos-picker-track::-webkit-scrollbar { display:none; }
+.demos-chip { display:inline-flex; align-items:center; gap:8px; flex:0 0 auto; padding:3px 12px 3px 3px; border:1px solid var(--border); border-radius:999px; background:var(--background); color:var(--subtle); font-size:13px; font-weight:500; white-space:nowrap; transition:border-color .15s, color .15s, background .15s; }
+.demos-chip img { width:48px; height:27px; object-fit:cover; border-radius:999px; background:#10141e; }
+.demos-chip:hover { color:var(--foreground); border-color:var(--subtle); }
+.demos-chip[aria-pressed=true] { color:var(--background); background:var(--foreground); border-color:var(--foreground); }
+
+.demos .demos-stage { position:relative; margin:16px 0 28px; scroll-margin-top:calc(var(--site-header) + var(--picker-h) + 8px); }
+
+/* The viewport spans the stage and is as tall as the window allows under the
+   site header, the picker and the control bar; the picture keeps the scene's
+   aspect and is as large as fits. Side bars take the scene's background, so
+   they read as part of the scene rather than empty space. */
+.demos-stage .demo-viewport {
+  --fit-h: calc(100svh - var(--site-header) - var(--picker-h) - var(--bar-h) - 30px);
+  position:relative; display:flex; justify-content:center; align-items:center;
+  height:min(var(--fit-h), calc((100cqw) / var(--aspect, 1.7778)));
+  min-width:0; contain:inline-size;
+  background:var(--scene-bg, #0b0d12);
+  overflow:hidden;
+}
+.demos .demos-stage { container-type:inline-size; }
+.demos-stage .demo-viewport .demo-stage { position:relative; height:100%; width:auto; max-width:100%; aspect-ratio:var(--aspect, 1.7778); min-height:0; background:var(--scene-bg, #0b0d12); }
+.demos-stage .demo-stage canvas { position:absolute; inset:0; width:100%; height:100%; min-height:0; }
+.demo-poster { position:absolute; inset:0; width:100% !important; height:100% !important; object-fit:cover; transition:opacity .3s; }
+.demos-stage .demo-loading { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); padding:6px 12px; border-radius:999px; background:rgb(0 0 0 / .55); color:#fff; font-size:12px; max-width:none; }
+.demos-stage .demo-loading p { margin:0; }
+
+/* Glass pills in the top corners: title on the left, actions on the right. */
+.demo-hud { transition:opacity .25s; }
+.demos-stage .demo-viewport > .demo-top { position:absolute; top:10px; left:10px; right:10px; z-index:3; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:0; min-height:0; border:0; background:none; pointer-events:none; }
+.demo-pill { pointer-events:auto; display:inline-flex; align-items:center; gap:4px; min-height:34px; padding:3px; border:1px solid rgb(255 255 255 / .45); border-radius:999px; background:rgb(255 255 255 / .8); color:#171717; backdrop-filter:blur(12px) saturate(1.4); -webkit-backdrop-filter:blur(12px) saturate(1.4); box-shadow:0 4px 18px rgb(0 0 0 / .12); font-size:13px; }
+.demo-title.demo-pill { padding:3px 14px; font-weight:500; }
+.demo-link, .demo-expand { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 11px; border-radius:999px; color:#404040; font-size:13px; font-weight:500; white-space:nowrap; background:none; border:0; }
+.demo-link:hover { background:rgb(0 0 0 / .06); color:#171717; }
+.demo-expand { background:#171717; color:#fff; }
+.demo-expand:hover { background:#000; }
+.demo-expand svg { flex:none; }
+
+/* Control bar under the picture: transport on the left, camera views scroll. */
+.demos-stage .demo-bar { display:flex; align-items:center; gap:12px; min-height:var(--bar-h); padding:8px 12px; border-top:1px solid var(--border); background:var(--background); min-width:0; }
+.demos-stage .demo-bar .demo-controls { flex:none; margin:0; padding:0; border:0; gap:8px; }
+.demos-stage .demo-bar .demo-controls input { width:96px; }
+.demos-stage .demo-bar .demo-views { flex:1 1 0; min-width:0; margin:0; padding:2px 0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; justify-content:flex-start; mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.demos-stage .demo-bar .demo-views::-webkit-scrollbar { display:none; }
+.demos-stage .demo-bar .button { padding:6px 12px; border-radius:999px; flex:none; }
+.demos-stage .demo-bar .demo-hint { white-space:nowrap; }
+.demo-hint-line { margin:0; font-size:12px; }
+.demos-stage .demo-status { padding-top:10px; }
+
+/* Expanded: native full screen or the theater overlay (iPhone Safari). The
+   picture fills the screen; the bar floats over it and hides when idle. */
+.demos-stage:fullscreen, .demos-stage[data-expanded=theater] {
+  position:fixed; inset:0; z-index:80; margin:0; width:100vw; height:100vh; height:100dvh; max-width:none;
+  border:0; border-radius:0; background:#000; display:flex; flex-direction:column;
+}
+.demos-stage:fullscreen .demo-viewport, .demos-stage[data-expanded=theater] .demo-viewport { flex:1; height:auto; min-height:0; contain:none; }
+.demos-stage:fullscreen .demo-bar, .demos-stage[data-expanded=theater] .demo-bar {
+  position:absolute; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:4;
+  width:max-content; max-width:calc(100% - 24px); border:1px solid rgb(255 255 255 / .45); border-radius:999px;
+  background:rgb(255 255 255 / .82); color:#171717; backdrop-filter:blur(14px) saturate(1.4); -webkit-backdrop-filter:blur(14px) saturate(1.4); box-shadow:0 8px 30px rgb(0 0 0 / .25);
+}
+.demos-stage:fullscreen .demo-bar .button, .demos-stage[data-expanded=theater] .demo-bar .button { background:transparent; color:#171717; border-color:rgb(0 0 0 / .12); }
+.demos-stage:fullscreen .demo-bar .button-primary, .demos-stage[data-expanded=theater] .demo-bar .button-primary { background:#171717; color:#fff; border-color:#171717; }
+.demos-stage:fullscreen .demo-top, .demos-stage[data-expanded=theater] .demo-top { top:max(12px, env(safe-area-inset-top)); left:max(12px, env(safe-area-inset-left)); right:max(12px, env(safe-area-inset-right)); }
+.demos-stage:fullscreen .demo-status, .demos-stage:fullscreen .demo-credit, .demos-stage:fullscreen .demos-source, .demos-stage:fullscreen .demo-hint-line,
+.demos-stage[data-expanded=theater] .demo-status, .demos-stage[data-expanded=theater] .demo-credit, .demos-stage[data-expanded=theater] .demos-source, .demos-stage[data-expanded=theater] .demo-hint-line { display:none; }
+.demos-stage[data-idle=true] .demo-hud { opacity:0; pointer-events:none; }
+.demos-stage[data-idle=true] .demo-hud * { pointer-events:none; }
+.demos-stage[data-idle=true] .demo-viewport { cursor:none; }
+
+@media (max-width:760px) {
+  .demos { --site-header: 61px; --picker-h: 50px; }
+  .demos-picker { margin:0 -24px; padding:6px 24px; gap:10px; }
+  .demos-picker-title { font-size:18px; }
+  .demos-chip img { display:none; }
+  .demos-chip { padding:6px 12px; }
+  /* Edge to edge on phones: every pixel goes to the picture. */
+  .demos .demos-stage { margin:12px -24px 24px; border-radius:0; border-left:0; border-right:0; }
+  .demos-stage .demo-bar { flex-wrap:wrap; }
+  .demos-stage .demo-bar .demo-views { flex-basis:100%; }
+  .demo-scrub-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .demo-pill { min-height:32px; font-size:12px; }
+  .demo-title.demo-pill { padding:3px 12px; }
+  .demo-top-actions .demo-link:first-child { display:none; }
+  .demo-expand-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .demo-expand { width:30px; padding:0; justify-content:center; }
+}
+@media (prefers-reduced-motion:reduce) { .demo-poster, .demo-hud { transition:none; } }
