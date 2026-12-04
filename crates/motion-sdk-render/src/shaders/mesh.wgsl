@@ -28,6 +28,7 @@ struct Frame {
     water: vec4<f32>,     // 1/width, 1/height, mode (1 reflect, 2 mirrored pass), level
     cascades: array<mat4x4<f32>, 3>, // shadow matrices of cascades 1..3
     cascade_texel: vec4<f32>,        // world size of a shadow texel per cascade
+    sky: array<vec4<f32>, 5>,        // sky env: zenith, horizon, ground, sun dir + glow, sun colour
 };
 
 struct Material {
@@ -418,6 +419,28 @@ fn env_radiance(d: vec3<f32>, rough: f32) -> vec3<f32> {
         c = c + vec3<f32>(3.0, 0.4, 2.2) * strip(d, vec3<f32>(-0.9, 0.2, 0.4), rough);
         c = c + vec3<f32>(0.3, 2.2, 3.0) * strip(d, vec3<f32>(0.9, 0.1, 0.3), rough);
         c = c + vec3<f32>(0.8, 0.8, 1.2) * lobe(d, vec3<f32>(0.0, 1.0, -0.3), 60.0, rough);
+        return c;
+    }
+    /*#endif*/
+    /*#if env5*/
+    if (kind == 5) {
+        // Procedural sky (like three.js lighting from a PMREM'd Sky): the
+        // background sky's gradient, blurred toward its average as
+        // roughness grows, plus the sun's scattered glow and its disc as a
+        // glossy lobe.
+        let zen = frame.sky[0].rgb;
+        let hor = frame.sky[1].rgb;
+        let up = 1.0 - pow(1.0 - clamp(y, 0.0, 1.0), mix(6.0, 1.5, rough));
+        var c = mix(hor, zen, up);
+        c = mix(c, frame.sky[2].rgb, smoothstep(0.0, mix(0.18, 0.9, rough), -y));
+        c = mix(c, hor * 1.15 + vec3<f32>(0.04), exp(-abs(y) * mix(14.0, 3.0, rough)) * frame.sky[0].w * 0.7);
+        let sun = frame.sky[4];
+        if (sun.w > 0.5) {
+            let sd = normalize(frame.sky[3].xyz);
+            let m = max(dot(d, sd), 0.0);
+            c = c + sun.rgb * frame.sky[3].w * (0.35 * pow(m, 4.0) + 0.6 * lobe(d, sd, 48.0, rough) * 0.15);
+            c = c + sun.rgb * 6.0 * lobe(d, sd, 2000.0, rough) * (1.0 - rough);
+        }
         return c;
     }
     /*#endif*/

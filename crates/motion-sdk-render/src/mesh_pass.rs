@@ -78,6 +78,9 @@ pub(crate) struct FrameRaw {
     pub cascades: [[[f32; 4]; 4]; MAX_CASCADES - 1],
     /// World size of one shadow texel in each cascade.
     pub cascade_texel: [f32; 4],
+    /// `reflections: "sky"`: zenith (linear rgb, haze), horizon, ground,
+    /// sun direction (xyz, glow) and sun colour (rgb, 1 with a sun).
+    pub sky: [[f32; 4]; 5],
 }
 
 #[repr(C)]
@@ -153,6 +156,7 @@ pub(crate) mod feature {
     pub const CLEARCOAT: u32 = 1 << 7;
     pub const IRID: u32 = 1 << 8;
     pub const TRANSMISSION: u32 = 1 << 9;
+    pub const ENV5: u32 = 1 << 10;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -1265,6 +1269,7 @@ impl MeshPass {
             2 => feature::ENV2,
             3 => feature::ENV3,
             4 => feature::ENV4,
+            5 => feature::ENV5,
             _ => 0,
         };
         if self.frame.env[2] > 0.0 {
@@ -3205,7 +3210,25 @@ impl MeshPass {
             EnvironmentMap::Sunset => 2.0,
             EnvironmentMap::City => 3.0,
             EnvironmentMap::Night => 4.0,
+            EnvironmentMap::Sky => 5.0,
         };
+        if env.reflections == EnvironmentMap::Sky {
+            let s = env.light_sky();
+            let c = |c, w: f32| {
+                let v = working(c, legacy);
+                [v[0], v[1], v[2], w]
+            };
+            self.frame.sky[0] = c(s.zenith, s.haze);
+            self.frame.sky[1] = c(s.horizon, 0.0);
+            self.frame.sky[2] = c(s.ground, 0.0);
+            if let Some(sun) = &s.sun {
+                let d = sun.direction();
+                self.frame.sky[3] = [d[0], d[1], d[2], sun.glow];
+                self.frame.sky[4] = c(sun.color, 1.0);
+            } else {
+                self.frame.sky[4] = [0.0; 4];
+            }
+        }
         let ambient = ambient * AMBIENT_SCALE;
         self.frame.ambient = [ambient.x, ambient.y, ambient.z, kind];
         self.frame.style[2] = env.fog.as_ref().map_or(0.0, |f| f.scatter);
