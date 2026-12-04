@@ -7,7 +7,7 @@ import { SchemaTable } from "./schema-table"
 import { TypeIndex } from "./type-index"
 import { TsExample } from "./ts-example"
 import { BarChart, BenchChart, AuthoringChart } from "./bar-chart"
-import { Pipeline } from "./pipeline"
+import { Pipeline, Architecture } from "./pipeline"
 
 function heading(Tag: "h2" | "h3" | "h4", className: string) {
   return function Heading({ id, children, ...props }: ComponentProps<"h2">) {
@@ -124,5 +124,6 @@ export function getMDXComponents() {
     BenchChart,
     AuthoringChart,
     Pipeline,
+    Architecture,
   }
 }

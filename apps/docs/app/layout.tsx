@@ -13,6 +13,15 @@ export const metadata: Metadata = {
   title: { default: "Motion SDK", template: "%s · Motion SDK" },
   description: DESCRIPTION,
   metadataBase: new URL("https://motionsdk.dev"),
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-light.svg", type: "image/svg+xml", media: "(prefers-color-scheme: light)" },
+      { url: "/icon-dark.svg", type: "image/svg+xml", media: "(prefers-color-scheme: dark)" },
+      { url: "/favicon.ico", sizes: "48x48" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
   openGraph: { title: "Motion SDK", description: DESCRIPTION, siteName: "Motion SDK", type: "website" },
   twitter: { card: "summary", title: "Motion SDK", description: DESCRIPTION },
 }
