@@ -104,3 +104,5 @@
   .demo-expand { width:30px; padding:0; justify-content:center; }
 }
 @media (prefers-reduced-motion:reduce) { .demo-poster, .demo-hud { transition:none; } }
+/* Expanded beats the phone's edge-to-edge margins (same specificity, later rule). */
+.demos .demos-stage:fullscreen, .demos .demos-stage[data-expanded=theater] { margin:0; border:0; border-radius:0; }
