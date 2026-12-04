@@ -971,12 +971,21 @@ export interface Environment {
    * @default "studio"
    */
   reflections?: EnvironmentMap;
+  /**
+   * The sky that `reflections: "sky"` lights with when the background
+   * isn't a sky itself (like three.js lighting a model from an
+   * off-screen `Sky` through PMREM). Default: the background's sky, or
+   * a golden-hour sky.
+   */
+  sky?: Sky | null;
 }
 
 /**
  * Built-in environment maps (no external assets, fully deterministic).
+ *
+ * - `"sky"`: Lit and reflected by a procedural sky (`sky`, or the background's): blue from above, the horizon's colour from the sides and warm light around the sun. Pairs with a directional light along the sun.
  */
-export type EnvironmentMap = "none" | "studio" | "sunset" | "city" | "night";
+export type EnvironmentMap = "none" | "studio" | "sunset" | "city" | "night" | "sky";
 
 /**
  * A circle on the ground (`[x, z]` in the terrain's local space).

@@ -93,7 +93,10 @@ export const scene: Scene = defineScene({
   environment: {
     // three.js draws the page colour behind a transparent canvas.
     background: { solid: "#e2e0e0" },
-    reflections: "studio",
+    // Lit and reflected by a sky like the example's (Sky -> PMREM): low sun
+    // at elevation 11, azimuth -55 in three.js terms.
+    reflections: "sky",
+    sky: { zenith: "#2f5fc4", horizon: "#c9dcf2", ground: "#5b5550", haze: 0.3, clouds: null, sun: { azimuth: 235, elevation: 11, color: "#ffd9a8", glow: 0.8 } },
   },
   lighting: {
     rig: null,
