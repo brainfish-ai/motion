@@ -4,16 +4,14 @@ import { useEffect, useRef, useState } from "react"
 import type { Player } from "@motion-sdk/core"
 import { CopyButton } from "./copy-button"
 
-// `clip`: the demo needs an engine feature the browser bundles leave out
-// (physics), so the stage plays a clip the native CLI rendered from the same
-// scene instead of a broken live render. The source is still the real scene.
-export interface DemoCard { id: string; title: string; category: string; description: string; href: string; poster: string; clip?: string }
+// Every demo runs live. Physics scenes make createPlayer fetch the opt-in
+// physics bundle (webgpu-physics / webgl-physics) instead of authoring.
+export interface DemoCard { id: string; title: string; category: string; description: string; href: string; poster: string }
 
 // One shared stage for every demo: a single GPU context is live at a time.
 // Switching demos destroys the old player before the next one loads.
 export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const video = useRef<HTMLVideoElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const player = useRef<Player | null>(null)
   const generation = useRef(0)
@@ -30,21 +28,20 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
-  const [clip, setClip] = useState<string | null>(null)
 
-  const stop = () => { generation.current++; player.current?.destroy(); player.current = null; video.current?.pause(); setClip(null); setReady(false); setPlaying(false) }
+  const stop = () => { generation.current++; player.current?.destroy(); player.current = null; setReady(false); setPlaying(false) }
   useEffect(() => stop, [])
   useEffect(() => {
-    const hide = () => { if (document.hidden) { player.current?.pause(); video.current?.pause(); setPlaying(false) } }
+    const hide = () => { if (document.hidden) { player.current?.pause(); setPlaying(false) } }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)")
-    const pause = () => { if (reduced.matches) { player.current?.pause(); video.current?.pause(); setPlaying(false) } }
+    const pause = () => { if (reduced.matches) { player.current?.pause(); setPlaying(false) } }
     document.addEventListener("visibilitychange", hide)
     reduced.addEventListener("change", pause)
     return () => { document.removeEventListener("visibilitychange", hide); reduced.removeEventListener("change", pause) }
   }, [])
 
   async function open(demo: DemoCard) {
-    if (active?.id === demo.id && (player.current || clip)) return
+    if (active?.id === demo.id && player.current) return
     stop()
     const current = generation.current
     setActive(demo)
@@ -68,14 +65,6 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       setAspect(width > 0 && height > 0 ? width / height : 16 / 9)
       const d = Number(scene.timeline?.duration)
       setDuration(d > 0 ? d : 6)
-      if (demo.clip) {
-        setClip(demo.clip)
-        setReady(true)
-        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
-        setStatus(`${demo.title} · rendered by the motion-sdk CLI from this exact scene. Physics runs in native and CLI renders today; the browser bundles don't include it yet, so this demo plays the recorded clip.${reduced ? " Reduced motion is on, so press Play to start." : ""}`)
-        if (!reduced) setPlaying(true)
-        return
-      }
       const { createPlayer } = await import("@motion-sdk/core")
       if (current !== generation.current || !canvas.current) return
       const instance = await createPlayer(canvas.current, json, {
@@ -94,20 +83,11 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   }
 
   function toggle() {
-    if (clip && video.current) {
-      if (playing) video.current.pause(); else void video.current.play()
-      setPlaying(!playing)
-      return
-    }
     if (!player.current) return
     if (playing) player.current.pause(); else player.current.play()
     setPlaying(!playing)
   }
   function seek(value: number) {
-    if (clip && video.current) {
-      video.current.pause()
-      video.current.currentTime = value
-    }
     player.current?.pause()
     player.current?.seek(value)
     setPlaying(false)
@@ -115,7 +95,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   }
   function replay() {
     seek(0)
-    if (clip) void video.current?.play(); else player.current?.play()
+    player.current?.play()
     setPlaying(true)
   }
 
@@ -124,8 +104,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
     <div ref={stage} className="demo demos-stage" hidden={!active}>
       <div className="demo-top"><span>{active?.title ?? "Demo"}</span><a className="muted" href={active?.href}>Read the docs →</a></div>
       <div className="demo-stage" style={{ aspectRatio: aspect }}>
-        <canvas ref={canvas} aria-label={active ? `${active.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready && !clip ? "visible" : "hidden" }} />
-        {clip && <video ref={video} key={clip} src={clip} poster={active?.poster} aria-label={`${active?.title ?? "Demo"}, rendered by the motion-sdk CLI`} muted loop playsInline autoPlay={playing} preload="auto" onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)} />}
+        <canvas ref={canvas} aria-label={active ? `${active.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready ? "visible" : "hidden" }} />
         {!ready && <div className="demo-placeholder"><p>{loading ? "Loading the renderer…" : "Not running."}</p></div>}
       </div>
       <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button><label>Scrub <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>

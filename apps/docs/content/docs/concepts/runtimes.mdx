@@ -21,6 +21,8 @@ There are three bundles:
 | WebGPU authoring | 420 kB | Scenes with `prefabs`, `repeat`, glTF models, rigid bodies, 2D shapes or SVG drawings, or `authoring: true` |
 | WebGL2 fallback | 450 kB | No WebGPU. Always includes authoring. |
 
+Two opt-in pairs sit beside them, each the authoring or WebGL2 feature set plus one module: the splat bundles for scenes with `splats`, and the physics bundles for scenes with bodies, shatter, cloth, flood water, joints or soft tissue (see [Physics](/docs/features/physics#in-the-browser)). Each has its own cap in `size-limit.json`, so the bundles above never grow.
+
 `createPlayer` picks the bundle from the first scene. Pass `{ authoring: true }` if you'll stream templates or models in later. To ship a templated scene on the lean player, flatten it first:
 
 ```bash

@@ -41,6 +41,15 @@ export interface PlayerOptions {
    * `splats` node; pass `true` when you will stream them in later.
    */
   splats?: boolean | "auto";
+  /**
+   * Load the physics bundle (rigid `body`, `shatter`, `cloth`, `flood`,
+   * `joint` and `soft` nodes, simulated on load). It is a separate, larger
+   * download that includes authoring, so `"auto"` (default) picks it only
+   * when the initial scene uses physics; pass `true` when you will stream
+   * physics nodes in later. Without it those nodes are drawn but never move.
+   * A scene with both splats and physics gets the splat bundle (no physics).
+   */
+  physics?: boolean | "auto";
   /** Base URL that relative texture and model `src` paths resolve against (default: the page). */
   textureBase?: string;
   /** Base URL for the font files (default `/fonts/`). Fonts load on demand. */
@@ -138,15 +147,38 @@ export function needsSplats(json: string): boolean {
   return /"splats"\s*:/.test(json);
 }
 
-async function loadBundle(backend: Backend, authoring: boolean, splats = false) {
+const PHYSICS_FIELDS = ["body", "shatter", "cloth", "flood", "joint", "soft"];
+
+/**
+ * Whether a scene has a node (or prefab template node) with a rigid `body`,
+ * `shatter`, `cloth`, `flood`, `joint` or `soft` field. Reads only the node
+ * maps, so a material or node merely named `body` doesn't count.
+ */
+export function needsPhysics(json: string): boolean {
+  type Nodes = Record<string, Record<string, unknown> | null> | undefined;
+  let scene: { nodes?: Nodes; prefabs?: Record<string, { nodes?: Nodes }> };
+  try {
+    scene = JSON.parse(json);
+  } catch {
+    return false;
+  }
+  const maps = [scene?.nodes, ...Object.values(scene?.prefabs ?? {}).map((p) => p?.nodes)];
+  return maps.some((nodes) => Object.values(nodes ?? {}).some((n) => PHYSICS_FIELDS.some((f) => n?.[f] != null)));
+}
+
+async function loadBundle(backend: Backend, authoring: boolean, splats = false, physics = false) {
   // Literal imports so bundlers emit one chunk each; only one is fetched.
   const mod =
     backend === "webgl2"
       ? splats
         ? await import("../wasm/webgl-splat/motion_sdk.js")
-        : await import("../wasm/webgl/motion_sdk.js")
+        : physics
+          ? await import("../wasm/webgl-physics/motion_sdk.js")
+          : await import("../wasm/webgl/motion_sdk.js")
       : splats
         ? await import("../wasm/webgpu-splat/motion_sdk.js")
+        : physics
+        ? await import("../wasm/webgpu-physics/motion_sdk.js")
         : authoring
         ? await import("../wasm/webgpu-authoring/motion_sdk.js")
         : await import("../wasm/webgpu/motion_sdk.js");
@@ -196,10 +228,12 @@ async function startEngine(
   sizeCanvas(canvas, options.maxPixelRatio ?? 2);
   const wanted = options.authoring ?? "auto";
   const splats = options.splats ?? "auto";
+  const physics = options.physics ?? "auto";
   const bundle = await loadBundle(
     backend,
     wanted === "auto" ? needsAuthoring(json) : wanted,
     splats === "auto" ? needsSplats(json) : splats,
+    physics === "auto" ? needsPhysics(json) : physics,
   );
   return { json, canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }
