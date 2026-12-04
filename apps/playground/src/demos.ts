@@ -38,6 +38,12 @@ import cityBlockCode from "../../../examples/ts/city-block.ts?raw";
 import orbitalBoosterScene from "../../../examples/ts/orbital-booster";
 import orbitalBoosterCode from "../../../examples/ts/orbital-booster.ts?raw";
 
+import launchPromoScene from "../../../examples/ts/launch-promo";
+import launchPromoCode from "../../../examples/ts/launch-promo.ts?raw";
+
+import cometOrbScene from "../../../examples/ts/comet-orb";
+import cometOrbCode from "../../../examples/ts/comet-orb.ts?raw";
+
 import { scene as helloOrbScene } from "../../../examples/ts/hello-orb";
 import helloOrbCode from "../../../examples/ts/hello-orb.ts?raw";
 
@@ -83,6 +89,9 @@ export const DEMO_CATEGORIES: readonly DemoCategory[] = [
 ];
 
 export const DEMOS: readonly DemoEntry[] = [
+  // Same order as the website's /demos page (apps/docs/lib/demos.mjs).
+  demo("launch-promo", "Launch promo: Off Register", "Motion & UI", "examples/ts/launch-promo.ts", launchPromoScene, launchPromoCode),
+  demo("comet-orb", "Comet orb", "Motion & UI", "examples/ts/comet-orb.ts", cometOrbScene, cometOrbCode),
   demo("viral-x-loop", "Viral X loop", "Motion & UI", "examples/ts/viral-x-loop.ts", viralScene, viralCode),
   demo("slide-hero", "Slide hero", "Motion & UI", "examples/ts/slide-hero.ts", slideScene, slideCode),
   demo("hello-orb", "Hello orb", "Motion & UI", "examples/ts/hello-orb.ts", helloOrbScene, helloOrbCode),

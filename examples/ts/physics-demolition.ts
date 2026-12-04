@@ -52,25 +52,39 @@ export const scene = defineScene({
   },
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [1, 3.2, 10], target: [0.5, 1, -0.5], fov: 40 },
+  // Late-afternoon sun with cascaded shadows over a procedural sky, so the
+  // crates and chunks cast crisp contact shadows instead of sitting in a flat,
+  // washed-out studio gradient.
   lighting: {
-    rig: "studio_soft",
-    rig_intensity: 1,
-    shadows: { softness: 1.5, strength: 0.8 },
+    rig: null,
+    shadows: { softness: 0.7, strength: 0.95, cascades: 2, distance: 30 },
+    lights: {
+      sun: { directional: { direction: [-0.55, -0.75, -0.4], intensity: 2.4, color: "#fff6ea", cast_shadows: true } },
+      fill: { directional: { direction: [0.6, -0.4, 0.7], intensity: 0.35, color: "#bcd0ff" } },
+      sky: { ambient: { intensity: 0.22, color: "#c9d6e8" } },
+    },
   },
   environment: {
-    background: { linear_gradient: { from: "#cfd8e3", to: "#8d9db0", angle: 0 } },
-    fog: { color: "#b8c4d2", density: 0.03 },
+    background: {
+      sky: {
+        zenith: "#2f5f9e", horizon: "#d9e2ea", ground: "#8f8a80", haze: 0.35,
+        sun: { azimuth: 50, elevation: 34, color: "#fff0d8", intensity: 1, glow: 0.6, size: 1 },
+        clouds: { coverage: 0.35, layers: 2, color: "#ffffff", shade: "#9aa6b8" },
+      },
+    },
+    fog: { color: "#b9c6d4", density: 0.008 },
     reflections: "studio",
   },
+  post: { tone_mapping: "aces", exposure: 0.8, bloom: 0.12, vignette: 0.22, msaa: 4, grade: { contrast: 1.08, saturation: 1.05, temperature: 0.04 } },
   materials: {
-    concrete: { color: "#9a9a96", roughness: 0.9 },
+    concrete: { color: "#6f6b64", roughness: 0.95, surface: { pattern: "noise", color: "#5c5852", scale: 3, contrast: 0.35 } },
     wood: {
-      color: "#b5814a",
+      color: "#a8743f",
       roughness: 0.7,
       surface: { pattern: "noise", color: "#8a5d33", scale: 6, contrast: 0.5 },
     },
     steel: { preset: "chrome" },
-    brick: { color: "#a5523a", roughness: 0.85 },
+    brick: { color: "#a5523a", roughness: 0.85, surface: { pattern: "stucco", color: "#7e3a28", scale: 0.6, contrast: 0.45, bump: 0.5 } },
   },
   nodes,
   timeline: { duration: 6, loop: "once" },

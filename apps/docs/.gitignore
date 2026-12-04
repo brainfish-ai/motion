@@ -10,3 +10,6 @@ public/llms-full.txt
 tsconfig.tsbuildinfo
 public/robots.txt
 public/sitemap.xml
+public/demos/
+public/fonts/
+public/models/
