@@ -13,7 +13,14 @@ export const scene = defineScene({
   },
   canvas: { width: 1280, height: 720, fps: 30 },
   camera: { position: [0, 2.6, 6.2], target: [0, 1.2, 0], fov: 42 },
-  lighting: { rig: "studio_soft", rig_intensity: 1 },
+  lighting: { rig: "studio_soft", rig_intensity: 1, shadows: { softness: 1.2, strength: 0.8 } },
+  // A soft studio cyclorama and a graded finish instead of a flat dark void.
+  environment: {
+    background: { radial_gradient: { inner: "#3a4458", outer: "#0e1119" } },
+    fog: { color: "#141925", density: 0.04 },
+    reflections: "studio",
+  },
+  post: { tone_mapping: "aces", exposure: 1.0, bloom: 0.2, vignette: 0.3, msaa: 4, grade: { contrast: 1.05, saturation: 1.08 } },
   physics: { gravity: [0, -9.81, 0], ground: 0 },
   materials: {
     floor_mat: { preset: "matte_clay", color: "#262b36", roughness: 0.85 },
