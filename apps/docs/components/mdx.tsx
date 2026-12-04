@@ -2,6 +2,7 @@ import Link from "next/link"
 import type { ComponentProps, ReactNode } from "react"
 import { ErrorCode } from "./error-code"
 import { Example } from "./example"
+import { MdxPre } from "./code-editor"
 import { Quickstart } from "./quickstart"
 import { SchemaTable } from "./schema-table"
 import { TypeIndex } from "./type-index"
@@ -103,12 +104,7 @@ export function getMDXComponents() {
     td: (props: ComponentProps<"td">) => <td className="border-b border-border/60 px-3 py-2 align-top text-foreground/80" {...props} />,
     // eslint-disable-next-line @next/next/no-img-element
     img: (props: ComponentProps<"img">) => <img className="my-6 border border-border" alt="" {...props} />,
-    pre: ({ className, title, icon: _icon, ...props }: ComponentProps<"pre"> & { icon?: string }) => (
-      <figure className="my-5 border border-border bg-card">
-        {title && <figcaption className="border-b border-border px-4 py-2 font-mono text-[12px] text-subtle">{title}</figcaption>}
-        <pre className={`${className ?? ""} overflow-x-auto px-4 py-3 text-[13px] leading-[1.6]`} {...props} />
-      </figure>
-    ),
+    pre: MdxPre,
     code: (props: ComponentProps<"code">) => <code className="font-mono text-[0.9em]" {...props} />,
     Cards,
     Card,
