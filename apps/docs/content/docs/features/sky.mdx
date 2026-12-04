@@ -19,7 +19,20 @@ description: Backgrounds, a procedural sky with sun, clouds, haze and horizon gl
 
 ## Reflections
 
-`environment.reflections` picks the environment that shiny materials reflect: `studio` (default), `sunset`, `city`, `night` or `none`.
+`environment.reflections` picks the environment that shiny materials reflect: `studio` (default), `sunset`, `city`, `night`, `sky` or `none`.
+
+`sky` lights and reflects the scene from a procedural sky instead of a built-in preset: blue from above, the horizon colour from the sides, the ground colour from below, and warm light around the sun. Rough surfaces get a blurred version. This is the equivalent of three.js lighting a model from an off-screen `Sky` through PMREM. It uses `environment.sky` when that's set, then the background's sky, and otherwise the default golden-hour sky. That means a solid or transparent page background can still be lit by a sky:
+
+```json
+"environment": {
+  "background": { "solid": "#e2e0e0" },
+  "reflections": "sky",
+  "sky": { "zenith": "#2f5fc4", "horizon": "#c9dcf2", "ground": "#5b5550", "clouds": null,
+           "sun": { "azimuth": 235, "elevation": 11, "color": "#ffd9a8" } }
+}
+```
+
+Clouds don't light the scene. Add a directional light along the sun for sharp shadows.
 
 ## API Reference
 
