@@ -64,6 +64,8 @@ struct Materials {
 @group(0) @binding(8) var refl_tex: texture_2d<f32>;
 // Textures with a `size` above 1024 (slot flag 4).
 @group(0) @binding(9) var tex_array_hi: texture_2d_array<f32>;
+// Anisotropic sampler for the large array (close-up atlases).
+@group(0) @binding(10) var tex_samp_hi: sampler;
 
 // Water surface normal: four travelling waves, each shorter and faster.
 fn water_normal(p: vec2<f32>, w: vec4<f32>, dist: f32) -> vec3<f32> {
@@ -94,7 +96,7 @@ fn mirror_clip(y: f32, water: f32) -> bool {
 // One layer of the small array, or of the large one (flag 4).
 fn sample_layer(st: vec2<f32>, layer: i32, dx: vec2<f32>, dy: vec2<f32>, flags: u32) -> vec4<f32> {
     if ((flags & 4u) != 0u) {
-        return textureSampleGrad(tex_array_hi, tex_samp, st, layer, dx, dy);
+        return textureSampleGrad(tex_array_hi, tex_samp_hi, st, layer, dx, dy);
     }
     return textureSampleGrad(tex_array, tex_samp, st, layer, dx, dy);
 }
