@@ -18,10 +18,23 @@ export const scene = defineScene({
     target: [0.6, 2.7, 0],
     fov: 40,
   },
-  lighting: { rig: "golden_hour", rig_intensity: 1.15 },
+  lighting: { rig: "golden_hour", rig_intensity: 1.15, shadows: { softness: 0.8, strength: 0.8 } },
+  // A golden-hour sky behind the flags instead of a black void.
+  environment: {
+    background: {
+      sky: {
+        zenith: "#27406e", horizon: "#f3b071", ground: "#3a3330", haze: 0.5,
+        sun: { azimuth: 250, elevation: 9, color: "#ffc58a", intensity: 1.1, glow: 0.9, size: 1.2 },
+        clouds: { coverage: 0.3, layers: 2, color: "#ffd7b0", shade: "#6a5a70", underlight: "#ffa565" },
+      },
+    },
+    fog: { color: "#d9a27a", density: 0.02 },
+    reflections: "sunset",
+  },
+  post: { tone_mapping: "aces", exposure: 0.95, bloom: 0.2, vignette: 0.25, msaa: 4 },
   physics: { gravity: [0, -9.81, 0], ground: 0 },
   materials: {
-    plaza: { preset: "matte_clay", color: "#2a2f3a", roughness: 0.9 },
+    plaza: { preset: "matte_clay", color: "#6b5844", roughness: 1, surface: { pattern: "noise", color: "#4e4032", scale: 2, contrast: 0.4 } },
     plinth: { preset: "matte_clay", color: "#4a515e", roughness: 0.78 },
     steel: { preset: "brushed_metal", color: "#cfd6e0", roughness: 0.3 },
     brass: { preset: "gold", color: "#e0b354", roughness: 0.22 },
