@@ -2,44 +2,31 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { highlight } from "fumadocs-core/highlight"
 import { docsRoot, repoRoot } from "@/lib/schema.mjs"
+import { CodeEditor } from "./code-editor"
 
 const themes = { light: "github-light-default", dark: "github-dark-default" } as const
 
 /** A TypeScript snippet, highlighted like the page's code blocks. */
 export async function TsSnippet({ code, title }: { code: string; title?: string }) {
   const out = await highlight(code, { lang: "ts", themes, defaultColor: false })
-  const body = (
-    <div className="code overflow-x-auto border border-border bg-card px-4 py-3 font-mono text-[13px] leading-[1.6]">
-      {out}
-    </div>
-  )
-  if (!title) return <div className="my-4">{body}</div>
   return (
-    <figure className="my-4">
-      <figcaption className="border border-b-0 border-border px-4 py-2 font-mono text-xs text-foreground/60">
-        {title}
-      </figcaption>
-      {body}
-    </figure>
+    <div className="my-4">
+      <CodeEditor code={code} title={title} lang="ts">
+        {out}
+      </CodeEditor>
+    </div>
   )
 }
 
 /** A JSON snippet, highlighted like the page's code blocks. */
 export async function Json({ code, title }: { code: string; title?: string }) {
   const out = await highlight(code, { lang: "json", themes, defaultColor: false })
-  const body = (
-    <div className="code overflow-x-auto border border-border bg-card px-4 py-3 font-mono text-[13px] leading-[1.6]">
-      {out}
-    </div>
-  )
-  if (!title) return <div className="my-4">{body}</div>
   return (
-    <figure className="my-4">
-      <figcaption className="border border-b-0 border-border px-4 py-2 font-mono text-xs text-foreground/60">
-        {title}
-      </figcaption>
-      {body}
-    </figure>
+    <div className="my-4">
+      <CodeEditor code={code} title={title} lang="json">
+        {out}
+      </CodeEditor>
+    </div>
   )
 }
 
@@ -82,8 +69,8 @@ export async function Example({
           />
         </div>
       )}
-      {showCode && <TsSnippet code={code} />}
-      <figcaption className="text-[13px] text-subtle">
+      {showCode && <TsSnippet code={code} title={`examples/ts/docs/${name}.ts`} />}
+      <figcaption className="mt-1.5 text-[13px] text-subtle">
         {caption ? `${caption} ` : ""}
         <code>examples/ts/docs/{name}.ts</code> · render it with{" "}
         <code>node examples/ts/docs/{name}.ts &gt; {name}.json &amp;&amp; motion-sdk render {name}.json -t 1 -o {name}.png</code>
