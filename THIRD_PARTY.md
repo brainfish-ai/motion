@@ -66,3 +66,9 @@ No code is copied verbatim. three.js is under the MIT License:
   into separate files (occlusion kept as its red channel), tangents removed,
   vertex data quantized (KHR_mesh_quantization). See the LICENSE.md next to
   the files.
+- **Mona Lisa** by Leonardo da Vinci, public domain. Source: Wikimedia Commons,
+  "Mona Lisa, by Leonardo da Vinci, from C2RMF retouched.jpg"
+  (https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg),
+  C2RMF scan. Used by the Mona Lisa demo (`apps/docs/public/showcase/mona-lisa/`).
+  Derived: eye-socket openings cut into the painting plane, eyeball textures
+  projected from the painting. See the LICENSE.md next to the files.

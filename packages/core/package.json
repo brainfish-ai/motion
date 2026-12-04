@@ -11,6 +11,7 @@
     ".": "./src/index.ts",
     "./validate": "./src/validate.ts",
     "./controls": "./src/controls.ts",
+    "./gaze": "./src/gaze.ts",
     "./xr": "./src/xr.ts"
   },
   "files": [
@@ -24,6 +25,7 @@
   "scripts": {
     "test:validate": "node --test test/validate.test.ts",
     "test:xr": "node --test test/xr.test.ts",
-    "test:controls": "node --test test/controls.test.ts"
+    "test:controls": "node --test test/controls.test.ts",
+    "test:gaze": "node --test test/gaze.test.ts"
   }
 }
