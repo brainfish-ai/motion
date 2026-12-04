@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs"
+import path from "node:path"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { HomeDemo } from "@/components/home-demo"
 import { HomeGallery } from "@/components/home-gallery"
 import { CopyButton } from "@/components/copy-button"
 import { Quickstart } from "@/components/quickstart"
+import { repoRoot } from "@/lib/schema.mjs"
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } }
 const prompt = "Read https://motionsdk.dev/llms.txt and use the motion-sdk skill to build a scene. Start with a small typed scene, validate it, verify the motion, and inspect rendered frames before exporting."
@@ -17,6 +20,7 @@ const pieces = [
 ]
 
 export default function Home() {
+  const timelineTs = readFileSync(path.join(repoRoot, "examples/ts/docs/timeline.ts"), "utf8").trim()
   return <main id="main-content" className="home">
     <section className="home-hero">
       <h1>A library of motion for agents to build scenes, animations, and interactive worlds.</h1>
@@ -24,8 +28,8 @@ export default function Home() {
     </section>
     <section className="home-section" aria-labelledby="pieces-title"><h2 id="pieces-title">The pieces that make<br />a scene move.</h2><p className="section-intro">Your agent describes what happens. Motion SDK handles how it gets rendered. Combine the same pieces into a product film, an interactive diagram, or a world.</p><div className="capability-list">{pieces.map(([name, description, href]) => <Link key={name} href={href}><strong>{name}</strong><span>{description}</span></Link>)}</div></section>
     <section className="home-section" aria-labelledby="workflow-title"><h2 id="workflow-title">How do you build with it?<br />Ask your agent.</h2><p className="section-intro">Start with a small brief. Make one thing move. Then check it, change it, and build from there.</p>
-      <div className="workflow"><div><h3><span>1</span>Describe the motion.</h3><p>“Move a sphere across the scene. Ease it in and out, change its color, and give it a little squash.”</p></div><div><h3><span>2</span>Compose a scene.</h3><p>The agent writes typed TypeScript, then validates the scene. Geometry, materials, and three tracks become one inspectable document.</p></div><div><h3><span>3</span>Play it. Check it. Ship it.</h3><p>This authored demonstration runs in the actual Motion SDK renderer. Pause, scrub, or copy the JSON to keep building.</p></div></div>
-      <HomeDemo />
+      <div className="workflow"><div><h3><span>1</span>Describe the motion.</h3><p>“Move a sphere across the scene. Ease it in and out, change its color, and give it a little squash.”</p></div><div><h3><span>2</span>Compose a scene.</h3><p>The agent writes typed TypeScript, then validates the scene. Geometry, materials, and three tracks become one inspectable document.</p></div><div><h3><span>3</span>Play it. Check it. Ship it.</h3><p>This authored demonstration runs in the actual Motion SDK renderer. Pause, scrub, or copy the TypeScript scene to keep building.</p></div></div>
+      <HomeDemo tsSource={timelineTs} />
     </section>
     <section className="home-section" aria-labelledby="gallery-title"><h2 id="gallery-title">A few places<br />your agent can start.</h2><p className="section-intro">These are real Motion SDK renders. Each example is a scene you can read, change, and combine with something else.</p><HomeGallery /><p className="mt-8"><Link href="/demos" className="button">Play the live demos →</Link></p></section>
     <section className="home-section home-setup" aria-labelledby="agents-title"><div><h2 id="agents-title">Give your agent<br />a little direction.</h2><p className="section-intro">The skill teaches scene authoring, lighting, motion, and the feedback loop: validate, verify, render, inspect, repeat.</p><p className="section-intro">The docs are available as Markdown too. No screenshots needed to learn the API.</p><div className="home-actions"><Link className="button" href="/docs/agents">Build with an agent</Link><a className="button" href="/llms.txt">Read llms.txt</a></div></div><Quickstart /></section>
