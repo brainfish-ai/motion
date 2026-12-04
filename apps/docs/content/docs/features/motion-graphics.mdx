@@ -5,16 +5,21 @@ description: Flat, fast-cut launch promos and UI animations with an orthographic
 
 Motion SDK started in 3D, and it now does 2D motion graphics too. Build flat scenes with an orthographic camera, unlit materials, gradient fills, vector shapes stacked by layer, dynamic text, text entrances, springs and cuts between shots. In the browser, these 2D features load the authoring bundle automatically.
 
-```json
-{
-  "camera": { "projection": "orthographic", "ortho_height": 10, "position": [0, 0, 10] },
-  "environment": { "background": { "linear_gradient": { "from": "#2b6cff", "to": "#0a1a4a", "angle": 30 } } },
-  "materials": { "card": { "color": "#ffffff", "unlit": true } },
-  "nodes": {
-    "card": { "mesh": { "geometry": { "rounded_box": { "size": [6, 3.5, 0.1], "radius": 0.05 } }, "material": "card" } },
-    "title": { "transform": { "position": [0, 0, 0.2] }, "text": { "content": "Split it.", "font": "display_black", "size": 0.8, "animate_in": { "preset": "pop_in" } } }
-  }
-}
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  camera: { projection: "orthographic", ortho_height: 10, position: [0, 0, 10] },
+  environment: { background: { linear_gradient: { from: "#2b6cff", to: "#0a1a4a", angle: 30 } } },
+  materials: { card: { color: "#ffffff", unlit: true } },
+  nodes: {
+    card: { mesh: { geometry: { rounded_box: { size: [6, 3.5, 0.1], radius: 0.05 } }, material: "card" } },
+    title: {
+      transform: { position: [0, 0, 0.2] },
+      text: { content: "Split it.", font: "display_black", size: 0.8, animate_in: { preset: "pop_in" } },
+    },
+  },
+});
 ```
 
 ## Gradient Fills
@@ -36,11 +41,17 @@ A `shape` geometry (`mesh.geometry.shape`) draws a flat rectangle, circle, ellip
 - `round: true` gives strokes round ends and round corners (by default ends are flat and corners sharp, cut off at four times the width). Brush strokes keep their tapered, mitred look.
 - `trim: [start, end]` draws only that part of a stroked outline, as fractions of its length. Tracks animate it with the `trim_start` and `trim_end` properties (numbers 0 to 1, overriding the matching end of `trim`). Animate `trim_end` from 0 to 1 to draw a stroke on, or move both together to run a dash around the outline. The stroke is re-tessellated only when the value changes. Authoring builds.
 
-```json
-"timeline": { "duration": 2, "tracks": {
-  "draw": { "target": "ring", "property": "trim_end",
-    "keyframes": [{ "t": 0, "value": 0 }, { "t": 1.5, "value": 1, "easing": "ease_in_out_cubic" }] }
-} }
+```ts
+timeline: {
+  duration: 2,
+  tracks: {
+    draw: {
+      target: "ring",
+      property: "trim_end",
+      keyframes: [{ t: 0, value: 0 }, { t: 1.5, value: 1, easing: "ease_in_out_cubic" }],
+    },
+  },
+}
 ```
 - UVs span the shape's bounding box, so gradient and image maps fit it.
 
@@ -60,26 +71,40 @@ Brush strokes, and every `line`, map U along their length and V across them. Thr
 - `watercolor(0.4)` gives soft pigment blotches, granulation and pooled edges for washes and fills.
 - `bristle(0.6)` streaks along the stroke and opens dry-brush gaps towards its end.
 
-```json
-{
-  "textures": { "paper": { "src": "paper(0.3)" }, "wash": { "src": "watercolor(0.4)" }, "dry": { "src": "bristle(0.6)" } },
-  "materials": {
-    "paper": { "color": "#ffffff", "unlit": true, "map": { "texture": "paper", "repeat": [2, 2] } },
-    "wash": { "color": "#ffffff", "unlit": true, "map": { "texture": "wash" } },
-    "ink": { "color": "#ffffff", "unlit": true, "map": { "texture": "dry" } }
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  textures: { paper: { src: "paper(0.3)" }, wash: { src: "watercolor(0.4)" }, dry: { src: "bristle(0.6)" } },
+  materials: {
+    paper: { color: "#ffffff", unlit: true, map: { texture: "paper", repeat: [2, 2] } },
+    wash: { color: "#ffffff", unlit: true, map: { texture: "wash" } },
+    ink: { color: "#ffffff", unlit: true, map: { texture: "dry" } },
   },
-  "nodes": {
-    "cheek": { "color": "#d9534f", "mesh": { "geometry": { "shape": { "polygon": [[-2, 0.5], [0, 2], [2, -0.5], [0, -1.2]], "smooth": true } }, "material": "wash" } },
-    "brow": {
-      "layer": 1,
-      "color": "#1a0d08",
-      "mesh": {
-        "geometry": { "shape": { "line": [[-2, -2], [0, -1.4], [2, -1.8]], "stroke": 0.25, "smooth": true, "taper": [0.15, 0.45], "pressure": [0.6, 1.3, 0.8], "wobble": 0.25 } },
-        "material": "ink"
-      }
-    }
-  }
-}
+  nodes: {
+    cheek: {
+      color: "#d9534f",
+      mesh: { geometry: { shape: { polygon: [[-2, 0.5], [0, 2], [2, -0.5], [0, -1.2]], smooth: true } }, material: "wash" },
+    },
+    brow: {
+      layer: 1,
+      color: "#1a0d08",
+      mesh: {
+        geometry: {
+          shape: {
+            line: [[-2, -2], [0, -1.4], [2, -1.8]],
+            stroke: 0.25,
+            smooth: true,
+            taper: [0.15, 0.45],
+            pressure: [0.6, 1.3, 0.8],
+            wobble: 0.25,
+          },
+        },
+        material: "ink",
+      },
+    },
+  },
+});
 ```
 
 See [Textures](/docs/features/textures#patterns) for the pattern syntax.
@@ -88,23 +113,29 @@ See [Textures](/docs/features/textures#patterns) for the pattern syntax.
 
 Bend flat art with the same `skin` that bends 3D meshes. Make a chain of empty bone nodes, list it in each shape's `skin.bones`, then keyframe the bones' `rotation` about z. Arms swing at the shoulder and fold at the elbow, legs walk, and tails curl.
 
-```json
-{
-  "prefabs": {
-    "arm": {
-      "nodes": {
-        "shoulder": {},
-        "elbow": { "parent": "shoulder", "transform": { "position": [1.2, 0, 0] } },
-        "wrist": { "parent": "elbow", "transform": { "position": [1.1, 0, 0] } },
-        "sleeve": {
-          "mesh": { "geometry": { "shape": { "bezier": [[0, 0], [0.8, 0], [1.5, 0], [2.3, 0]], "stroke": 0.5 } }, "material": "flat", "skin": { "bones": ["shoulder", "elbow", "wrist"] } }
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  prefabs: {
+    arm: {
+      nodes: {
+        shoulder: {},
+        elbow: { parent: "shoulder", transform: { position: [1.2, 0, 0] } },
+        wrist: { parent: "elbow", transform: { position: [1.1, 0, 0] } },
+        sleeve: {
+          mesh: {
+            geometry: { shape: { bezier: [[0, 0], [0.8, 0], [1.5, 0], [2.3, 0]], stroke: 0.5 } },
+            material: "flat",
+            skin: { bones: ["shoulder", "elbow", "wrist"] },
+          },
         },
-        "hand": { "parent": "wrist", "layer": 1, "mesh": { "geometry": { "shape": { "circle": 0.25 } }, "material": "flat" } }
-      }
-    }
+        hand: { parent: "wrist", layer: 1, mesh: { geometry: { shape: { circle: 0.25 } }, material: "flat" } },
+      },
+    },
   },
-  "nodes": { "left": { "use": "arm" }, "right": { "use": "arm", "transform": { "rotation": [0, 0, 180] } } }
-}
+  nodes: { left: { use: "arm" }, right: { use: "arm", transform: { rotation: [0, 0, 180] } } },
+});
 ```
 
 - Inside a prefab, bone names that match the prefab's own nodes bend that copy's bones. Each placed `arm` bends on its own, through tracks like `left.elbow`.
@@ -119,15 +150,15 @@ Cut-out art (a PNG on a `rect`) normally only turns on its pivot. Give the shape
 
 <Example name="image-mesh" caption="The same cut-out arm twice: on the left a plain rect turning on its shoulder pivot, on the right a contour grid skinned to shoulder, elbow and wrist bones, with a deform pose flexing the sleeve." />
 
-```json
-{
-  "sleeve": {
-    "mesh": {
-      "geometry": { "shape": { "rect": [4, 1.2], "grid": [12, 2], "alpha": 0.1 } },
-      "material": "arm_art",
-      "skin": { "bones": ["shoulder", "elbow", "wrist"], "blend": 0.4, "weights": [[0, 0], [13, 0.5]] }
-    }
-  }
+```ts
+nodes: {
+  sleeve: {
+    mesh: {
+      geometry: { shape: { rect: [4, 1.2], grid: [12, 2], alpha: 0.1 } },
+      material: "arm_art",
+      skin: { bones: ["shoulder", "elbow", "wrist"], blend: 0.4, weights: [[0, 0], [13, 0.5]] },
+    },
+  },
 }
 ```
 
@@ -138,9 +169,9 @@ Cut-out art (a PNG on a `rect`) normally only turns on its pivot. Give the shape
 
 Deform poses add free-form deformation on top of the bones, like the deform keys in Spine or Live2D: a sleeve billowing, cloth flexing, or a cheek puffing. On an image mesh, each `morph` entry is a pose that lists an `[dx, dy]` offset per vertex, in vertex order. A shorter list leaves the remaining vertices still. Keyframe the node's `morph` property to move through them (0 is the rest pose, 1 the first pose, 2 the second, with blends in between). Poses apply before `skin`, so they bend along with the bones. A mesh with poses and no bones deforms in place.
 
-```json
+```ts
 {
-  "geometry": { "shape": { "rect": [4, 1.2], "grid": [4, 1], "morph": [[[0, 0], [0, 0], [0, 0.3], [0, 0.5], [0, 0.6]]] } }
+  geometry: { shape: { rect: [4, 1.2], grid: [4, 1], morph: [[[0, 0], [0, 0], [0, 0.3], [0, 0.5], [0, 0.6]]] } },
 }
 ```
 
@@ -148,13 +179,15 @@ Deform poses add free-form deformation on top of the bones, like the deform keys
 
 Order 2D art with the node `layer` field rather than z. Each layer sits 0.01 units nearer the camera, and children inherit their parent's layer. Higher layers draw on top, including see-through shapes and text.
 
-```json
-{
-  "nodes": {
-    "card": { "mesh": { "geometry": { "shape": { "rect": [4, 2.4], "radius": 0.3 } }, "material": "card" } },
-    "ring": { "layer": 1, "mesh": { "geometry": { "shape": { "circle": 0.6, "stroke": 0.08 } }, "material": "ink" } }
-  }
-}
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    card: { mesh: { geometry: { shape: { rect: [4, 2.4], radius: 0.3 } }, material: "card" } },
+    ring: { layer: 1, mesh: { geometry: { shape: { circle: 0.6, stroke: 0.08 } }, material: "ink" } },
+  },
+});
 ```
 
 ## Dynamic Text
@@ -169,13 +202,18 @@ Order 2D art with the node `layer` field rather than z. Each layer sits 0.01 uni
 
 The layout is sized from `content`, so make `content` the longest form.
 
-```json
-{
-  "nodes": {
-    "price": { "text": { "content": "$347", "size": 2, "dynamic": { "counter": { "from": 0, "to": 347, "duration": 0.6, "prefix": "$" } } } },
-    "tag": { "transform": { "position": [0, -2, 0] }, "text": { "content": "skip the hassle", "size": 0.6, "dynamic": { "swap": { "words": ["skip the math", "skip the hassle"], "every": 0.7 } } } }
-  }
-}
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    price: { text: { content: "$347", size: 2, dynamic: { counter: { from: 0, to: 347, duration: 0.6, prefix: "$" } } } },
+    tag: {
+      transform: { position: [0, -2, 0] },
+      text: { content: "skip the hassle", size: 0.6, dynamic: { swap: { words: ["skip the math", "skip the hassle"], every: 0.7 } } },
+    },
+  },
+});
 ```
 
 <SchemaTable def="TextDynamic" />
@@ -187,49 +225,53 @@ The layout is sized from `content`, so make `content` the longest form.
 
 Give a `polygon`, `line` or `bezier` shape a `morph` list of extra outlines, each with the same number of points in the same order. Then animate the node's `morph` property: 0 draws the shape's own points, 1 the first outline, 2 the second, and fractions blend between neighbours. The shape is re-tessellated only when the value changes. Use it for mouths (shut, open, "oo"), blinking eyes, eyebrows and squash poses. Keep each outline's points in the same winding order, or the blend folds over itself. Authoring builds.
 
-```json
-{
-  "nodes": {
-    "mouth": {
-      "mesh": {
-        "geometry": {
-          "shape": {
-            "polygon": [[-0.3, 0], [0, 0.02], [0.3, 0], [0, -0.02]],
-            "morph": [[[-0.3, 0], [0, 0.15], [0.3, 0], [0, -0.2]]]
-          }
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    mouth: {
+      mesh: {
+        geometry: {
+          shape: {
+            polygon: [[-0.3, 0], [0, 0.02], [0.3, 0], [0, -0.02]],
+            morph: [[[-0.3, 0], [0, 0.15], [0.3, 0], [0, -0.2]]],
+          },
         },
-        "material": "ink"
-      }
-    }
+        material: "ink",
+      },
+    },
   },
-  "timeline": {
-    "duration": 2,
-    "tracks": {
-      "talk": {
-        "target": "mouth",
-        "property": "morph",
-        "keyframes": [
-          { "t": 0, "value": 0 },
-          { "t": 0.3, "value": 1 },
-          { "t": 0.6, "value": 0 }
-        ]
-      }
-    }
-  }
-}
+  timeline: {
+    duration: 2,
+    tracks: {
+      talk: {
+        target: "mouth",
+        property: "morph",
+        keyframes: [
+          { t: 0, value: 0 },
+          { t: 0.3, value: 1 },
+          { t: 0.6, value: 0 },
+        ],
+      },
+    },
+  },
+});
 ```
 
 ## Masks
 
 `"clip": {"rect": [w, h], "radius": r, "offset": [x, y]}` on a node hides everything outside that rounded rectangle, for the node and all its descendants, including meshes and text. The rectangle moves, rotates and scales with the node. Use it for photo cards, sliding strips, reveal windows and progress bars. When clips are nested, the nearest clipping ancestor wins.
 
-```json
-{
-  "nodes": {
-    "window": { "clip": { "rect": [4, 2.5], "radius": 0.2 } },
-    "photo": { "parent": "window", "mesh": { "geometry": { "shape": { "rect": [6, 4] } }, "material": "photo" } }
-  }
-}
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    window: { clip: { rect: [4, 2.5], radius: 0.2 } },
+    photo: { parent: "window", mesh: { geometry: { shape: { rect: [6, 4] } }, material: "photo" } },
+  },
+});
 ```
 
 <SchemaTable def="Clip" />
@@ -244,15 +286,17 @@ A shot's `transition` covers the cut into it, centred on the cut and drawn over 
 
 A shot's `motion_blur` (`{"samples": 12, "shutter": 0.5}`) blurs exported frames inside that shot only, overriding the export's `motion_blur`. Use it on fast pushes and swings without slowing the whole render.
 
-```json
-{
-  "shots": [
-    { "name": "intro", "duration": 2 },
-    { "name": "price", "duration": 2, "transition": { "flash": { "color": "#ffffff", "duration": 0.25 } } },
-    { "name": "outro", "duration": 2, "transition": { "wipe": { "color": "#1a8cff", "duration": 0.4, "angle": 90 } } },
-    { "name": "whip", "duration": 2, "transition": { "whip": { "duration": 0.3, "angle": 0 } }, "motion_blur": { "samples": 12, "shutter": 0.5 } }
-  ]
-}
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  shots: [
+    { name: "intro", duration: 2 },
+    { name: "price", duration: 2, transition: { flash: { color: "#ffffff", duration: 0.25 } } },
+    { name: "outro", duration: 2, transition: { wipe: { color: "#1a8cff", duration: 0.4, angle: 90 } } },
+    { name: "whip", duration: 2, transition: { whip: { duration: 0.3, angle: 0 } }, motion_blur: { samples: 12, shutter: 0.5 } },
+  ],
+});
 ```
 
 <SchemaTable def="ShotTransition" />

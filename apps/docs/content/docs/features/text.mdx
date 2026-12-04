@@ -27,8 +27,8 @@ A node with `text` draws a string from one of the bundled OFL fonts. Text is lit
 
 `stroke` draws a solid outline behind flat text, which is the classic look for short-form captions. `width` is in world units, around 0.05 to 0.15 of `size`, and `color` defaults to black. The letters always sit on top of their own stroke. It needs the authoring bundle in the browser, which the loader fetches for you. Extruded text ignores it.
 
-```json
-{ "text": { "content": "One mistake", "font": "display_black", "size": 0.8, "material": "caption", "stroke": { "color": "#170b08", "width": 0.07 } } }
+```ts
+{ text: { content: "One mistake", font: "display_black", size: 0.8, material: "caption", stroke: { color: "#170b08", width: 0.07 } } }
 ```
 
 <Callout type="todo">Text along paths and per-letter tracks are on the roadmap. See [2D Motion Graphics](/docs/features/motion-graphics).</Callout>

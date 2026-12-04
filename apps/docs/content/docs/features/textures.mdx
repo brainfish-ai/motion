@@ -15,13 +15,15 @@ Declare each image once in `textures`, then map it onto a material with `map` (c
 
 A `src` can also be a CSS-style gradient. The renderer generates it, so there's no file to load, and it maps with the geometry's UVs like an image.
 
-```json title="scene.json"
-{
-  "textures": {
-    "sunrise": { "src": "linear-gradient(135deg, #ff6a3d, #ffb347 45%, #4a3f9a)" },
-    "glow": { "src": "radial-gradient(at 50% 40%, #ffffff, #0a84ff 55%, #001a4a)" }
-  }
-}
+```ts title="scene.ts"
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  textures: {
+    sunrise: { src: "linear-gradient(135deg, #ff6a3d, #ffb347 45%, #4a3f9a)" },
+    glow: { src: "radial-gradient(at 50% 40%, #ffffff, #0a84ff 55%, #001a4a)" },
+  },
+});
 ```
 
 - `linear-gradient(<angle>, <stops>)` uses CSS angles. `0deg` points up, `90deg` right, and the default `180deg` runs top to bottom.
@@ -35,14 +37,16 @@ See [2D Motion Graphics](/docs/features/motion-graphics) for gradient cards.
 
 A `src` can also be a procedural art-media pattern, which the renderer generates like a gradient. Patterns are near-white greys that multiply the material or node colour, and they tile seamlessly, so `repeat` sets their scale.
 
-```json title="scene.json"
-{
-  "textures": {
-    "paper": { "src": "paper(0.25)" },
-    "wash": { "src": "watercolor(0.4, 3)" },
-    "dry": { "src": "bristle(0.6)" }
-  }
-}
+```ts title="scene.ts"
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  textures: {
+    paper: { src: "paper(0.25)" },
+    wash: { src: "watercolor(0.4, 3)" },
+    dry: { src: "bristle(0.6)" },
+  },
+});
 ```
 
 - `paper(<amount>)` is fibrous paper grain.
