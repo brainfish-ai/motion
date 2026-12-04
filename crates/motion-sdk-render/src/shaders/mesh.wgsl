@@ -156,7 +156,7 @@ struct VsOut {
     @location(4) @interpolate(flat) params: vec4<f32>,
     @location(6) @interpolate(flat) clip0: vec4<f32>,
     @location(7) @interpolate(flat) clip1: vec4<f32>,
-    @location(5) uv1: vec2<f32>,
+    @location(8) uv1: vec2<f32>, // 5 is the surface variant's origin
 };
 
 // 2D clip region (node `clip`). This stub never clips; with the
