@@ -738,6 +738,10 @@ fn mesh_bind_group(
                 binding: 9,
                 resource: wgpu::BindingResource::TextureView(textures.hi_view()),
             },
+            wgpu::BindGroupEntry {
+                binding: 10,
+                resource: wgpu::BindingResource::Sampler(&textures.hi_sampler),
+            },
         ],
     })
 }
@@ -835,6 +839,12 @@ impl MeshPass {
                         view_dimension: wgpu::TextureViewDimension::D2Array,
                         multisampled: false,
                     },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 10,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
             ],

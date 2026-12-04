@@ -57,6 +57,8 @@ pub(crate) struct Textures {
     lo: Tier,
     hi: Tier,
     pub sampler: wgpu::Sampler,
+    /// Sampler for the large array (anisotropic).
+    pub hi_sampler: wgpu::Sampler,
 }
 
 /// Arrays always have at least two layers: GL backends treat a one-layer
@@ -177,21 +179,26 @@ impl Tier {
 impl Textures {
     /// Empty (tiny, white) arrays.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("textures"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            // Crisp maps at grazing angles (close-up orbit views).
-            anisotropy_clamp: 16,
-            ..Default::default()
-        });
+        let sampler_with = |label, anisotropy_clamp| {
+            device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some(label),
+                address_mode_u: wgpu::AddressMode::Repeat,
+                address_mode_v: wgpu::AddressMode::Repeat,
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                anisotropy_clamp,
+                ..Default::default()
+            })
+        };
         Self {
             lo: Tier::new(device, queue, LAYER),
             hi: Tier::new(device, queue, LAYER),
-            sampler,
+            sampler: sampler_with("textures", 1),
+            // Large maps are the ones seen up close (an orbitable model's
+            // atlas): anisotropic filtering keeps them crisp at grazing
+            // angles. Default-size maps keep plain trilinear, as before.
+            hi_sampler: sampler_with("textures-hi", 16),
         }
     }
 
