@@ -1,0 +1,37 @@
+# Phase 2 (NOT started): one shorter epoch of continued LoRA, mixing the original
+# train set with rejection-sampled passing loop replies (train_rs.jsonl).
+# GPU spend needs Ajain's approval in the Tiny Model bot chat. Estimate: ~5–10 min
+# on one A100/H100, well under a $5 cap (the original 3-epoch run was estimated 15–30 min).
+#
+# On the GPU host:
+#   1. Copy /var/tmp/scene-model/data/train_rs.jsonl to <data>/train.jsonl
+#      (or set data: to a folder whose train.jsonl is that mix).
+#   2. Copy the chosen LoRA adapter (default: checkpoint-236, once eval confirms it)
+#      and set init_adapter: to that path.
+#   3. pip install -r tools/scene-model/requirements.txt
+#   4. cd tools/scene-model && python3 train_lora.py --config config-rs.yaml --merge
+#
+# Do not include eval_iid / eval_ood / eval_hard prompts in the mix (build_rs.py refuses them).
+
+model: Qwen/Qwen2.5-Coder-0.5B-Instruct
+mode: lora
+data: /var/tmp/scene-model/data-rs      # folder containing train.jsonl (= train_rs.jsonl)
+output_dir: out/scene-model-0.5b-lora-rs
+# Continue the best earlier adapter rather than starting a fresh LoRA. Override after the
+# checkpoint eval. Path is on the GPU host; example is the local box location.
+init_adapter: /var/tmp/scene-model/out/scene-model-0.5b-lora/checkpoint-236
+epochs: 1
+per_device_batch_size: 4
+grad_accum: 4
+learning_rate: 5.0e-5      # lower than the original 2e-4; this is a continue-train
+warmup_ratio: 0.03
+weight_decay: 0.0
+max_length: 12288
+gradient_checkpointing: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.05
+lora_targets: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+logging_steps: 10
+report_to: none
+seed: 2
