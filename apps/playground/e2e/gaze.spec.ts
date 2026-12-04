@@ -86,8 +86,6 @@ function irisCentroid(g: Gray, poly: [number, number][]) {
   return { x: sx / sw, y: sy / sw };
 }
 
-const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
-
 /** Wait until the scene has drawn `frames` more frames and `ms` have passed (SwiftShader is slow). */
 async function settle(page: Page, frames: number, ms: number) {
   const f0 = await page.evaluate(() => window.motion.frames);
@@ -99,7 +97,7 @@ async function settle(page: Page, frames: number, ms: number) {
 
 test("mona lisa: the rendered irises follow the pointer in all 8 directions, also from outside the canvas", async ({ page }, info) => {
   test.skip(info.project.metadata.backend !== "webgl2", "one backend is enough: the gaze logic is the same");
-  test.setTimeout(600_000);
+  test.setTimeout(480_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -115,26 +113,34 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
   // to keep a 16:9 frame's width in view when the canvas is narrower.
   const fitH = Math.min(box.height, (box.width * 9) / 16);
   const ppw = fitH / (2 * 5.6 * Math.tan((20 * Math.PI) / 180));
-  const toScreen = ([x, y]: number[]): [number, number] => [box.width / 2 + x * ppw, box.height / 2 - y * ppw];
   const s = fitH / 630; // pixel thresholds below are for a 630 px tall frame
+  // Screenshots are clipped to her head (eyes and nose bridge) to keep them
+  // cheap on software GPUs; coordinates below are within that clip.
+  const clip = {
+    x: Math.round(box.x + box.width / 2 - 0.75 * ppw),
+    y: Math.round(box.y + box.height / 2 - 1.15 * ppw),
+    width: Math.round(1.35 * ppw),
+    height: Math.round(0.8 * ppw),
+  };
+  const toScreen = ([x, y]: number[]): [number, number] => [cx + x * ppw - clip.x, cy - y * ppw - clip.y];
   const outline = { l: sockets.l.map(toScreen), r: sockets.r.map(toScreen) };
   // A patch of her face down the nose bridge: it moves with the head only.
   const [fx, fy] = toScreen([-0.0895, 0.609]);
-
-  const grab = async (name: string): Promise<Gray[]> => {
-    // Three frames a moment apart; medians below ignore one caught mid-blink.
-    const out: Gray[] = [gray(await view.screenshot({ path: join(outDir, `gaze-${name}.png`) }))];
-    for (let i = 0; i < 2; i++) {
-      await settle(page, 1, 300);
-      out.push(gray(await view.screenshot()));
-    }
-    return out;
+  const shot = async (name?: string) => gray(await page.screenshot({ clip, path: name && join(outDir, `gaze-${name}.png`) }));
+  // Mean brightness inside both sockets: a blink covers the dark iris with a light lid.
+  const socketLuma = (g: Gray) => {
+    const c = [irisCentroid(g, outline.l), irisCentroid(g, outline.r)];
+    return c.reduce((a, p) => a + g.px[Math.round(p.y) * g.w + Math.round(p.x)], 0);
   };
 
   await page.mouse.move(cx, cy);
-  await settle(page, 10, 4000);
-  const centre = await grab("centre");
-  const rest = { l: irisCentroid(centre[0], outline.l), r: irisCentroid(centre[0], outline.r) };
+  await settle(page, 8, 4000);
+  // Reference frame: the darker-eyed of two, so it is not mid-blink.
+  const a = await shot("centre");
+  await settle(page, 1, 400);
+  const b = await shot();
+  const centre = socketLuma(a) <= socketLuma(b) ? a : b;
+  const rest = { l: irisCentroid(centre, outline.l), r: irisCentroid(centre, outline.r) };
 
   // Pointer just past each canvas edge (still on the page, clamped to the
   // viewport): gaze follows the pointer anywhere on the page.
@@ -143,31 +149,39 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
     const px = Math.min(vp.width - 2, Math.max(2, cx + sx * (box.width / 2 + 40)));
     const py = Math.min(vp.height - 2, Math.max(2, cy + sy * (box.height / 2 + 40)));
     await page.mouse.move(px, py, { steps: 8 });
-    await settle(page, 6, 2500);
-    const frames = await grab(name);
-    // Head motion: how far the face moved.
-    const faces = frames.map((g) => track(centre[0], g, fx, fy, Math.round(22 * s), Math.round(16 * s), Math.round(16 * s)));
-    const face = { dx: median(faces.map((f) => f.dx)), dy: median(faces.map((f) => f.dy)) };
-    // Iris motion on screen: measured inside the socket after it moved with the face.
-    const iris = (["l", "r"] as const).map((side) => {
-      const at = frames.map((g, i) => irisCentroid(g, outline[side].map(([x, y]) => [x + faces[i].dx, y + faces[i].dy])));
-      return { side, dx: median(at.map((p) => p.x - rest[side].x)), dy: median(at.map((p) => p.y - rest[side].y)) };
-    });
-    for (const e of iris)
-      console.log(`${name} eye ${e.side}: screen ${e.dx.toFixed(2)},${e.dy.toFixed(2)}  face ${face.dx.toFixed(2)},${face.dy.toFixed(2)}  in socket ${(e.dx - face.dx).toFixed(2)},${(e.dy - face.dy).toFixed(2)}`);
-    if (sx)
-      for (const e of iris) {
-        // Sideways: each iris moves the pointer's way on screen...
-        expect.soft(e.dx * sx, `${name} eye ${e.side} screen dx ${e.dx}`).toBeGreaterThan(3 * s);
-        // ...and turns in its socket, ahead of the head (looking down, the
-        // lids follow and cover too much of the iris to measure this well).
-        if (sy <= 0) expect.soft((e.dx - face.dx) * sx, `${name} eye ${e.side} in-socket dx ${e.dx - face.dx}`).toBeGreaterThan(0.5 * s);
+    await settle(page, 4, 2000);
+    // One frame per direction; up to two more if the first was caught mid-blink or mid-saccade.
+    let failures: string[] = [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await settle(page, 1, 500);
+      const g = await shot(attempt ? undefined : name);
+      // Head motion: how far the face moved.
+      const face = track(centre, g, fx, fy, Math.round(22 * s), Math.round(16 * s), Math.round(16 * s));
+      // Iris motion on screen: measured inside the socket after it moved with the face.
+      const iris = (["l", "r"] as const).map((side) => {
+        const p = irisCentroid(g, outline[side].map(([x, y]) => [x + face.dx, y + face.dy]));
+        return { side, dx: p.x - rest[side].x, dy: p.y - rest[side].y };
+      });
+      for (const e of iris)
+        console.log(`${name} eye ${e.side}: screen ${e.dx.toFixed(2)},${e.dy.toFixed(2)}  face ${face.dx.toFixed(2)},${face.dy.toFixed(2)}  in socket ${(e.dx - face.dx).toFixed(2)},${(e.dy - face.dy).toFixed(2)}`);
+      failures = [];
+      const check = (ok: boolean, what: string) => { if (!ok) failures.push(what); };
+      if (sx)
+        for (const e of iris) {
+          // Sideways: each iris moves the pointer's way on screen...
+          check(e.dx * sx > 3 * s, `${name} eye ${e.side} screen dx ${e.dx.toFixed(2)}`);
+          // ...and turns in its socket, ahead of the head (looking down, the
+          // lids follow and cover too much of the iris to measure this well).
+          if (sy <= 0) check((e.dx - face.dx) * sx > 0.5 * s, `${name} eye ${e.side} in-socket dx ${(e.dx - face.dx).toFixed(2)}`);
+        }
+      if (sy) {
+        // Up/down: the head's roll lifts one eye and drops the other, so use both eyes' mean.
+        const dy = (iris[0].dy + iris[1].dy) / 2;
+        check(dy * sy > 1.5 * s, `${name} mean screen dy ${dy.toFixed(2)}`);
       }
-    if (sy) {
-      // Up/down: the head's roll lifts one eye and drops the other, so use both eyes' mean.
-      const dy = (iris[0].dy + iris[1].dy) / 2;
-      expect.soft(dy * sy, `${name} mean screen dy ${dy}`).toBeGreaterThan(1.5 * s);
+      if (!failures.length) break;
     }
+    expect.soft(failures, `${name}: iris moved the wrong way or too little`).toEqual([]);
   }
   expect(errors).toEqual([]);
 });
