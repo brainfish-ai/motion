@@ -1373,7 +1373,7 @@ impl MeshPass {
                     wanted.push((map.texture.clone(), t.src.clone()));
                 }
                 // A large texture still loading draws plain (not from the small array).
-                let want_hi = large.iter().any(|n| *n == map.texture);
+                let want_hi = large.contains(&map.texture);
                 match textures.get(&map.texture, &t.src) {
                     Some((layer, a, hi)) if hi == want_hi && slots.len() < texture::MAX_SLOTS => {
                         let [u, v] = map.uv_rows();
