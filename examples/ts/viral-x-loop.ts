@@ -63,7 +63,7 @@ export const scene = defineScene({
     },
     hook_text: {
       transform: { position: [0, 1.8, 0.4] },
-      text: text("Made by an agent in 3 seconds", {
+      text: text("One typed scene. Every format.", {
         font: "display_black",
         size: 0.17,
         max_width: 2.8,
