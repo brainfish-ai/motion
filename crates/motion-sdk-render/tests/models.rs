@@ -359,6 +359,53 @@ fn skinned_clip_bends_the_mesh() {
 }
 
 #[test]
+fn reposing_rewrites_only_what_moved() {
+    let m = Model::parse(skinned_arm().as_bytes(), &mut no_files).unwrap();
+    let (mut prev, mut out, mut ranges) = (Vec::new(), Vec::new(), Vec::new());
+    let mut full = Vec::new();
+    // First call writes everything.
+    m.posed_changed(
+        None,
+        None,
+        0,
+        0.25,
+        true,
+        &mut prev,
+        &mut out,
+        Some(&mut ranges),
+    );
+    assert_eq!(ranges, [(0, out.len())]);
+    // Same time again: nothing moved, nothing to upload.
+    ranges.clear();
+    m.posed_changed(
+        None,
+        None,
+        0,
+        0.25,
+        true,
+        &mut prev,
+        &mut out,
+        Some(&mut ranges),
+    );
+    assert!(ranges.is_empty());
+    // A new time re-poses the skinned part and matches a full pose.
+    ranges.clear();
+    m.posed_changed(
+        None,
+        None,
+        0,
+        0.75,
+        true,
+        &mut prev,
+        &mut out,
+        Some(&mut ranges),
+    );
+    assert_eq!(ranges, [(0, out.len())]);
+    m.posed(None, None, 0, 0.75, true, &mut full);
+    assert_eq!(out, full);
+}
+
+#[test]
 fn playing_clip_bends_the_rendered_model() {
     let src = "arm.gltf";
     let anim = json!({"animation": {"clip": "wave", "loop": false}});
