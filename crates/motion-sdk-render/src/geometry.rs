@@ -12,6 +12,9 @@ pub struct Vertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
     pub uv: [f32; 2],
+    /// Second UV set (glTF `TEXCOORD_1`, used by `occlusion_map`); a copy
+    /// of `uv` for generated geometry.
+    pub uv1: [f32; 2],
 }
 
 /// Triangle mesh plus its bounding sphere radius (centered at the origin).
@@ -28,6 +31,7 @@ impl MeshData {
             position: p.into(),
             normal: n.normalize_or_zero().into(),
             uv,
+            uv1: uv,
         });
         (self.vertices.len() - 1) as u32
     }

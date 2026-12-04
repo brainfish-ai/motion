@@ -120,18 +120,16 @@ const TEXTURES_MISSING = 1 << 30;
 const MODELS_MISSING = 1 << 29;
 /** Bit of `Engine.frame`'s result: splat files wait for loading (splat bundles). */
 const SPLATS_MISSING = 1 << 28;
-/** The engine's texture layer edge: images are stretched to this square. */
-const TEXTURE_EDGE = 1024;
-
-/** Fetch and decode an image (PNG, JPEG, WebP, data URI or URL) to RGBA8 at the layer size. */
-async function decodeImage(url: string) {
+/** Fetch and decode an image (PNG, JPEG, WebP, data URI or URL) to RGBA8 at `n`² (the engine's texture edge). */
+async function decodeImage(url: string, n: number) {
   const blob = await (await fetch(url)).blob();
   const bitmap = await createImageBitmap(blob, {
     premultiplyAlpha: "none",
     colorSpaceConversion: "none",
   });
-  const n = TEXTURE_EDGE;
-  const ctx = new OffscreenCanvas(n, n).getContext("2d")!;
+  // CPU-backed canvas: the pixels are read straight back, and a GPU canvas
+  // makes that a slow readback (seconds for a 4096 atlas on software GL).
+  const ctx = new OffscreenCanvas(n, n).getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(bitmap, 0, 0, n, n);
   bitmap.close();
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
@@ -612,14 +610,17 @@ export class Player {
     for (const line of this.engine.missing_textures().split("\n")) {
       if (!line) continue;
       const [name, src] = line.split("\t");
-      const key = `${name}\u0000${src}`;
+      // A larger `size` in the scene re-requests every image at the new edge.
+      const edge = this.engine.texture_edge(name);
+      const key = `${name}\u0000${src}\u0000${edge}`;
       if (this.loadingTextures.has(key)) continue;
       this.loadingTextures.add(key);
       const engine = this.engine;
-      decodeImage(new URL(src, this.options.textureBase ?? document.baseURI).href)
+      decodeImage(new URL(src, this.options.textureBase ?? document.baseURI).href, edge)
         .then(({ width, height, data }) => {
-          // Skip if the engine was replaced (device-loss recovery) meanwhile.
-          if (engine !== this.engine) return;
+          // Skip if the engine was replaced (device-loss recovery) or the
+          // texture edge changed meanwhile (the new edge reloads it).
+          if (engine !== this.engine || engine.texture_edge(name) !== edge) return;
           engine.load_texture(name, width, height, data);
           this.texturesLoaded++;
         })

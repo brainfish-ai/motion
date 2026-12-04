@@ -3,13 +3,26 @@ title: Textures
 description: Images on materials for logos, signs, screens, posters and tiles.
 ---
 
-Declare each image once in `textures`, then map it onto a material with `map` (colour) or `emissive_map` (light).
+Declare each image once in `textures`, then map it onto a material with `map` (colour), `emissive_map` (light) or `occlusion_map` (baked shadowing).
 
 <Example name="textures" caption="A checker PNG tiled 6x6 on the floor and lit as a screen." />
 
 ## Sources
 
 `src` is a PNG or JPEG data URI, a path next to the scene file, or an https URL in the browser. In the browser, relative paths resolve against `textureBase`. Until an image loads, the material draws as plain colour.
+
+## Size
+
+Images are stored at 1024 x 1024 by default. For a detailed atlas that people look at up close, such as a model they can orbit and zoom into, ask for more with `size`:
+
+```ts title="scene.ts"
+textures: {
+  atlas: { src: "/models/diorama/base.jpg", size: 4096 },
+  ao: { src: "/models/diorama/ao.jpg" },
+},
+```
+
+`size` is 1024, 2048 or 4096 (other values round up to the next power of two, and the GPU's limit caps it). Textures that ask for more than 1024 share a second array at the largest size asked for, so the small maps stay at 1024. A 4096 texture costs about 90 MB of GPU memory with its mipmaps, so use it for the one or two maps that need it. Sampling is trilinear with 16x anisotropic filtering, so detail holds at grazing angles.
 
 ## Gradients
 
@@ -59,6 +72,7 @@ export default defineScene({
 
 - `map` multiplies `color`, so keep `color` white for the image's own colours. Its alpha cuts the material out.
 - `emissive_map` multiplies `emissive`, for lit signs, screens and windows.
+- `occlusion_map` is baked ambient occlusion: the red channel (white is open, black fully occluded) dims environment and ambient light, like glTF `occlusionTexture`. It reads the geometry's second UV set (glTF `TEXCOORD_1`), or the first when there is none. Direct lights and shadows are not affected.
 - `repeat`, `offset` and `rotation` (degrees) transform the UVs.
 - Planes show the image upright, facing +z.
 

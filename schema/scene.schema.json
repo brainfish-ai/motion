@@ -3549,6 +3549,17 @@
             "null"
           ]
         },
+        "occlusion_map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Baked ambient occlusion (red channel; white = open, black = fully\noccluded), read with the geometry's second UV set (glTF\n`TEXCOORD_1`, falling back to the first). Dims only indirect light\n(environment and ambient), like glTF `occlusionTexture`."
+        },
         "opacity": {
           "description": "Overall opacity, 0..1.",
           "format": "float",
@@ -7527,6 +7538,16 @@
       "additionalProperties": false,
       "description": "An image the scene loads once and materials map by name.",
       "properties": {
+        "size": {
+          "description": "Edge in pixels the renderer stores images at: 1024 (default), 2048\nor 4096 (capped by the GPU). Every texture in the scene shares the\nlargest size asked for, so raise it only for detailed maps seen up\nclose (a 4096 atlas on an orbitable model); it costs GPU memory.",
+          "format": "uint32",
+          "maximum": 4096,
+          "minimum": 256,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "src": {
           "description": "PNG or JPEG: a `data:image/...;base64,` URI, an `https://` URL\n(browser only; the CLI reads data URIs and files), or a file path\nrelative to the scene.\nOr a CSS-style gradient the renderer generates (no file):\n`linear-gradient(90deg, #0a84ff, #ffffff00 80%)`,\n`radial-gradient(at 50% 40%, #ffffff, #0a84ff)`.",
           "type": "string"

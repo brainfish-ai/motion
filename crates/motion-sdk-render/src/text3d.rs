@@ -261,6 +261,7 @@ fn vertex(m: &mut MeshData, p: Vec3, n: Vec3, uv: [f32; 2]) -> u32 {
         position: p.into(),
         normal: n.into(),
         uv,
+        uv1: uv,
     });
     (m.vertices.len() - 1) as u32
 }

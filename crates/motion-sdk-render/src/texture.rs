@@ -1,14 +1,20 @@
-//! Image textures: one 2D array texture that holds every image the scene
-//! maps, each resized to [`LAYER`]² with a mip chain built on the CPU.
+//! Image textures: 2D array textures that hold every image the scene maps,
+//! each resized to its array's edge ([`LAYER`]², or up to [`MAX_EDGE`]² for
+//! textures that ask for a larger `size`) with a mip chain built on the CPU.
 //!
 //! Images arrive decoded (RGBA8): the browser loader decodes them with the
 //! platform's image codecs, and native builds use [`decode`] (PNG, JPEG).
 
 use crate::{Image, RenderError};
 
-/// Edge of every layer in pixels.
+/// Default edge of every layer in pixels.
 pub const LAYER: u32 = 1024;
-const MIPS: u32 = LAYER.ilog2() + 1;
+/// Largest edge a scene can ask for (a texture's `size`).
+pub const MAX_EDGE: u32 = 4096;
+
+fn mips(size: u32) -> u32 {
+    size.ilog2() + 1
+}
 /// Texture maps (material x map) the material table can reference.
 pub const MAX_SLOTS: usize = 64;
 
@@ -19,7 +25,7 @@ pub(crate) struct SlotRaw {
     /// Row 0 of the 2x3 UV matrix, layer.
     pub u: [f32; 4],
     /// Row 1, flags: 1 = legacy colour (sample values as stored), 2 = clamp
-    /// to the edge (generated gradients).
+    /// to the edge (generated gradients), 4 = in the large-texture array.
     pub v: [f32; 4],
 }
 
@@ -31,15 +37,28 @@ struct Entry {
     alpha: bool,
 }
 
-/// The texture array and what is in it.
-pub(crate) struct Textures {
+/// One texture array: every layer at the same edge.
+struct Tier {
     texture: wgpu::Texture,
-    pub view: wgpu::TextureView,
-    pub sampler: wgpu::Sampler,
+    view: wgpu::TextureView,
     /// Resized level-0 pixels per layer, kept to refill a grown array.
     levels: Vec<Vec<u8>>,
     /// A handful at most: a Vec keeps map code out of the wasm player.
     entries: Vec<Entry>,
+    /// Edge of every layer (images are resized to it).
+    size: u32,
+}
+
+/// The texture arrays and what is in them. Most maps live in a [`LAYER`]²
+/// array; textures that ask for a larger `size` share a second array at the
+/// largest size asked for, so one detailed atlas does not blow every small
+/// map up to 4096² (GPU memory and load time).
+pub(crate) struct Textures {
+    lo: Tier,
+    hi: Tier,
+    pub sampler: wgpu::Sampler,
+    /// Sampler for the large array (anisotropic).
+    pub hi_sampler: wgpu::Sampler,
 }
 
 /// Arrays always have at least two layers: GL backends treat a one-layer
@@ -70,50 +89,29 @@ fn array_view(texture: &wgpu::Texture) -> wgpu::TextureView {
     })
 }
 
-impl Textures {
-    /// An empty (tiny, white) array.
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+impl Tier {
+    /// An empty (tiny, white) array whose layers will be `size`².
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue, size: u32) -> Self {
         let texture = array(device, MIN_LAYERS, 1, 1);
         for layer in 0..MIN_LAYERS {
             write(queue, &texture, layer, 0, 1, &[255; 4]);
         }
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("textures"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            anisotropy_clamp: 1,
-            ..Default::default()
-        });
         Self {
             view: array_view(&texture),
             texture,
-            sampler,
             levels: Vec::new(),
             entries: Vec::new(),
+            size,
         }
     }
 
-    /// Layer and alpha flag of a loaded texture whose source is `src`.
-    pub fn get(&self, name: &str, src: &str) -> Option<(u32, bool)> {
-        self.entries
-            .iter()
-            .find(|e| e.name == name && e.src == src)
-            .map(|e| (e.layer, e.alpha))
-    }
-
-    /// A loaded texture's `LAYER` x `LAYER` RGBA pixels, top row first.
-    #[cfg(feature = "motion-graphics")]
-    pub fn pixels(&self, name: &str, src: &str) -> Option<&[u8]> {
-        let (layer, _) = self.get(name, src)?;
-        self.levels.get(layer as usize).map(Vec::as_slice)
+    fn get(&self, name: &str, src: &str) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.name == name && e.src == src)
     }
 
     /// Store `image` as texture `name`. Returns true when the array was
     /// reallocated (bind groups must be rebuilt).
-    pub fn insert(
+    fn insert(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -121,17 +119,11 @@ impl Textures {
         src: &str,
         image: &Image,
     ) -> Result<bool, RenderError> {
-        let len = (image.width as usize) * (image.height as usize) * 4;
-        if image.width == 0 || image.height == 0 || image.data.len() != len {
-            return Err(RenderError::Texture(format!(
-                "`{name}`: expected {}x{} RGBA8 pixels",
-                image.width, image.height
-            )));
-        }
-        let pixels = if image.width == LAYER && image.height == LAYER {
+        let size = self.size;
+        let pixels = if image.width == size && image.height == size {
             image.data.clone()
         } else {
-            resize(image, LAYER)?
+            resize(image, size)?
         };
         let alpha = pixels.chunks_exact(4).any(|p| p[3] < 255);
         let at = self.entries.iter().position(|e| e.name == name);
@@ -141,7 +133,8 @@ impl Textures {
                 let layer = self.levels.len() as u32;
                 (
                     layer,
-                    self.texture.size().width != LAYER || layer >= self.capacity(),
+                    self.texture.size().width != size
+                        || layer >= self.texture.size().depth_or_array_layers,
                 )
             }
         };
@@ -165,19 +158,116 @@ impl Textures {
             let layers = (self.levels.len() as u32)
                 .next_power_of_two()
                 .max(MIN_LAYERS);
-            self.texture = array(device, layers, MIPS, LAYER);
+            self.texture = array(device, layers, mips(size), size);
             self.view = array_view(&self.texture);
             for (i, px) in self.levels.iter().enumerate() {
-                upload_mips(queue, &self.texture, i as u32, px);
+                upload_mips(queue, &self.texture, i as u32, size, px);
             }
         } else {
-            upload_mips(queue, &self.texture, layer, &self.levels[layer as usize]);
+            upload_mips(
+                queue,
+                &self.texture,
+                layer,
+                size,
+                &self.levels[layer as usize],
+            );
         }
         Ok(grown)
     }
+}
 
-    fn capacity(&self) -> u32 {
-        self.texture.size().depth_or_array_layers
+impl Textures {
+    /// Empty (tiny, white) arrays.
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        let sampler_with = |label, anisotropy_clamp| {
+            device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some(label),
+                address_mode_u: wgpu::AddressMode::Repeat,
+                address_mode_v: wgpu::AddressMode::Repeat,
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                anisotropy_clamp,
+                ..Default::default()
+            })
+        };
+        Self {
+            lo: Tier::new(device, queue, LAYER),
+            hi: Tier::new(device, queue, LAYER),
+            sampler: sampler_with("textures", 1),
+            // Large maps are the ones seen up close (an orbitable model's
+            // atlas): anisotropic filtering keeps them crisp at grazing
+            // angles. Default-size maps keep plain trilinear, as before.
+            hi_sampler: sampler_with("textures-hi", 16),
+        }
+    }
+
+    /// The [`LAYER`]² array.
+    pub fn view(&self) -> &wgpu::TextureView {
+        &self.lo.view
+    }
+
+    /// The array for textures with a larger `size`.
+    pub fn hi_view(&self) -> &wgpu::TextureView {
+        &self.hi.view
+    }
+
+    /// Edge the large-texture array stores layers at.
+    pub fn hi_edge(&self) -> u32 {
+        self.hi.size
+    }
+
+    /// Store large textures at `edge`² from now on. A change forgets them
+    /// (they show up as missing again and reload at the new size); returns
+    /// true when it did (bind groups must be rebuilt).
+    pub fn set_hi_edge(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, edge: u32) -> bool {
+        if edge == self.hi.size {
+            return false;
+        }
+        self.hi = Tier::new(device, queue, edge);
+        true
+    }
+
+    /// Layer, alpha flag and whether it is in the large array, of a loaded
+    /// texture whose source is `src`.
+    pub fn get(&self, name: &str, src: &str) -> Option<(u32, bool, bool)> {
+        if let Some(e) = self.lo.get(name, src) {
+            return Some((e.layer, e.alpha, false));
+        }
+        self.hi.get(name, src).map(|e| (e.layer, e.alpha, true))
+    }
+
+    /// A loaded texture's square RGBA pixels (top row first) and edge.
+    #[cfg(feature = "motion-graphics")]
+    pub fn pixels(&self, name: &str, src: &str) -> Option<(&[u8], u32)> {
+        let (layer, _, hi) = self.get(name, src)?;
+        let tier = if hi { &self.hi } else { &self.lo };
+        tier.levels
+            .get(layer as usize)
+            .map(|px| (px.as_slice(), tier.size))
+    }
+
+    /// Store `image` as texture `name`, in the large array when `hi`.
+    /// Returns true when an array was reallocated (bind groups must be
+    /// rebuilt).
+    pub fn insert(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        name: &str,
+        src: &str,
+        image: &Image,
+        hi: bool,
+    ) -> Result<bool, RenderError> {
+        let len = (image.width as usize) * (image.height as usize) * 4;
+        if image.width == 0 || image.height == 0 || image.data.len() != len {
+            return Err(RenderError::Texture(format!(
+                "`{name}`: expected {}x{} RGBA8 pixels",
+                image.width, image.height
+            )));
+        }
+        let tier = if hi { &mut self.hi } else { &mut self.lo };
+        tier.insert(device, queue, name, src, image)
     }
 }
 
@@ -209,11 +299,11 @@ fn write(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, mip: u32, siz
 
 /// Write level 0 and a box-filtered mip chain (averaged as stored, which
 /// darkens high-contrast detail slightly at a distance but stays cheap).
-fn upload_mips(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, level0: &[u8]) {
-    write(queue, texture, layer, 0, LAYER, level0);
-    let mut size = LAYER;
+fn upload_mips(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, edge: u32, level0: &[u8]) {
+    write(queue, texture, layer, 0, edge, level0);
+    let mut size = edge;
     let mut cur = level0.to_vec();
-    for mip in 1..MIPS {
+    for mip in 1..mips(edge) {
         let half = size / 2;
         let mut next = vec![0u8; (half * half * 4) as usize];
         for y in 0..half {
@@ -233,14 +323,27 @@ fn upload_mips(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, level0:
     }
 }
 
-/// The browser loader hands over images already at [`LAYER`]² (the canvas
-/// resizes them), which keeps the resampler out of the wasm player.
+/// The browser loader hands over images already at the array edge (the
+/// canvas resizes them), which keeps the resampler out of the wasm player.
+/// Only square images an integer factor smaller (generated gradients at
+/// [`LAYER`]²) are scaled up, by repeating texels.
 #[cfg(target_arch = "wasm32")]
-fn resize(image: &Image, _size: u32) -> Result<Vec<u8>, RenderError> {
-    Err(RenderError::Texture(format!(
-        "expected {LAYER}x{LAYER} pixels, got {}x{}",
-        image.width, image.height
-    )))
+fn resize(image: &Image, size: u32) -> Result<Vec<u8>, RenderError> {
+    let w = image.width;
+    if w != image.height || w > size || size % w != 0 {
+        return Err(RenderError::Texture(format!(
+            "expected {size}x{size} pixels, got {}x{}",
+            image.width, image.height
+        )));
+    }
+    let k = size / w;
+    let mut out = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            out.extend_from_slice(&image.pixel(x / k, y / k));
+        }
+    }
+    Ok(out)
 }
 
 /// Bilinear resize to `size`² (the UV square covers the whole image).

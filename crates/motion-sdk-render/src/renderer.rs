@@ -807,6 +807,13 @@ impl Renderer {
             .collect()
     }
 
+    /// Edge in pixels texture `name` is stored at: 1024, or up to 4096 when
+    /// it asks for a larger `size`. Loaders that resize images themselves
+    /// (the browser) resize to this square.
+    pub fn texture_edge(&self, name: &str) -> u32 {
+        self.meshes.texture_edge(name)
+    }
+
     /// Whether any mapped texture still needs [`Renderer::load_texture`].
     /// Allocation-free, for per-frame polling.
     pub fn has_missing_textures(&self) -> bool {

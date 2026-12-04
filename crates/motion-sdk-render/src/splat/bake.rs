@@ -689,6 +689,7 @@ mod tests {
             position: [x, 0.0, z],
             normal: [0.0, 1.0, 0.0],
             uv: [0.0; 2],
+            uv1: [0.0; 2],
         };
         let data = MeshData {
             vertices: vec![v(-1.0, -1.0), v(1.0, -1.0), v(1.0, 1.0), v(-1.0, 1.0)],
