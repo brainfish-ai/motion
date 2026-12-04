@@ -45,6 +45,23 @@ Both nodes need a `body`. Parent links must not form a cycle.
 
 `"soft": {"preset": "fingertip"}` is a flesh pad on the node, usually a finger or palm. It squashes against bodies and the ground, then returns. Presets are `fingertip`, `palm`, `jelly` and `rubber`.
 
+<figure className="my-6">
+  <div className="overflow-hidden border border-border bg-black">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img
+      src="/renders/demos/physics-hand.gif"
+      alt="Articulated hand: a 25-jointed hand closing and lifting a golden sphere with physical contact"
+      className="mx-auto block h-auto max-h-[420px] w-auto max-w-full"
+      loading="lazy"
+    />
+  </div>
+  <figcaption className="text-[13px] text-subtle">
+    Articulated hand using universal/hinge joints, tendon coupling (<code>couple</code>), and contact friction to grasp and lift a sphere.{" "}
+    <a href="https://github.com/brainfish-ai/motion/blob/main/examples/ts/physics-hand.ts"><code>examples/ts/physics-hand.ts</code></a> ·{" "}
+    <a href="/demos">Live in Demos</a>
+  </figcaption>
+</figure>
+
 Native rendering and export (the CLI) include physics. The browser authoring and WebGL2 bundles leave it out for now, so they stay under the size caps; a follow-up will load it as an opt-in bundle, like WebXR.
 
 
