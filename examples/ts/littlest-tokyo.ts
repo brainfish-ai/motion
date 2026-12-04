@@ -33,12 +33,13 @@ const PARTS: Record<string, Material> = {
   paintmat: { roughness: 0.45, map: { texture: "base" }, occlusion_map: { texture: "ao" } },
   glassmat: { roughness: 0.05, map: { texture: "base" }, occlusion_map: { texture: "ao" } },
   Material_5511: { roughness: 0.89, map: { texture: "base" } },
-  // Cut-out and see-through parts (leaves, wires, signs, shop glass).
+  // Cut-out parts (glTF MASK: leaves, wires, signs) and see-through ones
+  // (BLEND: shop glass, the lantern glow).
   alpha_glass: { roughness: 0.05, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
   Material_5512: { roughness: 0.89, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
-  alpha: { roughness: 0.3, metalness: 1, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
-  Material_5516: { roughness: 0.89, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
-  alpha_0: { roughness: 1, map: { texture: "alpha" } },
+  alpha: { roughness: 0.3, metalness: 1, alpha_cutoff: 0.369, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
+  Material_5516: { roughness: 0.89, alpha_cutoff: 0.413, map: { texture: "alpha" }, occlusion_map: { texture: "ao" } },
+  alpha_0: { roughness: 1, alpha_cutoff: 0.514, map: { texture: "alpha" } },
   Material_5518: { roughness: 1, map: { texture: "alpha" }, opacity: 0.05, emissive: "#d39e8f", emissive_intensity: 1 },
   glass_transp: { roughness: 0.05, color: "#1a2a22", opacity: 0.67 },
   // Lit shop interiors behind the windows.
@@ -57,7 +58,8 @@ export function tokyo(look: Partial<Record<keyof typeof PARTS, Partial<Material>
     tokyo: { transform: { position: at, scale: [0.01, 0.01, 0.01] } },
   };
   for (const [name, m] of Object.entries(PARTS)) {
-    materials[`tokyo_${name}`] = { ...m, ...look[name] };
+    // Every glTF material but the outline is double-sided.
+    materials[`tokyo_${name}`] = { double_sided: name !== "outline", ...m, ...look[name] };
     nodes[`tokyo_${name}`] = {
       parent: "tokyo",
       mesh: {

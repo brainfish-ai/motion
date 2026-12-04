@@ -209,6 +209,48 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
     return frame.shadow_mat * model * vec4<f32>(v.position, 1.0);
 }
 
+// Cut-out shadows (`alpha_cutoff`): depth only, with the material's holes.
+struct ShadowCut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) params: vec4<f32>,
+};
+
+@vertex
+fn vs_shadow_mask(v: VsIn) -> ShadowCut {
+    var out: ShadowCut;
+    out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    if ((u32(v.params.w + 0.5) & 1u) != 0u) {
+        out.clip = frame.shadow_mat * mat4x4<f32>(v.m0, v.m1, v.m2, v.m3) * vec4<f32>(v.position, 1.0);
+    }
+    out.uv = v.uv;
+    out.params = vec4<f32>(v.params.x, v.tint.a, 0.0, 0.0);
+    return out;
+}
+
+@fragment
+fn fs_shadow_mask(in: ShadowCut) {
+    let mat = materials.m[u32(in.params.x + 0.5)];
+    cut(mat.tex.z, mat.base.a * in.params.y * sample_map(mat.tex.x, in.uv, dpdx(in.uv), dpdy(in.uv)).a);
+}
+
+// Alpha mode (material tex.z): 0 normal, 1 additive, 2 + t a cut-out at
+// threshold t, which drops pixels below t and draws the rest opaque.
+fn cut(z: f32, a: f32) -> f32 {
+    if (z > 1.5) {
+        if (a < z - 2.0) {
+            discard;
+        }
+        return 1.0;
+    }
+    return a;
+}
+
+// Output coverage: additive light has none.
+fn coverage(z: f32) -> f32 {
+    return select(1.0 - z, 1.0, z > 1.5);
+}
+
 // #if cascades
 fn cascade_mat(k: u32) -> mat4x4<f32> {
     if (k == 0u) {
@@ -524,7 +566,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0);
+    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0));
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
@@ -542,7 +584,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     }
     let o = matte(in, n, base, opacity, emissive, max(shading, 1.0));
     // Additive: premultiplied colour with zero coverage adds light.
-    return vec4<f32>(o.rgb, o.a * (1.0 - mat.tex.z));
+    return vec4<f32>(o.rgb, o.a * coverage(mat.tex.z));
 }
 
 @fragment
@@ -563,7 +605,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0);
+    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0));
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
@@ -575,7 +617,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     if (mat.extra.z > 0.5) {
         let c = base + emissive * EMISSIVE_SCALE;
-        return vec4<f32>(c * opacity, opacity * (1.0 - mat.tex.z));
+        return vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
     }
 
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
@@ -706,5 +748,5 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     alpha = clamp(max(alpha, luminance(spec_sum)), 0.0, 1.0);
 
     premul = apply_fog(premul, alpha, in.world_pos);
-    return vec4<f32>(premul, alpha * (1.0 - mat.tex.z));
+    return vec4<f32>(premul, alpha * coverage(mat.tex.z));
 }
