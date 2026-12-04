@@ -1475,7 +1475,10 @@ mod expand {
             };
             let mut v = serde_json::to_value(&*node).unwrap_or(Value::Null);
             crate::deep_merge(&mut v, over);
-            match serde_json::from_value(v) {
+            // The same deserializer the scene and prefabs use: serde_json's
+            // owned-`Value` one would instantiate every node type's
+            // deserializer a second time (over 100 kB of wasm before opt).
+            match serde_path_to_error::deserialize(crate::value_de::Objects(&v)) {
                 Ok(n) => *node = n,
                 Err(e) => issue(
                     &mut d,
@@ -2403,6 +2406,30 @@ mod expand {
                 Geometry::Shape(s) => s,
                 _ => panic!("{id} is not a shape"),
             }
+        }
+
+        #[test]
+        fn with_overrides_merge_into_parts_and_report_bad_fields() {
+            let svg = Svg {
+                src: r#"<svg viewBox="0 0 100 100"><rect id="a" width="10" height="10"/><rect id="b" width="10" height="10"/></svg>"#.into(),
+                width: Some(100.0),
+                anchor: [0.0, 0.0],
+                ..Svg::default()
+            };
+            let with = BTreeMap::from([
+                ("a".to_string(), serde_json::json!({"visible": false})),
+                ("b".to_string(), serde_json::json!({"visible": "no"})),
+            ]);
+            let d = expand("d", &svg, &with);
+            assert!(!node(&d, "d#a").visible);
+            assert!(node(&d, "d#b").visible);
+            let bad: Vec<_> = d
+                .issues
+                .iter()
+                .filter(|i| i.2.contains("`with.b`"))
+                .collect();
+            assert_eq!(bad.len(), 1, "{:?}", d.issues);
+            assert!(bad[0].0 && bad[0].2.contains("visible"), "{:?}", bad[0]);
         }
 
         #[test]
