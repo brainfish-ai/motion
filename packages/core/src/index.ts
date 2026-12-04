@@ -127,7 +127,9 @@ async function decodeImage(url: string, n: number) {
     premultiplyAlpha: "none",
     colorSpaceConversion: "none",
   });
-  const ctx = new OffscreenCanvas(n, n).getContext("2d")!;
+  // CPU-backed canvas: the pixels are read straight back, and a GPU canvas
+  // makes that a slow readback (seconds for a 4096 atlas on software GL).
+  const ctx = new OffscreenCanvas(n, n).getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(bitmap, 0, 0, n, n);
   bitmap.close();
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
