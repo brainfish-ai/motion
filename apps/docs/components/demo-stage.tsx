@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react"
 import type { Player } from "@motion-sdk/core"
 import type { OrbitControls } from "@motion-sdk/core/controls"
 import type { GazeControls } from "@motion-sdk/core/gaze"
@@ -8,6 +8,78 @@ import { CodeEditor } from "./code-editor"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
+type ExpandMode = "none" | "native" | "theater"
+
+// Full screen for the stage. The Fullscreen API where the browser allows it on
+// an element (desktop browsers, Android Chrome); otherwise a fixed-position
+// "theater" overlay that fills the window (iPhone Safari has no element
+// fullscreen). Esc leaves both.
+function useStageFullscreen(stage: RefObject<HTMLDivElement | null>) {
+  const [mode, setMode] = useState<ExpandMode>("none")
+  const modeRef = useRef<ExpandMode>("none")
+  modeRef.current = mode
+  const set = (m: ExpandMode) => { modeRef.current = m; setMode(m) }
+  const exit = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    set("none")
+  }, [])
+  const enter = useCallback(() => {
+    const el = stage.current
+    if (!el) return
+    const native = document.fullscreenEnabled && typeof el.requestFullscreen === "function"
+    if (native) {
+      el.requestFullscreen({ navigationUI: "hide" }).then(() => set("native")).catch(() => set("theater"))
+    } else set("theater")
+  }, [stage])
+  // Decide from the browser's own state first, so a stale React state (a slow
+  // frame, or Esc handled by the browser) can never invert the toggle.
+  const toggle = useCallback(() => {
+    const native = !!document.fullscreenElement && document.fullscreenElement === stage.current
+    if (native || modeRef.current === "theater") exit(); else enter()
+  }, [enter, exit, stage])
+  useEffect(() => {
+    const onChange = () => { if (!document.fullscreenElement && modeRef.current === "native") set("none") }
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape" && modeRef.current === "theater") set("none") }
+    document.addEventListener("fullscreenchange", onChange)
+    document.addEventListener("keydown", onKey)
+    return () => { document.removeEventListener("fullscreenchange", onChange); document.removeEventListener("keydown", onKey) }
+  }, [])
+  // Theater: keep the page behind from scrolling.
+  useEffect(() => {
+    if (mode !== "theater") return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = prev }
+  }, [mode])
+  const theater = useCallback(() => { if (modeRef.current === "none") set("theater") }, [])
+  return { mode, expanded: mode !== "none", toggle, exit, theater }
+}
+
+function ExpandIcon({ exit }: { exit: boolean }) {
+  return <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    {exit
+      ? <path d="M8 3v5H3M12 17v-5h5M8 17v-5H3M12 3v5h5" />
+      : <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" />}
+  </svg>
+}
+
+
+// The bars beside a picture that does not fill the viewport take the scene's
+// own background colour, so they read as part of the scene, not empty space.
+function backgroundCss(bg: unknown): string | undefined {
+  if (typeof bg === "string") return bg === "transparent" ? undefined : bg
+  if (!bg || typeof bg !== "object") return undefined
+  const b = bg as Record<string, unknown>
+  if (typeof b.solid === "string") return b.solid
+  const lin = b.linear_gradient as { from?: string; to?: string; angle?: number } | undefined
+  if (lin?.from && lin.to) return `linear-gradient(${(lin.angle ?? 180) + 180}deg, ${lin.from}, ${lin.to})`
+  const rad = b.radial_gradient as { inner?: string; outer?: string } | undefined
+  if (rad?.inner && rad.outer) return `radial-gradient(circle at 50% 45%, ${rad.inner}, ${rad.outer})`
+  const sky = b.sky as { zenith?: string; horizon?: string } | undefined
+  if (sky?.zenith && sky.horizon) return `linear-gradient(to bottom, ${sky.zenith}, ${sky.horizon})`
+  return undefined
+}
+
 type Vec3 = [number, number, number]
 interface View { position: Vec3; target: Vec3; fov?: number }
 export interface DemoCard {
@@ -49,6 +121,7 @@ function shotView(scene: { shots?: Shot[]; timeline?: { duration?: number } }, t
 export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
   const player = useRef<Player | null>(null)
   const controls = useRef<OrbitControls | null>(null)
   const gaze = useRef<GazeControls | null>(null)
@@ -61,10 +134,27 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const [highlighted, setHighlighted] = useState("")
   const [duration, setDuration] = useState(0)
   const [aspect, setAspect] = useState(16 / 9)
+  const [sceneBg, setSceneBg] = useState<string | undefined>(undefined)
+  // The stage always shows a demo: the first one (or the one in the URL hash).
+  // Its poster is shown until the engine has loaded.
+  const [linked, setLinked] = useState<DemoCard | null>(null)
+  const [theaterLinked, setTheaterLinked] = useState(false)
+  const shown = active ?? linked ?? demos[0]
+  const fs = useStageFullscreen(stage)
+  // Lazy: the engine (and its wasm bundle) loads only once the stage is on
+  // screen, and a running demo pauses while the stage is scrolled out of view.
+  const [inView, setInView] = useState(false)
+  const wantPlay = useRef(false)
+  const autoPaused = useRef(false)
+  const loadedId = useRef<string | null>(null)
   useEffect(() => {
-    if (active) stage.current?.scrollIntoView({ block: "start" })
-  }, [active])
-  const [status, setStatus] = useState("Pick a demo. The engine loads only when you open one.")
+    const el = stage.current
+    if (!el || typeof IntersectionObserver === "undefined") { setInView(true); return }
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { rootMargin: "120px 0px" })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  const [status, setStatus] = useState("The engine loads when the stage is on screen.")
   const [loading, setLoading] = useState(false)
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -129,9 +219,10 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   }, [])
 
   async function open(demo: DemoCard) {
-    if (active?.id === demo.id && player.current) return
+    if ((active?.id ?? demos[0]?.id) === demo.id && player.current) return
     stop()
     const current = generation.current
+    loadedId.current = demo.id
     setActive(demo)
     setTime(0)
     setLoading(true)
@@ -152,6 +243,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       sceneRef.current = scene
       const { width, height } = scene.canvas ?? {}
       setAspect(width > 0 && height > 0 ? width / height : 16 / 9)
+      setSceneBg(backgroundCss(scene.environment?.background))
       const d = Number(scene.timeline?.duration)
       setDuration(d > 0 ? d : 6)
       const { createPlayer } = await import("@motion-sdk/core")
@@ -170,7 +262,8 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
       if (!reduced) { instance.play(); setPlaying(true) }
       setStatus(`${demo.title} · live on ${instance.backend === "webgpu" ? "WebGPU" : "WebGL2"}.${reduced ? " Reduced motion is on, so press Play to start." : ""}`)
-    } catch {
+    } catch (e) {
+      console.error(`${demo.title} could not start:`, e)
       if (current === generation.current) setStatus(`${demo.title} could not start. Your browser needs WebGPU or WebGL2. You can still read and copy the source.`)
     } finally { if (current === generation.current) setLoading(false) }
   }
@@ -193,30 +286,149 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   }
 
   const categories = [...new Set(demos.map((d) => d.category))]
+
+  // Load the shown demo once the stage is on screen. When it leaves the
+  // screen it pauses, and after a while off screen its player is released
+  // (the poster shows again) so nothing renders while you read the page.
+  useEffect(() => {
+    if (!shown) return
+    if (inView) {
+      if (loadedId.current !== shown.id) void open(shown)
+      else if (autoPaused.current && wantPlay.current && player.current) { player.current.play(); setPlaying(true) }
+      autoPaused.current = false
+      return
+    }
+    if (player.current && wantPlay.current) { player.current.pause(); setPlaying(false); autoPaused.current = true }
+    const t = window.setTimeout(() => { if (player.current && !document.fullscreenElement) { stop(); loadedId.current = null; setStatus("Paused off screen. It starts again when you scroll back.") } }, 20000)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inView, shown?.id])
+  useEffect(() => { if (!autoPaused.current) wantPlay.current = playing }, [playing])
+
+  // Deep links: /demos#<demo-id> opens that demo; /demos?theater=1#<demo-id>
+  // also opens it expanded (the "Open expanded" link).
+  useEffect(() => {
+    const pick = () => {
+      const id = decodeURIComponent(location.hash.slice(1))
+      const d = demos.find((x) => x.id === id)
+      if (d) { setActive(null); setLinked(d) }
+    }
+    pick()
+    // Browsers only allow the Fullscreen API from a click, so a linked
+    // "open expanded" uses the theater overlay straight away.
+    if (new URLSearchParams(location.search).get("theater") === "1") setTheaterLinked(true)
+    addEventListener("hashchange", pick)
+    return () => removeEventListener("hashchange", pick)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Choose a demo from the picker or the cards: update the URL and bring the
+  // stage into view if it is off screen.
+  function choose(demo: DemoCard) {
+    void open(demo)
+    history.replaceState(null, "", `#${demo.id}`)
+    const el = stage.current
+    if (el) {
+      const r = el.getBoundingClientRect()
+      if (r.top < 64 || r.bottom > innerHeight) el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+    }
+  }
+
+  // "F" toggles full screen while focus is inside the stage or the pointer is
+  // over it (clicking the canvas does not always move focus there).
+  useEffect(() => { if (theaterLinked) fs.theater() }, [theaterLinked, fs])
+  // Full screen: hide the floating controls after a few seconds without
+  // pointer, key or touch activity; any activity brings them back.
+  const [idle, setIdle] = useState(false)
+  useEffect(() => {
+    if (!fs.expanded) { setIdle(false); return }
+    let timer = 0
+    const wake = () => { setIdle(false); clearTimeout(timer); timer = window.setTimeout(() => setIdle(true), 2800) }
+    const events = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"] as const
+    for (const e of events) document.addEventListener(e, wake, { passive: true })
+    wake()
+    return () => { clearTimeout(timer); for (const e of events) document.removeEventListener(e, wake) }
+  }, [fs.expanded])
+  const hover = useRef(false)
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.key !== "f" && e.key !== "F") || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return
+      const inside = !!t && !!stage.current?.contains(t)
+      if (!inside && !hover.current && !fs.expanded) return
+      e.preventDefault()
+      fs.toggle()
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [fs])
+
+  // The canvas backing store follows its CSS box (the player resizes it every
+  // frame); record both so tests and the UI can show the render resolution.
+  const [res, setRes] = useState("")
+  useEffect(() => {
+    const box = viewport.current
+    if (!box || typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(() => {
+      // The player applies the new size on its next animation frame.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const c = box.querySelector("canvas")
+        if (c) setRes(`${c.width}×${c.height} (${Math.round(c.clientWidth)}×${Math.round(c.clientHeight)} CSS px, dpr ${window.devicePixelRatio})`)
+      }))
+    })
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [])
+
   return <>
-    <div ref={stage} className="demo demos-stage" hidden={!active}>
-      <div className="demo-top"><span>{active?.title ?? "Demo"}</span><a className="muted" href={active?.href}>Read the docs →</a></div>
-      <div className="demo-stage" style={{ aspectRatio: aspect }}>
-        <canvas ref={canvas} aria-label={active ? `${active.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready ? "visible" : "hidden" }} />
-        {!ready && <div className="demo-placeholder"><p>{loading ? "Loading the renderer…" : "Not running."}</p></div>}
+    <nav className="demos-picker" aria-label="Choose a demo">
+      <h1 className="demos-picker-title">Demos</h1>
+      <div className="demos-picker-track" role="list">
+        {demos.map((demo) => <button key={demo.id} type="button" role="listitem" className="demos-chip" aria-pressed={shown?.id === demo.id} onClick={() => choose(demo)}>
+          <img src={demo.poster} alt="" loading="lazy" width="48" height="27" onError={(e) => { e.currentTarget.hidden = true }} />
+          <span>{demo.title}</span>
+        </button>)}
       </div>
-      <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button><label>Scrub <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
-      {active?.orbit && <div className="demo-views" role="group" aria-label="Camera">
-        {active.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(active)}>Director&apos;s cut</button>}
-        {active.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(active, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
-        <span className="muted demo-hint">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset</span>
-      </div>}
-      {active?.gaze && <div className="demo-views" role="group" aria-label="Eyes">
-        {tiltAvailable && <button type="button" className="button" aria-pressed={tiltOn} disabled={!ready} onClick={() => void toggleTilt()}>{tiltOn ? "Tilt on" : "Use phone tilt"}</button>}
-        <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>
-      </div>}
+    </nav>
+    <div ref={stage} className="demo demos-stage" data-expanded={fs.expanded ? fs.mode : undefined} data-idle={fs.expanded && idle ? "true" : undefined} data-resolution={res || undefined} onPointerEnter={() => { hover.current = true }} onPointerLeave={() => { hover.current = false }}>
+      <div className="demo-viewport" ref={viewport} style={{ ["--aspect" as string]: String(aspect), ["--scene-bg" as string]: sceneBg ?? "#0b0d12" }}>
+        <div className="demo-stage" style={{ aspectRatio: aspect }}>
+          {shown && <img className="demo-poster" src={shown.poster} alt="" aria-hidden="true" style={{ opacity: ready ? 0 : 1 }} />}
+          <canvas ref={canvas} aria-label={shown ? `${shown.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready ? "visible" : "hidden" }} />
+          {!ready && loading && <div className="demo-placeholder demo-loading"><p>Loading the renderer…</p></div>}
+        </div>
+        {/* Stage header: floats in the corners, clear of the subject. */}
+        <div className="demo-top demo-hud">
+          <span className="demo-pill demo-title">{shown?.title ?? "Demo"}</span>
+          <div className="demo-pill demo-top-actions">
+            <a className="demo-link" href={shown?.href}>Docs</a>
+            <a className="demo-link" href={shown ? `/demos?theater=1#${shown.id}` : "/demos"} target="_blank" rel="noreferrer" aria-label={shown ? `Open ${shown.title} expanded in a new tab` : "Open expanded in a new tab"}>New tab ↗</a>
+            <button type="button" className="demo-expand" aria-pressed={fs.expanded} aria-label={fs.expanded ? "Exit full screen (Esc)" : "Full screen (F)"} title={fs.expanded ? "Exit full screen (Esc)" : "Full screen (F)"} onClick={() => fs.toggle()}>
+              <ExpandIcon exit={fs.expanded} /><span className="demo-expand-label">{fs.expanded ? "Exit" : "Full screen"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="demo-bar demo-hud">
+        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button><label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
+        {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
+          {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
+          {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
+        </div>}
+        {shown?.gaze && <div className="demo-views" role="group" aria-label="Eyes">
+          {tiltAvailable && <button type="button" className="button" aria-pressed={tiltOn} disabled={!ready} onClick={() => void toggleTilt()}>{tiltOn ? "Tilt on" : "Use phone tilt"}</button>}
+          <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>
+        </div>}
+      </div>
+      {shown?.orbit && <p className="px-5 pt-3 muted demo-hint demo-hint-line">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset · F for full screen</p>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
-      {active?.credit && <p className="px-5 pb-4 muted demo-credit">{active.credit.label ?? "Model"}: <a href={active.credit.href}>{active.credit.text}</a>, <a href={active.credit.licenseHref}>{active.credit.license}</a>. {active.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}
-      <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${active?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>
+      {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}
+      <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${shown?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>
     </div>
     {categories.map((category) => <section key={category} className="demos-group">
       <h2>{category}</h2>
-      <div className="gallery demos-grid">{demos.filter((d) => d.category === category).map((demo) => <button key={demo.id} type="button" className="demos-card" aria-pressed={active?.id === demo.id} onClick={() => void open(demo)}>
+      <div className="gallery demos-grid">{demos.filter((d) => d.category === category).map((demo) => <button key={demo.id} type="button" className="demos-card" aria-pressed={shown?.id === demo.id} onClick={() => choose(demo)}>
         <span className="demos-poster"><img src={demo.poster} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true }} /><span className="demos-play" aria-hidden="true">▶</span></span>
         <span className="demos-title">{demo.title}</span>
         <span className="demos-desc">{demo.description}</span>
