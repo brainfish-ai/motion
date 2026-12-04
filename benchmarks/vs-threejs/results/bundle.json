@@ -1,0 +1,123 @@
+{
+ "cases": [
+  {
+   "name": "motion (WebGPU, lean player)",
+   "path": "min-webgl/min-motion.html?backend=webgpu",
+   "files": [
+    {
+     "file": "/min-webgl/assets/min-motion-C212XV41.js",
+     "raw": 11684,
+     "gzip": 4615,
+     "brotli": 4141
+    },
+    {
+     "file": "/min-webgl/assets/modulepreload-polyfill-P2Xu9kJm.js",
+     "raw": 670,
+     "gzip": 389,
+     "brotli": 325
+    },
+    {
+     "file": "/min-webgl/assets/motion_sdk-CBGZuxxz.js",
+     "raw": 23773,
+     "gzip": 6850,
+     "brotli": 6075
+    },
+    {
+     "file": "/min-webgl/assets/motion_sdk_bg-C-BjYh_U.wasm",
+     "raw": 880595,
+     "gzip": 331113,
+     "brotli": 264908
+    }
+   ],
+   "raw": 916722,
+   "gzip": 342967,
+   "brotli": 275449
+  },
+  {
+   "name": "motion (WebGL2 fallback)",
+   "path": "min-webgl/min-motion.html?backend=webgl2",
+   "files": [
+    {
+     "file": "/min-webgl/assets/modulepreload-polyfill-P2Xu9kJm.js",
+     "raw": 670,
+     "gzip": 389,
+     "brotli": 325
+    },
+    {
+     "file": "/min-webgl/assets/min-motion-C212XV41.js",
+     "raw": 11684,
+     "gzip": 4615,
+     "brotli": 4141
+    },
+    {
+     "file": "/min-webgl/assets/motion_sdk-6gyZRlK1.js",
+     "raw": 25593,
+     "gzip": 5743,
+     "brotli": 5088
+    },
+    {
+     "file": "/min-webgl/assets/motion_sdk_bg-COc9CtRP.wasm",
+     "raw": 3675172,
+     "gzip": 1252716,
+     "brotli": 948497
+    }
+   ],
+   "raw": 3713119,
+   "gzip": 1263463,
+   "brotli": 958051
+  },
+  {
+   "name": "three WebGLRenderer (classic)",
+   "path": "min-webgl/min-three.html",
+   "files": [
+    {
+     "file": "/min-webgl/assets/modulepreload-polyfill-P2Xu9kJm.js",
+     "raw": 670,
+     "gzip": 389,
+     "brotli": 325
+    },
+    {
+     "file": "/min-webgl/assets/min-three-DZhn26J4.js",
+     "raw": 529654,
+     "gzip": 129373,
+     "brotli": 106201
+    }
+   ],
+   "raw": 530324,
+   "gzip": 129762,
+   "brotli": 106526
+  },
+  {
+   "name": "three WebGPURenderer (three/webgpu)",
+   "path": "min-webgpu/min-three.html",
+   "files": [
+    {
+     "file": "/min-webgpu/assets/min-three-Bef9Elqf.js",
+     "raw": 812212,
+     "gzip": 216887,
+     "brotli": 176153
+    }
+   ],
+   "raw": 812212,
+   "gzip": 216887,
+   "brotli": 176153
+  }
+ ],
+ "motionWasmBundles": [
+  {
+   "file": "/webgl/assets/motion_sdk_bg-C-BjYh_U.wasm",
+   "raw": 880595,
+   "brotli": 264908
+  },
+  {
+   "file": "/webgl/assets/motion_sdk_bg-CfulCH-F.wasm",
+   "raw": 1967332,
+   "brotli": 473164
+  },
+  {
+   "file": "/webgl/assets/motion_sdk_bg-COc9CtRP.wasm",
+   "raw": 3675172,
+   "brotli": 948497
+  }
+ ]
+}

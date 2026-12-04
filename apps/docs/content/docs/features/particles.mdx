@@ -7,6 +7,12 @@ A node with `particles` emits seeded, deterministic particles. Presets are tuned
 
 <Example name="particles" caption="Sparks with gravity, smoke, and driving snow drawn as streaks." />
 
+## In TypeScript
+
+The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
+
+<TsExample file="docs/particles.ts" />
+
 ## Presets
 
 `spray` (white water or runway spray), `sparks` (streaks, add gravity), `smoke`, `snow` (use a big `box` emitter around the action), `embers`, `sparkles`, `starfield`, `bokeh` and `confetti`.

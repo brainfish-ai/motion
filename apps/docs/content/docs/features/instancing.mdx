@@ -7,6 +7,12 @@ Many copies of one mesh should be one node with `mesh.instances`, not many nodes
 
 <Example name="instancing" caption="96 rounded cubes in a grid and 24 spheres on a ring: two draw calls." />
 
+## In TypeScript
+
+The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
+
+<TsExample file="docs/instancing.ts" />
+
 ## Layouts
 
 - `list`: explicit positions, rotations and scales.

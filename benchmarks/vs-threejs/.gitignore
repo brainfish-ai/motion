@@ -7,3 +7,8 @@ results/**
 !results/summary.csv
 !results/parity-summary.json
 !results/blender-parity-summary.json
+!results/bundle.json
+!results/loc.json
+!results/size-report-ci-main-fe78526.json
+!results/gpu-m4-max/
+!results/gpu-m4-max/*.csv
