@@ -10,6 +10,16 @@
  * the same sphere swing down over the eyeballs. A small catchlight on each
  * iris stays put while the eyes move, like a reflection of the gallery light.
  *
+ * Her head follows the eyes: the painting is a tessellated sheet bent by a
+ * procedural rig (`mesh.skin`) with a `head` bone. Over her face the sheet
+ * moves rigidly with the bone (so the eye openings and the eyeballs, which
+ * hang from it, stay together); across her hair, neck and the landscape the
+ * weight fades to the painting's own anchor bone, so a turn, nod or tilt of
+ * a few degrees bends the picture without a seam. The bone's pivot sits
+ * behind the picture, about where her neck would be, so a turn slides the
+ * face sideways like a head turning rather than a card spinning. The mesh
+ * and weights come from examples/gen/gen_mona_lisa_painting.py.
+ *
  * The `gaze` export says which nodes follow the pointer. The page attaches it
  * with `gazeControls(player, canvas, gaze)` from `@motion-sdk/core/gaze`.
  *
@@ -23,6 +33,7 @@
 import { defineScene, type Node, type Vec3 } from "@motion-sdk/scene";
 import { pointerGaze, type PointerGaze } from "@motion-sdk/scene/gaze";
 import { modelMesh, type Mesh } from "@motion-sdk/scene/model";
+import { HEAD_VERTEX_COUNT, HEAD_WEIGHTS_BASE64 } from "./mona-lisa-head.ts";
 
 /** Where the painting and its derived textures live on the docs site. */
 export const MONA = "/showcase/mona-lisa";
@@ -118,18 +129,44 @@ function catchlight(R: number, axDeg: number, ayDeg: number, radius: number): Me
   return { positions: new Float32Array(pos), normals: new Float32Array(nor), uvs: new Float32Array(uv), indices: new Uint32Array(idx) };
 }
 
+/**
+ * The head bone's pivot: behind the picture, below her chin (about where her
+ * neck turns), centred on her face. Turning around it slides the face toward
+ * the pointer; nodding and tilting swing it around her neck.
+ */
+const HEAD_PIVOT: Vec3 = [...px2world(1745, 2150), -0.3];
+const rel = (p: Vec3): Vec3 => [p[0] - HEAD_PIVOT[0], p[1] - HEAD_PIVOT[1], p[2] - HEAD_PIVOT[2]];
+
+/** `skin.weights` for painting.glb: each vertex blends `painting_anchor` (0) and `head` (1). */
+function headWeights(): [number, number][] {
+  const bytes = Uint8Array.from(atob(HEAD_WEIGHTS_BASE64), (c) => c.charCodeAt(0));
+  if (bytes.length !== HEAD_VERTEX_COUNT) throw new Error("mona-lisa-head.ts does not match painting.glb");
+  return Array.from(bytes, (w, i) => [i, Math.round((w / 255) * 1000) / 1000]);
+}
+
 const nodes: Record<string, Node> = {
   // Everything hangs from `portrait`, which tilts a little toward the pointer.
   portrait: {},
-  painting: { parent: "portrait", mesh: { geometry: { model: { src: `${MONA}/painting.glb` } }, material: "paint" } },
+  // Two bones bend the painting: the anchor never moves, the head turns.
+  painting_anchor: { parent: "portrait" },
+  head: { parent: "portrait", transform: { position: HEAD_PIVOT } },
+  painting: {
+    parent: "portrait",
+    mesh: {
+      geometry: { model: { src: `${MONA}/painting.glb` } },
+      material: "paint",
+      skin: { bones: ["painting_anchor", "head"], weights: headWeights() },
+    },
+  },
   frame: { parent: "portrait", mesh: { geometry: { model: { src: `${MONA}/frame.glb` } }, material: "gold" } },
 };
 for (const s of ["l", "r"] as Side[]) {
-  const position = eyePos(s);
-  nodes[`eye_${s}`] = { parent: "portrait", transform: { position }, mesh: { geometry: { sphere: { radius: EYE_R, segments: 64 } }, material: `eye_${s}` } };
+  // Eyes, lids and catchlights turn with her head.
+  const position = rel(eyePos(s));
+  nodes[`eye_${s}`] = { parent: "head", transform: { position }, mesh: { geometry: { sphere: { radius: EYE_R, segments: 64 } }, material: `eye_${s}` } };
   const lid = s === "l" ? eyelid(s, 100, 85, -124, -42, 6) : eyelid(s, 85, 105, -124, -42, 6);
-  nodes[`lid_${s}`] = { parent: "portrait", transform: { position }, mesh: modelMesh(lid, { material: "lid", name: `lid_${s}` }) };
-  nodes[`glint_${s}`] = { parent: "portrait", transform: { position }, mesh: modelMesh(catchlight(GLINT_R, -14, 8, 0.0035), { material: "glint", name: `glint_${s}` }) };
+  nodes[`lid_${s}`] = { parent: "head", transform: { position }, mesh: modelMesh(lid, { material: "lid", name: `lid_${s}` }) };
+  nodes[`glint_${s}`] = { parent: "head", transform: { position }, mesh: modelMesh(catchlight(GLINT_R, -14, 8, 0.0035), { material: "glint", name: `glint_${s}` }) };
 }
 
 export const scene = defineScene({
@@ -169,21 +206,27 @@ export const scene = defineScene({
   post: { tone_mapping: "none" },
 });
 
-/** How her eyes, eyelids and the framed portrait follow the pointer. */
+/**
+ * How her eyes, head, eyelids and the framed portrait follow the pointer.
+ * The eyes lead; the head turns (up to 7°), nods (4.5°) and tilts toward the
+ * pointer's side (3°) after them. Her upper lids lower a little when she
+ * looks down, as real lids do.
+ */
 export const gaze: PointerGaze = pointerGaze({
   eyes: [
-    { node: "eye_l", position: eyePos("l"), maxYaw: 12, maxPitch: 7 },
-    { node: "eye_r", position: eyePos("r"), maxYaw: 12, maxPitch: 7 },
+    { node: "eye_l", position: rel(eyePos("l")), maxYaw: 16, maxPitch: 10 },
+    { node: "eye_r", position: rel(eyePos("r")), maxYaw: 16, maxPitch: 10 },
   ],
+  head: { node: "head", position: HEAD_PIVOT, maxYaw: 7, maxPitch: 4.5, maxRoll: 3, lag: 0.7 },
   lids: [
-    { node: "lid_l", position: eyePos("l"), closed: [58, 0, 0] },
-    { node: "lid_r", position: eyePos("r"), closed: [58, 0, 0] },
+    { node: "lid_l", position: rel(eyePos("l")), closed: [58, 0, 0], followDown: 0.3 },
+    { node: "lid_r", position: rel(eyePos("r")), closed: [58, 0, 0], followDown: 0.3 },
   ],
-  tilt: { node: "portrait", maxYaw: 4, maxPitch: 2.5 },
+  tilt: { node: "portrait", maxYaw: 2.5, maxPitch: 1.5 },
   blinkEvery: [2.8, 6.5],
   idleAfter: 3,
   saccade: 0.5,
-  smoothing: 0.12,
+  smoothing: 0.1,
 });
 
 if (import.meta.main) console.log(JSON.stringify(scene, null, 2));
