@@ -44,26 +44,71 @@ import { defineScene, key, mesh, patch, spring, text, track } from "@motion-sdk/
 
 export const scene = defineScene({
   canvas: { width: 1080, height: 1080, fps: 30 },
-  environment: { background: { radial_gradient: { inner: "#1a1f3a", outer: "#06070d" } } },
+  camera: { position: [0, 0.9, 7.2], target: [0, -0.25, 0], fov: 36 },
+  lighting: {
+    rig: "studio_soft",
+    lights: {
+      rim: {
+        spot: { color: "#9fc0ff", intensity: 9, position: [-3, 3, -3], target: [0, 0.3, 0], angle: 35, penumbra: 0.6 },
+      },
+    },
+  },
+  environment: {
+    background: { radial_gradient: { inner: "#1c2444", outer: "#05060c" } },
+    reflections: "studio",
+  },
+  post: { bloom: 0.25, vignette: 0.35, grain: 0.03, tone_mapping: "agx", msaa: 8 },
   materials: {
-    chrome: { preset: "chrome" },
-    title: { color: "#ffffff", unlit: true },
+    chrome: { preset: "chrome", roughness: 0.06 },
+    plinth: { preset: "velvet", color: "#0a0c18" },
+    trim: { preset: "gold", roughness: 0.2 },
+    title: { color: "#f1eee6", metalness: 0.05, roughness: 0.45 },
+    kicker: { color: "#aab6da", unlit: true },
   },
   nodes: {
-    orb: { mesh: mesh({ sphere: { radius: 1 } }, { material: "chrome" }) },
-    title: { transform: { position: [0, -1.8, 0] }, text: text("hello", { size: 0.5, material: "title" }) },
+    orb: { transform: { position: [0, 0.35, 0] }, mesh: mesh({ sphere: { radius: 1 } }, { material: "chrome" }) },
+    plinth: {
+      transform: { position: [0, -1.02, 0] },
+      mesh: mesh({ cylinder: { radius: 1.35, height: 0.26 } }, { material: "plinth" }),
+    },
+    plinth_ring: {
+      transform: { position: [0, -0.89, 0] },
+      mesh: mesh({ torus: { radius: 1.35, tube: 0.014 } }, { material: "trim" }),
+    },
+    title: {
+      transform: { position: [0, -1.95, 0] },
+      text: text("hello", {
+        font: "space_grotesk",
+        size: 0.62,
+        material: "title",
+        depth: 0.08,
+        letter_spacing: -0.02,
+        animate_in: { preset: "flip_in", start: -2.4, stagger: 0.07 },
+      }),
+    },
+    kicker: {
+      transform: { position: [0, -2.45, 0] },
+      text: text("MOTION SDK  /  HELLO ORB", {
+        font: "jetbrains_mono",
+        size: 0.17,
+        material: "kicker",
+        letter_spacing: 0.22,
+      }),
+    },
   },
   timeline: {
     duration: 3,
+    loop: "loop",
     tracks: {
-      bob: track("orb", "position", [key(0, [0, 0, 0]), key(1.5, [0, 0.6, 0], spring({ damping: 10 })), key(3, [0, 0, 0])]),
+      bob: track("orb", "position", [
+        key(0, [0, 0.35, 0], "ease_in_out_sine"),
+        key(1.5, [0, 0.75, 0], spring({ damping: 10 })),
+        key(3, [0, 0.35, 0]),
+      ]),
       spin: track("orb", "rotation", [key(0, [0, 0, 0], "linear"), key(3, [0, 360, 0])]),
-      fade: track("title", "opacity", [key(0, 0), key(0.6, 1, "ease_out_cubic")]),
     },
   },
 });
-
-export default scene;
 ```
 
 Every field is typed from the Rust spec, so a misspelled key or a wrong preset fails `tsc` before anything renders. The full file, [`examples/ts/hello-orb.ts`](examples/ts/hello-orb.ts), also has the live-edit patches used below. Render it with the CLI:
@@ -112,7 +157,7 @@ Errors come with a JSON Pointer `path` and a `suggested_fix`, often a patch the 
 
 ### Render it
 
-<img alt="Hello orb: a chrome orb bobbing on a spring above the word hello" width="360" src="./apps/docs/public/renders/demos/hello-orb.gif">
+<img alt="Hello orb: a chrome orb bobbing on a spring above the word hello" width="360" src="./apps/docs/public/renders/demos/hello-orb.webp">
 
 More typed scenes in [`examples/ts`](examples/ts): a [viral loop](examples/ts/viral-x-loop.ts), a [city block](examples/ts/city-block.ts) and a hand-built [heavy-lift booster](examples/ts/orbital-booster.ts).
 

@@ -1,10 +1,11 @@
-// Renders a small looping GIF poster for every live demo into
-// public/renders/demos/<id>.gif with our own CLI. Run
+// Renders a small looping poster for every live demo into
+// public/renders/demos/ with our own CLI: a GIF, or an animated WebP when the
+// demo's `poster` ends in .webp (the CLI writes GIF, so ffmpeg converts it). Run
 // prepare first (it writes public/demos/<id>.json and copies the models), then:
 //   MOTION_SDK=target/release/motion-sdk npm run render-demos -w @motion-sdk/docs [id...]
 
 import { execFileSync } from "node:child_process"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { demos } from "../lib/demos.mjs"
@@ -36,9 +37,16 @@ for (const demo of demos) {
   const [start, seconds] = demo.gif ?? [0, 4]
   const scene = sceneFile(demo.id)
   try {
+    const webp = demo.poster.endsWith(".webp")
+    const gif = path.join(webp ? tmpdir() : out, `${demo.id}.gif`)
     execFileSync(bin, ["render", scene, "--preset", "x_gif",
       "--width", "384", "--height", "216", "--fps", "10", "--start", String(start), "--duration", String(seconds),
-      "--no-loop-check", "-o", path.join(out, `${demo.id}.gif`)], { stdio: "inherit" })
+      "--no-loop-check", "-o", gif], { stdio: "inherit" })
+    if (webp) {
+      execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", gif, "-c:v", "libwebp_anim", "-lossless", "0",
+        "-q:v", String(demo.webp_quality ?? 60), "-compression_level", "6", "-loop", "0", path.join(out, `${demo.id}.webp`)], { stdio: "inherit" })
+      unlinkSync(gif)
+    }
     console.log(`ok ${demo.id}`)
   } catch {
     failed.push(demo.id)
