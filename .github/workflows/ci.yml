@@ -173,6 +173,8 @@ jobs:
         run: npm run test:validate -w @motion-sdk/core
       - name: WebXR pose math (@motion-sdk/core/xr)
         run: npm run test:xr -w @motion-sdk/core
+      - name: Orbit controls (@motion-sdk/core/controls)
+        run: npm run test:controls -w @motion-sdk/core
       - name: City game unit tests (Vitest)
         run: npm run test:unit
       - name: Bundle sizes vs size-budget.json

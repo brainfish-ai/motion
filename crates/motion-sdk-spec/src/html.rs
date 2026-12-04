@@ -1632,6 +1632,7 @@ mod imp {
                     tex_id.clone(),
                     Texture {
                         src: grad_src.to_string(),
+                        size: None,
                     },
                 );
                 mat.map = Some(TextureMap {

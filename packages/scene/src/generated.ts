@@ -2354,6 +2354,13 @@ export interface Material {
    */
   metalness?: number | null;
   /**
+   * Baked ambient occlusion (red channel; white = open, black = fully
+   * occluded), read with the geometry's second UV set (glTF
+   * `TEXCOORD_1`, falling back to the first). Dims only indirect light
+   * (environment and ambient), like glTF `occlusionTexture`.
+   */
+  occlusion_map?: TextureMap | null;
+  /**
    * Overall opacity, 0..1.
    *
    * Range: min 0, max 1.
@@ -4916,6 +4923,16 @@ export interface TextStroke {
  * An image the scene loads once and materials map by name.
  */
 export interface Texture {
+  /**
+   * Edge in pixels the renderer stores images at: 1024 (default), 2048
+   * or 4096 (capped by the GPU). Every texture in the scene shares the
+   * largest size asked for, so raise it only for detailed maps seen up
+   * close (a 4096 atlas on an orbitable model); it costs GPU memory.
+   *
+   * Range: min 256, max 4096.
+   * Integer.
+   */
+  size?: number | null;
   /**
    * PNG or JPEG: a `data:image/...;base64,` URI, an `https://` URL
    * (browser only; the CLI reads data URIs and files), or a file path

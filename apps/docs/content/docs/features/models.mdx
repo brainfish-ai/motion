@@ -21,6 +21,23 @@ export default defineScene({
 - The node's material shades all of it. For several colours, add one node per part with `"mesh": "<glTF mesh or node name>"` and its own material.
 - `"animation": {"clip": "Walk", "speed": 1, "offset": 0, "loop": true}` plays one of the file's clips on scene time. Skinned characters bend with their skeleton. Omit `clip` for the first one. Without `animation` it draws in its rest pose.
 - It draws nothing until it has loaded. In the browser, models come with the authoring bundle.
+- glTF materials and textures are not read: map the file's images through scene `textures` and materials. Second UV sets (`TEXCOORD_1`) are imported for `occlusion_map`, and quantized vertex data (`KHR_mesh_quantization`) loads as is.
+- Draco and meshopt compression are not decoded. Decode the geometry before shipping and quantize it instead (`KHR_mesh_quantization`), for example with [glTF Transform](https://gltf-transform.dev): the Littlest Tokyo model below was converted that way.
+
+### Textured Dioramas
+
+The [Littlest Tokyo demo](/demos) is a full textured diorama: one node per glTF material (the meshes are named after their materials), a 4096 px colour atlas with `size: 4096`, baked occlusion on the second UV set, and the file's 10 second clip on a looping timeline. Its source is `examples/ts/littlest-tokyo.ts`.
+
+```ts title="littlest-tokyo.ts"
+nodes[`tokyo_${name}`] = {
+  parent: "tokyo",
+  mesh: {
+    geometry: { model: { src: "/showcase/littlest-tokyo/littlest-tokyo.glb", mesh: `mat_${name}`, animation: {} } },
+    material: `tokyo_${name}`,
+  },
+};
+// materials: { tokyo_normal: { roughness: 0.89, map: { texture: "base" }, occlusion_map: { texture: "ao" } }, ... }
+```
 
 ## Rigs
 

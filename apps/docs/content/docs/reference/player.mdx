@@ -102,6 +102,33 @@ Each record is `OVERRIDE_LEN` (10) floats.
 
 Overrides win over the timeline and state machines, and they last until cleared. A `NaN` position x clears that node's override. They never change the scene document, so `validate` and exports don't see them.
 
+## Orbit Controls
+
+`@motion-sdk/core/controls` lets the reader orbit, zoom and pan the camera of a live player with a mouse, trackpad or touch screen. It is a separate entry, so pages that don't import it load nothing extra.
+
+```ts title="viewer.ts"
+import { createPlayer } from "@motion-sdk/core";
+import { orbitControls } from "@motion-sdk/core/controls";
+
+const player = await createPlayer(canvas, scene);
+const controls = orbitControls(player, canvas, {
+  position: [5, 2, 8], target: [0, 0.7, 0], fov: 40,
+  minDistance: 0.35, maxDistance: 16, maxPolar: 96,
+  bounds: { min: [-2.6, -1.1, -3], max: [2.9, 3.25, 2.5] },
+});
+controls.flyTo({ position: [2.3, 3.3, 3.6], target: [0.8, 2.75, 0.5] });
+```
+
+- Drag to orbit. Scroll, or pinch on a touch screen or trackpad, to zoom toward the pointer. Right-drag, shift-drag or two-finger drag to pan. Double-click to glide back to the start view.
+- Motion is damped: it glides to a stop. `damping` (default 0.1) sets how quickly.
+- `minDistance` and `maxDistance` limit zoom, and `minPolar` and `maxPolar` (degrees from straight up) limit how far over or under the subject you can go.
+- `bounds` is the subject's box. The target stays inside it, and zooming heads for where the pointer's ray enters it, so you stop at what you point at.
+- `flyTo(view, seconds?)` sweeps the camera round the subject to a new view, and `reset()` goes back to the start.
+- `autoRotate` turns the camera this many degrees per second after `autoRotateDelay` seconds without input.
+- While the controls run they own the camera (see `setCamera`). `dispose()` removes the listeners and hands the camera back to the scene.
+
+The interaction model follows three.js `OrbitControls` (MIT). See [Third-party notices](https://github.com/brainfish-ai/motion/blob/main/THIRD_PARTY.md).
+
 ## `FrameStats`
 
 | Field | Description |
