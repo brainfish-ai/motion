@@ -9,7 +9,7 @@ a high-resolution scan published by the Centre de Recherche et de Restauration
 des Musées de France (C2RMF). Wikimedia Commons marks it public domain
 (public domain in its source country and in the United States).
 
-`mona-lisa.jpg` is the 3840 px wide version of that file, unchanged otherwise.
+`mona-lisa.jpg` is a 1718×2560 progressive JPEG (quality 85) downscale of the 3840 px wide version of that file, made so the demo stays a modest download. The composition is unchanged.
 
 Derived files, made for the Motion SDK "Mona Lisa" demo:
 

@@ -27,7 +27,9 @@ import { modelMesh, type Mesh } from "@motion-sdk/scene/model";
 /** Where the painting and its derived textures live on the docs site. */
 export const MONA = "/showcase/mona-lisa";
 
-// The source image is 3840 x 5723. The painting is 3 units tall in the scene.
+// Pixel coordinates below are in the original 3840 x 5723 C2RMF scan. The
+// file we ship is a 1718 x 2560 downscale of that scan (same aspect). The
+// painting is 3 units tall in the scene.
 const IMG_W = 3840, IMG_H = 5723;
 const PH = 3, PW = (PH * IMG_W) / IMG_H;
 const PX = PH / IMG_H; // world units per image pixel
