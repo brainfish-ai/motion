@@ -135,7 +135,7 @@ export const scene = defineScene({
   camera: { position: [0, 0, 5.6], target: [0, 0, 0], fov: 40 },
   environment: {
     background: { radial_gradient: { inner: "#2b2320", outer: "#070606" } },
-    reflections: "studio",
+    reflections: "night",
   },
   lighting: {
     lights: {
