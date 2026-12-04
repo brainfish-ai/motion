@@ -1303,6 +1303,15 @@ fn check_materials(cx: &mut Ctx) {
                 cx.range(format!("{base}/water/{k}"), what, v as f64, lo, hi);
             }
         }
+        if let Some(c) = m.alpha_cutoff {
+            cx.range(
+                format!("{base}/alpha_cutoff"),
+                "alpha cutoff",
+                c as f64,
+                0.0,
+                1.0,
+            );
+        }
         for (field, map) in [
             ("map", &m.map),
             ("emissive_map", &m.emissive_map),
