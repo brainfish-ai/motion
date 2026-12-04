@@ -3,19 +3,23 @@
 //
 //   node scripts/gen-docs-ts.mjs [--check]
 //
-// For every name in DOCS_TS, reads apps/docs/examples/<name>.json and writes
+// For every scene in apps/docs/examples/*.json, reads the JSON and writes
 // examples/ts/docs/<name>.ts: the same scene as a `defineScene({ ... })` object
 // literal ending in `export default scene;`. Object keys that are valid
 // identifiers lose their quotes. `tsc -p examples/ts` type-checks the result,
 // and a test checks it serializes back to the JSON. `--check` fails if a file
 // is out of date.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { formatJson } from "../apps/docs/lib/json.mjs";
 
-export const DOCS_TS = ["geometry", "instancing", "lighting", "materials", "timeline", "particles", "camera"];
-
 const root = path.resolve(import.meta.dirname, "..");
+const examplesDir = path.join(root, "apps/docs/examples");
+export const DOCS_TS = readdirSync(examplesDir)
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => f.replace(/\.json$/, ""))
+  .sort();
+
 const check = process.argv.includes("--check");
 let stale = 0;
 

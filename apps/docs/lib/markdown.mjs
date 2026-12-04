@@ -1,7 +1,7 @@
 // Every docs page as plain Markdown, for agents: `/docs/<page>.md`,
 // `/llms.txt` and `/llms-full.txt`. The MDX components become Markdown:
-// `<SchemaTable>` a property table from the schema, `<Example>` the scene JSON
-// and a link to its render, `<Cards>` a list of links.
+// `<SchemaTable>` a property table from the schema, `<Example>` the typed
+// TypeScript scene and a link to its render, `<Cards>` a list of links.
 
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
@@ -63,10 +63,10 @@ function tsExampleMarkdown(file, caption) {
 }
 
 function exampleMarkdown(name, site) {
-  const code = readFileSync(path.join(docsRoot, "examples", `${name}.json`), "utf8").trim()
+  const code = readFileSync(path.join(repoRoot, "examples/ts/docs", `${name}.ts`), "utf8").trim()
   const render = renderPath(name)
   return [
-    `\`\`\`json title="apps/docs/examples/${name}.json"\n${code}\n\`\`\``,
+    `\`\`\`ts title="examples/ts/docs/${name}.ts"\n${code}\n\`\`\``,
     render ? `![Render of ${name}](${site}${render})` : "",
   ].filter(Boolean).join("\n\n")
 }

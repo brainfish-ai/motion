@@ -7,12 +7,14 @@ description: Import glTF 2.0 models, play their animation clips, and bend any me
 
 `{"model": {"src": "truck.glb", "fit": 2.4}}` as a geometry imports a glTF 2.0 file: a `.glb`, or a `.gltf` with its buffers. `src` is a path next to the scene, a URL in the browser, or a data URI.
 
-```json
-{
-  "nodes": {
-    "truck": { "mesh": { "geometry": { "model": { "src": "truck.glb", "fit": 2.4 } }, "material": "paint" } }
-  }
-}
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    truck: { mesh: { geometry: { model: { src: "truck.glb", fit: 2.4 } }, material: "paint" } },
+  },
+});
 ```
 
 - `fit` scales the model so its largest side is that long, centred with its base at y = 0. glTF models face +z.

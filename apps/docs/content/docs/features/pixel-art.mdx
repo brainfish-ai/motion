@@ -7,16 +7,16 @@ description: Draw the scene at a low resolution, snap it to a palette with order
 
 <Example name="pixel-art" caption="A moonlit hut drawn in 4-pixel art pixels with a 16-colour palette, ordered dither and ink outlines." />
 
-```jsonc
-"post": {
-  "tone_mapping": "none",
-  "pixel_art": {
-    "size": 4,
-    "supersample": 2,
-    "palette": ["#07050b", "#2a1d42", "#b02e72", "#ffe0a0"],
-    "dither": 0.5,
-    "outline": 0.8
-  }
+```ts
+post: {
+  tone_mapping: "none",
+  pixel_art: {
+    size: 4,
+    supersample: 2,
+    palette: ["#07050b", "#2a1d42", "#b02e72", "#ffe0a0"],
+    dither: 0.5,
+    outline: 0.8,
+  },
 }
 ```
 
