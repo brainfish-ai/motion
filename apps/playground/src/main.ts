@@ -209,6 +209,16 @@ async function main() {
     clearInterval(streamTimer);
     window.motion.streaming = false;
   };
+  // Pointer gaze demos (Mona Lisa): the eyes follow the mouse or a finger.
+  let gaze: { dispose(): void } | null = null;
+  const attachGaze = async (demo: DemoEntry) => {
+    gaze?.dispose();
+    gaze = null;
+    if (!demo.gaze) return;
+    const { gazeControls } = await import("@motion-sdk/core/gaze");
+    if (getDemo(current).id !== demo.id) return;
+    gaze = gazeControls(player, $("view"), { ...demo.gaze, touchAction: "none" });
+  };
   const select = (name: string) => {
     stopStream();
     const demo = getDemo(name);
@@ -220,12 +230,14 @@ async function main() {
     }
     current = name;
     player.load(demo.scene);
+    attachGaze(demo);
     showError("");
     $("patch").textContent = "-";
     history.replaceState(null, "", `?example=${demo.id}${backendParam}${codeParam}`);
     syncDemoUi(demo);
   };
   syncDemoUi(initialDemo);
+  attachGaze(initialDemo);
 
   const stream = (interval: number) => {
     stopStream();

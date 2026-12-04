@@ -44,10 +44,14 @@ import launchPromoCode from "../../../examples/ts/launch-promo.ts?raw";
 import cometOrbScene from "../../../examples/ts/comet-orb";
 import cometOrbCode from "../../../examples/ts/comet-orb.ts?raw";
 
+import monaLisaScene, { gaze as monaLisaGaze } from "../../../examples/ts/mona-lisa-eyes";
+import type { PointerGaze } from "@motion-sdk/scene/gaze";
+import monaLisaCode from "../../../examples/ts/mona-lisa-eyes.ts?raw";
+
 import { scene as helloOrbScene } from "../../../examples/ts/hello-orb";
 import helloOrbCode from "../../../examples/ts/hello-orb.ts?raw";
 
-export type DemoCategory = "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
+export type DemoCategory = "Showcase" | "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
 
 export interface DemoEntry {
   id: string;
@@ -57,6 +61,8 @@ export interface DemoEntry {
   scene: Scene;
   code: string;
   duration: number;
+  /** Eyes (and a frame) that follow the pointer, driven by @motion-sdk/core/gaze. */
+  gaze?: PointerGaze;
 }
 
 const durationOf = (scene: Scene, fallback = 6): number => {
@@ -82,6 +88,7 @@ const demo = (
 });
 
 export const DEMO_CATEGORIES: readonly DemoCategory[] = [
+  "Showcase",
   "Motion & UI",
   "Interactive",
   "Physics",
@@ -90,6 +97,7 @@ export const DEMO_CATEGORIES: readonly DemoCategory[] = [
 
 export const DEMOS: readonly DemoEntry[] = [
   // Same order as the website's /demos page (apps/docs/lib/demos.mjs).
+  { ...demo("mona-lisa-eyes", "Mona Lisa", "Showcase", "examples/ts/mona-lisa-eyes.ts", monaLisaScene, monaLisaCode), gaze: monaLisaGaze },
   demo("launch-promo", "Launch promo: Off Register", "Motion & UI", "examples/ts/launch-promo.ts", launchPromoScene, launchPromoCode),
   demo("comet-orb", "Comet orb", "Motion & UI", "examples/ts/comet-orb.ts", cometOrbScene, cometOrbCode),
   demo("viral-x-loop", "Viral X loop", "Motion & UI", "examples/ts/viral-x-loop.ts", viralScene, viralCode),
