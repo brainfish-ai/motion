@@ -2302,6 +2302,16 @@ export type LoopMode = "once" | "loop" | "ping_pong";
  */
 export interface Material {
   /**
+   * Cut-out transparency, like glTF `alphaMode: MASK`: pixels whose
+   * alpha (`map` alpha times `opacity`) is below this are dropped and
+   * the rest draw fully opaque. Cut-outs write depth, need no sorting
+   * and cast shadows with their holes (leaves, wires, fences, signs).
+   * Without it, a `map` with alpha blends (glTF `BLEND`).
+   *
+   * Range: min 0, max 1.
+   */
+  alpha_cutoff?: number | null;
+  /**
    * Number of light bands for `toon` shading (2-8, default 3).
    *
    * Range: min 2, max 8.
@@ -2324,6 +2334,13 @@ export interface Material {
    * Base color (albedo).
    */
   color?: Color | null;
+  /**
+   * Draw the back of each triangle too (glTF `doubleSided`), for
+   * single-sheet geometry such as leaf cards, flags and signs. Opaque
+   * surfaces otherwise skip back faces; see-through ones always draw
+   * both sides.
+   */
+  double_sided?: boolean | null;
   /**
    * Emitted light color (glows with bloom).
    */
