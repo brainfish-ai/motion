@@ -11,6 +11,7 @@
     ".": "./src/index.ts",
     "./validate": "./src/validate.ts",
     "./controls": "./src/controls.ts",
+    "./gaze": "./src/gaze.ts",
     "./xr": "./src/xr.ts"
   },
   "files": [
