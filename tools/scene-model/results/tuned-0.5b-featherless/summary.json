@@ -1,0 +1,64 @@
+{
+  "name": "tuned-0.5b-featherless",
+  "model": "featherless:brainfish/motion-scene-coder-0.5b",
+  "adapter": null,
+  "docs": false,
+  "images": false,
+  "splits": {
+    "eval_iid": {
+      "n": 20,
+      "tsc": 0.75,
+      "run": 0.7,
+      "valid": 0.7,
+      "render_ok": 0.7,
+      "n_ref": 4,
+      "compare_mean": 0.616,
+      "compare_mean_when_rendered": 0.8213,
+      "mean_out_tokens": 2404,
+      "truncated": 5,
+      "api_errors": 1
+    },
+    "eval_ood": {
+      "n": 20,
+      "tsc": 0.8,
+      "run": 0.7,
+      "valid": 0.5,
+      "render_ok": 0.5,
+      "n_ref": 4,
+      "compare_mean": 0.2422,
+      "compare_mean_when_rendered": 0.323,
+      "mean_out_tokens": 2812,
+      "truncated": 4,
+      "api_errors": 0
+    },
+    "eval_hard": {
+      "n": 20,
+      "tsc": 0.7,
+      "run": 0.7,
+      "valid": 0.25,
+      "render_ok": 0.25,
+      "n_ref": 2,
+      "compare_mean": 0.1865,
+      "compare_mean_when_rendered": 0.1865,
+      "mean_out_tokens": 4002,
+      "truncated": 5,
+      "api_errors": 0
+    }
+  },
+  "overall": {
+    "n": 60,
+    "tsc": 0.75,
+    "run": 0.7,
+    "valid": 0.4833,
+    "render_ok": 0.4833,
+    "n_ref": 10,
+    "compare_mean": 0.3806,
+    "compare_mean_when_rendered": 0.4758,
+    "mean_out_tokens": 3073,
+    "truncated": 14,
+    "api_errors": 1
+  },
+  "cost_usd": 0.015,
+  "out_tokens": 184362,
+  "note": "Featherless API, fp8 weights, training system prompt (no cheatsheet), temperature 0.2, max_tokens 6144"
+}

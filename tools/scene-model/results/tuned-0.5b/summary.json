@@ -1,0 +1,36 @@
+{
+  "name": "tuned-0.5b",
+  "model": "hf:/var/tmp/scene-model/out/scene-model-0.5b-lora/merged",
+  "adapter": null,
+  "docs": false,
+  "images": false,
+  "splits": {
+    "eval_iid": {
+      "n": 20,
+      "tsc": 0.8,
+      "run": 0.8,
+      "valid": 0.8,
+      "render_ok": 0.8,
+      "n_ref": 4,
+      "compare_mean": 0.6598,
+      "compare_mean_when_rendered": 0.8797,
+      "mean_out_tokens": 2426,
+      "truncated": 4,
+      "api_errors": 0
+    }
+  },
+  "overall": {
+    "n": 20,
+    "tsc": 0.8,
+    "run": 0.8,
+    "valid": 0.8,
+    "render_ok": 0.8,
+    "n_ref": 4,
+    "compare_mean": 0.6598,
+    "compare_mean_when_rendered": 0.8797,
+    "mean_out_tokens": 2426,
+    "truncated": 4,
+    "api_errors": 0
+  },
+  "note": "local CPU merged model (fp32); eval stopped after iid when switching to Featherless"
+}

@@ -1,0 +1,61 @@
+{
+  "name": "base-0.5b",
+  "model": "hf:Qwen/Qwen2.5-Coder-0.5B-Instruct",
+  "adapter": null,
+  "docs": false,
+  "images": false,
+  "splits": {
+    "eval_iid": {
+      "n": 8,
+      "tsc": 0.0,
+      "run": 0.0,
+      "valid": 0.0,
+      "render_ok": 0.0,
+      "n_ref": 1,
+      "compare_mean": 0.0,
+      "compare_mean_when_rendered": null,
+      "mean_out_tokens": 330,
+      "truncated": 0,
+      "api_errors": 0
+    },
+    "eval_ood": {
+      "n": 8,
+      "tsc": 0.0,
+      "run": 0.0,
+      "valid": 0.0,
+      "render_ok": 0.0,
+      "n_ref": 1,
+      "compare_mean": 0.0,
+      "compare_mean_when_rendered": null,
+      "mean_out_tokens": 284,
+      "truncated": 0,
+      "api_errors": 0
+    },
+    "eval_hard": {
+      "n": 8,
+      "tsc": 0.0,
+      "run": 0.0,
+      "valid": 0.0,
+      "render_ok": 0.0,
+      "n_ref": 1,
+      "compare_mean": 0.0,
+      "compare_mean_when_rendered": null,
+      "mean_out_tokens": 385,
+      "truncated": 0,
+      "api_errors": 0
+    }
+  },
+  "overall": {
+    "n": 24,
+    "tsc": 0.0,
+    "run": 0.0,
+    "valid": 0.0,
+    "render_ok": 0.0,
+    "n_ref": 3,
+    "compare_mean": 0.0,
+    "compare_mean_when_rendered": null,
+    "mean_out_tokens": 333,
+    "truncated": 0,
+    "api_errors": 0
+  }
+}

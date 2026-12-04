@@ -1,0 +1,20 @@
+# Qwen2.5-Coder-0.5B-Instruct (Apache-2.0) + LoRA on one A100/H100. Effective batch 16 sequences.
+model: Qwen/Qwen2.5-Coder-0.5B-Instruct
+mode: lora                 # lora | full (0.5B fits full fine-tuning on one 40/80 GB GPU; try it if LoRA plateaus)
+data: /var/tmp/scene-model/data      # build_dataset.py --out
+output_dir: out/scene-model-0.5b-lora
+epochs: 3
+per_device_batch_size: 4
+grad_accum: 4
+learning_rate: 2.0e-4      # LoRA; use 2e-5 for mode: full
+warmup_ratio: 0.03
+weight_decay: 0.0
+max_length: 12288          # data p95 is 8.1k tokens, max 10.8k (stats.json); nothing is truncated
+gradient_checkpointing: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.05
+lora_targets: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+logging_steps: 10
+report_to: none            # or wandb
+seed: 1
