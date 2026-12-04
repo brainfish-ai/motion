@@ -18,6 +18,8 @@ const bench = path.join(repoRoot, "assets/benchmarks")
 if (existsSync(bench)) cpSync(bench, path.join(pub, "benchmarks"), { recursive: true })
 // The live demos load text fonts on demand from /fonts/ (the player's default fontBase).
 cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/fonts"), path.join(pub, "fonts"), { recursive: true })
+// Demos load glTF models from /models/ (the physics hand), like the playground, which serves the same folder.
+cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/models"), path.join(pub, "models"), { recursive: true })
 
 const mdUrl = (url) => `${url === "/docs" ? "/docs/index" : url}.md`
 const write = (rel, text) => {
