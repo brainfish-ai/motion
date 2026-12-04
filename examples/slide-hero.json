@@ -101,6 +101,10 @@
       "roughness": 0.22,
       "clearcoat": 1
     },
+    "floor": {
+      "preset": "matte_clay",
+      "color": "#e9edf3"
+    },
     "trim": {
       "preset": "gold"
     },
@@ -144,6 +148,34 @@
           -3,
           0
         ]
+      }
+    },
+    "floor": {
+      "transform": {
+        "position": [
+          0,
+          -1.4,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "visible": false,
+      "interactive": false,
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              40,
+              40
+            ]
+          }
+        },
+        "material": "floor",
+        "cast_shadows": false
       }
     },
     "body": {
