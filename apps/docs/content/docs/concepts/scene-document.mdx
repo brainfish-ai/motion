@@ -13,14 +13,16 @@ Every field has a default, so `{}` is a valid scene and every partial scene rend
 
 Nodes, materials, textures, tracks, clips, states, paths, signals, prefabs and exports are maps keyed by id, never arrays. Ids use `[A-Za-z0-9_-]`.
 
-```json
-{
-  "materials": { "paint": { "preset": "glossy_plastic", "color": "#f2c230" } },
-  "nodes": {
-    "car": { "mesh": { "geometry": { "box": { "size": [2, 0.9, 4.2] } }, "material": "paint" } },
-    "cab": { "parent": "car", "transform": { "position": [0, 0.8, 0.3] } }
-  }
-}
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  materials: { paint: { preset: "glossy_plastic", color: "#f2c230" } },
+  nodes: {
+    car: { mesh: { geometry: { box: { size: [2, 0.9, 4.2] } }, material: "paint" } },
+    cab: { parent: "car", transform: { position: [0, 0.8, 0.3] } },
+  },
+});
 ```
 
 Ids make patches stable: `/nodes/car/transform/position` means the same thing however many nodes you add, and the renderer updates one instance slot instead of rebuilding the scene.
@@ -33,10 +35,10 @@ A node's `parent` is another node's id. Transforms are relative to the parent. A
 
 When a value can take several forms, it's an object with one key naming the form:
 
-```json
-{ "sphere": { "radius": 1 } }
-{ "point": { "position": [0, 3, 0], "intensity": 40 } }
-{ "click": { "node": "button" } }
+```ts
+{ sphere: { radius: 1 } }
+{ point: { position: [0, 3, 0], intensity: 40 } }
+{ click: { node: "button" } }
 ```
 
 Forms with no settings are plain strings: `"transparent"`, `"clip_end"`, `"linear"`.

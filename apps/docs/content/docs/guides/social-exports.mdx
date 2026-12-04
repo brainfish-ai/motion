@@ -5,18 +5,21 @@ description: Render MP4s and GIFs for X, LinkedIn, Instagram and TikTok that fit
 
 Pick a preset, then render it. Presets set the size, frame rate, format and safe area for each platform. See [Export](/docs/features/export) for the full list.
 
-```json title="scene.json"
-{
-  "timeline": { "duration": 6, "loop": "loop" },
-  "exports": {
-    "x": { "preset": "x_1x1", "seamless_loop": true },
-    "reel": { "preset": "instagram_reel" },
-    "gif": { "preset": "x_gif" }
-  }
-}
+```ts title="scene.ts"
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  timeline: { duration: 6, loop: "loop" },
+  exports: {
+    x: { preset: "x_1x1", seamless_loop: true },
+    reel: { preset: "instagram_reel" },
+    gif: { preset: "x_gif" },
+  },
+});
 ```
 
 ```bash title="Terminal"
+node scene.ts > scene.json
 motion-sdk render scene.json --export x
 motion-sdk render scene.json --export reel -o reel.mp4
 motion-sdk render scene.json --export gif

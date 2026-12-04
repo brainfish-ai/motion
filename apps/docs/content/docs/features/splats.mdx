@@ -7,21 +7,25 @@ A `splats` node draws a surface as thousands of small oriented discs ("Gaussian 
 
 <Example name="splats" caption="A lamp-lit corner made of box and cylinder shapes sampled into splats: moonlight with soft shadows, a warm street lamp baked in, and a glowing window carved into the wall." />
 
-```jsonc
-"nodes": {
-  "street": {
-    "splats": {
-      "spacing": 0.08,
-      "falloff": 1,
-      "light": { "sun_direction": [-0.5, 0.7, 0.5], "sun_intensity": 0.7, "shadows": true,
-                 "lamps": [{ "position": [1.9, 2.5, 1.2], "color": "#ffb060", "intensity": 3, "radius": 6 }] },
-      "shapes": [
-        { "shape": { "box": { "size": [14, 0.2, 8] } }, "position": [0, -0.1, 0], "color": "#3b4252", "noise": 0.5, "spacing": 0.1 },
-        { "shape": { "box": { "size": [4, 4.5, 3], "round": 0.05 } }, "position": [-2.4, 2.25, -1], "color": "#7a5a52" },
-        { "shape": { "box": { "size": [0.9, 1.3, 0.8] } }, "position": [-2.4, 1.6, 0.5], "subtract": true, "color": "#ffc070", "emissive": true }
-      ]
-    }
-  }
+```ts
+nodes: {
+  street: {
+    splats: {
+      spacing: 0.08,
+      falloff: 1,
+      light: {
+        sun_direction: [-0.5, 0.7, 0.5],
+        sun_intensity: 0.7,
+        shadows: true,
+        lamps: [{ position: [1.9, 2.5, 1.2], color: "#ffb060", intensity: 3, radius: 6 }],
+      },
+      shapes: [
+        { shape: { box: { size: [14, 0.2, 8] } }, position: [0, -0.1, 0], color: "#3b4252", noise: 0.5, spacing: 0.1 },
+        { shape: { box: { size: [4, 4.5, 3], round: 0.05 } }, position: [-2.4, 2.25, -1], color: "#7a5a52" },
+        { shape: { box: { size: [0.9, 1.3, 0.8] } }, position: [-2.4, 1.6, 0.5], subtract: true, color: "#ffc070", emissive: true },
+      ],
+    },
+  },
 }
 ```
 
@@ -36,12 +40,15 @@ A `splats` node draws a surface as thousands of small oriented discs ("Gaussian 
 
 `meshes` samples glTF models (a Blender export, or kit output from [`@motion-sdk/scene/kits`](/docs/features/modelling)) into the same cloud. Each entry has a `src` (a path, a URL in the browser or a `data:model/gltf-binary;base64,` URI), an optional `fit`, `position`, `rotation` and `scale`, and `parts`: a colour (with `noise` and `emissive`) per glTF mesh or node name. Triangles are covered evenly by a fixed low-discrepancy pattern, so the cloud is the same every run, and the cloud's `light` is baked in; shadows and ambient occlusion come from the `shapes`, so a mesh does not shade itself. Later parts cover earlier ones where they overlap (glass on a body, clothes on skin). Without `parts`, the whole model is sampled in grey.
 
-```jsonc
-"splats": {
-  "spacing": 0.05,
-  "light": { "sun_intensity": 0.6 },
-  "meshes": [{ "src": "chair.glb", "position": [1, 0, 0],
-               "parts": { "seat": { "color": "#8a5a3a", "noise": 0.2 }, "legs": { "color": "#222" } } }]
+```ts
+splats: {
+  spacing: 0.05,
+  light: { sun_intensity: 0.6 },
+  meshes: [{
+    src: "chair.glb",
+    position: [1, 0, 0],
+    parts: { seat: { color: "#8a5a3a", noise: 0.2 }, legs: { color: "#222" } },
+  }],
 }
 ```
 

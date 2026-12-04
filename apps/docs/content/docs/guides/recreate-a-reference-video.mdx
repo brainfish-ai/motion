@@ -22,16 +22,18 @@ Write down each shot's framing and movement, the frame rate, the aspect ratio, a
 
 Match the frame rate and aspect first. Then add one [shot](/docs/features/shots) per cut. Shot durations must add up to the timeline duration, and each cut should land on a whole frame. The validator checks both, with `shots_length` and `cut_between_frames`.
 
-```json title="scene.json"
-{
-  "canvas": { "width": 1920, "height": 1080, "fps": 24 },
-  "timeline": { "duration": 8 },
-  "shots": [
-    { "duration": 4, "camera": { "position": [30, 25, 30], "target": [0, 0, 0] }, "to": { "position": [24, 18, 26] } },
-    { "duration": 4, "camera": { "position": [0, 1.6, 12], "target": [0, 1, 0], "fov": 35 } }
+```ts title="scene.ts"
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  canvas: { width: 1920, height: 1080, fps: 24 },
+  timeline: { duration: 8 },
+  shots: [
+    { duration: 4, camera: { position: [30, 25, 30], target: [0, 0, 0] }, to: { position: [24, 18, 26] } },
+    { duration: 4, camera: { position: [0, 1.6, 12], target: [0, 1, 0], fov: 35 } },
   ],
-  "exports": { "x": { "preset": "x_16x9" } }
-}
+  exports: { x: { preset: "x_16x9" } },
+});
 ```
 
 ### Block Out the Scene

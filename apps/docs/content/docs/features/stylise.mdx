@@ -5,16 +5,16 @@ description: Make flat art read as inked and printed - hatching, ink outlines, p
 
 `post.stylise` draws over the finished frame the way a printmaker would: hatching in the shadows, ink on the edges, paper under everything. Simple flat shapes (an [SVG drawing](/docs/features/svg), vector shapes, unlit materials) come out looking hand made. Every effect is 0 (off) until you set it.
 
-```jsonc
-"post": {
-  "tone_mapping": "none",
-  "stylise": {
-    "hatch": 0.6, "hatch_threshold": 0.45, "cross_threshold": 0.22,
-    "ink": 0.45, "paper": 0.6,
-    "posterize": 12, "dither": 0.9,
-    "boil": 1.1, "boil_fps": 12
+```ts
+post: {
+  tone_mapping: "none",
+  stylise: {
+    hatch: 0.6, hatch_threshold: 0.45, cross_threshold: 0.22,
+    ink: 0.45, paper: 0.6,
+    posterize: 12, dither: 0.9,
+    boil: 1.1, boil_fps: 12,
   },
-  "rays": {"from": [0.5, 0.45], "strength": 1.4, "threshold": 0.7, "color": "#ffc070"}
+  rays: { from: [0.5, 0.45], strength: 1.4, threshold: 0.7, color: "#ffc070" },
 }
 ```
 

@@ -5,22 +5,31 @@ description: IK chains, constraints and planted feet, so a few goals drive a who
 
 Instead of keying every joint, key a few goals and let the engine work out the joints. `ik` on a chain's end (an ankle, a wrist) turns the bones above it so the end reaches a goal node. `constrain` pins a node to another, turns it toward one or clamps its turn. `plant` holds a goal still while a foot is on the ground, so feet can't slide.
 
-```json
-{
-  "nodes": {
-    "thigh": { "transform": { "position": [0, 2, 0] } },
-    "shin": { "parent": "thigh", "transform": { "position": [0, -1, 0] } },
-    "ankle": { "parent": "shin", "transform": { "position": [0, -1, 0] }, "ik": { "target": "foot", "bend": "ccw" } },
-    "foot": { "plant": [[0.2, 0.8]] }
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    thigh: { transform: { position: [0, 2, 0] } },
+    shin: { parent: "thigh", transform: { position: [0, -1, 0] } },
+    ankle: { parent: "shin", transform: { position: [0, -1, 0] }, ik: { target: "foot", bend: "ccw" } },
+    foot: { plant: [[0.2, 0.8]] },
   },
-  "timeline": {
-    "duration": 1,
-    "loop": "once",
-    "tracks": {
-      "step": { "target": "foot", "property": "position", "keyframes": [{ "t": 0, "value": [-0.6, 0.2, 0], "easing": "linear" }, { "t": 1, "value": [0.6, 0.2, 0] }] }
-    }
-  }
-}
+  timeline: {
+    duration: 1,
+    loop: "once",
+    tracks: {
+      step: {
+        target: "foot",
+        property: "position",
+        keyframes: [
+          { t: 0, value: [-0.6, 0.2, 0], easing: "linear" },
+          { t: 1, value: [0.6, 0.2, 0] },
+        ],
+      },
+    },
+  },
+});
 ```
 
 The solve runs every frame after the keyed pose, tracks and state machines. The keyed rotations on the chain are its starting pose, and goals win. Each solve turns a bone about its own origin and carries everything below it, so skinned shapes, SVG limbs and children follow.
