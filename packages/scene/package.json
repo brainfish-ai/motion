@@ -13,6 +13,7 @@
     "./plugin": "./src/plugin.ts",
     "./xr": "./src/xr.ts",
     "./model": "./src/model/index.ts",
+    "./gaze": "./src/gaze.ts",
     "./kits": "./src/kits/index.ts"
   },
   "files": [
