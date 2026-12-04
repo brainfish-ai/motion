@@ -305,16 +305,16 @@ fn upload_mips(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, edge: u
     let mut cur = level0.to_vec();
     for mip in 1..mips(edge) {
         let half = size / 2;
-        let mut next = vec![0u8; (half * half * 4) as usize];
-        for y in 0..half {
-            for x in 0..half {
-                let o = ((y * half + x) * 4) as usize;
-                for c in 0..4 {
-                    let at = |dx: u32, dy: u32| {
-                        cur[(((2 * y + dy) * size + 2 * x + dx) * 4) as usize + c] as u32
-                    };
-                    next[o + c] = ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8;
-                }
+        let (row, out_row) = ((size * 4) as usize, (half * 4) as usize);
+        let mut next = vec![0u8; out_row * half as usize];
+        // Row slices keep bounds checks out of the inner loop (a 4096 atlas
+        // is 22M box-filter taps).
+        for (y, dst) in next.chunks_exact_mut(out_row).enumerate() {
+            let (r0, r1) = cur[2 * y * row..(2 * y + 2) * row].split_at(row);
+            for (i, d) in dst.iter_mut().enumerate() {
+                let j = (i / 4) * 8 + i % 4;
+                let sum = r0[j] as u32 + r0[j + 4] as u32 + r1[j] as u32 + r1[j + 4] as u32;
+                *d = ((sum + 2) / 4) as u8;
             }
         }
         write(queue, texture, layer, mip, half, &next);
