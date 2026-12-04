@@ -31,7 +31,12 @@ function useStageFullscreen(stage: RefObject<HTMLDivElement | null>) {
       el.requestFullscreen({ navigationUI: "hide" }).then(() => set("native")).catch(() => set("theater"))
     } else set("theater")
   }, [stage])
-  const toggle = useCallback(() => { if (modeRef.current === "none") enter(); else exit() }, [enter, exit])
+  // Decide from the browser's own state first, so a stale React state (a slow
+  // frame, or Esc handled by the browser) can never invert the toggle.
+  const toggle = useCallback(() => {
+    const native = !!document.fullscreenElement && document.fullscreenElement === stage.current
+    if (native || modeRef.current === "theater") exit(); else enter()
+  }, [enter, exit, stage])
   useEffect(() => {
     const onChange = () => { if (!document.fullscreenElement && modeRef.current === "native") set("none") }
     const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape" && modeRef.current === "theater") set("none") }
@@ -351,7 +356,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return
       const inside = !!t && !!stage.current?.contains(t)
-      if (!inside && !hover.current) return
+      if (!inside && !hover.current && !fs.expanded) return
       e.preventDefault()
       fs.toggle()
     }
