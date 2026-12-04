@@ -1,0 +1,19 @@
+{
+  "camera": { "position": [0, 2.5, 9], "target": [0, 1.5, 0], "fov": 40 },
+  "lighting": { "rig": "studio_soft" },
+  "environment": { "background": { "solid": "#0b0f18" } },
+  "physics": { "gravity": [0, -9.81, 0], "ground": 0 },
+  "materials": { "floor": { "preset": "matte_clay", "color": "#2a2f3a" } },
+  "nodes": {
+    "floor": {
+      "mesh": { "geometry": { "plane": { "size": [20, 20] } }, "material": "floor" },
+      "transform": { "rotation": [-90, 0, 0] }
+    },
+    "crate": {
+      "transform": { "position": [0, 3.2, 0], "rotation": [20, 30, 10] },
+      "mesh": { "geometry": { "box": { "size": [1.2, 1.2, 1.2] } }, "material": "preset:ceramic" },
+      "body": { "mass": 2, "bounce": 0.2 }
+    }
+  },
+  "timeline": { "duration": 3, "loop": "once" }
+}

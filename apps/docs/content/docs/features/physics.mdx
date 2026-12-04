@@ -62,7 +62,42 @@ Both nodes need a `body`. Parent links must not form a cycle.
   </figcaption>
 </figure>
 
-Native rendering and export (the CLI) include physics. The browser authoring and WebGL2 bundles leave it out for now, so they stay under the size caps; a follow-up will load it as an opt-in bundle, like WebXR.
+## In the browser
+
+Native rendering and export (the CLI) always include physics. In the browser it comes in a separate, opt-in bundle, so the player, authoring and WebGL2 bundles stay physics-free and keep their size caps.
+
+`createPlayer` fetches the physics bundle (`webgpu-physics`, or `webgl-physics` without WebGPU) when the first scene has a node with `body`, `shatter`, `cloth`, `flood`, `joint` or `soft`. It's the authoring bundle plus the simulation, fetched only then. Pass `physics: true` if bodies, cloth or joints will be streamed into a scene that starts without them.
+
+```ts title="main.ts"
+import { createPlayer, needsPhysics, type PlayerOptions } from "@motion-sdk/core"
+import type { Scene } from "@motion-sdk/scene"
+
+const scene: Scene = {
+  camera: { position: [0, 2.5, 9], target: [0, 1.5, 0], fov: 40 },
+  physics: { gravity: [0, -9.81, 0], ground: 0 },
+  nodes: {
+    crate: {
+      transform: { position: [0, 3.2, 0], rotation: [20, 30, 10] },
+      mesh: { geometry: { box: { size: [1.2, 1.2, 1.2] } }, material: "preset:ceramic" },
+      body: { mass: 2, bounce: 0.2 },
+    },
+  },
+  timeline: { duration: 3, loop: "once" },
+}
+
+needsPhysics(JSON.stringify(scene)) // true: "auto" (the default) loads the physics bundle
+
+// Opt in up front when an agent will stream physics nodes in later.
+const options: PlayerOptions = { physics: true }
+const player = await createPlayer(canvas, scene, options)
+player.seek(1.5) // simulated once on load, so any time scrubs
+```
+
+The browser runs the same simulation code as the CLI: a fixed 120 Hz step from time 0, baked when the scene loads. A falling body lands on the same pixels in both. Native builds use SIMD vector math and wasm doesn't, so the last bits of some floats differ. In a long, chaotic pile, like a wall breaking into dozens of chunks, that can show up as small differences after a few seconds. Each runtime is still deterministic on its own: the same scene gives the same motion on every load and at every scrub position.
+
+Without the physics bundle, for example with `physics: false`, physics nodes are drawn at their keyframed poses and don't move. A scene with both `splats` and physics gets the splat bundle, which has no physics.
+
+The [demos](/demos) run every physics scene live this way. [`examples/ts/browser/physics-browser.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/browser/physics-browser.ts) is the example above, type-checked in CI.
 
 
 ## API Reference
