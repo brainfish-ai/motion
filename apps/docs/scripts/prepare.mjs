@@ -78,6 +78,9 @@ for (const demo of demos) {
   write(`demos/${demo.id}.json`, JSON.stringify(scene))
   const code = readFileSync(file, "utf8").trimEnd() + "\n"
   write(`demos/${demo.id}.ts.txt`, code)
+  // Pointer gaze (eyes that follow the pointer): examples may export `gaze`,
+  // which the demo stage passes to @motion-sdk/core/gaze.
+  if (mod.gaze && typeof mod.gaze === "object") write(`demos/${demo.id}.gaze.json`, JSON.stringify(mod.gaze))
   // Highlighted like the docs' code blocks (same themes as lib/source.ts).
   write(`demos/${demo.id}.html`, await codeToHtml(code, {
     lang: "ts", themes: { light: "github-light-default", dark: "github-dark-default" }, defaultColor: false,

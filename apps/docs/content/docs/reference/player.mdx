@@ -129,6 +129,44 @@ controls.flyTo({ position: [2.3, 3.3, 3.6], target: [0.8, 2.75, 0.5] });
 
 The interaction model follows three.js `OrbitControls` (MIT). See [Third-party notices](https://github.com/brainfish-ai/motion/blob/main/THIRD_PARTY.md).
 
+## Pointer Gaze
+
+`@motion-sdk/core/gaze` turns nodes (eyeballs, a framed picture) toward the pointer, a finger on the canvas, or the phone's tilt. Like the orbit controls it is a separate entry, and it moves nodes through runtime overrides, so the scene document never changes.
+
+Describe what follows the pointer in the scene's TypeScript with the typed `PointerGaze` from `@motion-sdk/scene/gaze`:
+
+```ts title="mona-lisa-eyes.ts"
+import { pointerGaze, type PointerGaze } from "@motion-sdk/scene/gaze";
+
+export const gaze: PointerGaze = pointerGaze({
+  eyes: [
+    { node: "eye_l", position: [-0.185, 0.806, -0.0665], maxYaw: 12, maxPitch: 7 },
+    { node: "eye_r", position: [0.006, 0.808, -0.0665], maxYaw: 12, maxPitch: 7 },
+  ],
+  lids: [{ node: "lid_l", position: [-0.185, 0.806, -0.0665], closed: [58, 0, 0] }],
+  tilt: { node: "portrait", maxYaw: 4, maxPitch: 2.5 },
+  idleAfter: 3,
+});
+```
+
+```ts title="viewer.ts"
+import { createPlayer } from "@motion-sdk/core";
+import { gazeControls } from "@motion-sdk/core/gaze";
+import { gaze } from "./mona-lisa-eyes";
+
+const player = await createPlayer(canvas, scene);
+const eyes = gazeControls(player, canvas, gaze);
+// Phone tilt (iOS asks for permission, so call this from a tap):
+// await eyes.enableTilt();
+```
+
+- **Mouse:** the eyes follow the pointer anywhere over the page, measured from the canvas centre (`pointerTarget` changes where it listens).
+- **Touch and pen:** the eyes follow a finger while it touches the canvas. Set `touchAction: "none"` to stop the page scrolling while the finger drags on the canvas.
+- **Phone tilt:** `enableTilt()` follows `deviceorientation`, relative to how the phone was held when it started. Returns `"granted"`, `"denied"` or `"unsupported"`.
+- The gaze is smoothed (`smoothing`, seconds), with small saccades (`saccade`, degrees). After `idleAfter` seconds without input the eyes ease back to centre.
+- Eyelid nodes blink at random intervals (`blinkEvery`), swinging by their `closed` rotation. `blink()` blinks once.
+- `lookAt(x, y)` points the eyes at a canvas-relative position (-1..1), `gaze()` reads the current gaze, `enabled` pauses following, and `dispose()` removes the listeners and clears the overrides.
+
 ## `FrameStats`
 
 | Field | Description |

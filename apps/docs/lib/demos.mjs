@@ -12,7 +12,7 @@
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
  * @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number,
  *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
- *   views?: (View & { label: string })[], director?: boolean, credit?: { text: string, href: string, license: string, licenseHref: string } }} Demo
+ *   views?: (View & { label: string })[], director?: boolean, gaze?: boolean, credit?: { text: string, href: string, license: string, licenseHref: string, note?: string, label?: string } }} Demo
  */
 
 // Littlest Tokyo (both showcase demos): camera limits and fly-to views.
@@ -25,12 +25,14 @@ const TOKYO_VIEWS = [
   { label: "Rooftop garden", position: [-1.2, 3.6, 3.4], target: [-0.3, 2.4, 0.4] },
   { label: "Back alley", position: [3.4, -0.55, 2.2], target: [1.4, -0.7, 0.6] },
 ]
+const MONA_CREDIT = { text: "Mona Lisa by Leonardo da Vinci", href: "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg", license: "public domain", licenseHref: "https://creativecommons.org/publicdomain/mark/1.0/", label: "Painting", note: "C2RMF scan via Wikimedia Commons; 3D eyes, eyelids, frame and lighting by Motion SDK." }
 const TOKYO_CREDIT = { text: "Littlest Tokyo by Glen Fox", href: "https://artstation.com/artwork/1AGwX", license: "CC BY 4.0", licenseHref: "https://creativecommons.org/licenses/by/4.0/" }
 
 /** @type {Demo[]} */
 export const demos = [
   { id: "littlest-tokyo", title: "Littlest Tokyo", category: "Showcase", description: "The three.js keyframe example, ported: a 4K-textured diorama with baked occlusion and its own animation clip. Drag to orbit, scroll or pinch to zoom right in. Model by Glen Fox, CC BY 4.0.", href: "/docs/features/models", poster: "/renders/demos/littlest-tokyo.webp", still: 3, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, credit: TOKYO_CREDIT },
   { id: "tokyo-after-dark", title: "Tokyo after dark", category: "Showcase", description: "Our night-time take on the same diorama: shops flicker on, neon spills onto wet streets, rain catches the glow, and a three-shot camera plays until you grab the view.", href: "/docs/features/models", poster: "/renders/demos/tokyo-after-dark.webp", still: 5, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, director: true, credit: TOKYO_CREDIT },
+  { id: "mona-lisa-eyes", title: "Mona Lisa", category: "Showcase", description: "The Mona Lisa in a gilded frame, with real 3D eyes that follow your mouse, your finger on a phone, or the phone's tilt. She blinks now and then, and the frame tilts a little toward you.", href: "/docs/reference/player", poster: "/renders/demos/mona-lisa-eyes.webp", still: 0, gaze: true, credit: MONA_CREDIT },
   { id: "interactive-state-machine", title: "Interactive CTA orb", category: "Interactive", description: "Hover and click drive a state machine. Try it once the scene is playing.", href: "/docs/features/state-machines", poster: "/renders/demos/interactive-state-machine.gif" },
   { id: "orbital-booster", title: "Heavy-lift booster", category: "Characters & Worlds", description: "A hand-authored two-stage orbital booster on a dusk launch pad, with a lathed ogive fairing, lathed engine bells and extruded landing legs from the modelling kit. Seven seconds from ignition to climb. Not model output.", href: "/docs/features/modelling", poster: "/renders/demos/orbital-booster.webp", gif: [1.7, 5] },
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },
