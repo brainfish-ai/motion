@@ -23,6 +23,7 @@
   },
   "scripts": {
     "test:validate": "node --test test/validate.test.ts",
-    "test:xr": "node --test test/xr.test.ts"
+    "test:xr": "node --test test/xr.test.ts",
+    "test:controls": "node --test test/controls.test.ts"
   }
 }
