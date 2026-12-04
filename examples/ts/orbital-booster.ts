@@ -12,9 +12,15 @@
  * The timeline is a 7 s lift-off: ignition, a short hold, then the stack
  * climbs while the camera orbits the pad and pulls back.
  *
+ * The curved parts are modelled with the TypeScript modelling kit
+ * (@motion-sdk/scene/model, no engine bytes): a lathed tangent-ogive fairing,
+ * lathed engine bells with an inner wall, and bevelled, tapered landing legs
+ * extruded from a 2D outline. Everything else is engine primitives.
+ *
  *   node examples/ts/orbital-booster.ts
  */
 import { defineScene, key, track, type Color, type Material, type Node, type Vec3 } from "@motion-sdk/scene";
+import { eulerDeg, extrude, lathe, mat4Mul, merge, modelMesh, transform, translation, type Poly, type V2 } from "@motion-sdk/scene/model";
 
 const R = 1.83; // stage radius (3.66 m diameter)
 const D2R = Math.PI / 180;
@@ -45,9 +51,9 @@ const cone = (h: number, r: number, material: string, seg = 32, shadows = true):
 
 // ------------------------------------------------------------------ materials
 const materials: Record<string, Material> = {
-  ground: { color: "#3b3628", roughness: 1, metalness: 0 },
-  concrete: { color: "#938f80", roughness: 1, metalness: 0 },
-  scorch: { color: "#37312b", roughness: 1, metalness: 0 },
+  ground: { color: "#3b3628", roughness: 1, metalness: 0, surface: { pattern: "noise", color: "#2a261d", scale: 6, contrast: 0.4 } },
+  concrete: { color: "#968a78", roughness: 0.95, metalness: 0, surface: { pattern: "noise", color: "#6c6458", scale: 9, contrast: 0.45, bump: 0.25, roughness_variation: 0.2 } },
+  scorch: { color: "#2f2a25", roughness: 1, metalness: 0, surface: { pattern: "noise", color: "#1d1a17", scale: 2.5, contrast: 0.6 } },
   white: { color: "#f4f4f1", roughness: 0.42, metalness: 0.05 },
   black: { color: "#101113", roughness: 0.5, metalness: 0.15 },
   carbon: { color: "#16171a", roughness: 0.38, metalness: 0.3 },
@@ -118,9 +124,20 @@ group("stack", null, [0, 0, 0]);
 const BELL_BASE = 0.3, BELL_H = 1.2, BELL_R = 0.44;
 const engineXZ: Array<[number, number]> = [[0, 0]];
 for (let i = 0; i < 8; i++) { const a = i * 45 * D2R; engineXZ.push([Math.cos(a) * 1.18, Math.sin(a) * 1.18]); }
+// Bell-nozzle profile, walked down the inner wall, round the lip, then up the
+// outside, so the bells are open shells you can see into from below.
+const bellProfile: V2[] = [
+  [0.12, BELL_H], [0.15, 0.98], [0.22, 0.7], [0.31, 0.4], [0.385, 0.15], [0.41, 0.02],
+  [BELL_R, 0], [BELL_R - 0.005, 0.05], [0.405, 0.2], [0.33, 0.45], [0.245, 0.72], [0.18, 0.98], [0.165, BELL_H],
+];
+const bell = lathe(bellProfile, { segments: 28 });
+// One modelled bell, drawn nine times as instances.
+add("bells", "stack", [0, BELL_BASE, 0], {
+  ...modelMesh(bell, { material: "bell", crease: 70, quantize: true, cast_shadows: true, receive_shadows: true }),
+  instances: { list: engineXZ.map(([x, z]) => ({ position: [x, 0, z] as Vec3 })) },
+});
 engineXZ.forEach(([x, z], i) => {
-  add(`bell${i}`, "stack", [x, BELL_BASE + BELL_H / 2, z], cone(BELL_H, BELL_R, "bell", 28));
-  add(`bell${i}_rim`, "stack", [x, BELL_BASE + 0.04, z], { geometry: { torus: { radius: BELL_R - 0.02, tube: 0.035 } }, material: "hot", cast_shadows: false });
+  add(`bell${i}_rim`, "stack", [x, BELL_BASE + 0.02, z], { geometry: { torus: { radius: BELL_R - 0.015, tube: 0.03 } }, material: "hot", cast_shadows: false });
 });
 add("skirt", "stack", [0, 2.1, 0], cyl(1.2, R, "carbon", 64));
 add("skirt_base", "stack", [0, 1.55, 0], cyl(0.1, R + 0.04, "titanium", 64));
@@ -153,14 +170,22 @@ for (let f = 0; f < 4; f++) {
   add(`${gid}_hinge`, gid, [R + 0.08, FY, 0], box([0.2, 0.3, 0.5], "carbon"));
 }
 // four landing legs folded flat against the base (between the grid-fin azimuths)
+// Outline in (tangent, height): wide at the hinge, tapering to a rounded tip.
+const legOutline: V2[] = [
+  [-0.5, 2.5], [0.5, 2.5], [0.55, 3.1], [0.42, 9.5], [0.3, 12.4], [0.12, 12.9], [-0.12, 12.9], [-0.3, 12.4], [-0.42, 9.5], [-0.55, 3.1],
+];
+// Extruded along +z (radial depth); turned so +z points away from the stage axis.
+const legShell = extrude(legOutline, 0.32, { bevel: 0.07, bevelSegments: 3 });
+const legAt = (az: number, p: Poly): Poly => transform(p, mat4Mul(eulerDeg([0, az, 0]), mat4Mul(translation([R + 0.02, 0, 0]), eulerDeg([0, 90, 0]))));
+const legs: Poly = merge(...[0, 1, 2, 3].map((l) => legAt(45 + l * 90, legShell)));
+add("legs", "stack", [0, 0, 0], modelMesh(legs, { material: "carbon", crease: 35, quantize: true, cast_shadows: true, receive_shadows: true }));
 for (let l = 0; l < 4; l++) {
   const az = 45 + l * 90;
   const gid = `leg${l}`;
   group(gid, "stack", [0, 0, 0], [0, az, 0]);
-  add(`${gid}_lower`, gid, [R + 0.16, 6.2, 0], box([0.28, 7.0, 0.62], "carbon"));
-  add(`${gid}_upper`, gid, [R + 0.2, 11.2, 0], box([0.34, 3.4, 1.0], "white"));
-  add(`${gid}_brace`, gid, [R + 0.1, 8.7, 0], box([0.2, 2.2, 1.2], "carbon"));
-  add(`${gid}_foot`, gid, [R + 0.28, 2.95, 0], box([0.5, 0.5, 0.9], "titanium"));
+  // telescoping strut and the hinge and foot hardware
+  add(`${gid}_strut`, gid, [R + 0.42, 7.6, 0], cyl(8.6, 0.09, "titanium", 12));
+  add(`${gid}_foot`, gid, [R + 0.36, 2.75, 0], box([0.42, 0.42, 1.1], "titanium"));
   add(`${gid}_root`, gid, [R + 0.05, 2.4, 0], box([0.3, 0.9, 0.9], "titanium"));
 }
 // second stage, payload adapter and ogive fairing
@@ -170,8 +195,22 @@ add("stage2_band", "stack", [0, 51.2, 0], cyl(0.5, R + 0.012, "black", 64, false
 add("stage2_weld", "stack", [0, 55.0, 0], cyl(0.08, R + 0.012, "arm_white", 64, false));
 add("adapter", "stack", [0, STAGE2_TOP + 0.35, 0], cyl(0.7, R + 0.1, "carbon", 64));
 const FAIR_R = 2.6, FAIR_BASE = 58.3, FAIR_CYL_TOP = 62.6;
-add("fairing_cyl", "stack", [0, (FAIR_BASE + FAIR_CYL_TOP) / 2, 0], cyl(FAIR_CYL_TOP - FAIR_BASE, FAIR_R, "white", 64));
-add("fairing_ogive", "stack", [0, FAIR_CYL_TOP, 0], { geometry: { sphere: { radius: 1, segments: 96 } }, material: "white", cast_shadows: true, receive_shadows: true }, undefined, [FAIR_R, 8.0, FAIR_R]);
+const OGIVE_L = 8.0;
+const fairingProfile: V2[] = [[0, 0], [R + 0.1, 0], [FAIR_R, 0.75], [FAIR_R, FAIR_CYL_TOP - FAIR_BASE]];
+{
+  // Tangent ogive: a circular arc of radius rho that meets the cylinder tangentially.
+  const rho = (FAIR_R * FAIR_R + OGIVE_L * OGIVE_L) / (2 * FAIR_R);
+  const tip = 0.12; // blunted nose radius
+  for (let i = 1; i <= 16; i++) {
+    const h = (OGIVE_L - tip) * (1 - Math.pow(1 - i / 16, 1.25));
+    fairingProfile.push([Math.max(tip, Math.sqrt(rho * rho - h * h) + FAIR_R - rho), FAIR_CYL_TOP - FAIR_BASE + h]);
+  }
+  for (let i = 1; i <= 4; i++) {
+    const a = (i / 4) * (Math.PI / 2);
+    fairingProfile.push([tip * Math.cos(a), FAIR_CYL_TOP - FAIR_BASE + OGIVE_L - tip + tip * Math.sin(a)]);
+  }
+}
+add("fairing", "stack", [0, FAIR_BASE, 0], modelMesh(lathe(fairingProfile, { segments: 64 }), { material: "white", crease: 30, quantize: true, cast_shadows: true, receive_shadows: true }));
 add("fairing_seam", "stack", [0, FAIR_BASE + 0.9, 0], cyl(0.06, FAIR_R + 0.01, "arm_white", 64, false));
 
 // ------------------------------------------------------------------ service tower and crew-access arm
@@ -230,12 +269,24 @@ nodes.exhaust = {
     colors: ["#fff0c0", "#ffb35a", "#d9c7b4", "#9b948d", "#6f6a66"],
   },
 };
+// Deluge steam: many small, soft puffs that grow and fade out, instead of a
+// few big opaque blobs. One cloud rolls out of the flame trench exit, a lower
+// one spreads over the pad around the launch mount.
 nodes.padsmoke = {
-  transform: { position: [0, 1.5, 6] },
+  transform: { position: [0, 0.8, 9] },
   particles: {
-    count: 900, lifetime: 6, speed: 7, size: 2.2, grow: 4, drag: 0.6, glow: 1.0, preset: "smoke",
-    emitter: { box: { size: [6, 0.5, 14] } }, direction: [0, 0.15, 1], spread: 55, gravity: [0, 0.2, 0],
-    colors: ["#ffd9a8", "#d6cdc4", "#a39d98", "#7a7571"],
+    count: 2600, lifetime: 5.5, speed: 11, size: 0.9, grow: 6.5, drag: 0.75, glow: 0.35, preset: "smoke",
+    emitter: { box: { size: [6, 0.6, 10] } }, direction: [0, 0.22, 1], spread: 38, gravity: [0, 0.45, 0],
+    colors: ["#fff1dcd0", "#e9e2dab0", "#c4bdb680", "#8f8a8530", "#7a757100"],
+  },
+  opacity: 1,
+};
+nodes.padsteam = {
+  transform: { position: [0, 0.6, 0] },
+  particles: {
+    count: 1400, lifetime: 4.5, speed: 6, size: 0.7, grow: 5, drag: 0.9, glow: 0.25, preset: "smoke",
+    emitter: { box: { size: [14, 0.4, 14] } }, direction: [0, 0.35, 0], spread: 85, gravity: [0, 0.3, 0],
+    colors: ["#fbefe0c0", "#ddd6ce90", "#b5aea860", "#8a858000"],
   },
   opacity: 1,
 };
@@ -260,19 +311,25 @@ const scene = defineScene({
       },
     },
     fog: { color: "#e0976a", density: 0.0018 },
-    reflections: "sunset",
+    // No sky reflection map: at this grazing camera angle the sunset map's blue
+    // zenith turned the matte concrete lilac. Direct sun, fill and ambient light it.
+    reflections: "none",
   },
   lighting: {
     rig: null,
     shadows: { softness: 0.8, strength: 0.85, cascades: 3, distance: 400 },
     lights: {
       sun: { directional: { direction: [0.85, -0.2, -0.45], intensity: 2.8, color: "#ffb774", cast_shadows: true } },
-      sky: { ambient: { intensity: 0.42, color: "#a39da0" } },
-      fill: { directional: { direction: [-0.4, -0.3, 0.8], intensity: 0.45, color: "#8fa2ff" } },
+      sky: { ambient: { intensity: 0.4, color: "#b0a497" } },
+      fill: { directional: { direction: [-0.4, -0.3, 0.8], intensity: 0.4, color: "#a9b4d6" } },
       flame_light: { point: { position: [0, -6, 0], parent: "plume", intensity: 160, color: "#ffa04a", range: 80 } },
     },
   },
-  post: { tone_mapping: "aces", exposure: 0.8, bloom: 0.3, bloom_threshold: 1.15, vignette: 0.28, grain: 0.03, msaa: 4 },
+  post: {
+    tone_mapping: "aces", exposure: 0.8, bloom: 0.3, bloom_threshold: 1.15, vignette: 0.28, grain: 0.03, msaa: 4,
+    // dusk grade: warm highlights, cool shadows
+    grade: { temperature: 0.08, contrast: 1.06, saturation: 1.05, shadows: "#1c2438", highlights: "#ffe2c0", split: 0.25 },
+  },
   materials,
   nodes,
   timeline: {
@@ -287,6 +344,7 @@ const scene = defineScene({
       ]),
       exhaust_fade: track("exhaust", "opacity", [key(0, 0), key(1.5, 0, "linear"), key(1.9, 1, "ease_out_quad")]),
       smoke_fade: track("padsmoke", "opacity", [key(0, 0), key(1.0, 0, "linear"), key(1.8, 1, "ease_out_quad"), key(7, 0.55, "linear")]),
+      steam_fade: track("padsteam", "opacity", [key(0, 0), key(0.8, 0, "linear"), key(1.6, 1, "ease_out_quad"), key(7, 0.7, "linear")]),
       // Orbit ~85° around the pad after ignition, rising and pulling back as the stack climbs.
       cam_pos: track("$camera", "position", [
         key(0, [-70, 16, 175]),
