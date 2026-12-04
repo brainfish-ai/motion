@@ -157,7 +157,10 @@ export const scene = defineScene({
     eye_r: { map: { texture: "eye_r" }, unlit: true },
     lid: { map: { texture: "mona" }, unlit: true },
     glint: { map: { texture: "catchlight" }, unlit: true, blend: "add", opacity: 0.7, color: "#fff4dc" },
-    gold: { preset: "gold" },
+    // Rougher than the gold preset (0.18): at 0.18 the browser WebGL2 player
+    // draws a bright specular streak along the frame's inner bottom edge that
+    // the native renderer does not show.
+    gold: { preset: "gold", roughness: 0.55 },
   },
   nodes,
   timeline: { duration: 6 },
