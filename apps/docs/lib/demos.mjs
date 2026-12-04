@@ -3,11 +3,7 @@
 // public/demos/<id>.json with its source as <id>.ts.txt.
 
 // `poster` is a looping GIF from scripts/render-demos.mjs.
-// `clip` is an MP4 the native CLI renders from the same scene (also
-// scripts/render-demos.mjs). The stage plays it instead of a live render for
-// demos that need an engine feature the browser bundles leave out: physics
-// is native and CLI only until its opt-in browser bundle ships.
-/** @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], clip?: string }} Demo */
+/** @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number] }} Demo */
 
 /** @type {Demo[]} */
 export const demos = [
@@ -21,9 +17,9 @@ export const demos = [
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },
   { id: "rig-octopus", title: "Rigged octopus", category: "Characters & Worlds", description: "IK chains and constraints animate eight tentacles from a few goals.", href: "/docs/guides/walk-cycle", poster: "/renders/demos/rig-octopus.gif" },
   { id: "city-block", title: "City block", category: "Characters & Worlds", description: "Prefabs, paths and a shot list make a small living world.", href: "/docs/features/prefabs", poster: "/renders/demos/city-block.gif" },
-  { id: "physics-cloth", title: "Cloth", category: "Physics", description: "A cloth sheet drapes and settles, simulated deterministically.", href: "/docs/features/physics", poster: "/renders/demos/physics-cloth.gif", clip: "/renders/demos/physics-cloth.mp4" },
-  { id: "physics-flag", title: "Flag in the wind", category: "Physics", description: "Wind forces ripple a pinned flag.", href: "/docs/features/physics", poster: "/renders/demos/physics-flag.gif", clip: "/renders/demos/physics-flag.mp4" },
-  { id: "physics-demolition", title: "Demolition", category: "Physics", description: "Rigid bodies tumble when a wall gives way.", href: "/docs/features/physics", poster: "/renders/demos/physics-demolition.gif", clip: "/renders/demos/physics-demolition.mp4" },
-  { id: "physics-flood", title: "Flash flood", category: "Physics", description: "Water rushes through a scene and carries debris with it.", href: "/docs/features/physics", poster: "/renders/demos/physics-flood.gif", clip: "/renders/demos/physics-flood.mp4" },
-  { id: "physics-hand", title: "Articulated hand", category: "Physics", description: "A jointed hand closes and opens with physical contact.", href: "/docs/features/physics", poster: "/renders/demos/physics-hand.gif", clip: "/renders/demos/physics-hand.mp4" },
+  { id: "physics-cloth", title: "Cloth", category: "Physics", description: "A cloth sheet drapes and settles, simulated deterministically.", href: "/docs/features/physics", poster: "/renders/demos/physics-cloth.gif" },
+  { id: "physics-flag", title: "Flag in the wind", category: "Physics", description: "Wind forces ripple a pinned flag.", href: "/docs/features/physics", poster: "/renders/demos/physics-flag.gif" },
+  { id: "physics-demolition", title: "Demolition", category: "Physics", description: "Rigid bodies tumble when a wall gives way.", href: "/docs/features/physics", poster: "/renders/demos/physics-demolition.gif" },
+  { id: "physics-flood", title: "Flash flood", category: "Physics", description: "Water rushes through a scene and carries debris with it.", href: "/docs/features/physics", poster: "/renders/demos/physics-flood.gif" },
+  { id: "physics-hand", title: "Articulated hand", category: "Physics", description: "A jointed hand closes and opens with physical contact.", href: "/docs/features/physics", poster: "/renders/demos/physics-hand.gif" },
 ]

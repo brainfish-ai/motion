@@ -33,6 +33,8 @@ CI also measures the wasm bundles on their own and fails a build that goes over 
 | WebGPU authoring (lazy) | 472,300 B | 475,000 B |
 | WebGL2 fallback (lazy) | 940,989 B | 950,000 B |
 
+The opt-in splat and physics bundles have their own caps and load only for scenes that use them.
+
 ## Frame Time
 
 The browser harness in [`benchmarks/vs-threejs`](https://github.com/brainfish-ai/motion/blob/main/benchmarks/vs-threejs/README.md) runs the same scenes in Motion SDK and Three.js r187. Frame time is the median interval between presented frames after 30 warm-up frames, with a 1×1 readback so a frame counts only once the GPU has finished it. Each bar is the median of 3 runs in fresh pages.

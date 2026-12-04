@@ -30,6 +30,8 @@ Creates a player for a typed `Scene` object (see [TypeScript SDK](/docs/concepts
 | --- | --- | --- | --- |
 | `backend` | `"auto" \| "webgpu" \| "webgl2"` | `"auto"` | Force a backend. `auto` picks WebGPU when an adapter is available. |
 | `authoring` | `boolean \| "auto"` | `"auto"` | Load the authoring bundle, which adds prefabs, repeats, glTF models, rigid bodies and full validation with JSON Pointer paths. `auto` picks it when the first scene uses them. Pass `true` if an agent or editor will stream them in later. WebGL2 always includes authoring. |
+| `splats` | `boolean \| "auto"` | `"auto"` | Load the Gaussian splat bundle. `auto` picks it when the first scene has a `splats` node. |
+| `physics` | `boolean \| "auto"` | `"auto"` | Load the opt-in physics bundle, which is the authoring bundle plus rigid bodies, shatter, cloth, flood water, joints and soft tissue. `auto` picks it when the first scene has a node with one of those fields. Pass `true` if they'll be streamed in later. See [Physics](/docs/features/physics#in-the-browser). |
 | `textureBase` | `string` | the page | Base URL for relative texture and model `src` paths. |
 | `fontBase` | `string` | `"/fonts/"` | Base URL for font files. Fonts load on demand. |
 | `autoplay` | `boolean` | `true` | Start playing at once. |
@@ -122,6 +124,8 @@ Overrides win over the timeline and state machines, and they last until cleared.
 | --- | --- |
 | `detectBackend()` | Resolves to `"webgpu"` if the browser gives an adapter, otherwise `"webgl2"`. |
 | `needsAuthoring(json)` | Whether scene text uses prefabs, repeats, models, bodies, shatter, 2D shapes, SVG drawings, stylise or pixel art. It's a cheap check that may over-report. |
+| `needsSplats(json)` | Whether scene text has a `splats` node. |
+| `needsPhysics(json)` | Whether a scene node or prefab template has `body`, `shatter`, `cloth`, `flood`, `joint` or `soft`. It reads only the node maps, so a material named `body` doesn't count. |
 | `OVERRIDE_LEN` | Floats per override record, `10`. |
 
 ## Bundles
@@ -133,6 +137,7 @@ Only one bundle is fetched. CI fails if a bundle grows past its cap in `size-lim
 | WebGPU player | Plain scenes | 300 kB |
 | WebGPU authoring | Prefabs, repeats, models, bodies, 2D shapes or SVG drawings, or `authoring: true` | 420 kB |
 | WebGL2 | No WebGPU adapter | 450 kB |
+| WebGPU / WebGL2 physics (opt-in) | Bodies, shatter, cloth, flood, joints or soft tissue, or `physics: true` | Own cap in `size-limit.json` |
 | JS wrapper | Always | 12 kB gzip |
 
 A scene with templates also plays on the lean player if you expand it first with [`motion-sdk expand`](/docs/reference/cli#expand). See [Runtimes](/docs/concepts/runtimes) and [Performance](/docs/guides/performance).
