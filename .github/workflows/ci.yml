@@ -175,6 +175,8 @@ jobs:
         run: npm run test:xr -w @motion-sdk/core
       - name: Orbit controls (@motion-sdk/core/controls)
         run: npm run test:controls -w @motion-sdk/core
+      - name: Pointer gaze (@motion-sdk/core/gaze)
+        run: npm run test:gaze -w @motion-sdk/core
       - name: City game unit tests (Vitest)
         run: npm run test:unit
       - name: Bundle sizes vs size-budget.json

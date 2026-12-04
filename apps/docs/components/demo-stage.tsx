@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { Player } from "@motion-sdk/core"
 import type { OrbitControls } from "@motion-sdk/core/controls"
+import type { GazeControls } from "@motion-sdk/core/gaze"
 import { CodeEditor } from "./code-editor"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
@@ -16,7 +17,9 @@ export interface DemoCard {
   views?: (View & { label: string })[]
   /** The scene's shots drive the camera until the reader grabs it. */
   director?: boolean
-  credit?: { text: string; href: string; license: string; licenseHref: string }
+  /** Eyes that follow the pointer, touch or phone tilt (@motion-sdk/core/gaze), configured by the example's `gaze` export. */
+  gaze?: boolean
+  credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
 }
 
 interface Shot { duration: number; easing?: string; camera?: View; to?: View | null }
@@ -48,6 +51,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const stage = useRef<HTMLDivElement>(null)
   const player = useRef<Player | null>(null)
   const controls = useRef<OrbitControls | null>(null)
+  const gaze = useRef<GazeControls | null>(null)
   const sceneRef = useRef<{ shots?: Shot[]; timeline?: { duration?: number } }>({})
   const grab = useRef<(() => void) | null>(null)
   const [directing, setDirecting] = useState(false)
@@ -68,9 +72,10 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
 
   const releaseControls = () => {
     controls.current?.dispose(); controls.current = null
+    gaze.current?.dispose(); gaze.current = null
     if (grab.current) { canvas.current?.removeEventListener("pointerdown", grab.current); canvas.current?.removeEventListener("wheel", grab.current); grab.current = null }
   }
-  const stop = () => { generation.current++; releaseControls(); player.current?.destroy(); player.current = null; setReady(false); setPlaying(false); setDirecting(false) }
+  const stop = () => { generation.current++; releaseControls(); player.current?.destroy(); player.current = null; setReady(false); setPlaying(false); setDirecting(false); setTiltOn(false); setTiltAvailable(false) }
   // Hand the camera to the reader (orbit/zoom/pan), starting from `from`.
   async function attachControls(demo: DemoCard, from?: View | null) {
     const current = generation.current
@@ -91,6 +96,27 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
     grab.current = take
     canvas.current?.addEventListener("pointerdown", take, { once: true })
     canvas.current?.addEventListener("wheel", take, { once: true, passive: true })
+  }
+  const [tiltAvailable, setTiltAvailable] = useState(false)
+  const [tiltOn, setTiltOn] = useState(false)
+  async function attachGaze(demo: DemoCard) {
+    const current = generation.current
+    const [json, { gazeControls }] = await Promise.all([
+      fetch(`/demos/${demo.id}.gaze.json`).then((r) => (r.ok ? r.json() : null)),
+      import("@motion-sdk/core/gaze"),
+    ])
+    if (current !== generation.current || !player.current || !canvas.current || !json) return
+    // Fingers on the canvas steer the eyes instead of scrolling the page.
+    gaze.current = gazeControls(player.current, canvas.current, { ...json, touchAction: "none" })
+    setTiltAvailable(typeof DeviceOrientationEvent !== "undefined")
+  }
+  async function toggleTilt() {
+    const g = gaze.current
+    if (!g) return
+    if (tiltOn) { g.disableTilt(); setTiltOn(false); return }
+    const result = await g.enableTilt()
+    setTiltOn(result === "granted")
+    if (result !== "granted") setStatus(result === "denied" ? "Motion access was not allowed, so the eyes follow touch instead." : "This device has no tilt sensor, so the eyes follow touch instead.")
   }
   useEffect(() => stop, [])
   useEffect(() => {
@@ -140,6 +166,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       setReady(true)
       if (demo.director) direct(demo)
       else if (demo.orbit) void attachControls(demo)
+      if (demo.gaze) void attachGaze(demo)
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
       if (!reduced) { instance.play(); setPlaying(true) }
       setStatus(`${demo.title} · live on ${instance.backend === "webgpu" ? "WebGPU" : "WebGL2"}.${reduced ? " Reduced motion is on, so press Play to start." : ""}`)
@@ -179,8 +206,12 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
         {active.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(active, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
         <span className="muted demo-hint">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset</span>
       </div>}
+      {active?.gaze && <div className="demo-views" role="group" aria-label="Eyes">
+        {tiltAvailable && <button type="button" className="button" aria-pressed={tiltOn} disabled={!ready} onClick={() => void toggleTilt()}>{tiltOn ? "Tilt on" : "Use phone tilt"}</button>}
+        <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>
+      </div>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
-      {active?.credit && <p className="px-5 pb-4 muted demo-credit">Model: <a href={active.credit.href}>{active.credit.text}</a>, <a href={active.credit.licenseHref}>{active.credit.license}</a>. Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK.</p>}
+      {active?.credit && <p className="px-5 pb-4 muted demo-credit">{active.credit.label ?? "Model"}: <a href={active.credit.href}>{active.credit.text}</a>, <a href={active.credit.licenseHref}>{active.credit.license}</a>. {active.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}
       <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${active?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>
     </div>
     {categories.map((category) => <section key={category} className="demos-group">
