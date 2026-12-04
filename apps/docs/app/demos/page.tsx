@@ -12,10 +12,6 @@ export const metadata: Metadata = {
 
 export default function DemosPage() {
   return <main id="main-content" className="home demos">
-    <section className="demos-hero">
-      <h1>Demos</h1>
-      <p className="section-intro">Real scenes from <code>examples/ts</code>, running live in the Motion SDK renderer. Pick one to play it, scrub the timeline, and copy the typed source. Each one is a starting point for your agent.</p>
-    </section>
     <DemoStage demos={demos} />
   </main>
 }
