@@ -308,13 +308,50 @@ impl Model {
         looped: bool,
         out: &mut Vec<Vertex>,
     ) {
+        out.clear();
+        self.posed_changed(name, fit, clip, time, looped, &mut Vec::new(), out, None);
+    }
+
+    /// [`Model::posed`] for a buffer re-posed every frame: `prev` holds the
+    /// node matrices of the last call, and only parts whose node (or, when
+    /// skinned, joints) moved since are rewritten in `out`. Their vertex
+    /// ranges (start, end) go to `ranges`, so a mostly static model (a
+    /// diorama with a train and a few fans on its clip) uploads only what
+    /// moved. The first call (empty `out`) writes everything.
+    #[allow(clippy::too_many_arguments)]
+    pub fn posed_changed(
+        &self,
+        name: Option<&str>,
+        fit: Option<f32>,
+        clip: usize,
+        time: f32,
+        looped: bool,
+        prev: &mut Vec<Mat4>,
+        out: &mut Vec<Vertex>,
+        mut ranges: Option<&mut Vec<(usize, usize)>>,
+    ) {
         let world = self.pose(clip, time, looped);
         let (c, s) = self.fitting(name, fit).unwrap_or((Vec3::ZERO, 1.0));
-        out.clear();
+        let fresh = out.is_empty() || prev.len() != world.len();
+        if fresh {
+            out.clear();
+        }
+        let moved = |i: usize| fresh || prev[i] != world[i];
+        let mut at = 0;
         let mut mats: Vec<Mat4> = Vec::new();
         for p in self.picked(name) {
+            let n = p.local.len();
+            let skin = p.skin.and_then(|k| self.skins.get(k));
+            let changed = match skin {
+                Some(skin) => skin.joints.iter().any(|&j| moved(j)),
+                None => moved(p.at),
+            };
+            if !changed {
+                at += n;
+                continue;
+            }
             mats.clear();
-            match p.skin.and_then(|k| self.skins.get(k)) {
+            match skin {
                 Some(skin) => mats.extend(
                     skin.joints
                         .iter()
@@ -338,14 +375,23 @@ impl Model {
                 };
                 let pos = (m.transform_point3(v.position.into()) - c) * s;
                 let n = Mat3::from_mat4(m).inverse().transpose() * Vec3::from(v.normal);
-                out.push(Vertex {
+                let vertex = Vertex {
                     position: pos.into(),
                     normal: n.normalize_or_zero().into(),
                     uv: v.uv,
                     uv1: v.uv1,
-                });
+                };
+                match out.get_mut(at + e) {
+                    Some(slot) if !fresh => *slot = vertex,
+                    _ => out.push(vertex),
+                }
             }
+            if let Some(r) = ranges.as_deref_mut() {
+                r.push((at, at + n));
+            }
+            at += n;
         }
+        *prev = world;
     }
 
     /// Index of the first glTF node with the given name.

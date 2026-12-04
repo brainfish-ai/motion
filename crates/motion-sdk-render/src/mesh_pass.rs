@@ -232,6 +232,9 @@ struct Deform {
     /// This frame's triangles, when they change (floods draw only where
     /// there is water); empty to keep the mesh's.
     tris: Vec<u32>,
+    /// Vertex ranges of `out` that changed this frame (model clips);
+    /// `None` uploads all of `out`.
+    ranges: Option<Vec<(usize, usize)>>,
 }
 
 enum DeformKind {
@@ -281,6 +284,8 @@ enum DeformKind {
         fit: Option<f32>,
         clip: usize,
         anim: motion_sdk_spec::ModelAnimation,
+        /// Node matrices of the last pose (only moved parts re-upload).
+        prev: Vec<Mat4>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -1659,6 +1664,7 @@ impl MeshPass {
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
+            ranges: None,
         });
         Some(mesh)
     }
@@ -1724,9 +1730,11 @@ impl MeshPass {
                 fit: m.fit,
                 clip,
                 anim: anim.clone(),
+                prev: Vec::new(),
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
+            ranges: Some(Vec::new()),
         });
         Some(mesh)
     }
@@ -1811,6 +1819,7 @@ impl MeshPass {
             },
             out: Vec::with_capacity(cap.vertices.len()),
             tris: Vec::with_capacity(cap.indices.len()),
+            ranges: None,
         });
         Some(mesh)
     }
@@ -1973,6 +1982,7 @@ impl MeshPass {
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
+            ranges: None,
         });
         Some(idx)
     }
@@ -2162,10 +2172,22 @@ impl MeshPass {
                     fit,
                     clip,
                     anim,
+                    prev,
                 } => {
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
-                        model.posed(name.as_deref(), *fit, *clip, t, anim.looped, &mut d.out);
+                        let ranges = d.ranges.get_or_insert_with(Vec::new);
+                        ranges.clear();
+                        model.posed_changed(
+                            name.as_deref(),
+                            *fit,
+                            *clip,
+                            t,
+                            anim.looped,
+                            prev,
+                            &mut d.out,
+                            Some(ranges),
+                        );
                     }
                 }
                 #[cfg(feature = "models")]
@@ -2272,6 +2294,7 @@ impl MeshPass {
                 },
                 out: Vec::with_capacity(nx * nz),
                 tris: Vec::with_capacity(indices.len()),
+                ranges: None,
             });
             let mat = flood
                 .material
@@ -2400,6 +2423,7 @@ impl MeshPass {
                 },
                 out: vertices,
                 tris: Vec::new(),
+                ranges: None,
             });
             let mat = cloth
                 .material
@@ -2525,6 +2549,7 @@ impl MeshPass {
                 },
                 out: vertices,
                 tris: Vec::new(),
+                ranges: None,
             });
             let mat_name = soft
                 .material
@@ -3512,8 +3537,17 @@ impl MeshPass {
         }
         for d in &self.deforms {
             if let Some(m) = self.meshes.get(d.mesh as usize) {
-                if !d.out.is_empty() {
-                    queue.write_buffer(&m.vertices, 0, bytemuck::cast_slice(&d.out));
+                match &d.ranges {
+                    Some(ranges) => {
+                        for &(a, b) in ranges {
+                            let at = (a * std::mem::size_of::<Vertex>()) as u64;
+                            queue.write_buffer(&m.vertices, at, bytemuck::cast_slice(&d.out[a..b]));
+                        }
+                    }
+                    None if !d.out.is_empty() => {
+                        queue.write_buffer(&m.vertices, 0, bytemuck::cast_slice(&d.out));
+                    }
+                    None => {}
                 }
                 if !d.tris.is_empty() {
                     queue.write_buffer(&m.indices, 0, bytemuck::cast_slice(&d.tris));
