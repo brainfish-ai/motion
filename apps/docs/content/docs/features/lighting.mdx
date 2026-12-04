@@ -7,12 +7,6 @@ Start from a rig and add lights only where you need them. Up to 8 lights in tota
 
 <Example name="lighting" caption="dramatic_noir dimmed, with a warm shadowed spot and a blue rim light." />
 
-## In TypeScript
-
-The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
-
-<TsExample file="docs/lighting.ts" />
-
 ## Rigs
 
 `studio_soft` (default), `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key` and `moonlight`. `rig_intensity` scales the whole rig.
@@ -27,8 +21,8 @@ The same scene as typed TypeScript. `defineScene` checks every field against the
 
 Give a `point` or `spot` light a `parent` and its `position`, and a spot's `target`, are in that node's space. Headlights, beacons and torches then travel with the node. Nodes face -z.
 
-```json
-{ "spot": { "parent": "truck", "position": [0.9, 1.4, -4.4], "target": [1.8, 0, -26], "angle": 24, "intensity": 90 } }
+```ts
+{ spot: { parent: "truck", position: [0.9, 1.4, -4.4], target: [1.8, 0, -26], angle: 24, intensity: 90 } }
 ```
 
 To see the beams, add [fog](/docs/features/fog) with `scatter`.
@@ -39,8 +33,12 @@ To see the beams, add [fog](/docs/features/fog) with `scatter`.
 
 Sun shadows use cascades on big scenes. `cascades` 1 fits one shadow map around everything, which is best for a single subject. 2 to 4 split the view into that many maps, so shadows stay crisp up close and still reach the far end of a street, city or landscape. The default 0 picks for you: cascades once the casters span more than about 50 units. `distance` caps how far from the camera they reach. The default 0 reaches the farthest caster.
 
-```json title="scene.json"
-{ "lighting": { "rig": "golden_hour", "shadows": { "cascades": 3, "distance": 120, "softness": 1.5 } } }
+```ts title="scene.ts"
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  lighting: { rig: "golden_hour", shadows: { cascades: 3, distance: 120, softness: 1.5 } },
+});
 ```
 
 ## API Reference

@@ -7,12 +7,6 @@ description: Tracks of keyframes on any property, smooth curves, spring follow-t
 
 <Example name="timeline" caption="A ball moving with ease_in_out_cubic, changing colour, and squashing on a smooth curve, ping-ponging." />
 
-## In TypeScript
-
-The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
-
-<TsExample file="docs/timeline.ts" />
-
 ## Properties
 
 `position`, `rotation`, `scale`, `opacity`, `color`, `emissive_intensity`, `morph` (blends a shape through its morph outlines; authoring builds), `trim_start` and `trim_end` (the drawn part of a shape's stroke, 0 to 1; authoring builds), `bend` (degrees: curls a skinned limb, shared over the bones after the target; see [Bending limbs](/docs/features/svg#bending-limbs); authoring builds), `ik_mix` (0 to 1: how much a node's [IK](/docs/features/rigging) wins over the keyed pose; authoring builds), and on the camera `look_at` and `fov`. Values are a number, `[x, y, z]` or a hex colour, matching the property.
@@ -44,16 +38,23 @@ Give `timeline.beats` a beat grid and tracks can follow the music. The grid is a
 - `"in_beats": true` on a track makes each keyframe `t` a beat number instead of seconds: `t: 8` is two bars in at 4/4.
 - `pulse` on a track replaces its keyframes with a kick on the beat: the value rises from `from` to `to` over `attack` seconds (default 0.03), then falls back over `decay` (default 0.3). `every: 4` pulses once a bar, and `start` is the first beat that pulses.
 
-```json
-"timeline": {
-  "duration": 8,
-  "beats": { "bpm": 120, "offset": 0.25 },
-  "tracks": {
-    "kick": { "target": "logo", "property": "scale",
-      "pulse": { "from": [1, 1, 1], "to": [1.15, 1.15, 1.15], "every": 1 } },
-    "drop": { "target": "title", "property": "opacity", "in_beats": true,
-      "keyframes": [{ "t": 0, "value": 0 }, { "t": 4, "value": 1 }] }
-  }
+```ts
+timeline: {
+  duration: 8,
+  beats: { bpm: 120, offset: 0.25 },
+  tracks: {
+    kick: {
+      target: "logo",
+      property: "scale",
+      pulse: { from: [1, 1, 1], to: [1.15, 1.15, 1.15], every: 1 },
+    },
+    drop: {
+      target: "title",
+      property: "opacity",
+      in_beats: true,
+      keyframes: [{ t: 0, value: 0 }, { t: 4, value: 1 }],
+    },
+  },
 }
 ```
 
@@ -63,11 +64,11 @@ Clips use the main timeline's grid. Beats resolve to plain keyframes when the sc
 
 `audio` (at the top of the scene) places sounds on the timeline. Each clip has a `src`: a WAV file relative to the scene, or a generated sound, `silence`, `tone(440)` (a sine at that frequency) or `clicks` (a metronome on `timeline.beats`, accented on each bar). `start` is when it begins, `offset` skips into the source, and `duration` cuts it short (by default a WAV plays to its end and a generated sound to the end of the timeline). `volume` is a gain (1 is the source's level), and `fade_in` and `fade_out` are in seconds. With `"in_beats": true`, `start` and `duration` count beats of `timeline.beats`, so a sting can land on bar 3 at any tempo.
 
-```json
-"audio": [
-  { "src": "music/bed.wav", "volume": 0.6, "fade_out": 1.5 },
-  { "src": "sfx/whoosh.wav", "start": 8, "in_beats": true },
-  { "src": "clicks", "volume": 0.3 }
+```ts
+audio: [
+  { src: "music/bed.wav", volume: 0.6, fade_out: 1.5 },
+  { src: "sfx/whoosh.wav", start: 8, in_beats: true },
+  { src: "clicks", volume: 0.3 },
 ]
 ```
 
@@ -77,9 +78,12 @@ MP4 exports mix the clips to 48 kHz stereo and mux them in as AAC with `ffmpeg` 
 
 `wiggle` adds seeded noise on top of a track's keys: a hand-held drift, a nervous shake, a flickering torch. `amount` is the largest offset (a number or `[x, y, z]`), `frequency` how many wobbles a second, and `fps` how many new values a second. `hold: true` jumps between values instead of gliding (12 fps on twos reads as hand-drawn boil; fast and held is flicker). `from` and `to` limit it to a window. A track with no keys wiggles around its rest value (0, or 1 for `scale` and `opacity`).
 
-```jsonc
-"torch": {"target": "flame", "property": "opacity",
-  "wiggle": {"amount": 0.25, "frequency": 9, "fps": 12, "hold": true, "seed": 3}}
+```ts
+torch: {
+  target: "flame",
+  property: "opacity",
+  wiggle: { amount: 0.25, frequency: 9, fps: 12, hold: true, seed: 3 },
+}
 ```
 
 It is baked into plain keyframes when the scene is expanded, so it plays the same everywhere.

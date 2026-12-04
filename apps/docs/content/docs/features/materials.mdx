@@ -7,20 +7,14 @@ Declare materials once in `materials` and refer to them by id from a mesh or tex
 
 <Example name="materials" caption="The twelve look presets under the studio_soft rig." />
 
-## In TypeScript
-
-The same scene as typed TypeScript. `defineScene` checks every field against the types generated from the spec, so a typo fails `tsc` before anything renders.
-
-<TsExample file="docs/materials.ts" />
-
 ## Presets
 
 A preset sets sensible values; any field you write overrides it.
 
 `matte_clay`, `glossy_plastic`, `chrome`, `brushed_metal`, `gold`, `glass`, `frosted_glass`, `ceramic`, `velvet`, `neon`, `holographic`, `toon`, and the surface presets `gravel`, `rock`, `weathered_paint` and `stucco`.
 
-```json
-{ "materials": { "glow": { "preset": "neon", "color": "#ff2ec4", "emissive_intensity": 5 } } }
+```ts
+materials: { glow: { preset: "neon", color: "#ff2ec4", emissive_intensity: 5 } }
 ```
 
 ## Glow
@@ -44,8 +38,8 @@ To recreate the washed-out look of older three.js demos, pair `flat` shading wit
 
 `surface` adds procedural colour, roughness and bump on top of any material. Patterns are `noise` (dirt, stains), `gravel`, `rock` (strata), `rust` (rust eating through paint, where `color` is the rust) and `stucco`. `scale` is the feature size in world units. Patterns are solid 3D noise, so there are no UVs or seams, and they fade with distance.
 
-```json
-{ "surface": { "pattern": "gravel", "color": "#5a3c50", "scale": 0.1, "contrast": 0.6, "bump": 0.8 } }
+```ts
+{ surface: { pattern: "gravel", color: "#5a3c50", scale: 0.1, contrast: 0.6, bump: 0.8 } }
 ```
 
 For images on materials see [Textures](/docs/features/textures). For water see [Water](/docs/features/water).

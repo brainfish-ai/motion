@@ -5,24 +5,34 @@ description: Draw vector art as SVG, then rig and animate it by its element ids.
 
 An `svg` node draws SVG markup as flat shapes, so an agent can draw a character, an icon or a diagram itself instead of generating an image. Every element with an `id` becomes a node you can animate.
 
-```json
-{
-  "nodes": {
-    "pip": {
-      "svg": {
-        "src": "<svg viewBox='0 0 200 200'><g id='arm' data-pivot='100 80'><rect x='96' y='80' width='8' height='60' fill='#3355ee'/></g><circle id='head' cx='100' cy='60' r='30' fill='#f2c39b' stroke='#201008' stroke-width='4'/></svg>",
-        "width": 4,
-        "bones": { "arm": { "parent": "head" } }
-      }
-    }
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    pip: {
+      svg: {
+        src: "<svg viewBox='0 0 200 200'><g id='arm' data-pivot='100 80'><rect x='96' y='80' width='8' height='60' fill='#3355ee'/></g><circle id='head' cx='100' cy='60' r='30' fill='#f2c39b' stroke='#201008' stroke-width='4'/></svg>",
+        width: 4,
+        bones: { arm: { parent: "head" } },
+      },
+    },
   },
-  "timeline": {
-    "duration": 2,
-    "tracks": {
-      "wave": { "target": "pip#arm", "property": "rotation", "keyframes": [{ "t": 0, "value": [0, 0, 0] }, { "t": 1, "value": [0, 0, 30] }, { "t": 2, "value": [0, 0, 0] }] }
-    }
-  }
-}
+  timeline: {
+    duration: 2,
+    tracks: {
+      wave: {
+        target: "pip#arm",
+        property: "rotation",
+        keyframes: [
+          { t: 0, value: [0, 0, 0] },
+          { t: 1, value: [0, 0, 30] },
+          { t: 2, value: [0, 0, 0] },
+        ],
+      },
+    },
+  },
+});
 ```
 
 ## What it Draws
@@ -52,18 +62,22 @@ Tracks on a part are relative to where the SVG drew it: rotation `[0, 0, 20]` tu
 
 Give a bone `joints` and its part bends instead of turning stiffly. The part's shapes are skinned to its pivot and the joints, for example an elbow and a wrist. A `bend` track on the part then curls it: the angle in degrees is shared equally between the joints, and positive bends counter-clockwise.
 
-```json
-"svg": {
-  "src": "...",
-  "bones": {
-    "arm-right": { "pivot": [238, 233], "base": [222, 240], "joints": [[260, 214], [276, 186]] },
-    "brush": { "parent": "arm-right" }
-  }
+```ts
+svg: {
+  src: "...",
+  bones: {
+    "arm-right": { pivot: [238, 233], base: [222, 240], joints: [[260, 214], [276, 186]] },
+    brush: { parent: "arm-right" },
+  },
 }
 ```
 
-```json
-"curl": { "target": "painter#arm-right", "property": "bend", "keyframes": [{ "t": 0, "value": 0 }, { "t": 0.75, "value": 18 }] }
+```ts
+curl: {
+  target: "painter#arm-right",
+  property: "bend",
+  keyframes: [{ t: 0, value: 0 }, { t: 0.75, value: 18 }],
+}
 ```
 
 - `rotation` on the part still swings the whole limb from its pivot. Use both for a wave.
@@ -76,10 +90,10 @@ Give a bone `joints` and its part bends instead of turning stiffly. The part's s
 
 `morph` maps a part to the shapes it morphs into, by id. Keep the targets in `<defs>` so they don't draw. The part's `morph` track blends through them: 0 is the part as drawn, 1 the first target, 2 the second.
 
-```json
-"svg": {
-  "src": "<svg viewBox='0 0 100 100'><defs><path id='grin' d='M30 60 Q50 85 70 60'/><path id='oh' d='M44 64 Q50 54 56 64 Q50 72 44 64'/></defs><path id='mouth' d='M34 62 Q50 72 66 62' fill='none' stroke='#201008' stroke-width='4'/></svg>",
-  "morph": { "mouth": ["grin", "oh"] }
+```ts
+svg: {
+  src: "<svg viewBox='0 0 100 100'><defs><path id='grin' d='M30 60 Q50 85 70 60'/><path id='oh' d='M44 64 Q50 54 56 64 Q50 72 44 64'/></defs><path id='mouth' d='M34 62 Q50 72 66 62' fill='none' stroke='#201008' stroke-width='4'/></svg>",
+  morph: { mouth: ["grin", "oh"] },
 }
 ```
 
