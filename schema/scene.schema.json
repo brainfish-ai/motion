@@ -1419,20 +1419,40 @@
           "$ref": "#/$defs/EnvironmentMap",
           "default": "studio",
           "description": "Built-in environment map for reflections."
+        },
+        "sky": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sky"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The sky that `reflections: \"sky\"` lights with when the background\nisn't a sky itself (like three.js lighting a model from an\noff-screen `Sky` through PMREM). Default: the background's sky, or\na golden-hour sky."
         }
       },
       "type": "object"
     },
     "EnvironmentMap": {
       "description": "Built-in environment maps (no external assets, fully deterministic).",
-      "enum": [
-        "none",
-        "studio",
-        "sunset",
-        "city",
-        "night"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "none",
+            "studio",
+            "sunset",
+            "city",
+            "night"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "sky",
+          "description": "Lit and reflected by a procedural sky (`sky`, or the background's):\nblue from above, the horizon's colour from the sides and warm light\naround the sun. Pairs with a directional light along the sun.",
+          "type": "string"
+        }
+      ]
     },
     "Exclusion": {
       "additionalProperties": false,
@@ -3434,6 +3454,16 @@
       "additionalProperties": false,
       "description": "A physically based material. Start from a `preset` and override any field.",
       "properties": {
+        "alpha_cutoff": {
+          "description": "Cut-out transparency, like glTF `alphaMode: MASK`: pixels whose\nalpha (`map` alpha times `opacity`) is below this are dropped and\nthe rest draw fully opaque. Cut-outs write depth, need no sorting\nand cast shadows with their holes (leaves, wires, fences, signs).\nWithout it, a `map` with alpha blends (glTF `BLEND`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "bands": {
           "description": "Number of light bands for `toon` shading (2-8, default 3).",
           "format": "uint32",
@@ -3475,6 +3505,13 @@
             }
           ],
           "description": "Base color (albedo)."
+        },
+        "double_sided": {
+          "description": "Draw the back of each triangle too (glTF `doubleSided`), for\nsingle-sheet geometry such as leaf cards, flags and signs. Opaque\nsurfaces otherwise skip back faces; see-through ones always draw\nboth sides.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "emissive": {
           "anyOf": [

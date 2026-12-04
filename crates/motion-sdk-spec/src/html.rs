@@ -1977,7 +1977,10 @@ mod imp {
                 }
                 base_obj.insert(k.clone(), v.clone());
             }
-            if let Ok(merged) = serde_json::from_value::<Node>(base) {
+            // Same deserializer as scenes and prefabs (no second copy).
+            if let Ok(merged) =
+                serde_path_to_error::deserialize::<_, Node>(crate::value_de::Objects(&base))
+            {
                 *dst = merged;
             }
         }

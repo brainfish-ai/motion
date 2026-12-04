@@ -301,3 +301,39 @@ fn pick_hits_the_nearest_interactive_mesh() {
     assert_eq!(id(r.pick(0.02, 0.02)), None);
     assert_eq!(id(r.pick(0.95, 0.5)).as_deref(), Some("side"));
 }
+
+#[test]
+fn sky_environment_lights_from_its_zenith_and_ground() {
+    // No lights: a rough white floor seen from above takes the sky's blue
+    // zenith; seen from below (its back is culled, so use a ceiling) the
+    // ceiling's underside takes the green ground.
+    let make = |rot: i32, cam_y: f32| {
+        scene(&format!(
+            r##"{{"camera": {{"position": [0, {cam_y}, 0.01], "target": [0, 0, 0], "fov": 50}},
+                "environment": {{"background": {{"solid": "#000000"}}, "reflections": "sky",
+                    "sky": {{"zenith": "#2050ff", "horizon": "#ffffff", "ground": "#20ff40", "sun": null, "clouds": null, "haze": 0}}}},
+                "post": {{"vignette": 0, "bloom": 0, "tone_mapping": "none"}},
+                "lighting": {{"rig_intensity": 0}},
+                "materials": {{"m": {{"color": "#ffffff", "roughness": 1}}}},
+                "nodes": {{"floor": {{"transform": {{"rotation": [{rot}, 0, 0]}}, "mesh": {{"geometry": {{"plane": {{"size": [10, 10]}}}}, "material": "m"}}}}}}}}"##
+        ))
+    };
+    let Some(mut up) = common::renderer(&make(-90, 6.0)) else {
+        return;
+    };
+    let opts = RenderOptions::new(32, 32);
+    let a = up.render(0.0, opts).unwrap().pixel(16, 16);
+    assert!(
+        a[2] > a[0] + 30 && a[2] > a[1],
+        "floor lit blue from above: {a:?}"
+    );
+    let b = common::renderer(&make(90, -6.0))
+        .unwrap()
+        .render(0.0, opts)
+        .unwrap()
+        .pixel(16, 16);
+    assert!(
+        b[1] > b[0] + 30 && b[1] > b[2],
+        "ceiling lit green from below: {b:?}"
+    );
+}
