@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import type { Player } from "@motion-sdk/core"
-import { CopyButton } from "./copy-button"
+import { CodeEditor } from "./code-editor"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
@@ -109,9 +109,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       </div>
       <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button><label>Scrub <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
-      <details className="demos-source"><summary>Scene source</summary><div className="demos-code"><div className="demos-code-bar"><span className="demos-code-tab"><span className="demos-code-lang">TS</span>{active?.id}.ts</span><CopyButton text={source} label="Copy" /></div>{highlighted
-        ? <div className="demos-code-body" tabIndex={0} aria-label="Scene source" dangerouslySetInnerHTML={{ __html: highlighted }} />
-        : <div className="demos-code-body" tabIndex={0} aria-label="Scene source"><pre><code>{source}</code></pre></div>}</div></details>
+      <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${active?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>
     </div>
     {categories.map((category) => <section key={category} className="demos-group">
       <h2>{category}</h2>
