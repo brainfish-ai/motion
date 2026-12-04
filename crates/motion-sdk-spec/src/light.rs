@@ -268,6 +268,12 @@ pub struct Environment {
     pub fog: Option<Fog>,
     /// Built-in environment map for reflections.
     pub reflections: EnvironmentMap,
+    /// The sky that `reflections: "sky"` lights with when the background
+    /// isn't a sky itself (like three.js lighting a model from an
+    /// off-screen `Sky` through PMREM). Default: the background's sky, or
+    /// a golden-hour sky.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sky: Option<Sky>,
 }
 
 impl Default for Environment {
@@ -276,6 +282,18 @@ impl Default for Environment {
             background: Background::Solid(Color::from_rgb8(0x0b, 0x0f, 0x1a)),
             fog: None,
             reflections: EnvironmentMap::Studio,
+            sky: None,
+        }
+    }
+}
+
+impl Environment {
+    /// The sky `reflections: "sky"` uses: `sky`, else a sky background,
+    /// else the default sky.
+    pub fn light_sky(&self) -> Sky {
+        match (&self.sky, &self.background) {
+            (Some(s), _) | (None, Background::Sky(s)) => s.clone(),
+            _ => Sky::default(),
         }
     }
 }
@@ -495,6 +513,10 @@ pub enum EnvironmentMap {
     Sunset,
     City,
     Night,
+    /// Lit and reflected by a procedural sky (`sky`, or the background's):
+    /// blue from above, the horizon's colour from the sides and warm light
+    /// around the sun. Pairs with a directional light along the sun.
+    Sky,
 }
 
 /// Post-processing. Defaults are subtle and cinematic.
