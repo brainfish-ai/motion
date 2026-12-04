@@ -2,16 +2,17 @@
 // used by apps/playground); scripts/prepare.mjs serializes it to
 // public/demos/<id>.json with its source as <id>.ts.txt.
 
-// `poster` is a looping GIF from scripts/render-demos.mjs.
-/** @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number] }} Demo */
+// `poster` is a looping GIF, or an animated WebP, from scripts/render-demos.mjs.
+// `gif` is the poster window [start, seconds]; `webp_quality` is the ffmpeg -q:v for WebP posters.
+/** @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], webp_quality?: number }} Demo */
 
 /** @type {Demo[]} */
 export const demos = [
-  { id: "launch-promo", title: "Launch promo: Off Register", category: "Motion & UI", description: "Three ink rings line up on paper, then lift off the page as a metal gyroscope.", href: "/docs/features/motion-graphics", poster: "/renders/demos/launch-promo.gif", gif: [0, 6] },
-  { id: "comet-orb", title: "Comet orb", category: "Motion & UI", description: "The logo in motion: an orb orbits the wordmark and draws a fading particle comet trail.", href: "/docs/features/particles", poster: "/renders/demos/comet-orb.gif", gif: [0, 3] },
-  { id: "viral-x-loop", title: "Viral X loop", category: "Motion & UI", description: "A seamless six-second loop built from keyframes and easing, ready for a social export.", href: "/docs/features/timeline", poster: "/renders/demos/viral-x-loop.gif", gif: [0, 2] },
-  { id: "slide-hero", title: "Slide hero", category: "Motion & UI", description: "Product-style type and geometry moving together on one timeline.", href: "/docs/features/text", poster: "/renders/demos/slide-hero.gif" },
-  { id: "hello-orb", title: "Hello orb", category: "Motion & UI", description: "The smallest typed scene: one orb, a label and a spring.", href: "/docs/concepts/typescript", poster: "/renders/demos/hello-orb.gif" },
+  { id: "launch-promo", title: "Launch promo: Off Register", category: "Motion & UI", description: "Three ink rings line up on paper, then lift off the page as a metal gyroscope.", href: "/docs/features/motion-graphics", poster: "/renders/demos/launch-promo.webp", gif: [0, 6] },
+  { id: "comet-orb", title: "Comet orb", category: "Motion & UI", description: "The logo in motion: an orb orbits the wordmark and draws a fading comet trail.", href: "/docs/features/particles", poster: "/renders/demos/comet-orb.webp", gif: [0, 3] },
+  { id: "viral-x-loop", title: "Viral X loop", category: "Motion & UI", description: "A seamless six-second loop built from keyframes and easing, ready for a social export.", href: "/docs/features/timeline", poster: "/renders/demos/viral-x-loop.webp", gif: [0, 2] },
+  { id: "slide-hero", title: "Slide hero", category: "Motion & UI", description: "Product-style type and geometry moving together on one timeline.", href: "/docs/features/text", poster: "/renders/demos/slide-hero.webp", gif: [2, 3] },
+  { id: "hello-orb", title: "Hello orb", category: "Motion & UI", description: "The smallest typed scene: one orb, a label and a spring.", href: "/docs/concepts/typescript", poster: "/renders/demos/hello-orb.webp" },
   { id: "interactive-state-machine", title: "Interactive CTA orb", category: "Interactive", description: "Hover and click drive a state machine. Try it once the scene is playing.", href: "/docs/features/state-machines", poster: "/renders/demos/interactive-state-machine.gif" },
   { id: "orbital-booster", title: "Heavy-lift booster", category: "Characters & Worlds", description: "A hand-authored two-stage orbital booster on a dusk launch pad, with a lathed ogive fairing, lathed engine bells and extruded landing legs from the modelling kit. Seven seconds from ignition to climb. Not model output.", href: "/docs/features/modelling", poster: "/renders/demos/orbital-booster.webp", gif: [1.7, 5] },
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },

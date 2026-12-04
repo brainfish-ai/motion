@@ -5,60 +5,164 @@
     "description": "A 6 second seamless loop: a neon torus knot spins inside a ring of chrome spheres while the camera arcs, sparkles drift and the hook text holds the center. The hook is on screen from the first frame so the loop has no seam. Exported for X, TikTok, Reels and LinkedIn."
   },
   "seed": 7,
-  "canvas": { "width": 1080, "height": 1080, "fps": 30 },
-  "camera": {
-    "position": [0, 1.2, 7],
-    "target": [0, 0, 0],
-    "fov": 38,
-    "move": { "preset": "arc", "amount": 1, "easing": "linear" }
+  "canvas": {
+    "width": 1080,
+    "height": 1080,
+    "fps": 30
   },
-  "lighting": { "rig": "neon_rim", "rig_intensity": 1.1 },
+  "camera": {
+    "position": [
+      0,
+      1.2,
+      7
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "fov": 38,
+    "move": {
+      "preset": "arc",
+      "amount": 1,
+      "easing": "linear"
+    }
+  },
+  "lighting": {
+    "rig": "neon_rim",
+    "rig_intensity": 1.1
+  },
   "environment": {
-    "background": { "radial_gradient": { "inner": "#1a0b2e", "outer": "#05030a" } },
+    "background": {
+      "radial_gradient": {
+        "inner": "#1a0b2e",
+        "outer": "#05030a"
+      }
+    },
     "reflections": "night"
   },
-  "post": { "bloom": 1.2, "vignette": 0.35, "grain": 0.08, "chromatic_aberration": 0.15, "tone_mapping": "agx", "msaa": 4 },
+  "post": {
+    "bloom": 0.7,
+    "vignette": 0.35,
+    "grain": 0.04,
+    "chromatic_aberration": 0.15,
+    "tone_mapping": "agx",
+    "msaa": 4
+  },
   "materials": {
-    "neon_knot": { "preset": "neon", "color": "#ff2ec4", "emissive": "#ff2ec4", "emissive_intensity": 5 },
-    "mirror": { "preset": "chrome" },
-    "hook": { "preset": "glossy_plastic", "color": "#ffffff", "emissive": "#ffffff", "emissive_intensity": 0.6 }
+    "neon_knot": {
+      "preset": "neon",
+      "color": "#ff4fd0",
+      "emissive": "#ff2ec4",
+      "emissive_intensity": 2.6
+    },
+    "mirror": {
+      "preset": "chrome"
+    },
+    "hook": {
+      "color": "#ffffff",
+      "unlit": true
+    },
+    "kicker": {
+      "color": "#c9b8ff",
+      "unlit": true
+    }
   },
   "nodes": {
-    "hero": {},
+    "hero": {
+      "transform": {
+        "position": [
+          0,
+          -0.8,
+          0
+        ],
+        "scale": [
+          0.78,
+          0.78,
+          0.78
+        ]
+      }
+    },
     "knot": {
       "parent": "hero",
       "mesh": {
-        "geometry": { "torus_knot": { "radius": 0.8, "tube": 0.24, "p": 2, "q": 3 } },
+        "geometry": {
+          "torus_knot": {
+            "radius": 0.8,
+            "tube": 0.24,
+            "p": 2,
+            "q": 3
+          }
+        },
         "material": "neon_knot"
       }
     },
     "orbiters": {
       "parent": "hero",
       "mesh": {
-        "geometry": { "sphere": { "radius": 0.18 } },
+        "geometry": {
+          "sphere": {
+            "radius": 0.18
+          }
+        },
         "material": "mirror",
-        "instances": { "ring": { "count": 24, "radius": 2.2 } }
+        "instances": {
+          "ring": {
+            "count": 24,
+            "radius": 2.2
+          }
+        }
       }
     },
     "sparkles": {
       "particles": {
         "preset": "sparkles",
         "count": 1500,
-        "emitter": { "sphere": { "radius": 4 } },
+        "emitter": {
+          "sphere": {
+            "radius": 4
+          }
+        },
         "lifetime": 3,
         "speed": 0.2,
         "size": 0.025,
-        "colors": ["#00e5ff", "#ff2ec4", "#ffffff00"]
+        "colors": [
+          "#00e5ff",
+          "#ff2ec4",
+          "#ffffff00"
+        ]
       }
     },
     "hook_text": {
-      "transform": { "position": [0, 1.8, 0.4] },
+      "transform": {
+        "position": [
+          0,
+          1.12,
+          0.6
+        ]
+      },
       "text": {
-        "content": "Made by an agent in 3 seconds",
-        "font": "display_black",
-        "size": 0.17,
-        "max_width": 2.8,
-        "material": "hook"
+        "content": "One typed scene.\nEvery format.",
+        "font": "space_grotesk",
+        "size": 0.34,
+        "material": "hook",
+        "letter_spacing": -0.01
+      }
+    },
+    "kicker": {
+      "transform": {
+        "position": [
+          0,
+          1.8,
+          0.6
+        ]
+      },
+      "text": {
+        "content": "MOTION SDK  /  LOOP",
+        "font": "jetbrains_mono",
+        "size": 0.15,
+        "material": "kicker",
+        "letter_spacing": 0.28
       }
     }
   },
@@ -70,34 +174,98 @@
         "target": "knot",
         "property": "rotation",
         "keyframes": [
-          { "t": 0, "value": [0, 0, 0], "easing": "linear" },
-          { "t": 6, "value": [360, 720, 0] }
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 6,
+            "value": [
+              360,
+              720,
+              0
+            ]
+          }
         ]
       },
       "ring_spin": {
         "target": "orbiters",
         "property": "rotation",
         "keyframes": [
-          { "t": 0, "value": [15, 0, 0], "easing": "linear" },
-          { "t": 6, "value": [15, -360, 0] }
+          {
+            "t": 0,
+            "value": [
+              15,
+              0,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 6,
+            "value": [
+              15,
+              -360,
+              0
+            ]
+          }
         ]
       },
       "breathe": {
         "target": "hero",
         "property": "scale",
         "keyframes": [
-          { "t": 0, "value": [1, 1, 1], "easing": "ease_in_out_sine" },
-          { "t": 3, "value": [1.12, 1.12, 1.12], "easing": "ease_in_out_sine" },
-          { "t": 6, "value": [1, 1, 1] }
+          {
+            "t": 0,
+            "value": [
+              1,
+              1,
+              1
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3,
+            "value": [
+              1.12,
+              1.12,
+              1.12
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 6,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          }
         ]
       },
       "glow_pulse": {
         "target": "knot",
         "property": "emissive_intensity",
         "keyframes": [
-          { "t": 0, "value": 3, "easing": "spring_bouncy" },
-          { "t": 1.5, "value": 8, "easing": "ease_in_out_sine" },
-          { "t": 6, "value": 3 }
+          {
+            "t": 0,
+            "value": 3,
+            "easing": "spring_bouncy"
+          },
+          {
+            "t": 1.5,
+            "value": 8,
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 6,
+            "value": 3
+          }
         ]
       }
     }
@@ -106,25 +274,66 @@
     "x_square": {
       "preset": "x_1x1",
       "captions": [
-        { "start": 0, "end": 2.5, "text": "One prompt.", "style": "bold_pop" },
-        { "start": 2.5, "end": 6, "text": "One JSON scene. Every format.", "style": "bold_pop" }
+        {
+          "start": 0,
+          "end": 2.5,
+          "text": "One prompt.",
+          "style": "bold_pop"
+        },
+        {
+          "start": 2.5,
+          "end": 6,
+          "text": "One JSON scene. Every format.",
+          "style": "bold_pop"
+        }
       ]
     },
-    "x_portrait": { "preset": "x_9x16", "framing": "contain" },
-    "x_landscape": { "preset": "x_16x9", "framing": "cover" },
+    "x_portrait": {
+      "preset": "x_9x16",
+      "framing": "contain"
+    },
+    "x_landscape": {
+      "preset": "x_16x9",
+      "framing": "cover"
+    },
     "tiktok": {
       "preset": "tiktok",
       "captions": [
-        { "start": 0, "end": 2, "text": "one prompt", "style": "karaoke" },
-        { "start": 2, "end": 6, "text": "one JSON scene, every format", "style": "karaoke" }
+        {
+          "start": 0,
+          "end": 2,
+          "text": "one prompt",
+          "style": "karaoke"
+        },
+        {
+          "start": 2,
+          "end": 6,
+          "text": "one JSON scene, every format",
+          "style": "karaoke"
+        }
       ]
     },
-    "reel": { "preset": "instagram_reel" },
+    "reel": {
+      "preset": "instagram_reel"
+    },
     "linkedin": {
       "preset": "linkedin",
-      "captions": [{ "start": 0.5, "end": 5.5, "text": "Rendered headless from one JSON scene", "style": "boxed" }]
+      "captions": [
+        {
+          "start": 0.5,
+          "end": 5.5,
+          "text": "Rendered headless from one JSON scene",
+          "style": "boxed"
+        }
+      ]
     },
-    "gif": { "preset": "x_gif", "quality": "standard" },
-    "poster": { "preset": "x_image", "frame_time": 1.5 }
+    "gif": {
+      "preset": "x_gif",
+      "quality": "standard"
+    },
+    "poster": {
+      "preset": "x_image",
+      "frame_time": 1.5
+    }
   }
 }

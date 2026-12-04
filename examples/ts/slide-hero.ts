@@ -2,7 +2,7 @@
  * Slide hero: a keynote-style product reveal with studio lighting, orbiting
  * gold beads, animated typography, and a smooth camera dolly-in.
  */
-import { defineScene, key, mesh, text, track } from "@motion-sdk/scene";
+import { defineScene, key, mesh, shape, text, track } from "@motion-sdk/scene";
 
 export const scene = defineScene({
   version: "0.1",
@@ -14,10 +14,10 @@ export const scene = defineScene({
   seed: 1,
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: {
-    position: [0, 0.6, 9],
-    target: [0, 0.2, 0],
+    position: [0, 1.0, 10.5],
+    target: [0, 0.1, 0],
     fov: 32,
-    move: { preset: "dolly_in", start: 0, duration: 4, amount: 0.6, easing: "ease_out_cubic" },
+    move: { preset: "dolly_in", start: 0, duration: 5, amount: 0.25, easing: "ease_out_cubic" },
   },
   lighting: {
     rig: "studio_soft",
@@ -46,21 +46,23 @@ export const scene = defineScene({
     },
   },
   environment: {
-    background: { linear_gradient: { from: "#f8fafc", to: "#dfe5ee", angle: 0 } },
-    fog: { color: "#e6ebf2", density: 0.09 },
+    background: { radial_gradient: { inner: "#f7f4ee", outer: "#d9d3c7" } },
     reflections: "studio",
   },
-  post: { bloom: 0.25, vignette: 0.15, grain: 0, chromatic_aberration: 0, tone_mapping: "neutral", msaa: 8 },
+  post: { dof: { focus: "product", aperture: 2.8, max_blur: 0.012 }, bloom: 0.35, vignette: 0.2, grain: 0.035, chromatic_aberration: 0, tone_mapping: "neutral", msaa: 8 },
   materials: {
     body: { preset: "glossy_plastic", color: "#111827", roughness: 0.22, clearcoat: 1 },
     trim: { preset: "gold" },
     beads: { preset: "gold", roughness: 0.12 },
-    floor: { preset: "matte_clay", color: "#e9edf3" },
-    headline: { unlit: true, color: "#0f172a" },
-    subhead: { unlit: true, color: "#475569" },
+    plinth: { preset: "ceramic", color: "#2a2f3a", roughness: 0.3, clearcoat: 0.6 },
+    plinth_trim: { preset: "gold", roughness: 0.25 },
+    headline: { color: "#141a24", metalness: 0.2, roughness: 0.35 },
+    subhead: { unlit: true, color: "#5b6472" },
+    kicker: { unlit: true, color: "#9a7b3c" },
+    rule: { unlit: true, color: "#b8ad98" },
   },
   nodes: {
-    product: { transform: { position: [2.1, -3, 0] } },
+    product: { transform: { position: [2.9, -3, 0] } },
     body: {
       parent: "product",
       mesh: mesh({ rounded_box: { size: [1.6, 2.4, 0.5], radius: 0.2 } }, { material: "body" }),
@@ -78,30 +80,48 @@ export const scene = defineScene({
         { material: "beads", instances: { ring: { count: 16, radius: 1.2 } } },
       ),
     },
-    floor: {
-      transform: { position: [0, -1.4, 0], rotation: [-90, 0, 0] },
-      interactive: false,
-      mesh: mesh({ plane: { size: [40, 40] } }, { material: "floor", cast_shadows: false }),
+    // Rides with the product, so the slab never passes through it on the rise.
+    plinth: {
+      parent: "product",
+      transform: { position: [0, -1.3, 0] },
+      mesh: mesh({ cylinder: { radius: 1.45, height: 0.22 } }, { material: "plinth" }),
     },
+    plinth_ring: {
+      parent: "product",
+      transform: { position: [0, -1.19, 0] },
+      mesh: mesh({ torus: { radius: 1.45, tube: 0.018 } }, { material: "plinth_trim" }),
+    },
+    kicker: {
+      transform: { position: [-4.6, 1.25, 0] },
+      text: text("KEYNOTE  /  PRODUCT REVEAL", {
+        font: "jetbrains_mono",
+        size: 0.17,
+        align: "left",
+        material: "kicker",
+        letter_spacing: 0.24,
+      }),
+    },
+    rule: { transform: { position: [-4.6, 0.98, 0] }, mesh: shape({ rect: [1.1, 0.018] }, { material: "rule" }) },
     title: {
-      transform: { position: [-3.3, 0.45, 0] },
+      transform: { position: [-4.6, 0.35, 0] },
       text: text("Motion SDK", {
         font: "display_black",
-        size: 0.55,
+        size: 0.72,
         align: "left",
         material: "headline",
-        animate_in: { preset: "fade_up", start: 0.6, stagger: 0.04 },
+        depth: 0.12,
+        letter_spacing: -0.03,
+        animate_in: { preset: "flip_in", start: 0.5, stagger: 0.05 },
       }),
     },
     subtitle: {
-      transform: { position: [-3.3, -0.3, 0] },
+      transform: { position: [-4.6, -0.45, 0] },
       text: text("3D motion your agents can write", {
         font: "inter",
-        size: 0.2,
+        size: 0.25,
         align: "left",
-        max_width: 4.2,
         material: "subhead",
-        animate_in: { preset: "blur_in", start: 1.4, stagger: 0.015 },
+        animate_in: { preset: "blur_in", start: 1.3, stagger: 0.015 },
       }),
     },
   },
@@ -109,12 +129,11 @@ export const scene = defineScene({
     duration: 5,
     loop: "once",
     tracks: {
-      rise: track("product", "position", [key(0, [2.1, -3, 0], "spring_gentle"), key(1.8, [2.1, 0.1, 0])]),
+      rise: track("product", "position", [key(0, [2.9, -3, 0], "spring_gentle"), key(1.8, [2.9, -0.2, 0])]),
       turn: track("product", "rotation", [
         key(0, [0, -60, 0], { cubic_bezier: [0.16, 1, 0.3, 1] }),
         key(2.5, [0, -18, 0]),
       ]),
-      title_fade: track("title", "opacity", [key(0, 0, "ease_out_expo"), key(1.2, 1)]),
       beads_spin: track("beads", "rotation", [key(0, [18, 0, -10], "linear"), key(5, [18, 90, -10])]),
     },
   },
