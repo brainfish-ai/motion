@@ -128,6 +128,7 @@ const MESH_MARKERS: &[&str] = &[
     "clearcoat",
     "irid",
     "transmission",
+    "env5",
 ];
 const FX_MARKERS: &[&str] = &[
     "ca",
