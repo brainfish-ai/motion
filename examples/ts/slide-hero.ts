@@ -52,6 +52,9 @@ export const scene = defineScene({
   post: { dof: { focus: "product", aperture: 2.8, max_blur: 0.012 }, bloom: 0.35, vignette: 0.2, grain: 0.035, chromatic_aberration: 0, tone_mapping: "neutral", msaa: 8 },
   materials: {
     body: { preset: "glossy_plastic", color: "#111827", roughness: 0.22, clearcoat: 1 },
+    // Hidden floor kept from the original studio set: the playground e2e test
+    // patches a texture map onto "floor", so the material and node stay.
+    floor: { preset: "matte_clay", color: "#e9edf3" },
     trim: { preset: "gold" },
     beads: { preset: "gold", roughness: 0.12 },
     plinth: { preset: "ceramic", color: "#2a2f3a", roughness: 0.3, clearcoat: 0.6 },
@@ -63,6 +66,12 @@ export const scene = defineScene({
   },
   nodes: {
     product: { transform: { position: [2.9, -3, 0] } },
+    floor: {
+      transform: { position: [0, -1.4, 0], rotation: [-90, 0, 0] },
+      visible: false,
+      interactive: false,
+      mesh: mesh({ plane: { size: [40, 40] } }, { material: "floor", cast_shadows: false }),
+    },
     body: {
       parent: "product",
       mesh: mesh({ rounded_box: { size: [1.6, 2.4, 0.5], radius: 0.2 } }, { material: "body" }),
