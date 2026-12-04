@@ -83,6 +83,12 @@ pub struct Material {
     /// Set `emissive` (white is fine) for it to glow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive_map: Option<TextureMap>,
+    /// Baked ambient occlusion (red channel; white = open, black = fully
+    /// occluded), read with the geometry's second UV set (glTF
+    /// `TEXCOORD_1`, falling back to the first). Dims only indirect light
+    /// (environment and ambient), like glTF `occlusionTexture`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occlusion_map: Option<TextureMap>,
     /// Water: moving waves and a mirror reflection of the scene above it.
     /// Put it on a flat, horizontal plane (one water level per scene);
     /// `color` is the deep water colour.
@@ -144,6 +150,13 @@ pub struct Texture {
     /// `linear-gradient(90deg, #0a84ff, #ffffff00 80%)`,
     /// `radial-gradient(at 50% 40%, #ffffff, #0a84ff)`.
     pub src: String,
+    /// Edge in pixels the renderer stores images at: 1024 (default), 2048
+    /// or 4096 (capped by the GPU). Every texture in the scene shares the
+    /// largest size asked for, so raise it only for detailed maps seen up
+    /// close (a 4096 atlas on an orbitable model); it costs GPU memory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 256, max = 4096))]
+    pub size: Option<u32>,
 }
 
 /// Where a texture lands on a surface: `uv' = rotate(uv * repeat) + offset`.

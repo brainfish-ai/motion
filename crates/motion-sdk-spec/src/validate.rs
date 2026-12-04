@@ -1303,7 +1303,11 @@ fn check_materials(cx: &mut Ctx) {
                 cx.range(format!("{base}/water/{k}"), what, v as f64, lo, hi);
             }
         }
-        for (field, map) in [("map", &m.map), ("emissive_map", &m.emissive_map)] {
+        for (field, map) in [
+            ("map", &m.map),
+            ("emissive_map", &m.emissive_map),
+            ("occlusion_map", &m.occlusion_map),
+        ] {
             if let Some(map) = map {
                 check_texture_map(cx, map, format!("{base}/{field}"));
             }

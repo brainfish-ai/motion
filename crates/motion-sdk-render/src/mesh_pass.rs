@@ -91,7 +91,8 @@ struct MaterialRaw {
     emissive: [f32; 4],
     /// Outline color, width (0 = none).
     outline: [f32; 4],
-    /// Texture slot of `map`, of `emissive_map` (-1 = none), _, _.
+    /// Texture slot of `map`, of `emissive_map` (-1 = none), additive,
+    /// slot of `occlusion_map` (-1 = none).
     tex: [f32; 4],
     /// Water waves (-1 = not water), scale, speed, reflect.
     water: [f32; 4],
@@ -580,6 +581,9 @@ pub(crate) struct MeshPass {
     slots: Vec<SlotRaw>,
     /// Textures the materials map: (name, src), unique by name.
     wanted: Vec<(String, String)>,
+    /// Textures that asked for a `size` above [`texture::LAYER`] (stored in
+    /// the large-texture array).
+    large: Vec<String>,
     /// Loaded glTF models by `src`, and the `src`s the scene wants that are
     /// not loaded yet.
     #[cfg(feature = "models")]
@@ -720,7 +724,7 @@ fn mesh_bind_group(
             },
             wgpu::BindGroupEntry {
                 binding: 6,
-                resource: wgpu::BindingResource::TextureView(&textures.view),
+                resource: wgpu::BindingResource::TextureView(textures.view()),
             },
             wgpu::BindGroupEntry {
                 binding: 7,
@@ -729,6 +733,10 @@ fn mesh_bind_group(
             wgpu::BindGroupEntry {
                 binding: 8,
                 resource: wgpu::BindingResource::TextureView(reflection),
+            },
+            wgpu::BindGroupEntry {
+                binding: 9,
+                resource: wgpu::BindingResource::TextureView(textures.hi_view()),
             },
         ],
     })
@@ -814,6 +822,17 @@ impl MeshPass {
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Float { filterable: true },
                         view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                // Large textures (`size` above 1024).
+                wgpu::BindGroupLayoutEntry {
+                    binding: 9,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
                         multisampled: false,
                     },
                     count: None,
@@ -969,6 +988,7 @@ impl MeshPass {
             slot_buf,
             slots: Vec::new(),
             wanted: Vec::new(),
+            large: Vec::new(),
             #[cfg(feature = "models")]
             models: Vec::new(),
             wanted_models: Vec::new(),
@@ -1025,7 +1045,11 @@ impl MeshPass {
     pub fn missing_textures(&self) -> impl Iterator<Item = (&str, &str)> {
         self.wanted
             .iter()
-            .filter(|(n, s)| self.textures.get(n, s).is_none())
+            .filter(|(n, s)| {
+                // Missing, or loaded into the other array than its `size` asks for.
+                let hi = self.large.contains(n);
+                self.textures.get(n, s).is_none_or(|(_, _, h)| h != hi)
+            })
             .map(|(n, s)| (n.as_str(), s.as_str()))
     }
 
@@ -1038,10 +1062,21 @@ impl MeshPass {
         src: &str,
         image: &crate::Image,
     ) -> Result<(), crate::RenderError> {
-        if self.textures.insert(device, queue, name, src, image)? {
+        let hi = self.large.iter().any(|n| n == name);
+        if self.textures.insert(device, queue, name, src, image, hi)? {
             self.regroup(device);
         }
         Ok(())
+    }
+
+    /// Edge in pixels texture `name` is stored at (1024, or the large
+    /// array's edge for textures with a larger `size`).
+    pub fn texture_edge(&self, name: &str) -> u32 {
+        if self.large.iter().any(|n| n == name) {
+            self.textures.hi_edge()
+        } else {
+            texture::LAYER
+        }
     }
 
     /// Generate the CSS-style gradient and procedural pattern textures
@@ -1051,7 +1086,7 @@ impl MeshPass {
         let maps = scene
             .materials
             .values()
-            .flat_map(|m| [&m.map, &m.emissive_map])
+            .flat_map(|m| [&m.map, &m.emissive_map, &m.occlusion_map])
             .flatten();
         for map in maps {
             let Some(t) = scene.textures.get(&map.texture) else {
@@ -1314,7 +1349,12 @@ impl MeshPass {
         let mut has_outline = false;
         let mut has_matte = false;
         let surfaces = &mut self.surfaces;
-        let (slots, wanted, textures) = (&mut self.slots, &mut self.wanted, &self.textures);
+        let (slots, wanted, textures, large) = (
+            &mut self.slots,
+            &mut self.wanted,
+            &self.textures,
+            &self.large,
+        );
         let mut push = |name: String, m: &Material, materials: &mut Vec<MaterialRaw>| {
             if materials.len() >= MAX_MATERIALS {
                 return;
@@ -1322,7 +1362,9 @@ impl MeshPass {
             let r = m.resolve();
             // Texture maps: a slot each once the image is loaded (-1 until then).
             // Returns the slot and whether the image has transparent pixels.
-            let mut slot = |map: &Option<motion_sdk_spec::TextureMap>| -> (f32, bool) {
+            // `data`: the image holds numbers, not colour (occlusion), so it
+            // is read back without the sRGB decode (same path as legacy).
+            let mut slot = |map: &Option<motion_sdk_spec::TextureMap>, data: bool| -> (f32, bool) {
                 let Some(map) = map else { return (-1.0, false) };
                 let Some(t) = scene.textures.get(&map.texture) else {
                     return (-1.0, false);
@@ -1330,15 +1372,18 @@ impl MeshPass {
                 if !wanted.iter().any(|(n, _)| *n == map.texture) {
                     wanted.push((map.texture.clone(), t.src.clone()));
                 }
+                // A large texture still loading draws plain (not from the small array).
+                let want_hi = large.iter().any(|n| *n == map.texture);
                 match textures.get(&map.texture, &t.src) {
-                    Some((layer, a)) if slots.len() < texture::MAX_SLOTS => {
+                    Some((layer, a, hi)) if hi == want_hi && slots.len() < texture::MAX_SLOTS => {
                         let [u, v] = map.uv_rows();
                         // Generated gradients (the only textures whose
                         // source names one) clamp at the edge instead of
                         // wrapping (mesh.wgsl `sample_map`).
                         let clamp =
                             cfg!(feature = "motion-graphics") && t.src.contains("-gradient(");
-                        let flags = u8::from(legacy) | (u8::from(clamp) << 1);
+                        let flags =
+                            u8::from(legacy || data) | (u8::from(clamp) << 1) | (u8::from(hi) << 2);
                         slots.push(SlotRaw {
                             u: [u[0], u[1], u[2], layer as f32],
                             v: [v[0], v[1], v[2], f32::from(flags)],
@@ -1348,8 +1393,9 @@ impl MeshPass {
                     _ => (-1.0, false),
                 }
             };
-            let (map_slot, alpha_map) = slot(&m.map);
-            let (emissive_slot, _) = slot(&m.emissive_map);
+            let (map_slot, alpha_map) = slot(&m.map, false);
+            let (emissive_slot, _) = slot(&m.emissive_map, false);
+            let (occlusion_slot, _) = slot(&m.occlusion_map, true);
             let surface = r.surface.filter(|_| !r.unlit);
             surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
                 let c = working(sf.second_color(r.color), legacy);
@@ -1413,7 +1459,7 @@ impl MeshPass {
                 ],
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
                 outline,
-                tex: [map_slot, emissive_slot, add as u8 as f32, 0.0],
+                tex: [map_slot, emissive_slot, add as u8 as f32, occlusion_slot],
                 water: m.water.as_ref().map_or([-1.0, 0.0, 0.0, 0.0], |w| {
                     [w.waves, w.scale, w.speed, w.reflect]
                 }),
@@ -1886,6 +1932,7 @@ impl MeshPass {
                     position: p.into(),
                     normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
                     uv: v.uv,
+                    uv1: v.uv1,
                 }
             })
             .collect();
@@ -1970,8 +2017,8 @@ impl MeshPass {
             .map
             .as_ref()?;
         let src = &scene.textures.get(&map.texture)?.src;
-        let px = self.textures.pixels(&map.texture, src)?;
-        let n = crate::texture::LAYER as usize;
+        let (px, n) = self.textures.pixels(&map.texture, src)?;
+        let n = n as usize;
         let keep = |b: [f32; 4]| {
             let [x0, y0, x1, y1] = b.map(|f| (f.clamp(0.0, 1.0) * n as f32) as usize);
             (y0..y1.min(n)).any(|y| (x0..x1.min(n)).any(|x| px[(y * n + x) * 4 + 3] > cut))
@@ -2092,6 +2139,7 @@ impl MeshPass {
                             position: m.transform_point3(p).into(),
                             normal: n.normalize_or_zero().into(),
                             uv: v.uv,
+                            uv1: v.uv1,
                         });
                     }
                 }
@@ -2167,6 +2215,7 @@ impl MeshPass {
                         position: [x0 + k as f32 * cell, -0.05, z0 + j as f32 * cell],
                         normal: [0.0, 1.0, 0.0],
                         uv: [k as f32 / (nx - 1) as f32, j as f32 / (nz - 1) as f32],
+                        uv1: [0.0; 2],
                     });
                 }
             }
@@ -2283,6 +2332,7 @@ impl MeshPass {
                             position: [lx, ly, 0.0],
                             normal: [0.0, 0.0, nz],
                             uv: [u, v],
+                            uv1: [0.0; 2],
                         });
                     }
                 }
@@ -2410,6 +2460,7 @@ impl MeshPass {
                         position: dir,
                         normal: dir,
                         uv: [u, v],
+                        uv1: [0.0; 2],
                     });
                 }
             }
@@ -2609,6 +2660,21 @@ impl MeshPass {
         scene: &Scene,
         graph: &SceneGraph,
     ) {
+        // Textures with a `size` above the default share the large array,
+        // at the largest size asked for (GPU-capped).
+        let cap = texture::MAX_EDGE.min(device.limits().max_texture_dimension_2d);
+        self.large.clear();
+        let mut edge = texture::LAYER;
+        for (name, t) in &scene.textures {
+            let size = t.size.map_or(0, |s| s.next_power_of_two().min(cap));
+            if size > texture::LAYER {
+                self.large.push(name.clone());
+                edge = edge.max(size);
+            }
+        }
+        if self.textures.set_hi_edge(device, queue, edge) {
+            self.regroup(device);
+        }
         #[cfg(feature = "motion-graphics")]
         self.make_gradients(device, queue, scene);
         let mats = self.rebuild_materials(queue, scene);
@@ -2890,6 +2956,7 @@ impl MeshPass {
                     mt.outline.is_some()
                         || mt.surface.is_some()
                         || mt.emissive_map.is_some()
+                        || mt.occlusion_map.is_some()
                         || (node.color.is_some() && mt.map.is_some())
                 })
             {
@@ -2938,6 +3005,7 @@ impl MeshPass {
                         position: p.into(),
                         normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
                         uv: if packed { packed_uv } else { v.uv },
+                        uv1: v.uv1,
                     });
                 }
                 data.indices.extend(src.indices.iter().map(|i| i + base));
@@ -3794,7 +3862,8 @@ fn mesh_pipeline(
     outline: bool,
     matte: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
+    let vertex_attrs =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2];
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(match (blend, outline, matte) {
@@ -3866,7 +3935,8 @@ fn build_shadow_pipeline(
     module: &wgpu::ShaderModule,
     pl: &wgpu::PipelineLayout,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
+    let vertex_attrs =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("shadow"),
         layout: Some(pl),
@@ -3973,6 +4043,7 @@ fn flood_surface(
                 position: [x0 + i as f32 * cell, h(i, j), z0 + j as f32 * cell],
                 normal: Vec3::new(-dx, 1.0, -dz).normalize().into(),
                 uv: [i as f32 / (nx - 1) as f32, j as f32 / (nz - 1) as f32],
+                uv1: [0.0; 2],
             });
         }
     }

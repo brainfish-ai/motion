@@ -23,3 +23,46 @@ Both MIT licenses grant the right to use, copy, modify and distribute the
 software provided the copyright and permission notice is included; no code is
 copied verbatim, and the notices of the upstream projects live in their
 repositories.
+
+## three.js
+
+`@motion-sdk/core/controls` (orbit, zoom and pan) follows the model of
+three.js `OrbitControls`: spherical coordinates around a target, damped
+deltas, dolly toward the cursor and panning in the view plane scaled by
+distance. The Littlest Tokyo showcase (`examples/ts/littlest-tokyo.ts`) ports
+the camera framing, model placement and sun direction of the three.js
+[animation / keyframes example](https://threejs.org/examples/#webgl_animation_keyframes).
+No code is copied verbatim. three.js is under the MIT License:
+
+> The MIT License
+>
+> Copyright © 2010-2025 three.js authors
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+> THE SOFTWARE.
+
+## Assets
+
+- **Littlest Tokyo** by [Glen Fox](https://artstation.com/artwork/1AGwX),
+  licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Used by
+  the Littlest Tokyo and Tokyo after dark demos
+  (`apps/docs/public/showcase/littlest-tokyo/`). Changed from the original:
+  Draco geometry decoded, meshes renamed by material, embedded images split
+  into separate files (occlusion kept as its red channel), tangents removed,
+  vertex data quantized (KHR_mesh_quantization). See the LICENSE.md next to
+  the files.
