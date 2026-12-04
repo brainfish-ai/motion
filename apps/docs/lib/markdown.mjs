@@ -107,6 +107,7 @@ export function toMarkdown(body, { site = "" } = {}) {
         .replace(/<Example\s+([^>]*?)\/>/g, (_, a) => exampleMarkdown(attr(a, "name"), site))
         .replace(/<TsExample\s+([^>]*?)\/>/g, (_, a) => tsExampleMarkdown(attr(a, "file"), attr(a, "caption")))
         .replace(/<Pipeline\s*\/>/g, () => pipelineMarkdown())
+        .replace(/<Architecture\s*\/>/g, () => architectureMarkdown())
         .replace(/<AuthoringChart[^>]*?\/>/g, () => authoringMarkdown())
         .replace(/<BenchChart\s+([\s\S]*?)\/>/g, (_, a) => benchMarkdown(attr(a, "metric"), attr(a, "backend")))
         .replace(/<BarChart[\s\S]*?\/>/g, () => bundleMarkdown())
@@ -137,6 +138,28 @@ function pipelineMarkdown() {
     "                                                   ^  errors with a path and a suggested fix  |",
     "scene JSON -> wgpu renderer (Rust) -> browser player (WebGPU, WebGL2 fallback, wasm)",
     "                                   -> motion-sdk CLI: MP4, GIF, PNG",
+    "```",
+  ].join("\n")
+}
+
+function architectureMarkdown() {
+  return [
+    "```text",
+    "agent -> typed TypeScript (@motion-sdk/scene) -> scene JSON or RFC 6902 patches",
+    "                                                    |",
+    "                                                    v",
+    "                                              motion-sdk-spec -- validate --> issues with path + suggested_fix",
+    "                                                    |                              |",
+    "                                                    |                              +-- back to the agent",
+    "                                                    v",
+    "                                              motion-sdk-core (scene graph, timeline at any t, state machines)",
+    "                                                    |",
+    "                                                    v",
+    "                                              motion-sdk-render (wgpu: WebGPU, WebGL2, Vulkan, Metal, DX12)",
+    "                                                 /                    \\",
+    "                                                v                      v",
+    "                                     browser player              motion-sdk-export --> MP4, GIF, PNG",
+    "                                     (@motion-sdk/core, wasm)    (motion-sdk CLI)",
     "```",
   ].join("\n")
 }
