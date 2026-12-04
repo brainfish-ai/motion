@@ -22,8 +22,8 @@ webgl = ["wgpu/webgl"]
 # Prefabs, repeats, glTF import and full validation (the lazily loaded
 # authoring bundle). Physics and HTML are separate features: together they
 # add ~100 kB brotli, which does not fit in the authoring (475 kB) or
-# WebGL2 (950 kB) caps. They stay available for native/CLI and for a
-# follow-up opt-in bundle, like WebXR.
+# WebGL2 (950 kB) caps. They stay available for native/CLI; physics ships
+# to the browser in the opt-in `webgpu-physics` / `webgl-physics` bundles.
 authoring = [
     "motion-sdk-spec/authoring",
     "motion-sdk-render/models",
@@ -33,8 +33,9 @@ authoring = [
     "motion-sdk-render/text3d",
     "motion-sdk-render/rig",
 ]
-# Rigid bodies, cloth, joints and soft tissue. Not in the measured
-# authoring or WebGL2 bundles (see `authoring` above).
+# Rigid bodies, shatter, cloth, flood water, joints and soft tissue. Not in
+# the authoring or WebGL2 bundles (see `authoring` above); only in the
+# opt-in physics bundles the loader picks for scenes that use them.
 physics = ["authoring", "motion-sdk-render/physics"]
 
 # SVG drawings (`svg` nodes) in the browser: in the authoring and WebGL2
