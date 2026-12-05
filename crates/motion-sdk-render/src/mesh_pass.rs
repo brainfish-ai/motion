@@ -12,8 +12,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat3, Mat4, Vec3, Vec4};
 use motion_sdk_core::{FrameState, SceneGraph};
 use motion_sdk_spec::{
-    ColorManagement, EnvironmentMap, Geometry, Instance, Light, Material, MaterialPreset, Scene,
-    Shading, SurfacePattern, PRESET_REF_PREFIX,
+    ColorManagement, EnvironmentMap, FlipbookKey, Geometry, Instance, Light, Material,
+    MaterialPreset, Scene, Shading, SurfacePattern, PRESET_REF_PREFIX,
 };
 
 use crate::geometry::{self, Vertex};
@@ -95,7 +95,7 @@ struct MaterialRaw {
     /// Outline color, width (0 = none).
     outline: [f32; 4],
     /// Texture slot of `map`, of `emissive_map` (-1 = none), additive,
-    /// slot of `occlusion_map` (-1 = none).
+    /// `occlusion_map` slot + 1 + 128 × (`alpha_map` slot + 1) (0 = none).
     tex: [f32; 4],
     /// Water waves (-1 = not water), scale, speed, reflect.
     water: [f32; 4],
@@ -201,6 +201,7 @@ pub(crate) mod feature {
     pub const TRANSMISSION: u32 = 1 << 9;
     pub const ENV5: u32 = 1 << 10;
     pub const SHEEN: u32 = 1 << 11;
+    pub const FLIPBOOK: u32 = 1 << 12;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -666,6 +667,8 @@ pub(crate) struct MeshPass {
     cutout_pipelines: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
     /// Some material is double-sided or a cut-out.
     has_cutout: bool,
+    /// A texture slot plays a flipbook by time or angle (shader feature).
+    has_flipbook: bool,
     /// The main bind group with a stand-in shadow map, for drawing cut-out
     /// shadows (a pass can't sample the map it renders).
     cut_group: Option<wgpu::BindGroup>,
@@ -1104,6 +1107,7 @@ impl MeshPass {
             has_matte: false,
             cutout_pipelines: None,
             has_cutout: false,
+            has_flipbook: false,
             cut_group: None,
             surface_pipelines: None,
             surface_buf,
@@ -1216,7 +1220,7 @@ impl MeshPass {
         let maps = scene
             .materials
             .values()
-            .flat_map(|m| [&m.map, &m.emissive_map, &m.occlusion_map])
+            .flat_map(|m| [&m.map, &m.emissive_map, &m.occlusion_map, &m.alpha_map])
             .flatten();
         for map in maps {
             let Some(t) = scene.textures.get(&map.texture) else {
@@ -1425,6 +1429,9 @@ impl MeshPass {
                 f |= feature::SHEEN;
             }
         }
+        if self.has_flipbook {
+            f |= feature::FLIPBOOK;
+        }
         f
     }
 
@@ -1507,6 +1514,7 @@ impl MeshPass {
         let mut has_outline = false;
         let mut has_matte = false;
         let mut has_cutout = false;
+        let mut has_flipbook = false;
         let surfaces = &mut self.surfaces;
         let (slots, wanted, textures, large) = (
             &mut self.slots,
@@ -1541,12 +1549,42 @@ impl MeshPass {
                         // wrapping (mesh.wgsl `sample_map`).
                         let clamp =
                             cfg!(feature = "motion-graphics") && t.src.contains("-gradient(");
-                        let flags =
-                            u8::from(legacy || data) | (u8::from(clamp) << 1) | (u8::from(hi) << 2);
-                        slots.push(SlotRaw {
-                            u: [u[0], u[1], u[2], layer as f32],
-                            v: [v[0], v[1], v[2], f32::from(flags)],
-                        });
+                        let flags = u32::from(legacy || data)
+                            | (u32::from(clamp) << 1)
+                            | (u32::from(hi) << 2);
+                        let raw = match &map.flipbook {
+                            Some(fb) => {
+                                let (cols, rows) = (fb.columns.clamp(1, 64), fb.rows.clamp(1, 64));
+                                let n = fb.frame_count();
+                                let (su, sv) = (1.0 / cols as f32, 1.0 / rows as f32);
+                                let start = (fb.frame.max(0.0) as u32) % n;
+                                let [ou, ov] = map.offset;
+                                match fb.by {
+                                    // A fixed frame: an ordinary UV transform.
+                                    FlipbookKey::Index => SlotRaw {
+                                        u: [su, 0.0, ou + (start % cols) as f32 * su, layer as f32],
+                                        v: [0.0, sv, ov + (start / cols) as f32 * sv, flags as f32],
+                                    },
+                                    by => {
+                                        has_flipbook = true;
+                                        let mode = if by == FlipbookKey::Angle { 2 } else { 1 };
+                                        let bits = flags
+                                            | (mode << 3)
+                                            | ((cols - 1) << 5)
+                                            | ((rows - 1) << 11);
+                                        SlotRaw {
+                                            u: [su, fb.fps, ou, layer as f32],
+                                            v: [(start * 4097 + n) as f32, sv, ov, bits as f32],
+                                        }
+                                    }
+                                }
+                            }
+                            None => SlotRaw {
+                                u: [u[0], u[1], u[2], layer as f32],
+                                v: [v[0], v[1], v[2], flags as f32],
+                            },
+                        };
+                        slots.push(raw);
                         ((slots.len() - 1) as f32, a)
                     }
                     _ => (-1.0, false),
@@ -1555,6 +1593,8 @@ impl MeshPass {
             let (map_slot, alpha_map) = slot(&m.map, false);
             let (emissive_slot, _) = slot(&m.emissive_map, false);
             let (occlusion_slot, _) = slot(&m.occlusion_map, true);
+            let (alpha_slot, _) = slot(&m.alpha_map, true);
+            let alpha_map = alpha_map || alpha_slot >= 0.0;
             let surface = r.surface.filter(|_| !r.unlit);
             surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
                 let c = working(sf.second_color(r.color), legacy);
@@ -1635,7 +1675,7 @@ impl MeshPass {
                     map_slot,
                     emissive_slot,
                     cutoff.map_or(add as u8 as f32, |c| 2.0 + c.clamp(0.0, 1.0)),
-                    occlusion_slot,
+                    (occlusion_slot + 1.0) + 128.0 * (alpha_slot + 1.0),
                 ],
                 water: m.water.as_ref().map_or([-1.0, 0.0, 0.0, 0.0], |w| {
                     [w.waves, w.scale, w.speed, w.reflect]
@@ -1678,6 +1718,7 @@ impl MeshPass {
         self.has_outline = has_outline;
         self.has_matte = has_matte;
         self.has_cutout = has_cutout;
+        self.has_flipbook = has_flipbook;
         map
     }
 
@@ -3325,6 +3366,8 @@ impl MeshPass {
                         || mt.surface.is_some()
                         || mt.emissive_map.is_some()
                         || mt.occlusion_map.is_some()
+                        || mt.alpha_map.is_some()
+                        || mt.map.as_ref().is_some_and(|m| m.flipbook.is_some())
                         || (node.color.is_some() && mt.map.is_some())
                 })
             {

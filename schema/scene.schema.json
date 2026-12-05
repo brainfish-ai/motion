@@ -1781,6 +1781,67 @@
       ],
       "type": "object"
     },
+    "Flipbook": {
+      "additionalProperties": false,
+      "description": "A texture atlas shown one frame at a time: frames run left to right,\nthen top to bottom.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/FlipbookKey",
+          "description": "What picks the frame: `time` (default) plays them at `fps` and\nloops; `angle` picks by the camera's direction around the object\n(frame 0 seen from the front, +z, going counter-clockwise seen from\nabove, for turntable impostors and 8-way sprites); `index` shows\n`frame` (switch it with a patch, e.g. on a click)."
+        },
+        "columns": {
+          "description": "Frames across the image.",
+          "format": "uint32",
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "fps": {
+          "description": "Frames per second for `time` (default 12).",
+          "format": "float",
+          "maximum": 240.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "frame": {
+          "description": "The frame shown for `index`, and the first frame for `time`.",
+          "format": "float",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "frames": {
+          "description": "Frames in use (default every cell, `columns * rows`), for a sheet\nwhose last row is not full.",
+          "format": "uint32",
+          "maximum": 4096,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rows": {
+          "description": "Frames down the image.",
+          "format": "uint32",
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "columns",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "FlipbookKey": {
+      "description": "What picks a flipbook's frame.",
+      "enum": [
+        "time",
+        "angle",
+        "index"
+      ],
+      "type": "string"
+    },
     "Flood": {
       "additionalProperties": false,
       "description": "Simulated water over an area centred on the node and aligned with world\nx and z: it pours in from `sources`, spills from `fill` blocks, flows\ndownhill around static bodies and over terrain, and floats dynamic\nbodies (see `buoyancy`). Simulated once on load with the bodies, so it\nscrubs like keyframes. The basin floor is the physics `ground` (or the\nnode's height without one); put the node at the floor's height.",
@@ -3578,6 +3639,17 @@
             "number",
             "null"
           ]
+        },
+        "alpha_map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Greyscale transparency mask, separate from the colour image: its red\nchannel multiplies opacity (white opaque, black see-through), with\nits own repeat, offset and flipbook. With `alpha_cutoff` it cuts\nholes (leaves, lace, chain-link); without, it blends (soft smoke,\nvignettes, fading decals)."
         },
         "bands": {
           "description": "Number of light bands for `toon` shading (2-8, default 3).",
@@ -7809,6 +7881,17 @@
       "additionalProperties": false,
       "description": "Where a texture lands on a surface: `uv' = rotate(uv * repeat) + offset`.",
       "properties": {
+        "flipbook": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Flipbook"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Treat the image as a grid of frames (a sprite sheet or impostor\natlas) and show one at a time. The frame fills the surface's UVs;\n`repeat` and `rotation` are ignored, `offset` still shifts it."
+        },
         "offset": {
           "description": "Shift in UV units, applied after repeat and rotation.",
           "items": {

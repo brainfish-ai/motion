@@ -37,7 +37,7 @@ struct Material {
     extra: vec4<f32>,    // clearcoat, iridescence, unlit, shading (0 pbr, 1 flat, n>=2 toon bands)
     emissive: vec4<f32>, // linear rgb, intensity
     outline: vec4<f32>,  // rgb, width (0 = none)
-    tex: vec4<f32>,      // map slot, emissive map slot (-1 none), additive, occlusion map slot (-1 none; uv1)
+    tex: vec4<f32>,      // map slot, emissive map slot (-1 none), additive, occlusion + 1 (uv1) + 128 * (alpha map + 1)
     water: vec4<f32>,    // waves (-1 not water), scale, speed, reflect
     layer: vec4<f32>,    // sheen rgb (packed, 0 none), sheen|clearcoat roughness (packed), specular, specular rgb (packed)
 };
@@ -103,18 +103,49 @@ fn sample_layer(st: vec2<f32>, layer: i32, dx: vec2<f32>, dy: vec2<f32>, flags: 
     return textureSampleGrad(tex_array, tex_samp, st, layer, dx, dy);
 }
 
+// Material tex.w holds two slots: occlusion map (uv1) and alpha map.
+fn occlusion_slot(w: f32) -> f32 {
+    return f32(u32(w) & 127u) - 1.0;
+}
+
+fn alpha_slot(w: f32) -> f32 {
+    return f32(u32(w) >> 7u) - 1.0;
+}
+
 // Sample texture slot `slot` (white when < 0). Explicit gradients, so it is
 // safe in non-uniform control flow; take duv_dx/duv_dy at the top of the
-// fragment shader. Linear colour unless the material is legacy.
-fn sample_map(slot: f32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>) -> vec4<f32> {
+// fragment shader. Linear colour unless the material is legacy. `inst` is
+// the instance's flags (`params.w`), which carry the camera's direction
+// around it for angle-keyed flipbooks.
+fn sample_map(slot: f32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f32) -> vec4<f32> {
     if (slot < 0.0) {
         return vec4<f32>(1.0);
     }
     let t = tex_slots.s[min(u32(slot + 0.5), MAX_TEX_SLOTS - 1u)];
-    let m = mat2x2<f32>(vec2<f32>(t.u.x, t.v.x), vec2<f32>(t.u.y, t.v.y));
+    var m = mat2x2<f32>(vec2<f32>(t.u.x, t.v.x), vec2<f32>(t.u.y, t.v.y));
+    var cell = vec2<f32>(0.0);
+    /*#if flipbook*/
+    // Flipbook slots (mode 1 time, 2 angle): u = (1/columns, fps, offset,
+    // layer), v = (start * 4097 + frames, 1/rows, offset, flags).
+    let fb = u32(t.v.w + 0.5);
+    let mode = (fb >> 3u) & 3u;
+    if (mode != 0u) {
+        m = mat2x2<f32>(vec2<f32>(t.u.x, 0.0), vec2<f32>(0.0, t.v.y));
+        let start = floor(t.v.x / 4097.0);
+        let n = max(t.v.x - start * 4097.0, 1.0);
+        var f = start + floor(frame.cam_pos.w * t.u.y);
+        if (mode == 2u) {
+            f = floor(f32(u32(inst) >> 4u) / 4096.0 * n + 0.5);
+        }
+        f = f - n * floor(f / n);
+        let cols = f32(((fb >> 5u) & 63u) + 1u);
+        let row = floor(f / cols);
+        cell = vec2<f32>((f - row * cols) * t.u.x, row * t.v.y);
+    }
+    /*#endif*/
 // #if motion-graphics
-    var st = m * uv + vec2<f32>(t.u.z, t.v.z);
-    let flags = u32(t.v.w + 0.5);
+    var st = m * uv + vec2<f32>(t.u.z, t.v.z) + cell;
+    let flags = u32(t.v.w + 0.5) & 7u;
     // Generated gradients don't tile: hold samples half a texel inside the
     // edge, so filtering never blends in the far side. Trilinear filtering
     // also reads the next coarser mip, whose half texel is one pixel's
@@ -126,8 +157,8 @@ fn sample_map(slot: f32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>) ->
     var c = sample_layer(st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy, flags);
     if ((flags & 1u) != 0u) {
 // #else
-    let st = m * uv + vec2<f32>(t.u.z, t.v.z);
-    let flags = u32(t.v.w + 0.5);
+    let st = m * uv + vec2<f32>(t.u.z, t.v.z) + cell;
+    let flags = u32(t.v.w + 0.5) & 7u;
     var c = sample_layer(st, i32(t.u.w + 0.5), m * duv_dx, m * duv_dy, flags);
     if ((flags & 1u) != 0u) {
 // #endif
@@ -185,6 +216,16 @@ fn vs_mesh(v: VsIn) -> VsOut {
     out.uv1 = v.uv1;
     out.tint = v.tint;
     out.params = v.params;
+    /*#if flipbook*/
+    // The camera's direction around the object (0..1 counter-clockwise from
+    // its +z, seen from above), in 4096 steps above the flag bits, for
+    // angle-keyed flipbooks.
+    let to_cam = frame.cam_pos.xyz - v.m3.xyz;
+    let lx = dot(to_cam, v.m0.xyz) / max(dot(v.m0.xyz, v.m0.xyz), 1e-12);
+    let lz = dot(to_cam, v.m2.xyz) / max(dot(v.m2.xyz, v.m2.xyz), 1e-12);
+    let az = fract(atan2(lx, lz) / (2.0 * PI) + 1.0);
+    out.params.w = floor(v.params.w + 0.5) + 16.0 * min(floor(az * 4096.0), 4095.0);
+    /*#endif*/
 // #if motion-graphics
     if (v.params.z > 1.5) {
         // A batch of shapes: the colour is packed into the uv (16 bits per channel).
@@ -233,7 +274,8 @@ fn vs_shadow_mask(v: VsIn) -> ShadowCut {
 @fragment
 fn fs_shadow_mask(in: ShadowCut) {
     let mat = materials.m[u32(in.params.x + 0.5)];
-    cut(mat.tex.z, mat.base.a * in.params.y * sample_map(mat.tex.x, in.uv, dpdx(in.uv), dpdy(in.uv)).a);
+    let a = sample_map(mat.tex.x, in.uv, dpdx(in.uv), dpdy(in.uv), 0.0).a * sample_map(alpha_slot(mat.tex.w), in.uv, dpdx(in.uv), dpdy(in.uv), 0.0).r;
+    cut(mat.tex.z, mat.base.a * in.params.y * a);
 }
 
 // Alpha mode (material tex.z): 0 normal, 1 additive, 2 + t a cut-out at
@@ -610,7 +652,8 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
         discard;
     }
-    let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy);
+    let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy, in.params.w);
+    let mask = sample_map(alpha_slot(mat.tex.w), in.uv, duv_dx, duv_dy, in.params.w).r;
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
         base = in.tint.rgb;
@@ -618,12 +661,12 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0));
+    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0));
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy).rgb;
+    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
     var n = normalize(in.normal);
     if (!front) {
@@ -646,10 +689,11 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let duv1_dx = dpdx(in.uv1);
     let duv1_dy = dpdy(in.uv1);
     let mat = materials.m[u32(in.params.x + 0.5)];
-    let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy);
+    let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy, in.params.w);
+    let mask = sample_map(alpha_slot(mat.tex.w), in.uv, duv_dx, duv_dy, in.params.w).r;
     // Baked ambient occlusion (red channel, glTF convention) on uv1: dims
     // only indirect light (environment and ambient), like three.js aoMap.
-    let ao = sample_map(mat.tex.w, in.uv1, duv1_dx, duv1_dy).r;
+    let ao = sample_map(occlusion_slot(mat.tex.w), in.uv1, duv1_dx, duv1_dy, in.params.w).r;
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
         base = in.tint.rgb;
@@ -657,12 +701,12 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a, 0.0, 1.0));
+    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0));
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy).rgb;
+    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
     if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
         discard;
     }

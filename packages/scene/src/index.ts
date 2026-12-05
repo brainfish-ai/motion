@@ -31,6 +31,7 @@ import type {
   Color,
   Easing,
   Constraint,
+  Flipbook,
   Geometry,
   Html,
   Ik,
@@ -54,6 +55,7 @@ import type {
   Svg,
   SvgBone,
   Text,
+  TextureMap,
   Track,
   TraceData,
   Vec2,
@@ -153,6 +155,26 @@ export function text(content: string, options: Omit<Text, "content"> = {}): Text
 /** A named material for `scene.materials`. */
 export function material(material: Material): Material {
   return material;
+}
+
+/**
+ * A texture map that shows one frame of a sprite sheet or impostor atlas at a time, for
+ * `map`, `alpha_map` or `emissive_map`. Frames run left to right, then top to bottom.
+ *
+ * - `flipbook("fire", 4, 4, { fps: 24 })` plays and loops on scene time.
+ * - `flipbook("knight", 8, 1, { by: "angle" })` picks by the camera's direction around the
+ *   node (frame 0 from the front, +z), for turntable impostors and 8-way sprites.
+ * - `flipbook("faces", 4, 2, { by: "index", frame: 3 })` holds one frame; switch it
+ *   with a patch (`patch.replace("/materials/face/map/flipbook/frame", 5)`).
+ */
+export function flipbook(
+  texture: string,
+  columns: number,
+  rows: number,
+  options: Omit<Flipbook, "columns" | "rows"> & { offset?: [number, number] } = {},
+): TextureMap {
+  const { offset, ...rest } = options;
+  return { texture, ...(offset ? { offset } : {}), flipbook: { columns, rows, ...rest } };
 }
 
 /** A light for `scene.lighting.lights`: `{ point: {...} }`, `{ spot: {...} }`, ... */

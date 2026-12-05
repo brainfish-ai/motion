@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boneChain, bristle, brush, cubicBezier, defineScene, duskPalette, inked, pixelArt, key, mesh, paper, patch, shape, sound, spring, steps, text, track, watercolor, wiggle } from "../src/index.ts";
+import { boneChain, bristle, brush, cubicBezier, defineScene, duskPalette, flipbook, inked, pixelArt, key, mesh, paper, patch, shape, sound, spring, steps, text, track, watercolor, wiggle } from "../src/index.ts";
 
 test("helpers build the plain JSON document", () => {
   const scene = defineScene({
@@ -82,4 +82,18 @@ test("pixelArt keeps the defaults and applies overrides", () => {
   assert.equal(look.supersample, 2);
   assert.equal(look.dither, 0);
   assert.ok(duskPalette.length >= 2 && duskPalette.length <= 32);
+});
+
+test("flipbook() builds a sprite-sheet texture map", () => {
+  assert.deepEqual(flipbook("fire", 4, 4, { fps: 24 }), { texture: "fire", flipbook: { columns: 4, rows: 4, fps: 24 } });
+  assert.deepEqual(flipbook("knight", 8, 1, { by: "angle", offset: [0, 0.5] }), {
+    texture: "knight",
+    offset: [0, 0.5],
+    flipbook: { columns: 8, rows: 1, by: "angle" },
+  });
+  const scene = defineScene({
+    textures: { mask: { src: "mask.png" } },
+    materials: { smoke: { alpha_map: flipbook("mask", 4, 2, { by: "index", frame: 3 }), alpha_cutoff: 0.4 } },
+  });
+  assert.equal(scene.materials?.smoke.alpha_map?.flipbook?.frame, 3);
 });
