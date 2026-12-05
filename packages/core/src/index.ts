@@ -98,10 +98,9 @@ type Patch = PatchOp | PatchOp[] | string;
 /** Floats per transform override record: node, position xyz, rotation xyz (degrees), scale xyz. */
 export const OVERRIDE_LEN = 10;
 
-/** Morph weight calls the authoring, WebGL2, splat and physics bundles add (the lean player has no models). */
+/** Morph weights, in the authoring, WebGL2, splat and physics bundles (the lean player has no models). */
 interface MorphEngine {
   set_morph_weight?(node: number, target: string, weight: number): void;
-  clear_morph_weights?(node: number): void;
 }
 
 const KIND_MOVE = 1;
@@ -423,11 +422,8 @@ export class Player {
     const engine = this.engine as Engine & MorphEngine;
     const node = this.nodeIndex(id);
     if (node < 0 || !engine.set_morph_weight) return false;
-    if (!weights) {
-      engine.clear_morph_weights?.(node);
-      return true;
-    }
-    for (const [target, w] of Object.entries(weights)) engine.set_morph_weight(node, target, w ?? Number.NaN);
+    // An empty target name clears all of the node's weights.
+    for (const [target, w] of Object.entries(weights ?? { "": null })) engine.set_morph_weight(node, target, w ?? NaN);
     return true;
   }
 
