@@ -141,11 +141,11 @@ import { pointerGaze, type PointerGaze } from "@motion-sdk/scene/gaze";
 export const gaze: PointerGaze = pointerGaze({
   // Eye positions are relative to their parent, the head.
   eyes: [
-    { node: "eye_l", position: [-0.093, 0.434, 0.234], maxYaw: 16, maxPitch: 10 },
-    { node: "eye_r", position: [0.098, 0.435, 0.234], maxYaw: 16, maxPitch: 10 },
+    { node: "eye_l", position: [-0.093, 0.434, 0.234], maxYaw: 11, maxPitch: 7 },
+    { node: "eye_r", position: [0.098, 0.435, 0.234], maxYaw: 11, maxPitch: 7 },
   ],
-  head: { node: "head", position: [-0.092, 0.373, -0.3], maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.7 },
-  lids: [{ node: "lid_l", position: [-0.093, 0.434, 0.234], closed: [58, 0, 0], followDown: 0.3 }],
+  head: { node: "head", position: [-0.092, 0.373, -0.3], maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.55 },
+  lids: [{ node: "lid_l", position: [-0.093, 0.434, 0.234], closed: [58, 0, 0], followDown: 0.12 }],
   tilt: { node: "portrait", maxYaw: 2.5, maxPitch: 1.5 },
   idleAfter: 3,
 });
@@ -168,7 +168,9 @@ const eyes = gazeControls(player, canvas, gaze);
 - The eyes are smoothed (`smoothing`, seconds), with small saccades (`saccade`, degrees).
 - **Head:** an optional `head` node turns (`maxYaw`), nods (`maxPitch`) and leans toward the pointer's side (`maxRoll`, degrees) on a critically damped spring that settles in about `lag` seconds. The eyes lead: they turn first, past their own range if needed, then ease back in their sockets as the head catches up, so the gaze direction stays on the pointer. Parent the eyes and lids to the head node and give their positions relative to it. To turn a head in a flat picture, skin the head's part of the picture to two bones (a fixed anchor and the head) with weights that are 1 over the whole head and fade out down the neck. For it to turn like a head rather than bend like a sheet: cut the head free of the background along its outline, so the background does not stretch with it, and put the background, painted in behind the head, on a mesh just behind; give the head depth in realistic proportion (a face stands about half the head's width in front of its outline), not a shallow relief; and put the head bone's pivot at the outline's depth, so the outline stays put while the face swings across. The Mona Lisa demo bakes all of this offline on a CPU from the painting with a monocular depth model, face landmarks and inpainting (`examples/gen/gen_mona_lisa_depth.py`, `examples/gen/gen_mona_lisa_painting.py`).
 - **Idle:** a mouse resting anywhere on the page keeps the gaze. `idleAfter` seconds after the mouse leaves the page, the window loses focus or a finger lifts, the eyes and head ease back to centre.
-- Lids can follow the gaze down (`followDown`, the share of `closed` applied when looking fully down).
+- Lids can follow the gaze down (`followDown`, the share of `closed` applied when looking fully down). Keep the lid's turn close to the eye's own (`followDown × closed[0]` ≈ the eye's `maxPitch`): a lid that drops further than the eye shows its edge across the iris.
+- A catchlight is a reflection on the cornea, not a mark on the iris: give it its own entry in `eyes` with about half the eye's range, so it moves with the eye but less.
+- In a picture, keep the eyes' own range modest (about 10–12°): an eyeball textured from the painting only has the painted eye on its front, and the further it turns (the eyes lead the head, by up to 1.35× `maxYaw`), the more of the made-up rest of the ball comes into the opening.
 - Eyelid nodes blink at random intervals (`blinkEvery`), swinging by their `closed` rotation. `blink()` blinks once.
 - `lookAt(x, y)` points the eyes at a canvas-relative position (-1..1), `gaze()` reads the current gaze, `enabled` pauses following, and `dispose()` removes the listeners and clears the overrides.
 
