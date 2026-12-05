@@ -3495,6 +3495,16 @@
             "null"
           ]
         },
+        "clearcoat_roughness": {
+          "description": "Roughness of the clearcoat layer, 0..1 (default 0.05, a mirror-like\nlacquer; glTF `clearcoatRoughnessFactor`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "color": {
           "anyOf": [
             {
@@ -3649,6 +3659,58 @@
             }
           ],
           "description": "Lighting model: `pbr` (default), `flat` (faceted matte, like\nthree.js flatShading) or `toon` (banded matte)."
+        },
+        "sheen": {
+          "description": "Soft sheen on top, 0..1: the bright rim that velvet, felt, suede and\npeach fuzz catch at grazing angles (glTF `KHR_materials_sheen`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sheen_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Colour of the sheen (default white)."
+        },
+        "sheen_roughness": {
+          "description": "How far the sheen spreads from the rim, 0..1 (default 0.5).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "specular": {
+          "description": "Strength of a non-metal's reflections, 0..1 (default 1; 0 removes\nthem, for chalky or dusty surfaces; glTF `KHR_materials_specular`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "specular_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tint of a non-metal's reflections head-on (default white; glTF\n`specularColorFactor`). Grazing reflections stay white."
         },
         "surface": {
           "anyOf": [

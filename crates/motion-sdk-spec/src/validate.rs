@@ -1234,6 +1234,10 @@ fn check_materials(cx: &mut Ctx) {
             ("roughness", m.roughness),
             ("transmission", m.transmission),
             ("clearcoat", m.clearcoat),
+            ("clearcoat_roughness", m.clearcoat_roughness),
+            ("sheen", m.sheen),
+            ("sheen_roughness", m.sheen_roughness),
+            ("specular", m.specular),
             ("iridescence", m.iridescence),
             ("opacity", m.opacity),
         ];
@@ -4139,6 +4143,25 @@ mod tests {
             Mode::Streaming,
         );
         assert!(bare[0].suggested_fix.contains("\"preset:chrome\""));
+    }
+
+    #[test]
+    fn material_layer_ranges_are_checked() {
+        let i = issues(
+            json!({"materials": {"felt": {"sheen": 1.5, "specular": -0.2, "clearcoat_roughness": 0.3}}}),
+            Mode::Final,
+        );
+        let fixes: Vec<_> = i
+            .iter()
+            .filter(|i| i.code == "out_of_range")
+            .map(|i| i.suggested_fix.as_str())
+            .collect();
+        assert!(
+            fixes.contains(&"{\"op\":\"replace\",\"path\":\"/materials/felt/sheen\",\"value\":1}")
+        );
+        assert!(fixes
+            .contains(&"{\"op\":\"replace\",\"path\":\"/materials/felt/specular\",\"value\":0}"));
+        assert_eq!(fixes.len(), 2, "{fixes:?}");
     }
 
     #[test]
