@@ -1100,6 +1100,19 @@
         },
         {
           "additionalProperties": false,
+          "description": "Turn in 3D so an axis points at another node, keeping a second\naxis toward world up (Blender's Track To): heads, eyes, cameras,\nturrets and spotlights in 3D scenes.",
+          "properties": {
+            "look_at": {
+              "$ref": "#/$defs/LookAt"
+            }
+          },
+          "required": [
+            "look_at"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Clamp the node's in-plane turn relative to its parent.",
           "properties": {
             "limit": {
@@ -3430,6 +3443,65 @@
         "rotation"
       ],
       "type": "object"
+    },
+    "LookAt": {
+      "additionalProperties": false,
+      "description": "Turn in 3D so `axis` points at `at`, rolled so the node's up axis\n(local +Y, or +Z when `axis` is along Y) stays as close to `up` as it\ncan.",
+      "properties": {
+        "at": {
+          "description": "Node to look at.",
+          "type": "string"
+        },
+        "axis": {
+          "$ref": "#/$defs/LookAxis",
+          "description": "The node's own axis that points (default `z`: glTF models and\nmost meshes face +Z)."
+        },
+        "influence": {
+          "description": "0..1: how far it turns toward the target.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "up": {
+          "description": "World direction the node's up axis keeps toward (default +Y).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "type": "object"
+    },
+    "LookAxis": {
+      "description": "The local axis a `look_at` points.",
+      "oneOf": [
+        {
+          "enum": [
+            "x",
+            "y",
+            "neg_x",
+            "neg_y"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "z",
+          "description": "Local +Z (default).",
+          "type": "string"
+        },
+        {
+          "const": "neg_z",
+          "description": "Local -Z (cameras and lights look down -Z).",
+          "type": "string"
+        }
+      ]
     },
     "LoopMode": {
       "oneOf": [

@@ -37,6 +37,7 @@ import type {
   Keyframe,
   Light,
   Limit,
+  LookAt,
   Material,
   Mesh,
   MoveDirection,
@@ -609,6 +610,11 @@ export function attach(to: string, options: Omit<Attach, "to"> = {}): Constraint
 /** Turn so the node's +x (or `axis`) points at `at`. */
 export function aim(at: string, options: Omit<Aim, "at"> = {}): Constraint {
   return { aim: { at, ...options } };
+}
+
+/** Turn in 3D so the node's +z (or `axis`) points at `at`, keeping its up axis toward `up` (default +y). */
+export function lookAt(at: string, options: Omit<LookAt, "at"> = {}): Constraint {
+  return { look_at: { at, ...options } };
 }
 
 /** Clamp the node's turn relative to its parent to `[min, max]` degrees. */
