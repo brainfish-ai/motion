@@ -38,6 +38,8 @@ materials: {
 }
 ```
 
+<LiveExample id="material-layers-live" caption="Velvet (sheen, sheen_roughness), glaze (specular) and lacquer (clearcoat_roughness). Drag the sliders and orbit to watch the highlights move." />
+
 Sheen is an approximation: the Charlie distribution for lights, with a fixed estimate of how much light the sheen takes from the base and a simple grazing-angle term for ambient light, rather than the Khronos lookup tables. `transmission` is also an approximation: it refracts the environment, not the objects behind it.
 
 ## Stylised Shading

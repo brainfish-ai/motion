@@ -7,12 +7,14 @@
 // Showcase demos set `orbit` (the camera starts there and you can orbit,
 // zoom and pan it with @motion-sdk/core/controls), `views` (fly-to camera
 // buttons), `director` (a button that hands the camera back to the scene's
-// shots) and `credit` (asset attribution shown under the stage).
+// shots) and `credit` (asset attribution shown under the stage). `pointer`
+// and `actions` read the example's exports of those names (lib/live.ts):
+// empties that follow the pointer, and buttons that patch the scene.
 /**
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
  * @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number,
  *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
- *   views?: (View & { label: string })[], director?: boolean, gaze?: boolean, credit?: { text: string, href: string, license: string, licenseHref: string, note?: string, label?: string } }} Demo
+ *   views?: (View & { label: string })[], director?: boolean, gaze?: boolean, pointer?: boolean, actions?: boolean, hint?: string, credit?: { text: string, href: string, license: string, licenseHref: string, note?: string, label?: string } }} Demo
  */
 
 // Littlest Tokyo (both showcase demos): camera limits and fly-to views.
@@ -33,6 +35,7 @@ export const demos = [
   { id: "littlest-tokyo", title: "Littlest Tokyo", category: "Showcase", description: "The three.js keyframe example, ported: a 4K-textured diorama with baked occlusion and its own animation clip. Drag to orbit, scroll or pinch to zoom right in. Model by Glen Fox, CC BY 4.0.", href: "/docs/features/models", poster: "/renders/demos/littlest-tokyo.webp", still: 3, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, credit: TOKYO_CREDIT },
   { id: "tokyo-after-dark", title: "Tokyo after dark", category: "Showcase", description: "Our night-time take on the same diorama: shops flicker on, neon spills onto wet streets, rain catches the glow, and a three-shot camera plays until you grab the view.", href: "/docs/features/models", poster: "/renders/demos/tokyo-after-dark.webp", still: 5, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, director: true, credit: TOKYO_CREDIT },
   { id: "mona-lisa-eyes", title: "Mona Lisa", category: "Showcase", description: "The Mona Lisa in a gilded frame, with real 3D eyes that follow your mouse, your finger on a phone, or the phone's tilt. Her eyes lead and her head turns, nods and leans after them; she blinks now and then, and the frame tilts a little toward you.", href: "/docs/reference/player", poster: "/renders/demos/mona-lisa-eyes.webp", still: 0, gaze: true, credit: MONA_CREDIT },
+  { id: "pip", title: "Pip says hi", category: "Showcase", description: "A hand-authored toy character, rigged like a Blender export. Its body is a skinned glTF whose clips crossfade when you pick a mood; its mouth, brows and eyes are shape keys; and three look_at constraints turn its eyes, head and body toward your pointer. Knit and fuzz get sheen, the eyes and shoes clearcoat.", href: "/docs/features/models#blending-clips", poster: "/renders/demos/pip.webp", pointer: true, actions: true, hint: "Move your mouse or touch the stage: Pip looks at you. Keys 1 to 4 pick a mood." },
   { id: "interactive-state-machine", title: "Interactive CTA orb", category: "Interactive", description: "Hover and click drive a state machine. Try it once the scene is playing.", href: "/docs/features/state-machines", poster: "/renders/demos/interactive-state-machine.gif" },
   { id: "orbital-booster", title: "Heavy-lift booster", category: "Characters & Worlds", description: "A hand-authored two-stage orbital booster on a dusk launch pad, with a lathed ogive fairing, lathed engine bells and extruded landing legs from the modelling kit. Seven seconds from ignition to climb. Not model output.", href: "/docs/features/modelling", poster: "/renders/demos/orbital-booster.webp", gif: [1.7, 5] },
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },
@@ -44,3 +47,7 @@ export const demos = [
   { id: "physics-flood", title: "Flash flood", category: "Physics", description: "Water rushes through a scene and carries debris with it.", href: "/docs/features/physics", poster: "/renders/demos/physics-flood.gif" },
   { id: "physics-hand", title: "Articulated hand", category: "Physics", description: "A jointed hand closes and opens with physical contact.", href: "/docs/features/physics", poster: "/renders/demos/physics-hand.gif" },
 ]
+
+// Live examples on docs pages: <LiveExample id="..." /> runs
+// examples/ts/live/<id>.ts with the controls from its `live` export.
+export const liveExamples = ["shape-keys-face", "clip-crossfade", "material-layers-live", "alpha-flipbook", "skinned-splats", "look-at"]

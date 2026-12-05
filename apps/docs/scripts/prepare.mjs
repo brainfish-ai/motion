@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { codeToHtml } from "shiki"
-import { demos } from "../lib/demos.mjs"
+import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
 
@@ -81,8 +81,27 @@ for (const demo of demos) {
   // Pointer gaze (eyes that follow the pointer): examples may export `gaze`,
   // which the demo stage passes to @motion-sdk/core/gaze.
   if (mod.gaze && typeof mod.gaze === "object") write(`demos/${demo.id}.gaze.json`, JSON.stringify(mod.gaze))
+  // Pointer follow and mood buttons (lib/live.ts): `pointer` and `actions` exports.
+  if (mod.pointer && typeof mod.pointer === "object") write(`demos/${demo.id}.pointer.json`, JSON.stringify(mod.pointer))
+  if (mod.actions && typeof mod.actions === "object") write(`demos/${demo.id}.actions.json`, JSON.stringify(mod.actions))
   // Highlighted like the docs' code blocks (same themes as lib/source.ts).
   write(`demos/${demo.id}.html`, await codeToHtml(code, {
+    lang: "ts", themes: { light: "github-light-default", dark: "github-dark-default" }, defaultColor: false,
+  }))
+}
+
+// Live examples on docs pages (<LiveExample id="..." />): each module in
+// examples/ts/live/ exports a scene and its `live` controls (lib/live.ts),
+// written to public/live/<id>.json and <id>.live.json with highlighted source.
+for (const id of liveExamples) {
+  const file = path.join(repoRoot, "examples/ts/live", `${id}.ts`)
+  const mod = await import(pathToFileURL(file).href)
+  const scene = mod.default ?? mod.scene
+  if (!scene || typeof scene !== "object") throw new Error(`examples/ts/live/${id}.ts has no default or \`scene\` export`)
+  write(`live/${id}.json`, JSON.stringify(scene))
+  write(`live/${id}.live.json`, JSON.stringify(mod.live ?? {}))
+  const code = readFileSync(file, "utf8").trimEnd() + "\n"
+  write(`live/${id}.html`, await codeToHtml(code, {
     lang: "ts", themes: { light: "github-light-default", dark: "github-dark-default" }, defaultColor: false,
   }))
 }
