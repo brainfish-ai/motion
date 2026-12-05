@@ -50,6 +50,44 @@ struct Target {
     normal: Vec<[f32; 3]>,
 }
 
+/// A clip mixed over the main one (see [`Playback`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Layer {
+    /// Clip index (past the last clip: ignored).
+    pub clip: usize,
+    /// Clip time in seconds, before looping or clamping.
+    pub time: f32,
+    pub looped: bool,
+    /// 0..1: how far a blend moves toward this clip's pose, or how much of
+    /// an additive clip's motion is added.
+    pub weight: f32,
+    /// Add the motion relative to the clip's first key instead of blending.
+    pub additive: bool,
+}
+
+/// What a model plays this frame: a main clip (an index past the last clip
+/// is the rest pose) at `time`, then `layers` mixed over it in order. Only
+/// the nodes a layer's clip animates are affected; morph weights come from
+/// the main clip.
+#[derive(Debug, Clone, Copy)]
+pub struct Playback<'a> {
+    pub clip: usize,
+    pub time: f32,
+    pub looped: bool,
+    pub layers: &'a [Layer],
+}
+
+impl From<(usize, f32, bool)> for Playback<'static> {
+    fn from((clip, time, looped): (usize, f32, bool)) -> Self {
+        Self {
+            clip,
+            time,
+            looped,
+            layers: &[],
+        }
+    }
+}
+
 /// What [`Model::posed_changed`] remembers between calls: the last node
 /// matrices and morph weights, so only parts that moved are rewritten.
 #[derive(Debug, Clone, Default)]
@@ -318,11 +356,10 @@ impl Model {
         let mut out = self.select(name, fit);
         if self.has_morph(name) {
             let mut posed = Vec::with_capacity(out.vertices.len());
-            let rest = (usize::MAX, 0.0, false);
             self.posed_changed(
                 name,
                 fit,
-                rest,
+                (usize::MAX, 0.0, false).into(),
                 morph,
                 &mut PoseCache::default(),
                 &mut posed,
@@ -390,7 +427,7 @@ impl Model {
         self.posed_changed(
             name,
             fit,
-            (clip, time, looped),
+            (clip, time, looped).into(),
             &no_morph,
             &mut PoseCache::default(),
             out,
@@ -412,14 +449,14 @@ impl Model {
         &self,
         name: Option<&str>,
         fit: Option<f32>,
-        (clip, time, looped): (usize, f32, bool),
+        play: Playback<'_>,
         morph: MorphFn<'_>,
         cache: &mut PoseCache,
         out: &mut Vec<Vertex>,
         mut ranges: Option<&mut Vec<(usize, usize)>>,
     ) {
-        let (world, t) = self.pose(clip, time, looped);
-        let clip = self.clips.get(clip);
+        let (world, t) = self.pose(&play);
+        let clip = self.clips.get(play.clip);
         let (c, s) = self.fitting(name, fit).unwrap_or((Vec3::ZERO, 1.0));
         let fresh = out.is_empty() || cache.mats.len() != world.len();
         if fresh {
@@ -539,25 +576,58 @@ impl Model {
         self.picked(name).any(|p| !p.targets.is_empty())
     }
 
-    /// World matrices of every glTF node with clip `clip` applied at `time`,
-    /// and the clip time it sampled.
-    fn pose(&self, clip: usize, time: f32, looped: bool) -> (Vec<Mat4>, f32) {
-        let Some(c) = self.clips.get(clip) else {
-            return (world_from(&self.nodes), 0.0);
-        };
+    /// World matrices of every glTF node posed by `play` (its main clip,
+    /// then its layers), and the main clip time it sampled.
+    fn pose(&self, play: &Playback<'_>) -> (Vec<Mat4>, f32) {
         let mut nodes = self.nodes.clone();
-        let t = if looped && c.duration > 0.0 {
-            time.rem_euclid(c.duration)
-        } else {
-            time.clamp(0.0, c.duration)
-        };
-        for ch in c.channels.iter().filter(|ch| ch.path != 3) {
-            let v = ch.sample(t);
-            let j = &mut nodes[ch.node];
-            match ch.path {
-                0 => j.t = Vec3::new(v[0], v[1], v[2]),
-                1 => j.r = Quat::from_array(v).normalize(),
-                _ => j.s = Vec3::new(v[0], v[1], v[2]),
+        let mut t = 0.0;
+        if let Some(c) = self.clips.get(play.clip) {
+            t = c.wrap(play.time, play.looped);
+            for ch in c.channels.iter().filter(|ch| ch.path != 3) {
+                let v = ch.sample(t);
+                let j = &mut nodes[ch.node];
+                match ch.path {
+                    0 => j.t = Vec3::new(v[0], v[1], v[2]),
+                    1 => j.r = Quat::from_array(v).normalize(),
+                    _ => j.s = Vec3::new(v[0], v[1], v[2]),
+                }
+            }
+        }
+        for l in play.layers {
+            let w = l.weight.clamp(0.0, 1.0);
+            let Some(c) = self.clips.get(l.clip).filter(|_| w > 0.0) else {
+                continue;
+            };
+            let lt = c.wrap(l.time, l.looped);
+            for ch in c.channels.iter().filter(|ch| ch.path != 3) {
+                let v = ch.sample(lt);
+                let j = &mut nodes[ch.node];
+                if l.additive {
+                    // Motion relative to the clip's first key.
+                    let v0 = ch.sample(ch.times.first().copied().unwrap_or(0.0));
+                    match ch.path {
+                        0 => {
+                            j.t +=
+                                (Vec3::new(v[0], v[1], v[2]) - Vec3::new(v0[0], v0[1], v0[2])) * w
+                        }
+                        1 => {
+                            let d = Quat::from_array(v0).normalize().inverse()
+                                * Quat::from_array(v).normalize();
+                            j.r = (j.r * Quat::IDENTITY.slerp(d, w)).normalize();
+                        }
+                        _ => {
+                            let ratio = Vec3::new(v[0], v[1], v[2])
+                                / Vec3::new(v0[0], v0[1], v0[2]).max(Vec3::splat(1e-6));
+                            j.s *= Vec3::ONE.lerp(ratio, w);
+                        }
+                    }
+                } else {
+                    match ch.path {
+                        0 => j.t = j.t.lerp(Vec3::new(v[0], v[1], v[2]), w),
+                        1 => j.r = j.r.slerp(Quat::from_array(v).normalize(), w).normalize(),
+                        _ => j.s = j.s.lerp(Vec3::new(v[0], v[1], v[2]), w),
+                    }
+                }
             }
         }
         (world_from(&nodes), t)
@@ -578,6 +648,17 @@ impl Model {
 
     pub fn triangle_count(&self) -> usize {
         self.parts.iter().map(|p| p.indices.len() / 3).sum()
+    }
+}
+
+impl Clip {
+    /// Clip time for `time`: looped, or held at the ends.
+    fn wrap(&self, time: f32, looped: bool) -> f32 {
+        if looped && self.duration > 0.0 {
+            time.rem_euclid(self.duration)
+        } else {
+            time.clamp(0.0, self.duration)
+        }
     }
 }
 

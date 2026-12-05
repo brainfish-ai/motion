@@ -66,8 +66,83 @@ struct SplatUniform {
     extra: [f32; 4],
 }
 
+/// A cloud sampled from models that play a clip: where each bound splat
+/// sits on its model, re-placed whenever scene time moves.
+struct Skin {
+    binds: Arc<Vec<bake::Bind>>,
+    /// Per mesh input (as baked); `None` for inputs that don't play.
+    inputs: Vec<Option<SkinInput>>,
+    posed: Vec<Vec<crate::geometry::Vertex>>,
+    /// Scene time the splats were last placed for.
+    at: Option<f32>,
+}
+
+struct SkinInput {
+    model: Arc<crate::model::Model>,
+    name: Option<String>,
+    fit: Option<f32>,
+    clip: usize,
+    anim: motion_sdk_spec::ModelAnimation,
+    position: Vec3,
+    rot: glam::Mat3,
+    scale: f32,
+}
+
+impl Skin {
+    /// Move the bound splats in `base` to their surface at scene `time`.
+    /// Returns whether anything moved.
+    fn place(&mut self, time: f32, base: &mut [RawSplat]) -> bool {
+        if self.at == Some(time) {
+            return false;
+        }
+        self.at = Some(time);
+        for (k, inp) in self.inputs.iter().enumerate() {
+            if let Some(i) = inp {
+                let a = &i.anim;
+                i.model.posed(
+                    i.name.as_deref(),
+                    i.fit,
+                    i.clip,
+                    a.offset + time * a.speed,
+                    a.looped,
+                    &mut self.posed[k],
+                );
+            }
+        }
+        for b in self.binds.iter() {
+            let (Some(Some(i)), Some(v)) = (
+                self.inputs.get(b.input as usize),
+                self.posed.get(b.input as usize),
+            ) else {
+                continue;
+            };
+            let Some(s) = base.get_mut(b.slot as usize) else {
+                continue;
+            };
+            let [Some(v0), Some(v1), Some(v2)] = b.tri.map(|t| v.get(t as usize)) else {
+                continue;
+            };
+            let mix = |f: fn(&crate::geometry::Vertex) -> [f32; 3]| {
+                Vec3::from(f(v0)) * (1.0 - b.u - b.w)
+                    + Vec3::from(f(v1)) * b.u
+                    + Vec3::from(f(v2)) * b.w
+            };
+            let p = i.position + i.rot * (mix(|v| v.position) * i.scale);
+            let n = (i.rot * mix(|v| v.normal))
+                .try_normalize()
+                .unwrap_or(Vec3::Y);
+            *s = RawSplat::new(p, n, b.size[0], b.size[1], s.color);
+        }
+        true
+    }
+}
+
+/// A baked cloud and the bindings of its splats on playing models.
+type Baked = (Arc<Vec<RawSplat>>, Arc<Vec<bake::Bind>>);
+
 struct Item {
     node: u32,
+    skin: Option<Skin>,
     base: Arc<Vec<RawSplat>>,
     falloff: f32,
     scale: f32,
@@ -107,8 +182,9 @@ pub(crate) struct SplatPass {
     items: Vec<Item>,
     /// Items far to near, for this frame.
     order: Vec<usize>,
-    /// Procedural splats already baked, by node and spec.
-    baked: HashMap<String, Arc<Vec<RawSplat>>>,
+    /// Procedural splats already baked, by node and spec, with the
+    /// bindings of splats on models that play a clip.
+    baked: HashMap<String, Baked>,
     /// Loaded files by `src` (colours converted to the working space).
     files: HashMap<String, Arc<Vec<RawSplat>>>,
     /// Loaded glTF models by `src`, for `meshes`.
@@ -262,7 +338,9 @@ impl SplatPass {
             };
             let mut all: Vec<RawSplat> = Vec::new();
             let mut base: Option<Arc<Vec<RawSplat>>> = None;
+            let mut skin: Option<Skin> = None;
             let mut inputs: Vec<bake::MeshInput> = Vec::new();
+            let mut skins: Vec<Option<SkinInput>> = Vec::new();
             for m in &sp.meshes {
                 let Some(model) = self.models.get(&m.src) else {
                     if !self.wanted.contains(&m.src) {
@@ -270,19 +348,29 @@ impl SplatPass {
                     }
                     continue;
                 };
-                if m.parts.is_empty() {
+                let names: Vec<Option<&String>> = if m.parts.is_empty() {
+                    vec![None]
+                } else {
+                    m.parts.keys().map(Some).collect()
+                };
+                for name in names {
                     inputs.push(bake::MeshInput {
-                        data: model.select(None, m.fit),
+                        data: model.select(name.map(String::as_str), m.fit),
                         spec: m,
-                        part: Default::default(),
+                        part: name.map(|n| m.parts[n].clone()).unwrap_or_default(),
                     });
-                }
-                for (name, part) in &m.parts {
-                    inputs.push(bake::MeshInput {
-                        data: model.select(Some(name), m.fit),
-                        spec: m,
-                        part: part.clone(),
-                    });
+                    skins.push(m.animation.as_ref().and_then(|a| {
+                        Some(SkinInput {
+                            clip: model.clip(a.clip.as_deref())?,
+                            model: model.clone(),
+                            name: name.cloned(),
+                            fit: m.fit,
+                            anim: a.clone(),
+                            position: Vec3::from(m.position),
+                            rot: bake::euler(m.rotation),
+                            scale: m.scale,
+                        })
+                    }));
                 }
             }
             if !sp.shapes.is_empty() || !inputs.is_empty() {
@@ -297,11 +385,12 @@ impl SplatPass {
                     inputs.len()
                 );
                 let legacy = self.legacy;
-                let cloud = self
+                let (cloud, binds) = self
                     .baked
                     .entry(key.clone())
                     .or_insert_with(|| {
                         let mut out = Vec::new();
+                        let mut binds = Vec::new();
                         bake::sample(
                             &sp.shapes,
                             sp.spacing,
@@ -318,12 +407,21 @@ impl SplatPass {
                             sp.light.as_ref(),
                             &|c| working(c, legacy),
                             &mut out,
+                            &mut binds,
                         );
-                        Arc::new(out)
+                        (Arc::new(out), Arc::new(binds))
                     })
                     .clone();
                 keep.push(key);
                 base = Some(cloud);
+                if !binds.is_empty() {
+                    skin = Some(Skin {
+                        binds,
+                        posed: skins.iter().map(|_| Vec::new()).collect(),
+                        inputs: skins,
+                        at: None,
+                    });
+                }
             }
             let file = sp.src.as_ref().and_then(|s| {
                 let f = self.files.get(s).cloned();
@@ -344,8 +442,9 @@ impl SplatPass {
             if cloud.is_empty() {
                 continue;
             }
-            self.items
-                .push(Self::item(device, queue, &self.bgl, i as u32, cloud, sp));
+            let mut item = Self::item(device, queue, &self.bgl, i as u32, cloud, sp);
+            item.skin = skin;
+            self.items.push(item);
         }
         self.baked.retain(|k, _| keep.contains(k));
     }
@@ -386,6 +485,7 @@ impl SplatPass {
         let middle = middle(&base);
         Item {
             node,
+            skin: None,
             falloff: sp.falloff,
             scale: sp.scale,
             opacity: sp.opacity,
@@ -427,6 +527,16 @@ impl SplatPass {
                 params: [viewport[0] as f32, viewport[1] as f32, it.falloff, opacity],
                 extra: [it.scale, 0.0, 0.0, 0.0],
             };
+            if let Some(sk) = &mut it.skin {
+                if sk.place(
+                    frame.time as f32,
+                    Arc::make_mut(&mut it.base).as_mut_slice(),
+                ) {
+                    it.middle = middle(&it.base);
+                    it.last = None;
+                    it.dirty.set(true);
+                }
+            }
             if it.hard() {
                 continue;
             }
@@ -454,8 +564,13 @@ impl SplatPass {
                 continue;
             }
             queue.write_buffer(&it.uniform, 0, bytemuck::bytes_of(&it.uni));
-            if !it.hard() && it.dirty.get() {
-                queue.write_buffer(&it.buffer, 0, bytemuck::cast_slice(&it.sorted));
+            if it.dirty.get() {
+                let data = if it.hard() {
+                    &it.base[..]
+                } else {
+                    &it.sorted[..]
+                };
+                queue.write_buffer(&it.buffer, 0, bytemuck::cast_slice(data));
                 it.dirty.set(false);
             }
         }
