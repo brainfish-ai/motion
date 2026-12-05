@@ -126,10 +126,12 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
   const outline = { l: sockets.l.map(toScreen), r: sockets.r.map(toScreen) };
   // A patch of her face down the nose bridge: it moves with the head only.
   const [fx, fy] = toScreen([-0.0895, 0.609]);
-  // Just under each eye opening (the lower lid and cheek): moves with that socket.
+  // Just under each eye opening (the lower lid), where the surface is levelled
+  // to the eye's depth: it moves exactly with that socket. (Further down, the
+  // cheek has its own depth and, on the far side, foreshortens as she turns.)
   const under = Object.fromEntries((["l", "r"] as const).map((side) => {
     const c = sockets[side].reduce((a, p) => [a[0] + p[0] / sockets[side].length, a[1] + p[1] / sockets[side].length], [0, 0]);
-    return [side, toScreen([c[0], c[1] - 0.068])];
+    return [side, toScreen([c[0], c[1] - 0.032])];
   })) as Record<"l" | "r", [number, number]>;
   const shot = async (name?: string) => gray(await page.screenshot({ clip, path: name && join(outDir, `gaze-${name}.png`) }));
   // Mean brightness inside both sockets: a blink covers the dark iris with a light lid.
@@ -166,7 +168,7 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
       // depth, so the nose and the far eye move at different rates.)
       const iris = (["l", "r"] as const).map((side) => {
         const [ux, uy] = under[side];
-        const sock = track(centre, g, ux, uy, Math.round(12 * s), Math.round(5 * s), Math.round(18 * s));
+        const sock = track(centre, g, ux, uy, Math.round(16 * s), Math.max(2, Math.round(3 * s)), Math.round(18 * s));
         // Iris motion on screen: measured inside the socket after it moved.
         const p = irisCentroid(g, outline[side].map(([x, y]) => [x + sock.dx, y + sock.dy]));
         return { side, dx: p.x - rest[side].x, dy: p.y - rest[side].y, sock };

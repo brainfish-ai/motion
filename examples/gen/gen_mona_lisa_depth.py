@@ -65,7 +65,7 @@ Y_RIGID, Y_FREE, Y_CLOSE = 2100.0, 2600.0, 2700.0
 # her head with its hair about 0.6 wide).
 FIGURE = 0.14   # her outline off the landscape (keeps the hair in front of it when the head turns)
 ROUND = 0.26    # the middle of her face ahead of the outline of her hair
-DETAIL = 0.07   # nose, brow, cheekbones, lips, eye sockets (landmarks)
+DETAIL = 0.035  # nose, brow, cheekbones, lips, eye sockets (landmarks): the nose tip ~0.1 in front of the eyes
 # Steepest slope kept (degrees from facing the viewer): turned 10 degrees
 # toward the viewer a 65 degree slope widens by 1.35x.
 MAX_SLOPE, MAX_SLOPE_PASSES = 65.0, 60
