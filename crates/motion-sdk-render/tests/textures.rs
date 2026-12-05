@@ -493,7 +493,7 @@ fn flipbook_by_angle_follows_the_camera_around_the_object() {
             json!({"double_sided": true, "map": {"texture": "quads", "flipbook": {"columns": 2, "rows": 2, "by": "angle"}}}),
             &quads(),
         );
-        s.nodes.get_mut("p").unwrap().transform.rotation = [0.0, rot, 0.0].into();
+        s.nodes.get_mut("p").unwrap().transform.rotation = [0.0, rot, 0.0];
         s
     };
     if common::renderer(&sheet(0.0)).is_none() {
