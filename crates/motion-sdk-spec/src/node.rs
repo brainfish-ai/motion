@@ -249,6 +249,7 @@ impl Node {
             match c {
                 crate::Constraint::Attach(a) => f(&mut a.to),
                 crate::Constraint::Aim(a) => f(&mut a.at),
+                crate::Constraint::LookAt(a) => f(&mut a.at),
                 crate::Constraint::Limit(_) => {}
             }
         }
