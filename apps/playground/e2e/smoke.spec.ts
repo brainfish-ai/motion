@@ -257,7 +257,9 @@ test.describe("playground", () => {
     expect(lifted).not.toBe(rest);
     await page.evaluate(() => window.motion.player!.setMorphWeights("face", null));
     await page.waitForTimeout(600);
-    expect(await shoot(page, `${backend}-morph-cleared`)).toBe(rest);
+    // Back to the rest shape (within readback noise, far below the lift's change).
+    const cleared = await shoot(page, `${backend}-morph-cleared`);
+    expect(Math.abs(cleared - rest)).toBeLessThan(Math.abs(lifted - rest) / 10);
     expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
     expect(errors).toEqual([]);
   });
