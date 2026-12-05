@@ -11,14 +11,19 @@
  * iris stays put while the eyes move, like a reflection of the gallery light.
  *
  * Her head follows the eyes: the painting is a tessellated sheet bent by a
- * procedural rig (`mesh.skin`) with a `head` bone. Over her face the sheet
+ * procedural rig (`mesh.skin`) with a `head` bone. The sheet has depth over
+ * her head: a height map (estimated offline with a monocular depth model and
+ * face landmarks) brings her nose, cheeks, brow and hair forward by different
+ * amounts, so as the head turns they move at different rates, like a head in
+ * 3D, while from the front the picture looks exactly as painted. Over her face the sheet
  * moves rigidly with the bone (so the eye openings and the eyeballs, which
  * hang from it, stay together); across her hair, neck and the landscape the
  * weight fades to the painting's own anchor bone, so a turn, nod or tilt of
  * a few degrees bends the picture without a seam. The bone's pivot sits
  * behind the picture, about where her neck would be, so a turn slides the
  * face sideways like a head turning rather than a card spinning. The mesh
- * and weights come from examples/gen/gen_mona_lisa_painting.py.
+ * and weights come from examples/gen/gen_mona_lisa_painting.py, the height
+ * map from examples/gen/gen_mona_lisa_depth.py.
  *
  * The `gaze` export says which nodes follow the pointer. The page attaches it
  * with `gazeControls(player, canvas, gaze)` from `@motion-sdk/core/gaze`.
@@ -33,7 +38,7 @@
 import { defineScene, type Node, type Vec3 } from "@motion-sdk/scene";
 import { pointerGaze, type PointerGaze } from "@motion-sdk/scene/gaze";
 import { modelMesh, type Mesh } from "@motion-sdk/scene/model";
-import { HEAD_VERTEX_COUNT, HEAD_WEIGHTS_BASE64 } from "./mona-lisa-head.ts";
+import { DEPTH_CAMERA_Z, EYE_DEPTH, HEAD_VERTEX_COUNT, HEAD_WEIGHTS_BASE64 } from "./mona-lisa-head.ts";
 
 /** Where the painting and its derived textures live on the docs site. */
 export const MONA = "/showcase/mona-lisa";
@@ -58,7 +63,18 @@ const EYE_Z = -0.0665; // eyeball centre: its front (z = -0.0065) stays behind t
 const LID_R = 0.0655; // eyelid shell, just outside the eyeball
 const GLINT_R = 0.0652; // catchlight, between the eyeball and the eyelid
 
-const eyePos = (s: Side): Vec3 => [...px2world(EYES[s].px, EYES[s].py), EYE_Z];
+/**
+ * The painted surface around each eye opening sits `EYE_DEPTH` forward of the
+ * picture plane (her face has depth, see below). The eyeball, lid and
+ * catchlight move forward with it, and in toward the camera axis (and shrink)
+ * by the perspective that adds, so at rest they line up with the painted eye.
+ */
+const eyeK = (s: Side) => (DEPTH_CAMERA_Z - EYE_DEPTH[s]) / DEPTH_CAMERA_Z;
+const eyeScale = (s: Side): Vec3 => [eyeK(s), eyeK(s), eyeK(s)];
+const eyePos = (s: Side): Vec3 => {
+  const [x, y] = px2world(EYES[s].px, EYES[s].py);
+  return [x * eyeK(s), y * eyeK(s), EYE_Z + EYE_DEPTH[s]];
+};
 
 /**
  * An eyelid: a patch of the sphere around the eyeball, above the eye opening.
@@ -163,10 +179,11 @@ const nodes: Record<string, Node> = {
 for (const s of ["l", "r"] as Side[]) {
   // Eyes, lids and catchlights turn with her head.
   const position = rel(eyePos(s));
-  nodes[`eye_${s}`] = { parent: "head", transform: { position }, mesh: { geometry: { sphere: { radius: EYE_R, segments: 64 } }, material: `eye_${s}` } };
+  const scale = eyeScale(s);
+  nodes[`eye_${s}`] = { parent: "head", transform: { position, scale }, mesh: { geometry: { sphere: { radius: EYE_R, segments: 64 } }, material: `eye_${s}` } };
   const lid = s === "l" ? eyelid(s, 100, 85, -124, -42, 6) : eyelid(s, 85, 105, -124, -42, 6);
-  nodes[`lid_${s}`] = { parent: "head", transform: { position }, mesh: modelMesh(lid, { material: "lid", name: `lid_${s}` }) };
-  nodes[`glint_${s}`] = { parent: "head", transform: { position }, mesh: modelMesh(catchlight(GLINT_R, -14, 8, 0.0035), { material: "glint", name: `glint_${s}` }) };
+  nodes[`lid_${s}`] = { parent: "head", transform: { position, scale }, mesh: modelMesh(lid, { material: "lid", name: `lid_${s}` }) };
+  nodes[`glint_${s}`] = { parent: "head", transform: { position, scale }, mesh: modelMesh(catchlight(GLINT_R, -14, 8, 0.0035), { material: "glint", name: `glint_${s}` }) };
 }
 
 export const scene = defineScene({
@@ -208,19 +225,19 @@ export const scene = defineScene({
 
 /**
  * How her eyes, head, eyelids and the framed portrait follow the pointer.
- * The eyes lead; the head turns (up to 7°), nods (4.5°) and tilts toward the
+ * The eyes lead; the head turns (up to 10°), nods (6°) and tilts toward the
  * pointer's side (3°) after them. Her upper lids lower a little when she
  * looks down, as real lids do.
  */
 export const gaze: PointerGaze = pointerGaze({
   eyes: [
-    { node: "eye_l", position: rel(eyePos("l")), maxYaw: 16, maxPitch: 10 },
-    { node: "eye_r", position: rel(eyePos("r")), maxYaw: 16, maxPitch: 10 },
+    { node: "eye_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 16, maxPitch: 10 },
+    { node: "eye_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 16, maxPitch: 10 },
   ],
-  head: { node: "head", position: HEAD_PIVOT, maxYaw: 7, maxPitch: 4.5, maxRoll: 3, lag: 0.7 },
+  head: { node: "head", position: HEAD_PIVOT, maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.7 },
   lids: [
-    { node: "lid_l", position: rel(eyePos("l")), closed: [58, 0, 0], followDown: 0.3 },
-    { node: "lid_r", position: rel(eyePos("r")), closed: [58, 0, 0], followDown: 0.3 },
+    { node: "lid_l", position: rel(eyePos("l")), scale: eyeScale("l"), closed: [58, 0, 0], followDown: 0.3 },
+    { node: "lid_r", position: rel(eyePos("r")), scale: eyeScale("r"), closed: [58, 0, 0], followDown: 0.3 },
   ],
   tilt: { node: "portrait", maxYaw: 2.5, maxPitch: 1.5 },
   blinkEvery: [2.8, 6.5],

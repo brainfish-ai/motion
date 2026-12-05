@@ -45,8 +45,8 @@ Z_MAX = 0.25  # height that maps to 65535
 # How far things come forward, in world units (the painting is 3 units tall,
 # her face about 0.35 wide). Kept shallow: a painted head, not a bust.
 FIGURE = 0.035   # her figure (head, hair, shoulders) off the landscape
-ROUND = 0.085    # the middle of her face ahead of the edge of her hair
-DETAIL = 0.045   # nose, brow, cheekbones, lips, eye sockets (landmarks)
+ROUND = 0.075    # the middle of her face ahead of the edge of her hair
+DETAIL = 0.028   # nose, brow, cheekbones, lips, eye sockets (landmarks)
 
 
 def run_depth(sess, img, width):
@@ -135,7 +135,7 @@ def main():
     # Keep the detail only: subtract a broad blur (the roundness comes from step 2).
     broad = ndimage.gaussian_filter(lmz, 9) / np.maximum(ndimage.gaussian_filter(inside.astype(float), 9), 1e-3)
     detail = (lmz - broad) * inside
-    detail = ndimage.gaussian_filter(detail, 0.8)
+    detail = ndimage.gaussian_filter(detail, 1.6)
     # Fade the detail out toward the landmark hull's edge (jaw line, hairline).
     dist = ndimage.distance_transform_edt(inside)
     detail *= smoothstep(1, 8, dist) * ndimage.gaussian_filter(calm, 2)
@@ -143,8 +143,8 @@ def main():
 
     Z = FIGURE * fig + ROUND * rnd + DETAIL * np.clip(detail, -1, 1)
     # Edge-aware smoothing: blur within the figure, never across the silhouette.
-    w = ndimage.gaussian_filter(fig, 1.5)
-    Z = ndimage.gaussian_filter(Z * fig, 1.5) / np.maximum(w, 1e-3) * fig
+    w = ndimage.gaussian_filter(fig, 2.0)
+    Z = ndimage.gaussian_filter(Z * fig, 2.0) / np.maximum(w, 1e-3) * fig
     # Flat (0) toward the edge of the head region, so the sheet meets the rest of the painting.
     q = np.hypot((X - cx) / 330, (Y - cy) / np.where(Y < cy, 470, 560))
     Z *= 1 - smoothstep(1.55, 1.95, q)
