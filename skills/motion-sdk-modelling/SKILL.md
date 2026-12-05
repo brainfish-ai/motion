@@ -50,7 +50,7 @@ A sedan is about 40,000 triangles and takes about a second to build; a person is
 
 ## Splats
 
-To draw modelled objects as Gaussian splats, add `splats.meshes` with `partSplatMesh(parts, { role: { color } })`: the splat pass samples the triangles and bakes the cloud's `light` into them. Mesh and splat versions of a scene can share the same kit objects.
+To draw modelled objects as Gaussian splats, add `splats.meshes` with `partSplatMesh(parts, { role: { color } })`: the splat pass samples the triangles and bakes the cloud's `light` into them. A splat mesh with `animation: { clip: "Walk" }` plays the model's clip, and its splats follow the skin and morph targets. Mesh and splat versions of a scene can share the same kit objects.
 
 ## Known Limits
 
