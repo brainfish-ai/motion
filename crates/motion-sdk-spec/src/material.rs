@@ -115,6 +115,13 @@ pub struct Material {
     /// (environment and ambient), like glTF `occlusionTexture`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occlusion_map: Option<TextureMap>,
+    /// Greyscale transparency mask, separate from the colour image: its red
+    /// channel multiplies opacity (white opaque, black see-through), with
+    /// its own repeat, offset and flipbook. With `alpha_cutoff` it cuts
+    /// holes (leaves, lace, chain-link); without, it blends (soft smoke,
+    /// vignettes, fading decals).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alpha_map: Option<TextureMap>,
     /// Cut-out transparency, like glTF `alphaMode: MASK`: pixels whose
     /// alpha (`map` alpha times `opacity`) is below this are dropped and
     /// the rest draw fully opaque. Cut-outs write depth, need no sorting
@@ -214,6 +221,72 @@ pub struct TextureMap {
     /// Rotation in degrees, counter-clockwise around UV (0, 0).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub rotation: f32,
+    /// Treat the image as a grid of frames (a sprite sheet or impostor
+    /// atlas) and show one at a time. The frame fills the surface's UVs;
+    /// `repeat` and `rotation` are ignored, `offset` still shifts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flipbook: Option<Flipbook>,
+}
+
+/// A texture atlas shown one frame at a time: frames run left to right,
+/// then top to bottom.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Flipbook {
+    /// Frames across the image.
+    #[schemars(range(min = 1, max = 64))]
+    pub columns: u32,
+    /// Frames down the image.
+    #[schemars(range(min = 1, max = 64))]
+    pub rows: u32,
+    /// Frames in use (default every cell, `columns * rows`), for a sheet
+    /// whose last row is not full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 4096))]
+    pub frames: Option<u32>,
+    /// What picks the frame: `time` (default) plays them at `fps` and
+    /// loops; `angle` picks by the camera's direction around the object
+    /// (frame 0 seen from the front, +z, going counter-clockwise seen from
+    /// above, for turntable impostors and 8-way sprites); `index` shows
+    /// `frame` (switch it with a patch, e.g. on a click).
+    #[serde(default, skip_serializing_if = "is_default_key")]
+    pub by: FlipbookKey,
+    /// Frames per second for `time` (default 12).
+    #[serde(default = "default_fps", skip_serializing_if = "is_default_fps")]
+    #[schemars(range(min = 0.0, max = 240.0))]
+    pub fps: f32,
+    /// The frame shown for `index`, and the first frame for `time`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0))]
+    pub frame: f32,
+}
+
+/// What picks a flipbook's frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FlipbookKey {
+    #[default]
+    Time,
+    Angle,
+    Index,
+}
+
+fn default_fps() -> f32 {
+    12.0
+}
+fn is_default_fps(v: &f32) -> bool {
+    *v == 12.0
+}
+fn is_default_key(v: &FlipbookKey) -> bool {
+    *v == FlipbookKey::Time
+}
+
+impl Flipbook {
+    /// Frames in use, clamped to the grid.
+    pub fn frame_count(&self) -> u32 {
+        let cells = self.columns.clamp(1, 64) * self.rows.clamp(1, 64);
+        self.frames.unwrap_or(cells).clamp(1, cells)
+    }
 }
 
 fn one2() -> [f32; 2] {
@@ -236,6 +309,7 @@ impl TextureMap {
             repeat: one2(),
             offset: [0.0; 2],
             rotation: 0.0,
+            flipbook: None,
         }
     }
 

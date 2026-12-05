@@ -130,6 +130,7 @@ const MESH_MARKERS: &[&str] = &[
     "transmission",
     "env5",
     "sheen",
+    "flipbook",
 ];
 const FX_MARKERS: &[&str] = &[
     "ca",

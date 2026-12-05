@@ -75,10 +75,35 @@ export default defineScene({
 - `double_sided: true` draws the back of each triangle too (glTF `doubleSided`), for single-sheet cards such as leaves, flags and signs seen from both sides. It applies to PBR materials; see-through materials always draw both sides.
 - `emissive_map` multiplies `emissive`, for lit signs, screens and windows.
 - `occlusion_map` is baked ambient occlusion: the red channel (white is open, black fully occluded) dims environment and ambient light, like glTF `occlusionTexture`. It reads the geometry's second UV set (glTF `TEXCOORD_1`), or the first when there is none. Direct lights and shadows are not affected.
+- `alpha_map` is a separate greyscale mask: its red channel multiplies opacity (white opaque, black see-through), with its own `repeat`, `offset` and flipbook. It blends, or cuts holes with `alpha_cutoff`. Use it when the colour image has no alpha (a JPEG), or to fade or cut a surface independently of its colours: lace, smoke puffs, decals, vignettes.
 - `repeat`, `offset` and `rotation` (degrees) transform the UVs.
 - Planes show the image upright, facing +z.
+
+## Flipbooks
+
+A `flipbook` on any map treats the image as a grid of frames, a sprite sheet or impostor atlas, and shows one frame across the surface's UVs. Frames run left to right, then top to bottom.
+
+```ts
+import { flipbook } from "@motion-sdk/scene";
+
+materials: {
+  // Plays at 24 fps on scene time and loops: fire, smoke, sparks, a walk cycle.
+  fire: { color: "#ffffff", unlit: true, blend: "add", map: flipbook("fire", 4, 4, { fps: 24 }) },
+  // Picks a frame by where the camera is around the node: a turntable impostor or an 8-way sprite.
+  knight: { color: "#ffffff", map: flipbook("knight", 8, 1, { by: "angle" }), alpha_cutoff: 0.5 },
+  // Holds one frame; switch it with a patch (a face, a dial, a scoreboard digit).
+  face: { color: "#ffffff", map: flipbook("faces", 4, 2, { by: "index", frame: 3 }) },
+}
+```
+
+- `by: "time"` (default) shows frame `frame + floor(time × fps)`, looping over `frames` (default every cell; set it when the last row isn't full).
+- `by: "angle"` measures the camera's direction around each node, in the node's own frame: frame 0 from the front (+z), then counter-clockwise seen from above, so a node turned with `rotation` turns its sprite with it. Render the atlas with your model turning clockwise under a fixed camera. Shadows of angle-keyed cut-outs use frame 0.
+- `by: "index"` shows `frame`. Replace `/materials/<id>/map/flipbook/frame` with a patch to switch it.
+- A flipbook ignores `repeat` and `rotation`; `offset` still shifts it. Neighbouring frames can bleed at a cell's edge when the image is minified, so leave a pixel or two of padding between frames.
 
 ## API Reference
 
 <SchemaTable def="Texture" />
 <SchemaTable def="TextureMap" />
+<SchemaTable def="Flipbook" />
+<SchemaTable def="FlipbookKey" />
