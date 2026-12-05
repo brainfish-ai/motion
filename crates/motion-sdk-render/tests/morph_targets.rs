@@ -173,7 +173,7 @@ fn clip_weights_channels_animate_and_overrides_win() {
     m.posed_changed(
         None,
         None,
-        (clip, 0.5, false),
+        (clip, 0.5, false).into(),
         &no_morph,
         &mut cache,
         &mut out,
@@ -184,7 +184,7 @@ fn clip_weights_channels_animate_and_overrides_win() {
     m.posed_changed(
         None,
         None,
-        (clip, 0.5, false),
+        (clip, 0.5, false).into(),
         &no_morph,
         &mut cache,
         &mut out,
@@ -195,7 +195,7 @@ fn clip_weights_channels_animate_and_overrides_win() {
     m.posed_changed(
         None,
         None,
-        (clip, 0.5, false),
+        (clip, 0.5, false).into(),
         &shut,
         &mut cache,
         &mut out,
