@@ -188,7 +188,7 @@ struct VsIn {
     @location(9) clip0: vec4<f32>,  // 2D clip: centre xy, x axis
     @location(10) clip1: vec4<f32>, // half size, radius, enabled
     @location(11) uv1: vec2<f32>,   // second UV set (occlusion map)
-    @location(12) tangent: vec4<f32>, // MikkTSpace tangent, bitangent sign (normal map)
+    @location(12) tangent: vec4<f32>, // tangent, bitangent sign (normal map)
 };
 
 struct VsOut {
@@ -763,7 +763,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let ns = f32(pm & 127u) - 1.0;
         if (ns >= 0.0 && dot(in.tangent.xyz, in.tangent.xyz) > 1e-12) {
             // Tangent-space normal (glTF / Blender, +Y up), scaled in XY;
-            // MikkTSpace: interpolated, unnormalized basis.
+            // The usual MikkTSpace basis: interpolated, unnormalized.
             let tc = data_texel(sample_map(ns, in.uv, duv_dx, duv_dy, in.params.w).rgb) * 2.0 - 1.0;
             let b = cross(in.normal, in.tangent.xyz) * select(1.0, -1.0, in.tangent.w < 0.0);
             let mapped = normalize(tc.x * mat.water.y * in.tangent.xyz + tc.y * mat.water.y * b + tc.z * in.normal);

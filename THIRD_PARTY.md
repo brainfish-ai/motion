@@ -73,11 +73,10 @@ No code is copied verbatim. three.js is under the MIT License:
   Derived: eye-socket openings cut into the painting plane, eyeball textures
   projected from the painting. See the LICENSE.md next to the files.
 
-## bevy_mikktspace
+## bevy_mikktspace (tests only)
 
-Normal-map tangents are generated with the
+The tangent generator is our own. Its tests compare it with the
 [bevy_mikktspace](https://crates.io/crates/bevy_mikktspace) crate, a Rust port
 of Morten S. Mikkelsen's MikkTSpace reference implementation (Zlib AND
-(MIT OR Apache-2.0); Copyright (C) 2011 by Morten S. Mikkelsen, and the Bevy
-contributors). It is a dependency, not copied code; its notices ship with the
-crate.
+(MIT OR Apache-2.0)), as a dev-dependency. It is not part of any shipped
+binary or bundle, and none of its code is copied.
