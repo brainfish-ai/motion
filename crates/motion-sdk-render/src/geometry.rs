@@ -48,29 +48,40 @@ pub fn simple_tangents(vertices: &mut [Vertex], indices: &[u32]) {
     if indices.iter().any(|&i| i as usize >= n) {
         return;
     }
-    // Vertices with the same position, normal and UV (unindexed meshes
-    // repeat them per triangle) share one tangent, as in MikkTSpace.
-    let key = |i: usize| {
-        let v = &vertices[i];
-        let [p, q, u] =
-            [&v.position[..], &v.normal[..], &v.uv[..]].map(|a| a.iter().map(|x| x.to_bits()));
-        let mut k = [0u32; 8];
-        for (d, s) in k.iter_mut().zip(p.chain(q).chain(u)) {
-            *d = s;
-        }
-        k
-    };
-    let mut order: Vec<u32> = (0..n as u32).collect();
-    order.sort_unstable_by_key(|&i| key(i as usize));
-    let mut rep = vec![0usize; n];
-    for (j, &i) in order.iter().enumerate() {
-        let same = j > 0 && key(order[j - 1] as usize) == key(i as usize);
-        rep[i as usize] = if same {
-            rep[order[j - 1] as usize]
-        } else {
-            i as usize
+    // Vertices with the same position, normal and UV (unindexed glTF meshes
+    // repeat them per triangle) share one tangent, as in MikkTSpace. Built-in
+    // shapes are already welded, so the lean player skips this.
+    #[cfg(feature = "models")]
+    let rep = {
+        let key = |i: usize| {
+            let v = &vertices[i];
+            let mut k = [0u32; 8];
+            for (d, s) in k.iter_mut().zip(
+                v.position
+                    .iter()
+                    .chain(&v.normal)
+                    .chain(&v.uv)
+                    .map(|x| x.to_bits()),
+            ) {
+                *d = s;
+            }
+            k
         };
-    }
+        let mut order: Vec<u32> = (0..n as u32).collect();
+        order.sort_unstable_by_key(|&i| key(i as usize));
+        let mut rep = vec![0usize; n];
+        for (j, &i) in order.iter().enumerate() {
+            let same = j > 0 && key(order[j - 1] as usize) == key(i as usize);
+            rep[i as usize] = if same {
+                rep[order[j - 1] as usize]
+            } else {
+                i as usize
+            };
+        }
+        rep
+    };
+    #[cfg(not(feature = "models"))]
+    let rep: Vec<usize> = (0..n).collect();
     let mut t = vec![Vec3::ZERO; n];
     let mut b = vec![Vec3::ZERO; n];
     for f in indices.chunks_exact(3) {
