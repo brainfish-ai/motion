@@ -96,6 +96,8 @@ materials: {
 }
 ```
 
+<LiveExample id="alpha-flipbook" caption="A lace alpha_map with a live alpha_cutoff, a candle flame flipbook by time, and a scoreboard digit flipbook by index. All three textures are painted in code." />
+
 - `by: "time"` (default) shows frame `frame + floor(time × fps)`, looping over `frames` (default every cell; set it when the last row isn't full).
 - `by: "angle"` measures the camera's direction around each node, in the node's own frame: frame 0 from the front (+z), then counter-clockwise seen from above, so a node turned with `rotation` turns its sprite with it. Render the atlas with your model turning clockwise under a fixed camera. Shadows of angle-keyed cut-outs use frame 0.
 - `by: "index"` shows `frame`. Replace `/materials/<id>/map/flipbook/frame` with a patch to switch it.

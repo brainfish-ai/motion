@@ -49,6 +49,8 @@ hero: {
 },
 ```
 
+<LiveExample id="clip-crossfade" caption="Pick a clip and it crossfades over `fade` seconds. The second slider mixes an additive wave layer on top of whatever is playing." />
+
 - A blend layer moves each joint it animates `weight` of the way toward its own pose. Joints it doesn't animate keep the pose below, so an upper-body clip blends over a walk.
 - An `additive` layer adds its motion on top: its difference from its own first frame, scaled by `weight`. Author additive clips (a wave, breathing, recoil) to start from the rest pose.
 - `fade` crossfades over that many seconds when `clip` changes, for example from a state's patch or a click. The old clip keeps playing and fades out with a smooth curve. Without `fade` the switch snaps.
@@ -64,6 +66,8 @@ glTF morph targets, which Blender exports from shape keys, are imported with the
 ```ts
 face: { mesh: { geometry: { model: { src: "face.glb", morph: { smile: 0.8, blink_L: 1 } } }, material: "skin" } },
 ```
+
+<LiveExample id="shape-keys-face" caption="Pip's face: each slider is one shape key, set live with setMorphWeights. The mouth, brows and eyes are separate parts, each with its own targets." />
 
 To drive weights every frame without patches (lip-sync, a blink, an expression that follows the pointer), use `player.setMorphWeights("face", { smile: 0.8 })`. A `null` weight clears one target, and `null` clears them all. `readGltf` lists each part's target names in `parts[].morphTargets`.
 
