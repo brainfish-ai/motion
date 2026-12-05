@@ -367,7 +367,7 @@ fn reposing_rewrites_only_what_moved() {
     m.posed_changed(
         None,
         None,
-        (0, 0.25, true),
+        (0, 0.25, true).into(),
         &no_morph,
         &mut prev,
         &mut out,
@@ -379,7 +379,7 @@ fn reposing_rewrites_only_what_moved() {
     m.posed_changed(
         None,
         None,
-        (0, 0.25, true),
+        (0, 0.25, true).into(),
         &no_morph,
         &mut prev,
         &mut out,
@@ -391,7 +391,7 @@ fn reposing_rewrites_only_what_moved() {
     m.posed_changed(
         None,
         None,
-        (0, 0.75, true),
+        (0, 0.75, true).into(),
         &no_morph,
         &mut prev,
         &mut out,

@@ -150,6 +150,28 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     src
 }
 
+/// A model's previous clip, fading out over `anim.fade` seconds of scene
+/// time from `start` after its `clip` changed.
+#[cfg(feature = "models")]
+#[derive(Debug, Clone)]
+struct FadeFrom {
+    clip: usize,
+    anim: motion_sdk_spec::ModelAnimation,
+    start: f32,
+}
+
+/// What a `Clip` deform played, kept across a rebuild: node, model source,
+/// clip, animation, its fade and the scene time of its last pose.
+#[cfg(feature = "models")]
+type ClipWas = (
+    u32,
+    String,
+    usize,
+    motion_sdk_spec::ModelAnimation,
+    Option<FadeFrom>,
+    f32,
+);
+
 /// Optional mesh shader features (`/*#if name*/` blocks in mesh.wgsl).
 pub(crate) mod feature {
     pub const ENV1: u32 = 1 << 0;
@@ -303,6 +325,14 @@ enum DeformKind {
         /// Node matrices and weights of the last pose (only changed parts
         /// re-upload).
         prev: crate::model::PoseCache,
+        /// `anim.layers` with their clip indices (unknown clips left out).
+        layers: Vec<(usize, motion_sdk_spec::ClipLayer)>,
+        /// The clip this node played before `clip` changed, fading out.
+        from: Option<FadeFrom>,
+        /// Scene time of the last pose.
+        last: f32,
+        /// Per-frame layer list (reused).
+        mix: Vec<crate::model::Layer>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -673,6 +703,9 @@ pub(crate) struct MeshPass {
     morph_live: Vec<(u32, String, f32)>,
     #[cfg(feature = "models")]
     morph_scratch: Vec<f32>,
+    /// What each model played before the last rebuild (see `ClipWas`).
+    #[cfg(feature = "models")]
+    clip_was: Vec<ClipWas>,
     items: Vec<Item>,
     /// Merged static 2D shapes, and whether each is still in place this frame.
     #[cfg(feature = "motion-graphics")]
@@ -1088,6 +1121,8 @@ impl MeshPass {
             morph_live: Vec::new(),
             #[cfg(feature = "models")]
             morph_scratch: Vec::new(),
+            #[cfg(feature = "models")]
+            clip_was: Vec::new(),
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
@@ -1840,10 +1875,35 @@ impl MeshPass {
                     speed: 0.0,
                     offset: 0.0,
                     looped: false,
+                    fade: 0.0,
+                    layers: Vec::new(),
                 },
             ),
             None => return None,
         };
+        let layers = anim
+            .layers
+            .iter()
+            .filter_map(|l| Some((model.clip(Some(&l.clip))?, l.clone())))
+            .collect();
+        // The clip it played before a change: fade from it when asked to.
+        let from = self
+            .clip_was
+            .iter()
+            .find(|w| w.0 == node && w.1 == m.src)
+            .and_then(|(_, _, was, was_anim, was_from, last)| {
+                if anim.fade <= 0.0 {
+                    None
+                } else if *was != clip {
+                    Some(FadeFrom {
+                        clip: *was,
+                        anim: was_anim.clone(),
+                        start: *last,
+                    })
+                } else {
+                    was_from.clone()
+                }
+            });
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
@@ -1882,6 +1942,10 @@ impl MeshPass {
                 anim,
                 morph: m.morph.clone(),
                 prev: Default::default(),
+                layers,
+                from,
+                last: 0.0,
+                mix: Vec::new(),
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2332,9 +2396,36 @@ impl MeshPass {
                     anim,
                     morph,
                     prev,
+                    layers,
+                    from,
+                    last,
+                    mix,
                 } => {
+                    *last = time;
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
+                        mix.clear();
+                        mix.extend(layers.iter().map(|(c, l)| crate::model::Layer {
+                            clip: *c,
+                            time: l.offset + time * l.speed,
+                            looped: l.looped,
+                            weight: l.weight,
+                            additive: l.additive,
+                        }));
+                        if let Some(f) = from.as_ref() {
+                            let k = ((time - f.start) / anim.fade.max(1e-6)).clamp(0.0, 1.0);
+                            if k < 1.0 {
+                                // The old clip over the new one, fading out
+                                // (smoothstep, so it eases in and out).
+                                mix.push(crate::model::Layer {
+                                    clip: f.clip,
+                                    time: f.anim.offset + time * f.anim.speed,
+                                    looped: f.anim.looped,
+                                    weight: 1.0 - k * k * (3.0 - 2.0 * k),
+                                    additive: false,
+                                });
+                            }
+                        }
                         let ranges = d.ranges.get_or_insert_with(Vec::new);
                         ranges.clear();
                         let live = &self.morph_live;
@@ -2344,7 +2435,12 @@ impl MeshPass {
                         model.posed_changed(
                             name.as_deref(),
                             *fit,
-                            (*clip, t, anim.looped),
+                            crate::model::Playback {
+                                clip: *clip,
+                                time: t,
+                                looped: anim.looped,
+                                layers: mix,
+                            },
                             &weight,
                             prev,
                             &mut d.out,
@@ -2903,6 +2999,32 @@ impl MeshPass {
         self.items.clear();
         self.wanted_models.clear();
         self.meshes.retain(|m| !m.owned);
+        #[cfg(feature = "models")]
+        {
+            // What each model played, so a changed `clip` can crossfade.
+            self.clip_was.clear();
+            for d in &self.deforms {
+                if let DeformKind::Clip {
+                    node,
+                    src,
+                    clip,
+                    anim,
+                    from,
+                    last,
+                    ..
+                } = &d.kind
+                {
+                    self.clip_was.push((
+                        *node,
+                        src.clone(),
+                        *clip,
+                        anim.clone(),
+                        from.clone(),
+                        *last,
+                    ));
+                }
+            }
+        }
         self.deforms.clear();
         // Bind pose of rigs: every node's world matrix from its `transform`.
         let mut rest: Vec<Mat4> = Vec::new();
