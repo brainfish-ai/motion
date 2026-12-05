@@ -59,11 +59,15 @@ fn bin() -> Vec<u8> {
 
 fn glb() -> Vec<u8> {
     let bin = bin();
-    let mut json = serde_json::to_vec(&doc(json!({"byteLength": bin.len()}), 0)).unwrap();
+    glb_of(&doc(json!({"byteLength": bin.len()}), 0), &bin)
+}
+
+fn glb_of(doc: &serde_json::Value, bin: &[u8]) -> Vec<u8> {
+    let mut json = serde_json::to_vec(doc).unwrap();
     while json.len() % 4 != 0 {
         json.push(b' ');
     }
-    let mut bin_chunk = bin.clone();
+    let mut bin_chunk = bin.to_vec();
     while bin_chunk.len() % 4 != 0 {
         bin_chunk.push(0);
     }
@@ -101,6 +105,75 @@ fn base64(b: &[u8]) -> String {
 
 fn no_files(uri: &str) -> Result<Vec<u8>, String> {
     Err(format!("unexpected file {uri}"))
+}
+
+/// One quad with UVs (v down the image, as glTF) and, optionally, its own
+/// TANGENT accessor.
+fn uv_quad(tangent: Option<[f32; 4]>) -> Vec<u8> {
+    let uv: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+    let mut b = bin();
+    let uv_at = b.len();
+    b.extend(uv.iter().flatten().flat_map(|f| f.to_le_bytes()));
+    let t_at = b.len();
+    if let Some(t) = tangent {
+        b.extend((0..4).flat_map(|_| t).flat_map(|f| f.to_le_bytes()));
+    }
+    let mut attrs = json!({"POSITION": 0, "TEXCOORD_0": 2});
+    let mut views = vec![
+        json!({"buffer": 0, "byteOffset": 0, "byteLength": 48}),
+        json!({"buffer": 0, "byteOffset": 48, "byteLength": 12}),
+        json!({"buffer": 0, "byteOffset": uv_at, "byteLength": 32}),
+    ];
+    let mut accessors = vec![
+        json!({"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3",
+               "min": [-0.5, -0.5, 0], "max": [0.5, 0.5, 0]}),
+        json!({"bufferView": 1, "componentType": 5123, "count": 6, "type": "SCALAR"}),
+        json!({"bufferView": 2, "componentType": 5126, "count": 4, "type": "VEC2"}),
+    ];
+    if tangent.is_some() {
+        attrs["TANGENT"] = json!(3);
+        views.push(json!({"buffer": 0, "byteOffset": t_at, "byteLength": 64}));
+        accessors.push(json!({"bufferView": 3, "componentType": 5126, "count": 4, "type": "VEC4"}));
+    }
+    let doc = json!({
+        "asset": {"version": "2.0"},
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "q", "mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": attrs, "indices": 1}]}],
+        "buffers": [{"byteLength": b.len()}],
+        "bufferViews": views,
+        "accessors": accessors
+    });
+    glb_of(&doc, &b)
+}
+
+#[test]
+fn generates_mikktspace_tangents_or_keeps_the_files() {
+    // No TANGENT: generated, along +u (x) with the bitangent cross(n, t) * w
+    // pointing up the image (+y), as glTF expects.
+    let m = Model::parse(&uv_quad(None), &mut no_files).unwrap();
+    for v in &m.select(None, None).vertices {
+        let [x, y, z, w] = v.tangent;
+        assert!(
+            (x - 1.0).abs() < 1e-4 && y.abs() < 1e-4 && z.abs() < 1e-4,
+            "{:?}",
+            v.tangent
+        );
+        assert_eq!(w, 1.0, "cross(+z, +x) = +y is up the image");
+    }
+    // The file's own tangents win.
+    let m = Model::parse(&uv_quad(Some([0.0, 1.0, 0.0, -1.0])), &mut no_files).unwrap();
+    for v in &m.select(None, None).vertices {
+        assert_eq!(v.tangent, [0.0, 1.0, 0.0, -1.0]);
+    }
+    // No UVs, no tangents (a normal map has nothing to follow).
+    for v in &Model::parse(&glb(), &mut no_files)
+        .unwrap()
+        .select(None, None)
+        .vertices
+    {
+        assert_eq!(v.tangent, [0.0; 4]);
+    }
 }
 
 #[test]

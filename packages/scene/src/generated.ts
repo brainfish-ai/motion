@@ -2491,11 +2491,33 @@ export interface Material {
    */
   map?: TextureMap | null;
   /**
+   * Packed metal/rough map (glTF `metallicRoughnessTexture`): green
+   * multiplies `roughness`, blue multiplies `metalness` (read as linear
+   * data). Set `metalness` to 1 for the blue channel to show metal. Not
+   * used on `water`.
+   */
+  metallic_roughness_map?: TextureMap | null;
+  /**
    * 0 = dielectric, 1 = metal.
    *
    * Range: min 0, max 1.
    */
   metalness?: number | null;
+  /**
+   * Tangent-space normal map (glTF `normalTexture`, OpenGL/+Y green like
+   * Blender and glTF): bumps, grooves and fabric weave lit per pixel
+   * without extra geometry. Read as linear data with the first UV set;
+   * tangents come from the model's `TANGENT` or are generated
+   * (MikkTSpace). Not used on `water`.
+   */
+  normal_map?: TextureMap | null;
+  /**
+   * Strength of `normal_map` (glTF `normalTexture.scale`): scales the
+   * map's X and Y. 1 = as baked, 0 = flat. Default 1.
+   *
+   * Range: min 0, max 10.
+   */
+  normal_scale?: number | null;
   /**
    * Baked ambient occlusion (red channel; white = open, black = fully
    * occluded), read with the geometry's second UV set (glTF

@@ -35,7 +35,8 @@ impl Vertex {
 }
 
 /// Fill `tangent` with MikkTSpace tangents (the convention normal-map
-/// bakers such as Blender use), from positions, normals and `uv`. A vertex
+/// bakers such as Blender use), from positions, normals and `uv`; the
+/// bitangent is `cross(normal, tangent) * w`, as glTF `TANGENT`. A vertex
 /// shared by faces takes the last face's tangent, so meshes should be split
 /// at UV seams (glTF exporters do).
 pub fn generate_tangents(vertices: &mut [Vertex], indices: &[u32]) {
@@ -62,7 +63,11 @@ pub fn generate_tangents(vertices: &mut [Vertex], indices: &[u32]) {
             self.at(face, vert).normal
         }
         fn tex_coord(&self, face: usize, vert: usize) -> [f32; 2] {
-            self.at(face, vert).uv
+            // Scene and glTF UVs run down the image; Blender's (and so the
+            // bakers') run up. Flipping V makes the bitangent point up the
+            // image, so green is "up" (glTF / OpenGL normal maps).
+            let [u, v] = self.at(face, vert).uv;
+            [u, 1.0 - v]
         }
         fn set_tangent(
             &mut self,
