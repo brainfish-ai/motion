@@ -52,6 +52,18 @@ splats: {
 }
 ```
 
+### Animated Meshes
+
+`animation` plays one of the model's clips on scene time, with the same `clip`, `speed`, `offset` and `loop` as [`model.animation`](/docs/features/models). Each splat stays on the triangle it was sampled from, so the cloud bends with skinned joints and morph targets, and moves with animated glTF nodes:
+
+```ts
+meshes: [{ src: "hero.glb", fit: 1.8, parts: { Body: { color: "#d9b38c" } }, animation: { clip: "Walk" } }],
+```
+
+- The baked light stays as it was sampled in the rest pose: it moves with the surface but isn't re-lit.
+- Splats are placed on the CPU each frame scene time moves. Soft clouds are re-sorted then too, so keep a playing cloud to tens of thousands of splats.
+- A clip the file doesn't have leaves the cloud in its rest pose.
+
 ## Density and speed
 
 `spacing` is the distance between neighbouring splats on a surface, in world units. Halving it quadruples the splats. Give big flat things (a road, a far wall) their own coarser `spacing` and faces the camera comes close to a finer one. A hundred thousand splats is comfortable; a million is for powerful GPUs.

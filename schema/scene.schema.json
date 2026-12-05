@@ -6351,6 +6351,17 @@
       "additionalProperties": false,
       "description": "A glTF/GLB model whose surface is sampled into splats.",
       "properties": {
+        "animation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelAnimation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Play one of the file's clips: the splats stay on the surface they\nwere sampled from as it moves (skinned joints, morph targets and\nanimated nodes). Their baked light stays as sampled in the rest\npose. Without it the cloud keeps the rest pose."
+        },
         "fit": {
           "description": "Scale the model so its largest side is this long, standing on its\nbase (as `model.fit` does).",
           "format": "float",

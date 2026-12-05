@@ -95,6 +95,12 @@ pub struct SplatMesh {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.01, max = 2.0))]
     pub spacing: Option<f32>,
+    /// Play one of the file's clips: the splats stay on the surface they
+    /// were sampled from as it moves (skinned joints, morph targets and
+    /// animated nodes). Their baked light stays as sampled in the rest
+    /// pose. Without it the cloud keeps the rest pose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animation: Option<crate::ModelAnimation>,
 }
 
 /// Look of one part of a [`SplatMesh`].
