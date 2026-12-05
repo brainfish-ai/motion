@@ -375,7 +375,8 @@ mod tests {
         let ok = r#"{"nodes": {"thigh": {}, "shin": {"parent": "thigh"},
             "foot": {"parent": "shin", "ik": {"target": "goal", "bend": "cw", "soft": 0.1}},
             "goal": {"plant": [[0, 0.5]]},
-            "spear": {"constrain": [{"attach": {"to": "foot"}}, {"limit": {"rotation": [-20, 20]}}, {"aim": {"at": "goal", "influence": 0.5}}]}}}"#;
+            "spear": {"constrain": [{"attach": {"to": "foot"}}, {"limit": {"rotation": [-20, 20]}}, {"aim": {"at": "goal", "influence": 0.5}},
+                {"look_at": {"at": "goal", "axis": "neg_z", "up": [0, 0, 1]}}]}}}"#;
         assert_eq!(codes(ok), Vec::<String>::new());
         let has = |json: &str, code: &str| {
             let c = codes(json);
@@ -414,12 +415,24 @@ mod tests {
             "plant_not_root",
         );
         has(r#"{"nodes": {"g": {"plant": [[1, 0.5]]}}}"#, "out_of_range");
+        has(
+            r#"{"nodes": {"a": {"constrain": [{"look_at": {"at": "nope"}}]}}}"#,
+            "dangling_ref",
+        );
+        has(
+            r#"{"nodes": {"a": {"constrain": [{"look_at": {"at": "b", "up": [0, 0, 0]}}]}, "b": {}}}"#,
+            "out_of_range",
+        );
+        has(
+            r#"{"nodes": {"a": {"constrain": [{"look_at": {"at": "b", "influence": 2}}]}, "b": {}}}"#,
+            "out_of_range",
+        );
     }
 
     #[test]
     fn prefab_copies_keep_their_own_goals() {
         let s: Scene = serde_json::from_str(
-            r#"{"prefabs": {"arm": {"nodes": {"up": {}, "low": {"parent": "up"},
+            r#"{"prefabs": {"arm": {"nodes": {"up": {"constrain": [{"look_at": {"at": "goal"}}]}, "low": {"parent": "up"},
                 "hand": {"parent": "low", "ik": {"target": "goal"}}, "goal": {}}}},
                 "nodes": {"a": {"use": "arm"}, "b": {"use": "arm"}}}"#,
         )
@@ -427,5 +440,8 @@ mod tests {
         let x = s.expanded();
         assert_eq!(x.nodes["a.hand"].ik.as_ref().unwrap().target, "a.goal");
         assert_eq!(x.nodes["b.hand"].ik.as_ref().unwrap().target, "b.goal");
+        assert!(
+            matches!(&x.nodes["b.up"].constrain[0], crate::Constraint::LookAt(l) if l.at == "b.goal")
+        );
     }
 }
