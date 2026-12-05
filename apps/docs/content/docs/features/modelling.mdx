@@ -43,11 +43,11 @@ Both return `parts`: meshes with a material *role* (`paint`, `glass`, `skin`, `t
 
 `model` geometry reads the triangles of a `.glb` or `.gltf` (Blender's glTF export works: node transforms and skins apply) but not its materials. `readGltf(bytes)` reads them in TypeScript, and `gltfNodes(import, { id })` makes one mesh node per glTF mesh, shaded with them. What maps across:
 
-- PBR metallic-roughness factors, emissive (with `KHR_materials_emissive_strength`) and clearcoat.
+- PBR metallic-roughness factors and emissive (with `KHR_materials_emissive_strength`), and the factors of `KHR_materials_clearcoat` (with its roughness), `_transmission`, `_ior`, `_sheen`, `_specular`, `_iridescence` and `_unlit`. See [material layers](/docs/features/materials#layers-clearcoat-sheen-and-specular).
 - Base-colour, emissive and occlusion textures, embedded in the GLB or by URI, with `KHR_texture_transform`. Each image becomes one scene texture, however many materials share it.
 - `alphaMode: MASK` becomes `alpha_cutoff` (a depth-writing cut-out, for leaves, wires and signs), `BLEND` becomes a blended `opacity`, and `doubleSided` becomes `double_sided`.
 
-Normal and metallic-roughness textures aren't rendered yet; their factors still apply. `imp.skipped` lists them, and any mesh whose primitives use more than one material, which is shaded with its first. Double-sided drawing costs fill rate, so on a big model you may want to keep `double_sided` only on cut-outs: Littlest Tokyo does this.
+Normal, metallic-roughness and extension textures (such as `sheenColorTexture`) aren't rendered yet; their factors still apply. `imp.skipped` lists them, any other material extension (such as `KHR_materials_volume`), and any mesh whose primitives use more than one material, which is shaded with its first. Double-sided drawing costs fill rate, so on a big model you may want to keep `double_sided` only on cut-outs: Littlest Tokyo does this.
 
 ```ts
 const imp = readGltf(new Uint8Array(readFileSync("chair.glb")), { src: "chair.glb" });

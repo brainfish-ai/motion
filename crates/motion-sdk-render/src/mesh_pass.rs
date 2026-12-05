@@ -99,6 +99,21 @@ struct MaterialRaw {
     tex: [f32; 4],
     /// Water waves (-1 = not water), scale, speed, reflect.
     water: [f32; 4],
+    /// Sheen colour × strength (packed rgb, 0 = none), sheen and clearcoat
+    /// roughness (packed), specular strength, specular colour (packed rgb).
+    layer: [f32; 4],
+}
+
+/// Three 0..1 channels as 8-bit integers in one float (exact below 2^24).
+fn pack_rgb(c: [f32; 3]) -> f32 {
+    let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
+    ((q(c[0]) << 16) | (q(c[1]) << 8) | q(c[2])) as f32
+}
+
+/// Two 0..1 values as 12-bit codes (k / 4000) in one float.
+fn pack_pair(hi: f32, lo: f32) -> f32 {
+    let q = |v: f32| (v.clamp(0.0, 1.0) * 4000.0).round() as u32;
+    ((q(hi) << 12) | q(lo)) as f32
 }
 
 /// Procedural surface parameters (surface.wgsl `SurfaceParams`), indexed
@@ -185,6 +200,7 @@ pub(crate) mod feature {
     pub const IRID: u32 = 1 << 8;
     pub const TRANSMISSION: u32 = 1 << 9;
     pub const ENV5: u32 = 1 << 10;
+    pub const SHEEN: u32 = 1 << 11;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -1405,6 +1421,9 @@ impl MeshPass {
             if m.pbr[2] > 0.0 {
                 f |= feature::TRANSMISSION;
             }
+            if m.layer[0] > 0.5 {
+                f |= feature::SHEEN;
+            }
         }
         f
     }
@@ -1621,6 +1640,19 @@ impl MeshPass {
                 water: m.water.as_ref().map_or([-1.0, 0.0, 0.0, 0.0], |w| {
                     [w.waves, w.scale, w.speed, w.reflect]
                 }),
+                layer: {
+                    let sh = working(r.sheen_color, legacy);
+                    let k = r.sheen.clamp(0.0, 1.0);
+                    [
+                        pack_rgb([sh[0] * k, sh[1] * k, sh[2] * k]),
+                        pack_pair(r.sheen_roughness, r.clearcoat_roughness),
+                        r.specular.clamp(0.0, 1.0),
+                        pack_rgb({
+                            let c = working(r.specular_color, legacy);
+                            [c[0], c[1], c[2]]
+                        }),
+                    ]
+                },
             });
         };
         push(String::new(), &Material::default(), &mut self.materials);
