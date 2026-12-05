@@ -3823,6 +3823,14 @@
             "null"
           ]
         },
+        "morph": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "description": "Morph target (Blender shape key) weights, by target name (glTF\n`extras.targetNames`, which Blender writes) or index (`\"0\"`), usually\n0..1. They win over the file's own weights and a playing clip's\n`weights` channels; targets left out keep those. Players can also set\nthem every frame without patches (`Player.setMorphWeights`).\nAuthoring builds (the lean player has no models).",
+          "type": "object"
+        },
         "src": {
           "description": "A data URI, a path next to the scene, or (in the browser) a URL.",
           "type": "string"

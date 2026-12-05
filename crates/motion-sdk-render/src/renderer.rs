@@ -746,6 +746,26 @@ impl Renderer {
         &mut self.evaluator
     }
 
+    /// Set (or with `None` clear) a morph target weight on the glTF model
+    /// of graph node `node`, by target name or index, for this and later
+    /// frames. Wins over `model.morph`, clips and the file; never touches
+    /// the document. Cleared when the scene's structure changes.
+    #[cfg(feature = "models")]
+    pub fn set_morph_weight(
+        &mut self,
+        node: motion_sdk_core::graph::NodeIndex,
+        target: &str,
+        weight: Option<f32>,
+    ) {
+        self.meshes.set_morph_weight(node, target, weight);
+    }
+
+    /// Clear the live morph weights of one node, or of every node.
+    #[cfg(feature = "models")]
+    pub fn clear_morph_weights(&mut self, node: Option<motion_sdk_core::graph::NodeIndex>) {
+        self.meshes.clear_morph_weights(node);
+    }
+
     /// The interactive mesh node under a point of the last prepared frame,
     /// given in normalized canvas coordinates (`x` right, `y` down, 0..1).
     /// Hit-tests bounding spheres, nearest first.
@@ -1017,6 +1037,11 @@ impl Renderer {
         let d = changes.dirty;
         if d.intersects(Dirty::STRUCTURE | Dirty::ENVIRONMENT) {
             self.resolve_focus(scene);
+        }
+        // Node indices move with the structure, like transform overrides.
+        #[cfg(feature = "models")]
+        if d.contains(Dirty::STRUCTURE) {
+            self.meshes.clear_morph_weights(None);
         }
         if d.intersects(Dirty::STRUCTURE | Dirty::GEOMETRY | Dirty::MATERIAL) {
             self.meshes.rebuild(
