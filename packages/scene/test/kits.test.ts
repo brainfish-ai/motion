@@ -35,6 +35,23 @@ test("readGltf reads parts, PBR factors and embedded textures from a GLB", () =>
   assert.equal(m.materials.Red_Paint.emissive, "#00ff00");
 });
 
+test("readGltf lists morph target names per part, falling back to indices", () => {
+  const gltf = {
+    asset: { version: "2.0" },
+    meshes: [
+      { name: "Face", extras: { targetNames: ["smile", "blink"] }, primitives: [{ targets: [{}, {}] }] },
+      { name: "Jaw", primitives: [{ targets: [{}] }] },
+      { name: "Hat", primitives: [{}] },
+    ],
+  };
+  const m = readGltf(new TextEncoder().encode(JSON.stringify(gltf)));
+  assert.deepEqual(m.parts, [
+    { name: "Face", morphTargets: ["smile", "blink"] },
+    { name: "Jaw", morphTargets: ["0"] },
+    { name: "Hat" },
+  ]);
+});
+
 function glbOf(json: object, bin: Uint8Array): Uint8Array {
   const pad = (b: Uint8Array, fill: number) => { const out = new Uint8Array(Math.ceil(b.length / 4) * 4).fill(fill); out.set(b); return out; };
   const j = pad(new TextEncoder().encode(JSON.stringify(json)), 0x20);

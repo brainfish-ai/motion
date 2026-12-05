@@ -24,6 +24,22 @@ export default defineScene({
 - glTF materials and textures are not read: map the file's images through scene `textures` and materials. glTF `alphaMode: MASK` with `alphaCutoff` maps to `alpha_cutoff`, `BLEND` to a `map` with alpha or `opacity`, and `doubleSided` to `double_sided`. Second UV sets (`TEXCOORD_1`) are imported for `occlusion_map`, and quantized vertex data (`KHR_mesh_quantization`) loads as is.
 - Draco and meshopt compression are not decoded. Decode the geometry before shipping and quantize it instead (`KHR_mesh_quantization`), for example with [glTF Transform](https://gltf-transform.dev): the Littlest Tokyo model below was converted that way.
 
+### Morph Targets (Shape Keys)
+
+glTF morph targets, which Blender exports from shape keys, are imported with their position and normal offsets. A model draws at the file's own weights (node `weights`, else mesh `weights`), and a playing clip's `weights` channels animate them, with linear, step and cubic-spline keys.
+
+`morph` sets weights by target name (Blender writes the shape key names to `extras.targetNames`) or by index as a string. These weights win over the clip and the file, and targets you leave out keep theirs:
+
+```ts
+face: { mesh: { geometry: { model: { src: "face.glb", morph: { smile: 0.8, blink_L: 1 } } }, material: "skin" } },
+```
+
+To drive weights every frame without patches (lip-sync, a blink, an expression that follows the pointer), use `player.setMorphWeights("face", { smile: 0.8 })`. A `null` weight clears one target, and `null` clears them all. `readGltf` lists each part's target names in `parts[].morphTargets`.
+
+- Weights are blended on the CPU with the model's skinning and uploaded with the vertices, so WebGPU and WebGL2 draw the same result. Only parts whose weights or joints changed are uploaded again.
+- `TANGENT` offsets are skipped, because vertices carry no tangents.
+- A model with morph targets gets its own vertex buffer, so copies of it don't share one mesh.
+
 ### Textured Dioramas
 
 The [Littlest Tokyo demo](/demos) is a full textured diorama: one node per glTF material (the meshes are named after their materials), a 4096 px colour atlas with `size: 4096`, baked occlusion on the second UV set, and the file's 10 second clip on a looping timeline. Its source is `examples/ts/littlest-tokyo.ts`.

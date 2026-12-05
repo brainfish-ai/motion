@@ -35,7 +35,7 @@ interface GltfDoc {
     doubleSided?: boolean;
     extensions?: { KHR_materials_emissive_strength?: { emissiveStrength?: number }; KHR_materials_clearcoat?: { clearcoatFactor?: number } };
   }[];
-  meshes?: { name?: string; primitives: { material?: number }[] }[];
+  meshes?: { name?: string; primitives: { material?: number; targets?: unknown[] }[]; extras?: { targetNames?: string[] } }[];
   nodes?: { name?: string; mesh?: number }[];
 }
 
@@ -44,6 +44,12 @@ export interface GltfPart {
   name: string;
   /** A key of {@link GltfImport.materials} (the first primitive's material), if it has one. */
   material?: string;
+  /**
+   * Its morph targets (Blender shape keys), in order: the names `model.morph` and
+   * `Player.setMorphWeights` take (glTF `extras.targetNames`; an index string such as `"0"`
+   * when the file has no name). Absent when it has none.
+   */
+  morphTargets?: string[];
 }
 
 export interface GltfImport {
@@ -172,7 +178,9 @@ export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImpor
     const used = [...new Set(m.primitives.map((p) => p.material).filter((x) => x !== undefined))];
     if (used.length > 1) skipped.push(`${name}: ${used.length} materials on one mesh (shaded with the first)`);
     const mi = used[0];
-    return { name, ...(mi !== undefined && names[mi] ? { material: names[mi] } : {}) };
+    const count = m.primitives[0]?.targets?.length ?? 0;
+    const morphTargets = Array.from({ length: count }, (_, k) => m.extras?.targetNames?.[k] || String(k));
+    return { name, ...(mi !== undefined && names[mi] ? { material: names[mi] } : {}), ...(count ? { morphTargets } : {}) };
   });
   return { src: o.src ?? glbDataUri(bytes), parts, materials, textures, skipped };
 }

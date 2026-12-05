@@ -2516,6 +2516,14 @@ export interface Model {
    */
   mesh?: string | null;
   /**
+   * Morph target (Blender shape key) weights, by target name (glTF
+   * `extras.targetNames`, which Blender writes) or index (`"0"`), usually
+   * 0..1. They win over the file's own weights and a playing clip's
+   * `weights` channels; targets left out keep those. Players can also set
+   * them every frame without patches (`Player.setMorphWeights`).
+   */
+  morph?: { [id: string]: number };
+  /**
    * A data URI, a path next to the scene, or (in the browser) a URL.
    */
   src: string;
