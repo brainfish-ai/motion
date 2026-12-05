@@ -1599,6 +1599,25 @@ fn check_rig(cx: &mut Ctx, id: &str, node: &Node, base: &str) {
                 goal(cx, &a.at, format!("{b}/aim/at"), "aim target", Some(id));
                 (format!("{b}/aim/influence"), a.influence)
             }
+            crate::Constraint::LookAt(a) => {
+                goal(
+                    cx,
+                    &a.at,
+                    format!("{b}/look_at/at"),
+                    "look_at target",
+                    Some(id),
+                );
+                let u = a.up;
+                if !(u.iter().all(|c| c.is_finite()) && u.iter().any(|c| *c != 0.0)) {
+                    cx.report.error(
+                        "out_of_range",
+                        format!("{b}/look_at/up"),
+                        "look_at up must be a non-zero direction",
+                        format!("{{\"op\":\"replace\",\"path\":\"{b}/look_at/up\",\"value\":[0, 1, 0]}}"),
+                    );
+                }
+                (format!("{b}/look_at/influence"), a.influence)
+            }
             crate::Constraint::Limit(l) => {
                 let [lo, hi] = l.rotation;
                 if !(lo.is_finite() && hi.is_finite() && lo <= hi) {
