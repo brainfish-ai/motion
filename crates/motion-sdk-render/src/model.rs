@@ -2,8 +2,10 @@
 //! applied, kept per (node, mesh) so a scene node can pick parts by name.
 //! Reads `.glb` and `.gltf` (buffers embedded as data URIs, or files that
 //! `resolve` loads). Skins and animation clips are kept so a node can play
-//! a clip ([`Model::posed`]). Materials, textures and morph targets are
-//! ignored: the scene node's material shades the model.
+//! a clip ([`Model::posed`]). Morph targets (Blender shape keys) are kept
+//! too: their position and normal offsets blend by the mesh's default
+//! weights, a clip's `weights` channels and per-name overrides. Materials
+//! and textures are ignored: the scene node's material shades the model.
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use serde_json::Value;
@@ -33,6 +35,36 @@ struct Part {
     local: Vec<Vertex>,
     weights: Vec<([u16; 4], [f32; 4])>,
     indices: Vec<u32>,
+    /// Morph targets: per-vertex position and normal offsets (mesh space;
+    /// `normal` empty when the file has none), their names (glTF
+    /// `extras.targetNames`) and the weights the file sets (node `weights`,
+    /// else mesh `weights`).
+    targets: Vec<Target>,
+    names: Vec<String>,
+    defaults: Vec<f32>,
+}
+
+#[derive(Debug, Clone)]
+struct Target {
+    position: Vec<[f32; 3]>,
+    normal: Vec<[f32; 3]>,
+}
+
+/// What [`Model::posed_changed`] remembers between calls: the last node
+/// matrices and morph weights, so only parts that moved are rewritten.
+#[derive(Debug, Clone, Default)]
+pub struct PoseCache {
+    mats: Vec<Mat4>,
+    weights: Vec<f32>,
+}
+
+/// Morph weight overrides: `(target name, target index) -> weight`, or
+/// `None` to keep the file's (or the clip's) weight.
+pub type MorphFn<'a> = &'a dyn Fn(&str, usize) -> Option<f32>;
+
+/// No morph overrides.
+pub fn no_morph(_: &str, _: usize) -> Option<f32> {
+    None
 }
 
 /// A glTF node's name, parent and rest transform (what clips animate).
@@ -63,8 +95,10 @@ struct Clip {
 #[derive(Debug, Clone)]
 struct Channel {
     node: usize,
-    /// 0 translation, 1 rotation, 2 scale.
+    /// 0 translation, 1 rotation, 2 scale, 3 morph weights.
     path: u8,
+    /// Values per key for `weights` (the mesh's target count), else 0.
+    width: usize,
     /// 0 linear, 1 step, 2 cubic spline (three values per key).
     interp: u8,
     times: Vec<f32>,
@@ -156,7 +190,8 @@ impl Model {
                     Some("translation") => 0,
                     Some("rotation") => 1,
                     Some("scale") => 2,
-                    _ => continue, // weights (morph targets)
+                    Some("weights") => 3,
+                    _ => continue,
                 };
                 let (Some(node), Some(sm)) = (
                     index(&target["node"]).filter(|&n| n < nodes.len()),
@@ -175,7 +210,21 @@ impl Model {
                     _ => 0,
                 };
                 let values = gl.accessor(output)?.values;
-                let n = if path == 1 { 4 } else { 3 } * if interp == 2 { 3 } else { 1 };
+                let width = if path == 3 {
+                    let targets =
+                        |mi: usize| arr(&doc["meshes"][mi]["primitives"][0], "targets").len();
+                    index(&nodes[node]["mesh"]).map_or(0, targets)
+                } else {
+                    0
+                };
+                if path == 3 && width == 0 {
+                    continue;
+                }
+                let n = match path {
+                    1 => 4,
+                    3 => width,
+                    _ => 3,
+                } * if interp == 2 { 3 } else { 1 };
                 if times.is_empty() || values.len() < times.len() * n {
                     return Err(format!("animation `{}` has a short channel", clip.name));
                 }
@@ -183,6 +232,7 @@ impl Model {
                 clip.channels.push(Channel {
                     node,
                     path,
+                    width,
                     interp,
                     times,
                     values,
@@ -257,6 +307,34 @@ impl Model {
         out
     }
 
+    /// [`Model::select`] with morph target weights overridden by `morph`
+    /// (by target name or index).
+    pub fn select_morphed(
+        &self,
+        name: Option<&str>,
+        fit: Option<f32>,
+        morph: MorphFn<'_>,
+    ) -> MeshData {
+        let mut out = self.select(name, fit);
+        if self.has_morph(name) {
+            let mut posed = Vec::with_capacity(out.vertices.len());
+            let rest = (usize::MAX, 0.0, false);
+            self.posed_changed(
+                name,
+                fit,
+                rest,
+                morph,
+                &mut PoseCache::default(),
+                &mut posed,
+                None,
+            );
+            if posed.len() == out.vertices.len() {
+                out.vertices = posed;
+            }
+        }
+        out
+    }
+
     fn picked<'a>(&'a self, name: Option<&'a str>) -> impl Iterator<Item = &'a Part> + 'a {
         self.parts
             .iter()
@@ -309,44 +387,68 @@ impl Model {
         out: &mut Vec<Vertex>,
     ) {
         out.clear();
-        self.posed_changed(name, fit, clip, time, looped, &mut Vec::new(), out, None);
+        self.posed_changed(
+            name,
+            fit,
+            (clip, time, looped),
+            &no_morph,
+            &mut PoseCache::default(),
+            out,
+            None,
+        );
     }
 
-    /// [`Model::posed`] for a buffer re-posed every frame: `prev` holds the
-    /// node matrices of the last call, and only parts whose node (or, when
-    /// skinned, joints) moved since are rewritten in `out`. Their vertex
-    /// ranges (start, end) go to `ranges`, so a mostly static model (a
-    /// diorama with a train and a few fans on its clip) uploads only what
-    /// moved. The first call (empty `out`) writes everything.
-    #[allow(clippy::too_many_arguments)]
+    /// [`Model::posed`] for a buffer re-posed every frame: `cache` holds the
+    /// node matrices and morph weights of the last call, and only parts
+    /// whose node (or, when skinned, joints) moved or whose weights changed
+    /// since are rewritten in `out`. Their vertex ranges (start, end) go to
+    /// `ranges`, so a mostly static model (a diorama with a train and a few
+    /// fans on its clip) uploads only what moved. The first call (empty
+    /// `out`) writes everything. `morph` overrides target weights by name
+    /// or index (it wins over the clip and the file). A `clip` index past
+    /// the last clip is the rest pose.
     pub fn posed_changed(
         &self,
         name: Option<&str>,
         fit: Option<f32>,
-        clip: usize,
-        time: f32,
-        looped: bool,
-        prev: &mut Vec<Mat4>,
+        (clip, time, looped): (usize, f32, bool),
+        morph: MorphFn<'_>,
+        cache: &mut PoseCache,
         out: &mut Vec<Vertex>,
         mut ranges: Option<&mut Vec<(usize, usize)>>,
     ) {
-        let world = self.pose(clip, time, looped);
+        let (world, t) = self.pose(clip, time, looped);
+        let clip = self.clips.get(clip);
         let (c, s) = self.fitting(name, fit).unwrap_or((Vec3::ZERO, 1.0));
-        let fresh = out.is_empty() || prev.len() != world.len();
+        let fresh = out.is_empty() || cache.mats.len() != world.len();
         if fresh {
             out.clear();
+            cache.weights.clear();
         }
+        let prev = &cache.mats;
         let moved = |i: usize| fresh || prev[i] != world[i];
         let mut at = 0;
+        let mut wat = 0;
         let mut mats: Vec<Mat4> = Vec::new();
+        let mut w: Vec<f32> = Vec::new();
         for p in self.picked(name) {
             let n = p.local.len();
             let skin = p.skin.and_then(|k| self.skins.get(k));
-            let changed = match skin {
+            let mut changed = match skin {
                 Some(skin) => skin.joints.iter().any(|&j| moved(j)),
                 None => moved(p.at),
             };
-            if !changed {
+            p.weights_at(clip, t, morph, &mut w);
+            let nt = w.len();
+            if cache.weights.len() < wat + nt {
+                cache.weights.resize(wat + nt, f32::NAN);
+            }
+            if cache.weights[wat..wat + nt] != w[..] {
+                cache.weights[wat..wat + nt].copy_from_slice(&w);
+                changed = true;
+            }
+            wat += nt;
+            if !changed && !fresh {
                 at += n;
                 continue;
             }
@@ -360,27 +462,9 @@ impl Model {
                 ),
                 None => mats.push(world[p.at]),
             }
-            for (e, v) in p.local.iter().enumerate() {
-                let m = match p.weights.get(e) {
-                    Some((j, w)) if !p.weights.is_empty() => {
-                        let mut m = Mat4::ZERO;
-                        for k in 0..4 {
-                            if w[k] != 0.0 {
-                                m += *mats.get(j[k] as usize).unwrap_or(&Mat4::IDENTITY) * w[k];
-                            }
-                        }
-                        m
-                    }
-                    _ => mats[0],
-                };
-                let pos = (m.transform_point3(v.position.into()) - c) * s;
-                let n = Mat3::from_mat4(m).inverse().transpose() * Vec3::from(v.normal);
-                let vertex = Vertex {
-                    position: pos.into(),
-                    normal: n.normalize_or_zero().into(),
-                    uv: v.uv,
-                    uv1: v.uv1,
-                };
+            for e in 0..n {
+                let mut vertex = p.skinned(e, &mats, &w);
+                vertex.position = ((Vec3::from(vertex.position) - c) * s).into();
                 match out.get_mut(at + e) {
                     Some(slot) if !fresh => *slot = vertex,
                     _ => out.push(vertex),
@@ -391,7 +475,7 @@ impl Model {
             }
             at += n;
         }
-        *prev = world;
+        cache.mats = world;
     }
 
     /// Index of the first glTF node with the given name.
@@ -411,13 +495,15 @@ impl Model {
     }
 
     /// Write the vertices of [`Model::select`] skinned with pre-fitted glTF
-    /// node matrices (`fit_matrix * joint_world`) into `out`. Allocation-free
-    /// when `out` and `mats` already have capacity.
+    /// node matrices (`fit_matrix * joint_world`) into `out`, with morph
+    /// targets at the file's weights unless `morph` overrides them.
+    /// Allocation-free when `out`, `mats` and `w` already have capacity.
     pub fn posed_with_fitted_world(
         &self,
         name: Option<&str>,
         fitted_world: &[Mat4],
-        mats: &mut Vec<Mat4>,
+        morph: MorphFn<'_>,
+        (mats, w): (&mut Vec<Mat4>, &mut Vec<f32>),
         out: &mut Vec<Vertex>,
     ) {
         out.clear();
@@ -431,51 +517,49 @@ impl Model {
                 }
                 None => mats.push(fitted_world.get(p.at).copied().unwrap_or(Mat4::IDENTITY)),
             }
-            for (e, v) in p.local.iter().enumerate() {
-                let m = match p.weights.get(e) {
-                    Some((j, w)) if !p.weights.is_empty() => {
-                        let mut m = Mat4::ZERO;
-                        for k in 0..4 {
-                            if w[k] != 0.0 {
-                                m += *mats.get(j[k] as usize).unwrap_or(&Mat4::IDENTITY) * w[k];
-                            }
-                        }
-                        m
-                    }
-                    _ => mats[0],
-                };
-                let pos = m.transform_point3(v.position.into());
-                let n = Mat3::from_mat4(m).inverse().transpose() * Vec3::from(v.normal);
-                out.push(Vertex {
-                    position: pos.into(),
-                    normal: n.normalize_or_zero().into(),
-                    uv: v.uv,
-                    uv1: v.uv1,
-                });
+            p.weights_at(None, 0.0, morph, w);
+            for e in 0..p.local.len() {
+                out.push(p.skinned(e, mats, w));
             }
         }
     }
 
-    /// World matrices of every glTF node with clip `clip` applied at `time`.
-    fn pose(&self, clip: usize, time: f32, looped: bool) -> Vec<Mat4> {
+    /// Morph target names of the parts named `name` (all when `None`), in
+    /// target order, one list per part that has targets.
+    pub fn morph_targets<'a>(&'a self, name: Option<&'a str>) -> Vec<&'a [String]> {
+        self.picked(name)
+            .filter(|p| !p.targets.is_empty())
+            .map(|p| p.names.as_slice())
+            .collect()
+    }
+
+    /// Whether any part named `name` (all when `None`) has morph targets.
+    pub fn has_morph(&self, name: Option<&str>) -> bool {
+        self.picked(name).any(|p| !p.targets.is_empty())
+    }
+
+    /// World matrices of every glTF node with clip `clip` applied at `time`,
+    /// and the clip time it sampled.
+    fn pose(&self, clip: usize, time: f32, looped: bool) -> (Vec<Mat4>, f32) {
+        let Some(c) = self.clips.get(clip) else {
+            return (world_from(&self.nodes), 0.0);
+        };
         let mut nodes = self.nodes.clone();
-        if let Some(c) = self.clips.get(clip) {
-            let t = if looped && c.duration > 0.0 {
-                time.rem_euclid(c.duration)
-            } else {
-                time.clamp(0.0, c.duration)
-            };
-            for ch in &c.channels {
-                let v = ch.sample(t);
-                let j = &mut nodes[ch.node];
-                match ch.path {
-                    0 => j.t = Vec3::new(v[0], v[1], v[2]),
-                    1 => j.r = Quat::from_array(v).normalize(),
-                    _ => j.s = Vec3::new(v[0], v[1], v[2]),
-                }
+        let t = if looped && c.duration > 0.0 {
+            time.rem_euclid(c.duration)
+        } else {
+            time.clamp(0.0, c.duration)
+        };
+        for ch in c.channels.iter().filter(|ch| ch.path != 3) {
+            let v = ch.sample(t);
+            let j = &mut nodes[ch.node];
+            match ch.path {
+                0 => j.t = Vec3::new(v[0], v[1], v[2]),
+                1 => j.r = Quat::from_array(v).normalize(),
+                _ => j.s = Vec3::new(v[0], v[1], v[2]),
             }
         }
-        world_from(&nodes)
+        (world_from(&nodes), t)
     }
 
     /// Names of the meshes and nodes it has (for error messages).
@@ -493,6 +577,68 @@ impl Model {
 
     pub fn triangle_count(&self) -> usize {
         self.parts.iter().map(|p| p.indices.len() / 3).sum()
+    }
+}
+
+impl Part {
+    /// This frame's morph weights into `w`: the file's, then the clip's
+    /// `weights` channel for this part's node, then `morph` overrides.
+    fn weights_at(&self, clip: Option<&Clip>, t: f32, morph: MorphFn<'_>, w: &mut Vec<f32>) {
+        w.clear();
+        w.extend_from_slice(&self.defaults);
+        if w.is_empty() {
+            return;
+        }
+        if let Some(c) = clip {
+            for ch in c
+                .channels
+                .iter()
+                .filter(|ch| ch.path == 3 && ch.node == self.at)
+            {
+                ch.sample_weights(t, w);
+            }
+        }
+        for (k, wk) in w.iter_mut().enumerate() {
+            let name = self.names.get(k).map_or("", String::as_str);
+            if let Some(o) = morph(name, k) {
+                *wk = o;
+            }
+        }
+    }
+
+    /// Vertex `e` with morph weights `w` blended in, then moved by `mats`
+    /// (its skin's joint matrices, or its node's alone).
+    fn skinned(&self, e: usize, mats: &[Mat4], w: &[f32]) -> Vertex {
+        let v = &self.local[e];
+        let mut p = Vec3::from(v.position);
+        let mut nrm = Vec3::from(v.normal);
+        for (t, &k) in self.targets.iter().zip(w) {
+            if k != 0.0 {
+                p += Vec3::from(t.position[e]) * k;
+                if let Some(d) = t.normal.get(e) {
+                    nrm += Vec3::from(*d) * k;
+                }
+            }
+        }
+        let m = match self.weights.get(e) {
+            Some((j, wt)) => {
+                let mut m = Mat4::ZERO;
+                for k in 0..4 {
+                    if wt[k] != 0.0 {
+                        m += *mats.get(j[k] as usize).unwrap_or(&Mat4::IDENTITY) * wt[k];
+                    }
+                }
+                m
+            }
+            None => mats.first().copied().unwrap_or(Mat4::IDENTITY),
+        };
+        let n = Mat3::from_mat4(m).inverse().transpose() * nrm;
+        Vertex {
+            position: m.transform_point3(p).into(),
+            normal: n.normalize_or_zero().into(),
+            uv: v.uv,
+            uv1: v.uv1,
+        }
     }
 }
 
@@ -740,25 +886,74 @@ impl Gltf<'_> {
                     t.swap(1, 2);
                 }
             }
-            let vertices = local
+            let mut targets = Vec::new();
+            for t in arr(p, "targets") {
+                let delta = |key: &str| -> Result<Vec<[f32; 3]>, String> {
+                    let Some(a) = index(&t[key]) else {
+                        return Ok(Vec::new());
+                    };
+                    let a = self.accessor(a)?;
+                    if a.n != 3 || a.values.len() != count * 3 {
+                        return Err(format!("morph target {key} does not match its vertices"));
+                    }
+                    Ok(a.values
+                        .chunks_exact(3)
+                        .map(|c| [c[0], c[1], c[2]])
+                        .collect())
+                };
+                // TANGENT offsets are skipped: vertices carry no tangents.
+                let mut position = delta("POSITION")?;
+                if position.is_empty() {
+                    position = vec![[0.0; 3]; count];
+                }
+                targets.push(Target {
+                    position,
+                    normal: delta("NORMAL")?,
+                });
+            }
+            let file_weights = |v: &Value| -> Vec<f32> {
+                arr(v, "weights")
+                    .iter()
+                    .map(|x| x.as_f64().unwrap_or(0.0) as f32)
+                    .collect()
+            };
+            let mut defaults = file_weights(node);
+            if defaults.len() != targets.len() {
+                defaults = file_weights(mesh);
+            }
+            defaults.resize(targets.len(), 0.0);
+            let names: Vec<String> = arr(&mesh["extras"], "targetNames")
                 .iter()
-                .map(|v| Vertex {
-                    position: m.transform_point3(v.position.into()).into(),
-                    normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
-                    uv: v.uv,
-                    uv1: v.uv1,
-                })
+                .take(targets.len())
+                .map(|n| n.as_str().unwrap_or_default().to_string())
                 .collect();
-            model.parts.push(Part {
+            let mut part = Part {
                 node: node["name"].as_str().unwrap_or("").into(),
                 mesh: mesh["name"].as_str().unwrap_or("").into(),
                 at: gnode,
                 skin: if weights.is_empty() { None } else { skin },
-                vertices,
+                vertices: Vec::new(),
                 local,
                 weights,
                 indices,
-            });
+                targets,
+                names,
+                defaults,
+            };
+            let mut w = Vec::new();
+            part.weights_at(None, 0.0, &no_morph, &mut w);
+            part.vertices = (0..part.local.len())
+                .map(|e| {
+                    let v = part.skinned(e, &[Mat4::IDENTITY], &w);
+                    Vertex {
+                        position: m.transform_point3(v.position.into()).into(),
+                        normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
+                        uv: v.uv,
+                        uv1: v.uv1,
+                    }
+                })
+                .collect();
+            model.parts.push(part);
         }
         Ok(())
     }
@@ -780,6 +975,40 @@ fn smooth_normals(v: &mut [Vertex], indices: &[u32]) {
 }
 
 impl Channel {
+    /// A `weights` channel's values at `t` into `w` (its first `width`).
+    fn sample_weights(&self, t: f32, w: &mut [f32]) {
+        let n = self.width;
+        let cubic = self.interp == 2;
+        let stride = if cubic { n * 3 } else { n };
+        let at = |k: usize, part: usize, c: usize| {
+            self.values[k * stride + if cubic { part * n } else { 0 } + c]
+        };
+        let last = self.times.len() - 1;
+        let k = self.times.partition_point(|&x| x <= t);
+        let m = n.min(w.len());
+        if k == 0 || k > last || self.interp == 1 {
+            let key = if k == 0 { 0 } else { (k - 1).min(last) };
+            for (c, wc) in w.iter_mut().enumerate().take(m) {
+                *wc = at(key, 1, c);
+            }
+            return;
+        }
+        let (a, b) = (k - 1, k);
+        let dt = (self.times[b] - self.times[a]).max(1e-6);
+        let u = ((t - self.times[a]) / dt).clamp(0.0, 1.0);
+        for (c, wc) in w.iter_mut().enumerate().take(m) {
+            *wc = if cubic {
+                let (u2, u3) = (u * u, u * u * u);
+                (2.0 * u3 - 3.0 * u2 + 1.0) * at(a, 1, c)
+                    + (u3 - 2.0 * u2 + u) * dt * at(a, 2, c)
+                    + (-2.0 * u3 + 3.0 * u2) * at(b, 1, c)
+                    + (u3 - u2) * dt * at(b, 0, c)
+            } else {
+                at(a, 1, c) + (at(b, 1, c) - at(a, 1, c)) * u
+            };
+        }
+    }
+
     /// The keyed value at `t` (components beyond the path's are 0).
     fn sample(&self, t: f32) -> [f32; 4] {
         let n = if self.path == 1 { 4 } else { 3 };
@@ -853,7 +1082,13 @@ mod rig_verification {
     // https://github.com/mrdoob/three.js/blob/r180/src/renderers/shaders/ShaderChunk/skinning_vertex.glsl.js
     fn check_three(model: &Model, fitted: &[Mat4], placement: Mat4) {
         let mut out = Vec::new();
-        model.posed_with_fitted_world(None, fitted, &mut Vec::new(), &mut out);
+        model.posed_with_fitted_world(
+            None,
+            fitted,
+            &no_morph,
+            (&mut Vec::new(), &mut Vec::new()),
+            &mut out,
+        );
         assert!(!out.is_empty());
         let mut cursor = 0;
         for part in &model.parts {
@@ -889,7 +1124,13 @@ mod rig_verification {
         let rest = model.rest_world();
         check_three(&model, &rest, Mat4::IDENTITY);
         let mut out = Vec::new();
-        model.posed_with_fitted_world(None, &rest, &mut Vec::new(), &mut out);
+        model.posed_with_fitted_world(
+            None,
+            &rest,
+            &no_morph,
+            (&mut Vec::new(), &mut Vec::new()),
+            &mut out,
+        );
         let original: Vec<_> = model.parts.iter().flat_map(|p| &p.vertices).collect();
         assert_eq!(out.len(), original.len());
         for (actual, expected) in out.iter().zip(original) {
