@@ -35,101 +35,6 @@ impl Vertex {
     }
 }
 
-/// acos for `simple_tangents`' weights (Abramowitz and Stegun 4.4.45, error
-/// under 1e-4 rad): no libm in the lean player.
-fn angle(cos: f32) -> f32 {
-    let x = cos.abs().min(1.0);
-    let a =
-        (1.0 - x).sqrt() * (1.570_728_8 + x * (-0.212_114_4 + x * (0.074_261 - x * 0.018_729_3)));
-    if cos < 0.0 {
-        std::f32::consts::PI - a
-    } else {
-        a
-    }
-}
-
-/// Fill `tangent` (xyz, bitangent sign in w) from positions, normals and
-/// `uv`: each triangle's UV direction (Lengyel's method), summed per vertex
-/// weighted by the triangle's angle there, then made perpendicular to the
-/// normal. The bitangent is `cross(normal, tangent) * w` and runs up the
-/// image (V flipped), as glTF `TANGENT`. Close to MikkTSpace on smooth,
-/// UV-mapped meshes at a fraction of its size; it expects meshes split at
-/// UV seams (glTF exporters do), as a vertex shared across a seam would
-/// average its two sides.
-pub fn simple_tangents(vertices: &mut [Vertex], indices: &[u32]) {
-    let n = vertices.len();
-    if indices.iter().any(|&i| i as usize >= n) {
-        return;
-    }
-    // Vertices with the same position, normal and UV (unindexed glTF meshes
-    // repeat them per triangle) share one tangent, as in MikkTSpace. Built-in
-    // shapes are already welded, so the lean player skips this.
-    #[cfg(feature = "models")]
-    let rep = {
-        let key = |i: usize| {
-            let v = &vertices[i];
-            let mut k = [0u32; 8];
-            for (d, s) in k.iter_mut().zip(
-                v.position
-                    .iter()
-                    .chain(&v.normal)
-                    .chain(&v.uv)
-                    .map(|x| x.to_bits()),
-            ) {
-                *d = s;
-            }
-            k
-        };
-        let mut order: Vec<u32> = (0..n as u32).collect();
-        order.sort_unstable_by_key(|&i| key(i as usize));
-        let mut rep = vec![0usize; n];
-        for (j, &i) in order.iter().enumerate() {
-            let same = j > 0 && key(order[j - 1] as usize) == key(i as usize);
-            rep[i as usize] = if same {
-                rep[order[j - 1] as usize]
-            } else {
-                i as usize
-            };
-        }
-        rep
-    };
-    #[cfg(not(feature = "models"))]
-    let rep: Vec<usize> = (0..n).collect();
-    // Per welded vertex: the angle-weighted sum of its triangles' unit tangents, and the
-    // sign of their UV orientation, each weighted by its angle there.
-    let mut t = vec![(Vec3::ZERO, 0.0f32); n];
-    for f in indices.chunks_exact(3) {
-        let c = [f[0] as usize, f[1] as usize, f[2] as usize];
-        let at = |k: usize| Vec3::from(vertices[c[k]].position);
-        let p = [at(0), at(1), at(2)];
-        let uv_of = |k: usize| [vertices[c[k]].uv[0], 1.0 - vertices[c[k]].uv[1]];
-        let uv = [uv_of(0), uv_of(1), uv_of(2)];
-        let (e1, e2) = (p[1] - p[0], p[2] - p[0]);
-        let (du1, dv1) = (uv[1][0] - uv[0][0], uv[1][1] - uv[0][1]);
-        let (du2, dv2) = (uv[2][0] - uv[0][0], uv[2][1] - uv[0][1]);
-        let det = du1 * dv2 - du2 * dv1;
-        // glTF's bitangent is cross(normal, tangent) * w, so w follows the
-        // triangle's UV orientation.
-        let ft = ((e1 * dv2 - e2 * dv1) / det).normalize_or_zero();
-        for k in 0..3 {
-            // Weighted by the triangle's angle at this corner.
-            let (a, o) = (p[(k + 1) % 3] - p[k], p[(k + 2) % 3] - p[k]);
-            let w = angle(a.normalize_or_zero().dot(o.normalize_or_zero()));
-            let e = &mut t[rep[c[k]]];
-            e.0 += ft * w;
-            e.1 += det.signum() * w;
-        }
-    }
-    for (k, v) in vertices.iter_mut().enumerate() {
-        let (tk, w) = t[rep[k]];
-        let nrm = Vec3::from(v.normal);
-        let tt = (tk - nrm * nrm.dot(tk)).normalize_or_zero();
-        if tt != Vec3::ZERO {
-            v.tangent = [tt.x, tt.y, tt.z, if w < 0.0 { -1.0 } else { 1.0 }];
-        }
-    }
-}
-
 /// Triangle mesh plus its bounding sphere radius (centered at the origin).
 #[derive(Debug, Clone, Default)]
 pub struct MeshData {
@@ -581,23 +486,5 @@ mod tests {
     fn deterministic() {
         let g: Geometry = serde_json::from_str(r#"{"torus_knot":{}}"#).unwrap();
         assert_eq!(build(&g).vertices, build(&g).vertices);
-    }
-
-    #[test]
-    fn tangents_run_along_u_with_the_bitangent_up_the_image() {
-        let g: Geometry = serde_json::from_str(r#"{"plane":{}}"#).unwrap();
-        let mut d = build(&g);
-        simple_tangents(&mut d.vertices, &d.indices);
-        for v in &d.vertices {
-            let (t, n) = (Vec3::from_slice(&v.tangent[..3]), Vec3::from(v.normal));
-            assert!(t.dot(n).abs() < 1e-5 && (t.length() - 1.0).abs() < 1e-5);
-            // Bitangent = cross(n, t) * w points toward decreasing v (up the image).
-            let b = n.cross(t) * v.tangent[3];
-            let up = d.vertices.iter().find(|o| o.uv[1] < v.uv[1] - 0.1);
-            if let Some(o) = up {
-                let dp = Vec3::from(o.position) - Vec3::from(v.position);
-                assert!(b.dot(dp) > 0.0);
-            }
-        }
     }
 }

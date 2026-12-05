@@ -75,7 +75,8 @@ No code is copied verbatim. three.js is under the MIT License:
 
 ## bevy_mikktspace (tests only)
 
-The tangent generator is our own. Its tests compare it with the
+Without `TANGENT` data the shader derives the tangent frame itself (from
+screen-space derivatives). A test compares that with the
 [bevy_mikktspace](https://crates.io/crates/bevy_mikktspace) crate, a Rust port
 of Morten S. Mikkelsen's MikkTSpace reference implementation (Zlib AND
 (MIT OR Apache-2.0)), as a dev-dependency. It is not part of any shipped

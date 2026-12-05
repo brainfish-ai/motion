@@ -707,6 +707,10 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let duv_dy = dpdy(in.uv);
     let duv1_dx = dpdx(in.uv1);
     let duv1_dy = dpdy(in.uv1);
+    /*#if pbrmaps*/
+    let dp_dx = dpdx(in.world_pos);
+    let dp_dy = dpdy(in.world_pos);
+    /*#endif*/
     let mat = materials.m[u32(in.params.x + 0.5)];
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy, in.params.w);
     let mask = sample_map(alpha_slot(mat.tex.w), in.uv, duv_dx, duv_dy, in.params.w).r;
@@ -761,12 +765,26 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         pm_rough = mr.g;
         pm_metal = mr.b;
         let ns = f32(pm & 127u) - 1.0;
-        if (ns >= 0.0 && dot(in.tangent.xyz, in.tangent.xyz) > 1e-12) {
-            // Tangent-space normal (glTF / Blender, +Y up), scaled in XY;
-            // The usual MikkTSpace basis: interpolated, unnormalized.
+        if (ns >= 0.0) {
+            // Tangent-space normal (glTF / Blender, +Y up), scaled in XY, in
+            // the interpolated, unnormalized frame of the vertex tangents.
+            // Without tangents (built-in shapes) the frame comes from the
+            // screen-space derivatives of position and UV.
+            var t = in.tangent.xyz;
+            var b = cross(in.normal, t) * select(1.0, -1.0, in.tangent.w < 0.0);
+            if (dot(t, t) < 1e-12) {
+                let p2 = cross(dp_dy, in.normal);
+                let p1 = cross(in.normal, dp_dx);
+                // (Framebuffer y runs down, which flips both axes of the
+                // usual formula; V is flipped so green is up.)
+                t = -(p2 * duv_dx.x + p1 * duv_dy.x);
+                b = p2 * duv_dx.y + p1 * duv_dy.y;
+                let k = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+                t = t * k;
+                b = b * k;
+            }
             let tc = data_texel(sample_map(ns, in.uv, duv_dx, duv_dy, in.params.w).rgb) * 2.0 - 1.0;
-            let b = cross(in.normal, in.tangent.xyz) * select(1.0, -1.0, in.tangent.w < 0.0);
-            let mapped = normalize(tc.x * mat.water.y * in.tangent.xyz + tc.y * mat.water.y * b + tc.z * in.normal);
+            let mapped = normalize(tc.x * mat.water.y * t + tc.y * mat.water.y * b + tc.z * in.normal);
             n = select(-mapped, mapped, front);
         }
     }

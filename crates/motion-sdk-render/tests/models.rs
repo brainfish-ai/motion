@@ -148,31 +148,16 @@ fn uv_quad(tangent: Option<[f32; 4]>) -> Vec<u8> {
 }
 
 #[test]
-fn generates_tangents_or_keeps_the_files() {
-    // No TANGENT: generated, along +u (x) with the bitangent cross(n, t) * w
-    // pointing up the image (+y), as glTF expects.
+fn keeps_the_files_tangents_and_stores_none_otherwise() {
+    // No TANGENT: none stored (the shader derives the frame per pixel).
     let m = Model::parse(&uv_quad(None), &mut no_files).unwrap();
     for v in &m.select(None, None).vertices {
-        let [x, y, z, w] = v.tangent;
-        assert!(
-            (x - 1.0).abs() < 1e-4 && y.abs() < 1e-4 && z.abs() < 1e-4,
-            "{:?}",
-            v.tangent
-        );
-        assert_eq!(w, 1.0, "cross(+z, +x) = +y is up the image");
+        assert_eq!(v.tangent, [0.0; 4]);
     }
     // The file's own tangents win.
     let m = Model::parse(&uv_quad(Some([0.0, 1.0, 0.0, -1.0])), &mut no_files).unwrap();
     for v in &m.select(None, None).vertices {
         assert_eq!(v.tangent, [0.0, 1.0, 0.0, -1.0]);
-    }
-    // No UVs, no tangents (a normal map has nothing to follow).
-    for v in &Model::parse(&glb(), &mut no_files)
-        .unwrap()
-        .select(None, None)
-        .vertices
-    {
-        assert_eq!(v.tangent, [0.0; 4]);
     }
 }
 

@@ -118,8 +118,8 @@ pub struct Material {
     /// Tangent-space normal map (glTF `normalTexture`, OpenGL/+Y green like
     /// Blender and glTF): bumps, grooves and fabric weave lit per pixel
     /// without extra geometry. Read as linear data with the first UV set;
-    /// tangents come from the model's `TANGENT` or are generated from its
-    /// UVs. Not used on `water`.
+    /// tangents come from the model's `TANGENT`, or are derived per pixel
+    /// from the UVs. Not used on `water`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normal_map: Option<TextureMap>,
     /// Strength of `normal_map` (glTF `normalTexture.scale`): scales the

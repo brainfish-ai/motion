@@ -267,9 +267,6 @@ struct GpuMesh {
     radius: f32,
     /// Re-posed every frame for one node (a [`Deform`]), so never shared.
     owned: bool,
-    /// Shared procedural mesh built with tangents (for a `normal_map`);
-    /// models always carry them.
-    tangents: bool,
     /// CPU copy of a 2D shape's triangles, kept to merge shapes into batches.
     #[cfg_attr(not(feature = "motion-graphics"), allow(dead_code))]
     cpu: Option<Box<geometry::MeshData>>,
@@ -545,8 +542,6 @@ struct ResolvedMat {
     transparent: bool,
     variant: Variant,
     water: bool,
-    /// Uses a `normal_map`, so its mesh needs tangents.
-    tangents: bool,
 }
 
 /// One mesh node, resolved at sync time.
@@ -1678,7 +1673,6 @@ impl MeshPass {
                     index: materials.len() as u32,
                     transparent,
                     water: m.water.is_some(),
-                    tangents: normal_slot >= 0.0 && m.water.is_none(),
                 },
             );
             materials.push(MaterialRaw {
@@ -1791,12 +1785,11 @@ impl MeshPass {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         g: &Geometry,
-        tangents: bool,
     ) -> Option<u32> {
         if let Some(i) = self
             .meshes
             .iter()
-            .position(|m| !m.owned && (m.tangents || !tangents) && &m.geometry == g)
+            .position(|m| !m.owned && &m.geometry == g)
         {
             return Some(i as u32);
         }
@@ -1820,15 +1813,8 @@ impl MeshPass {
                     return None;
                 }
             }
-            _ => {
-                let mut data = geometry::build(g);
-                if tangents {
-                    geometry::simple_tangents(&mut data.vertices, &data.indices);
-                }
-                data
-            }
+            _ => geometry::build(g),
         };
-        let tangents = tangents || matches!(g, Geometry::Model(_));
         let vertices = upload_buffer(
             device,
             queue,
@@ -1855,7 +1841,6 @@ impl MeshPass {
             index_count,
             radius,
             owned: false,
-            tangents,
             cpu,
         });
         Some((self.meshes.len() - 1) as u32)
@@ -1925,7 +1910,6 @@ impl MeshPass {
             // Room for physics-driven limbs to travel well beyond rest bounds.
             radius: (data.radius * 4.0).max(4.0),
             owned: true,
-            tangents: false,
             cpu: None,
         });
         let mesh = (self.meshes.len() - 1) as u32;
@@ -2041,7 +2025,6 @@ impl MeshPass {
             // Room for limbs to swing out of the rest pose's bounds.
             radius: data.radius * 2.0,
             owned: true,
-            tangents: false,
             cpu: None,
         });
         let mesh = (self.meshes.len() - 1) as u32;
@@ -2142,7 +2125,6 @@ impl MeshPass {
             index_count: 0,
             radius,
             owned: true,
-            tangents: false,
             cpu: None,
         });
         let mesh = (self.meshes.len() - 1) as u32;
@@ -2355,7 +2337,6 @@ impl MeshPass {
             index_count: data.indices.len() as u32,
             radius: data.radius + reach,
             owned: true,
-            tangents: false,
             cpu: None,
         });
         (self.meshes.len() - 1) as u32
@@ -2664,7 +2645,6 @@ impl MeshPass {
                 index_count: indices.len() as u32,
                 radius: half + 10.0,
                 owned: true,
-                tangents: false,
                 cpu: None,
             });
             let mesh = (self.meshes.len() - 1) as u32;
@@ -2691,7 +2671,6 @@ impl MeshPass {
                     transparent: false,
                     variant: Variant::Pbr,
                     water: false,
-                    tangents: false,
                 });
             self.items.push(Item {
                 node: i as u32,
@@ -2797,7 +2776,6 @@ impl MeshPass {
                 index_count: indices.len() as u32,
                 radius: half * 3.0 + 10.0,
                 owned: true,
-                tangents: false,
                 cpu: None,
             });
             let mesh = (self.meshes.len() - 1) as u32;
@@ -2823,7 +2801,6 @@ impl MeshPass {
                     transparent: false,
                     variant: Variant::Pbr,
                     water: false,
-                    tangents: false,
                 });
             self.items.push(Item {
                 node: i as u32,
@@ -2926,7 +2903,6 @@ impl MeshPass {
                 index_count: indices.len() as u32,
                 radius: 2.0,
                 owned: true,
-                tangents: false,
                 cpu: None,
             });
             let mesh = (self.meshes.len() - 1) as u32;
@@ -2954,7 +2930,6 @@ impl MeshPass {
                     transparent: false,
                     variant: Variant::Pbr,
                     water: false,
-                    tangents: false,
                 });
             self.items.push(Item {
                 node: i as u32,
@@ -3015,7 +2990,6 @@ impl MeshPass {
                     transparent: false,
                     variant: Variant::Pbr,
                     water: false,
-                    tangents: false,
                 });
             for (k, (data, center)) in built.meshes.iter().enumerate() {
                 let vertices = upload_buffer(
@@ -3039,7 +3013,6 @@ impl MeshPass {
                     index_count: data.indices.len() as u32,
                     radius: data.radius,
                     owned: true,
-                    tangents: false,
                     cpu: None,
                 });
                 let mine = || {
@@ -3227,14 +3200,7 @@ impl MeshPass {
                 .or_else(|| self.deform_index(device, queue, i as u32, &mesh.geometry))
             {
                 Some(m) => Some(m),
-                None => {
-                    let tangents = mesh
-                        .material
-                        .as_deref()
-                        .and_then(|m| mats.get(m))
-                        .is_some_and(|m| m.tangents);
-                    self.mesh_index(device, queue, &mesh.geometry, tangents)
-                }
+                None => self.mesh_index(device, queue, &mesh.geometry),
             };
             let Some(mesh_idx) = mesh_idx else {
                 continue;
@@ -3254,7 +3220,6 @@ impl MeshPass {
                 transparent: false,
                 variant: Variant::Pbr,
                 water: false,
-                tangents: false,
             });
             let mut instances = Vec::new();
             match &mesh.instances {
@@ -3510,7 +3475,6 @@ impl MeshPass {
                 index_count: data.indices.len() as u32,
                 radius: data.radius,
                 owned: true,
-                tangents: false,
                 cpu: None,
             };
             self.meshes.push(mesh);
