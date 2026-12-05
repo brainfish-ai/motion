@@ -102,6 +102,35 @@ test.describe("playground", () => {
     expect(errors).toEqual([]);
   });
 
+  test("look_at turns a node in 3D toward a goal at runtime", async ({ page }, info) => {
+    // `constrain: [{look_at}]` (authoring bundle and WebGL2): the head's +z
+    // nose follows the goal when a patch moves it.
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "viral-x-loop");
+    const scene = JSON.stringify({
+      camera: { position: [0, 0, 8], target: [0, 0, 0], fov: 40 },
+      environment: { background: { solid: "#000000" }, reflections: "none" },
+      materials: { ink: { unlit: true, color: "#ffffff" } },
+      nodes: {
+        head: { mesh: { geometry: { box: { size: [0.6, 0.6, 0.6] } }, material: "ink" }, constrain: [{ look_at: { at: "goal" } }] },
+        nose: { parent: "head", transform: { position: [0, 0, 1.2] }, mesh: { geometry: { box: { size: [0.3, 0.3, 1.2] } }, material: "ink" } },
+        goal: { transform: { position: [3, 0, 0] } },
+      },
+    });
+    await page.evaluate((s) => window.motion.player!.load(s), scene);
+    await page.waitForTimeout(800);
+    await shoot(page, `${backend}-look-right`);
+    const right = readFileSync(join(outDir, `${backend}-look-right.png`));
+    await page.evaluate(() => window.motion.player!.patch([{ op: "replace", path: "/nodes/goal/transform/position", value: [0, 3, 0] }]));
+    await page.waitForTimeout(800);
+    await shoot(page, `${backend}-look-up`);
+    const up = readFileSync(join(outDir, `${backend}-look-up.png`));
+    expect(up.equals(right)).toBe(false);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   test("plays a rigged walk on the default bundles", async ({ page }, info) => {
     // examples/rig-walk.json: IK legs on planted goals, a spear carried with
     // `attach` and a hand reaching for its grip. The authoring bundle and the
