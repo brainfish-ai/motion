@@ -287,15 +287,22 @@ enum DeformKind {
         /// Last morph, trim start and trim end.
         last: [f32; 3],
     },
+    /// A model playing a clip, or with morph targets (posed every frame so
+    /// clip `weights` channels and live overrides show). `clip` is past the
+    /// last clip when it plays none.
     #[cfg(feature = "models")]
     Clip {
+        node: u32,
         src: String,
         name: Option<String>,
         fit: Option<f32>,
         clip: usize,
         anim: motion_sdk_spec::ModelAnimation,
-        /// Node matrices of the last pose (only moved parts re-upload).
-        prev: Vec<Mat4>,
+        /// The node's `model.morph` weights.
+        morph: BTreeMap<String, f32>,
+        /// Node matrices and weights of the last pose (only changed parts
+        /// re-upload).
+        prev: crate::model::PoseCache,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -303,6 +310,7 @@ enum DeformKind {
         node: u32,
         src: String,
         name: Option<String>,
+        morph: BTreeMap<String, f32>,
         /// Rest-pose `fit_matrix * joint_world` for every glTF node.
         rest_fitted: Vec<Mat4>,
         /// `(gltf_node_idx, scene_node_idx, bind_offset)` for each bound bone.
@@ -310,6 +318,31 @@ enum DeformKind {
         /// Preallocated per-frame fitted joint matrices (zero-alloc update).
         work: Vec<Mat4>,
     },
+}
+
+/// A `model.morph` weight for target `name` (or its index `k`).
+#[cfg(feature = "models")]
+fn morph_weight(map: &BTreeMap<String, f32>, name: &str, k: usize) -> Option<f32> {
+    if map.is_empty() {
+        return None;
+    }
+    map.get(name)
+        .filter(|_| !name.is_empty())
+        .or_else(|| {
+            map.iter()
+                .find(|(key, _)| key.parse::<usize>() == Ok(k))
+                .map(|(_, w)| w)
+        })
+        .copied()
+}
+
+/// A live (host-set) weight for node `node`'s target `name` or index `k`.
+#[cfg(feature = "models")]
+fn live_weight(live: &[(u32, String, f32)], node: u32, name: &str, k: usize) -> Option<f32> {
+    live.iter()
+        .filter(|(n, _, _)| *n == node)
+        .find(|(_, t, _)| (!name.is_empty() && t == name) || t.parse::<usize>() == Ok(k))
+        .map(|(_, _, w)| *w)
 }
 
 // Keep the body-center -> glTF joint-origin bridge explicit and independently
@@ -634,6 +667,12 @@ pub(crate) struct MeshPass {
     meshes: Vec<GpuMesh>,
     deforms: Vec<Deform>,
     rig_scratch: Vec<Mat4>,
+    /// Morph weights set by the host every frame (`set_morph_weight`):
+    /// graph index, target name or index, weight.
+    #[cfg(feature = "models")]
+    morph_live: Vec<(u32, String, f32)>,
+    #[cfg(feature = "models")]
+    morph_scratch: Vec<f32>,
     items: Vec<Item>,
     /// Merged static 2D shapes, and whether each is still in place this frame.
     #[cfg(feature = "motion-graphics")]
@@ -1045,6 +1084,10 @@ impl MeshPass {
             meshes: Vec::new(),
             deforms: Vec::new(),
             rig_scratch: Vec::new(),
+            #[cfg(feature = "models")]
+            morph_live: Vec::new(),
+            #[cfg(feature = "models")]
+            morph_scratch: Vec::new(),
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
@@ -1585,6 +1628,25 @@ impl MeshPass {
         self.models.push((src.to_string(), model));
     }
 
+    /// Set (or with `None` clear) a morph target weight on the model of
+    /// graph node `node` for this and later frames, by target name or
+    /// index. Wins over `model.morph`, clips and the file.
+    #[cfg(feature = "models")]
+    pub fn set_morph_weight(&mut self, node: u32, target: &str, weight: Option<f32>) {
+        self.morph_live
+            .retain(|(n, t, _)| *n != node || t != target);
+        if let Some(w) = weight.filter(|w| w.is_finite()) {
+            self.morph_live.push((node, target.to_string(), w));
+        }
+    }
+
+    /// Clear the live morph weights of one node, or of all with `None`.
+    #[cfg(feature = "models")]
+    pub fn clear_morph_weights(&mut self, node: Option<u32>) {
+        self.morph_live
+            .retain(|(n, _, _)| node.is_some_and(|k| k != *n));
+    }
+
     /// `None` while the geometry's model is not loaded.
     fn mesh_index(
         &mut self,
@@ -1603,7 +1665,8 @@ impl MeshPass {
             Geometry::Model(m) => {
                 #[cfg(feature = "models")]
                 if let Some((_, model)) = self.models.iter().find(|(s, _)| *s == m.src) {
-                    model.select(m.mesh.as_deref(), m.fit)
+                    let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
+                    model.select_morphed(m.mesh.as_deref(), m.fit, &morph)
                 } else {
                     if !self.wanted_models.contains(&m.src) {
                         self.wanted_models.push(m.src.clone());
@@ -1669,7 +1732,8 @@ impl MeshPass {
             return None;
         }
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
-        let data = model.select(m.mesh.as_deref(), m.fit);
+        let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
+        let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let fit_mat = model.fit_matrix(m.mesh.as_deref(), m.fit);
         let rest_world = model.rest_world();
         let rest_fitted: Vec<Mat4> = rest_world.iter().map(|&jw| fit_mat * jw).collect();
@@ -1724,6 +1788,7 @@ impl MeshPass {
                 node,
                 src: m.src.clone(),
                 name: m.mesh.clone(),
+                morph: m.morph.clone(),
                 rest_fitted,
                 bones,
                 work,
@@ -1747,22 +1812,40 @@ impl MeshPass {
         None
     }
 
-    /// A model playing a clip gets its own mesh, posed every frame. `None`
-    /// for anything else (and while the model is loading).
+    /// A model playing a clip, or with morph targets, gets its own mesh,
+    /// posed every frame. `None` for anything else (and while the model is
+    /// loading).
     #[cfg(feature = "models")]
     fn deform_index(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        node: u32,
         g: &Geometry,
     ) -> Option<u32> {
         let Geometry::Model(m) = g else {
             return None;
         };
-        let anim = m.animation.as_ref()?;
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
-        let clip = model.clip(anim.clip.as_deref())?;
-        let data = model.select(m.mesh.as_deref(), m.fit);
+        let playing = m
+            .animation
+            .as_ref()
+            .and_then(|a| Some((model.clip(a.clip.as_deref())?, a.clone())));
+        let (clip, anim) = match playing {
+            Some(p) => p,
+            None if model.has_morph(m.mesh.as_deref()) => (
+                usize::MAX,
+                motion_sdk_spec::ModelAnimation {
+                    clip: None,
+                    speed: 0.0,
+                    offset: 0.0,
+                    looped: false,
+                },
+            ),
+            None => return None,
+        };
+        let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
+        let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
             device,
             queue,
@@ -1791,12 +1874,14 @@ impl MeshPass {
         self.deforms.push(Deform {
             mesh,
             kind: DeformKind::Clip {
+                node,
                 src: m.src.clone(),
                 name: m.mesh.clone(),
                 fit: m.fit,
                 clip,
-                anim: anim.clone(),
-                prev: Vec::new(),
+                anim,
+                morph: m.morph.clone(),
+                prev: Default::default(),
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -1806,7 +1891,13 @@ impl MeshPass {
     }
 
     #[cfg(not(feature = "models"))]
-    fn deform_index(&mut self, _: &wgpu::Device, _: &wgpu::Queue, _: &Geometry) -> Option<u32> {
+    fn deform_index(
+        &mut self,
+        _: &wgpu::Device,
+        _: &wgpu::Queue,
+        _: u32,
+        _: &Geometry,
+    ) -> Option<u32> {
         None
     }
 
@@ -2233,23 +2324,28 @@ impl MeshPass {
                 DeformKind::Morph { .. } => {}
                 #[cfg(feature = "models")]
                 DeformKind::Clip {
+                    node,
                     src,
                     name,
                     fit,
                     clip,
                     anim,
+                    morph,
                     prev,
                 } => {
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
                         let ranges = d.ranges.get_or_insert_with(Vec::new);
                         ranges.clear();
+                        let live = &self.morph_live;
+                        let weight = |n: &str, k: usize| {
+                            live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
+                        };
                         model.posed_changed(
                             name.as_deref(),
                             *fit,
-                            *clip,
-                            t,
-                            anim.looped,
+                            (*clip, t, anim.looped),
+                            &weight,
                             prev,
                             &mut d.out,
                             Some(ranges),
@@ -2261,6 +2357,7 @@ impl MeshPass {
                     node,
                     src,
                     name,
+                    morph,
                     rest_fitted,
                     bones,
                     work,
@@ -2275,10 +2372,15 @@ impl MeshPass {
                                 *slot = model_bone_fitted_world(inv, get(scene_idx), bind_offset);
                             }
                         }
+                        let live = &self.morph_live;
+                        let weight = |n: &str, k: usize| {
+                            live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
+                        };
                         model.posed_with_fitted_world(
                             name.as_deref(),
                             work,
-                            &mut self.rig_scratch,
+                            &weight,
+                            (&mut self.rig_scratch, &mut self.morph_scratch),
                             &mut d.out,
                         );
                     }
@@ -2871,7 +2973,7 @@ impl MeshPass {
                 .or_else(|| {
                     self.model_bones_index(device, queue, (graph, &rest), i as u32, &mesh.geometry)
                 })
-                .or_else(|| self.deform_index(device, queue, &mesh.geometry))
+                .or_else(|| self.deform_index(device, queue, i as u32, &mesh.geometry))
             {
                 Some(m) => Some(m),
                 None => self.mesh_index(device, queue, &mesh.geometry),
