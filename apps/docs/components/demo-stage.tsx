@@ -5,6 +5,7 @@ import type { Player } from "@motion-sdk/core"
 import type { OrbitControls } from "@motion-sdk/core/controls"
 import type { GazeControls } from "@motion-sdk/core/gaze"
 import { CodeEditor } from "./code-editor"
+import { morphTweener, pointerFollow, runAction, type ActionsConfig, type PointerConfig } from "@/lib/live"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
@@ -91,6 +92,12 @@ export interface DemoCard {
   director?: boolean
   /** Eyes that follow the pointer, touch or phone tilt (@motion-sdk/core/gaze), configured by the example's `gaze` export. */
   gaze?: boolean
+  /** Empties that follow the pointer (the example's `pointer` export), e.g. a `look_at` target. */
+  pointer?: boolean
+  /** Buttons that patch the scene and ease shape keys (the example's `actions` export). */
+  actions?: boolean
+  /** One line beside the controls: what to try. */
+  hint?: string
   credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
 }
 
@@ -160,12 +167,23 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
 
+  const follow = useRef<(() => void) | null>(null)
+  const tween = useRef<ReturnType<typeof morphTweener> | null>(null)
+  const attractTimer = useRef(0)
+  const [actionCfg, setActionCfg] = useState<ActionsConfig | null>(null)
+  const [actionAt, setActionAt] = useState(-1)
+  const releaseLive = () => {
+    follow.current?.(); follow.current = null
+    tween.current?.dispose(); tween.current = null
+    clearInterval(attractTimer.current); attractTimer.current = 0
+    setActionCfg(null); setActionAt(-1)
+  }
   const releaseControls = () => {
     controls.current?.dispose(); controls.current = null
     gaze.current?.dispose(); gaze.current = null
     if (grab.current) { canvas.current?.removeEventListener("pointerdown", grab.current); canvas.current?.removeEventListener("wheel", grab.current); grab.current = null }
   }
-  const stop = () => { generation.current++; releaseControls(); player.current?.destroy(); player.current = null; setReady(false); setPlaying(false); setDirecting(false); setTiltOn(false); setTiltAvailable(false) }
+  const stop = () => { generation.current++; releaseControls(); releaseLive(); player.current?.destroy(); player.current = null; setReady(false); setPlaying(false); setDirecting(false); setTiltOn(false); setTiltAvailable(false) }
   // Hand the camera to the reader (orbit/zoom/pan), starting from `from`.
   async function attachControls(demo: DemoCard, from?: View | null) {
     const current = generation.current
@@ -200,6 +218,47 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
     gaze.current = gazeControls(player.current, canvas.current, { ...json, touchAction: "none" })
     setTiltAvailable(typeof DeviceOrientationEvent !== "undefined")
   }
+  // Pointer follow and mood buttons, configured by the example's `pointer`
+  // and `actions` exports (see lib/live.ts).
+  async function attachLive(demo: DemoCard) {
+    const current = generation.current
+    const [ptr, acts] = await Promise.all([
+      demo.pointer ? fetch(`/demos/${demo.id}.pointer.json`).then((r) => (r.ok ? (r.json() as Promise<PointerConfig>) : null)) : null,
+      demo.actions ? fetch(`/demos/${demo.id}.actions.json`).then((r) => (r.ok ? (r.json() as Promise<ActionsConfig>) : null)) : null,
+    ])
+    const p = player.current
+    if (current !== generation.current || !p || !canvas.current) return
+    if (ptr) follow.current = pointerFollow(p, canvas.current, ptr)
+    if (acts?.list.length) {
+      tween.current = morphTweener(p)
+      setActionCfg(acts)
+      let at = 0
+      const play = (i: number) => { if (player.current && tween.current) { runAction(player.current, tween.current, acts.list[i], acts.ease); setActionAt(i) } }
+      play(0)
+      if (acts.attract && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        attractTimer.current = window.setInterval(() => { at = (at + 1) % acts.list.length; play(at) }, acts.attract * 1000)
+    }
+  }
+  function pickAction(i: number) {
+    clearInterval(attractTimer.current); attractTimer.current = 0
+    const a = actionCfg?.list[i]
+    if (!a || !player.current || !tween.current) return
+    runAction(player.current, tween.current, a, actionCfg?.ease)
+    setActionAt(i)
+  }
+  useEffect(() => {
+    if (!actionCfg) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return
+      const i = actionCfg.list.findIndex((a) => a.key === e.key)
+      if (i >= 0) pickAction(i)
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actionCfg])
   async function toggleTilt() {
     const g = gaze.current
     if (!g) return
@@ -259,6 +318,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       if (demo.director) direct(demo)
       else if (demo.orbit) void attachControls(demo)
       if (demo.gaze) void attachGaze(demo)
+      if (demo.pointer || demo.actions) void attachLive(demo)
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
       if (!reduced) { instance.play(); setPlaying(true) }
       setStatus(`${demo.title} · live on ${instance.backend === "webgpu" ? "WebGPU" : "WebGL2"}.${reduced ? " Reduced motion is on, so press Play to start." : ""}`)
@@ -416,6 +476,10 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
           {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
         </div>}
+        {actionCfg && <div className="demo-views" role="group" aria-label="Mood">
+          {actionCfg.list.map((a, i) => <button key={a.label} type="button" className="button" aria-pressed={actionAt === i} aria-keyshortcuts={a.key} title={a.key ? `${a.label} (${a.key})` : a.label} disabled={!ready} onClick={() => pickAction(i)}>{a.label}</button>)}
+        </div>}
+        {shown?.hint && <span className="muted demo-hint demo-views">{shown.hint}</span>}
         {shown?.gaze && <div className="demo-views" role="group" aria-label="Eyes">
           {tiltAvailable && <button type="button" className="button" aria-pressed={tiltOn} disabled={!ready} onClick={() => void toggleTilt()}>{tiltOn ? "Tilt on" : "Use phone tilt"}</button>}
           <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>

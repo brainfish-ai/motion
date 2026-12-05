@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { box, detailTexture, gltfNodes, readGltf, toGlb, toMesh } from "../src/model/index.ts";
+import { box, detailTexture, gltfNodes, quat, readGltf, skinWeights, toGlb, toMesh } from "../src/model/index.ts";
 import { humanoid, partNodes, partSplatMesh, poses, sedan, withUv } from "../src/kits/index.ts";
 
 const bytesOf = (uri: string) => new Uint8Array(Buffer.from(uri.split(",")[1], "base64"));
@@ -73,6 +73,46 @@ test("toGlb writes named morph targets as offsets and clips that key their weigh
   assert.deepEqual(readGltf(glb).parts, [{ name: "crate", morphTargets: ["tall"] }]);
   assert.throws(() => toGlb([{ name: "crate", mesh: base, targets: [{ name: "bad", positions: new Float32Array(3) }] }]), /morph target bad/);
   assert.throws(() => toGlb([{ name: "crate", mesh: base }], { clips: [{ name: "c", times: [0], weights: { crate: [[1]] } }] }), /not a part with morph targets/);
+});
+
+test("toGlb writes a skinned part, its skeleton and clips that key joints", () => {
+  const skeleton = [
+    { name: "root", offset: [0, 0, 0] as [number, number, number] },
+    { name: "upper", parent: "root", offset: [0, 1, 0] as [number, number, number] },
+    { name: "lower", parent: "upper", offset: [0, 1, 0] as [number, number, number] },
+    { name: "tip", parent: "lower", offset: [0, 1, 0] as [number, number, number] },
+  ];
+  // A 1 x 3 x 1 bar: the bottom follows `root`, the top `lower`.
+  const bar = toMesh(box([0.5, 3, 0.5], { div: [1, 6, 1], center: [0, 1.5, 0] }));
+  const skin = skinWeights(bar, skeleton, ["root", "upper", "lower"], 0.1);
+  const n = bar.positions.length / 3;
+  for (let v = 0; v < n; v++) {
+    const sum = skin.weights.slice(v * 4, v * 4 + 4).reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(sum - 1) < 1e-6);
+    const y = bar.positions[v * 3 + 1];
+    if (y > 2.4) assert.equal(skin.joints[v * 4], 2, "the top follows the last bone");
+    if (y < 0.6) assert.equal(skin.joints[v * 4], 0, "the bottom follows the root");
+  }
+  const bend = { name: "bend", times: [0, 1], joints: { upper: { rotation: [quat([0, 0, 0]), quat([0, 0, 90])] } } };
+  for (const quantize of [true, false]) {
+    const glb = toGlb([{ name: "bar", mesh: bar, skin }], { quantize, skeleton, clips: [bend] });
+    const len = new DataView(glb.buffer).getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + len)));
+    assert.equal(json.nodes[0].skin, 0);
+    assert.equal(json.nodes[0].translation, undefined, "a skinned mesh's node has no transform");
+    assert.deepEqual(json.skins[0].joints, [1, 2, 3, 4]);
+    assert.deepEqual(json.nodes[2].children, [3]);
+    assert.deepEqual(json.scenes[0].nodes, [0, 1]);
+    const attrs = json.meshes[0].primitives[0].attributes;
+    assert.equal(json.accessors[attrs.JOINTS_0].type, "VEC4");
+    assert.equal(json.accessors[attrs.WEIGHTS_0].componentType, quantize ? 5121 : 5126);
+    assert.equal(json.accessors[json.skins[0].inverseBindMatrices].count, 4);
+    assert.deepEqual(json.animations[0].channels[0].target, { node: 2, path: "rotation" });
+  }
+  const q = quat([0, 0, 90]);
+  assert.ok(Math.abs(q[2] - Math.SQRT1_2) < 1e-6 && Math.abs(q[3] - Math.SQRT1_2) < 1e-6);
+  assert.throws(() => toGlb([{ name: "bar", mesh: bar, skin }]), /no skeleton/);
+  assert.throws(() => toGlb([{ name: "bar", mesh: bar }], { skeleton, clips: [{ name: "c", times: [0], joints: { nope: { rotation: [quat([0, 0, 0])] } } }] }), /no joint nope/);
 });
 
 function glbOf(json: object, bin: Uint8Array): Uint8Array {

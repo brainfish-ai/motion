@@ -48,8 +48,8 @@ export { box, quadSphere, ellipsoid, grid, lathe, loft, sweep, extrude, extrudeF
 export { subdivide } from "./subdiv.ts";
 export { union, subtract, intersect } from "./csg.ts";
 export * from "./sdf.ts";
-export type { GlbPart, GlbOptions, GlbTarget, GlbClip } from "./glb.ts";
-export { toGlb, glbDataUri, base64 } from "./glb.ts";
+export type { GlbPart, GlbOptions, GlbTarget, GlbClip, GlbSkin, GlbJoint, GlbJointKeys } from "./glb.ts";
+export { toGlb, glbDataUri, base64, quat, jointPositions, skinWeights } from "./glb.ts";
 export * from "./scene.ts";
 export type { PatchOptions } from "./surface.ts";
 export { Surface, patch, ribbon } from "./surface.ts";

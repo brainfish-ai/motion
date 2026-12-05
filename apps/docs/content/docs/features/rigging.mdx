@@ -60,6 +60,8 @@ On an SVG limb (a bone with `joints`), put `ik` on the last joint through `with`
 
 Each takes `influence` (0 to 1) to blend with the unconstrained pose. A node's constraints run after its parents' and after any IK or constraint that moves the nodes it reads. An `attach` to a hand waits for the arm's IK, and a hand's IK to a spear's grip waits for the spear's `attach`.
 
+<LiveExample id="look-at" caption="Move the pointer (or drag on a phone): the orb is an empty that follows it. The head turns toward it with look_at at influence 0.8, the eyes at 0.3, and the camera keeps Pip framed with its own look_at. The slider sets the head's influence." />
+
 ## Planted Feet
 
 `plant` on a top-level goal is a list of `[start, end]` windows in seconds. Inside each window the goal holds the position it has at `start`, whatever its keys do, so a foot driven by IK stays put. Smooth and spring tracks on the goal are baked first, so nothing overshoots through a hold. Scene `"ground": {"y": -1.6}` keeps planted goals from going below the floor.
