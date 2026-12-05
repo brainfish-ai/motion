@@ -98,6 +98,11 @@ type Patch = PatchOp | PatchOp[] | string;
 /** Floats per transform override record: node, position xyz, rotation xyz (degrees), scale xyz. */
 export const OVERRIDE_LEN = 10;
 
+/** Morph weights, in the authoring, WebGL2, splat and physics bundles (the lean player has no models). */
+interface MorphEngine {
+  set_morph_weight?(node: number, target: string, weight: number): void;
+}
+
 const KIND_MOVE = 1;
 const KIND_CLICK = 2;
 const KIND_LEAVE = 3;
@@ -402,6 +407,24 @@ export class Player {
       this.engine.apply_overrides(n);
       done += n;
     }
+  }
+
+  /**
+   * Set morph target (Blender shape key) weights on node `id`'s glTF model for this and later
+   * frames, without patches: `{ smile: 0.8, "2": 0.1 }` by target name (glTF
+   * `extras.targetNames`) or index. A `null` weight clears that target and `null` clears them
+   * all, falling back to `model.morph`, the playing clip and the file. Wins over all three and
+   * never changes the scene document; cleared when the scene's structure changes. Models need
+   * the authoring bundle (picked automatically for scenes with models), so the lean player
+   * ignores this. Returns false when `id` is not a node or the bundle has no models.
+   */
+  setMorphWeights(id: string, weights: Record<string, number | null> | null): boolean {
+    const engine = this.engine as Engine & MorphEngine;
+    const node = this.nodeIndex(id);
+    if (node < 0 || !engine.set_morph_weight) return false;
+    // An empty target name clears all of the node's weights.
+    for (const [target, w] of Object.entries(weights ?? { "": null })) engine.set_morph_weight(node, target, w ?? NaN);
+    return true;
   }
 
   /** Place the camera directly (replaces the scene camera, moves and shots); `null` restores it. */

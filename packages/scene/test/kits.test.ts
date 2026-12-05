@@ -35,6 +35,46 @@ test("readGltf reads parts, PBR factors and embedded textures from a GLB", () =>
   assert.equal(m.materials.Red_Paint.emissive, "#00ff00");
 });
 
+test("readGltf lists morph target names per part, falling back to indices", () => {
+  const gltf = {
+    asset: { version: "2.0" },
+    meshes: [
+      { name: "Face", extras: { targetNames: ["smile", "blink"] }, primitives: [{ targets: [{}, {}] }] },
+      { name: "Jaw", primitives: [{ targets: [{}] }] },
+      { name: "Hat", primitives: [{}] },
+    ],
+  };
+  const m = readGltf(new TextEncoder().encode(JSON.stringify(gltf)));
+  assert.deepEqual(m.parts, [
+    { name: "Face", morphTargets: ["smile", "blink"] },
+    { name: "Jaw", morphTargets: ["0"] },
+    { name: "Hat" },
+  ]);
+});
+
+test("toGlb writes named morph targets as offsets and clips that key their weights", () => {
+  const base = toMesh(box([1, 1, 1]));
+  const tall = { name: "tall", positions: base.positions.map((v, i) => (i % 3 === 1 ? v * 2 : v)) };
+  const glb = toGlb([{ name: "crate", mesh: base, targets: [tall], weights: [0.25] }], {
+    quantize: false,
+    clips: [{ name: "grow", times: [0, 1], weights: { crate: [[0], [1]] } }],
+  });
+  const len = new DataView(glb.buffer).getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + len)));
+  const mesh = json.meshes[0];
+  assert.deepEqual(mesh.extras.targetNames, ["tall"]);
+  assert.deepEqual(mesh.weights, [0.25]);
+  const target = json.accessors[mesh.primitives[0].targets[0].POSITION];
+  assert.equal(target.count, base.positions.length / 3);
+  assert.equal(target.max[1], 0.5, "the top moves up by its own height");
+  assert.equal(target.max[0], 0);
+  assert.equal(json.animations[0].channels[0].target.path, "weights");
+  assert.equal(json.accessors[json.animations[0].samplers[0].output].count, 2);
+  assert.deepEqual(readGltf(glb).parts, [{ name: "crate", morphTargets: ["tall"] }]);
+  assert.throws(() => toGlb([{ name: "crate", mesh: base, targets: [{ name: "bad", positions: new Float32Array(3) }] }]), /morph target bad/);
+  assert.throws(() => toGlb([{ name: "crate", mesh: base }], { clips: [{ name: "c", times: [0], weights: { crate: [[1]] } }] }), /not a part with morph targets/);
+});
+
 function glbOf(json: object, bin: Uint8Array): Uint8Array {
   const pad = (b: Uint8Array, fill: number) => { const out = new Uint8Array(Math.ceil(b.length / 4) * 4).fill(fill); out.set(b); return out; };
   const j = pad(new TextEncoder().encode(JSON.stringify(json)), 0x20);
@@ -86,6 +126,33 @@ test("readGltf maps alpha modes, double-sided, emissive and occlusion maps, and 
   assert.equal(card.alpha_cutoff, 0.5);
   assert.deepEqual(imp.parts, [{ name: "tree", material: "leaf" }]);
   assert.deepEqual(imp.skipped, ["neon: normalTexture", "tree: 2 materials on one mesh (shaded with the first)"]);
+});
+
+test("readGltf maps KHR material extensions: clearcoat, transmission, ior, sheen, specular", () => {
+  const gltf = {
+    asset: { version: "2.0" },
+    materials: [
+      { name: "velvet", extensions: { KHR_materials_sheen: { sheenColorFactor: [0.5, 0.25, 0], sheenRoughnessFactor: 0.7, sheenColorTexture: { index: 0 } } } },
+      { name: "glass", extensions: { KHR_materials_transmission: { transmissionFactor: 1 }, KHR_materials_ior: { ior: 1.33 }, KHR_materials_volume: { thicknessFactor: 1 } } },
+      { name: "lacquer", extensions: { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0.2 }, KHR_materials_specular: { specularFactor: 0.5, specularColorFactor: [1, 0, 0] } } },
+      { name: "film", extensions: { KHR_materials_iridescence: { iridescenceFactor: 0.8 }, KHR_materials_unlit: {}, KHR_materials_ior: { ior: 0 } } },
+    ],
+  };
+  const { materials: m, skipped } = readGltf(new TextEncoder().encode(JSON.stringify(gltf)));
+  assert.equal(m.velvet.sheen, 0.5);
+  assert.equal(m.velvet.sheen_color, "#ffbc00");
+  assert.equal(m.velvet.sheen_roughness, 0.7);
+  assert.equal(m.glass.transmission, 1);
+  assert.equal(m.glass.ior, 1.33);
+  assert.equal(m.lacquer.clearcoat, 1);
+  assert.equal(m.lacquer.clearcoat_roughness, 0.2);
+  assert.equal(m.lacquer.specular, 0.5);
+  assert.equal(m.lacquer.specular_color, "#ff0000");
+  assert.equal(m.film.iridescence, 0.8);
+  assert.equal(m.film.unlit, true);
+  assert.equal(m.film.ior, undefined);
+  assert.equal(m.velvet.specular, undefined);
+  assert.deepEqual(skipped, ["velvet: KHR_materials_sheen.sheenColorTexture", "glass: KHR_materials_volume"]);
 });
 
 test("the sedan kit is a plausible car: 4.5 m long, on the ground, four wheels", () => {

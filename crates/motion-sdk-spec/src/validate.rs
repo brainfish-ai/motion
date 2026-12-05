@@ -1234,6 +1234,10 @@ fn check_materials(cx: &mut Ctx) {
             ("roughness", m.roughness),
             ("transmission", m.transmission),
             ("clearcoat", m.clearcoat),
+            ("clearcoat_roughness", m.clearcoat_roughness),
+            ("sheen", m.sheen),
+            ("sheen_roughness", m.sheen_roughness),
+            ("specular", m.specular),
             ("iridescence", m.iridescence),
             ("opacity", m.opacity),
         ];
@@ -1598,6 +1602,25 @@ fn check_rig(cx: &mut Ctx, id: &str, node: &Node, base: &str) {
             crate::Constraint::Aim(a) => {
                 goal(cx, &a.at, format!("{b}/aim/at"), "aim target", Some(id));
                 (format!("{b}/aim/influence"), a.influence)
+            }
+            crate::Constraint::LookAt(a) => {
+                goal(
+                    cx,
+                    &a.at,
+                    format!("{b}/look_at/at"),
+                    "look_at target",
+                    Some(id),
+                );
+                let u = a.up;
+                if !(u.iter().all(|c| c.is_finite()) && u.iter().any(|c| *c != 0.0)) {
+                    cx.report.error(
+                        "out_of_range",
+                        format!("{b}/look_at/up"),
+                        "look_at up must be a non-zero direction",
+                        format!("{{\"op\":\"replace\",\"path\":\"{b}/look_at/up\",\"value\":[0, 1, 0]}}"),
+                    );
+                }
+                (format!("{b}/look_at/influence"), a.influence)
             }
             crate::Constraint::Limit(l) => {
                 let [lo, hi] = l.rotation;
@@ -4151,6 +4174,25 @@ mod tests {
             Mode::Streaming,
         );
         assert!(bare[0].suggested_fix.contains("\"preset:chrome\""));
+    }
+
+    #[test]
+    fn material_layer_ranges_are_checked() {
+        let i = issues(
+            json!({"materials": {"felt": {"sheen": 1.5, "specular": -0.2, "clearcoat_roughness": 0.3}}}),
+            Mode::Final,
+        );
+        let fixes: Vec<_> = i
+            .iter()
+            .filter(|i| i.code == "out_of_range")
+            .map(|i| i.suggested_fix.as_str())
+            .collect();
+        assert!(
+            fixes.contains(&"{\"op\":\"replace\",\"path\":\"/materials/felt/sheen\",\"value\":1}")
+        );
+        assert!(fixes
+            .contains(&"{\"op\":\"replace\",\"path\":\"/materials/felt/specular\",\"value\":0}"));
+        assert_eq!(fixes.len(), 2, "{fixes:?}");
     }
 
     #[test]
