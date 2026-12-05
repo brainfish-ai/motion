@@ -15,6 +15,24 @@ pub struct Vertex {
     /// Second UV set (glTF `TEXCOORD_1`, used by `occlusion_map`); a copy
     /// of `uv` for generated geometry.
     pub uv1: [f32; 2],
+    /// Tangent (xyz) and bitangent sign (w), for `normal_map`; the bitangent
+    /// is `cross(normal, tangent) * w`, as glTF `TANGENT`.
+    /// All zero until [`generate_tangents`] fills it (or a glTF file has
+    /// `TANGENT`).
+    pub tangent: [f32; 4],
+}
+
+impl Vertex {
+    /// `tangent` turned by `m` (a model or skin matrix's 3x3); its sign
+    /// flips with a mirroring `m`, so the bitangent stays consistent.
+    pub fn tangent_by(m: glam::Mat3, t: [f32; 4]) -> [f32; 4] {
+        if t[3] == 0.0 {
+            return t;
+        }
+        let v = (m * Vec3::new(t[0], t[1], t[2])).normalize_or_zero();
+        let w = if m.determinant() < 0.0 { -t[3] } else { t[3] };
+        [v.x, v.y, v.z, w]
+    }
 }
 
 /// Triangle mesh plus its bounding sphere radius (centered at the origin).
@@ -32,6 +50,7 @@ impl MeshData {
             normal: n.normalize_or_zero().into(),
             uv,
             uv1: uv,
+            tangent: [0.0; 4],
         });
         (self.vertices.len() - 1) as u32
     }

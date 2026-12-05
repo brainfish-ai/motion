@@ -367,6 +367,15 @@
     "severity": "warning",
     "suggested_fix": "add a final keyframe equal to the first: {\"op\":\"add\",\"path\":\"/timeline/tracks/t/keyframes/-\",\"value\":{\"t\":2,\"value\":0.0}}"
   },
+  "map_on_water": {
+    "description": "A normal or metal/rough map on a water material, which computes its own normals and ignores them.",
+    "message": "`normal_map` is not used on `water` materials",
+    "mode": "final",
+    "path": "/materials/m/normal_map",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"water\": {}, \"normal_map\": {\"texture\": \"t\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/m/normal_map\"}"
+  },
   "missing_beats": {
     "description": "A track uses in_beats or pulse, but timeline.beats has no bpm or fewer than two ascending times.",
     "message": "this track is timed in beats, but timeline.beats has no tempo (bpm) or at least two ascending times",

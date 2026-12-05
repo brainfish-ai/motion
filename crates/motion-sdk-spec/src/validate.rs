@@ -1321,9 +1321,35 @@ fn check_materials(cx: &mut Ctx) {
             ("emissive_map", &m.emissive_map),
             ("occlusion_map", &m.occlusion_map),
             ("alpha_map", &m.alpha_map),
+            ("normal_map", &m.normal_map),
+            ("metallic_roughness_map", &m.metallic_roughness_map),
         ] {
             if let Some(map) = map {
                 check_texture_map(cx, map, format!("{base}/{field}"));
+            }
+        }
+        if let Some(s) = m.normal_scale {
+            cx.range(
+                format!("{base}/normal_scale"),
+                "normal_scale",
+                s as f64,
+                0.0,
+                10.0,
+            );
+        }
+        if m.water.is_some() {
+            for (field, set) in [
+                ("normal_map", m.normal_map.is_some()),
+                ("metallic_roughness_map", m.metallic_roughness_map.is_some()),
+            ] {
+                if set {
+                    cx.report.warn(
+                        "map_on_water",
+                        format!("{base}/{field}"),
+                        format!("`{field}` is not used on `water` materials"),
+                        format!("{{\"op\":\"remove\",\"path\":\"{base}/{field}\"}}"),
+                    );
+                }
             }
         }
         if m.emissive_map.is_some() && m.emissive.is_none() && m.emissive_intensity.is_none() {

@@ -140,8 +140,8 @@ test("readGltf maps alpha modes, double-sided, emissive and occlusion maps, and 
     textures: [{ source: 0 }, { source: 1 }, { source: 0 }],
     materials: [
       { name: "leaf", alphaMode: "MASK", alphaCutoff: 0.37, doubleSided: true, occlusionTexture: { index: 1, texCoord: 1 }, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } },
-      { name: "glass", alphaMode: "BLEND", pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 0.25], baseColorTexture: { index: 2 } } },
-      { name: "neon", emissiveFactor: [1, 0.5, 0], emissiveTexture: { index: 1, extensions: { KHR_texture_transform: { scale: [2, 2], offset: [0.5, 0], rotation: Math.PI / 2 } } }, normalTexture: { index: 1 }, extensions: { KHR_materials_emissive_strength: { emissiveStrength: 4 } } },
+      { name: "glass", alphaMode: "BLEND", pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 0.25], baseColorTexture: { index: 2 }, metallicRoughnessTexture: { index: 1, texCoord: 1 } } },
+      { name: "neon", emissiveFactor: [1, 0.5, 0], emissiveTexture: { index: 1, extensions: { KHR_texture_transform: { scale: [2, 2], offset: [0.5, 0], rotation: Math.PI / 2 } } }, normalTexture: { index: 1, scale: 0.5 }, extensions: { KHR_materials_emissive_strength: { emissiveStrength: 4 } } },
       { name: "card", alphaMode: "MASK" },
     ],
     meshes: [{ name: "tree", primitives: [{ material: 0 }, { material: 3 }] }],
@@ -163,9 +163,13 @@ test("readGltf maps alpha modes, double-sided, emissive and occlusion maps, and 
   assert.equal(neon.emissive, "#ffbc00");
   assert.equal(neon.emissive_intensity, 4);
   assert.deepEqual(neon.emissive_map, { texture: "image1", repeat: [2, 2], offset: [0.5, 0], rotation: -90 });
+  assert.deepEqual(neon.normal_map, { texture: "image1" });
+  assert.equal(neon.normal_scale, 0.5);
+  assert.deepEqual(glass.metallic_roughness_map, { texture: "image1" });
+  assert.equal(leaf.normal_map, undefined);
   assert.equal(card.alpha_cutoff, 0.5);
   assert.deepEqual(imp.parts, [{ name: "tree", material: "leaf" }]);
-  assert.deepEqual(imp.skipped, ["neon: normalTexture", "tree: 2 materials on one mesh (shaded with the first)"]);
+  assert.deepEqual(imp.skipped, ["glass: metallicRoughnessTexture.texCoord 1 (read with TEXCOORD_0)", "tree: 2 materials on one mesh (shaded with the first)"]);
 });
 
 test("readGltf maps KHR material extensions: clearcoat, transmission, ior, sheen, specular", () => {

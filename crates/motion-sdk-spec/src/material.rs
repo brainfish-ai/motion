@@ -115,6 +115,24 @@ pub struct Material {
     /// (environment and ambient), like glTF `occlusionTexture`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occlusion_map: Option<TextureMap>,
+    /// Tangent-space normal map (glTF `normalTexture`, OpenGL/+Y green like
+    /// Blender and glTF): bumps, grooves and fabric weave lit per pixel
+    /// without extra geometry. Read as linear data with the first UV set;
+    /// tangents come from the model's `TANGENT`, or are derived per pixel
+    /// from the UVs. Not used on `water`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_map: Option<TextureMap>,
+    /// Strength of `normal_map` (glTF `normalTexture.scale`): scales the
+    /// map's X and Y. 1 = as baked, 0 = flat. Default 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 10.0))]
+    pub normal_scale: Option<f32>,
+    /// Packed metal/rough map (glTF `metallicRoughnessTexture`): green
+    /// multiplies `roughness`, blue multiplies `metalness` (read as linear
+    /// data). Set `metalness` to 1 for the blue channel to show metal. Not
+    /// used on `water`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metallic_roughness_map: Option<TextureMap>,
     /// Greyscale transparency mask, separate from the colour image: its red
     /// channel multiplies opacity (white opaque, black see-through), with
     /// its own repeat, offset and flipbook. With `alpha_cutoff` it cuts

@@ -15,6 +15,14 @@ const logs: string[] = [];
 const CHECKER =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAHUlEQVR42mP4r6DwHxkrOPxHwQx0UIAugK6BDgoA3a2TgW3VlccAAAAASUVORK5CYII=";
 
+/** 8x8 hand-authored normal map (tangent space): 2px ridges tilting left, then right. */
+const RIDGES_NORMAL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAF0lEQVR4nGMwbnhm3PDsDBghsxmGlgQAGgl5YVx+9e8AAAAASUVORK5CYII=";
+
+/** 8x8 hand-authored metal/rough map (G rough, B metal): glossy-metal / rough-dielectric checker. */
+const CHECKER_MR =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAGklEQVR4nGNg+M+AQBr/EYiaEsgcZEXUkwAAvW5EwVXPIRIAAAAASUVORK5CYII=";
+
 /** A 2x2 quad as a .glb (one mesh, positions and indices). */
 const QUAD_GLB =
   "data:model/gltf-binary;base64,Z2xURgIAAAAMAgAAtAEAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwic2NlbmVzIjpbeyJub2RlcyI6WzBdfV0sIm5vZGVzIjpbeyJtZXNoIjowfV0sIm1lc2hlcyI6W3sicHJpbWl0aXZlcyI6W3siYXR0cmlidXRlcyI6eyJQT1NJVElPTiI6MH0sImluZGljZXMiOjF9XX1dLCJidWZmZXJzIjpbeyJieXRlTGVuZ3RoIjo2MH1dLCJidWZmZXJWaWV3cyI6W3siYnVmZmVyIjowLCJieXRlTGVuZ3RoIjo0OH0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjQ4LCJieXRlTGVuZ3RoIjoxMn1dLCJhY2Nlc3NvcnMiOlt7ImJ1ZmZlclZpZXciOjAsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50Ijo0LCJ0eXBlIjoiVkVDMyIsIm1pbiI6Wy0xLC0xLDBdLCJtYXgiOlsxLDEsMF19LHsiYnVmZmVyVmlldyI6MSwiY29tcG9uZW50VHlwZSI6NTEyMywiY291bnQiOjYsInR5cGUiOiJTQ0FMQVIifV19ICAgPAAAAEJJTgAAAIC/AACAvwAAAAAAAIA/AACAvwAAAAAAAIA/AACAPwAAAAAAAIC/AACAPwAAAAAAAAEAAgAAAAIAAwA=";
@@ -287,6 +295,32 @@ test.describe("playground", () => {
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
     expect(await shoot(page, `${backend}-texture-after`)).not.toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test("shades with patched-in normal and metallic-roughness maps", async ({ page }, info) => {
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "slide-hero");
+    await page.evaluate(() => window.motion.player!.pause());
+    await page.waitForTimeout(400);
+    const before = await shoot(page, `${backend}-pbr-maps-before`);
+    await page.evaluate(([normal, mr]) => {
+      window.motion.player!.patch([
+        { op: "add", path: "/textures", value: { ridges: { src: normal }, mr: { src: mr } } },
+        { op: "add", path: "/materials/floor/normal_map", value: { texture: "ridges", repeat: [8, 8] } },
+        { op: "add", path: "/materials/floor/metallic_roughness_map", value: { texture: "mr", repeat: [4, 4] } },
+        { op: "add", path: "/materials/floor/metalness", value: 1 },
+      ]);
+    }, [RIDGES_NORMAL, CHECKER_MR]);
+    await page.waitForFunction(() => window.motion.player!.texturesLoaded >= 2);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
+    const after = await shoot(page, `${backend}-pbr-maps-after`);
+    expect(after).not.toBe(before);
+    // normal_scale 0 flattens the ridges again.
+    await page.evaluate(() => window.motion.player!.patch([{ op: "add", path: "/materials/floor/normal_scale", value: 0 }]));
+    await page.waitForTimeout(600);
+    expect(await shoot(page, `${backend}-pbr-maps-flat`)).not.toBe(after);
     expect(errors).toEqual([]);
   });
 

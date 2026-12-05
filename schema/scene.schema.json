@@ -3773,10 +3773,42 @@
           ],
           "description": "Image multiplied into `color` (sRGB; its alpha multiplies opacity).\nMapped with the geometry's UVs."
         },
+        "metallic_roughness_map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Packed metal/rough map (glTF `metallicRoughnessTexture`): green\nmultiplies `roughness`, blue multiplies `metalness` (read as linear\ndata). Set `metalness` to 1 for the blue channel to show metal. Not\nused on `water`."
+        },
         "metalness": {
           "description": "0 = dielectric, 1 = metal.",
           "format": "float",
           "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "normal_map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tangent-space normal map (glTF `normalTexture`, OpenGL/+Y green like\nBlender and glTF): bumps, grooves and fabric weave lit per pixel\nwithout extra geometry. Read as linear data with the first UV set;\ntangents come from the model's `TANGENT`, or are derived per pixel\nfrom the UVs. Not used on `water`."
+        },
+        "normal_scale": {
+          "description": "Strength of `normal_map` (glTF `normalTexture.scale`): scales the\nmap's X and Y. 1 = as baked, 0 = flat. Default 1.",
+          "format": "float",
+          "maximum": 10.0,
           "minimum": 0.0,
           "type": [
             "number",
