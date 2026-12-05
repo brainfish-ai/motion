@@ -1320,6 +1320,7 @@ fn check_materials(cx: &mut Ctx) {
             ("map", &m.map),
             ("emissive_map", &m.emissive_map),
             ("occlusion_map", &m.occlusion_map),
+            ("alpha_map", &m.alpha_map),
         ] {
             if let Some(map) = map {
                 check_texture_map(cx, map, format!("{base}/{field}"));
@@ -1473,6 +1474,48 @@ fn check_texture_map(cx: &mut Ctx, map: &crate::TextureMap, base: String) {
                 format!("{base}/repeat/{i}"),
                 "repeat must be a finite, non-zero tile count",
                 "use 1 for one copy of the image across the surface",
+            );
+        }
+    }
+    if let Some(fb) = &map.flipbook {
+        let b = format!("{base}/flipbook");
+        cx.range(
+            format!("{b}/columns"),
+            "flipbook columns",
+            fb.columns as f64,
+            1.0,
+            64.0,
+        );
+        cx.range(
+            format!("{b}/rows"),
+            "flipbook rows",
+            fb.rows as f64,
+            1.0,
+            64.0,
+        );
+        let cells = fb.columns.clamp(1, 64) * fb.rows.clamp(1, 64);
+        if let Some(n) = fb.frames {
+            cx.range(
+                format!("{b}/frames"),
+                "flipbook frames",
+                n as f64,
+                1.0,
+                cells as f64,
+            );
+        }
+        cx.range(
+            format!("{b}/fps"),
+            "flipbook fps",
+            fb.fps as f64,
+            0.0,
+            240.0,
+        );
+        if !(fb.frame.is_finite() && fb.frame >= 0.0) {
+            cx.report.error(
+                "out_of_range",
+                format!("{b}/frame"),
+                format!("flipbook frame must be 0 or more (got {})", fb.frame),
+                format!("{{\"op\":\"replace\",\"path\":\"{b}/frame\",\"value\":0}}"),
             );
         }
     }
@@ -4143,6 +4186,41 @@ mod tests {
             Mode::Streaming,
         );
         assert!(bare[0].suggested_fix.contains("\"preset:chrome\""));
+    }
+
+    #[test]
+    fn flipbook_ranges_are_checked() {
+        let i = issues(
+            json!({
+                "textures": {"sheet": {"src": "sheet.png"}},
+                "materials": {"fx": {"map": {"texture": "sheet", "flipbook": {"columns": 4, "rows": 2, "frames": 9}}}}
+            }),
+            Mode::Final,
+        );
+        let bad: Vec<_> = i.iter().filter(|i| i.code == "out_of_range").collect();
+        assert_eq!(bad.len(), 1, "{i:?}");
+        assert_eq!(
+            bad[0].suggested_fix,
+            "{\"op\":\"replace\",\"path\":\"/materials/fx/map/flipbook/frames\",\"value\":8}"
+        );
+        let ok = issues(
+            json!({
+                "textures": {"mask": {"src": "mask.png"}},
+                "materials": {"fx": {"alpha_map": {"texture": "mask", "flipbook": {"columns": 8, "rows": 1, "by": "angle"}}, "alpha_cutoff": 0.5}}
+            }),
+            Mode::Final,
+        );
+        assert!(ok.iter().all(|i| i.code != "out_of_range"), "{ok:?}");
+        let missing = issues(
+            json!({"materials": {"fx": {"alpha_map": {"texture": "nope"}}}}),
+            Mode::Final,
+        );
+        assert!(
+            missing
+                .iter()
+                .any(|i| i.path == "/materials/fx/alpha_map/texture"),
+            "{missing:?}"
+        );
     }
 
     #[test]

@@ -438,3 +438,145 @@ fn cutouts_cast_shadows_with_their_holes() {
     assert!(d(33) > -15, "light through the hole: {row:?}");
     assert!(d(45) < -40, "shadow under the solid half: {row:?}");
 }
+
+fn centre(s: &Scene, t: f64) -> [u8; 4] {
+    let mut r = loaded(s).unwrap();
+    r.render(t, RenderOptions::new(W, H)).unwrap().pixel(32, 32)
+}
+
+#[test]
+fn flipbook_index_shows_one_cell() {
+    // The quadrants as a 2x2 sheet: frames red, green, blue, white.
+    let s = scene(
+        json!({"map": {"texture": "quads", "flipbook": {"columns": 2, "rows": 2, "by": "index", "frame": 2}}}),
+        &quads(),
+    );
+    if common::renderer(&s).is_none() {
+        return;
+    }
+    let mut r = loaded(&s).unwrap();
+    let img = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    for (x, y) in [(4, 4), (60, 4), (4, 60), (60, 60), (32, 32)] {
+        assert!(
+            close(img.pixel(x, y), [0, 0, 255]),
+            "({x}, {y}) {:?}",
+            img.pixel(x, y)
+        );
+    }
+}
+
+#[test]
+fn flipbook_plays_by_time_and_loops() {
+    let s = scene(
+        json!({"map": {"texture": "quads", "flipbook": {"columns": 2, "rows": 2, "frames": 3, "fps": 2}}}),
+        &quads(),
+    );
+    if common::renderer(&s).is_none() {
+        return;
+    }
+    for (t, want) in [
+        (0.1, [255, 0, 0]),
+        (0.6, [0, 255, 0]),
+        (1.1, [0, 0, 255]),
+        // Three frames: the fourth cell (white) is never shown.
+        (1.6, [255, 0, 0]),
+    ] {
+        let p = centre(&s, t);
+        assert!(close(p, want), "t={t} {p:?}");
+    }
+}
+
+#[test]
+fn flipbook_by_angle_follows_the_camera_around_the_object() {
+    let sheet = |rot: f32| {
+        let mut s = scene(
+            json!({"double_sided": true, "map": {"texture": "quads", "flipbook": {"columns": 2, "rows": 2, "by": "angle"}}}),
+            &quads(),
+        );
+        s.nodes.get_mut("p").unwrap().transform.rotation = [0.0, rot, 0.0].into();
+        s
+    };
+    if common::renderer(&sheet(0.0)).is_none() {
+        return;
+    }
+    // Seen from the front: frame 0. Turned half way round: frame 2.
+    let front = centre(&sheet(0.0), 0.0);
+    assert!(close(front, [255, 0, 0]), "{front:?}");
+    let back = centre(&sheet(180.0), 0.0);
+    assert!(close(back, [0, 0, 255]), "{back:?}");
+    // Turned -60 degrees the camera sits toward the object's +x: a sixth of
+    // the way round, nearest frame 1. Turned +60: frame 3.
+    let left = centre(&sheet(-60.0), 0.0);
+    assert!(close(left, [0, 255, 0]), "{left:?}");
+    let right = centre(&sheet(60.0), 0.0);
+    assert!(close(right, [255, 255, 255]), "{right:?}");
+}
+
+#[test]
+fn alpha_map_masks_with_its_red_channel() {
+    // White plane, the quadrants as a mask: red and white stay, green and
+    // blue (no red) are cut away to the black background.
+    let s = scene(
+        json!({"alpha_map": {"texture": "quads"}, "alpha_cutoff": 0.5}),
+        &quads(),
+    );
+    let Some(mut r) = loaded(&s) else {
+        return;
+    };
+    let img = r.render(0.0, RenderOptions::new(W, H)).unwrap();
+    assert!(
+        close(img.pixel(8, 8), [255, 255, 255]),
+        "{:?}",
+        img.pixel(8, 8)
+    );
+    assert!(close(img.pixel(56, 8), [0, 0, 0]), "{:?}", img.pixel(56, 8));
+    assert!(close(img.pixel(8, 56), [0, 0, 0]), "{:?}", img.pixel(8, 56));
+    assert!(close(img.pixel(56, 56), [255, 255, 255]));
+    // Blended (no cutoff) gives the same split.
+    let s = scene(json!({"alpha_map": {"texture": "quads"}}), &quads());
+    let img = loaded(&s)
+        .unwrap()
+        .render(0.0, RenderOptions::new(W, H))
+        .unwrap();
+    assert!(
+        close(img.pixel(8, 8), [255, 255, 255]),
+        "{:?}",
+        img.pixel(8, 8)
+    );
+    assert!(close(img.pixel(56, 8), [0, 0, 0]), "{:?}", img.pixel(56, 8));
+    // A flipbook on the mask: the green cell has no red, so all of it goes.
+    let s = scene(
+        json!({"alpha_map": {"texture": "quads", "flipbook": {"columns": 2, "rows": 2, "by": "index", "frame": 1}}, "alpha_cutoff": 0.5}),
+        &quads(),
+    );
+    let p = centre(&s, 0.0);
+    assert!(close(p, [0, 0, 0]), "{p:?}");
+}
+
+#[test]
+fn flipbook_index_switches_with_a_patch() {
+    let s = scene(
+        json!({"map": {"texture": "quads", "flipbook": {"columns": 2, "rows": 2, "by": "index"}}}),
+        &quads(),
+    );
+    let Some(mut r) = loaded(&s) else {
+        return;
+    };
+    let mut st =
+        motion_sdk_spec::SceneStream::from_value(&serde_json::to_value(&s).unwrap()).unwrap();
+    let p = r
+        .render(0.0, RenderOptions::new(W, H))
+        .unwrap()
+        .pixel(32, 32);
+    assert!(close(p, [255, 0, 0]), "{p:?}");
+    let ops = json!([{"op": "add", "path": "/materials/m/map/flipbook/frame", "value": 3}]);
+    let applied = st
+        .apply(&serde_json::from_value::<Vec<_>>(ops).unwrap())
+        .unwrap();
+    r.sync(st.scene(), &applied.changes);
+    let p = r
+        .render(0.0, RenderOptions::new(W, H))
+        .unwrap()
+        .pixel(32, 32);
+    assert!(close(p, [255, 255, 255]), "{p:?}");
+}

@@ -1102,6 +1102,60 @@ export interface FlatArea {
 }
 
 /**
+ * A texture atlas shown one frame at a time: frames run left to right,
+ * then top to bottom.
+ */
+export interface Flipbook {
+  /**
+   * What picks the frame: `time` (default) plays them at `fps` and
+   * loops; `angle` picks by the camera's direction around the object
+   * (frame 0 seen from the front, +z, going counter-clockwise seen from
+   * above, for turntable impostors and 8-way sprites); `index` shows
+   * `frame` (switch it with a patch, e.g. on a click).
+   */
+  by?: FlipbookKey;
+  /**
+   * Frames across the image.
+   *
+   * Range: min 1, max 64.
+   * Integer.
+   */
+  columns: number;
+  /**
+   * Frames per second for `time` (default 12).
+   *
+   * Range: min 0, max 240.
+   */
+  fps?: number;
+  /**
+   * The frame shown for `index`, and the first frame for `time`.
+   *
+   * Range: min 0.
+   */
+  frame?: number;
+  /**
+   * Frames in use (default every cell, `columns * rows`), for a sheet
+   * whose last row is not full.
+   *
+   * Range: min 1, max 4096.
+   * Integer.
+   */
+  frames?: number | null;
+  /**
+   * Frames down the image.
+   *
+   * Range: min 1, max 64.
+   * Integer.
+   */
+  rows: number;
+}
+
+/**
+ * What picks a flipbook's frame.
+ */
+export type FlipbookKey = "time" | "angle" | "index";
+
+/**
  * Simulated water over an area centred on the node and aligned with world
  * x and z: it pours in from `sources`, spills from `fill` blocks, flows
  * downhill around static bodies and over terrain, and floats dynamic
@@ -2311,6 +2365,14 @@ export interface Material {
    * Range: min 0, max 1.
    */
   alpha_cutoff?: number | null;
+  /**
+   * Greyscale transparency mask, separate from the colour image: its red
+   * channel multiplies opacity (white opaque, black see-through), with
+   * its own repeat, offset and flipbook. With `alpha_cutoff` it cuts
+   * holes (leaves, lace, chain-link); without, it blends (soft smoke,
+   * vignettes, fading decals).
+   */
+  alpha_map?: TextureMap | null;
   /**
    * Number of light bands for `toon` shading (2-8, default 3).
    *
@@ -5010,6 +5072,12 @@ export interface Texture {
  * Where a texture lands on a surface: `uv' = rotate(uv * repeat) + offset`.
  */
 export interface TextureMap {
+  /**
+   * Treat the image as a grid of frames (a sprite sheet or impostor
+   * atlas) and show one at a time. The frame fills the surface's UVs;
+   * `repeat` and `rotation` are ignored, `offset` still shifts it.
+   */
+  flipbook?: Flipbook | null;
   /**
    * Shift in UV units, applied after repeat and rotation.
    */
