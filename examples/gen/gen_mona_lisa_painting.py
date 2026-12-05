@@ -1,25 +1,29 @@
-"""Writes the Mona Lisa demo's painting mesh and its head weights.
+"""Writes the Mona Lisa demo's painting meshes and her head weights.
 
-- apps/docs/public/showcase/mona-lisa/painting.glb: the painting as a flat
-  sheet (3 units tall) with the two eye-socket openings
-  (mona_lisa_sockets.json5) cut out. Unlike a plain quad it is tessellated
-  around the head, so a procedural rig (`mesh.skin`) can turn the head.
-- examples/ts/mona-lisa-head.ts: one weight per vertex (0 = stays with the
-  painting, 1 = moves rigidly with the head bone) as base64 bytes, read by
-  examples/ts/mona-lisa-eyes.ts.
+- apps/docs/public/showcase/mona-lisa/painting-head.glb: her head, hair and
+  neck, cut free of the picture along her outline (mona_lisa_silhouette.json5),
+  with the two eye-socket openings (mona_lisa_sockets.json5) cut out, finely
+  tessellated and pushed toward the viewer by the height map in
+  mona_lisa_depth.png (both baked by gen_mona_lisa_depth.py).
+- apps/docs/public/showcase/mona-lisa/painting.glb: the rest of the painting
+  (landscape, body), flat, meeting the head along the outline.
+- examples/ts/mona-lisa-head.ts: one weight per head vertex (0 = stays with
+  the painting, 1 = moves rigidly with the head bone) as base64 bytes, and
+  the depths the scene needs, read by examples/ts/mona-lisa-eyes.ts.
 
-The weight is 1 over her face (eyes, nose, mouth, so the eye openings and the
-3D eyeballs behind them move together) and fades smoothly to 0 across her
-hair, neck and the landscape around her, so a turn bends the painting
-without a seam.
+The weight is 1 above her chin (face, hair and the outline against the sky,
+so the whole head turns as one solid thing, with the eye openings and the 3D
+eyeballs behind them) and fades to 0 down her neck and hair to the
+shoulders, where the head mesh meets the still painting without a seam.
+Along the outline above the shoulders the head is free: when it turns, the
+landscape behind it (backdrop.jpg, in the scene) shows instead of a stretch.
 
-Her head is not flat: each vertex is pushed toward the viewer by the height
-map in mona_lisa_depth.png (baked by gen_mona_lisa_depth.py), so when the head
-bone turns, nods or tilts, her nose, cheeks, brow and hair move at different
-rates, like a head in 3D. Around each eye opening the surface is levelled to
-one depth so the eyeball sits just behind the whole rim. Every displaced vertex
-is also pulled toward the camera axis by the perspective it gained, so at rest
-the picture looks exactly as painted from the scene camera.
+Depth is in realistic proportion, so as the head bone turns, nods or tilts,
+the far side of her face foreshortens and her nose crosses her far cheek, as
+on a real head. Around each eye opening the surface is levelled to one depth
+so the eyeball sits just behind the whole rim. Every displaced vertex is also
+pulled toward the camera axis by the perspective it gained, so at rest the
+picture looks exactly as painted from the scene camera.
 
 Usage: python3 examples/gen/gen_mona_lisa_painting.py   (needs numpy, scipy, pillow)
 """
@@ -33,7 +37,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 GLB = os.path.join(ROOT, "apps/docs/public/showcase/mona-lisa/painting.glb")
 TS = os.path.join(ROOT, "examples/ts/mona-lisa-head.ts")
+GLB_HEAD = os.path.join(ROOT, "apps/docs/public/showcase/mona-lisa/painting-head.glb")
 DEPTH = os.path.join(HERE, "mona_lisa_depth.png")
+SILHOUETTE = os.path.join(HERE, "mona_lisa_silhouette.json5")
+FINE, COARSE = 0.02, 0.125  # triangle sizes over the head and the rest of the painting
 CAM_Z = 5.6  # the scene camera's distance (examples/ts/mona-lisa-eyes.ts)
 EYES = {"l": (1568, 1323), "r": (1932, 1320)}  # eye centres, image px (as in the scene)
 
@@ -50,18 +57,9 @@ def w2px(p):
     return (p[..., 0] / PW + 0.5) * IMG_W, (0.5 - p[..., 1] / PH) * IMG_H
 
 
-# Face core (weight 1) and the band where the weight fades to 0, in image px.
-FACE = dict(cx=1745.0, cy=1560.0, ax=330.0, up=470.0, down=560.0)
-FADE_OUT = 2.05  # weight reaches 0 at this multiple of the core ellipse
-
-
-def head_weight(p):
-    x, y = w2px(p)
-    dx = (x - FACE["cx"]) / FACE["ax"]
-    dy = (y - FACE["cy"]) / np.where(y < FACE["cy"], FACE["up"], FACE["down"])
-    q = np.sqrt(dx * dx + dy * dy)
-    t = np.clip((FADE_OUT - q) / (FADE_OUT - 1.0), 0.0, 1.0)
-    return t * t * t * (t * (t * 6 - 15) + 10)  # smootherstep: no kink at either edge
+def smootherstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * t * (t * (t * 6 - 15) + 10)  # no kink at either edge
 
 
 def load_height():
@@ -73,7 +71,7 @@ def load_height():
 
     def height(p):
         x, y = w2px(p)
-        return ndimage.map_coordinates(H, [(y - box[1]) / step, (x - box[0]) / step], order=1, mode="constant", cval=0.0)
+        return ndimage.map_coordinates(H, [(y - box[1]) / step, (x - box[0]) / step], order=1, mode="nearest")
 
     return height
 
@@ -90,8 +88,56 @@ def in_poly(pts, poly):
     return inside
 
 
+def dist_to_poly(pts, poly):
+    """Distance from each point to a closed polyline."""
+    a, b = poly, np.roll(poly, -1, 0)
+    d = np.full(len(pts), np.inf)
+    for i in range(0, len(a), 64):
+        aa, bb = a[i:i + 64][None], b[i:i + 64][None]
+        ab = bb - aa
+        t = np.clip(((pts[:, None] - aa) * ab).sum(-1) / np.maximum((ab * ab).sum(-1), 1e-12), 0, 1)
+        q = aa + t[..., None] * ab
+        d = np.minimum(d, np.hypot(*(pts[:, None] - q).transpose(2, 0, 1)).min(1))
+    return d
+
+
+def grid(x0, x1, y0, y1, step):
+    nx = max(1, round((x1 - x0) / step))
+    ny = max(1, round((y1 - y0) / step))
+    gx, gy = np.meshgrid(np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1))
+    return np.stack([gx.ravel(), gy.ravel()], 1)
+
+
+def poly_area(h):
+    return abs(np.sum(h[:, 0] * np.roll(h[:, 1], -1) - np.roll(h[:, 0], -1) * h[:, 1])) / 2
+
+
+def orient(P, T):
+    """Counter-clockwise (front faces +z); returns T and the total area."""
+    a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
+    cross = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    T = T.copy()
+    T[cross < 0] = T[cross < 0][:, [0, 2, 1]]
+    return T, np.abs(cross).sum() / 2
+
+
+def compact(P, T):
+    """Only the vertices `T` uses, renumbered."""
+    used = np.unique(T)
+    remap = np.full(len(P), -1)
+    remap[used] = np.arange(len(used))
+    return P[used], remap[T], used
+
+
 def main():
     sockets = json.load(open(os.path.join(HERE, "mona_lisa_sockets.json5")))
+    sil = json.load(open(SILHOUETTE))
+    outline = np.asarray(sil["outline"], float)
+    rigid_y, free_y = sil["rigid_y"], sil["free_y"]
+
+    # --- The head: her figure inside the outline. Rings around each eye
+    # opening (quad strips, so the opening's outline is kept exactly), then
+    # Delaunay over a fine grid, the outline and the outer rings.
     verts, tris = [], []
 
     def add(pts):
@@ -99,8 +145,6 @@ def main():
         verts.append(np.asarray(pts, float))
         return base
 
-    # Around each opening: rings from the almond out to an ellipse, joined as
-    # quad strips (so the opening's outline is kept exactly).
     outer_rings = []
     for side in ("l", "r"):
         hole = np.asarray(sockets[side], float)
@@ -115,95 +159,91 @@ def main():
                 i2 = (i + 1) % n
                 tris += [[a + i, b + i, b + i2], [a + i, b + i2, a + i2]]
         outer_rings.append(rings[-1])
-
-    # Everything else: Delaunay over a grid (finer around the head) and the
-    # outer rings; triangles inside the rings are dropped.
-    def grid(x0, x1, y0, y1, step):
-        nx = max(1, round((x1 - x0) / step))
-        ny = max(1, round((y1 - y0) / step))
-        gx, gy = np.meshgrid(np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1))
-        return np.stack([gx.ravel(), gy.ravel()], 1)
-
-    coarse = grid(-PW / 2, PW / 2, -PH / 2, PH / 2, 0.125)
-    hb = px2w([FACE["cx"] - FACE["ax"] * FADE_OUT, FACE["cx"] + FACE["ax"] * FADE_OUT],
-              [FACE["cy"] - FACE["up"] * FADE_OUT, FACE["cy"] + FACE["down"] * FADE_OUT])
-    fine = grid(max(hb[0, 0], -PW / 2), min(hb[1, 0], PW / 2), max(hb[1, 1], -PH / 2), min(hb[0, 1], PH / 2), 0.024)
-    fine_box = (fine[:, 0].min() - 1e-6, fine[:, 0].max() + 1e-6, fine[:, 1].min() - 1e-6, fine[:, 1].max() + 1e-6)
-    keep = ~((coarse[:, 0] > fine_box[0]) & (coarse[:, 0] < fine_box[1]) & (coarse[:, 1] > fine_box[2]) & (coarse[:, 1] < fine_box[3]))
-    free = np.concatenate([coarse[keep], fine])
-    # Keep grid points clear of the rings.
+    n = len(outer_rings[0])
+    lo, hi = outline.min(0), outline.max(0)
+    fine = grid(lo[0], hi[0], lo[1], hi[1], FINE)
+    fine = fine[in_poly(fine, outline) & (dist_to_poly(fine, outline) > 0.5 * FINE)]
     for r in outer_rings:
         c = r.mean(0)
-        big = c + (r - c) * 1.25
-        free = free[~in_poly(free, big)]
-    ring_pts = np.concatenate(outer_rings)
-    pts = np.concatenate([free, ring_pts])
+        fine = fine[~in_poly(fine, c + (r - c) * 1.25)]
+    pts = np.concatenate([fine, outline, *outer_rings])
     tri = Delaunay(pts).simplices
     cent = pts[tri].mean(1)
-    drop = np.zeros(len(tri), bool)
+    keep = in_poly(cent, outline)
     for r in outer_rings:
-        drop |= in_poly(cent, r)
-    tri = tri[~drop]
-    # Ring points were added to `verts` already; map Delaunay ring indices to them.
-    base_free = add(free)
-    ring_offsets = []
-    off = 0
-    for side_i in range(2):
-        ring_offsets.append(sum(len(v) for v in verts[: 4 * side_i + 3]))
-    n = len(outer_rings[0])
+        keep &= ~in_poly(cent, r)
+    base_free = add(np.concatenate([fine, outline]))
+    nfree = len(fine) + len(outline)
+    ring_offsets = [sum(len(v) for v in verts[: 4 * k + 3]) for k in range(2)]
 
     def remap(i):
-        if i < len(free):
+        if i < nfree:
             return base_free + i
-        k = i - len(free)
-        side_i, j = divmod(k, n)
+        side_i, j = divmod(i - nfree, n)
         return ring_offsets[side_i] + j
 
-    for t in tri:
-        tris.append([remap(i) for i in t])
+    tris += [[remap(i) for i in t] for t in tri[keep]]
+    HP = np.concatenate(verts)
+    HT, head_area = orient(HP, np.asarray(tris, np.int64))
+    HP, HT, _ = compact(HP, HT)  # (rings come first and are all used: their indices are unchanged)
+    holes = sum(poly_area(np.asarray(sockets[s])) for s in "lr")
+    assert abs(head_area - (poly_area(outline) - holes)) < 1e-3, (head_area, poly_area(outline) - holes)
 
-    P = np.concatenate(verts)
-    T = np.asarray(tris, np.int64)
-    # Counter-clockwise (front faces +z).
-    a, b, c = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
-    cross = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
-    T[cross < 0] = T[cross < 0][:, [0, 2, 1]]
-    area = np.abs(cross).sum() / 2
-    holes = sum(abs(np.sum(h[:, 0] * np.roll(h[:, 1], -1) - np.roll(h[:, 0], -1) * h[:, 1])) / 2 for h in (np.asarray(sockets[s]) for s in "lr"))
-    assert abs(area - (PW * PH - holes)) < 1e-6, (area, PW * PH - holes)
-
-    w = head_weight(P)
+    # How much each head vertex follows the head bone: all of it above her
+    # chin (face, hair, the outline against the sky), fading down her neck and
+    # hair to nothing at the shoulders.
+    w = smootherstep(free_y, rigid_y, HP[:, 1])  # world y is up: 1 above rigid_y, 0 below free_y
     # Depth: the height map, levelled around each eye opening to the depth at the eye.
     height = load_height()
-    Z = height(P)
+    Z = height(HP)
     eye_depth = {}
-    for side_i, side in enumerate(("l", "r")):
+    for side in ("l", "r"):
         c = px2w(*EYES[side])
         d = float(height(c[None])[0])
         eye_depth[side] = round(d, 4)
-        q = np.hypot((P[:, 0] - c[0]) / 0.078, (P[:, 1] - c[1]) / 0.046)
+        q = np.hypot((HP[:, 0] - c[0]) / 0.078, (HP[:, 1] - c[1]) / 0.046)
         t = np.clip((q - 1.0) / 0.8, 0, 1)
         level = 1 - t * t * (3 - 2 * t)
         Z = Z * (1 - level) + d * level
-    # Rings (the opening itself and its quad strips) sit exactly at the eye depth.
     for side_i, side in enumerate(("l", "r")):
-        lo = sum(len(v) for v in verts[: 4 * side_i])
-        Z[lo : lo + 4 * n] = eye_depth[side]
+        Z[4 * n * side_i : 4 * n * (side_i + 1)] = eye_depth[side]
     # Perspective: a vertex brought forward by z is drawn bigger by CAM_Z / (CAM_Z - z); pull it in to match.
     k_persp = (CAM_Z - Z) / CAM_Z
-    P3 = np.concatenate([P * k_persp[:, None], Z[:, None]], 1)
-    write_glb(P3, T, uv_from=P)
+    write_glb(GLB_HEAD, np.concatenate([HP * k_persp[:, None], Z[:, None]], 1), HT, uv_from=HP)
+
+    # --- The rest of the painting (landscape, her body), flat and still: a
+    # coarse grid outside the outline, meeting the head along it.
+    coarse = grid(-PW / 2, PW / 2, -PH / 2, PH / 2, COARSE)
+    coarse = coarse[~in_poly(coarse, outline) & (dist_to_poly(coarse, outline) > 0.35 * COARSE)]
+    # Between the outline and the coarse grid, a ring of medium points keeps the triangles sane.
+    mid = grid(lo[0] - 0.1, hi[0] + 0.1, lo[1] - 0.1, hi[1] + 0.1, 0.04)
+    md = dist_to_poly(mid, outline)
+    mid = mid[~in_poly(mid, outline) & (md > 0.02) & (md < 0.09)]
+    border = np.concatenate([grid(-PW / 2, PW / 2, -PH / 2, -PH / 2, COARSE / 2), grid(-PW / 2, PW / 2, PH / 2, PH / 2, COARSE / 2),
+                             grid(-PW / 2, -PW / 2, -PH / 2, PH / 2, COARSE / 2), grid(PW / 2, PW / 2, -PH / 2, PH / 2, COARSE / 2)])
+    rest = np.unique(np.round(np.concatenate([coarse, mid, border]), 9), axis=0)
+    rest = rest[~in_poly(rest, outline)]
+    rp = np.concatenate([rest, outline])
+    rt = Delaunay(rp).simplices
+    rt = rt[~in_poly(rp[rt].mean(1), outline)]
+    RT, rest_area = orient(rp, rt)
+    RP, RT, _ = compact(rp, RT)
+    assert abs(rest_area - (PW * PH - poly_area(outline))) < 1e-3, (rest_area, PW * PH - poly_area(outline))
+    write_glb(GLB, np.concatenate([RP, np.zeros((len(RP), 1))], 1), RT, uv_from=RP)
+
+    outline_depth = round(float(np.median(height(outline[outline[:, 1] > rigid_y]))), 4)
     q8 = np.round(w * 255).astype(np.uint8)
     b64 = base64.b64encode(q8.tobytes()).decode()
     with open(TS, "w") as f:
         f.write(
             "// GENERATED by examples/gen/gen_mona_lisa_painting.py: do not edit.\n"
             "/**\n"
-            " * How much each vertex of `painting.glb` follows her head (0..255 per vertex,\n"
-            " * in file order): 255 over the face, fading to 0 across the hair, neck and\n"
-            " * landscape. Used as `skin.weights` blending the `painting_anchor` and `head` bones.\n"
+            " * How much each vertex of `painting-head.glb` follows her head (0..255 per\n"
+            " * vertex, in file order): 255 above her chin, fading to 0 down her neck and\n"
+            " * hair to the shoulders. Used as `skin.weights` blending the\n"
+            " * `painting_anchor` and `head` bones.\n"
             " */\n"
-            f"export const HEAD_VERTEX_COUNT = {len(P)};\n"
+            f"export const HEAD_VERTEX_COUNT = {len(HP)};\n"
             f'export const HEAD_WEIGHTS_BASE64 =\n  "{b64}";\n'
             "/**\n"
             " * How far the painted surface comes toward the viewer at each eye opening\n"
@@ -211,13 +251,16 @@ def main():
             " * move forward by this much (and in by the matching perspective).\n"
             " */\n"
             f"export const EYE_DEPTH = {{ l: {eye_depth['l']}, r: {eye_depth['r']} }} as const;\n"
+            "/** How far her outline (the edge of her hair) stands in front of the landscape. */\n"
+            f"export const OUTLINE_DEPTH = {outline_depth};\n"
             f"/** The camera distance the painting's perspective correction assumes. */\n"
             f"export const DEPTH_CAMERA_Z = {CAM_Z};\n"
         )
-    print(f"{len(P)} vertices, {len(T)} triangles, {int((q8 > 0).sum())} follow the head, depth up to {Z.max():.3f} (eyes {eye_depth}); wrote {GLB} and {TS}")
+    print(f"head {len(HP)} vertices, {len(HT)} triangles, depth up to {Z.max():.3f} (eyes {eye_depth}); "
+          f"rest {len(RP)} vertices, {len(RT)} triangles; wrote {GLB_HEAD}, {GLB} and {TS}")
 
 
-def write_glb(P3, T, uv_from):
+def write_glb(path, P3, T, uv_from):
     n = len(P3)
     pos = P3.astype(np.float32)
     nor = np.zeros((n, 3), np.float32)
@@ -252,7 +295,7 @@ def write_glb(P3, T, uv_from):
     }
     js = pad(json.dumps(doc, separators=(",", ":")).encode(), b" ")
     total = 12 + 8 + len(js) + 8 + len(blob)
-    with open(GLB, "wb") as f:
+    with open(path, "wb") as f:
         f.write(struct.pack("<III", 0x46546C67, 2, total))
         f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
         f.write(struct.pack("<II", len(blob), 0x004E4942) + blob)
