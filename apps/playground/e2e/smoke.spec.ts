@@ -19,6 +19,15 @@ const CHECKER =
 const QUAD_GLB =
   "data:model/gltf-binary;base64,Z2xURgIAAAAMAgAAtAEAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwic2NlbmVzIjpbeyJub2RlcyI6WzBdfV0sIm5vZGVzIjpbeyJtZXNoIjowfV0sIm1lc2hlcyI6W3sicHJpbWl0aXZlcyI6W3siYXR0cmlidXRlcyI6eyJQT1NJVElPTiI6MH0sImluZGljZXMiOjF9XX1dLCJidWZmZXJzIjpbeyJieXRlTGVuZ3RoIjo2MH1dLCJidWZmZXJWaWV3cyI6W3siYnVmZmVyIjowLCJieXRlTGVuZ3RoIjo0OH0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjQ4LCJieXRlTGVuZ3RoIjoxMn1dLCJhY2Nlc3NvcnMiOlt7ImJ1ZmZlclZpZXciOjAsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50Ijo0LCJ0eXBlIjoiVkVDMyIsIm1pbiI6Wy0xLC0xLDBdLCJtYXgiOlsxLDEsMF19LHsiYnVmZmVyVmlldyI6MSwiY29tcG9uZW50VHlwZSI6NTEyMywiY291bnQiOjYsInR5cGUiOiJTQ0FMQVIifV19ICAgPAAAAEJJTgAAAIC/AACAvwAAAAAAAIA/AACAvwAAAAAAAIA/AACAPwAAAAAAAIC/AACAPwAAAAAAAAEAAgAAAAIAAwA=";
 
+/** A hand-authored two-bone arm (.gltf, buffer inline): a 0.2 wide strip from
+ * y = 0 to 2, skinned to a shoulder and an elbow at y = 1, with one 1 s clip,
+ * "bend", that turns the elbow +90 degrees about z. */
+const ARM_BUFFER =
+  "zczMvQAAAAAAAAAAzczMPQAAAAAAAAAAzczMvQAAgD8AAAAAzczMPQAAgD8AAAAAzczMvQAAAEAAAAAAzczMPQAAAEAAAAAAAAABAAMAAAADAAIAAgADAAUAAgAFAAQAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAA/AAAAPwAAAAAAAAAAAAAAPwAAAD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAgD8AAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAPMENT/zBDU/";
+const ARM_GLTF = `data:model/gltf+json;base64,${Buffer.from(
+  JSON.stringify({"asset": {"version": "2.0"}, "scenes": [{"nodes": [0, 1]}], "nodes": [{"name": "arm", "mesh": 0, "skin": 0}, {"name": "shoulder", "children": [2]}, {"name": "elbow", "translation": [0, 1, 0]}], "meshes": [{"name": "Arm", "primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 2, "WEIGHTS_0": 3}, "indices": 1}]}], "skins": [{"joints": [1, 2], "inverseBindMatrices": 4}], "animations": [{"name": "bend", "samplers": [{"input": 5, "output": 6}], "channels": [{"sampler": 0, "target": {"node": 2, "path": "rotation"}}]}], "buffers": [{"byteLength": 384, "uri": "data:application/octet-stream;base64,ARM_BUFFER"}], "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 72}, {"buffer": 0, "byteOffset": 72, "byteLength": 24}, {"buffer": 0, "byteOffset": 96, "byteLength": 24}, {"buffer": 0, "byteOffset": 120, "byteLength": 96}, {"buffer": 0, "byteOffset": 216, "byteLength": 128}, {"buffer": 0, "byteOffset": 344, "byteLength": 8}, {"buffer": 0, "byteOffset": 352, "byteLength": 32}], "accessors": [{"bufferView": 0, "componentType": 5126, "count": 6, "type": "VEC3"}, {"bufferView": 1, "componentType": 5123, "count": 12, "type": "SCALAR"}, {"bufferView": 2, "componentType": 5121, "count": 6, "type": "VEC4"}, {"bufferView": 3, "componentType": 5126, "count": 6, "type": "VEC4"}, {"bufferView": 4, "componentType": 5126, "count": 2, "type": "MAT4"}, {"bufferView": 5, "componentType": 5126, "count": 2, "type": "SCALAR"}, {"bufferView": 6, "componentType": 5126, "count": 2, "type": "VEC4"}]}).replace("ARM_BUFFER", ARM_BUFFER),
+).toString("base64")}`;
+
 test.afterEach(async ({ page }, info) => {
   if (info.status !== info.expectedStatus) {
     const gpu = await page.evaluate(() => window.motion?.player?.gpuError() ?? "").catch(() => "");
@@ -171,6 +180,45 @@ test.describe("playground", () => {
     expect(stats.rejected).toBe(0);
     expect(stats.drawCalls).toBeGreaterThan(0);
     expect(await shoot(page, `${backend}-splats`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("splat meshes follow their model's skinned clip", async ({ page }, info) => {
+    // `splats.meshes[].animation`: splats sampled from a skinned glTF stay on
+    // its surface as the clip bends it (placed on the CPU each frame).
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "splat-corner");
+    const scene = JSON.stringify({
+      camera: { position: [0, 1, 6], target: [0, 1, 0], fov: 40 },
+      post: { bloom: 0, vignette: 0, grain: 0 },
+      environment: { background: { solid: "#000000" }, reflections: "none" },
+      nodes: {
+        arm: {
+          splats: {
+            falloff: 1,
+            spacing: 0.04,
+            meshes: [{ src: ARM_GLTF, parts: { Arm: { color: "#ffffff" } }, animation: { clip: "bend", loop: false } }],
+          },
+        },
+      },
+    });
+    await page.evaluate((s) => window.motion.player!.load(s), scene);
+    await page.evaluate(() => window.motion.player!.pause());
+    const frame = async (t: number, name: string) => {
+      await page.evaluate((t) => window.motion.player!.seek(t), t);
+      await page.waitForTimeout(600);
+      await shoot(page, `${backend}-${name}`);
+      return readFileSync(join(outDir, `${backend}-${name}.png`));
+    };
+    const rest = await frame(0, "splat-arm-rest");
+    expect(lumaSpread(rest)).toBeGreaterThan(1);
+    const bent = await frame(1, "splat-arm-bent");
+    expect(bent.equals(rest)).toBe(false);
+    // Scrubbing back puts the splats back where they were sampled.
+    const again = await frame(0, "splat-arm-again");
+    expect(Math.abs(lumaSpread(again) - lumaSpread(rest))).toBeLessThan(0.5);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
     expect(errors).toEqual([]);
   });
 
