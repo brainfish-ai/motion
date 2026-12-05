@@ -13,7 +13,7 @@ export const HEAD_WEIGHTS_BASE64 =
  * (world units), from mona_lisa_depth.png: the eyeballs, lids and catchlights
  * move forward by this much (and in by the matching perspective).
  */
-export const EYE_DEPTH = { l: 0.2818, r: 0.3199 } as const;
+export const EYE_DEPTH = { l: 0.2763, r: 0.3249 } as const;
 /** How far her outline (the edge of her hair) stands in front of the landscape. */
 export const OUTLINE_DEPTH = 0.1697;
 /** The camera distance the painting's perspective correction assumes. */
