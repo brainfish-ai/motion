@@ -8,7 +8,9 @@
  * painting, so they turn to follow the pointer (mouse), a finger on the
  * canvas, or the phone's tilt. Now and then she blinks: painted eyelids on
  * the same sphere swing down over the eyeballs. A small catchlight on each
- * iris stays put while the eyes move, like a reflection of the gallery light.
+ * iris, a reflection of the gallery light on the cornea, travels half as far
+ * as the iris. Behind each eyeball a dark cup stands in for the back of the
+ * socket, so a turned eye never shows what is behind the painting.
  *
  * Her head follows the eyes, and it turns like a head, not a picture: her
  * figure is cut free of the landscape along the outline of her hair, and it
@@ -63,6 +65,7 @@ const EYE_R = 0.06; // eyeball radius
 const EYE_Z = -0.0665; // eyeball centre: its front (z = -0.0065) stays behind the painting
 const LID_R = 0.0655; // eyelid shell, just outside the eyeball
 const GLINT_R = 0.0652; // catchlight, between the eyeball and the eyelid
+const CUP_R = 0.072; // the dark back of the socket, just outside the eyeball
 
 /**
  * The painted surface around each eye opening sits `EYE_DEPTH` forward of the
@@ -107,6 +110,32 @@ function eyelid(s: Side, aL: number, aR: number, yTop: number, yBot: number, dip
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
     idx.push(a, c, b, b, c, d);
+  }
+  return { positions: new Float32Array(pos), normals: new Float32Array(nor), uvs: new Float32Array(uv), indices: new Uint32Array(idx) };
+}
+
+/**
+ * The back of an eye socket: a dark cup just outside the eyeball, open toward
+ * the viewer. Looking into the corner of an opening at an angle (her far eye,
+ * as she turns away) sees past the edge of the ball; the cup shows the
+ * shadowed corner of the eye there instead of what is behind the painting.
+ */
+function socketCup(R: number): Mesh {
+  const nu = 48, nv = 20, zMax = 0.3; // up to 0.3 R in front of the ball's centre
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= nv; j++) {
+    const z = -R + ((zMax * R + R) * j) / nv;
+    const rr = Math.sqrt(Math.max(0, R * R - z * z));
+    for (let i = 0; i <= nu; i++) {
+      const a = (i / nu) * 2 * Math.PI;
+      pos.push(rr * Math.cos(a), rr * Math.sin(a), z);
+      nor.push((-rr * Math.cos(a)) / R, (-rr * Math.sin(a)) / R, -z / R); // inward: seen from inside
+      uv.push(i / nu, j / nv);
+    }
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
+    idx.push(a, b, c, b, d, c, a, c, b, b, c, d); // both windings: it is seen from inside
   }
   return { positions: new Float32Array(pos), normals: new Float32Array(nor), uvs: new Float32Array(uv), indices: new Uint32Array(idx) };
 }
@@ -208,6 +237,7 @@ for (const s of ["l", "r"] as Side[]) {
   nodes[`eye_${s}`] = { parent: "head", transform: { position, scale }, mesh: { geometry: { sphere: { radius: EYE_R, segments: 64 } }, material: `eye_${s}` } };
   const lid = s === "l" ? eyelid(s, 100, 85, -124, -42, 6) : eyelid(s, 85, 105, -124, -42, 6);
   nodes[`lid_${s}`] = { parent: "head", transform: { position, scale }, mesh: modelMesh(lid, { material: "lid", name: `lid_${s}` }) };
+  nodes[`socket_${s}`] = { parent: "head", transform: { position, scale }, mesh: modelMesh(socketCup(CUP_R), { material: "socket", name: `socket_${s}` }) };
   nodes[`glint_${s}`] = { parent: "head", transform: { position, scale }, mesh: modelMesh(catchlight(GLINT_R, -14, 8, 0.0035), { material: "glint", name: `glint_${s}` }) };
 }
 
@@ -239,6 +269,8 @@ export const scene = defineScene({
     eye_l: { map: { texture: "eye_l" }, unlit: true },
     eye_r: { map: { texture: "eye_r" }, unlit: true },
     lid: { map: { texture: "mona" }, unlit: true },
+    // The shadowed corners of her eyes (sampled from the painting).
+    socket: { color: "#6a4228", unlit: true },
     glint: { map: { texture: "catchlight" }, unlit: true, blend: "add", opacity: 0.7, color: "#fff4dc" },
     // Rougher than the gold preset (0.18): at 0.18 the browser WebGL2 player
     // draws a bright specular streak along the frame's inner bottom edge that
@@ -258,13 +290,17 @@ export const scene = defineScene({
  */
 export const gaze: PointerGaze = pointerGaze({
   eyes: [
-    { node: "eye_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 16, maxPitch: 10 },
-    { node: "eye_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 16, maxPitch: 10 },
+    { node: "eye_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 11, maxPitch: 7 },
+    { node: "eye_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 11, maxPitch: 7 },
+    // The catchlights are reflections on the cornea: they travel about half as
+    // far as the iris, so they stay on the eye instead of sliding onto the lid.
+    { node: "glint_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 5.5, maxPitch: 3.5 },
+    { node: "glint_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 5.5, maxPitch: 3.5 },
   ],
-  head: { node: "head", position: HEAD_PIVOT, maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.7 },
+  head: { node: "head", position: HEAD_PIVOT, maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.55 },
   lids: [
-    { node: "lid_l", position: rel(eyePos("l")), scale: eyeScale("l"), closed: [58, 0, 0], followDown: 0.3 },
-    { node: "lid_r", position: rel(eyePos("r")), scale: eyeScale("r"), closed: [58, 0, 0], followDown: 0.3 },
+    { node: "lid_l", position: rel(eyePos("l")), scale: eyeScale("l"), closed: [58, 0, 0], followDown: 0.12 },
+    { node: "lid_r", position: rel(eyePos("r")), scale: eyeScale("r"), closed: [58, 0, 0], followDown: 0.12 },
   ],
   tilt: { node: "portrait", maxYaw: 2.5, maxPitch: 1.5 },
   blinkEvery: [2.8, 6.5],

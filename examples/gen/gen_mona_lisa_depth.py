@@ -69,6 +69,11 @@ DETAIL = 0.035  # nose, brow, cheekbones, lips, eye sockets (landmarks): the nos
 # Steepest slope kept (degrees from facing the viewer): turned 10 degrees
 # toward the viewer a 65 degree slope widens by 1.35x.
 MAX_SLOPE, MAX_SLOPE_PASSES = 65.0, 60
+# How much of the face's own relief is kept over a broad shell (texels of STEP px).
+FACE_RELIEF, FACE_SHELL_SIGMA = 0.5, 10
+# ...and nothing on the face steeper than this: a flank at 65° turned 12° toward
+# the viewer shows 1.4x wider than painted (stretched); at 40° only 1.16x.
+FACE_MAX_SLOPE = 40.0
 # The landscape behind her head: box (original px) and the size it ships at.
 BACKDROP = (1000, 450, 2950, 2750)
 BACKDROP_SCALE = 0.25  # shipped px per original px (the sfumato landscape is soft)
@@ -208,13 +213,22 @@ def main():
     Z = ndimage.gaussian_filter(Z * inside, 2.0) / np.maximum(w, 1e-3)
     idx = ndimage.distance_transform_edt(~inside, return_distances=False, return_indices=True)
     Z = np.where(inside, Z, Z[idx[0], idx[1]])
+    # Soften the face's own relief (nose, bridge, sockets, the ramp down to the
+    # far eye) around a broad shell of the head. Monocular depth and landmarks
+    # both exaggerate it on this 3/4 face: at full strength the far eye sat 0.11
+    # behind the bridge of her nose, so as she turned, the nose slid across the
+    # far eye and the bridge folded. Real faces are about half that.
+    shell = ndimage.gaussian_filter(Z, FACE_SHELL_SIGMA)
+    wf = 1 - smoothstep(0.85, 1.25, np.hypot((X - cx) / 330, (Y - 1500) / np.where(Y < 1500, 480, 520)))
+    Z = shell + (Z - shell) * (1 - wf * (1 - FACE_RELIEF))
     # No cliffs: where the surface is steeper than real cheeks and hair are
     # (the jump from her face back to her hair, the sides of the nose), relax
     # it into a ramp, keeping the gentle parts (and the tip of the nose) as
     # they are. A steep face turned toward the viewer would stretch its texels.
+    lim = MAX_SLOPE - wf * (MAX_SLOPE - FACE_MAX_SLOPE)
     for _ in range(MAX_SLOPE_PASSES):
         gyz, gxz = np.gradient(Z, STEP * PX)
-        steep = smoothstep(np.tan(np.radians(MAX_SLOPE - 12)), np.tan(np.radians(MAX_SLOPE)), np.hypot(gxz, gyz))
+        steep = smoothstep(np.tan(np.radians(lim - 12)), np.tan(np.radians(lim)), np.hypot(gxz, gyz))
         Zb = ndimage.gaussian_filter(Z, 1.5)
         Z = np.where(inside, Z + steep * (Zb - Z), Z)
     # Down the neck to the shoulders the figure settles back into the picture plane.
@@ -222,6 +236,8 @@ def main():
     Z = np.clip(Z, 0, Z_MAX)
     gyz, gxz = np.gradient(Z, STEP * PX)
     slope = np.degrees(np.arctan(np.hypot(gxz, gyz)))[inside & (Y < Y_RIGID)]
+    fs = np.degrees(np.arctan(np.hypot(gxz, gyz)))[wf > 0.5]
+    print(f"face slope p50 {np.percentile(fs, 50):.0f} p99 {np.percentile(fs, 99):.0f} max {fs.max():.0f} deg")
     info = PngImagePlugin.PngInfo()
     info.add_text("box", ",".join(map(str, BOX)))
     info.add_text("step", str(STEP))

@@ -43,6 +43,9 @@ SILHOUETTE = os.path.join(HERE, "mona_lisa_silhouette.json5")
 FINE, COARSE = 0.02, 0.125  # triangle sizes over the head and the rest of the painting
 CAM_Z = 5.6  # the scene camera's distance (examples/ts/mona-lisa-eyes.ts)
 EYES = {"l": (1568, 1323), "r": (1932, 1320)}  # eye centres, image px (as in the scene)
+# Around each eye opening the surface is held at the eye's depth out to this
+# ellipse (world units), then blends back over LEVEL_BLEND of its radius.
+LEVEL_RX, LEVEL_RY, LEVEL_BLEND = 0.062, 0.034, 0.6
 
 IMG_W, IMG_H = 3840, 5723  # original C2RMF scan, the space all pixel numbers use
 PH = 3.0
@@ -150,7 +153,9 @@ def main():
         hole = np.asarray(sockets[side], float)
         c = hole.mean(0)
         ang = np.arctan2(hole[:, 1] - c[1], hole[:, 0] - c[0])
-        ell = c + np.stack([0.078 * np.cos(ang), 0.046 * np.sin(ang)], 1)
+        ell = c + np.stack([LEVEL_RX * np.cos(ang), LEVEL_RY * np.sin(ang)], 1)
+        margin = np.hypot(*(ell - c).T) / np.maximum(np.hypot(*(hole - c).T), 1e-9)
+        assert margin.min() > 1.1, f"socket {side}: levelled ring too tight ({margin.min():.2f})"
         rings = [hole + (ell - hole) * s for s in (0.0, 0.3, 0.62, 1.0)]
         n = len(hole)
         bases = [add(r) for r in rings]
@@ -201,8 +206,10 @@ def main():
         c = px2w(*EYES[side])
         d = float(height(c[None])[0])
         eye_depth[side] = round(d, 4)
-        q = np.hypot((HP[:, 0] - c[0]) / 0.078, (HP[:, 1] - c[1]) / 0.046)
-        t = np.clip((q - 1.0) / 0.8, 0, 1)
+        # Just the opening and its rim: wider, the two levels met across the
+        # bridge of her nose and creased it (one eye sits deeper than the other).
+        q = np.hypot((HP[:, 0] - c[0]) / LEVEL_RX, (HP[:, 1] - c[1]) / LEVEL_RY)
+        t = np.clip((q - 1.0) / LEVEL_BLEND, 0, 1)
         level = 1 - t * t * (3 - 2 * t)
         Z = Z * (1 - level) + d * level
     for side_i, side in enumerate(("l", "r")):
