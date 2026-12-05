@@ -284,20 +284,20 @@ export const scene = defineScene({
 
 /**
  * How her eyes, head, eyelids and the framed portrait follow the pointer.
- * The eyes lead; the head turns (up to 10°), nods (6°) and tilts toward the
+ * The eyes lead; the head turns (up to 9°), nods (6°) and tilts toward the
  * pointer's side (3°) after them. Her upper lids lower a little when she
  * looks down, as real lids do.
  */
 export const gaze: PointerGaze = pointerGaze({
   eyes: [
-    { node: "eye_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 11, maxPitch: 7 },
-    { node: "eye_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 11, maxPitch: 7 },
+    { node: "eye_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 12, maxPitch: 7 },
+    { node: "eye_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 12, maxPitch: 7 },
     // The catchlights are reflections on the cornea: they travel about half as
     // far as the iris, so they stay on the eye instead of sliding onto the lid.
-    { node: "glint_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 5.5, maxPitch: 3.5 },
-    { node: "glint_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 5.5, maxPitch: 3.5 },
+    { node: "glint_l", position: rel(eyePos("l")), scale: eyeScale("l"), maxYaw: 6, maxPitch: 3.5 },
+    { node: "glint_r", position: rel(eyePos("r")), scale: eyeScale("r"), maxYaw: 6, maxPitch: 3.5 },
   ],
-  head: { node: "head", position: HEAD_PIVOT, maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.55 },
+  head: { node: "head", position: HEAD_PIVOT, maxYaw: 9, maxPitch: 6, maxRoll: 3, lag: 0.55 },
   lids: [
     { node: "lid_l", position: rel(eyePos("l")), scale: eyeScale("l"), closed: [58, 0, 0], followDown: 0.12 },
     { node: "lid_r", position: rel(eyePos("r")), scale: eyeScale("r"), closed: [58, 0, 0], followDown: 0.12 },

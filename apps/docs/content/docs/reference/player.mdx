@@ -141,10 +141,10 @@ import { pointerGaze, type PointerGaze } from "@motion-sdk/scene/gaze";
 export const gaze: PointerGaze = pointerGaze({
   // Eye positions are relative to their parent, the head.
   eyes: [
-    { node: "eye_l", position: [-0.093, 0.434, 0.234], maxYaw: 11, maxPitch: 7 },
-    { node: "eye_r", position: [0.098, 0.435, 0.234], maxYaw: 11, maxPitch: 7 },
+    { node: "eye_l", position: [-0.093, 0.434, 0.234], maxYaw: 12, maxPitch: 7 },
+    { node: "eye_r", position: [0.098, 0.435, 0.234], maxYaw: 12, maxPitch: 7 },
   ],
-  head: { node: "head", position: [-0.092, 0.373, -0.3], maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.55 },
+  head: { node: "head", position: [-0.092, 0.373, -0.3], maxYaw: 9, maxPitch: 6, maxRoll: 3, lag: 0.55 },
   lids: [{ node: "lid_l", position: [-0.093, 0.434, 0.234], closed: [58, 0, 0], followDown: 0.12 }],
   tilt: { node: "portrait", maxYaw: 2.5, maxPitch: 1.5 },
   idleAfter: 3,
