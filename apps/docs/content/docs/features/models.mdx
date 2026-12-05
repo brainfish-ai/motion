@@ -24,6 +24,37 @@ export default defineScene({
 - glTF materials and textures are not read: map the file's images through scene `textures` and materials. glTF `alphaMode: MASK` with `alphaCutoff` maps to `alpha_cutoff`, `BLEND` to a `map` with alpha or `opacity`, and `doubleSided` to `double_sided`. Second UV sets (`TEXCOORD_1`) are imported for `occlusion_map`, `TANGENT`s for `normal_map` (generated with MikkTSpace when a file has UVs but no tangents), and quantized vertex data (`KHR_mesh_quantization`) loads as is.
 - Draco and meshopt compression are not decoded. Decode the geometry before shipping and quantize it instead (`KHR_mesh_quantization`), for example with [glTF Transform](https://gltf-transform.dev): the Littlest Tokyo model below was converted that way.
 
+### Blending Clips
+
+`layers` mixes more of the file's clips over the main one, in order. Each layer has its own `speed`, `offset` and `loop`, and a `weight` from 0 to 1:
+
+```ts
+hero: {
+  mesh: {
+    geometry: {
+      model: {
+        src: "hero.glb",
+        animation: {
+          clip: "Walk",
+          fade: 0.3,
+          layers: [
+            { clip: "Run", weight: 0.4 },
+            { clip: "Wave", additive: true, loop: false, offset: -1 },
+          ],
+        },
+      },
+    },
+    material: "skin",
+  },
+},
+```
+
+- A blend layer moves each joint it animates `weight` of the way toward its own pose. Joints it doesn't animate keep the pose below, so an upper-body clip blends over a walk.
+- An `additive` layer adds its motion on top: its difference from its own first frame, scaled by `weight`. Author additive clips (a wave, breathing, recoil) to start from the rest pose.
+- `fade` crossfades over that many seconds when `clip` changes, for example from a state's patch or a click. The old clip keeps playing and fades out with a smooth curve. Without `fade` the switch snaps.
+- Morph target weights come from the main clip only.
+- For IK and constraints (two-bone and chain IK, attach, aim, limits) see [Rigging](/docs/features/rigging). They pose scene nodes, and `bones` maps glTF joints to scene nodes so they follow.
+
 ### Morph Targets (Shape Keys)
 
 glTF morph targets, which Blender exports from shape keys, are imported with their position and normal offsets. A model draws at the file's own weights (node `weights`, else mesh `weights`), and a playing clip's `weights` channels animate them, with linear, step and cubic-spline keys.
@@ -67,4 +98,5 @@ See [`examples/rig-octopus.json`](https://github.com/brainfish-ai/motion/blob/ma
 
 <SchemaTable def="Model" />
 <SchemaTable def="ModelAnimation" />
+<SchemaTable def="ClipLayer" />
 <SchemaTable def="Skin" />

@@ -768,6 +768,49 @@
       ],
       "type": "object"
     },
+    "ClipLayer": {
+      "additionalProperties": false,
+      "description": "A clip mixed over a model's main clip.",
+      "properties": {
+        "additive": {
+          "description": "Add the clip's motion (its difference from its own first frame) on\ntop, instead of blending toward its pose. For gestures, breathing\nand recoil over a locomotion clip.",
+          "type": "boolean"
+        },
+        "clip": {
+          "description": "The clip's name in the file.",
+          "type": "string"
+        },
+        "loop": {
+          "default": true,
+          "description": "Repeat the clip (default); `false` plays it once and holds.",
+          "type": "boolean"
+        },
+        "offset": {
+          "default": 0.0,
+          "description": "Clip time, in seconds, at scene time 0.",
+          "format": "float",
+          "type": "number"
+        },
+        "speed": {
+          "default": 1.0,
+          "description": "Playback rate (default 1).",
+          "format": "float",
+          "type": "number"
+        },
+        "weight": {
+          "default": 1.0,
+          "description": "0..1: how much it wins. A blend moves the pose this far toward the\nlayer's; an additive layer adds this much of its motion.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "clip"
+      ],
+      "type": "object"
+    },
     "Cloth": {
       "additionalProperties": false,
       "description": "Simulated cloth sheet lying in the node's local XY plane (like `plane`,\nrotate `[-90, 0, 0]` to lay flat for a drape or tablecloth). Simulated\nonce on load with rigid bodies using deterministic substepped XPBD, so\nevery frame scrubs like keyframes.",
@@ -4090,6 +4133,20 @@
             "null"
           ]
         },
+        "fade": {
+          "description": "Seconds to crossfade when `clip` changes (a patch or a state\nmachine switching Walk to Run): the old clip keeps playing and fades\nout over this long, so the switch doesn't snap. 0 (default) snaps.\nAuthoring builds.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "layers": {
+          "description": "More clips mixed over the first, in order: a `weight`ed blend (half\nwalk, half run) or an `additive` layer (a wave or a breath on top of\nany walk). Authoring builds.",
+          "items": {
+            "$ref": "#/$defs/ClipLayer"
+          },
+          "type": "array"
+        },
         "loop": {
           "default": true,
           "description": "Repeat the clip (default); `false` plays it once and holds the last\npose.",
@@ -6455,6 +6512,17 @@
       "additionalProperties": false,
       "description": "A glTF/GLB model whose surface is sampled into splats.",
       "properties": {
+        "animation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelAnimation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Play one of the file's clips: the splats stay on the surface they\nwere sampled from as it moves (skinned joints, morph targets and\nanimated nodes). Their baked light stays as sampled in the rest\npose. Without it the cloud keeps the rest pose."
+        },
         "fit": {
           "description": "Scale the model so its largest side is this long, standing on its\nbase (as `model.fit` does).",
           "format": "float",

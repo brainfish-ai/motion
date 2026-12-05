@@ -475,6 +475,53 @@ pub struct ModelAnimation {
     /// pose.
     #[serde(default = "yes", rename = "loop")]
     pub looped: bool,
+    /// Seconds to crossfade when `clip` changes (a patch or a state
+    /// machine switching Walk to Run): the old clip keeps playing and fades
+    /// out over this long, so the switch doesn't snap. 0 (default) snaps.
+    /// Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0, max = 10.0))]
+    pub fade: f32,
+    /// More clips mixed over the first, in order: a `weight`ed blend (half
+    /// walk, half run) or an `additive` layer (a wave or a breath on top of
+    /// any walk). Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<ClipLayer>,
+}
+
+/// A clip mixed over a model's main clip.
+#[cfg(feature = "authoring")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ClipLayer {
+    /// The clip's name in the file.
+    pub clip: String,
+    /// 0..1: how much it wins. A blend moves the pose this far toward the
+    /// layer's; an additive layer adds this much of its motion.
+    #[serde(default = "one")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub weight: f32,
+    /// Add the clip's motion (its difference from its own first frame) on
+    /// top, instead of blending toward its pose. For gestures, breathing
+    /// and recoil over a locomotion clip.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub additive: bool,
+    /// Playback rate (default 1).
+    #[serde(default = "one")]
+    pub speed: f32,
+    /// Clip time, in seconds, at scene time 0.
+    #[serde(default)]
+    pub offset: f32,
+    /// Repeat the clip (default); `false` plays it once and holds.
+    #[serde(default = "yes", rename = "loop")]
+    pub looped: bool,
+}
+
+#[cfg(feature = "authoring")]
+fn is_zero_f32(v: &f32) -> bool {
+    *v == 0.0
 }
 
 #[cfg(feature = "authoring")]
