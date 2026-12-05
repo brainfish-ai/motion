@@ -822,6 +822,7 @@ export type Constraint = {
    */
   attach: Attach;
   aim?: never;
+  look_at?: never;
   limit?: never;
 } | {
   /**
@@ -829,6 +830,17 @@ export type Constraint = {
    */
   aim: Aim;
   attach?: never;
+  look_at?: never;
+  limit?: never;
+} | {
+  /**
+   * Turn in 3D so an axis points at another node, keeping a second
+   * axis toward world up (Blender's Track To): heads, eyes, cameras,
+   * turrets and spotlights in 3D scenes.
+   */
+  look_at: LookAt;
+  attach?: never;
+  aim?: never;
   limit?: never;
 } | {
   /**
@@ -837,6 +849,7 @@ export type Constraint = {
   limit: Limit;
   attach?: never;
   aim?: never;
+  look_at?: never;
 };
 
 /**
@@ -2330,6 +2343,41 @@ export interface Limit {
 }
 
 /**
+ * Turn in 3D so `axis` points at `at`, rolled so the node's up axis
+ * (local +Y, or +Z when `axis` is along Y) stays as close to `up` as it
+ * can.
+ */
+export interface LookAt {
+  /**
+   * Node to look at.
+   */
+  at: string;
+  /**
+   * The node's own axis that points (default `z`: glTF models and
+   * most meshes face +Z).
+   */
+  axis?: LookAxis;
+  /**
+   * 0..1: how far it turns toward the target.
+   *
+   * Range: min 0, max 1.
+   */
+  influence?: number;
+  /**
+   * World direction the node's up axis keeps toward (default +Y).
+   */
+  up?: Vec3;
+}
+
+/**
+ * The local axis a `look_at` points.
+ *
+ * - `"z"`: Local +Z (default).
+ * - `"neg_z"`: Local -Z (cameras and lights look down -Z).
+ */
+export type LookAxis = "x" | "y" | "neg_x" | "neg_y" | "z" | "neg_z";
+
+/**
  * - `"once"`: Play once and hold the last frame.
  * - `"loop"`: Restart from 0 (seamless loops for X/GIF).
  * - `"ping_pong"`: Play forward then backward.
@@ -2369,6 +2417,13 @@ export interface Material {
    * Range: min 0, max 1.
    */
   clearcoat?: number | null;
+  /**
+   * Roughness of the clearcoat layer, 0..1 (default 0.05, a mirror-like
+   * lacquer; glTF `clearcoatRoughnessFactor`).
+   *
+   * Range: min 0, max 1.
+   */
+  clearcoat_roughness?: number | null;
   /**
    * Base color (albedo).
    */
@@ -2450,6 +2505,35 @@ export interface Material {
    * three.js flatShading) or `toon` (banded matte).
    */
   shading?: Shading | null;
+  /**
+   * Soft sheen on top, 0..1: the bright rim that velvet, felt, suede and
+   * peach fuzz catch at grazing angles (glTF `KHR_materials_sheen`).
+   *
+   * Range: min 0, max 1.
+   */
+  sheen?: number | null;
+  /**
+   * Colour of the sheen (default white).
+   */
+  sheen_color?: Color | null;
+  /**
+   * How far the sheen spreads from the rim, 0..1 (default 0.5).
+   *
+   * Range: min 0, max 1.
+   */
+  sheen_roughness?: number | null;
+  /**
+   * Strength of a non-metal's reflections, 0..1 (default 1; 0 removes
+   * them, for chalky or dusty surfaces; glTF `KHR_materials_specular`).
+   *
+   * Range: min 0, max 1.
+   */
+  specular?: number | null;
+  /**
+   * Tint of a non-metal's reflections head-on (default white; glTF
+   * `specularColorFactor`). Grazing reflections stay white.
+   */
+  specular_color?: Color | null;
   /**
    * Procedural surface detail: noise-driven colour, roughness and bump
    * (gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams.

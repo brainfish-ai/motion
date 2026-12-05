@@ -110,7 +110,7 @@ Don't key knees, elbows and feet. Key goals and let IK do the joints:
 
 - `"ik": {"target": "foot"}` on a chain's end (an ankle, a wrist, an SVG limb's last joint via `"with": {"leg.joint2": {"ik": {...}}}`) turns the two bones above it (`chain`) so the end reaches the goal. `bend` (`"cw"`/`"ccw"`) picks the knee's side in 2D; `pole` (a node in front of the knee) bends it in 3D, for front views. `soft` keeps knees from snapping straight.
 - `"plant": [[0.2, 0.8]]` on a top-level goal holds it still for each window, so the foot can't slide. Scene `"ground": {"y": -1.6}` keeps planted goals above the floor.
-- `"constrain": [{"attach": {"to": "hand"}}]` carries a spear in a hand (its own keys still play on top). `aim` turns toward a node, `limit` clamps a turn. Each has `influence`.
+- `"constrain": [{"attach": {"to": "hand"}}]` carries a spear in a hand (its own keys still play on top). `aim` turns toward a node in the screen plane, `look_at` in 3D (+z at the node, `up` kept; `"axis": "neg_z"` for cameras and lights), `limit` clamps a turn. Each has `influence`.
 
 ```json
 {

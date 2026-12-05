@@ -128,6 +128,33 @@ test("readGltf maps alpha modes, double-sided, emissive and occlusion maps, and 
   assert.deepEqual(imp.skipped, ["neon: normalTexture", "tree: 2 materials on one mesh (shaded with the first)"]);
 });
 
+test("readGltf maps KHR material extensions: clearcoat, transmission, ior, sheen, specular", () => {
+  const gltf = {
+    asset: { version: "2.0" },
+    materials: [
+      { name: "velvet", extensions: { KHR_materials_sheen: { sheenColorFactor: [0.5, 0.25, 0], sheenRoughnessFactor: 0.7, sheenColorTexture: { index: 0 } } } },
+      { name: "glass", extensions: { KHR_materials_transmission: { transmissionFactor: 1 }, KHR_materials_ior: { ior: 1.33 }, KHR_materials_volume: { thicknessFactor: 1 } } },
+      { name: "lacquer", extensions: { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0.2 }, KHR_materials_specular: { specularFactor: 0.5, specularColorFactor: [1, 0, 0] } } },
+      { name: "film", extensions: { KHR_materials_iridescence: { iridescenceFactor: 0.8 }, KHR_materials_unlit: {}, KHR_materials_ior: { ior: 0 } } },
+    ],
+  };
+  const { materials: m, skipped } = readGltf(new TextEncoder().encode(JSON.stringify(gltf)));
+  assert.equal(m.velvet.sheen, 0.5);
+  assert.equal(m.velvet.sheen_color, "#ffbc00");
+  assert.equal(m.velvet.sheen_roughness, 0.7);
+  assert.equal(m.glass.transmission, 1);
+  assert.equal(m.glass.ior, 1.33);
+  assert.equal(m.lacquer.clearcoat, 1);
+  assert.equal(m.lacquer.clearcoat_roughness, 0.2);
+  assert.equal(m.lacquer.specular, 0.5);
+  assert.equal(m.lacquer.specular_color, "#ff0000");
+  assert.equal(m.film.iridescence, 0.8);
+  assert.equal(m.film.unlit, true);
+  assert.equal(m.film.ior, undefined);
+  assert.equal(m.velvet.specular, undefined);
+  assert.deepEqual(skipped, ["velvet: KHR_materials_sheen.sheenColorTexture", "glass: KHR_materials_volume"]);
+});
+
 test("the sedan kit is a plausible car: 4.5 m long, on the ground, four wheels", () => {
   const car = sedan({ style: "sedan", detail: 24 });
   const wheel = car.parts.find((p) => p.name === "tyre");
