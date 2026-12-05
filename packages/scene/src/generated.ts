@@ -3998,6 +3998,13 @@ export interface SplatLight {
  */
 export interface SplatMesh {
   /**
+   * Play one of the file's clips: the splats stay on the surface they
+   * were sampled from as it moves (skinned joints, morph targets and
+   * animated nodes). Their baked light stays as sampled in the rest
+   * pose. Without it the cloud keeps the rest pose.
+   */
+  animation?: ModelAnimation | null;
+  /**
    * Scale the model so its largest side is this long, standing on its
    * base (as `model.fit` does).
    *
