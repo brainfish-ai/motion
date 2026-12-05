@@ -138,7 +138,7 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
     b + (a - b) * h - k * h * (1.0 - h)
 }
 
-fn euler(deg: [f32; 3]) -> Mat3 {
+pub(crate) fn euler(deg: [f32; 3]) -> Mat3 {
     let r = |d: f32| d.to_radians();
     Mat3::from_rotation_z(r(deg[2]))
         * Mat3::from_rotation_y(r(deg[1]))
@@ -428,11 +428,27 @@ pub struct MeshInput<'a> {
     pub part: motion_sdk_spec::SplatPart,
 }
 
+/// Where a mesh splat sits on its model, for clouds that play a clip: its
+/// splat index, the input it was sampled from, the triangle's vertex
+/// indices in that input's mesh, and the barycentric `u`, `w` on it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bind {
+    pub slot: u32,
+    pub input: u32,
+    pub tri: [u32; 3],
+    pub u: f32,
+    pub w: f32,
+    /// Disc size across and along the normal.
+    pub size: [f32; 2],
+}
+
 /// Splats over the surface of triangle meshes. Points are spread over each
 /// triangle by a low-discrepancy sequence (so the cloud is the same every
 /// run), thinned to about one per `h`, and lit like the shapes'. Where parts
 /// of one model overlap (glass on a body, clothes on skin) the later part
 /// covers the earlier one, so buried surfaces don't speckle through.
+/// Splats of meshes with an `animation` get a [`Bind`] in `binds`.
+#[allow(clippy::too_many_arguments)]
 pub fn sample_meshes(
     meshes: &[MeshInput],
     shapes: &[SplatShape],
@@ -441,6 +457,7 @@ pub fn sample_meshes(
     light: Option<&SplatLight>,
     working: &dyn Fn(motion_sdk_spec::Color) -> [f32; 4],
     out: &mut Vec<RawSplat>,
+    binds: &mut Vec<Bind>,
 ) {
     let field = Field::new(shapes, working);
     let lit = light.map(|l| Lit::new(l, working));
@@ -453,6 +470,11 @@ pub fn sample_meshes(
                 .iter()
                 .take_while(|m| std::ptr::eq(m.spec, spec))
                 .count();
+        let bind = meshes[start]
+            .spec
+            .animation
+            .is_some()
+            .then_some((start, &mut *binds));
         sample_model(
             &meshes[start..end],
             &field,
@@ -461,6 +483,7 @@ pub fn sample_meshes(
             spacing,
             working,
             out,
+            bind,
         );
         start = end;
     }
@@ -471,8 +494,11 @@ struct Pending {
     n: Vec3,
     part: usize,
     alive: bool,
+    tri: [u32; 3],
+    uw: [f32; 2],
 }
 
+#[allow(clippy::too_many_arguments)]
 fn sample_model(
     parts: &[MeshInput],
     field: &Field,
@@ -481,6 +507,7 @@ fn sample_model(
     spacing: f32,
     working: &dyn Fn(motion_sdk_spec::Color) -> [f32; 4],
     out: &mut Vec<RawSplat>,
+    mut binds: Option<(usize, &mut Vec<Bind>)>,
 ) {
     let spec = parts[0].spec;
     let h = spec.spacing.unwrap_or(spacing).max(0.01);
@@ -559,6 +586,8 @@ fn sample_model(
                     n,
                     part: pi,
                     alive: true,
+                    tri: [t[0], t[1], t[2]],
+                    uw: [u, w],
                 });
             }
         }
@@ -578,6 +607,16 @@ fn sample_model(
             color *= EMISSIVE;
         } else if let Some(l) = lit {
             color *= shade(field, l, q.p, q.n, h);
+        }
+        if let Some((first, b)) = binds.as_mut() {
+            b.push(Bind {
+                slot: out.len() as u32,
+                input: (*first + q.part) as u32,
+                tri: q.tri,
+                u: q.uw[0],
+                w: q.uw[1],
+                size: [st, sn],
+            });
         }
         out.push(RawSplat::new(
             q.p,
@@ -704,6 +743,7 @@ mod tests {
             rotation: [0.0; 3],
             scale: 1.0,
             spacing: None,
+            animation: None,
         };
         let input = [MeshInput {
             data,
@@ -712,7 +752,7 @@ mod tests {
         }];
         let run = || {
             let mut out = Vec::new();
-            sample_meshes(&input, &[], 0.1, 1.0, None, &lin, &mut out);
+            sample_meshes(&input, &[], 0.1, 1.0, None, &lin, &mut out, &mut Vec::new());
             out
         };
         let (a, b) = (run(), run());
