@@ -72,3 +72,12 @@ No code is copied verbatim. three.js is under the MIT License:
   C2RMF scan. Used by the Mona Lisa demo (`apps/docs/public/showcase/mona-lisa/`).
   Derived: eye-socket openings cut into the painting plane, eyeball textures
   projected from the painting. See the LICENSE.md next to the files.
+
+## bevy_mikktspace (tests only)
+
+Without `TANGENT` data the shader derives the tangent frame itself (from
+screen-space derivatives). A test compares that with the
+[bevy_mikktspace](https://crates.io/crates/bevy_mikktspace) crate, a Rust port
+of Morten S. Mikkelsen's MikkTSpace reference implementation (Zlib AND
+(MIT OR Apache-2.0)), as a dev-dependency. It is not part of any shipped
+binary or bundle, and none of its code is copied.

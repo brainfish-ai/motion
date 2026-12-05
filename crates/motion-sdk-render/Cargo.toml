@@ -68,6 +68,9 @@ motion-sdk-spec = { workspace = true, features = ["authoring"] }
 allocation-counter.workspace = true
 criterion.workspace = true
 serde_json.workspace = true
+# Reference MikkTSpace tangents, to measure the lighter generator against (tests only;
+# Zlib AND (MIT OR Apache-2.0)).
+bevy_mikktspace = "1"
 
 [[bench]]
 name = "frame"

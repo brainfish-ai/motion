@@ -165,6 +165,11 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"duration\": 2, \"loop\": \"loop\", \"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"opacity\", \"keyframes\": [{\"t\": 0, \"value\": 0}, {\"t\": 2, \"value\": 1}]}}}, \"exports\": {\"x\": {\"preset\": \"x_1x1\"}}}"
   },
+  "map_on_water": {
+    "description": "A normal or metal/rough map on a water material, which computes its own normals and ignores them.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"water\": {}, \"normal_map\": {\"texture\": \"t\"}}}}"
+  },
   "missing_beats": {
     "description": "A track uses in_beats or pulse, but timeline.beats has no bpm or fewer than two ascending times.",
     "mode": "final",

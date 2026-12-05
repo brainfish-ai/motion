@@ -345,6 +345,15 @@ impl Model {
         out
     }
 
+    /// Recompute every part's rest-pose tangents with `f(vertices, indices)`.
+    /// For comparing tangent generators (see `tests/tangent_compare.rs`).
+    #[doc(hidden)]
+    pub fn retangent(&mut self, f: &dyn Fn(&mut [Vertex], &[u32])) {
+        for p in &mut self.parts {
+            f(&mut p.vertices, &p.indices);
+        }
+    }
+
     /// [`Model::select`] with morph target weights overridden by `morph`
     /// (by target name or index).
     pub fn select_morphed(
@@ -720,6 +729,7 @@ impl Part {
             normal: n.normalize_or_zero().into(),
             uv: v.uv,
             uv1: v.uv1,
+            tangent: Vertex::tangent_by(Mat3::from_mat4(m), v.tangent),
         }
     }
 }
@@ -919,6 +929,10 @@ impl Gltf<'_> {
             let uvs1 = index(&at["TEXCOORD_1"])
                 .map(|i| self.accessor(i))
                 .transpose()?;
+            let tangents = index(&at["TANGENT"])
+                .map(|i| self.accessor(i))
+                .transpose()?
+                .filter(|a| a.n == 4 && a.values.len() == count * 4);
             let get = |a: &Option<Accessor>, e: usize, c: usize| {
                 a.as_ref()
                     .and_then(|a| a.values.get(e * a.n + c))
@@ -934,6 +948,10 @@ impl Gltf<'_> {
                         [get(&uvs1, e, 0), get(&uvs1, e, 1)]
                     } else {
                         [get(&uvs, e, 0), get(&uvs, e, 1)]
+                    },
+                    tangent: match &tangents {
+                        Some(_) => [0, 1, 2, 3].map(|c| get(&tangents, e, c)),
+                        None => [0.0; 4],
                     },
                 })
                 .collect();
@@ -983,7 +1001,7 @@ impl Gltf<'_> {
                         .map(|c| [c[0], c[1], c[2]])
                         .collect())
                 };
-                // TANGENT offsets are skipped: vertices carry no tangents.
+                // TANGENT offsets are skipped: morph targets keep the base tangents.
                 let mut position = delta("POSITION")?;
                 if position.is_empty() {
                     position = vec![[0.0; 3]; count];
@@ -1032,6 +1050,7 @@ impl Gltf<'_> {
                         normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
                         uv: v.uv,
                         uv1: v.uv1,
+                        tangent: Vertex::tangent_by(Mat3::from_mat4(m), v.tangent),
                     }
                 })
                 .collect();

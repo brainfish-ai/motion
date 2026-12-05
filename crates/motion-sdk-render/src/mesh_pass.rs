@@ -202,6 +202,7 @@ pub(crate) mod feature {
     pub const ENV5: u32 = 1 << 10;
     pub const SHEEN: u32 = 1 << 11;
     pub const FLIPBOOK: u32 = 1 << 12;
+    pub const PBRMAPS: u32 = 1 << 13;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -228,8 +229,8 @@ pub(crate) fn surface_source() -> String {
             "\nlet sf=surface(u32(in.params.x+0.5),in.world_pos,in.origin,n,base);\nbase=sf.base;\nn=sf.n;\nlet nv=clamp(abs(dot(n,v)),1e-4,1.0);\n",
         ),
         (
-            "\nlet rough=clamp(mat.pbr.y,0.03,1.0);\n",
-            "\nlet rough=clamp(mat.pbr.y*sf.rough,0.03,1.0);\n",
+            "\nlet rough=clamp(mat.pbr.y*pm_rough,0.03,1.0);\n",
+            "\nlet rough=clamp(mat.pbr.y*pm_rough*sf.rough,0.03,1.0);\n",
         ),
     ];
     for (from, to) in edits {
@@ -1220,7 +1221,16 @@ impl MeshPass {
         let maps = scene
             .materials
             .values()
-            .flat_map(|m| [&m.map, &m.emissive_map, &m.occlusion_map, &m.alpha_map])
+            .flat_map(|m| {
+                [
+                    &m.map,
+                    &m.emissive_map,
+                    &m.occlusion_map,
+                    &m.alpha_map,
+                    &m.normal_map,
+                    &m.metallic_roughness_map,
+                ]
+            })
             .flatten();
         for map in maps {
             let Some(t) = scene.textures.get(&map.texture) else {
@@ -1428,6 +1438,9 @@ impl MeshPass {
             if m.layer[0] > 0.5 {
                 f |= feature::SHEEN;
             }
+            if m.water[0] < 0.0 && m.water[2] > 0.5 {
+                f |= feature::PBRMAPS;
+            }
         }
         if self.has_flipbook {
             f |= feature::FLIPBOOK;
@@ -1594,6 +1607,9 @@ impl MeshPass {
             let (emissive_slot, _) = slot(&m.emissive_map, false);
             let (occlusion_slot, _) = slot(&m.occlusion_map, true);
             let (alpha_slot, _) = slot(&m.alpha_map, true);
+            // Normal and metal/rough maps hold data, not colour.
+            let (normal_slot, _) = slot(&m.normal_map, true);
+            let (mr_slot, _) = slot(&m.metallic_roughness_map, true);
             let alpha_map = alpha_map || alpha_slot >= 0.0;
             let surface = r.surface.filter(|_| !r.unlit);
             surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
@@ -1677,9 +1693,17 @@ impl MeshPass {
                     cutoff.map_or(add as u8 as f32, |c| 2.0 + c.clamp(0.0, 1.0)),
                     (occlusion_slot + 1.0) + 128.0 * (alpha_slot + 1.0),
                 ],
-                water: m.water.as_ref().map_or([-1.0, 0.0, 0.0, 0.0], |w| {
-                    [w.waves, w.scale, w.speed, w.reflect]
-                }),
+                // Not water (x < 0): y = normal_scale, z = normal map and
+                // metal/rough map slots (+1 each, 7 bits apiece).
+                water: m.water.as_ref().map_or(
+                    [
+                        -1.0,
+                        m.normal_scale.unwrap_or(1.0).clamp(0.0, 10.0),
+                        (normal_slot + 1.0) + 128.0 * (mr_slot + 1.0),
+                        0.0,
+                    ],
+                    |w| [w.waves, w.scale, w.speed, w.reflect],
+                ),
                 layer: {
                     let sh = working(r.sheen_color, legacy);
                     let k = r.sheen.clamp(0.0, 1.0);
@@ -2246,6 +2270,7 @@ impl MeshPass {
                     normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
                     uv: v.uv,
                     uv1: v.uv1,
+                    tangent: v.tangent,
                 }
             })
             .collect();
@@ -2454,6 +2479,7 @@ impl MeshPass {
                             normal: n.normalize_or_zero().into(),
                             uv: v.uv,
                             uv1: v.uv1,
+                            tangent: Vertex::tangent_by(Mat3::from_mat4(m), v.tangent),
                         });
                     }
                 }
@@ -2585,6 +2611,7 @@ impl MeshPass {
                         normal: [0.0, 1.0, 0.0],
                         uv: [k as f32 / (nx - 1) as f32, j as f32 / (nz - 1) as f32],
                         uv1: [0.0; 2],
+                        tangent: [0.0; 4],
                     });
                 }
             }
@@ -2703,6 +2730,7 @@ impl MeshPass {
                             normal: [0.0, 0.0, nz],
                             uv: [u, v],
                             uv1: [0.0; 2],
+                            tangent: [0.0; 4],
                         });
                     }
                 }
@@ -2832,6 +2860,7 @@ impl MeshPass {
                         normal: dir,
                         uv: [u, v],
                         uv1: [0.0; 2],
+                        tangent: [0.0; 4],
                     });
                 }
             }
@@ -3367,6 +3396,8 @@ impl MeshPass {
                         || mt.emissive_map.is_some()
                         || mt.occlusion_map.is_some()
                         || mt.alpha_map.is_some()
+                        || mt.normal_map.is_some()
+                        || mt.metallic_roughness_map.is_some()
                         || mt.map.as_ref().is_some_and(|m| m.flipbook.is_some())
                         || (node.color.is_some() && mt.map.is_some())
                 })
@@ -3417,6 +3448,7 @@ impl MeshPass {
                         normal: (nm * Vec3::from(v.normal)).normalize_or_zero().into(),
                         uv: if packed { packed_uv } else { v.uv },
                         uv1: v.uv1,
+                        tangent: [0.0; 4],
                     });
                 }
                 data.indices.extend(src.indices.iter().map(|i| i + base));
@@ -4328,8 +4360,7 @@ fn mesh_pipeline(
     matte: bool,
     two_sided: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs =
-        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2];
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(match (blend, outline, matte) {
@@ -4402,8 +4433,7 @@ fn build_shadow_pipeline(
     pl: &wgpu::PipelineLayout,
     mask: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs =
-        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2];
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("shadow"),
         layout: Some(pl),
@@ -4516,6 +4546,7 @@ fn flood_surface(
                 normal: Vec3::new(-dx, 1.0, -dz).normalize().into(),
                 uv: [i as f32 / (nx - 1) as f32, j as f32 / (nz - 1) as f32],
                 uv1: [0.0; 2],
+                tangent: [0.0; 4],
             });
         }
     }

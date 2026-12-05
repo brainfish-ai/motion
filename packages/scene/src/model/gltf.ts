@@ -9,6 +9,8 @@ interface TexInfo {
   index: number;
   texCoord?: number;
   strength?: number;
+  /** normalTexture: XY strength. */
+  scale?: number;
   extensions?: { KHR_texture_transform?: { offset?: number[]; scale?: number[]; rotation?: number; texCoord?: number } };
 }
 
@@ -225,8 +227,20 @@ export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImpor
     if (m.alphaMode === "MASK") mat.alpha_cutoff = Math.max(0, Math.min(1, m.alphaCutoff ?? 0.5));
     else if (m.alphaMode === "BLEND" && f && f[3] < 1) mat.opacity = f[3];
     if (m.doubleSided) mat.double_sided = true;
-    if (m.normalTexture) skipped.push(`${name}: normalTexture`);
-    if (pbr.metallicRoughnessTexture) skipped.push(`${name}: metallicRoughnessTexture`);
+    if (m.normalTexture) {
+      const nm = mapOf(m.normalTexture);
+      const k = m.normalTexture.scale ?? 1;
+      if (nm) mat.normal_map = nm;
+      if (nm && k !== 1) mat.normal_scale = Math.max(0, Math.min(10, k));
+    }
+    if (pbr.metallicRoughnessTexture) {
+      const mr = mapOf(pbr.metallicRoughnessTexture);
+      if (mr) mat.metallic_roughness_map = mr;
+    }
+    // Normal and metal/rough maps are read with the first UV set.
+    for (const [key, t] of [["normalTexture", m.normalTexture], ["metallicRoughnessTexture", pbr.metallicRoughnessTexture]] as const) {
+      if (t?.texCoord) skipped.push(`${name}: ${key}.texCoord ${t.texCoord} (read with TEXCOORD_0)`);
+    }
     materials[name] = mat;
   });
   const parts: GltfPart[] = (doc.meshes ?? []).map((m, i) => {
