@@ -15,6 +15,74 @@ pub struct Vertex {
     /// Second UV set (glTF `TEXCOORD_1`, used by `occlusion_map`); a copy
     /// of `uv` for generated geometry.
     pub uv1: [f32; 2],
+    /// MikkTSpace tangent (xyz) and bitangent sign (w), for `normal_map`.
+    /// All zero until [`generate_tangents`] fills it (or a glTF file has
+    /// `TANGENT`).
+    pub tangent: [f32; 4],
+}
+
+impl Vertex {
+    /// `tangent` turned by `m` (a model or skin matrix's 3x3); its sign
+    /// flips with a mirroring `m`, so the bitangent stays consistent.
+    pub fn tangent_by(m: glam::Mat3, t: [f32; 4]) -> [f32; 4] {
+        if t[3] == 0.0 {
+            return t;
+        }
+        let v = (m * Vec3::new(t[0], t[1], t[2])).normalize_or_zero();
+        let w = if m.determinant() < 0.0 { -t[3] } else { t[3] };
+        [v.x, v.y, v.z, w]
+    }
+}
+
+/// Fill `tangent` with MikkTSpace tangents (the convention normal-map
+/// bakers such as Blender use), from positions, normals and `uv`. A vertex
+/// shared by faces takes the last face's tangent, so meshes should be split
+/// at UV seams (glTF exporters do).
+pub fn generate_tangents(vertices: &mut [Vertex], indices: &[u32]) {
+    struct G<'a> {
+        v: &'a mut [Vertex],
+        i: &'a [u32],
+    }
+    impl G<'_> {
+        fn at(&self, face: usize, vert: usize) -> &Vertex {
+            &self.v[self.i[face * 3 + vert] as usize]
+        }
+    }
+    impl bevy_mikktspace::Geometry for G<'_> {
+        fn num_faces(&self) -> usize {
+            self.i.len() / 3
+        }
+        fn num_vertices_of_face(&self, _: usize) -> usize {
+            3
+        }
+        fn position(&self, face: usize, vert: usize) -> [f32; 3] {
+            self.at(face, vert).position
+        }
+        fn normal(&self, face: usize, vert: usize) -> [f32; 3] {
+            self.at(face, vert).normal
+        }
+        fn tex_coord(&self, face: usize, vert: usize) -> [f32; 2] {
+            self.at(face, vert).uv
+        }
+        fn set_tangent(
+            &mut self,
+            t: Option<bevy_mikktspace::TangentSpace>,
+            face: usize,
+            vert: usize,
+        ) {
+            if let Some(t) = t {
+                let k = self.i[face * 3 + vert] as usize;
+                self.v[k].tangent = t.tangent_encoded();
+            }
+        }
+    }
+    if indices.iter().any(|&i| i as usize >= vertices.len()) {
+        return;
+    }
+    let _ = bevy_mikktspace::generate_tangents(&mut G {
+        v: vertices,
+        i: indices,
+    });
 }
 
 /// Triangle mesh plus its bounding sphere radius (centered at the origin).
@@ -32,6 +100,7 @@ impl MeshData {
             normal: n.normalize_or_zero().into(),
             uv,
             uv1: uv,
+            tangent: [0.0; 4],
         });
         (self.vertices.len() - 1) as u32
     }

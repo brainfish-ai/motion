@@ -18,6 +18,8 @@ wgpu.workspace = true
 png.workspace = true
 ab_glyph.workspace = true
 serde_json = { workspace = true, optional = true }
+# MikkTSpace tangents for normal maps (Zlib AND (MIT OR Apache-2.0)).
+bevy_mikktspace = "1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan", "gles"] }

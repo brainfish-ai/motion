@@ -112,6 +112,14 @@ fn alpha_slot(w: f32) -> f32 {
     return f32(u32(w) >> 7u) - 1.0;
 }
 
+// A data map's texel as stored (normal and metal/rough maps): the texture
+// array decodes sRGB when sampling and `sample_map` re-encodes data maps
+// with pow(1/2.2); undo that and apply the exact sRGB curve instead.
+fn data_texel(c: vec3<f32>) -> vec3<f32> {
+    let l = pow(max(c, vec3<f32>(0.0)), vec3<f32>(2.2));
+    return select(1.055 * pow(l, vec3<f32>(1.0 / 2.4)) - 0.055, l * 12.92, l <= vec3<f32>(0.0031308));
+}
+
 // Sample texture slot `slot` (white when < 0). Explicit gradients, so it is
 // safe in non-uniform control flow; take duv_dx/duv_dy at the top of the
 // fragment shader. Linear colour unless the material is legacy. `inst` is
@@ -180,6 +188,7 @@ struct VsIn {
     @location(9) clip0: vec4<f32>,  // 2D clip: centre xy, x axis
     @location(10) clip1: vec4<f32>, // half size, radius, enabled
     @location(11) uv1: vec2<f32>,   // second UV set (occlusion map)
+    @location(12) tangent: vec4<f32>, // MikkTSpace tangent, bitangent sign (normal map)
 };
 
 struct VsOut {
@@ -192,6 +201,9 @@ struct VsOut {
     @location(6) @interpolate(flat) clip0: vec4<f32>,
     @location(7) @interpolate(flat) clip1: vec4<f32>,
     @location(8) uv1: vec2<f32>, // 5 is the surface variant's origin
+    /*#if pbrmaps*/
+    @location(9) tangent: vec4<f32>,
+    /*#endif*/
 };
 
 // 2D clip region (node `clip`). This stub never clips; with the
@@ -214,6 +226,13 @@ fn vs_mesh(v: VsIn) -> VsOut {
     out.normal = n;
     out.uv = v.uv;
     out.uv1 = v.uv1;
+    /*#if pbrmaps*/
+    // Tangents turn with the model (not its inverse-transpose); a
+    // mirroring transform flips the bitangent.
+    let m3 = mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz);
+    let mirrored = dot(v.m0.xyz, cross(v.m1.xyz, v.m2.xyz)) < 0.0;
+    out.tangent = vec4<f32>(m3 * v.tangent.xyz, select(v.tangent.w, -v.tangent.w, mirrored));
+    /*#endif*/
     out.tint = v.tint;
     out.params = v.params;
     /*#if flipbook*/
@@ -730,9 +749,31 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         n = water_normal(in.world_pos.xz, mat.water, distance(frame.cam_pos.xyz, in.world_pos));
     }
     /*#endif*/
+    var pm_metal = 1.0;
+    var pm_rough = 1.0;
+    /*#if pbrmaps*/
+    // Not water: water.y = normal_scale, water.z = normal map slot + 1
+    // and metal/rough map slot + 1 (7 bits each).
+    if (!is_water) {
+        let pm = u32(mat.water.z + 0.5);
+        // glTF metallicRoughnessTexture: green roughness, blue metalness.
+        let mr = data_texel(sample_map(f32(pm >> 7u) - 1.0, in.uv, duv_dx, duv_dy, in.params.w).rgb);
+        pm_rough = mr.g;
+        pm_metal = mr.b;
+        let ns = f32(pm & 127u) - 1.0;
+        if (ns >= 0.0 && dot(in.tangent.xyz, in.tangent.xyz) > 1e-12) {
+            // Tangent-space normal (glTF / Blender, +Y up), scaled in XY;
+            // MikkTSpace: interpolated, unnormalized basis.
+            let tc = data_texel(sample_map(ns, in.uv, duv_dx, duv_dy, in.params.w).rgb) * 2.0 - 1.0;
+            let b = cross(in.normal, in.tangent.xyz) * select(1.0, -1.0, in.tangent.w < 0.0);
+            let mapped = normalize(tc.x * mat.water.y * in.tangent.xyz + tc.y * mat.water.y * b + tc.z * in.normal);
+            n = select(-mapped, mapped, front);
+        }
+    }
+    /*#endif*/
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
-    let metal = clamp(mat.pbr.x, 0.0, 1.0);
-    let rough = clamp(mat.pbr.y, 0.03, 1.0);
+    let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
+    let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);
     let a = rough * rough;
     let transmission = clamp(mat.pbr.z, 0.0, 1.0);
     let ior = max(mat.pbr.w, 1.0);

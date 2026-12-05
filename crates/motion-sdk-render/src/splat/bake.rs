@@ -690,6 +690,7 @@ mod tests {
             normal: [0.0, 1.0, 0.0],
             uv: [0.0; 2],
             uv1: [0.0; 2],
+            tangent: [0.0; 4],
         };
         let data = MeshData {
             vertices: vec![v(-1.0, -1.0), v(1.0, -1.0), v(1.0, 1.0), v(-1.0, 1.0)],
