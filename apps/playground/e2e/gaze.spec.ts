@@ -2,8 +2,8 @@
 // in all 8 directions. Measured from pixels, not from the gaze controller's
 // state: the face is tracked by template matching in screenshots of the live
 // canvas (that is the head moving), and each iris is found as the dark centroid
-// inside its socket outline, moved along with the face (screen motion minus
-// face motion is the eye turning in its socket).
+// inside its socket outline, moved along with the skin just under that eye
+// (screen motion minus socket motion is the eye turning in its socket).
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -126,6 +126,11 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
   const outline = { l: sockets.l.map(toScreen), r: sockets.r.map(toScreen) };
   // A patch of her face down the nose bridge: it moves with the head only.
   const [fx, fy] = toScreen([-0.0895, 0.609]);
+  // Just under each eye opening (the lower lid and cheek): moves with that socket.
+  const under = Object.fromEntries((["l", "r"] as const).map((side) => {
+    const c = sockets[side].reduce((a, p) => [a[0] + p[0] / sockets[side].length, a[1] + p[1] / sockets[side].length], [0, 0]);
+    return [side, toScreen([c[0], c[1] - 0.068])];
+  })) as Record<"l" | "r", [number, number]>;
   const shot = async (name?: string) => gray(await page.screenshot({ clip, path: name && join(outDir, `gaze-${name}.png`) }));
   // Mean brightness inside both sockets: a blink covers the dark iris with a light lid.
   const socketLuma = (g: Gray) => {
@@ -157,13 +162,17 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
       const g = await shot(attempt ? undefined : name);
       // Head motion: how far the face moved.
       const face = track(centre, g, fx, fy, Math.round(22 * s), Math.round(16 * s), Math.round(16 * s));
-      // Iris motion on screen: measured inside the socket after it moved with the face.
+      // Each socket's own motion: the skin just under the eye. (Her face has
+      // depth, so the nose and the far eye move at different rates.)
       const iris = (["l", "r"] as const).map((side) => {
-        const p = irisCentroid(g, outline[side].map(([x, y]) => [x + face.dx, y + face.dy]));
-        return { side, dx: p.x - rest[side].x, dy: p.y - rest[side].y };
+        const [ux, uy] = under[side];
+        const sock = track(centre, g, ux, uy, Math.round(12 * s), Math.round(5 * s), Math.round(18 * s));
+        // Iris motion on screen: measured inside the socket after it moved.
+        const p = irisCentroid(g, outline[side].map(([x, y]) => [x + sock.dx, y + sock.dy]));
+        return { side, dx: p.x - rest[side].x, dy: p.y - rest[side].y, sock };
       });
       for (const e of iris)
-        console.log(`${name} eye ${e.side}: screen ${e.dx.toFixed(2)},${e.dy.toFixed(2)}  face ${face.dx.toFixed(2)},${face.dy.toFixed(2)}  in socket ${(e.dx - face.dx).toFixed(2)},${(e.dy - face.dy).toFixed(2)}`);
+        console.log(`${name} eye ${e.side}: screen ${e.dx.toFixed(2)},${e.dy.toFixed(2)}  socket ${e.sock.dx.toFixed(2)},${e.sock.dy.toFixed(2)}  face ${face.dx.toFixed(2)},${face.dy.toFixed(2)}  in socket ${(e.dx - e.sock.dx).toFixed(2)},${(e.dy - e.sock.dy).toFixed(2)}`);
       failures = [];
       const check = (ok: boolean, what: string) => { if (!ok) failures.push(what); };
       if (sx)
@@ -172,7 +181,7 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
           check(e.dx * sx > 3 * s, `${name} eye ${e.side} screen dx ${e.dx.toFixed(2)}`);
           // ...and turns in its socket, ahead of the head (looking down, the
           // lids follow and cover too much of the iris to measure this well).
-          if (sy <= 0) check((e.dx - face.dx) * sx > 0.5 * s, `${name} eye ${e.side} in-socket dx ${(e.dx - face.dx).toFixed(2)}`);
+          if (sy <= 0) check((e.dx - e.sock.dx) * sx > 0.5 * s, `${name} eye ${e.side} in-socket dx ${(e.dx - e.sock.dx).toFixed(2)}`);
         }
       if (sy) {
         // Up/down: the head's roll lifts one eye and drops the other, so use both eyes' mean.
