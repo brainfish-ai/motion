@@ -144,7 +144,7 @@ export const gaze: PointerGaze = pointerGaze({
     { node: "eye_l", position: [-0.093, 0.434, 0.234], maxYaw: 16, maxPitch: 10 },
     { node: "eye_r", position: [0.098, 0.435, 0.234], maxYaw: 16, maxPitch: 10 },
   ],
-  head: { node: "head", position: [-0.092, 0.373, -0.3], maxYaw: 7, maxPitch: 4.5, maxRoll: 3, lag: 0.7 },
+  head: { node: "head", position: [-0.092, 0.373, -0.3], maxYaw: 10, maxPitch: 6, maxRoll: 3, lag: 0.7 },
   lids: [{ node: "lid_l", position: [-0.093, 0.434, 0.234], closed: [58, 0, 0], followDown: 0.3 }],
   tilt: { node: "portrait", maxYaw: 2.5, maxPitch: 1.5 },
   idleAfter: 3,
@@ -166,7 +166,7 @@ const eyes = gazeControls(player, canvas, gaze);
 - **Touch and pen:** the eyes follow a finger while it touches the canvas. Set `touchAction: "none"` to stop the page scrolling while the finger drags on the canvas.
 - **Phone tilt:** `enableTilt()` follows `deviceorientation`, relative to how the phone was held when it started. Returns `"granted"`, `"denied"` or `"unsupported"`.
 - The eyes are smoothed (`smoothing`, seconds), with small saccades (`saccade`, degrees).
-- **Head:** an optional `head` node turns (`maxYaw`), nods (`maxPitch`) and leans toward the pointer's side (`maxRoll`, degrees) on a critically damped spring that settles in about `lag` seconds. The eyes lead: they turn first, past their own range if needed, then ease back in their sockets as the head catches up, so the gaze direction stays on the pointer. Parent the eyes and lids to the head node and give their positions relative to it. To bend a flat picture with the head, skin it to two bones (a fixed anchor and the head) with per-vertex weights that fade out into the neck and background (see `examples/gen/gen_mona_lisa_painting.py`).
+- **Head:** an optional `head` node turns (`maxYaw`), nods (`maxPitch`) and leans toward the pointer's side (`maxRoll`, degrees) on a critically damped spring that settles in about `lag` seconds. The eyes lead: they turn first, past their own range if needed, then ease back in their sockets as the head catches up, so the gaze direction stays on the pointer. Parent the eyes and lids to the head node and give their positions relative to it. To bend a flat picture with the head, skin it to two bones (a fixed anchor and the head) with per-vertex weights that fade out into the neck and background (see `examples/gen/gen_mona_lisa_painting.py`). For a head that turns in 3D rather than bending flat, push the head's vertices toward the viewer by a height map (the Mona Lisa demo bakes one offline with a monocular depth model and face landmarks, `examples/gen/gen_mona_lisa_depth.py`) so the nose, cheeks and hair move at different rates.
 - **Idle:** a mouse resting anywhere on the page keeps the gaze. `idleAfter` seconds after the mouse leaves the page, the window loses focus or a finger lifts, the eyes and head ease back to centre.
 - Lids can follow the gaze down (`followDown`, the share of `closed` applied when looking fully down).
 - Eyelid nodes blink at random intervals (`blinkEvery`), swinging by their `closed` rotation. `blink()` blinks once.
