@@ -249,6 +249,7 @@ impl Node {
             match c {
                 crate::Constraint::Attach(a) => f(&mut a.to),
                 crate::Constraint::Aim(a) => f(&mut a.at),
+                crate::Constraint::LookAt(a) => f(&mut a.at),
                 crate::Constraint::Limit(_) => {}
             }
         }
@@ -445,6 +446,15 @@ pub struct Model {
     /// nodes can directly deform a rigged `.glb`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bones: BTreeMap<String, String>,
+    /// Morph target (Blender shape key) weights, by target name (glTF
+    /// `extras.targetNames`, which Blender writes) or index (`"0"`), usually
+    /// 0..1. They win over the file's own weights and a playing clip's
+    /// `weights` channels; targets left out keep those. Players can also set
+    /// them every frame without patches (`Player.setMorphWeights`).
+    /// Authoring builds (the lean player has no models).
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub morph: BTreeMap<String, f32>,
 }
 
 /// Which glTF clip a model plays, and how fast.

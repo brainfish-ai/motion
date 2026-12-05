@@ -33,9 +33,19 @@ interface GltfDoc {
     alphaMode?: string;
     alphaCutoff?: number;
     doubleSided?: boolean;
-    extensions?: { KHR_materials_emissive_strength?: { emissiveStrength?: number }; KHR_materials_clearcoat?: { clearcoatFactor?: number } };
+    extensions?: {
+      KHR_materials_emissive_strength?: { emissiveStrength?: number };
+      KHR_materials_clearcoat?: { clearcoatFactor?: number; clearcoatRoughnessFactor?: number } & Record<string, unknown>;
+      KHR_materials_transmission?: { transmissionFactor?: number } & Record<string, unknown>;
+      KHR_materials_ior?: { ior?: number };
+      KHR_materials_sheen?: { sheenColorFactor?: number[]; sheenRoughnessFactor?: number } & Record<string, unknown>;
+      KHR_materials_specular?: { specularFactor?: number; specularColorFactor?: number[] } & Record<string, unknown>;
+      KHR_materials_iridescence?: { iridescenceFactor?: number } & Record<string, unknown>;
+      KHR_materials_unlit?: object;
+      [ext: string]: unknown;
+    };
   }[];
-  meshes?: { name?: string; primitives: { material?: number }[] }[];
+  meshes?: { name?: string; primitives: { material?: number; targets?: unknown[] }[]; extras?: { targetNames?: string[] } }[];
   nodes?: { name?: string; mesh?: number }[];
 }
 
@@ -44,6 +54,12 @@ export interface GltfPart {
   name: string;
   /** A key of {@link GltfImport.materials} (the first primitive's material), if it has one. */
   material?: string;
+  /**
+   * Its morph targets (Blender shape keys), in order: the names `model.morph` and
+   * `Player.setMorphWeights` take (glTF `extras.targetNames`; an index string such as `"0"`
+   * when the file has no name). Absent when it has none.
+   */
+  morphTargets?: string[];
 }
 
 export interface GltfImport {
@@ -83,6 +99,17 @@ function split(bytes: Uint8Array): { doc: GltfDoc; bin?: Uint8Array } {
 }
 
 const srgb = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+const MAPPED_EXTENSIONS = new Set([
+  "KHR_materials_emissive_strength",
+  "KHR_materials_clearcoat",
+  "KHR_materials_transmission",
+  "KHR_materials_ior",
+  "KHR_materials_sheen",
+  "KHR_materials_specular",
+  "KHR_materials_iridescence",
+  "KHR_materials_unlit",
+]);
+
 const hex = (rgb: number[]): string => "#" + rgb.slice(0, 3).map((c) => Math.round(Math.max(0, Math.min(1, srgb(c))) * 255).toString(16).padStart(2, "0")).join("");
 const slug = (s: string) => s.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "material";
 
@@ -91,9 +118,11 @@ const slug = (s: string) => s.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g
  * `o.src` is the path nodes will load it from; by default the file is embedded as a data URI.
  *
  * Mapped across: PBR metallic-roughness factors, base-colour, emissive and occlusion textures
- * (embedded or by URI, with `KHR_texture_transform`), emissive strength, clearcoat, `alphaMode`
- * (`MASK` -> `alpha_cutoff`, `BLEND` -> blended `opacity`) and `doubleSided`. Normal and
- * metallic-roughness textures are listed in `skipped`: the factors still apply.
+ * (embedded or by URI, with `KHR_texture_transform`), `alphaMode` (`MASK` -> `alpha_cutoff`,
+ * `BLEND` -> blended `opacity`), `doubleSided`, and the factors of `KHR_materials_emissive_strength`,
+ * `_clearcoat` (and its roughness), `_transmission`, `_ior`, `_sheen`, `_specular`, `_iridescence`
+ * and `_unlit`. Normal, metallic-roughness and extension textures, and other material extensions
+ * (e.g. `_volume`, `_anisotropy`), are listed in `skipped`: the factors still apply.
  */
 export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImport {
   const { doc, bin } = split(bytes);
@@ -150,8 +179,41 @@ export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImpor
       const em = m.emissiveTexture && mapOf(m.emissiveTexture);
       if (em) mat.emissive_map = em;
     }
-    const cc = m.extensions?.KHR_materials_clearcoat?.clearcoatFactor;
-    if (cc) mat.clearcoat = cc;
+    const x = m.extensions ?? {};
+    const unit = (v: number) => Math.max(0, Math.min(1, v));
+    const cc = x.KHR_materials_clearcoat;
+    if (cc?.clearcoatFactor) {
+      mat.clearcoat = unit(cc.clearcoatFactor);
+      mat.clearcoat_roughness = unit(cc.clearcoatRoughnessFactor ?? 0);
+    }
+    const tr = x.KHR_materials_transmission?.transmissionFactor;
+    if (tr) mat.transmission = unit(tr);
+    // glTF allows any ior >= 1 (0 is a legacy "no refraction"); the scene's range is 1..3.
+    const ior = x.KHR_materials_ior?.ior;
+    if (ior !== undefined && ior >= 1) mat.ior = Math.min(3, ior);
+    const sh = x.KHR_materials_sheen;
+    const sc = sh?.sheenColorFactor ?? [0, 0, 0];
+    const peak = Math.max(sc[0], sc[1], sc[2]);
+    if (sh && peak > 0) {
+      // Scene sheen is a strength times a colour: put the brightest channel in the strength.
+      mat.sheen = unit(peak);
+      mat.sheen_color = hex(sc.map((c) => c / peak)) as never;
+      mat.sheen_roughness = unit(sh.sheenRoughnessFactor ?? 0);
+    }
+    const sp = x.KHR_materials_specular;
+    if (sp) {
+      if (sp.specularFactor !== undefined && sp.specularFactor !== 1) mat.specular = unit(sp.specularFactor);
+      const c = sp.specularColorFactor;
+      if (c && c.some((v) => v !== 1)) mat.specular_color = hex(c) as never;
+    }
+    const ir = x.KHR_materials_iridescence?.iridescenceFactor;
+    if (ir) mat.iridescence = unit(ir);
+    if (x.KHR_materials_unlit) mat.unlit = true;
+    for (const [ext, v] of Object.entries(x)) {
+      if (!MAPPED_EXTENSIONS.has(ext)) skipped.push(`${name}: ${ext}`);
+      if (!v || typeof v !== "object") continue;
+      for (const key of Object.keys(v)) if (key.endsWith("Texture")) skipped.push(`${name}: ${ext}.${key}`);
+    }
     if (pbr.baseColorTexture) {
       const map = mapOf(pbr.baseColorTexture);
       if (map) mat.map = map;
@@ -172,7 +234,9 @@ export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImpor
     const used = [...new Set(m.primitives.map((p) => p.material).filter((x) => x !== undefined))];
     if (used.length > 1) skipped.push(`${name}: ${used.length} materials on one mesh (shaded with the first)`);
     const mi = used[0];
-    return { name, ...(mi !== undefined && names[mi] ? { material: names[mi] } : {}) };
+    const count = m.primitives[0]?.targets?.length ?? 0;
+    const morphTargets = Array.from({ length: count }, (_, k) => m.extras?.targetNames?.[k] || String(k));
+    return { name, ...(mi !== undefined && names[mi] ? { material: names[mi] } : {}), ...(count ? { morphTargets } : {}) };
   });
   return { src: o.src ?? glbDataUri(bytes), parts, materials, textures, skipped };
 }
