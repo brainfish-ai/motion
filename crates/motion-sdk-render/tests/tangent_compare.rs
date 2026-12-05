@@ -1,25 +1,26 @@
-//! How close `simple_tangents` (what the engine uses) gets to MikkTSpace
-//! (`bevy_mikktspace`, a dev-dependency only: it is in no shipped bundle).
+//! How close the shader's derivative tangent frame (what the engine uses when
+//! a mesh has no `TANGENT`) gets to MikkTSpace (`bevy_mikktspace`, a
+//! dev-dependency only: it is in no shipped bundle).
 //!
-//! `MOTION_TANGENT_COMPARE=<dir>` also measures real files: for each
-//! `<name>.glb` in `<dir>` with a `<name>.scene.json` beside it (materials,
-//! textures and nodes from `readGltf` + `gltfNodes`), it prints per-vertex
-//! tangent errors and renders both generators to `MOTION_TANGENT_OUT`
-//! (default `<dir>/out`) as `<name>-light.png` and `<name>-mikk.png`.
+//! `MOTION_TANGENT_COMPARE=<dir>` measures real files: for each `<name>.glb`
+//! in `<dir>` with a `<name>.scene.json` beside it (materials, textures and
+//! nodes from `readGltf` + `gltfNodes`), it prints per-corner tangent errors
+//! and renders both to `MOTION_TANGENT_OUT` (default `<dir>/out`) as
+//! `<name>-mikk.png` and `<name>-derived.png`.
 
 #![cfg(feature = "models")]
 
 mod common;
 
 use glam::Vec3;
-use motion_sdk_render::geometry::{self, simple_tangents, Vertex};
+use motion_sdk_render::geometry::Vertex;
 use motion_sdk_render::model::Model;
 use motion_sdk_render::RenderOptions;
-use motion_sdk_spec::{Geometry, Scene};
+use motion_sdk_spec::Scene;
 use serde_json::{json, Value};
 
 /// MikkTSpace tangents (the convention normal-map bakers such as Blender
-/// use), the reference the lighter `simple_tangents` is measured against.
+/// use), the reference the derivative frame is measured against.
 /// V is flipped so the bitangent runs up the image, as glTF `TANGENT`.
 fn mikktspace(vertices: &mut [Vertex], indices: &[u32]) {
     struct G<'a> {
@@ -80,6 +81,7 @@ fn degrees(a: [f32; 4], b: [f32; 4]) -> f32 {
 /// Tangent error statistics of `a` against reference `b`, over vertices
 /// both generators gave a tangent to.
 #[derive(Debug, Default)]
+#[allow(dead_code)] // printed through Debug
 struct Stats {
     vertices: usize,
     compared: usize,
@@ -114,30 +116,27 @@ fn compare(a: &[Vertex], b: &[Vertex]) -> Stats {
     s
 }
 
-fn built_in(src: &str) -> (Vec<Vertex>, Vec<u32>) {
-    let g: Geometry = serde_json::from_str(src).unwrap();
-    let d = geometry::build(&g);
-    (d.vertices, d.indices)
-}
-
-#[test]
-fn light_tangents_match_mikktspace_on_smooth_shapes() {
-    for src in [
-        r#"{"plane":{}}"#,
-        r#"{"sphere":{"segments":32}}"#,
-        r#"{"torus":{}}"#,
-        r#"{"cylinder":{}}"#,
-    ] {
-        let (mut a, indices) = built_in(src);
-        let mut b = a.clone();
-        simple_tangents(&mut a, &indices);
-        mikktspace(&mut b, &indices);
-        let s = compare(&a, &b);
-        // Seams and poles may differ a little; the bulk agrees closely.
-        assert!(s.compared * 10 >= s.vertices * 9, "{src}: {s:?}");
-        assert!(s.mean_deg < 1.0, "{src}: {s:?}");
-        // (Pole vertices, where the UV map degenerates, may pick opposite signs.)
-        assert!(s.sign_mismatch * 20 <= s.compared, "{src}: {s:?}");
+/// The derivative frame as a per-corner tangent: what the shader derives from
+/// a triangle's positions and UVs (the same for every pixel of the triangle),
+/// made perpendicular to the corner's normal. Meshes must be unindexed
+/// (every glTF mesh is, after loading), so each vertex is one corner.
+fn derived_corners(vertices: &mut [Vertex], indices: &[u32]) {
+    for f in indices.chunks_exact(3) {
+        let c = [f[0] as usize, f[1] as usize, f[2] as usize];
+        let p = c.map(|i| Vec3::from(vertices[i].position));
+        let uv = c.map(|i| [vertices[i].uv[0], 1.0 - vertices[i].uv[1]]);
+        let (e1, e2) = (p[1] - p[0], p[2] - p[0]);
+        let (du1, dv1) = (uv[1][0] - uv[0][0], uv[1][1] - uv[0][1]);
+        let (du2, dv2) = (uv[2][0] - uv[0][0], uv[2][1] - uv[0][1]);
+        let det = du1 * dv2 - du2 * dv1;
+        let ft = (e1 * dv2 - e2 * dv1) / det;
+        for k in c {
+            let n = Vec3::from(vertices[k].normal);
+            let t = (ft - n * n.dot(ft)).normalize_or_zero();
+            if t != Vec3::ZERO {
+                vertices[k].tangent = [t.x, t.y, t.z, det.signum()];
+            }
+        }
     }
 }
 
@@ -198,33 +197,36 @@ fn compare_real_files() {
         let supplied: Vec<Vertex> = file.select(None, None).vertices;
         // Does the file itself carry TANGENT (the JSON chunk names it)?
         let has_supplied = bytes.windows(9).any(|w| w == b"\"TANGENT\"");
-        // Generators from scratch on the same (world-space) vertices.
-        let mut light = load();
-        light.retangent(&|v, i| {
+        // The generators on the same (world-space) vertices.
+        let mut emulated = load();
+        emulated.retangent(&|v, i| {
             zeroed(v);
-            simple_tangents(v, i)
+            derived_corners(v, i)
         });
         let mut mikk = load();
         mikk.retangent(&|v, i| {
             zeroed(v);
             mikktspace(v, i)
         });
-        let (l, m) = (
-            light.select(None, None).vertices,
+        // The render path: no tangents stored, the shader derives them.
+        let mut derived = load();
+        derived.retangent(&|v, _| zeroed(v));
+        let (d, m) = (
+            emulated.select(None, None).vertices,
             mikk.select(None, None).vertices,
         );
         println!(
             "== {name}: {} vertices, file supplies tangents: {has_supplied}",
-            l.len()
+            d.len()
         );
-        println!("light vs MikkTSpace: {:?}", compare(&l, &m));
+        println!("derived vs MikkTSpace: {:?}", compare(&d, &m));
         if has_supplied {
             println!("file's own vs MikkTSpace: {:?}", compare(&supplied, &m));
-            println!("light vs file's own: {:?}", compare(&l, &supplied));
+            println!("derived vs file's own: {:?}", compare(&d, &supplied));
         }
         let scene = scene_for(&dir, &name, &file);
         let mut imgs = Vec::new();
-        for (tag, model) in [("light", light), ("mikk", mikk)] {
+        for (tag, model) in [("mikk", mikk), ("derived", derived)] {
             let Some(mut r) = common::renderer(&scene) else {
                 return;
             };
@@ -235,23 +237,26 @@ fn compare_real_files() {
             imgs.push(img);
         }
         // Pixel differences over the whole frame (0..255 per channel).
-        let (mut sum, mut max, mut over, n) = (0u64, 0u32, 0usize, 960 * 540);
-        for y in 0..540 {
-            for x in 0..960 {
-                let (p, q) = (imgs[0].pixel(x, y), imgs[1].pixel(x, y));
-                let d = (0..3)
-                    .map(|c| (p[c] as i32 - q[c] as i32).unsigned_abs())
-                    .max()
-                    .unwrap();
-                sum += d as u64;
-                max = max.max(d);
-                over += (d > 4) as usize;
+        {
+            let (tag, img) = ("derived", &imgs[1]);
+            let (mut sum, mut max, mut over, n) = (0u64, 0u32, 0usize, 960 * 540);
+            for y in 0..540 {
+                for x in 0..960 {
+                    let (p, q) = (img.pixel(x, y), imgs[0].pixel(x, y));
+                    let d = (0..3)
+                        .map(|c| (p[c] as i32 - q[c] as i32).unsigned_abs())
+                        .max()
+                        .unwrap();
+                    sum += d as u64;
+                    max = max.max(d);
+                    over += (d > 4) as usize;
+                }
             }
+            println!(
+                "render {tag} vs MikkTSpace: mean |diff| {:.3}/255, max {max}/255, {:.3}% of pixels differ by more than 4",
+                sum as f64 / n as f64,
+                over as f64 * 100.0 / n as f64
+            );
         }
-        println!(
-            "render light vs MikkTSpace: mean |diff| {:.3}/255, max {max}/255, {:.3}% of pixels differ by more than 4",
-            sum as f64 / n as f64,
-            over as f64 * 100.0 / n as f64
-        );
     }
 }

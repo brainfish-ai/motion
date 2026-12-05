@@ -981,10 +981,6 @@ impl Gltf<'_> {
             if normals.is_none() {
                 smooth_normals(&mut local, &indices);
             }
-            // glTF: without TANGENT, tangents from the UVs.
-            if tangents.is_none() && uvs.is_some() {
-                crate::geometry::simple_tangents(&mut local, &indices);
-            }
             if flip && weights.is_empty() {
                 for t in indices.chunks_exact_mut(3) {
                     t.swap(1, 2);

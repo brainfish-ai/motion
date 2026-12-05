@@ -3803,7 +3803,7 @@
               "type": "null"
             }
           ],
-          "description": "Tangent-space normal map (glTF `normalTexture`, OpenGL/+Y green like\nBlender and glTF): bumps, grooves and fabric weave lit per pixel\nwithout extra geometry. Read as linear data with the first UV set;\ntangents come from the model's `TANGENT` or are generated from its\nUVs. Not used on `water`."
+          "description": "Tangent-space normal map (glTF `normalTexture`, OpenGL/+Y green like\nBlender and glTF): bumps, grooves and fabric weave lit per pixel\nwithout extra geometry. Read as linear data with the first UV set;\ntangents come from the model's `TANGENT`, or are derived per pixel\nfrom the UVs. Not used on `water`."
         },
         "normal_scale": {
           "description": "Strength of `normal_map` (glTF `normalTexture.scale`): scales the\nmap's X and Y. 1 = as baked, 0 = flat. Default 1.",
