@@ -3146,6 +3146,42 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                     -100.0,
                     100.0,
                 );
+                #[cfg(feature = "authoring")]
+                {
+                    let b = format!("{base}/model/animation");
+                    cx.range(
+                        format!("{b}/fade"),
+                        "animation fade",
+                        a.fade as f64,
+                        0.0,
+                        10.0,
+                    );
+                    for (i, l) in a.layers.iter().enumerate() {
+                        let lb = format!("{b}/layers/{i}");
+                        cx.range(
+                            format!("{lb}/weight"),
+                            "layer weight",
+                            l.weight as f64,
+                            0.0,
+                            1.0,
+                        );
+                        cx.range(
+                            format!("{lb}/speed"),
+                            "layer speed",
+                            l.speed as f64,
+                            -100.0,
+                            100.0,
+                        );
+                        if l.clip.trim().is_empty() {
+                            cx.report.error(
+                                "out_of_range",
+                                format!("{lb}/clip"),
+                                "animation layer clip is empty",
+                                "name one of the file's clips",
+                            );
+                        }
+                    }
+                }
             }
             for (joint, target) in &m.bones {
                 if !cx.scene.nodes.contains_key(target) {
@@ -3851,6 +3887,30 @@ mod tests {
         }
         let ok = json!({"post": {"pixel_art": {
             "size": 4, "levels": 6, "dither": 0.5, "palette": ["#000000", "#ffffff"]}}});
+        assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn clip_layer_ranges_are_checked() {
+        let anim = |a: serde_json::Value| json!({"nodes": {"m": {"mesh": {"geometry": {"model": {"src": "a.glb", "animation": a}}}}}});
+        let found = issues(
+            anim(json!({"clip": "walk", "fade": -1,
+                "layers": [{"clip": " ", "weight": 2, "speed": 500}]})),
+            Mode::Final,
+        );
+        let b = "/nodes/m/mesh/geometry/model/animation";
+        for k in ["fade", "layers/0/weight", "layers/0/speed", "layers/0/clip"] {
+            let p = format!("{b}/{k}");
+            assert!(
+                found
+                    .iter()
+                    .any(|i| i.path == p && i.code == "out_of_range"),
+                "{p}: {found:?}"
+            );
+        }
+        let ok = anim(json!({"clip": "walk", "fade": 0.3,
+            "layers": [{"clip": "wave", "weight": 0.5, "additive": true}]}));
         assert!(issues(ok, Mode::Final).is_empty());
     }
 
