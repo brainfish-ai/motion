@@ -39,6 +39,7 @@ struct Material {
     outline: vec4<f32>,  // rgb, width (0 = none)
     tex: vec4<f32>,      // map slot, emissive map slot (-1 none), additive, occlusion map slot (-1 none; uv1)
     water: vec4<f32>,    // waves (-1 not water), scale, speed, reflect
+    layer: vec4<f32>,    // sheen rgb (packed, 0 none), sheen|clearcoat roughness (packed), specular, specular rgb (packed)
 };
 
 // One texture map: a 2x3 UV matrix (rows u, v) and its array layer.
@@ -506,6 +507,34 @@ fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
     return 0.5 / max(gv + gl, 1e-5);
 }
 
+// Three 8-bit channels packed into one exactly-representable float (an
+// integer below 2^24: adding 0.5 there would round up and overflow).
+fn unpack_rgb(p: f32) -> vec3<f32> {
+    let u = u32(p);
+    return vec3<f32>(f32((u >> 16u) & 255u), f32((u >> 8u) & 255u), f32(u & 255u)) / 255.0;
+}
+
+// Two 0..1 values stored as 12-bit codes (k / 4000) in one float.
+fn unpack_hi(p: f32) -> f32 {
+    return f32(u32(p) >> 12u) / 4000.0;
+}
+
+fn unpack_lo(p: f32) -> f32 {
+    return f32(u32(p) & 4095u) / 4000.0;
+}
+
+// Charlie sheen distribution (Estevez & Kulla 2017) and Neubelt's
+// visibility, as in KHR_materials_sheen.
+fn d_charlie(nh: f32, r: f32) -> f32 {
+    let inv = 1.0 / max(r * r, 1e-3);
+    let s2 = max(1.0 - nh * nh, 0.0078125);
+    return (2.0 + inv) * pow(s2, inv * 0.5) / (2.0 * PI);
+}
+
+fn v_neubelt(nv: f32, nl: f32) -> f32 {
+    return clamp(1.0 / (4.0 * (nl + nv - nl * nv)), 0.0, 1.0);
+}
+
 fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
     return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
 }
@@ -667,7 +696,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let irid = clamp(mat.extra.y, 0.0, 1.0);
 
     let dielectric = pow((ior - 1.0) / (ior + 1.0), 2.0);
-    var f0 = mix(vec3<f32>(dielectric), base, metal);
+    // KHR_materials_specular: tint and scale a non-metal's reflections.
+    let spec_w = mix(clamp(mat.layer.z, 0.0, 1.0), 1.0, metal);
+    var f0 = mix(min(vec3<f32>(dielectric) * unpack_rgb(mat.layer.w), vec3<f32>(1.0)), base, metal);
     /*#if irid*/
     f0 = mix(f0, thin_film(nv) * mix(0.6, 1.0, metal), irid * 0.85);
     /*#endif*/
@@ -685,6 +716,15 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     }
     /*#endif*/
     let shadow_light = u32(frame.shadow.y + 0.5);
+    /*#if sheen*/
+    let sheen = unpack_rgb(mat.layer.x);
+    let sheen_rough = max(unpack_hi(mat.layer.y), 0.07);
+    let has_sheen = mat.layer.x > 0.5;
+    var sheen_light = vec3<f32>(0.0);
+    /*#endif*/
+    /*#if clearcoat*/
+    let cc_a = max(unpack_lo(mat.layer.y), 0.03) * max(unpack_lo(mat.layer.y), 0.03);
+    /*#endif*/
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
         let la = light_at(li, in.world_pos);
@@ -702,27 +742,43 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let h = normalize(v + l);
         let nh = max(dot(n, h), 0.0);
         let vh = max(dot(v, h), 0.0);
-        let f = f_schlick(f0, vh);
+        let f = f_schlick(f0, vh) * spec_w;
         let spec = f * d_ggx(nh, a) * v_smith(nv, nl, a);
         var cc = 0.0;
         /*#if clearcoat*/
         if (clearcoat > 0.0) {
             let fc = 0.04 + 0.96 * pow(1.0 - vh, 5.0);
-            cc = clearcoat * fc * d_ggx(nh, 0.0025) * v_smith(nv, nl, 0.0025);
+            cc = clearcoat * fc * d_ggx(nh, cc_a) * v_smith(nv, nl, cc_a);
         }
         /*#endif*/
         let radiance = li.color.rgb * atten * nl * light_scale;
         let kd = (vec3<f32>(1.0) - f);
         direct = direct + kd * diffuse_color / PI * radiance;
         spec_sum = spec_sum + (spec + vec3<f32>(cc)) * radiance;
+        /*#if sheen*/
+        if (has_sheen) {
+            sheen_light = sheen_light + sheen * d_charlie(nh, sheen_rough) * v_neubelt(nv, nl) * radiance;
+        }
+        /*#endif*/
     }
 
     let env_k = frame.env.x;
     let r = reflect(-v, n);
-    let spec_env = env_radiance(r, rough) * env_brdf(f0, rough, nv) * env_k * ao;
+    let spec_env = env_radiance(r, rough) * env_brdf(f0, rough, nv) * spec_w * env_k * ao;
     let irradiance = (env_radiance(n, 1.0) * env_k * 0.6 + frame.ambient.rgb) * ao;
     var color = direct + diffuse_color * irradiance;
     spec_sum = spec_sum + spec_env;
+    /*#if sheen*/
+    if (has_sheen) {
+        // The sheen layer sits on top and takes some light from the base
+        // (a constant albedo estimate stands in for the Khronos lookup
+        // table). Ambient sheen grows toward grazing angles.
+        let keep = 1.0 - max(sheen.r, max(sheen.g, sheen.b)) * 0.18;
+        let rim = 0.12 + 0.5 * pow(1.0 - nv, 3.0);
+        color = color * keep + sheen_light + sheen * irradiance * rim * mix(0.6, 1.0, sheen_rough);
+        spec_sum = spec_sum * keep;
+    }
+    /*#endif*/
     /*#if water*/
     if (is_water) {
         // Fresnel-weighted mirror image of the scene above (the mirrored pass
@@ -744,7 +800,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#if clearcoat*/
     if (clearcoat > 0.0) {
         let fc = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
-        spec_sum = spec_sum + env_radiance(r, 0.05) * fc * clearcoat * env_k;
+        spec_sum = spec_sum + env_radiance(r, max(unpack_lo(mat.layer.y), 0.03)) * fc * clearcoat * env_k;
     }
     /*#endif*/
 

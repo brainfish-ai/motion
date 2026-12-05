@@ -21,6 +21,25 @@ materials: { glow: { preset: "neon", color: "#ff2ec4", emissive_intensity: 5 } }
 
 `emissive` and `emissive_intensity` make a material give off light. Above about 1, [bloom](/docs/features/post) picks it up. Neon tubes look best at `emissive_intensity` 4 or more with `bloom_radius` 0.6 to 0.8.
 
+## Layers: Clearcoat, Sheen and Specular
+
+<Example name="material-layers" caption="Felt and velvet (sheen), glaze and chalk (specular 0), lacquer and satin lacquer (clearcoat_roughness)." />
+
+These match glTF's `KHR_materials_clearcoat`, `KHR_materials_sheen` and `KHR_materials_specular`, so Blender's Principled BSDF coat, sheen and specular settings carry across through [readGltf](/docs/features/modelling#importing-gltf).
+
+- `clearcoat` (0..1) adds a clear lacquer over the base: car paint, varnished wood, glazed ceramic. `clearcoat_roughness` (default 0.05) blurs it, from a mirror-like coat to satin.
+- `sheen` (0..1) adds the soft bright rim that cloth and fuzz catch at grazing angles: velvet, felt, suede, peach skin. `sheen_color` tints it (default white) and `sheen_roughness` (default 0.5) spreads it from a tight edge to a broad glow. Pair it with a high `roughness` and a dark `color`.
+- `specular` (0..1, default 1) scales a non-metal's reflections: 0 is chalky or dusty, with no highlight. `specular_color` tints them head-on (default white); grazing reflections stay white. Metals ignore both: their reflections are their `color`.
+
+```ts
+materials: {
+  velvet: { color: "#3b1d5e", roughness: 1, sheen: 1, sheen_color: "#e7b8ff", sheen_roughness: 0.4 },
+  satin: { color: "#0f3d2e", roughness: 0.6, clearcoat: 1, clearcoat_roughness: 0.35 },
+}
+```
+
+Sheen is an approximation: the Charlie distribution for lights, with a fixed estimate of how much light the sheen takes from the base and a simple grazing-angle term for ambient light, rather than the Khronos lookup tables. `transmission` is also an approximation: it refracts the environment, not the objects behind it.
+
 ## Stylised Shading
 
 <Example name="shading" caption="Flat shading on the rock and ground, toon bands with an outline on the capsule." />
