@@ -46,6 +46,32 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub clearcoat: Option<f32>,
+    /// Roughness of the clearcoat layer, 0..1 (default 0.05, a mirror-like
+    /// lacquer; glTF `clearcoatRoughnessFactor`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub clearcoat_roughness: Option<f32>,
+    /// Soft sheen on top, 0..1: the bright rim that velvet, felt, suede and
+    /// peach fuzz catch at grazing angles (glTF `KHR_materials_sheen`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub sheen: Option<f32>,
+    /// Colour of the sheen (default white).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sheen_color: Option<Color>,
+    /// How far the sheen spreads from the rim, 0..1 (default 0.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub sheen_roughness: Option<f32>,
+    /// Strength of a non-metal's reflections, 0..1 (default 1; 0 removes
+    /// them, for chalky or dusty surfaces; glTF `KHR_materials_specular`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub specular: Option<f32>,
+    /// Tint of a non-metal's reflections head-on (default white; glTF
+    /// `specularColorFactor`). Grazing reflections stay white.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub specular_color: Option<Color>,
     /// Thin-film iridescence strength, 0..1 (holographic looks).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
@@ -542,6 +568,12 @@ pub struct ResolvedMaterial {
     pub transmission: f32,
     pub ior: f32,
     pub clearcoat: f32,
+    pub clearcoat_roughness: f32,
+    pub sheen: f32,
+    pub sheen_color: Color,
+    pub sheen_roughness: f32,
+    pub specular: f32,
+    pub specular_color: Color,
     pub iridescence: f32,
     pub opacity: f32,
     pub wireframe: bool,
@@ -564,6 +596,12 @@ impl Default for ResolvedMaterial {
             transmission: 0.0,
             ior: 1.5,
             clearcoat: 0.0,
+            clearcoat_roughness: 0.05,
+            sheen: 0.0,
+            sheen_color: Color::WHITE,
+            sheen_roughness: 0.5,
+            specular: 1.0,
+            specular_color: Color::WHITE,
             iridescence: 0.0,
             opacity: 1.0,
             wireframe: false,
@@ -606,6 +644,24 @@ impl Material {
         }
         if let Some(v) = self.clearcoat {
             m.clearcoat = v;
+        }
+        if let Some(v) = self.clearcoat_roughness {
+            m.clearcoat_roughness = v;
+        }
+        if let Some(v) = self.sheen {
+            m.sheen = v;
+        }
+        if let Some(v) = self.sheen_color {
+            m.sheen_color = v;
+        }
+        if let Some(v) = self.sheen_roughness {
+            m.sheen_roughness = v;
+        }
+        if let Some(v) = self.specular {
+            m.specular = v;
+        }
+        if let Some(v) = self.specular_color {
+            m.specular_color = v;
         }
         if let Some(v) = self.iridescence {
             m.iridescence = v;

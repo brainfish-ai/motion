@@ -2331,6 +2331,13 @@ export interface Material {
    */
   clearcoat?: number | null;
   /**
+   * Roughness of the clearcoat layer, 0..1 (default 0.05, a mirror-like
+   * lacquer; glTF `clearcoatRoughnessFactor`).
+   *
+   * Range: min 0, max 1.
+   */
+  clearcoat_roughness?: number | null;
+  /**
    * Base color (albedo).
    */
   color?: Color | null;
@@ -2411,6 +2418,35 @@ export interface Material {
    * three.js flatShading) or `toon` (banded matte).
    */
   shading?: Shading | null;
+  /**
+   * Soft sheen on top, 0..1: the bright rim that velvet, felt, suede and
+   * peach fuzz catch at grazing angles (glTF `KHR_materials_sheen`).
+   *
+   * Range: min 0, max 1.
+   */
+  sheen?: number | null;
+  /**
+   * Colour of the sheen (default white).
+   */
+  sheen_color?: Color | null;
+  /**
+   * How far the sheen spreads from the rim, 0..1 (default 0.5).
+   *
+   * Range: min 0, max 1.
+   */
+  sheen_roughness?: number | null;
+  /**
+   * Strength of a non-metal's reflections, 0..1 (default 1; 0 removes
+   * them, for chalky or dusty surfaces; glTF `KHR_materials_specular`).
+   *
+   * Range: min 0, max 1.
+   */
+  specular?: number | null;
+  /**
+   * Tint of a non-metal's reflections head-on (default white; glTF
+   * `specularColorFactor`). Grazing reflections stay white.
+   */
+  specular_color?: Color | null;
   /**
    * Procedural surface detail: noise-driven colour, roughness and bump
    * (gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams.
