@@ -106,6 +106,7 @@ export function toMarkdown(body, { site = "" } = {}) {
         .replace(/<ErrorCode\s+([^>]*?)\/>/g, (_, a) => errorMarkdown(attr(a, "code")))
         .replace(/<Example\s+([^>]*?)\/>/g, (_, a) => exampleMarkdown(attr(a, "name"), site))
         .replace(/<TsExample\s+([^>]*?)\/>/g, (_, a) => tsExampleMarkdown(attr(a, "file"), attr(a, "caption")))
+        .replace(/<LiveExample\s+([^>]*?)\/>/g, (_, a) => tsExampleMarkdown(`live/${attr(a, "id")}.ts`, attr(a, "caption") && `Live example: ${attr(a, "caption")}`))
         .replace(/<Pipeline\s*\/>/g, () => pipelineMarkdown())
         .replace(/<Architecture\s*\/>/g, () => architectureMarkdown())
         .replace(/<AuthoringChart[^>]*?\/>/g, () => authoringMarkdown())
