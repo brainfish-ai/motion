@@ -35,6 +35,19 @@ impl Vertex {
     }
 }
 
+/// acos for `simple_tangents`' weights (Abramowitz and Stegun 4.4.45, error
+/// under 1e-4 rad): no libm in the lean player.
+fn angle(cos: f32) -> f32 {
+    let x = cos.abs().min(1.0);
+    let a =
+        (1.0 - x).sqrt() * (1.570_728_8 + x * (-0.212_114_4 + x * (0.074_261 - x * 0.018_729_3)));
+    if cos < 0.0 {
+        std::f32::consts::PI - a
+    } else {
+        a
+    }
+}
+
 /// Fill `tangent` (xyz, bitangent sign in w) from positions, normals and
 /// `uv`: each triangle's UV direction (Lengyel's method), summed per vertex
 /// weighted by the triangle's angle there, then made perpendicular to the
@@ -82,44 +95,37 @@ pub fn simple_tangents(vertices: &mut [Vertex], indices: &[u32]) {
     };
     #[cfg(not(feature = "models"))]
     let rep: Vec<usize> = (0..n).collect();
-    let mut t = vec![Vec3::ZERO; n];
-    let mut b = vec![Vec3::ZERO; n];
+    // Per welded vertex: the angle-weighted sum of its triangles' unit tangents, and the
+    // sign of their UV orientation, each weighted by its angle there.
+    let mut t = vec![(Vec3::ZERO, 0.0f32); n];
     for f in indices.chunks_exact(3) {
-        let c = [f[0], f[1], f[2]].map(|i| i as usize);
-        let p = c.map(|i| Vec3::from(vertices[i].position));
-        let uv = c.map(|i| [vertices[i].uv[0], 1.0 - vertices[i].uv[1]]);
+        let c = [f[0] as usize, f[1] as usize, f[2] as usize];
+        let at = |k: usize| Vec3::from(vertices[c[k]].position);
+        let p = [at(0), at(1), at(2)];
+        let uv_of = |k: usize| [vertices[c[k]].uv[0], 1.0 - vertices[c[k]].uv[1]];
+        let uv = [uv_of(0), uv_of(1), uv_of(2)];
         let (e1, e2) = (p[1] - p[0], p[2] - p[0]);
         let (du1, dv1) = (uv[1][0] - uv[0][0], uv[1][1] - uv[0][1]);
         let (du2, dv2) = (uv[2][0] - uv[0][0], uv[2][1] - uv[0][1]);
         let det = du1 * dv2 - du2 * dv1;
-        if det.abs() < 1e-12 {
-            continue;
-        }
-        let r = 1.0 / det;
-        let ft = ((e1 * dv2 - e2 * dv1) * r).normalize_or_zero();
-        let fb = ((e2 * du1 - e1 * du2) * r).normalize_or_zero();
+        // glTF's bitangent is cross(normal, tangent) * w, so w follows the
+        // triangle's UV orientation.
+        let ft = ((e1 * dv2 - e2 * dv1) / det).normalize_or_zero();
         for k in 0..3 {
+            // Weighted by the triangle's angle at this corner.
             let (a, o) = (p[(k + 1) % 3] - p[k], p[(k + 2) % 3] - p[k]);
-            let w = a
-                .normalize_or_zero()
-                .dot(o.normalize_or_zero())
-                .clamp(-1.0, 1.0)
-                .acos();
-            t[rep[c[k]]] += ft * w;
-            b[rep[c[k]]] += fb * w;
+            let w = angle(a.normalize_or_zero().dot(o.normalize_or_zero()));
+            let e = &mut t[rep[c[k]]];
+            e.0 += ft * w;
+            e.1 += det.signum() * w;
         }
     }
     for (k, v) in vertices.iter_mut().enumerate() {
-        let (tk, bk) = (t[rep[k]], b[rep[k]]);
+        let (tk, w) = t[rep[k]];
         let nrm = Vec3::from(v.normal);
         let tt = (tk - nrm * nrm.dot(tk)).normalize_or_zero();
         if tt != Vec3::ZERO {
-            let w = if nrm.cross(tt).dot(bk) < 0.0 {
-                -1.0
-            } else {
-                1.0
-            };
-            v.tangent = [tt.x, tt.y, tt.z, w];
+            v.tangent = [tt.x, tt.y, tt.z, if w < 0.0 { -1.0 } else { 1.0 }];
         }
     }
 }
