@@ -137,6 +137,9 @@ impl Skin {
     }
 }
 
+/// A baked cloud and the bindings of its splats on playing models.
+type Baked = (Arc<Vec<RawSplat>>, Arc<Vec<bake::Bind>>);
+
 struct Item {
     node: u32,
     skin: Option<Skin>,
@@ -181,7 +184,7 @@ pub(crate) struct SplatPass {
     order: Vec<usize>,
     /// Procedural splats already baked, by node and spec, with the
     /// bindings of splats on models that play a clip.
-    baked: HashMap<String, (Arc<Vec<RawSplat>>, Arc<Vec<bake::Bind>>)>,
+    baked: HashMap<String, Baked>,
     /// Loaded files by `src` (colours converted to the working space).
     files: HashMap<String, Arc<Vec<RawSplat>>>,
     /// Loaded glTF models by `src`, for `meshes`.
