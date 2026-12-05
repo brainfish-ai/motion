@@ -450,6 +450,8 @@ pub struct Model {
     /// 0..1. They win over the file's own weights and a playing clip's
     /// `weights` channels; targets left out keep those. Players can also set
     /// them every frame without patches (`Player.setMorphWeights`).
+    /// Authoring builds (the lean player has no models).
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub morph: BTreeMap<String, f32>,
 }
