@@ -1,31 +1,12 @@
 {
-  "camera": {
-    "position": [
-      0,
-      0,
-      7.5
-    ],
-    "target": [
-      0,
-      0,
-      0
-    ],
-    "fov": 40
-  },
-  "lighting": {
-    "rig": "studio_soft"
-  },
+  "camera": { "position": [0, 0, 7.5], "target": [0, 0, 0], "fov": 40 },
+  "lighting": { "rig": "studio_soft" },
   "environment": {
-    "background": {
-      "solid": "#20242c"
-    },
+    "background": { "solid": "#20242c" },
     "reflections": "studio"
   },
   "materials": {
-    "felt": {
-      "color": "#3b1d5e",
-      "roughness": 1
-    },
+    "felt": { "color": "#3b1d5e", "roughness": 1 },
     "velvet": {
       "color": "#3b1d5e",
       "roughness": 1,
@@ -33,20 +14,9 @@
       "sheen_color": "#e7b8ff",
       "sheen_roughness": 0.4
     },
-    "glaze": {
-      "color": "#c2562f",
-      "roughness": 0.3
-    },
-    "chalk": {
-      "color": "#c2562f",
-      "roughness": 0.3,
-      "specular": 0
-    },
-    "lacquer": {
-      "color": "#0f3d2e",
-      "roughness": 0.6,
-      "clearcoat": 1
-    },
+    "glaze": { "color": "#c2562f", "roughness": 0.3 },
+    "chalk": { "color": "#c2562f", "roughness": 0.3, "specular": 0 },
+    "lacquer": { "color": "#0f3d2e", "roughness": 0.6, "clearcoat": 1 },
     "satin": {
       "color": "#0f3d2e",
       "roughness": 0.6,
@@ -56,110 +26,44 @@
   },
   "nodes": {
     "felt": {
-      "transform": {
-        "position": [
-          -3.7,
-          0,
-          0
-        ]
-      },
+      "transform": { "position": [-3.7, 0, 0] },
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 0.6,
-            "segments": 48
-          }
-        },
+        "geometry": { "sphere": { "radius": 0.6, "segments": 48 } },
         "material": "felt"
       }
     },
     "velvet": {
-      "transform": {
-        "position": [
-          -2.3,
-          0,
-          0
-        ]
-      },
+      "transform": { "position": [-2.3, 0, 0] },
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 0.6,
-            "segments": 48
-          }
-        },
+        "geometry": { "sphere": { "radius": 0.6, "segments": 48 } },
         "material": "velvet"
       }
     },
     "glaze": {
-      "transform": {
-        "position": [
-          -0.7,
-          0,
-          0
-        ]
-      },
+      "transform": { "position": [-0.7, 0, 0] },
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 0.6,
-            "segments": 48
-          }
-        },
+        "geometry": { "sphere": { "radius": 0.6, "segments": 48 } },
         "material": "glaze"
       }
     },
     "chalk": {
-      "transform": {
-        "position": [
-          0.7,
-          0,
-          0
-        ]
-      },
+      "transform": { "position": [0.7, 0, 0] },
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 0.6,
-            "segments": 48
-          }
-        },
+        "geometry": { "sphere": { "radius": 0.6, "segments": 48 } },
         "material": "chalk"
       }
     },
     "lacquer": {
-      "transform": {
-        "position": [
-          2.3,
-          0,
-          0
-        ]
-      },
+      "transform": { "position": [2.3, 0, 0] },
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 0.6,
-            "segments": 48
-          }
-        },
+        "geometry": { "sphere": { "radius": 0.6, "segments": 48 } },
         "material": "lacquer"
       }
     },
     "satin": {
-      "transform": {
-        "position": [
-          3.7,
-          0,
-          0
-        ]
-      },
+      "transform": { "position": [3.7, 0, 0] },
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 0.6,
-            "segments": 48
-          }
-        },
+        "geometry": { "sphere": { "radius": 0.6, "segments": 48 } },
         "material": "satin"
       }
     }
