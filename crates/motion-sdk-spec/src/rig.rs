@@ -79,6 +79,10 @@ pub enum Constraint {
     Attach(Attach),
     /// Turn so an axis points at another node (eyes, heads, turrets).
     Aim(Aim),
+    /// Turn in 3D so an axis points at another node, keeping a second
+    /// axis toward world up (Blender's Track To): heads, eyes, cameras,
+    /// turrets and spotlights in 3D scenes.
+    LookAt(LookAt),
     /// Clamp the node's in-plane turn relative to its parent.
     Limit(Limit),
 }
@@ -134,6 +138,68 @@ pub struct Aim {
     #[serde(default = "one", skip_serializing_if = "is_one")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub influence: f32,
+}
+
+/// Turn in 3D so `axis` points at `at`, rolled so the node's up axis
+/// (local +Y, or +Z when `axis` is along Y) stays as close to `up` as it
+/// can.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LookAt {
+    /// Node to look at.
+    pub at: String,
+    /// The node's own axis that points (default `z`: glTF models and
+    /// most meshes face +Z).
+    #[serde(default, skip_serializing_if = "LookAxis::is_z")]
+    pub axis: LookAxis,
+    /// World direction the node's up axis keeps toward (default +Y).
+    #[serde(default = "world_up", skip_serializing_if = "is_world_up")]
+    pub up: crate::Vec3,
+    /// 0..1: how far it turns toward the target.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub influence: f32,
+}
+
+fn world_up() -> crate::Vec3 {
+    [0.0, 1.0, 0.0]
+}
+
+fn is_world_up(v: &crate::Vec3) -> bool {
+    *v == world_up()
+}
+
+/// The local axis a `look_at` points.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LookAxis {
+    X,
+    Y,
+    /// Local +Z (default).
+    #[default]
+    Z,
+    NegX,
+    NegY,
+    /// Local -Z (cameras and lights look down -Z).
+    NegZ,
+}
+
+impl LookAxis {
+    fn is_z(&self) -> bool {
+        *self == LookAxis::Z
+    }
+
+    /// The axis as a unit vector.
+    pub fn vector(self) -> [f32; 3] {
+        match self {
+            LookAxis::X => [1.0, 0.0, 0.0],
+            LookAxis::Y => [0.0, 1.0, 0.0],
+            LookAxis::Z => [0.0, 0.0, 1.0],
+            LookAxis::NegX => [-1.0, 0.0, 0.0],
+            LookAxis::NegY => [0.0, -1.0, 0.0],
+            LookAxis::NegZ => [0.0, 0.0, -1.0],
+        }
+    }
 }
 
 /// The local axis an `aim` points.
@@ -309,7 +375,8 @@ mod tests {
         let ok = r#"{"nodes": {"thigh": {}, "shin": {"parent": "thigh"},
             "foot": {"parent": "shin", "ik": {"target": "goal", "bend": "cw", "soft": 0.1}},
             "goal": {"plant": [[0, 0.5]]},
-            "spear": {"constrain": [{"attach": {"to": "foot"}}, {"limit": {"rotation": [-20, 20]}}, {"aim": {"at": "goal", "influence": 0.5}}]}}}"#;
+            "spear": {"constrain": [{"attach": {"to": "foot"}}, {"limit": {"rotation": [-20, 20]}}, {"aim": {"at": "goal", "influence": 0.5}},
+                {"look_at": {"at": "goal", "axis": "neg_z", "up": [0, 0, 1]}}]}}}"#;
         assert_eq!(codes(ok), Vec::<String>::new());
         let has = |json: &str, code: &str| {
             let c = codes(json);
@@ -348,12 +415,24 @@ mod tests {
             "plant_not_root",
         );
         has(r#"{"nodes": {"g": {"plant": [[1, 0.5]]}}}"#, "out_of_range");
+        has(
+            r#"{"nodes": {"a": {"constrain": [{"look_at": {"at": "nope"}}]}}}"#,
+            "dangling_ref",
+        );
+        has(
+            r#"{"nodes": {"a": {"constrain": [{"look_at": {"at": "b", "up": [0, 0, 0]}}]}, "b": {}}}"#,
+            "out_of_range",
+        );
+        has(
+            r#"{"nodes": {"a": {"constrain": [{"look_at": {"at": "b", "influence": 2}}]}, "b": {}}}"#,
+            "out_of_range",
+        );
     }
 
     #[test]
     fn prefab_copies_keep_their_own_goals() {
         let s: Scene = serde_json::from_str(
-            r#"{"prefabs": {"arm": {"nodes": {"up": {}, "low": {"parent": "up"},
+            r#"{"prefabs": {"arm": {"nodes": {"up": {"constrain": [{"look_at": {"at": "goal"}}]}, "low": {"parent": "up"},
                 "hand": {"parent": "low", "ik": {"target": "goal"}}, "goal": {}}}},
                 "nodes": {"a": {"use": "arm"}, "b": {"use": "arm"}}}"#,
         )
@@ -361,5 +440,8 @@ mod tests {
         let x = s.expanded();
         assert_eq!(x.nodes["a.hand"].ik.as_ref().unwrap().target, "a.goal");
         assert_eq!(x.nodes["b.hand"].ik.as_ref().unwrap().target, "b.goal");
+        assert!(
+            matches!(&x.nodes["b.up"].constrain[0], crate::Constraint::LookAt(l) if l.at == "b.goal")
+        );
     }
 }

@@ -19,6 +19,10 @@ const CHECKER =
 const QUAD_GLB =
   "data:model/gltf-binary;base64,Z2xURgIAAAAMAgAAtAEAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAifSwic2NlbmVzIjpbeyJub2RlcyI6WzBdfV0sIm5vZGVzIjpbeyJtZXNoIjowfV0sIm1lc2hlcyI6W3sicHJpbWl0aXZlcyI6W3siYXR0cmlidXRlcyI6eyJQT1NJVElPTiI6MH0sImluZGljZXMiOjF9XX1dLCJidWZmZXJzIjpbeyJieXRlTGVuZ3RoIjo2MH1dLCJidWZmZXJWaWV3cyI6W3siYnVmZmVyIjowLCJieXRlTGVuZ3RoIjo0OH0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjQ4LCJieXRlTGVuZ3RoIjoxMn1dLCJhY2Nlc3NvcnMiOlt7ImJ1ZmZlclZpZXciOjAsImNvbXBvbmVudFR5cGUiOjUxMjYsImNvdW50Ijo0LCJ0eXBlIjoiVkVDMyIsIm1pbiI6Wy0xLC0xLDBdLCJtYXgiOlsxLDEsMF19LHsiYnVmZmVyVmlldyI6MSwiY29tcG9uZW50VHlwZSI6NTEyMywiY291bnQiOjYsInR5cGUiOiJTQ0FMQVIifV19ICAgPAAAAEJJTgAAAIC/AACAvwAAAAAAAIA/AACAvwAAAAAAAIA/AACAPwAAAAAAAIC/AACAPwAAAAAAAAEAAgAAAAIAAwA=";
 
+/** The same quad (toGlb) with one morph target, `lift`, that raises its top edge by 2. */
+const MORPH_QUAD_GLB =
+  "data:model/gltf-binary;base64,Z2xURgIAAABMBAAAlAMAAEpTT057ImFzc2V0Ijp7InZlcnNpb24iOiIyLjAiLCJnZW5lcmF0b3IiOiJtb3Rpb24tc2RrIG1vZGVsIn0sInNjZW5lIjowLCJzY2VuZXMiOlt7Im5vZGVzIjpbMF19XSwibm9kZXMiOlt7Im5hbWUiOiJxdWFkIiwibWVzaCI6MH1dLCJtZXNoZXMiOlt7Im5hbWUiOiJxdWFkIiwicHJpbWl0aXZlcyI6W3siYXR0cmlidXRlcyI6eyJQT1NJVElPTiI6MCwiTk9STUFMIjoxfSwiaW5kaWNlcyI6MiwibW9kZSI6NCwidGFyZ2V0cyI6W3siUE9TSVRJT04iOjN9XX1dLCJ3ZWlnaHRzIjpbMF0sImV4dHJhcyI6eyJ0YXJnZXROYW1lcyI6WyJsaWZ0Il19fV0sImFjY2Vzc29ycyI6W3siYnVmZmVyVmlldyI6MCwiY29tcG9uZW50VHlwZSI6NTEyNiwiY291bnQiOjQsInR5cGUiOiJWRUMzIiwibWluIjpbLTEsLTEsMF0sIm1heCI6WzEsMSwwXX0seyJidWZmZXJWaWV3IjoxLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6NCwidHlwZSI6IlZFQzMifSx7ImJ1ZmZlclZpZXciOjIsImNvbXBvbmVudFR5cGUiOjUxMjMsImNvdW50Ijo2LCJ0eXBlIjoiU0NBTEFSIn0seyJidWZmZXJWaWV3IjozLCJjb21wb25lbnRUeXBlIjo1MTI2LCJjb3VudCI6NCwidHlwZSI6IlZFQzMiLCJtaW4iOlswLDAsMF0sIm1heCI6WzAsMiwwXX1dLCJidWZmZXJWaWV3cyI6W3siYnVmZmVyIjowLCJieXRlT2Zmc2V0IjowLCJieXRlTGVuZ3RoIjo0OCwidGFyZ2V0IjozNDk2Mn0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjQ4LCJieXRlTGVuZ3RoIjo0OCwidGFyZ2V0IjozNDk2Mn0seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjk2LCJieXRlTGVuZ3RoIjoxMiwidGFyZ2V0IjozNDk2M30seyJidWZmZXIiOjAsImJ5dGVPZmZzZXQiOjEwOCwiYnl0ZUxlbmd0aCI6NDgsInRhcmdldCI6MzQ5NjJ9XSwiYnVmZmVycyI6W3siYnl0ZUxlbmd0aCI6MTU2fV19nAAAAEJJTgAAAIC/AACAvwAAAAAAAIA/AACAvwAAAAAAAIA/AACAPwAAAAAAAIC/AACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAEAAgAAAAIAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAQAAAAAA=";
+
 test.afterEach(async ({ page }, info) => {
   if (info.status !== info.expectedStatus) {
     const gpu = await page.evaluate(() => window.motion?.player?.gpuError() ?? "").catch(() => "");
@@ -99,6 +103,35 @@ test.describe("playground", () => {
     expect(stats.drawCalls).toBeGreaterThanOrEqual(30);
     expect(stats.drawCalls).not.toBe(viral);
     expect(await shoot(page, `${backend}-svg-drawing`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("look_at turns a node in 3D toward a goal at runtime", async ({ page }, info) => {
+    // `constrain: [{look_at}]` (authoring bundle and WebGL2): the head's +z
+    // nose follows the goal when a patch moves it.
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "viral-x-loop");
+    const scene = JSON.stringify({
+      camera: { position: [0, 0, 8], target: [0, 0, 0], fov: 40 },
+      environment: { background: { solid: "#000000" }, reflections: "none" },
+      materials: { ink: { unlit: true, color: "#ffffff" } },
+      nodes: {
+        head: { mesh: { geometry: { box: { size: [0.6, 0.6, 0.6] } }, material: "ink" }, constrain: [{ look_at: { at: "goal" } }] },
+        nose: { parent: "head", transform: { position: [0, 0, 1.2] }, mesh: { geometry: { box: { size: [0.3, 0.3, 1.2] } }, material: "ink" } },
+        goal: { transform: { position: [3, 0, 0] } },
+      },
+    });
+    await page.evaluate((s) => window.motion.player!.load(s), scene);
+    await page.waitForTimeout(800);
+    await shoot(page, `${backend}-look-right`);
+    const right = readFileSync(join(outDir, `${backend}-look-right.png`));
+    await page.evaluate(() => window.motion.player!.patch([{ op: "replace", path: "/nodes/goal/transform/position", value: [0, 3, 0] }]));
+    await page.waitForTimeout(800);
+    await shoot(page, `${backend}-look-up`);
+    const up = readFileSync(join(outDir, `${backend}-look-up.png`));
+    expect(up.equals(right)).toBe(false);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
     expect(errors).toEqual([]);
   });
 
@@ -231,6 +264,32 @@ test.describe("playground", () => {
     expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
     expect(await page.evaluate(() => window.motion.player!.stats.drawCalls)).toBe(draws + 1);
     expect(await shoot(page, `${backend}-model-after`)).not.toBe(before);
+    expect(errors).toEqual([]);
+  });
+
+  test("drives glTF morph targets with setMorphWeights", async ({ page }, info) => {
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "slide-hero");
+    await page.evaluate((src) => {
+      window.motion.player!.patch([
+        { op: "add", path: "/nodes/face", value: { transform: { position: [-2.5, 0.2, 1] }, mesh: { geometry: { model: { src } }, material: "trim" } } },
+      ]);
+    }, MORPH_QUAD_GLB);
+    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 1);
+    await page.evaluate(() => window.motion.player!.pause());
+    await page.waitForTimeout(600);
+    const rest = await shoot(page, `${backend}-morph-rest`);
+    expect(await page.evaluate(() => window.motion.player!.setMorphWeights("face", { lift: 1 }))).toBe(true);
+    expect(await page.evaluate(() => window.motion.player!.setMorphWeights("nope", { lift: 1 }))).toBe(false);
+    await page.waitForTimeout(600);
+    const lifted = await shoot(page, `${backend}-morph-lifted`);
+    expect(lifted).not.toBe(rest);
+    await page.evaluate(() => window.motion.player!.setMorphWeights("face", null));
+    await page.waitForTimeout(600);
+    // Back to the rest shape (within readback noise, far below the lift's change).
+    const cleared = await shoot(page, `${backend}-morph-cleared`);
+    expect(Math.abs(cleared - rest)).toBeLessThan(Math.abs(lifted - rest) / 10);
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
     expect(errors).toEqual([]);
   });
 

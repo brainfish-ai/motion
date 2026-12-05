@@ -358,6 +358,22 @@ impl Engine {
         self.renderer.evaluator_mut().overrides_mut().clear();
     }
 
+    /// Set a morph target (shape key) weight on node `node`'s glTF model
+    /// by target name or index (`"0"`) for this and later frames; NaN
+    /// clears it, and an empty `target` clears all of the node's. Wins over
+    /// `model.morph` and clips, never touches the document, and is cleared
+    /// when the scene's structure changes. Authoring builds (the lean player
+    /// has no models).
+    #[cfg(feature = "authoring")]
+    pub fn set_morph_weight(&mut self, node: u32, target: &str, weight: f32) {
+        if target.is_empty() {
+            self.renderer.clear_morph_weights(Some(node));
+        } else {
+            self.renderer
+                .set_morph_weight(node, target, (!weight.is_nan()).then_some(weight));
+        }
+    }
+
     /// Input buffer capacity in records.
     pub fn input_capacity(&self) -> u32 {
         MAX_RECORDS as u32
