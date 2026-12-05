@@ -583,6 +583,45 @@ export interface Clip {
 }
 
 /**
+ * A clip mixed over a model's main clip.
+ */
+export interface ClipLayer {
+  /**
+   * Add the clip's motion (its difference from its own first frame) on
+   * top, instead of blending toward its pose. For gestures, breathing
+   * and recoil over a locomotion clip.
+   */
+  additive?: boolean;
+  /**
+   * The clip's name in the file.
+   */
+  clip: string;
+  /**
+   * Repeat the clip (default); `false` plays it once and holds.
+   * @default true
+   */
+  loop?: boolean;
+  /**
+   * Clip time, in seconds, at scene time 0.
+   * @default 0
+   */
+  offset?: number;
+  /**
+   * Playback rate (default 1).
+   * @default 1
+   */
+  speed?: number;
+  /**
+   * 0..1: how much it wins. A blend moves the pose this far toward the
+   * layer's; an additive layer adds this much of its motion.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  weight?: number;
+}
+
+/**
  * Simulated cloth sheet lying in the node's local XY plane (like `plane`,
  * rotate `[-90, 0, 0]` to lay flat for a drape or tablecloth). Simulated
  * once on load with rigid bodies using deterministic substepped XPBD, so
@@ -2622,6 +2661,21 @@ export interface ModelAnimation {
    * The clip's name in the file (default: its first clip).
    */
   clip?: string | null;
+  /**
+   * Seconds to crossfade when `clip` changes (a patch or a state
+   * machine switching Walk to Run): the old clip keeps playing and fades
+   * out over this long, so the switch doesn't snap. 0 (default) snaps.
+   * Authoring builds.
+   *
+   * Range: min 0, max 10.
+   */
+  fade?: number;
+  /**
+   * More clips mixed over the first, in order: a `weight`ed blend (half
+   * walk, half run) or an `additive` layer (a wave or a breath on top of
+   * any walk). Authoring builds.
+   */
+  layers?: ClipLayer[];
   /**
    * Repeat the clip (default); `false` plays it once and holds the last
    * pose.
