@@ -407,6 +407,7 @@ impl Model {
     /// `out`) writes everything. `morph` overrides target weights by name
     /// or index (it wins over the clip and the file). A `clip` index past
     /// the last clip is the rest pose.
+    #[allow(clippy::too_many_arguments)]
     pub fn posed_changed(
         &self,
         name: Option<&str>,
