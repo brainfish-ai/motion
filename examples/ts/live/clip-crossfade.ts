@@ -16,10 +16,10 @@ export const scene = defineScene({
   camera: { position: [0, 0.95, 3.3], target: [0, 0.82, 0], fov: 32 },
   environment: { background: { radial_gradient: { inner: "#f4f1ff", outer: "#cfc8e6" } }, reflections: "studio" },
   lighting: { rig: "studio_soft", shadows: { softness: 2, strength: 0.5 }, lights: { key: { directional: { direction: [-0.5, -1, -0.7], intensity: 1.2, cast_shadows: true } } } },
-  materials: { ...pipMaterials, clay: { color: "#e9845f", roughness: 0.85, sheen: 0.6, sheen_color: "#ffd0b8" }, floor: { color: "#ddd5ef", roughness: 0.9 } },
+  materials: { ...pipMaterials, clay: { color: "#7d9fc4", roughness: 0.85, sheen: 0.6, sheen_color: "#dbe8f7" }, floor: { color: "#ddd5ef", roughness: 0.9 } },
   nodes: {
     floor: { transform: { position: [0, -0.02, 0] }, mesh: { geometry: { cylinder: { radius: 0.7, height: 0.04, segments: 64 } }, material: "floor", cast_shadows: false } },
-    // The whole body file on one node, in one material.
+    // The whole body file on one node, in one material (a onesie).
     pip: { mesh: { geometry: { model: { src: `${PIP}/body.glb`, animation } }, material: "clay" } },
     head: { transform: { position: NECK } },
     ...pipHeadNodes("head"),

@@ -27,7 +27,10 @@ export function LiveExample({ id, caption }: { id: string; caption?: string }) {
   const [ready, setReady] = useState(false)
   const [inView, setInView] = useState(false)
   const [html, setHtml] = useState("")
-  const [full, setFull] = useState(false)
+  const [native, setNative] = useState(false)
+  // Phones without element full screen (iPhone Safari) get a fixed overlay instead.
+  const [theater, setTheater] = useState(false)
+  const full = native || theater
 
   const stop = useCallback(() => {
     generation.current++
@@ -53,7 +56,7 @@ export function LiveExample({ id, caption }: { id: string; caption?: string }) {
     try {
       const [json, cfg, source] = await Promise.all([
         fetch(`/live/${id}.json`).then((r) => { if (!r.ok) throw new Error(`scene ${r.status}`); return r.text() }),
-        fetch(`/live/${id}.live.json`).then((r) => (r.ok ? (r.json() as Promise<LiveConfig>) : {})),
+        fetch(`/live/${id}.live.json`).then((r): Promise<LiveConfig> | LiveConfig => (r.ok ? r.json() : {})),
         fetch(`/live/${id}.html`).then((r) => (r.ok ? r.text() : "")),
       ])
       if (current !== generation.current) return
@@ -111,13 +114,18 @@ export function LiveExample({ id, caption }: { id: string; caption?: string }) {
   useEffect(() => stop, [stop])
 
   useEffect(() => {
-    const onChange = () => setFull(document.fullscreenElement === stageRef.current)
+    const onChange = () => setNative(document.fullscreenElement === stageRef.current)
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setTheater(false) }
     document.addEventListener("fullscreenchange", onChange)
-    return () => document.removeEventListener("fullscreenchange", onChange)
+    document.addEventListener("keydown", onKey)
+    return () => { document.removeEventListener("fullscreenchange", onChange); document.removeEventListener("keydown", onKey) }
   }, [])
   const toggleFull = () => {
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-    else void stageRef.current?.requestFullscreen?.().catch(() => {})
+    if (theater) return setTheater(false)
+    if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
+    const stage = stageRef.current
+    if (stage?.requestFullscreen) void stage.requestFullscreen().catch(() => setTheater(true))
+    else setTheater(true)
   }
 
   const set = (c: LiveControl, value: number) => {
@@ -140,7 +148,7 @@ export function LiveExample({ id, caption }: { id: string; caption?: string }) {
 
   return (
     <figure ref={box} className="live-example" data-ready={ready || undefined}>
-      <div ref={stageRef} className="live-stage" style={{ background: bg ?? "#0b0d12" }} data-full={full || undefined}>
+      <div ref={stageRef} className="live-stage" style={{ background: bg ?? "#0b0d12" }} data-full={full || undefined} data-theater={theater || undefined}>
         <div className="live-canvas" style={{ aspectRatio: aspect }}>
           <canvas ref={canvas} aria-label={`Live example: ${caption ?? id}`} style={{ visibility: ready ? "visible" : "hidden", touchAction: config?.orbit ? "none" : undefined }} />
           {!ready && <p className="live-wait">{status}</p>}
