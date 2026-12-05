@@ -1823,7 +1823,7 @@ impl MeshPass {
             _ => {
                 let mut data = geometry::build(g);
                 if tangents {
-                    geometry::generate_tangents(&mut data.vertices, &data.indices);
+                    geometry::simple_tangents(&mut data.vertices, &data.indices);
                 }
                 data
             }

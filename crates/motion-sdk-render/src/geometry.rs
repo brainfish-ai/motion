@@ -34,11 +34,56 @@ impl Vertex {
     }
 }
 
+/// Fill `tangent` for built-in geometry: per-vertex sums of each
+/// triangle's UV direction (Lengyel's method), made perpendicular to the
+/// normal. Smooth, UV-parametrised shapes need nothing more, and it keeps
+/// the lean player small (glTF models use [`generate_tangents`]).
+pub fn simple_tangents(vertices: &mut [Vertex], indices: &[u32]) {
+    let n = vertices.len();
+    if indices.iter().any(|&i| i as usize >= n) {
+        return;
+    }
+    let mut t = vec![Vec3::ZERO; n];
+    let mut b = vec![Vec3::ZERO; n];
+    for f in indices.chunks_exact(3) {
+        let [i0, i1, i2] = [f[0], f[1], f[2]].map(|i| i as usize);
+        let p = |i: usize| Vec3::from(vertices[i].position);
+        // V flipped, as in `generate_tangents`: the bitangent runs up the image.
+        let uv = |i: usize| [vertices[i].uv[0], 1.0 - vertices[i].uv[1]];
+        let (e1, e2) = (p(i1) - p(i0), p(i2) - p(i0));
+        let ([u0, v0], [u1, v1], [u2, v2]) = (uv(i0), uv(i1), uv(i2));
+        let (du1, dv1, du2, dv2) = (u1 - u0, v1 - v0, u2 - u0, v2 - v0);
+        let det = du1 * dv2 - du2 * dv1;
+        if det.abs() < 1e-12 {
+            continue;
+        }
+        let r = 1.0 / det;
+        let (ft, fb) = ((e1 * dv2 - e2 * dv1) * r, (e2 * du1 - e1 * du2) * r);
+        for i in [i0, i1, i2] {
+            t[i] += ft;
+            b[i] += fb;
+        }
+    }
+    for (k, v) in vertices.iter_mut().enumerate() {
+        let nrm = Vec3::from(v.normal);
+        let tt = (t[k] - nrm * nrm.dot(t[k])).normalize_or_zero();
+        if tt != Vec3::ZERO {
+            let w = if nrm.cross(tt).dot(b[k]) < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            v.tangent = [tt.x, tt.y, tt.z, w];
+        }
+    }
+}
+
 /// Fill `tangent` with MikkTSpace tangents (the convention normal-map
 /// bakers such as Blender use), from positions, normals and `uv`; the
 /// bitangent is `cross(normal, tangent) * w`, as glTF `TANGENT`. A vertex
 /// shared by faces takes the last face's tangent, so meshes should be split
 /// at UV seams (glTF exporters do).
+#[cfg(feature = "models")]
 pub fn generate_tangents(vertices: &mut [Vertex], indices: &[u32]) {
     struct G<'a> {
         v: &'a mut [Vertex],
@@ -541,5 +586,57 @@ mod tests {
     fn deterministic() {
         let g: Geometry = serde_json::from_str(r#"{"torus_knot":{}}"#).unwrap();
         assert_eq!(build(&g).vertices, build(&g).vertices);
+    }
+
+    #[test]
+    fn tangents_run_along_u_with_the_bitangent_up_the_image() {
+        let g: Geometry = serde_json::from_str(r#"{"plane":{}}"#).unwrap();
+        let mut d = build(&g);
+        simple_tangents(&mut d.vertices, &d.indices);
+        for v in &d.vertices {
+            let (t, n) = (Vec3::from_slice(&v.tangent[..3]), Vec3::from(v.normal));
+            assert!(t.dot(n).abs() < 1e-5 && (t.length() - 1.0).abs() < 1e-5);
+            // Bitangent = cross(n, t) * w points toward decreasing v (up the image).
+            let b = n.cross(t) * v.tangent[3];
+            let up = d.vertices.iter().find(|o| o.uv[1] < v.uv[1] - 0.1);
+            if let Some(o) = up {
+                let dp = Vec3::from(o.position) - Vec3::from(v.position);
+                assert!(b.dot(dp) > 0.0);
+            }
+        }
+    }
+
+    /// The built-in shortcut agrees with MikkTSpace on smooth shapes.
+    #[cfg(feature = "models")]
+    #[test]
+    fn simple_tangents_match_mikktspace() {
+        for src in [
+            r#"{"plane":{}}"#,
+            r#"{"sphere":{"segments":32}}"#,
+            r#"{"torus":{}}"#,
+        ] {
+            let g: Geometry = serde_json::from_str(src).unwrap();
+            let (mut a, mut b) = (build(&g), build(&g));
+            simple_tangents(&mut a.vertices, &a.indices);
+            generate_tangents(&mut b.vertices, &b.indices);
+            let close = a
+                .vertices
+                .iter()
+                .zip(&b.vertices)
+                .filter(|(x, y)| {
+                    let (tx, ty) = (
+                        Vec3::from_slice(&x.tangent[..3]),
+                        Vec3::from_slice(&y.tangent[..3]),
+                    );
+                    tx.dot(ty) > 0.95 && x.tangent[3] == y.tangent[3]
+                })
+                .count();
+            // Seams and poles may differ.
+            assert!(
+                close * 10 >= a.vertices.len() * 9,
+                "{src}: {close}/{}",
+                a.vertices.len()
+            );
+        }
     }
 }

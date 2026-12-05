@@ -18,8 +18,8 @@ wgpu.workspace = true
 png.workspace = true
 ab_glyph.workspace = true
 serde_json = { workspace = true, optional = true }
-# MikkTSpace tangents for normal maps (Zlib AND (MIT OR Apache-2.0)).
-bevy_mikktspace = "1"
+# MikkTSpace tangents for glTF normal maps (Zlib AND (MIT OR Apache-2.0)).
+bevy_mikktspace = { version = "1", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan", "gles"] }
@@ -33,7 +33,7 @@ default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphic
 embedded-fonts = []
 # glTF import (`model` geometry, with `model.morph` from the authoring spec).
 # The lean browser player leaves it out; the authoring and WebGL bundles have it.
-models = ["dep:serde_json", "motion-sdk-spec/authoring"]
+models = ["dep:serde_json", "dep:bevy_mikktspace", "motion-sdk-spec/authoring"]
 # Light scattered by fog (beams and glows): extra shader code, left out of
 # the lean browser player; native, authoring and WebGL builds have it.
 fog-scatter = []
