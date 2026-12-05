@@ -61,6 +61,13 @@ enum Kind {
         range: [f32; 2],
         influence: f32,
     },
+    LookAt {
+        owner: u32,
+        at: u32,
+        axis: Vec3,
+        up: Vec3,
+        influence: f32,
+    },
 }
 
 impl Op {
@@ -68,9 +75,10 @@ impl Op {
     fn moves(&self) -> u32 {
         match &self.kind {
             Kind::Ik { chain, .. } => chain[0],
-            Kind::Attach { owner, .. } | Kind::Aim { owner, .. } | Kind::Limit { owner, .. } => {
-                *owner
-            }
+            Kind::Attach { owner, .. }
+            | Kind::Aim { owner, .. }
+            | Kind::Limit { owner, .. }
+            | Kind::LookAt { owner, .. } => *owner,
         }
     }
 
@@ -79,7 +87,7 @@ impl Op {
         match &self.kind {
             Kind::Ik { target, pole, .. } => std::iter::once(*target).chain(*pole).collect(),
             Kind::Attach { to, .. } => vec![*to],
-            Kind::Aim { at, .. } => vec![*at],
+            Kind::Aim { at, .. } | Kind::LookAt { at, .. } => vec![*at],
             Kind::Limit { .. } => Vec::new(),
         }
     }
@@ -203,6 +211,7 @@ impl Rig {
                 let other = match c {
                     Constraint::Attach(a) => graph.index_of(&a.to),
                     Constraint::Aim(a) => graph.index_of(&a.at),
+                    Constraint::LookAt(a) => graph.index_of(&a.at),
                     Constraint::Limit(_) => Some(i),
                 };
                 let Some(o) = other.filter(|&o| o == i || !under(o, i)) else {
@@ -229,6 +238,13 @@ impl Rig {
                             Vec3::X
                         },
                         offset: a.offset.to_radians(),
+                        influence: a.influence.clamp(0.0, 1.0),
+                    },
+                    Constraint::LookAt(a) if o != i => Kind::LookAt {
+                        owner: i,
+                        at: o,
+                        axis: Vec3::from(a.axis.vector()),
+                        up: Vec3::from(a.up).try_normalize().unwrap_or(Vec3::Y),
                         influence: a.influence.clamp(0.0, 1.0),
                     },
                     Constraint::Limit(l) => Kind::Limit {
@@ -364,6 +380,18 @@ impl Rig {
                         turn(w, &op.subs[0], p, Quat::from_rotation_z(a));
                     }
                 }
+                Kind::LookAt {
+                    owner,
+                    at,
+                    axis,
+                    up,
+                    influence,
+                } => {
+                    let p = pos(w, *owner);
+                    if let Some(q) = look_turn(&w[*owner as usize], *axis, pos(w, *at) - p, *up) {
+                        turn(w, &op.subs[0], p, Quat::IDENTITY.slerp(q, *influence));
+                    }
+                }
                 Kind::Limit {
                     owner,
                     range,
@@ -383,6 +411,28 @@ impl Rig {
             }
         }
     }
+}
+
+/// The world turn that points `m`'s local `axis` along `dir`, rolled so
+/// its up axis (local +Y, or +Z when `axis` is along Y) is as close to
+/// `up` as it can be. `None` when the target sits on the node.
+fn look_turn(m: &Mat4, axis: Vec3, dir: Vec3, up: Vec3) -> Option<Quat> {
+    let f = dir.try_normalize()?;
+    let (_, have, _) = m.to_scale_rotation_translation();
+    let local_up = if axis.y.abs() > 0.5 { Vec3::Z } else { Vec3::Y };
+    // Up across the look direction; when looking straight along `up`,
+    // keep the node's current up instead.
+    let s = (up - f * up.dot(f))
+        .try_normalize()
+        .or_else(|| {
+            let cur = have * local_up;
+            (cur - f * cur.dot(f)).try_normalize()
+        })
+        .or_else(|| f.any_orthonormal_vector().try_normalize())?;
+    let from = glam::Mat3::from_cols(axis, local_up, axis.cross(local_up));
+    let to = glam::Mat3::from_cols(f, s, f.cross(s));
+    let want = Quat::from_mat3(&(to * from.transpose())).normalize();
+    Some((want * have.inverse()).normalize())
 }
 
 /// One IK chain being solved.
@@ -777,6 +827,76 @@ mod tests {
             Vec3::new(a.cos(), a.sin(), 0.0),
             1e-5,
         );
+    }
+
+    /// A head at `head` (JSON transform) with a `nose` child one unit along
+    /// +Z and a `crown` one unit along +Y, looking at `fly`.
+    fn head(look: &str, fly: [f32; 3], head: &str) -> Evaluator {
+        rig(&format!(
+            r#""head": {{"transform": {head}, "constrain": [{{"look_at": {look}}}]}},
+               "fly": {{"transform": {{"position": [{}, {}, {}]}}}},
+               "nose": {{"parent": "head", "transform": {{"position": [0, 0, 1]}}}},
+               "crown": {{"parent": "head", "transform": {{"position": [0, 1, 0]}}}},
+               "chin": {{"parent": "head", "transform": {{"position": [0, 0, -1]}}}}"#,
+            fly[0], fly[1], fly[2]
+        ))
+    }
+
+    #[test]
+    fn look_at_points_an_axis_in_3d_and_keeps_up() {
+        let h = std::f32::consts::FRAC_1_SQRT_2;
+        let look = r#"{"at": "fly"}"#;
+        let mut e = head(look, [3.0, 0.0, 0.0], "{}");
+        near(at(&mut e, 0.0, "nose"), Vec3::X, 1e-5);
+        near(at(&mut e, 0.0, "crown"), Vec3::Y, 1e-5);
+        // Up and over: it pitches, and the crown tips back to stay up.
+        let mut e = head(look, [0.0, 3.0, 3.0], "{}");
+        near(at(&mut e, 0.0, "nose"), Vec3::new(0.0, h, h), 1e-5);
+        near(at(&mut e, 0.0, "crown"), Vec3::new(0.0, h, -h), 1e-5);
+        // From a rolled, moved start pose: the result is the same turn.
+        let mut e = head(
+            look,
+            [4.0, 1.0, 0.0],
+            r#"{"position": [1, 1, 0], "rotation": [30, -70, 45]}"#,
+        );
+        near(at(&mut e, 0.0, "nose"), Vec3::new(2.0, 1.0, 0.0), 1e-4);
+        near(at(&mut e, 0.0, "crown"), Vec3::new(1.0, 2.0, 0.0), 1e-4);
+        // Straight up: the nose points up, the crown stays across it.
+        let mut e = head(look, [0.0, 5.0, 0.0], "{}");
+        near(at(&mut e, 0.0, "nose"), Vec3::Y, 1e-5);
+        let c = at(&mut e, 0.0, "crown");
+        assert!((c.length() - 1.0).abs() < 1e-4 && c.y.abs() < 1e-4, "{c}");
+        // Influence 0.5 turns halfway.
+        let mut e = head(r#"{"at": "fly", "influence": 0.5}"#, [3.0, 0.0, 0.0], "{}");
+        near(at(&mut e, 0.0, "nose"), Vec3::new(h, 0.0, h), 1e-5);
+        // Cameras and lights look down -Z, and `up` picks the roll.
+        let mut e = head(
+            r#"{"at": "fly", "axis": "neg_z", "up": [1, 0, 0]}"#,
+            [0.0, 0.0, -5.0],
+            "{}",
+        );
+        near(at(&mut e, 0.0, "chin"), Vec3::NEG_Z, 1e-5);
+        near(at(&mut e, 0.0, "crown"), Vec3::X, 1e-5);
+    }
+
+    #[test]
+    fn look_at_follows_a_keyed_target_every_frame() {
+        let mut s: Scene = serde_json::from_str(
+            r#"{"nodes": {"head": {"constrain": [{"look_at": {"at": "fly"}}]},
+                "fly": {"transform": {"position": [0, 0, 3]}},
+                "nose": {"parent": "head", "transform": {"position": [0, 0, 1]}}}}"#,
+        )
+        .unwrap();
+        s.timeline = serde_json::from_str(
+            r#"{"duration": 1, "loop": "once", "tracks": {"f": {"target": "fly", "property": "position",
+                "keyframes": [{"t": 0, "value": [0, 0, 3]}, {"t": 1, "value": [-3, 0, 0]}]}}}"#,
+        )
+        .unwrap();
+        let mut e = Evaluator::new(&s);
+        near(at(&mut e, 0.0, "nose"), Vec3::Z, 1e-5);
+        near(at(&mut e, 1.0, "nose"), Vec3::NEG_X, 1e-5);
+        let mid = at(&mut e, 0.5, "nose");
+        near(mid, Vec3::new(-1.0, 0.0, 1.0).normalize(), 1e-3);
     }
 
     #[test]

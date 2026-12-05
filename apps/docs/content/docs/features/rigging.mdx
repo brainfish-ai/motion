@@ -55,6 +55,7 @@ On an SVG limb (a bone with `joints`), put `ik` on the last joint through `with`
 
 - `{"attach": {"to": "hand"}}` moves the node with `hand` as if it were parented there in the rest pose. Its own keyed motion still plays on top, so a spear can tilt in a moving hand. `"keep": "snap"` puts the node's origin on the target's.
 - `{"aim": {"at": "fly"}}` turns the node so its +x (or `"axis": "y"`) points at `fly`, plus `offset` degrees.
+- `{"look_at": {"at": "fly"}}` turns the node in 3D so its +z points at `fly`: a head, eyes, a turret or a spotlight. `axis` picks another axis (`x`, `y`, `z`, `neg_x`, `neg_y`, `neg_z`; cameras and lights look down `neg_z`). The node's up axis (+y, or +z when `axis` is along y) stays as close to `up` as it can (default `[0, 1, 0]`), so it doesn't roll as the target moves. `model.bones` lets a scene node drive a glTF joint, so a `look_at` on that node turns the joint (a character's head).
 - `{"limit": {"rotation": [-30, 40]}}` clamps the node's turn relative to its parent, in degrees.
 
 Each takes `influence` (0 to 1) to blend with the unconstrained pose. A node's constraints run after its parents' and after any IK or constraint that moves the nodes it reads. An `attach` to a hand waits for the arm's IK, and a hand's IK to a spear's grip waits for the spear's `attach`.
@@ -98,7 +99,7 @@ export default defineScene({
 - `goal(at, options)`: an empty goal node.
 - `ik(target, options)`: an `ik` block.
 - `limb(drawing, part, options)`: puts `ik` on an SVG limb's last joint.
-- `attach(to)`, `aim(at)`, `limit([min, max])`: constraints.
+- `attach(to)`, `aim(at)`, `lookAt(at)`, `limit([min, max])`: constraints.
 - `lag(track, { delay, overshoot, target })`: follow-through. It copies a track, trails it by `delay` seconds and springs it to overshoot by about `overshoot`, for a plume, a sleeve or a spear tip.
 - `hand.tracks(rig, [hand.pose("fist", 0), hand.pose("point", 1)])`: finger poses (`open`, `relaxed`, `fist`, `point`, `grip`, `pinch`) as `bend` tracks per finger.
 - `walk()` and `crowd()`: see [Walk cycles](/docs/guides/walk-cycle).
@@ -118,5 +119,7 @@ Rigging is in the CLI and the browser's authoring and WebGL2 bundles. `createPla
 <SchemaTable def="Keep" />
 <SchemaTable def="Aim" />
 <SchemaTable def="AimAxis" />
+<SchemaTable def="LookAt" />
+<SchemaTable def="LookAxis" />
 <SchemaTable def="Limit" />
 <SchemaTable def="Ground" />

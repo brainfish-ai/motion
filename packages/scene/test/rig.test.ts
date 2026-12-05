@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aim, attach, crowd, expect, goal, hand, ik, lag, limb, limit, svg, track, key, walk, type Vec3 } from "../src/index.ts";
+import { aim, attach, lookAt, crowd, expect, goal, hand, ik, lag, limb, limit, svg, track, key, walk, type Vec3 } from "../src/index.ts";
 
 const leg = `<svg viewBox="0 0 10 20"><g id="leg"><path d="M5 0 L5 20"/></g><circle id="hat" r="1"/></svg>`;
 
@@ -11,6 +11,7 @@ test("goal, ik and constraints build plain JSON", () => {
   assert.deepEqual(attach("hand", { influence: 0.5 }), { attach: { to: "hand", influence: 0.5 } });
   assert.deepEqual(aim("fly", { axis: "y" }), { aim: { at: "fly", axis: "y" } });
   assert.deepEqual(limit([-30, 30]), { limit: { rotation: [-30, 30] } });
+  assert.deepEqual(lookAt("fly", { axis: "neg_z", up: [0, 0, 1] }), { look_at: { at: "fly", axis: "neg_z", up: [0, 0, 1] } });
 });
 
 test("limb() puts ik on the last joint and svg() accepts joint overrides", () => {

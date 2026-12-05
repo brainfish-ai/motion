@@ -5,6 +5,33 @@ export interface GlbPart {
   /** The glTF mesh and node name: scene nodes pick it with `model.mesh`. */
   name: string;
   mesh: Mesh;
+  /**
+   * Morph targets (Blender shape keys): the whole mesh in another shape, with the same vertices
+   * in the same order. Written as offsets from `mesh` with their names in `extras.targetNames`,
+   * the names `model.morph` and `Player.setMorphWeights` take.
+   */
+  targets?: GlbTarget[];
+  /** Resting weight of each target, in order (default 0). */
+  weights?: number[];
+}
+
+export interface GlbTarget {
+  name: string;
+  /** Vertex positions of the target shape (`x, y, z` per vertex, like `Mesh.positions`). */
+  positions: Float32Array;
+  /** Its normals; offsets are left out when omitted, so lighting keeps the base shape's. */
+  normals?: Float32Array;
+}
+
+/** A clip that keys morph target weights: `model.animation` plays it like any glTF clip. */
+export interface GlbClip {
+  name: string;
+  /** Key times in seconds, shared by every part in `weights`. */
+  times: number[];
+  /** Per part name: one weight array per key, a weight per target. */
+  weights: Record<string, number[][]>;
+  /** Default `"LINEAR"`. */
+  interpolation?: "LINEAR" | "STEP";
 }
 
 export interface GlbOptions {
@@ -14,6 +41,8 @@ export interface GlbOptions {
    * bytes at sub-millimetre precision. Default true.
    */
   quantize?: boolean;
+  /** Clips that animate the parts' morph target weights. */
+  clips?: GlbClip[];
 }
 
 const pad4 = (n: number): number => (n + 3) & ~3;
@@ -25,12 +54,12 @@ export function toGlb(parts: GlbPart[], o: GlbOptions = {}): Uint8Array {
   let offset = 0;
   const views: Record<string, unknown>[] = [];
   const accessors: Record<string, unknown>[] = [];
-  const push = (data: Uint8Array, target: number, stride?: number): number => {
+  const push = (data: Uint8Array, target?: number, stride?: number): number => {
     const start = pad4(offset);
     if (start > offset) chunks.push(new Uint8Array(start - offset));
     chunks.push(data);
     offset = start + data.byteLength;
-    views.push({ buffer: 0, byteOffset: start, byteLength: data.byteLength, ...(stride ? { byteStride: stride } : {}), target });
+    views.push({ buffer: 0, byteOffset: start, byteLength: data.byteLength, ...(stride ? { byteStride: stride } : {}), ...(target ? { target } : {}) });
     return views.length - 1;
   };
   const meshes: Record<string, unknown>[] = [];
@@ -68,9 +97,56 @@ export function toGlb(parts: GlbPart[], o: GlbOptions = {}): Uint8Array {
     const idx = wide ? new Uint32Array(mesh.indices) : new Uint16Array(mesh.indices);
     const indices = accessors.length;
     accessors.push({ bufferView: push(new Uint8Array(idx.buffer), 34963), componentType: wide ? 5125 : 5123, count: idx.length, type: "SCALAR" });
-    meshes.push({ name, primitives: [{ attributes, indices, mode: 4 }] });
+    const primitive: Record<string, unknown> = { attributes, indices, mode: 4 };
+    const mesh_: Record<string, unknown> = { name, primitives: [primitive] };
+    const targets = parts[meshes.length].targets ?? [];
+    if (targets.length) {
+      // Offsets live in the same space as POSITION: divided by the quantization scale.
+      const scale = quant ? half : [1, 1, 1];
+      primitive.targets = targets.map((t) => {
+        if (t.positions.length !== count * 3) throw new Error(`morph target ${t.name} of ${name} has ${t.positions.length / 3} vertices, not ${count}`);
+        const d = new Float32Array(count * 3);
+        const lo = [Infinity, Infinity, Infinity];
+        const hi = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < count * 3; i++) {
+          const v = (t.positions[i] - mesh.positions[i]) / scale[i % 3];
+          d[i] = v;
+          lo[i % 3] = Math.min(lo[i % 3], v);
+          hi[i % 3] = Math.max(hi[i % 3], v);
+        }
+        const out: Record<string, number> = { POSITION: accessors.length };
+        accessors.push({ bufferView: push(new Uint8Array(d.buffer), 34962), componentType: 5126, count, type: "VEC3", min: lo, max: hi });
+        if (t.normals) {
+          const n = new Float32Array(count * 3);
+          for (let i = 0; i < count * 3; i++) n[i] = t.normals[i] - mesh.normals[i];
+          out.NORMAL = accessors.length;
+          accessors.push({ bufferView: push(new Uint8Array(n.buffer), 34962), componentType: 5126, count, type: "VEC3" });
+        }
+        return out;
+      });
+      mesh_.weights = targets.map((_, k) => parts[meshes.length].weights?.[k] ?? 0);
+      mesh_.extras = { targetNames: targets.map((t) => t.name) };
+    }
+    meshes.push(mesh_);
     nodes.push(node);
   }
+  const animations = (o.clips ?? []).map((clip) => {
+    const samplers: Record<string, unknown>[] = [];
+    const channels: Record<string, unknown>[] = [];
+    const input = accessors.length;
+    accessors.push({ bufferView: push(new Uint8Array(new Float32Array(clip.times).buffer)), componentType: 5126, count: clip.times.length, type: "SCALAR", min: [Math.min(...clip.times)], max: [Math.max(...clip.times)] });
+    for (const [part, keys] of Object.entries(clip.weights)) {
+      const node = parts.findIndex((p) => p.name === part);
+      const n = parts[node]?.targets?.length ?? 0;
+      if (node < 0 || !n) throw new Error(`clip ${clip.name}: ${part} is not a part with morph targets`);
+      if (keys.length !== clip.times.length || keys.some((k) => k.length !== n)) throw new Error(`clip ${clip.name}: ${part} needs ${clip.times.length} keys of ${n} weights`);
+      const output = accessors.length;
+      accessors.push({ bufferView: push(new Uint8Array(new Float32Array(keys.flat()).buffer)), componentType: 5126, count: keys.length * n, type: "SCALAR" });
+      channels.push({ sampler: samplers.length, target: { node, path: "weights" } });
+      samplers.push({ input, output, interpolation: clip.interpolation ?? "LINEAR" });
+    }
+    return { name: clip.name, samplers, channels };
+  });
   const bin = new Uint8Array(pad4(offset));
   let at = 0;
   for (const c of chunks) {
@@ -87,6 +163,7 @@ export function toGlb(parts: GlbPart[], o: GlbOptions = {}): Uint8Array {
     bufferViews: views,
     buffers: [{ byteLength: bin.byteLength }],
   };
+  if (animations.length) json.animations = animations;
   if (quant) {
     json.extensionsUsed = ["KHR_mesh_quantization"];
     json.extensionsRequired = ["KHR_mesh_quantization"];
