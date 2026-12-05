@@ -2282,6 +2282,15 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
         if let Some(f) = m.fit {
             cx.range(format!("{mb}/fit"), "fit", f as f64, 0.001, 1000.0);
         }
+        if let Some(a) = &m.animation {
+            cx.range(
+                format!("{mb}/animation/speed"),
+                "animation speed",
+                a.speed as f64,
+                -100.0,
+                100.0,
+            );
+        }
         for (name, part) in &m.parts {
             let pb = format!("{mb}/parts/{name}");
             cx.range(format!("{pb}/noise"), "noise", part.noise as f64, 0.0, 1.0);
@@ -3764,19 +3773,22 @@ mod tests {
     fn splat_meshes_are_checked_and_count_as_content() {
         let ok = issues(
             json!({"nodes": {"s": {"splats": {"meshes": [{"src": "a.glb",
-                "parts": {"body": {"color": "#fff", "noise": 0.2}}}]}}}}),
+                "parts": {"body": {"color": "#fff", "noise": 0.2}},
+                "animation": {"clip": "walk", "speed": 1.5}}]}}}}),
             Mode::Final,
         );
         assert!(ok.is_empty(), "{ok:?}");
         let bad = issues(
             json!({"nodes": {"s": {"splats": {"meshes": [{"src": "a.glb", "scale": 0,
-                "spacing": 9, "parts": {"p": {"noise": 3}}}]}}}}),
+                "spacing": 9, "parts": {"p": {"noise": 3}},
+                "animation": {"clip": "walk", "speed": 500}}]}}}}),
             Mode::Final,
         );
         for p in [
             "/nodes/s/splats/meshes/0/scale",
             "/nodes/s/splats/meshes/0/spacing",
             "/nodes/s/splats/meshes/0/parts/p/noise",
+            "/nodes/s/splats/meshes/0/animation/speed",
         ] {
             assert!(
                 bad.iter().any(|i| i.path == p && i.code == "out_of_range"),
