@@ -15,7 +15,8 @@ pub struct Vertex {
     /// Second UV set (glTF `TEXCOORD_1`, used by `occlusion_map`); a copy
     /// of `uv` for generated geometry.
     pub uv1: [f32; 2],
-    /// MikkTSpace tangent (xyz) and bitangent sign (w), for `normal_map`.
+    /// Tangent (xyz) and bitangent sign (w), for `normal_map`; the bitangent
+    /// is `cross(normal, tangent) * w`, as glTF `TANGENT`.
     /// All zero until [`generate_tangents`] fills it (or a glTF file has
     /// `TANGENT`).
     pub tangent: [f32; 4],
@@ -34,41 +35,75 @@ impl Vertex {
     }
 }
 
-/// Fill `tangent` for built-in geometry: per-vertex sums of each
-/// triangle's UV direction (Lengyel's method), made perpendicular to the
-/// normal. Smooth, UV-parametrised shapes need nothing more, and it keeps
-/// the lean player small (glTF models use [`generate_tangents`]).
+/// Fill `tangent` (xyz, bitangent sign in w) from positions, normals and
+/// `uv`: each triangle's UV direction (Lengyel's method), summed per vertex
+/// weighted by the triangle's angle there, then made perpendicular to the
+/// normal. The bitangent is `cross(normal, tangent) * w` and runs up the
+/// image (V flipped), as glTF `TANGENT`. Close to MikkTSpace on smooth,
+/// UV-mapped meshes at a fraction of its size; it expects meshes split at
+/// UV seams (glTF exporters do), as a vertex shared across a seam would
+/// average its two sides.
 pub fn simple_tangents(vertices: &mut [Vertex], indices: &[u32]) {
     let n = vertices.len();
     if indices.iter().any(|&i| i as usize >= n) {
         return;
     }
+    // Vertices with the same position, normal and UV (unindexed meshes
+    // repeat them per triangle) share one tangent, as in MikkTSpace.
+    let key = |i: usize| {
+        let v = &vertices[i];
+        let [p, q, u] =
+            [&v.position[..], &v.normal[..], &v.uv[..]].map(|a| a.iter().map(|x| x.to_bits()));
+        let mut k = [0u32; 8];
+        for (d, s) in k.iter_mut().zip(p.chain(q).chain(u)) {
+            *d = s;
+        }
+        k
+    };
+    let mut order: Vec<u32> = (0..n as u32).collect();
+    order.sort_unstable_by_key(|&i| key(i as usize));
+    let mut rep = vec![0usize; n];
+    for (j, &i) in order.iter().enumerate() {
+        let same = j > 0 && key(order[j - 1] as usize) == key(i as usize);
+        rep[i as usize] = if same {
+            rep[order[j - 1] as usize]
+        } else {
+            i as usize
+        };
+    }
     let mut t = vec![Vec3::ZERO; n];
     let mut b = vec![Vec3::ZERO; n];
     for f in indices.chunks_exact(3) {
-        let [i0, i1, i2] = [f[0], f[1], f[2]].map(|i| i as usize);
-        let p = |i: usize| Vec3::from(vertices[i].position);
-        // V flipped, as in `generate_tangents`: the bitangent runs up the image.
-        let uv = |i: usize| [vertices[i].uv[0], 1.0 - vertices[i].uv[1]];
-        let (e1, e2) = (p(i1) - p(i0), p(i2) - p(i0));
-        let ([u0, v0], [u1, v1], [u2, v2]) = (uv(i0), uv(i1), uv(i2));
-        let (du1, dv1, du2, dv2) = (u1 - u0, v1 - v0, u2 - u0, v2 - v0);
+        let c = [f[0], f[1], f[2]].map(|i| i as usize);
+        let p = c.map(|i| Vec3::from(vertices[i].position));
+        let uv = c.map(|i| [vertices[i].uv[0], 1.0 - vertices[i].uv[1]]);
+        let (e1, e2) = (p[1] - p[0], p[2] - p[0]);
+        let (du1, dv1) = (uv[1][0] - uv[0][0], uv[1][1] - uv[0][1]);
+        let (du2, dv2) = (uv[2][0] - uv[0][0], uv[2][1] - uv[0][1]);
         let det = du1 * dv2 - du2 * dv1;
         if det.abs() < 1e-12 {
             continue;
         }
         let r = 1.0 / det;
-        let (ft, fb) = ((e1 * dv2 - e2 * dv1) * r, (e2 * du1 - e1 * du2) * r);
-        for i in [i0, i1, i2] {
-            t[i] += ft;
-            b[i] += fb;
+        let ft = ((e1 * dv2 - e2 * dv1) * r).normalize_or_zero();
+        let fb = ((e2 * du1 - e1 * du2) * r).normalize_or_zero();
+        for k in 0..3 {
+            let (a, o) = (p[(k + 1) % 3] - p[k], p[(k + 2) % 3] - p[k]);
+            let w = a
+                .normalize_or_zero()
+                .dot(o.normalize_or_zero())
+                .clamp(-1.0, 1.0)
+                .acos();
+            t[rep[c[k]]] += ft * w;
+            b[rep[c[k]]] += fb * w;
         }
     }
     for (k, v) in vertices.iter_mut().enumerate() {
+        let (tk, bk) = (t[rep[k]], b[rep[k]]);
         let nrm = Vec3::from(v.normal);
-        let tt = (t[k] - nrm * nrm.dot(t[k])).normalize_or_zero();
+        let tt = (tk - nrm * nrm.dot(tk)).normalize_or_zero();
         if tt != Vec3::ZERO {
-            let w = if nrm.cross(tt).dot(b[k]) < 0.0 {
+            let w = if nrm.cross(tt).dot(bk) < 0.0 {
                 -1.0
             } else {
                 1.0
@@ -76,63 +111,6 @@ pub fn simple_tangents(vertices: &mut [Vertex], indices: &[u32]) {
             v.tangent = [tt.x, tt.y, tt.z, w];
         }
     }
-}
-
-/// Fill `tangent` with MikkTSpace tangents (the convention normal-map
-/// bakers such as Blender use), from positions, normals and `uv`; the
-/// bitangent is `cross(normal, tangent) * w`, as glTF `TANGENT`. A vertex
-/// shared by faces takes the last face's tangent, so meshes should be split
-/// at UV seams (glTF exporters do).
-#[cfg(feature = "models")]
-pub fn generate_tangents(vertices: &mut [Vertex], indices: &[u32]) {
-    struct G<'a> {
-        v: &'a mut [Vertex],
-        i: &'a [u32],
-    }
-    impl G<'_> {
-        fn at(&self, face: usize, vert: usize) -> &Vertex {
-            &self.v[self.i[face * 3 + vert] as usize]
-        }
-    }
-    impl bevy_mikktspace::Geometry for G<'_> {
-        fn num_faces(&self) -> usize {
-            self.i.len() / 3
-        }
-        fn num_vertices_of_face(&self, _: usize) -> usize {
-            3
-        }
-        fn position(&self, face: usize, vert: usize) -> [f32; 3] {
-            self.at(face, vert).position
-        }
-        fn normal(&self, face: usize, vert: usize) -> [f32; 3] {
-            self.at(face, vert).normal
-        }
-        fn tex_coord(&self, face: usize, vert: usize) -> [f32; 2] {
-            // Scene and glTF UVs run down the image; Blender's (and so the
-            // bakers') run up. Flipping V makes the bitangent point up the
-            // image, so green is "up" (glTF / OpenGL normal maps).
-            let [u, v] = self.at(face, vert).uv;
-            [u, 1.0 - v]
-        }
-        fn set_tangent(
-            &mut self,
-            t: Option<bevy_mikktspace::TangentSpace>,
-            face: usize,
-            vert: usize,
-        ) {
-            if let Some(t) = t {
-                let k = self.i[face * 3 + vert] as usize;
-                self.v[k].tangent = t.tangent_encoded();
-            }
-        }
-    }
-    if indices.iter().any(|&i| i as usize >= vertices.len()) {
-        return;
-    }
-    let _ = bevy_mikktspace::generate_tangents(&mut G {
-        v: vertices,
-        i: indices,
-    });
 }
 
 /// Triangle mesh plus its bounding sphere radius (centered at the origin).
@@ -603,40 +581,6 @@ mod tests {
                 let dp = Vec3::from(o.position) - Vec3::from(v.position);
                 assert!(b.dot(dp) > 0.0);
             }
-        }
-    }
-
-    /// The built-in shortcut agrees with MikkTSpace on smooth shapes.
-    #[cfg(feature = "models")]
-    #[test]
-    fn simple_tangents_match_mikktspace() {
-        for src in [
-            r#"{"plane":{}}"#,
-            r#"{"sphere":{"segments":32}}"#,
-            r#"{"torus":{}}"#,
-        ] {
-            let g: Geometry = serde_json::from_str(src).unwrap();
-            let (mut a, mut b) = (build(&g), build(&g));
-            simple_tangents(&mut a.vertices, &a.indices);
-            generate_tangents(&mut b.vertices, &b.indices);
-            let close = a
-                .vertices
-                .iter()
-                .zip(&b.vertices)
-                .filter(|(x, y)| {
-                    let (tx, ty) = (
-                        Vec3::from_slice(&x.tangent[..3]),
-                        Vec3::from_slice(&y.tangent[..3]),
-                    );
-                    tx.dot(ty) > 0.95 && x.tangent[3] == y.tangent[3]
-                })
-                .count();
-            // Seams and poles may differ.
-            assert!(
-                close * 10 >= a.vertices.len() * 9,
-                "{src}: {close}/{}",
-                a.vertices.len()
-            );
         }
     }
 }

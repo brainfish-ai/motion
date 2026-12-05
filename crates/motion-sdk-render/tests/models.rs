@@ -148,7 +148,7 @@ fn uv_quad(tangent: Option<[f32; 4]>) -> Vec<u8> {
 }
 
 #[test]
-fn generates_mikktspace_tangents_or_keeps_the_files() {
+fn generates_tangents_or_keeps_the_files() {
     // No TANGENT: generated, along +u (x) with the bitangent cross(n, t) * w
     // pointing up the image (+y), as glTF expects.
     let m = Model::parse(&uv_quad(None), &mut no_files).unwrap();

@@ -899,7 +899,9 @@ impl Renderer {
     }
 
     #[cfg(feature = "models")]
-    fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
+    /// Store an already parsed model for `src` (tests that tweak models).
+    #[doc(hidden)]
+    pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
         self.meshes.insert_model(src, model);
         self.meshes.rebuild(
             &self.gpu.device,

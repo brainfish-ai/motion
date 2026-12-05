@@ -345,6 +345,15 @@ impl Model {
         out
     }
 
+    /// Recompute every part's rest-pose tangents with `f(vertices, indices)`.
+    /// For comparing tangent generators (see `tests/tangent_compare.rs`).
+    #[doc(hidden)]
+    pub fn retangent(&mut self, f: &dyn Fn(&mut [Vertex], &[u32])) {
+        for p in &mut self.parts {
+            f(&mut p.vertices, &p.indices);
+        }
+    }
+
     /// [`Model::select`] with morph target weights overridden by `morph`
     /// (by target name or index).
     pub fn select_morphed(
@@ -972,9 +981,9 @@ impl Gltf<'_> {
             if normals.is_none() {
                 smooth_normals(&mut local, &indices);
             }
-            // glTF: without TANGENT, MikkTSpace tangents from the UVs.
+            // glTF: without TANGENT, tangents from the UVs.
             if tangents.is_none() && uvs.is_some() {
-                crate::geometry::generate_tangents(&mut local, &indices);
+                crate::geometry::simple_tangents(&mut local, &indices);
             }
             if flip && weights.is_empty() {
                 for t in indices.chunks_exact_mut(3) {
