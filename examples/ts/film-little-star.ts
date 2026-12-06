@@ -336,7 +336,7 @@ const short = film({
             shot("joy", {
               name: "glow", duration: 4, focus: [0.25, 0.8, 0.3],
               note: "Over the star: Pip laughs at the mess, and the star glows a little brighter.",
-              camera: { position: [0.95, 0.68, 2.25], target: [0.1, 0.9, 0], focal_length: 45 },
+              camera: { position: [1.2, 0.8, 2.9], target: [0.1, 1.05, 0], focal_length: 40 },
               cast: [act(pip, { clip: "idle", face: "smile" }, at(-0.1, 0, 0, 15)), act(star, { glow: 2.5 }, at(0.45, 0.55, 0.6, -35))],
               tracks: { ...starGlow([[0, 2.5], [1.2, 2.5], [3.6, 7]]), float: pos("star/body", [[0, [0, 0, 0], "ease_in_out_sine"], [4, [0, 0.12, 0]]]), blink: blink(1.6) },
               beats: [{ name: "brighter", at: 1.6, caption: "When Pip laughed, it shone a little brighter." }],

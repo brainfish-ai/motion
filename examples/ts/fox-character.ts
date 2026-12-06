@@ -46,6 +46,7 @@ import {
   type SDF,
   type GlbJoint,
   type GlbJointKeys,
+  type GlbSkin,
   type Mesh,
   type Poly,
   type V3,
@@ -173,7 +174,7 @@ export const skeleton: GlbJoint[] = [
 /** The torso as one soft shape, and the cream bib down its front. */
 function torsoAndChest(): [Poly, Poly] {
   const f = sdUnion(0.08, sdEllipsoid([0, 0.37, 0], [0.19, 0.15, 0.17]), sdEllipsoid([0, 0.5, 0.005], [0.14, 0.13, 0.13]), sdCapsule([0, 0.5, 0], [0, 0.64, 0], 0.08));
-  const body = sculpt(f, [-0.25, 0.18, -0.24], [0.25, 0.7, 0.24], 0.01);
+  const body = sculpt(f, [-0.25, 0.18, -0.24], [0.25, 0.7, 0.24], 0.014);
   const [bib, fur] = split(body, f, (x, y, z) => Math.max((x / 0.11) ** 2 + ((y - 0.43) / (y < 0.43 ? 0.15 : 0.19)) ** 2 - 1, (0.05 - z) * 10));
   return [fur, bib];
 }
@@ -212,7 +213,7 @@ function tailAndTip(): [Poly, Poly] {
   const segs: SDF[] = [];
   for (let i = 0; i < TAIL.length - 1; i++) segs.push(sdCapsule(TAIL[i], TAIL[i + 1], TAIL_R[i], TAIL_R[i + 1]));
   const f = sdUnion(0.06, ...segs);
-  const tail = sculpt(f, [-0.45, 0.1, -0.6], [0.2, 0.85, -0.03], 0.01);
+  const tail = sculpt(f, [-0.45, 0.1, -0.6], [0.2, 0.85, -0.03], 0.014);
   const tip = TAIL[TAIL.length - 2];
   const [cream, fur] = split(tail, f, (x, y, z) => Math.hypot(x - tip[0], y - tip[1], z - tip[2]) - 0.12);
   return [fur, cream];
@@ -301,22 +302,42 @@ function clips() {
 
 /** Body parts and the material each one wears. */
 export const BODY_PARTS = {
-  torso: "fur",
-  chest: "cream",
-  arms: "fur",
-  paws: "socks",
-  legs: "fur",
-  feet: "socks",
-  tail: "fur",
-  tail_tip: "cream",
+  fur: "fur",
+  cream: "cream",
+  socks: "socks",
   pack: "pack",
-  pack_flap: "pack_dark",
-  straps: "pack_dark",
+  pack_trim: "pack_dark",
 } as const;
+
+type Part = { name: string; mesh: Mesh; skin: GlbSkin };
+
+/** One part from several that wear the same material, so a take is a handful of draws, not one per limb. */
+function combine(name: string, parts: Part[]): Part {
+  const cat = <T extends Float32Array | Uint8Array>(make: (n: number) => T, get: (q: Part) => T): T => {
+    const out = make(parts.reduce((n, q) => n + get(q).length, 0));
+    let o = 0;
+    for (const q of parts) (out.set(get(q), o), (o += get(q).length));
+    return out;
+  };
+  const indices = new Uint32Array(parts.reduce((n, q) => n + q.mesh.indices.length, 0));
+  let o = 0;
+  let base = 0;
+  for (const q of parts) {
+    for (let i = 0; i < q.mesh.indices.length; i++) indices[o + i] = q.mesh.indices[i] + base;
+    o += q.mesh.indices.length;
+    base += q.mesh.positions.length / 3;
+  }
+  const f32 = (n: number) => new Float32Array(n);
+  return {
+    name,
+    mesh: { positions: cat(f32, (q) => q.mesh.positions), normals: cat(f32, (q) => q.mesh.normals), uvs: cat(f32, (q) => q.mesh.uvs), indices },
+    skin: { joints: cat((n) => new Uint8Array(n), (q) => q.skin.joints as Uint8Array), weights: cat(f32, (q) => q.skin.weights) },
+  };
+}
 
 /** The body: parts in `BODY_PARTS`; clips `idle`, `wave`, `cheer`, `shrug`, `walk`. */
 export function foxBody(): Uint8Array {
-  const part = (name: string, p: Poly, bones: string[], blend = 0.05) => {
+  const part = (name: string, p: Poly, bones: string[], blend = 0.05): Part => {
     const m = mesh(p);
     return { name, mesh: m, skin: skinWeights(m, skeleton, bones, blend) };
   };
@@ -326,17 +347,11 @@ export function foxBody(): Uint8Array {
   const [tailFur, tailCream] = tailAndTip();
   return toGlb(
     [
-      part("torso", torsoFur, ["spine"]),
-      part("chest", bib, ["spine"]),
-      part("arms", arms(), armBones, 0.03),
-      part("paws", paws(), ["wrist_l", "wrist_r"]),
-      part("legs", legs(), ["leg_l", "leg_r"]),
-      part("feet", feet(), ["foot_l", "foot_r"]),
-      part("tail", tailFur, tailBones, 0.08),
-      part("tail_tip", tailCream, tailBones, 0.08),
+      combine("fur", [part("torso", torsoFur, ["spine"]), part("arms", arms(), armBones, 0.03), part("legs", legs(), ["leg_l", "leg_r"]), part("tail", tailFur, tailBones, 0.08)]),
+      combine("cream", [part("chest", bib, ["spine"]), part("tail_tip", tailCream, tailBones, 0.08)]),
+      combine("socks", [part("paws", paws(), ["wrist_l", "wrist_r"]), part("feet", feet(), ["foot_l", "foot_r"])]),
       part("pack", pack(), ["spine"]),
-      part("pack_flap", packFlap(), ["spine"]),
-      part("straps", straps(), ["spine"]),
+      combine("pack_trim", [part("pack_flap", packFlap(), ["spine"]), part("straps", straps(), ["spine"])]),
     ],
     { skeleton, clips: clips() },
   );
@@ -370,8 +385,7 @@ function ear(s: number, grow = 0, from = 0, flat = 0.42, dz = 0): Poly {
 }
 
 export const HEAD_PARTS = {
-  head: "fur",
-  ears: "fur",
+  fur: "fur",
   ear_tips: "socks",
   ear_inner: "ear_inner",
   muzzle: "cream",
@@ -403,7 +417,7 @@ export function foxHead(): Uint8Array {
     sdEllipsoid(m, [0.12, 0.08, 0.11]),
     ...tufts,
   );
-  const headPoly = sculpt(shapeF, [-0.45, -0.1, -0.4], [0.45, 0.65, 0.45], 0.0105);
+  const headPoly = sculpt(shapeF, [-0.45, -0.1, -0.4], [0.45, 0.65, 0.45], 0.013);
   // Cream from the snout and chin up the cheeks to the tufts; orange runs down the bridge of the nose.
   const [mask, skull] = split(headPoly, shapeF, (x, y, z) => {
     const u = Math.hypot(x, 0.004) / HEAD[0];
@@ -445,8 +459,7 @@ export function foxHead(): Uint8Array {
   const worry = shape(brows, "worry", ([x, y, z]) => [x, y + 0.012 + (0.13 - Math.abs(x)) * 0.35, z]);
 
   return toGlb([
-    { name: "head", mesh: mesh(skull) },
-    { name: "ears", mesh: mesh(ears) },
+    { name: "fur", mesh: mesh(merge(skull, ears)) },
     { name: "ear_tips", mesh: mesh(earTips) },
     { name: "ear_inner", mesh: mesh(earInner) },
     { name: "muzzle", mesh: mesh(mask) },

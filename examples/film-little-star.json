@@ -269,10 +269,6 @@
       "roughness": 0.6,
       "clearcoat": 0.4
     },
-    "wood": {
-      "color": "#a06a44",
-      "roughness": 0.8
-    },
     "bark": {
       "color": "#7a5236",
       "roughness": 0.95,
@@ -311,10 +307,6 @@
     "pot": {
       "color": "#d9774a",
       "roughness": 0.75
-    },
-    "soil": {
-      "color": "#6a4a36",
-      "roughness": 1
     },
     "star_eye": {
       "color": "#2a1a10",
@@ -605,16 +597,16 @@
       "duration": 4,
       "camera": {
         "position": [
-          0.95,
-          0.68,
-          2.25
+          1.2,
+          0.8,
+          2.9
         ],
         "target": [
           0.1,
-          0.9,
+          1.05,
           0
         ],
-        "focal_length": 45
+        "focal_length": 40
       },
       "name": "joy/glow"
     },
@@ -77382,13 +77374,13 @@
       },
       "parent": "pip__hill_establish"
     },
-    "pip__hill_establish__body_torso": {
+    "pip__hill_establish__body_fur": {
       "parent": "pip__hill_establish__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "idle",
               "offset": 0
@@ -77398,13 +77390,13 @@
         "material": "fur"
       }
     },
-    "pip__hill_establish__body_chest": {
+    "pip__hill_establish__body_cream": {
       "parent": "pip__hill_establish__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "idle",
               "offset": 0
@@ -77414,29 +77406,13 @@
         "material": "cream"
       }
     },
-    "pip__hill_establish__body_arms": {
+    "pip__hill_establish__body_socks": {
       "parent": "pip__hill_establish__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_establish__body_paws": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "idle",
               "offset": 0
@@ -77444,70 +77420,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__hill_establish__body_legs": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_establish__body_feet": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_establish__body_tail": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_establish__body_tail_tip": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__hill_establish__body_pack": {
@@ -77526,29 +77438,13 @@
         "material": "pack"
       }
     },
-    "pip__hill_establish__body_pack_flap": {
+    "pip__hill_establish__body_pack_trim": {
       "parent": "pip__hill_establish__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__hill_establish__body_straps": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "idle",
               "offset": 0
@@ -77573,25 +77469,13 @@
         ]
       }
     },
-    "pip__hill_establish__head_head": {
+    "pip__hill_establish__head_fur": {
       "parent": "pip__hill_establish__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_establish__head_ears": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -77759,13 +77643,13 @@
       },
       "parent": "pip__hill_longing"
     },
-    "pip__hill_longing__body_torso": {
+    "pip__hill_longing__body_fur": {
       "parent": "pip__hill_longing__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "idle",
               "offset": -6
@@ -77775,13 +77659,13 @@
         "material": "fur"
       }
     },
-    "pip__hill_longing__body_chest": {
+    "pip__hill_longing__body_cream": {
       "parent": "pip__hill_longing__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "idle",
               "offset": -6
@@ -77791,29 +77675,13 @@
         "material": "cream"
       }
     },
-    "pip__hill_longing__body_arms": {
+    "pip__hill_longing__body_socks": {
       "parent": "pip__hill_longing__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_longing__body_paws": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "idle",
               "offset": -6
@@ -77821,70 +77689,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__hill_longing__body_legs": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_longing__body_feet": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_longing__body_tail": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_longing__body_tail_tip": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__hill_longing__body_pack": {
@@ -77903,29 +77707,13 @@
         "material": "pack"
       }
     },
-    "pip__hill_longing__body_pack_flap": {
+    "pip__hill_longing__body_pack_trim": {
       "parent": "pip__hill_longing__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__hill_longing__body_straps": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "idle",
               "offset": -6
@@ -77950,25 +77738,13 @@
         ]
       }
     },
-    "pip__hill_longing__head_head": {
+    "pip__hill_longing__head_fur": {
       "parent": "pip__hill_longing__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_longing__head_ears": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -78676,13 +78452,13 @@
       },
       "parent": "pip__landing_surprise"
     },
-    "pip__landing_surprise__body_torso": {
+    "pip__landing_surprise__body_fur": {
       "parent": "pip__landing_surprise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "idle",
               "offset": -17
@@ -78692,13 +78468,13 @@
         "material": "fur"
       }
     },
-    "pip__landing_surprise__body_chest": {
+    "pip__landing_surprise__body_cream": {
       "parent": "pip__landing_surprise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "idle",
               "offset": -17
@@ -78708,29 +78484,13 @@
         "material": "cream"
       }
     },
-    "pip__landing_surprise__body_arms": {
+    "pip__landing_surprise__body_socks": {
       "parent": "pip__landing_surprise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__landing_surprise__body_paws": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "idle",
               "offset": -17
@@ -78738,70 +78498,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__landing_surprise__body_legs": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__landing_surprise__body_feet": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__landing_surprise__body_tail": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__landing_surprise__body_tail_tip": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__landing_surprise__body_pack": {
@@ -78820,29 +78516,13 @@
         "material": "pack"
       }
     },
-    "pip__landing_surprise__body_pack_flap": {
+    "pip__landing_surprise__body_pack_trim": {
       "parent": "pip__landing_surprise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__landing_surprise__body_straps": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "idle",
               "offset": -17
@@ -78867,25 +78547,13 @@
         ]
       }
     },
-    "pip__landing_surprise__head_head": {
+    "pip__landing_surprise__head_fur": {
       "parent": "pip__landing_surprise__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__landing_surprise__head_ears": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -79053,13 +78721,13 @@
       },
       "parent": "pip__tree_meet"
     },
-    "pip__tree_meet__body_torso": {
+    "pip__tree_meet__body_fur": {
       "parent": "pip__tree_meet__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "wave",
               "offset": -20
@@ -79069,13 +78737,13 @@
         "material": "fur"
       }
     },
-    "pip__tree_meet__body_chest": {
+    "pip__tree_meet__body_cream": {
       "parent": "pip__tree_meet__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "wave",
               "offset": -20
@@ -79085,29 +78753,13 @@
         "material": "cream"
       }
     },
-    "pip__tree_meet__body_arms": {
+    "pip__tree_meet__body_socks": {
       "parent": "pip__tree_meet__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_meet__body_paws": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "wave",
               "offset": -20
@@ -79115,70 +78767,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__tree_meet__body_legs": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_meet__body_feet": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_meet__body_tail": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_meet__body_tail_tip": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__tree_meet__body_pack": {
@@ -79197,29 +78785,13 @@
         "material": "pack"
       }
     },
-    "pip__tree_meet__body_pack_flap": {
+    "pip__tree_meet__body_pack_trim": {
       "parent": "pip__tree_meet__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_meet__body_straps": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "wave",
               "offset": -20
@@ -79244,25 +78816,13 @@
         ]
       }
     },
-    "pip__tree_meet__head_head": {
+    "pip__tree_meet__head_fur": {
       "parent": "pip__tree_meet__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_meet__head_ears": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -79707,13 +79267,13 @@
       },
       "parent": "pip__tree_hop"
     },
-    "pip__tree_hop__body_torso": {
+    "pip__tree_hop__body_fur": {
       "parent": "pip__tree_hop__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "idle",
               "offset": -26
@@ -79723,13 +79283,13 @@
         "material": "fur"
       }
     },
-    "pip__tree_hop__body_chest": {
+    "pip__tree_hop__body_cream": {
       "parent": "pip__tree_hop__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "idle",
               "offset": -26
@@ -79739,29 +79299,13 @@
         "material": "cream"
       }
     },
-    "pip__tree_hop__body_arms": {
+    "pip__tree_hop__body_socks": {
       "parent": "pip__tree_hop__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_hop__body_paws": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "idle",
               "offset": -26
@@ -79769,70 +79313,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__tree_hop__body_legs": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_hop__body_feet": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_hop__body_tail": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_hop__body_tail_tip": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__tree_hop__body_pack": {
@@ -79851,29 +79331,13 @@
         "material": "pack"
       }
     },
-    "pip__tree_hop__body_pack_flap": {
+    "pip__tree_hop__body_pack_trim": {
       "parent": "pip__tree_hop__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_hop__body_straps": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "idle",
               "offset": -26
@@ -79898,25 +79362,13 @@
         ]
       }
     },
-    "pip__tree_hop__head_head": {
+    "pip__tree_hop__head_fur": {
       "parent": "pip__tree_hop__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_hop__head_ears": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -80354,13 +79806,13 @@
       },
       "parent": "pip__tree_toss"
     },
-    "pip__tree_toss__body_torso": {
+    "pip__tree_toss__body_fur": {
       "parent": "pip__tree_toss__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "wave",
               "offset": -31
@@ -80370,13 +79822,13 @@
         "material": "fur"
       }
     },
-    "pip__tree_toss__body_chest": {
+    "pip__tree_toss__body_cream": {
       "parent": "pip__tree_toss__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "wave",
               "offset": -31
@@ -80386,29 +79838,13 @@
         "material": "cream"
       }
     },
-    "pip__tree_toss__body_arms": {
+    "pip__tree_toss__body_socks": {
       "parent": "pip__tree_toss__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_toss__body_paws": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "wave",
               "offset": -31
@@ -80416,70 +79852,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__tree_toss__body_legs": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_toss__body_feet": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_toss__body_tail": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_toss__body_tail_tip": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__tree_toss__body_pack": {
@@ -80498,29 +79870,13 @@
         "material": "pack"
       }
     },
-    "pip__tree_toss__body_pack_flap": {
+    "pip__tree_toss__body_pack_trim": {
       "parent": "pip__tree_toss__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_toss__body_straps": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "wave",
               "offset": -31
@@ -80545,25 +79901,13 @@
         ]
       }
     },
-    "pip__tree_toss__head_head": {
+    "pip__tree_toss__head_fur": {
       "parent": "pip__tree_toss__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_toss__head_ears": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -81008,13 +80352,13 @@
       },
       "parent": "pip__tree_bonk"
     },
-    "pip__tree_bonk__body_torso": {
+    "pip__tree_bonk__body_fur": {
       "parent": "pip__tree_bonk__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "shrug",
               "offset": -34
@@ -81024,13 +80368,13 @@
         "material": "fur"
       }
     },
-    "pip__tree_bonk__body_chest": {
+    "pip__tree_bonk__body_cream": {
       "parent": "pip__tree_bonk__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "shrug",
               "offset": -34
@@ -81040,29 +80384,13 @@
         "material": "cream"
       }
     },
-    "pip__tree_bonk__body_arms": {
+    "pip__tree_bonk__body_socks": {
       "parent": "pip__tree_bonk__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_bonk__body_paws": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "shrug",
               "offset": -34
@@ -81070,70 +80398,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__tree_bonk__body_legs": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_bonk__body_feet": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_bonk__body_tail": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_bonk__body_tail_tip": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__tree_bonk__body_pack": {
@@ -81152,29 +80416,13 @@
         "material": "pack"
       }
     },
-    "pip__tree_bonk__body_pack_flap": {
+    "pip__tree_bonk__body_pack_trim": {
       "parent": "pip__tree_bonk__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_bonk__body_straps": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "shrug",
               "offset": -34
@@ -81199,25 +80447,13 @@
         ]
       }
     },
-    "pip__tree_bonk__head_head": {
+    "pip__tree_bonk__head_fur": {
       "parent": "pip__tree_bonk__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_bonk__head_ears": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -81662,13 +80898,13 @@
       },
       "parent": "pip__joy_glow"
     },
-    "pip__joy_glow__body_torso": {
+    "pip__joy_glow__body_fur": {
       "parent": "pip__joy_glow__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "idle",
               "offset": -37
@@ -81678,13 +80914,13 @@
         "material": "fur"
       }
     },
-    "pip__joy_glow__body_chest": {
+    "pip__joy_glow__body_cream": {
       "parent": "pip__joy_glow__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "idle",
               "offset": -37
@@ -81694,29 +80930,13 @@
         "material": "cream"
       }
     },
-    "pip__joy_glow__body_arms": {
+    "pip__joy_glow__body_socks": {
       "parent": "pip__joy_glow__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_glow__body_paws": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "idle",
               "offset": -37
@@ -81724,70 +80944,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__joy_glow__body_legs": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_glow__body_feet": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_glow__body_tail": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_glow__body_tail_tip": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__joy_glow__body_pack": {
@@ -81806,29 +80962,13 @@
         "material": "pack"
       }
     },
-    "pip__joy_glow__body_pack_flap": {
+    "pip__joy_glow__body_pack_trim": {
       "parent": "pip__joy_glow__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__joy_glow__body_straps": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "idle",
               "offset": -37
@@ -81853,25 +80993,13 @@
         ]
       }
     },
-    "pip__joy_glow__head_head": {
+    "pip__joy_glow__head_fur": {
       "parent": "pip__joy_glow__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_glow__head_ears": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -82316,13 +81444,13 @@
       },
       "parent": "pip__joy_rise"
     },
-    "pip__joy_rise__body_torso": {
+    "pip__joy_rise__body_fur": {
       "parent": "pip__joy_rise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "cheer",
               "offset": -41
@@ -82332,13 +81460,13 @@
         "material": "fur"
       }
     },
-    "pip__joy_rise__body_chest": {
+    "pip__joy_rise__body_cream": {
       "parent": "pip__joy_rise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "cheer",
               "offset": -41
@@ -82348,29 +81476,13 @@
         "material": "cream"
       }
     },
-    "pip__joy_rise__body_arms": {
+    "pip__joy_rise__body_socks": {
       "parent": "pip__joy_rise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_rise__body_paws": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "cheer",
               "offset": -41
@@ -82378,70 +81490,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__joy_rise__body_legs": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_rise__body_feet": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_rise__body_tail": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_rise__body_tail_tip": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__joy_rise__body_pack": {
@@ -82460,29 +81508,13 @@
         "material": "pack"
       }
     },
-    "pip__joy_rise__body_pack_flap": {
+    "pip__joy_rise__body_pack_trim": {
       "parent": "pip__joy_rise__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__joy_rise__body_straps": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "cheer",
               "offset": -41
@@ -82507,25 +81539,13 @@
         ]
       }
     },
-    "pip__joy_rise__head_head": {
+    "pip__joy_rise__head_fur": {
       "parent": "pip__joy_rise__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_rise__head_ears": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -82999,13 +82019,13 @@
       },
       "parent": "pip__homeward_gift"
     },
-    "pip__homeward_gift__body_torso": {
+    "pip__homeward_gift__body_fur": {
       "parent": "pip__homeward_gift__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "idle",
               "offset": -47
@@ -83015,13 +82035,13 @@
         "material": "fur"
       }
     },
-    "pip__homeward_gift__body_chest": {
+    "pip__homeward_gift__body_cream": {
       "parent": "pip__homeward_gift__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "idle",
               "offset": -47
@@ -83031,29 +82051,13 @@
         "material": "cream"
       }
     },
-    "pip__homeward_gift__body_arms": {
+    "pip__homeward_gift__body_socks": {
       "parent": "pip__homeward_gift__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_gift__body_paws": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "idle",
               "offset": -47
@@ -83061,70 +82065,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__homeward_gift__body_legs": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_gift__body_feet": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_gift__body_tail": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_gift__body_tail_tip": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__homeward_gift__body_pack": {
@@ -83143,29 +82083,13 @@
         "material": "pack"
       }
     },
-    "pip__homeward_gift__body_pack_flap": {
+    "pip__homeward_gift__body_pack_trim": {
       "parent": "pip__homeward_gift__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__homeward_gift__body_straps": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "idle",
               "offset": -47
@@ -83190,25 +82114,13 @@
         ]
       }
     },
-    "pip__homeward_gift__head_head": {
+    "pip__homeward_gift__head_fur": {
       "parent": "pip__homeward_gift__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_gift__head_ears": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
@@ -83644,13 +82556,13 @@
       },
       "parent": "pip__homeward_title"
     },
-    "pip__homeward_title__body_torso": {
+    "pip__homeward_title__body_fur": {
       "parent": "pip__homeward_title__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "torso",
+            "mesh": "fur",
             "animation": {
               "clip": "idle",
               "offset": -53
@@ -83660,13 +82572,13 @@
         "material": "fur"
       }
     },
-    "pip__homeward_title__body_chest": {
+    "pip__homeward_title__body_cream": {
       "parent": "pip__homeward_title__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "chest",
+            "mesh": "cream",
             "animation": {
               "clip": "idle",
               "offset": -53
@@ -83676,29 +82588,13 @@
         "material": "cream"
       }
     },
-    "pip__homeward_title__body_arms": {
+    "pip__homeward_title__body_socks": {
       "parent": "pip__homeward_title__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "arms",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_title__body_paws": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "paws",
+            "mesh": "socks",
             "animation": {
               "clip": "idle",
               "offset": -53
@@ -83706,70 +82602,6 @@
           }
         },
         "material": "socks"
-      }
-    },
-    "pip__homeward_title__body_legs": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "legs",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_title__body_feet": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "feet",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_title__body_tail": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_title__body_tail_tip": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "tail_tip",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "cream"
       }
     },
     "pip__homeward_title__body_pack": {
@@ -83788,29 +82620,13 @@
         "material": "pack"
       }
     },
-    "pip__homeward_title__body_pack_flap": {
+    "pip__homeward_title__body_pack_trim": {
       "parent": "pip__homeward_title__rig",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/body.glb",
-            "mesh": "pack_flap",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__homeward_title__body_straps": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "straps",
+            "mesh": "pack_trim",
             "animation": {
               "clip": "idle",
               "offset": -53
@@ -83835,25 +82651,13 @@
         ]
       }
     },
-    "pip__homeward_title__head_head": {
+    "pip__homeward_title__head_fur": {
       "parent": "pip__homeward_title__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "head"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_title__head_ears": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ears"
+            "mesh": "fur"
           }
         },
         "material": "fur"
