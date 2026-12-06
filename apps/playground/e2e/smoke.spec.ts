@@ -353,6 +353,10 @@ test.describe("playground", () => {
     // examples/film-little-star.json (examples/ts/film-little-star.ts): 13
     // shots on one 60 s timeline, sets and takes switched by stepped scale
     // keys, the Pip models inlined from the docs site's public folder.
+    // SwiftShader draws this scene at well under one frame per second, so
+    // give it time and leave out the post stack and the particle systems:
+    // this test is about the cuts (sets and takes switching on the timeline).
+    test.setTimeout(360_000);
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");
     const repo = join(import.meta.dirname, "..", "..", "..");
@@ -362,14 +366,17 @@ test.describe("playground", () => {
       /"\/showcase\/pip\/(body|head|eyes)\.glb"/g,
       (_m, part: string) => JSON.stringify(pip(`${part}.glb`)),
     );
-    await page.evaluate((s) => window.motion.player!.load(s), JSON.parse(json));
+    const film = JSON.parse(json);
+    delete film.post;
+    for (const node of Object.values(film.nodes) as { particles?: unknown }[]) delete node.particles;
+    await page.evaluate((s) => window.motion.player!.load(s), film);
     await page.evaluate(() => window.motion.player!.pause());
     await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 3, undefined, { timeout: 60_000 });
-    const shots: Record<string, number> = { hill: 3, meet: 23, rise: 44, title: 57 };
+    const shots: Record<string, number> = { hill: 3, meet: 23, rise: 44 };
     const frames: Record<string, Buffer> = {};
     for (const [name, t] of Object.entries(shots)) {
       await page.evaluate((t) => window.motion.player!.seek(t), t);
-      await page.waitForTimeout(900);
+      await page.waitForFunction((f) => window.motion.frames > f + 1, await page.evaluate(() => window.motion.frames), { timeout: 90_000 });
       expect(await shoot(page, `${backend}-film-${name}`)).toBeGreaterThan(8);
       frames[name] = readFileSync(join(outDir, `${backend}-film-${name}.png`));
     }
