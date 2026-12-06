@@ -3,12 +3,16 @@
  * editor; not output of the Motion scene model).
  *
  * "Pip and the Little Star": a one-minute, warm feature-animation-style short
- * built with `film()` from @motion-sdk/scene/film. Original characters and
- * story; no outside music, characters or logos.
+ * built with `film()` from @motion-sdk/scene/film. Original characters,
+ * buildings and story; no outside music, characters or logos.
  *
- * Logline: when a tiny star tumbles out of the night sky into his meadow, a
- * lonely toy named Pip has to find a way to send it home, even though it
- * means saying goodbye.
+ * Logline: when a tiny star tumbles out of the evening sky into his school
+ * garden, a little fox named Pip has to find a way to send it home, even
+ * though it means saying goodbye.
+ *
+ * Look: a soft, plush storybook world in golden afternoon light. Pip is the
+ * hand-authored fox from examples/ts/fox-character.ts; the school, garden
+ * and meadow are hand-authored sets from examples/ts/storybook-sets.ts.
  *
  * Structure: setup (Pip alone on the hill), inciting moment (a star falls),
  * rising action (they meet; two failed tries to send it back up), climax (a
@@ -18,19 +22,20 @@
  * Every shot is staged on its own, the way an animated feature cheats each
  * setup: Pip and the star are built once (characters), and each shot casts
  * them with a take (a clip and an expression) and a spot. Clip and
- * expression changes land on cuts. The meadow and the old tree are sets that
- * only draw in the shots that use them.
+ * expression changes land on cuts. The meadow hill and the school garden are
+ * sets that only draw in the shots that use them.
  *
  *   node examples/ts/film-little-star.ts > film-little-star.json
  */
 import type { Material, Node, Track, Vec3 } from "@motion-sdk/scene";
 import { act, character, film, prop, set, type FilmShot, type Staging } from "@motion-sdk/scene/film";
-import { BODY_PARTS, HEAD_CENTER, HEAD_PARTS, NECK, PIP, pipMaterials } from "./pip-character.ts";
+import { BODY_PARTS, EYE_PARTS, FOX, HEAD_CENTER, HEAD_PARTS, NECK, foxMaterials } from "./fox-character.ts";
+import { gardenSet, hillSet, storybookMaterials } from "./storybook-sets.ts";
 
 // ---------------------------------------------------------------------------
 // Characters
 
-type PipClip = "idle" | "wave" | "cheer" | "shrug";
+type PipClip = "idle" | "wave" | "cheer" | "shrug" | "walk";
 type Face = "content" | "worry" | "oh" | "smile" | "joy" | "puzzled";
 
 /** Shape key weights per expression: mouth, brows and eyes (the eyes keep their blink clip). */
@@ -52,20 +57,24 @@ interface PipTake {
   glance?: number;
 }
 
-/** Pip, from the /demos showcase: a skinned body playing one clip per take, a head with shape keys. */
+/** How much bigger than the model's own size Pip is drawn (a fox cub about 1.75 m to the ear tips at this scale, matching the sets). */
+const PIP_SCALE = 1.3;
+
+/** Pip the fox: a skinned body playing one clip per take, a head and eyes with shape keys. */
 const pip = character("pip", (take: PipTake, shot) => {
-  const nodes: Record<string, Node> = {};
+  const nodes: Record<string, Node> = { rig: { transform: { scale: [PIP_SCALE, PIP_SCALE, PIP_SCALE] } } };
   // Clips start at the top of the shot, so a wave begins with the cut.
   const animation = { clip: take.clip, offset: -shot.start };
   for (const [part, material] of Object.entries(BODY_PARTS))
-    nodes[`body_${part}`] = { mesh: { geometry: { model: { src: `${PIP}/body.glb`, mesh: part, animation } }, material } };
-  nodes.head = { transform: { position: NECK, rotation: [-(take.look ?? 0), take.glance ?? 0, 0] } };
+    nodes[`body_${part}`] = { parent: "rig", mesh: { geometry: { model: { src: `${FOX}/body.glb`, mesh: part, animation } }, material } };
+  nodes.head = { parent: "rig", transform: { position: NECK, rotation: [-(take.look ?? 0), take.glance ?? 0, 0] } };
   const face = FACES[take.face];
   for (const [part, material] of Object.entries(HEAD_PARTS)) {
     const morph = part === "mouth" ? face.mouth : part === "brows" ? face.brows : undefined;
-    nodes[`head_${part}`] = { parent: "head", mesh: { geometry: { model: { src: `${PIP}/head.glb`, mesh: part, ...(morph ? { morph } : {}) } }, material, cast_shadows: false } };
+    nodes[`head_${part}`] = { parent: "head", mesh: { geometry: { model: { src: `${FOX}/head.glb`, mesh: part, ...(morph ? { morph } : {}) } }, material } };
   }
-  nodes.eyes = { parent: "head", transform: { position: HEAD_CENTER }, mesh: { geometry: { model: { src: `${PIP}/eyes.glb`, animation: { clip: "blink", offset: shot.start % 6 }, morph: face.eyes } }, material: "eyes" } };
+  for (const [part, material] of Object.entries(EYE_PARTS))
+    nodes[`eyes_${part}`] = { parent: "head", transform: { position: HEAD_CENTER }, mesh: { geometry: { model: { src: `${FOX}/eyes.glb`, mesh: part, animation: { clip: "blink", offset: shot.start % 6 }, morph: face.eyes } }, material, cast_shadows: false } };
   return nodes;
 });
 
@@ -115,53 +124,16 @@ const mote = prop("mote", () => ({
 // ---------------------------------------------------------------------------
 // Sets
 
-/** Flowers placed by hand (seeded look, written out so the file is the source of truth). */
-const FLOWERS: [number, number, `#${string}`][] = [
-  [-1.6, 0.9, "#ffb0c8"], [-2.4, -0.6, "#fff2a8"], [1.9, 1.4, "#c9b6ff"], [2.6, -0.4, "#ffb0c8"], [-0.9, 2.1, "#fff2a8"],
-  [1.1, 2.6, "#ffffff"], [-3.1, 1.8, "#c9b6ff"], [3.4, 1.1, "#fff2a8"], [0.4, -1.8, "#ffb0c8"], [-1.8, -2.2, "#ffffff"],
-  [2.2, -2.1, "#c9b6ff"], [-2.8, 3.0, "#ffb0c8"],
-];
+/** The meadow hill where Pip waits for the first star. */
+const hill = set("hill", hillSet("hill_"));
 
-function flowers(prefix: string, parentY = 0): Record<string, Node> {
-  const out: Record<string, Node> = {};
-  FLOWERS.forEach(([x, z, c], i) => {
-    const y = parentY - (x * x + z * z) * 0.012;
-    out[`${prefix}stem${i}`] = { transform: { position: [x, y + 0.09, z] }, mesh: { geometry: { cylinder: { radius: 0.008, height: 0.18, segments: 6 } }, material: "stem" } };
-    out[`${prefix}bloom${i}`] = { transform: { position: [x, y + 0.19, z], scale: [1, 0.6, 1] }, mesh: { geometry: { sphere: { radius: 0.045, segments: 12 } }, material: `petal${c.slice(1)}` } };
-  });
-  return out;
-}
-
-const hill = set("hill", {
-  // The hill top sits at y = 0 under Pip; it falls away on every side.
-  hill_ground: { transform: { position: [0, -3.6, 0], scale: [1, 0.18, 1] }, mesh: { geometry: { sphere: { radius: 20, segments: 96 } }, material: "grass", cast_shadows: false } },
-  hill_rock: { transform: { position: [-1.1, 0.05, -0.6], scale: [1.3, 0.7, 1] }, mesh: { geometry: { icosahedron: { radius: 0.38, detail: 1 } }, material: "rock" } },
-  hill_fence0: { transform: { position: [2.8, -0.05, -2.2], rotation: [0, 25, 0] }, mesh: { geometry: { box: { size: [0.08, 0.6, 0.08] } }, material: "wood" } },
-  hill_fence1: { transform: { position: [3.9, -0.15, -1.7], rotation: [0, 25, 0] }, mesh: { geometry: { box: { size: [0.08, 0.6, 0.08] } }, material: "wood" } },
-  hill_rail: { transform: { position: [3.35, 0.12, -1.95], rotation: [0, 25, 0] }, mesh: { geometry: { box: { size: [1.25, 0.06, 0.05] } }, material: "wood" } },
-  ...flowers("hill_"),
-});
-
-const tree = set("tree", {
-  tree_ground: { transform: { position: [0, -0.05, 0] }, mesh: { geometry: { cylinder: { radius: 30, height: 0.1, segments: 64 } }, material: "grass", cast_shadows: false } },
-  tree_trunk: { transform: { position: [-2.2, 1.1, -2.4], rotation: [0, 0, 6] }, mesh: { geometry: { cylinder: { radius: 0.28, height: 2.4, segments: 20 } }, material: "bark" } },
-  tree_root: { transform: { position: [-2.2, 0.1, -2.4], scale: [1, 0.35, 1] }, mesh: { geometry: { sphere: { radius: 0.55, segments: 24 } }, material: "bark" } },
-  tree_crown0: { transform: { position: [-2.4, 2.7, -2.5] }, mesh: { geometry: { sphere: { radius: 1.25, segments: 32 } }, material: "leaves" } },
-  tree_crown1: { transform: { position: [-1.4, 2.4, -2.1] }, mesh: { geometry: { sphere: { radius: 0.9, segments: 32 } }, material: "leaves" } },
-  tree_crown2: { transform: { position: [-3.2, 2.3, -2.0] }, mesh: { geometry: { sphere: { radius: 0.85, segments: 32 } }, material: "leaves" } },
-  tree_mush0: { transform: { position: [1.5, 0.08, -0.6] }, mesh: { geometry: { cylinder: { radius: 0.03, height: 0.16, segments: 8 } }, material: "stem_pale" } },
-  tree_cap0: { transform: { position: [1.5, 0.17, -0.6], scale: [1, 0.55, 1] }, mesh: { geometry: { sphere: { radius: 0.09, segments: 16 } }, material: "cap" } },
-  tree_mush1: { transform: { position: [1.75, 0.05, -0.35] }, mesh: { geometry: { cylinder: { radius: 0.02, height: 0.1, segments: 8 } }, material: "stem_pale" } },
-  tree_cap1: { transform: { position: [1.75, 0.11, -0.35], scale: [1, 0.55, 1] }, mesh: { geometry: { sphere: { radius: 0.06, segments: 16 } }, material: "cap" } },
-  tree_stone0: { transform: { position: [-0.8, 0.04, 1.1], scale: [1.4, 0.6, 1] }, mesh: { geometry: { icosahedron: { radius: 0.14, detail: 1 } }, material: "rock" } },
-  tree_stone1: { transform: { position: [1.0, 0.03, 1.4], scale: [1, 0.5, 1.2] }, mesh: { geometry: { icosahedron: { radius: 0.1, detail: 1 } }, material: "rock" } },
-  ...flowers("tree_", 0.0),
-});
+/** The school garden, with the old tree, where the star lands. */
+const tree = set("tree", gardenSet("tree_"));
 
 // ---------------------------------------------------------------------------
 // Shots. Pip stands at the origin facing +z (the camera side) unless staged otherwise.
 
-const PIP_HEAD: Vec3 = [0, 1.2, 0];
+const PIP_HEAD: Vec3 = [0, 1.15, 0];
 const hold = { steps: 1 } as const;
 const pos = (target: string, keys: [number, Vec3, string?][]): Track => ({
   target,
@@ -186,60 +158,50 @@ const at = (x: number, y: number, z: number, turn = 0, extra: Staging = {}): Sta
 
 const short = film({
   title: "Pip and the Little Star",
-  logline: "When a tiny star tumbles out of the night sky into his meadow, a lonely toy named Pip has to find a way to send it home, even though it means saying goodbye.",
+  logline: "When a tiny star tumbles out of the evening sky into his school garden, a little fox named Pip has to find a way to send it home, even though it means saying goodbye.",
   seed: 7,
   canvas: { width: 1920, height: 1080, fps: 30 },
   environment: {
-    background: { sky: { zenith: "#1b2350", horizon: "#f0a070", ground: "#2a2a40", sun: { azimuth: 200, elevation: 2, size: 1.2, intensity: 6, glow: 0.8, color: "#ffb070" }, clouds: { coverage: 0.25, speed: 0.01, underlight: "#ff9a6a", shade: "#3a3460" }, haze: 0.4 } },
+    background: { sky: { zenith: "#4b95e6", horizon: "#ffe2c2", ground: "#7aa860", sun: { azimuth: 140, elevation: 30, size: 1.1, intensity: 3, glow: 0.5, color: "#fff0d0" }, clouds: { coverage: 0.42, speed: 0.012, underlight: "#ffe0bc", shade: "#a9b9da" }, haze: 0.2 } },
     reflections: "sky",
-    fog: { density: 0.018 },
+    fog: { density: 0.004, color: "#e4ecf6" },
   },
   lighting: {
-    rig: "golden_hour",
-    rig_intensity: 0.55,
-    shadows: { softness: 2.5, strength: 0.5, cascades: 1 },
+    rig: "studio_soft",
+    rig_intensity: 0.45,
+    shadows: { softness: 3, strength: 0.62, cascades: 2, distance: 40 },
     lights: {
-      key: { directional: { direction: [0.55, -0.45, -0.7], intensity: 1.5, color: "#ffc48a", cast_shadows: true } },
-      rim: { directional: { direction: [-0.6, -0.2, 0.8], intensity: 0.9, color: "#8fa2ff" } },
-      fill: { ambient: { intensity: 0.35, color: "#6c74b8" } },
+      // Warm sun from the top left of frame, a gentle warm rim from behind, a sky-blue fill.
+      sun: { directional: { direction: [0.55, -0.72, -0.42], intensity: 2.7, color: "#fff0d2", cast_shadows: true } },
+      rim: { directional: { direction: [-0.35, -0.35, 0.87], intensity: 1.0, color: "#ffdcae" } },
+      fill: { ambient: { intensity: 0.55, color: "#c2daff" } },
     },
   },
   materials: {
-    ...pipMaterials,
+    ...foxMaterials,
+    ...storybookMaterials,
     star_eye: { color: "#2a1a10", roughness: 0.2, clearcoat: 1 },
     ...Object.fromEntries([25, 30, 40, 80, 160].map((g) => [`star_${g}`, { color: "#ffe9a8", emissive: "#ffcf5c", emissive_intensity: g / 10, roughness: 0.4 } satisfies Material])),
-    grass: { color: "#4f7a45", roughness: 0.95, sheen: 0.4, sheen_color: "#b8e09a" },
-    rock: { color: "#8a8296", roughness: 0.9 },
-    wood: { color: "#7a5236", roughness: 0.85 },
-    bark: { color: "#5e3f2c", roughness: 0.95 },
-    leaves: { color: "#2f5a3e", roughness: 0.9, sheen: 0.5, sheen_color: "#8fd0a0" },
-    stem: { color: "#3f6a3a", roughness: 0.9 },
-    stem_pale: { color: "#efe2cc", roughness: 0.8 },
-    cap: { color: "#d8463a", roughness: 0.55, clearcoat: 0.5 },
-    moon: { color: "#fff4dc", emissive: "#fff1cc", emissive_intensity: 3, unlit: true },
-    hills: { color: "#2b3462", roughness: 1 },
-    ...Object.fromEntries(FLOWERS.map(([, , c]) => [`petal${c.slice(1)}`, { color: c, roughness: 0.7, sheen: 0.6, sheen_color: "#ffffff" } satisfies Material])),
+    hills: { color: "#9fcf86", roughness: 1 },
   },
-  // In every shot: the moon, far hills, the starry sky, fireflies and the focus empty.
+  // In every shot: soft far hills, drifting pollen and the focus empty.
   nodes: {
-    moon: { transform: { position: [-30, 26, -80] }, mesh: { geometry: { sphere: { radius: 3.2, segments: 48 } }, material: "moon", cast_shadows: false } },
     far_hills0: { transform: { position: [-40, -14, -90], scale: [1.6, 0.6, 1] }, mesh: { geometry: { sphere: { radius: 30, segments: 48 } }, material: "hills", cast_shadows: false } },
     far_hills1: { transform: { position: [35, -18, -100], scale: [1.8, 0.65, 1] }, mesh: { geometry: { sphere: { radius: 32, segments: 48 } }, material: "hills", cast_shadows: false } },
-    stars: { transform: { position: [0, 40, -60] }, particles: { preset: "starfield", emitter: { box: { size: [160, 50, 30] } }, count: 600, size: 0.18, colors: ["#ffffff", "#ffe9c4", "#c4d4ff"] } },
-    fireflies: { transform: { position: [0, 0.8, 0] }, particles: { preset: "embers", emitter: { box: { size: [9, 1.4, 7] } }, count: 70, size: 0.035, lifetime: 4, speed: 0.12, gravity: [0, 0.02, 0], colors: ["#fff3a0", "#ffd36b"], glow: 4 } },
+    pollen: { transform: { position: [0, 1.0, 0] }, particles: { preset: "embers", emitter: { box: { size: [9, 1.6, 7] } }, count: 50, size: 0.02, lifetime: 5, speed: 0.08, gravity: [0, 0.01, 0], colors: ["#fff8dc", "#fff0b0"], glow: 1.5 } },
     focus: { transform: { position: PIP_HEAD } },
   },
   post: {
     tone_mapping: "agx",
-    exposure: 0.2,
-    bloom: 0.7,
-    bloom_threshold: 1.0,
-    bloom_radius: 0.65,
-    mist: 0.22,
-    grade: { contrast: 1.06, saturation: 1.15, temperature: 0.12, shadows: "#3b3a7a", highlights: "#ffcf9a", split: 0.35 },
-    dof: { focus: "focus", aperture: 2.8, max_blur: 0.012 },
-    vignette: 0.28,
-    grain: 0.04,
+    exposure: 0.15,
+    bloom: 0.35,
+    bloom_threshold: 1.1,
+    bloom_radius: 0.6,
+    mist: 0.1,
+    grade: { contrast: 1.07, saturation: 1.2, temperature: 0.06, shadows: "#5a6aa8", highlights: "#ffe2b8", split: 0.25 },
+    dof: { focus: "focus", aperture: 2.2, max_blur: 0.014 },
+    vignette: 0.16,
+    grain: 0.02,
     msaa: 4,
   },
   sequences: [
@@ -253,25 +215,25 @@ const short = film({
           shots: [
             shot("hill", {
               name: "establish", duration: 6, focus: PIP_HEAD,
-              note: "Wide, slow push over the meadow to Pip alone on the hilltop.",
+              note: "Wide, slow push over the meadow to Pip alone on the hilltop above his school.",
               camera: { position: [-4.2, 0.7, 9.5], target: [0, 1.2, 0], focal_length: 28 },
               to: { position: [-1.6, 1.05, 5.4], target: [0, 1.15, 0], focal_length: 32 },
               easing: "ease_in_out_sine",
               cast: [act(pip, { clip: "idle", face: "worry", look: 12 }, at(0, 0, 0, -12))],
-              beats: [{ name: "alone", at: 1.5, caption: "Every night, Pip counted the stars." }],
+              beats: [{ name: "alone", at: 1.5, caption: "Every evening, Pip waited for the first star." }],
             }),
             shot("hill", {
               name: "longing", duration: 4, focus: [0, 1.25, 0],
               note: "Medium close-up: Pip looks up, a little sad.",
-              camera: { position: [0.55, 1.2, 2.3], target: [0, 1.22, 0], focal_length: 60 },
-              to: { position: [0.48, 1.18, 2.0], target: [0, 1.24, 0], focal_length: 62 },
+              camera: { position: [0.8, 1.25, 3.1], target: [0, 1.2, 0], focal_length: 55 },
+              to: { position: [0.7, 1.22, 2.8], target: [0, 1.22, 0], focal_length: 57 },
               easing: "ease_in_out_sine",
               cast: [act(pip, { clip: "idle", face: "worry", look: 22 }, at(0, 0, 0, 8))],
               beats: [{ name: "sigh", at: 2, note: "He has never had a friend up there." }],
             }),
             shot("hill", {
               name: "falling", duration: 3, focus: [0, 9, -26],
-              note: "Pip's view: a star streaks across the sky and drops toward the trees.",
+              note: "Pip's view: a star streaks across the sky and drops toward the school garden.",
               camera: { position: [0, 1.2, 0.6], target: [0, 8, -24], focal_length: 24 },
               move: { preset: "handheld_drift", amount: 0.4 },
               cast: [act(star, { glow: 16, trail: true, face: false }, at(-14, 15, -28, 0, { scale: 4, moves: [{ t: 0, at: [-14, 15, -28] }, { t: 3, at: [9, 3, -24], easing: "ease_in_quad" }] }))],
@@ -285,7 +247,7 @@ const short = film({
           shots: [
             shot("landing", {
               name: "impact", duration: 4, focus: [0.6, 0.2, 0],
-              note: "Wide by the old tree: the star thumps down in a puff of sparkles and goes dim.",
+              note: "Wide in the school garden: the star thumps down in a puff of sparkles and goes dim.",
               camera: { position: [3.6, 1.5, 6.2], target: [0.3, 0.6, 0], focal_length: 32 },
               cast: [act(star, { glow: 4, burst: true }, at(0.6, 0, 0, -20))],
               tracks: {
@@ -298,8 +260,8 @@ const short = film({
             shot("landing", {
               name: "surprise", duration: 3, focus: [0, 1.22, 0],
               note: "Close-up: Pip, eyes wide. Something is out there.",
-              camera: { position: [0.15, 1.15, 2.2], target: [0, 1.12, 0], focal_length: 55 },
-              to: { position: [0.12, 1.15, 1.95], target: [0, 1.13, 0], focal_length: 58 },
+              camera: { position: [0.2, 1.15, 2.95], target: [0, 1.12, 0], focal_length: 50 },
+              to: { position: [0.16, 1.15, 2.7], target: [0, 1.13, 0], focal_length: 52 },
               cast: [act(pip, { clip: "idle", face: "oh", glance: 18 }, at(0, 0, 0, 0))],
               beats: [{ name: "oh", at: 0.4 }],
             }),
@@ -350,8 +312,8 @@ const short = film({
             }),
             shot("tree", {
               name: "bonk", duration: 3, focus: [0, 1.3, 0],
-              note: "Closer: it bonks off his hat. Pip shrugs.",
-              camera: { position: [0.45, 1.3, 2.1], target: [0.05, 1.25, 0], focal_length: 50 },
+              note: "Closer: it bonks off his head, between the ears. Pip shrugs.",
+              camera: { position: [0.6, 1.3, 2.9], target: [0.05, 1.3, 0], focal_length: 42 },
               cast: [act(pip, { clip: "shrug", face: "puzzled", look: 8 }, at(0, 0, 0, -5)), act(star, { glow: 3 }, at(0, 0, 0, 0))],
               tracks: {
                 bounce: pos("star/body", [[0, [0, 1.62, 0.04], "ease_out_quad"], [0.4, [0.45, 1.95, 0.3], "ease_in_quad"], [1.0, [0.75, 0.15, 0.5], "ease_out_quad"], [1.25, [0.8, 0.28, 0.52], "ease_in_quad"], [1.5, [0.85, 0.15, 0.55]]]),
@@ -382,8 +344,8 @@ const short = film({
             shot("joy", {
               name: "rise", duration: 6, focus: [0.3, 2, 0],
               note: "Low hero angle: Pip cheers, the star blazes and lifts into the sky.",
-              camera: { position: [0.85, 0.22, 2.9], target: [0.15, 1.5, 0], focal_length: 24 },
-              to: { position: [0.7, 0.2, 3.1], target: [0.1, 3.2, -0.5], focal_length: 24 },
+              camera: { position: [1.2, 0.3, 3.4], target: [0.15, 1.5, 0], focal_length: 24 },
+              to: { position: [1.05, 0.28, 3.6], target: [0.1, 3.2, -0.5], focal_length: 24 },
               easing: "ease_in_out_sine",
               cast: [act(pip, { clip: "cheer", face: "joy", look: 25 }, at(-0.15, 0, 0, 10)), act(star, { glow: 8, burst: true }, at(0.4, 0.6, 0.5, -20))],
               tracks: {
@@ -452,7 +414,7 @@ short.scene.nodes!.title = {
   overlay: true,
   text: { content: "Pip and the Little Star", font: "playfair_display", size: 0.2, align: "center", material: "title" },
 };
-short.scene.materials!.title = { color: "#fff1d8", emissive: "#ffe0b0", emissive_intensity: 1.2, unlit: true };
+short.scene.materials!.title = { color: "#4a2f7a", unlit: true };
 
 // Depth of field follows each shot's subject: the focus empty jumps on every cut.
 short.scene.timeline!.tracks!.focus = {
