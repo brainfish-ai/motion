@@ -84,6 +84,11 @@ for (const demo of demos) {
   // Pointer follow and mood buttons (lib/live.ts): `pointer` and `actions` exports.
   if (mod.pointer && typeof mod.pointer === "object") write(`demos/${demo.id}.pointer.json`, JSON.stringify(mod.pointer))
   if (mod.actions && typeof mod.actions === "object") write(`demos/${demo.id}.actions.json`, JSON.stringify(mod.actions))
+  // Films (film() from @motion-sdk/scene/film): the shot and beat strip reads the `timeline` export.
+  if (demo.film) {
+    if (!mod.timeline || typeof mod.timeline !== "object") throw new Error(`examples/ts/${demo.id}.ts is a film demo but has no \`timeline\` export`)
+    write(`demos/${demo.id}.film.json`, JSON.stringify(mod.timeline))
+  }
   // Highlighted like the docs' code blocks (same themes as lib/source.ts).
   write(`demos/${demo.id}.html`, await codeToHtml(code, {
     lang: "ts", themes: { light: "github-light-default", dark: "github-dark-default" }, defaultColor: false,
