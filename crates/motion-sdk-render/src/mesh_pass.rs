@@ -771,6 +771,8 @@ pub(crate) struct MeshPass {
     opaque_draws: usize,
     /// Draws from here on are overlays (drawn after the stylise pass).
     overlay_draws: usize,
+    /// Draws from here on repeat the additive ones for the light target.
+    light_draws: usize,
     /// The last prepared view was orthographic (flat 2D: layers order
     /// text and see-through shapes together, see [`MeshPass::flat_view`]).
     #[cfg(feature = "motion-graphics")]
@@ -1186,6 +1188,7 @@ impl MeshPass {
             draws: Vec::new(),
             opaque_draws: 0,
             overlay_draws: 0,
+            light_draws: 0,
             #[cfg(feature = "motion-graphics")]
             flat: false,
             instance_buf: instance_buffer(device, 64),
@@ -1429,7 +1432,7 @@ impl MeshPass {
             &mut pass,
             self.pipes(1),
             &self.mirror_group,
-            self.opaque_draws..self.draws.len(),
+            self.opaque_draws..self.light_draws,
         );
     }
 
@@ -3383,12 +3386,24 @@ impl MeshPass {
         #[cfg(feature = "motion-graphics")]
         self.batch_shapes(device, queue, scene, graph);
         let total: usize = self.items.iter().map(|it| it.instances.len()).sum();
-        self.instance_data
-            .reserve(total.saturating_sub(self.instance_data.len()));
+        // Additive instances draw twice (the second time for the light target).
+        let light: usize = self
+            .items
+            .iter()
+            .filter(|it| {
+                self.materials
+                    .get(it.material as usize)
+                    .is_some_and(|m| m.tex[2] == 1.0)
+            })
+            .map(|it| it.instances.len())
+            .sum();
         self.blend_scratch
             .reserve(total.saturating_sub(self.blend_scratch.len()));
+        let total = total + light;
+        self.instance_data
+            .reserve(total.saturating_sub(self.instance_data.len()));
         self.draws
-            .reserve((self.meshes.len() * 2).saturating_sub(self.draws.len()));
+            .reserve((self.meshes.len() * 2 + light).saturating_sub(self.draws.len()));
         if total > self.instance_capacity {
             self.instance_capacity = total.next_power_of_two();
             self.instance_buf = instance_buffer(device, self.instance_capacity);
@@ -4010,6 +4025,31 @@ impl MeshPass {
             self.instance_data.push(*raw);
         }
         self.overlay_draws = self.overlay_draws.min(self.draws.len());
+        self.light_draws = self.draws.len();
+        for (_, mesh, variant, raw, overlay) in &self.blend_scratch {
+            let additive = self
+                .materials
+                .get(raw.params[0] as usize)
+                .is_some_and(|m| m.tex[2] == 1.0);
+            if additive && !overlay {
+                if self.draws.len() == self.light_draws {
+                    self.draws.push(Draw {
+                        mesh: *mesh,
+                        first: self.instance_data.len() as u32,
+                        count: 1,
+                        variant: *variant,
+                    });
+                } else {
+                    push_draw(
+                        &mut self.draws,
+                        *mesh,
+                        *variant,
+                        self.instance_data.len() as u32,
+                    );
+                }
+                self.instance_data.push(*raw);
+            }
+        }
         self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
         (
             self.draws.len() as u32,
@@ -4280,7 +4320,7 @@ impl MeshPass {
     /// Whether the last prepared frame has overlay draws.
     #[cfg(feature = "stylise")]
     pub fn has_overlay_draws(&self) -> bool {
-        self.overlay_draws < self.draws.len()
+        self.overlay_draws < self.light_draws
     }
 
     /// Whether any node is an overlay (the renderer keeps a target for them).
@@ -4296,7 +4336,23 @@ impl MeshPass {
             pass,
             self.pipes(1),
             &self.bind_group,
-            self.overlay_draws..self.draws.len(),
+            self.overlay_draws..self.light_draws,
+        );
+    }
+
+    /// Whether any material adds light (`blend: "add"`): the renderer then
+    /// keeps a light target.
+    pub fn has_light(&self) -> bool {
+        self.materials.iter().any(|m| m.tex[2] == 1.0)
+    }
+
+    /// The additive draws again, into the light target.
+    pub fn draw_light<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        self.draw_range(
+            pass,
+            self.pipes(1),
+            &self.bind_group,
+            self.light_draws..self.draws.len(),
         );
     }
 

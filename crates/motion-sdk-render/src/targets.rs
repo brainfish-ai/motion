@@ -16,6 +16,9 @@ pub struct Targets {
     /// scene has any.
     #[cfg(feature = "stylise")]
     pub overlay: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
+    /// Additive light over the uncovered background (multisampled view,
+    /// resolve view), when the scene has `blend: "add"` materials.
+    pub light: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
     /// Offscreen output and readback (headless rendering only).
     pub output: Option<Headless>,
     /// The composite's low-resolution target (pixel-art frames only); the
@@ -66,6 +69,7 @@ pub struct TargetSpec {
     pub samples: u32,
     pub headless: bool,
     pub depth_sampled: bool,
+    pub light: bool,
     #[cfg(feature = "stylise")]
     pub overlay: bool,
     /// Pixel-art composite target: art grid size and output format.
@@ -81,6 +85,7 @@ impl Targets {
             samples,
             headless,
             depth_sampled,
+            light,
             #[cfg(feature = "stylise")]
             overlay,
             #[cfg(feature = "stylise")]
@@ -121,12 +126,13 @@ impl Targets {
                 U::RENDER_ATTACHMENT
             },
         ));
-        #[cfg(feature = "stylise")]
-        let overlay = overlay.then(|| {
+        // A multisampled colour target (when `samples > 1`) and the
+        // single-sample texture it resolves into.
+        let pair = |label: &str| {
             let ms = (samples > 1).then(|| {
                 view(tex(
                     device,
-                    "overlay-msaa",
+                    label,
                     sw,
                     sh,
                     samples,
@@ -136,7 +142,7 @@ impl Targets {
             });
             let one = view(tex(
                 device,
-                "overlay",
+                label,
                 sw,
                 sh,
                 1,
@@ -144,7 +150,10 @@ impl Targets {
                 U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
             ));
             (ms, one)
-        });
+        };
+        let light = light.then(|| pair("light"));
+        #[cfg(feature = "stylise")]
+        let overlay = overlay.then(|| pair("overlay"));
         let output = headless.then(|| {
             let texture = tex(
                 device,
@@ -190,6 +199,7 @@ impl Targets {
             msaa,
             hdr,
             depth,
+            light,
             #[cfg(feature = "stylise")]
             overlay,
             output,
