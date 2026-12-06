@@ -145,8 +145,8 @@ export const NECK: V3 = [0, 0.6, 0];
 
 const ARM_OUT = (16 * Math.PI) / 180;
 const DOWN: V3 = [Math.sin(ARM_OUT), -Math.cos(ARM_OUT), 0];
-const UPPER = 0.1;
-const FORE = 0.09;
+const UPPER = 0.11;
+const FORE = 0.1;
 const arm = (s: number): V3 => [DOWN[0] * s, DOWN[1], 0];
 const SHOULDER_L: V3 = [0.15, 0.53, 0.01];
 
@@ -195,12 +195,16 @@ function paws(): Poly {
   for (const s of [1, -1]) {
     const d: V3 = [DOWN[0] * s, DOWN[1], 0];
     const c = at([SHOULDER_L[0] * s, SHOULDER_L[1], SHOULDER_L[2]], d, UPPER + FORE + 0.025);
-    parts.push(blob([0.054, 0.056, 0.052], c, 7));
+    // An open mitten paw: a flattened pad with three round toes at the end.
+    parts.push(blob([0.052, 0.056, 0.04], c, 7));
+    const side: V3 = [-d[1], d[0], 0];
+    for (const k of [-1, 0, 1]) parts.push(blob([0.021, 0.022, 0.024], [c[0] + d[0] * 0.045 + side[0] * 0.03 * k, c[1] + d[1] * 0.045 + side[1] * 0.03 * k - Math.abs(k) * d[1] * -0.008, c[2] + 0.006], 5));
   }
   return merge(...parts);
 }
 
-const legs = (): Poly => merge(capsule([0.085, 0.09, 0], [0.085, 0.3, 0], 0.066, 0.075), capsule([-0.085, 0.09, 0], [-0.085, 0.3, 0], 0.066, 0.075));
+/** Short legs that narrow to a little ankle above the feet. */
+const legs = (): Poly => merge(capsule([0.085, 0.085, 0.005], [0.085, 0.3, 0], 0.048, 0.076, 6, 20), capsule([-0.085, 0.085, 0.005], [-0.085, 0.3, 0], 0.048, 0.076, 6, 20));
 
 const feet = (): Poly =>
   merge(...[1, -1].map((s) => deform(blob([0.072, 0.06, 0.095], [0.085 * s, 0.055, 0.03], 8), ([x, y, z]) => [x, Math.max(y, 0.004), z])));
@@ -256,9 +260,9 @@ function clips() {
   idle.tail1 = rot([0, 5, 0], [0, -5, 0], [0, 5, 0]);
   const wave: Keys = {
     shoulder_l: rot([0, 0, 3], [-3, 0, 5], [0, 0, 3]),
-    shoulder_r: rot([-14, 0, -118], [-16, 0, -124], [-14, 0, -118]),
-    elbow_r: rot([0, 0, -48], [0, 0, 6], [0, 0, -48]),
-    wrist_r: rot([0, 0, -12], [0, 0, 14], [0, 0, -12]),
+    shoulder_r: rot([-30, 0, -140], [-32, 0, -146], [-30, 0, -140]),
+    elbow_r: rot([0, 0, -36], [0, 0, -4], [0, 0, -36]),
+    wrist_r: rot([0, 0, -14], [0, 0, 16], [0, 0, -14]),
     elbow_l: rot([-8, 0, 0], [-12, 0, 0], [-8, 0, 0]),
     ...tailSway(14),
   };
@@ -361,125 +365,222 @@ export function foxBody(): Uint8Array {
 
 /** Middle of the head, relative to the neck: put the eyes node here. */
 export const HEAD_CENTER: V3 = [0, 0.28, 0];
-const HEAD: V3 = [0.34, 0.29, 0.3];
+const HEAD: V3 = [0.3, 0.27, 0.26];
 const onFace = (x: number, y: number, lift = 0): V3 => {
   const k = 1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2;
   return [x, y + HEAD_CENTER[1], HEAD[2] * Math.sqrt(Math.max(0, k)) + lift];
 };
 
-/** A pointed ear: a flattened cone, tilted out. `grow` thickens it, `from` keeps only the part above that height (0 to 1). */
-function ear(s: number, grow = 0, from = 0, flat = 0.42, dz = 0): Poly {
-  const h = 0.29;
+/** Ear placement: a flattened cone stands on +y, tilted out and a little back. */
+const earMat = (s: number, dz = 0) =>
+  mat4Mul(translation([0.17 * s, 0.47, -0.05]), mat4Mul(rotationBetween([0, 1, 0], [0.36 * s, 1, -0.1]), translation([0, 0, dz])));
+const EAR_H = 0.34;
+/** A tall, softly pointed ear. `grow` thickens it, `from` keeps only the part above that height (0 to 1). */
+function ear(s: number, grow = 0, from = 0, flat = 0.4, dz = 0, width = 0.125): Poly {
   const prof: [number, number][] = [];
-  const n = 10;
+  const n = 12;
   for (let i = 0; i <= n; i++) {
     const t = from + ((1 - from) * i) / n;
-    // Round at the base, a soft point at the top.
-    const r = 0.12 * Math.sin(Math.min(1, (1 - t) * 1.25) * (Math.PI / 2)) ** 0.9 * (1 - 0.15 * t) + grow;
-    prof.push([Math.max(0.002, r), t * h]);
+    // Round at the base, straight sides, a soft rounded point at the top.
+    const r = width * Math.sin(Math.min(1, (1 - t) * 1.3) * (Math.PI / 2)) ** 0.85 * (1 - 0.2 * t) + grow;
+    prof.push([Math.max(0.002, r), t * EAR_H]);
   }
-  if (from > 0) prof.unshift([0, from * h]);
-  prof.push([0, h + grow]);
-  const cone = deform(lathe(prof, { segments: 24 }), ([x, y, z]) => [x, y, z * flat]);
-  return transform(cone, mat4Mul(translation([0.2 * s, 0.47, -0.04]), mat4Mul(rotationBetween([0, 1, 0], [0.42 * s, 1, -0.12]), translation([0, 0, dz]))));
+  if (from > 0) prof.unshift([0, from * EAR_H]);
+  prof.push([0, EAR_H + grow]);
+  return transform(deform(lathe(prof, { segments: 28 }), ([x, y, z]) => [x, y, z * flat]), earMat(s, dz));
+}
+/** Fluffy cream tufts poking out of the inner ear, in ear space (y up the ear, z out the front). */
+function earTufts(s: number): Poly {
+  const t = (a: V3, b: V3, r: number) => capsule(a, b, r, 0.004, 4, 10);
+  const local = merge(
+    t([0, 0.02, 0.03], [0.035, 0.15, 0.07], 0.034),
+    t([-0.025, 0.03, 0.03], [-0.05, 0.13, 0.065], 0.028),
+    t([0.01, 0.05, 0.035], [0.0, 0.2, 0.06], 0.026),
+    t([0.04, 0.02, 0.03], [0.075, 0.1, 0.06], 0.024),
+  );
+  return transform(local, earMat(s));
 }
 
 export const HEAD_PARTS = {
   fur: "fur",
-  ear_tips: "socks",
-  ear_inner: "ear_inner",
-  muzzle: "cream",
+  cream: "cream",
+  dark: "socks",
   nose: "nose",
   mouth: "mouth",
-  brows: "brows",
+  tongue: "tongue",
 } as const;
 
-/** The head: parts in `HEAD_PARTS`; `mouth` has shape keys `smile`, `open`, `oh`, `brows` `raise`, `worry`. */
+/** Snout axis, from where it leaves the face to its tip. */
+const SNOUT_A: V3 = [0, HEAD_CENTER[1] - 0.085, 0.13];
+const SNOUT_B: V3 = [0, HEAD_CENTER[1] - 0.105, 0.3];
+/** Mouth centre on the face plane (x, y); the decals below are projected onto the head. */
+const MOUTH: [number, number] = [0, HEAD_CENTER[1] - 0.165];
+
+/** The head shape: skull, jaw, a pointed snout, flaring cheek tufts and a crown tuft, blended like clay. */
+function headField(): SDF {
+  const c = HEAD_CENTER;
+  const cheeks: SDF[] = [1, -1].flatMap((s) => [
+    sdCapsule([0.19 * s, c[1] - 0.08, 0.07], [0.44 * s, c[1] - 0.14, -0.01], 0.085, 0.01),
+    sdCapsule([0.17 * s, c[1] - 0.14, 0.08], [0.39 * s, c[1] - 0.25, 0.01], 0.07, 0.01),
+    sdCapsule([0.2 * s, c[1] - 0.03, 0.03], [0.4 * s, c[1] - 0.03, -0.06], 0.06, 0.008),
+  ]);
+  const crown: SDF[] = [
+    sdCapsule([0, c[1] + 0.22, 0.08], [0.02, c[1] + 0.36, 0.13], 0.05, 0.006),
+    sdCapsule([0.055, c[1] + 0.21, 0.08], [0.1, c[1] + 0.32, 0.12], 0.038, 0.006),
+    sdCapsule([-0.05, c[1] + 0.21, 0.08], [-0.085, c[1] + 0.31, 0.13], 0.036, 0.006),
+  ];
+  const chin = sdCapsule([0, c[1] - 0.2, 0.1], [0, c[1] - 0.29, 0.13], 0.05, 0.008);
+  const skull = sdUnion(0.07, sdEllipsoid(c, HEAD), sdEllipsoid([0, c[1] - 0.09, 0.03], [0.26, 0.17, 0.22]), sdCapsule(SNOUT_A, SNOUT_B, 0.095, 0.05));
+  return sdUnion(0.035, skull, ...cheeks, ...crown, chin);
+}
+
+/** Where the ray along -z at (x, y) meets the head, and the surface normal there. */
+function onHead(f: SDF, x: number, y: number): { p: V3; n: V3 } {
+  let lo = -0.1;
+  let hi = 0.6;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (f(x, y, mid) > 0) hi = mid;
+    else lo = mid;
+  }
+  const z = (lo + hi) / 2;
+  const e = 1e-3;
+  const n: V3 = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)];
+  const l = Math.hypot(...n) || 1;
+  return { p: [x, y, z], n: [n[0] / l, n[1] / l, n[2] / l] };
+}
+/** A decal: a thin flat blob drawn in the face plane (x, y) and laid onto the head `off` above the surface. */
+function decal(f: SDF, base: Poly, off: number, fn: (x: number, y: number, z: number) => [number, number, number] = (x, y, z) => [x, y, z]): Poly {
+  return deform(base, ([x, y, z]) => {
+    const [X, Y, Z] = fn(x, y, z);
+    const { p, n } = onHead(f, X, Y);
+    const k = off + Z;
+    return [p[0] + n[0] * k, p[1] + n[1] * k, p[2] + n[2] * k];
+  });
+}
+
+/** The head: parts in `HEAD_PARTS`; `mouth` and `tongue` have shape keys `smile`, `open`, `oh`; `dark` (brows) `raise`, `worry`. */
 export function foxHead(): Uint8Array {
   const c = HEAD_CENTER;
-  const m: V3 = onFace(0, -0.14, -0.055);
-  // Skull, snout and cheek ruff blended like clay: soft tufts sweep out and down at the sides.
-  const tufts: SDF[] = [1, -1].flatMap((s1) => [
-    sdCapsule([0.22 * s1, c[1] - 0.08, 0.1], [0.36 * s1, c[1] - 0.15, 0.03], 0.08, 0.02),
-    sdCapsule([0.2 * s1, c[1] - 0.14, 0.1], [0.3 * s1, c[1] - 0.22, 0.05], 0.065, 0.018),
-  ]);
-  // A little tuft of fur on the crown.
-  const crown: SDF[] = [
-    sdCapsule([0, c[1] + 0.24, 0.12], [0.015, c[1] + 0.33, 0.17], 0.045, 0.008),
-    sdCapsule([0.05, c[1] + 0.23, 0.12], [0.085, c[1] + 0.3, 0.16], 0.035, 0.007),
-    sdCapsule([-0.05, c[1] + 0.23, 0.12], [-0.07, c[1] + 0.29, 0.17], 0.033, 0.007),
-  ];
-  const shapeF = sdUnion(
-    0.05,
-    ...crown,
-    sdEllipsoid(c, HEAD),
-    sdEllipsoid([0, c[1] - 0.1, 0.03], [0.3, 0.2, 0.27]),
-    sdEllipsoid(m, [0.12, 0.08, 0.11]),
-    ...tufts,
-  );
-  const headPoly = sculpt(shapeF, [-0.45, -0.1, -0.4], [0.45, 0.65, 0.45], 0.013);
-  // Cream from the snout and chin up the cheeks to the tufts; orange runs down the bridge of the nose.
-  const [mask, skull] = split(headPoly, shapeF, (x, y, z) => {
-    const u = Math.hypot(x, 0.004) / HEAD[0];
-    const w = (y - c[1]) / HEAD[1];
-    const cheeks = Math.max(w - Math.min(0.05, -0.26 + 0.6 * u), (-0.06 - z) / 0.3);
-    const snout = Math.max(w + 0.25, (m[2] - 0.02 - z) / 0.3);
-    return Math.min(cheeks, snout);
-  });
-  const ears = merge(ear(1), ear(-1));
-  const earTips = merge(ear(1, 0.004, 0.62), ear(-1, 0.004, 0.62));
-  // The pink inside: a thin sheet just in front of each ear.
-  const earInner = merge(
-    ...[1, -1].map((s) => ear(s, -0.04, 0.06, 0.18, 0.034)),
-  );
-
-  const tip: V3 = [0, m[1] + 0.035, m[2] + 0.103];
-  const nose = blob([0.042, 0.03, 0.032], tip, 7);
-
-  const mc: V3 = [0, m[1] - 0.04, m[2] + 0.09];
-  const mouth = blob([0.046, 0.012, 0.022], mc, 6);
-  const local = (v: V3): V3 => [v[0] - mc[0], v[1] - mc[1], v[2] - mc[2]];
-  const back = (v: V3): V3 => [v[0] + mc[0], v[1] + mc[1], v[2] + mc[2]];
-  const smile = shape(mouth, "smile", (v) => {
-    const [x, y, z] = local(v);
-    return back([x * 1.25, y * 1.4 + 10 * x * x - 0.006, z]);
-  });
-  const open = shape(mouth, "open", (v) => {
-    const [x, y, z] = local(v);
-    return back([x * 0.95, y * 4.4 - 0.02, z * 0.95]);
-  });
-  const oh = shape(mouth, "oh", (v) => {
-    const [x, y, z] = local(v);
-    return back([x * 0.5, y * 3, z * 1.05]);
+  const f = headField();
+  const headPoly = sculpt(f, [-0.5, -0.1, -0.35], [0.5, 0.7, 0.45], 0.012);
+  // Cream wraps the snout and rises to a point between the eyes, curves under them and out
+  // along the lower half of the cheek tufts (orange tops), and down over the chin.
+  const [mask, skull] = split(headPoly, f, (x, y, z) => {
+    const u = Math.abs(x);
+    const w = y - c[1];
+    const h = Math.max(0.085 - 1.25 * u, -0.045 - 0.12 * u - 0.2 * Math.max(0, u - 0.2));
+    return Math.max(w - h, (-0.03 - z) * 2);
   });
 
-  const browAt = (s: number) => onFace(0.13 * s, 0.135, -0.006);
-  const brows = merge(blob([0.032, 0.009, 0.01], browAt(1), 4), blob([0.032, 0.009, 0.01], browAt(-1), 4));
-  const raise = shape(brows, "raise", ([x, y, z]) => [x, y + 0.03, z + 0.004]);
-  const worry = shape(brows, "worry", ([x, y, z]) => [x, y + 0.012 + (0.13 - Math.abs(x)) * 0.35, z]);
+  // Dark brown: rounded ear tips, short brows.
+  const earTips = merge(ear(1, 0.004, 0.6), ear(-1, 0.004, 0.6));
+  const browBase = (s: number) => {
+    const b = weld(ellipsoid(0.03, 0.008, 0.006, 5));
+    // Short and slightly arched, a little higher at the outer end.
+    return deform(b, ([x, y, z]) => [x + 0.115 * s, y + c[1] + 0.145 - 4 * x * x + 0.12 * x * s, z]);
+  };
+  const browsFlat = merge(browBase(1), browBase(-1));
+  const brows = decal(f, browsFlat, 0.003);
+  const darkPoly = merge(earTips, brows);
+  const nEar = earTips.verts.length;
+  // Shape keys move only the brow vertices (they come after the ear tips).
+  const keyed = (name: string, fn: (x: number, y: number) => [number, number]) => {
+    const moved = decal(f, browsFlat, 0.003, (x, y, z) => [...fn(x, y), z]);
+    const p = { ...darkPoly, verts: darkPoly.verts.map((v, i) => (i < nEar ? v : moved.verts[i - nEar])) };
+    const m = mesh(p);
+    return { name, positions: m.positions, normals: m.normals };
+  };
+  const raise = keyed("raise", (x, y) => [x, y + 0.025]);
+  const worry = keyed("worry", (x, y) => [x, y + 0.01 + (0.15 - Math.abs(x)) * 0.3]);
 
-  return toGlb([
-    { name: "fur", mesh: mesh(merge(skull, ears)) },
-    { name: "ear_tips", mesh: mesh(earTips) },
-    { name: "ear_inner", mesh: mesh(earInner) },
-    { name: "muzzle", mesh: mesh(mask) },
+  // Pale inner ears with cream tufts, and the upper teeth (a cream strip that only shows when the mouth opens).
+  const earInner = merge(...[1, -1].map((s) => ear(s, -0.04, 0.05, 0.16, 0.034)), earTufts(1), earTufts(-1));
+  const teeth = decal(f, weld(ellipsoid(0.026, 0.006, 0.002, 6)), 0.0045, (x, y, z) => [x + MOUTH[0], y + MOUTH[1] - 0.001 + 5.5 * x * x, z]);
+
+  // A small, rounded nose on the snout tip.
+  const tip = onHead(f, 0, SNOUT_B[1] + 0.022).p;
+  const nose = blob([0.04, 0.03, 0.03], [0, tip[1], tip[2] - 0.006], 7);
+
+  // The mouth: a closed smile line at rest; `smile` opens it into a wide D with the corners
+  // turned up into the cheeks, `open` drops the jaw, `oh` makes a small round "o".
+  const A = 0.05;
+  const B = 0.007;
+  const mouthBase = weld(ellipsoid(A, B, 0.002, 8));
+  const mouthAt = (fn: (xn: number, yn: number) => [number, number]) => (x: number, y: number, z: number): [number, number, number] => {
+    const [X, Y] = fn(x / A, y / B);
+    return [X + MOUTH[0], Y + MOUTH[1], z];
+  };
+  const rest = mouthAt((xn, yn) => [xn * A, yn * B + 9 * (xn * A) ** 2]);
+  const smileFn = mouthAt((xn, yn) => {
+    const X = xn * 0.072;
+    return [X, (yn >= 0 ? 0.004 * yn : 0.042 * yn * (1 - 0.25 * xn * xn)) + 5.5 * X * X];
+  });
+  const openFn = mouthAt((xn, yn) => {
+    const X = xn * 0.062;
+    return [X, (yn >= 0 ? 0.004 * yn : 0.07 * yn) + 3 * X * X];
+  });
+  const ohFn = mouthAt((xn, yn) => [xn * 0.028, yn * 0.034 - 0.006]);
+  const mouth = decal(f, mouthBase, 0.002, rest);
+  const mkey = (name: string, base: Poly, off: number, fn: (x: number, y: number, z: number) => [number, number, number]) => {
+    const m = mesh(decal(f, base, off, fn));
+    return { name, positions: m.positions, normals: m.normals };
+  };
+  // The tongue sits in the lower half of the open mouth and hides inside the head otherwise.
+  const TA = 0.032;
+  const TB = 0.016;
+  const tongueBase = weld(ellipsoid(TA, TB, 0.004, 7));
+  const tongueAt = (sx: number, sy: number, dy: number, hide: number) => (x: number, y: number, z: number): [number, number, number] =>
+    [x * sx + MOUTH[0], y * sy + MOUTH[1] + dy, z - hide];
+  const tongue = decal(f, tongueBase, 0.003, tongueAt(0.2, 0.2, -0.004, 0.02));
+
+  const headParts = [
+    { name: "fur", mesh: mesh(merge(skull, ear(1), ear(-1))) },
+    { name: "cream", mesh: mesh(merge(mask, earInner, teeth)) },
+    { name: "dark", mesh: mesh(darkPoly), targets: [raise, worry] },
     { name: "nose", mesh: mesh(nose) },
-    { name: "mouth", mesh: mesh(mouth), targets: [smile, open, oh] },
-    { name: "brows", mesh: mesh(brows), targets: [raise, worry] },
-  ]);
+    {
+      name: "mouth",
+      mesh: mesh(mouth),
+      targets: [mkey("smile", mouthBase, 0.002, smileFn), mkey("open", mouthBase, 0.002, openFn), mkey("oh", mouthBase, 0.002, ohFn)],
+    },
+    {
+      name: "tongue",
+      mesh: mesh(tongue),
+      targets: [
+        mkey("smile", tongueBase, 0.003, tongueAt(1, 1, -0.026, 0)),
+        mkey("open", tongueBase, 0.003, tongueAt(0.2, 0.2, -0.03, 0.02)),
+        mkey("oh", tongueBase, 0.003, tongueAt(0.2, 0.2, -0.004, 0.02)),
+      ],
+    },
+  ];
+  return toGlb(headParts);
 }
 
 /** Eye parts and their materials. */
 export const EYE_PARTS = { eyes: "eyes", shine: "shine" } as const;
 
-/** The eyes and catchlights, origin at the middle of the head. */
+/** The eyes (warm dark brown, with a darker upper-lid line) and catchlights, origin at the middle of the head. */
 export function foxEyes(): Uint8Array {
-  const R: V3 = [0.066, 0.08, 0.036];
+  const R: V3 = [0.062, 0.078, 0.034];
   const centres = [1, -1].map((s) => {
-    const p = onFace(0.125 * s, 0.03, -0.024);
+    const p = onFace(0.128 * s, 0.035, -0.02);
     return [p[0], p[1] - HEAD_CENTER[1], p[2]] as V3;
   });
-  const eyes = merge(...centres.map((c) => blob(R, c, 7)));
+  // The lid line: a thin arc hugging the top of each eye.
+  const lid = (c: V3, s: number): Poly => {
+    const parts: Poly[] = [];
+    const n = 7;
+    let prev: V3 | null = null;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI * (0.12 + (0.76 * i) / n);
+      const q: V3 = [c[0] + Math.cos(a) * R[0] * 1.04 * s, c[1] + Math.sin(a) * R[1] * 1.02, c[2] + R[2] * 0.35];
+      if (prev) parts.push(capsule(prev, q, 0.006 + 0.003 * Math.sin((Math.PI * i) / n), 0.006 + 0.003 * Math.sin((Math.PI * i) / n), 2, 8));
+      prev = q;
+    }
+    return merge(...parts);
+  };
+  const eyes = merge(...centres.map((c) => blob(R, c, 8)), ...centres.map((c, i) => lid(c, i ? -1 : 1)));
   const near = (v: V3) => centres[v[0] > 0 ? 0 : 1];
   const rel = (v: V3, fn: (x: number, y: number, z: number) => V3): V3 => {
     const c = near(v);
@@ -488,12 +589,15 @@ export function foxEyes(): Uint8Array {
   };
   const blinkFn = (x: number, y: number, z: number): V3 => [x * 1.1, y * 0.1 - 0.02, z * 0.9];
   const happyFn = (x: number, y: number, z: number): V3 => [x * 1.12, y * 0.28 - 0.01 - 8 * x * x + 0.012, z * 0.9];
-  const wideFn = (x: number, y: number, z: number): V3 => [x * 1.18, y * 1.18 + 0.006, z * 1.04];
+  const wideFn = (x: number, y: number, z: number): V3 => [x * 1.15, y * 1.15 + 0.006, z * 1.04];
   // Catchlights: a big one up and out, a small one down and in, on the front of each eye.
   const shine = merge(
     ...centres.flatMap((c) => {
       const s = c[0] > 0 ? 1 : -1;
-      return [blob([0.017, 0.02, 0.008], [c[0] + 0.018 * s, c[1] + 0.03, c[2] + R[2] * 0.82], 4), blob([0.008, 0.008, 0.005], [c[0] - 0.02 * s, c[1] - 0.025, c[2] + R[2] * 0.85], 3)];
+      return [
+        blob([0.022, 0.026, 0.008], [c[0] + 0.016 * s, c[1] + 0.026, c[2] + R[2] * 0.84], 5),
+        blob([0.01, 0.01, 0.005], [c[0] - 0.022 * s, c[1] - 0.028, c[2] + R[2] * 0.86], 4),
+      ];
     }),
   );
   const target = (p: Poly, name: string, fn: typeof blinkFn, shrink = 1) =>
@@ -519,14 +623,13 @@ export const FOX = "/showcase/fox";
 
 /** Plush, clay-soft materials: sheen on every fur surface, clearcoat on the eyes and nose. */
 export const foxMaterials: Record<string, Material> = {
-  fur: { color: "#e2601a", roughness: 0.8, sheen: 0.8, sheen_color: "#ffb070", sheen_roughness: 0.45 },
-  cream: { color: "#fff0dc", roughness: 0.85, sheen: 0.8, sheen_color: "#fff4e4", sheen_roughness: 0.4 },
-  socks: { color: "#4a2d26", roughness: 0.85, sheen: 0.8, sheen_color: "#a77a6a", sheen_roughness: 0.5 },
-  ear_inner: { color: "#f7bfae", roughness: 0.8, sheen: 0.6, sheen_color: "#ffe2d8" },
-  nose: { color: "#20161a", roughness: 0.25, clearcoat: 1, clearcoat_roughness: 0.08 },
-  mouth: { color: "#5a1c27", roughness: 0.5 },
-  brows: { color: "#c4561d", roughness: 0.85 },
-  eyes: { color: "#1b1220", roughness: 0.15, clearcoat: 1, clearcoat_roughness: 0.03 },
+  fur: { color: "#e0702e", roughness: 0.8, specular: 0.15, sheen: 1, sheen_color: "#ffc48a", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.009, bump: 0.3, contrast: 0.3, roughness_variation: 0.15, color: "#c85c24" } },
+  cream: { color: "#f6e9d6", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#fff6ea", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.009, bump: 0.28, contrast: 0.2, roughness_variation: 0.1, color: "#e8d4bc" } },
+  socks: { color: "#4a2d22", roughness: 0.85, specular: 0.15, sheen: 0.8, sheen_color: "#a77a6a", sheen_roughness: 0.45 },
+  nose: { color: "#3a2219", roughness: 0.35, clearcoat: 0.6, clearcoat_roughness: 0.15 },
+  mouth: { color: "#5a1c24", roughness: 0.6, specular: 0.2 },
+  tongue: { color: "#ee8794", roughness: 0.5, clearcoat: 0.3, clearcoat_roughness: 0.3 },
+  eyes: { color: "#5a2c12", roughness: 0.12, clearcoat: 1, clearcoat_roughness: 0.03 },
   shine: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 1.6, roughness: 1 },
   pack: { color: "#3d86dc", roughness: 0.7, sheen: 0.7, sheen_color: "#bfe0ff", sheen_roughness: 0.5 },
   pack_dark: { color: "#2a5fae", roughness: 0.65, sheen: 0.5, sheen_color: "#a8c8ff" },
