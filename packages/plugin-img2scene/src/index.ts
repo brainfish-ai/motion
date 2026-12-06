@@ -26,6 +26,7 @@
 import { custom, defineScene, expect, key, track } from "@motion-sdk/scene";
 import type { Camera, Color, CustomCheck, Environment, Lighting, Scene, Track, Vec3 } from "@motion-sdk/scene";
 import { definePlugin } from "@motion-sdk/scene/plugin";
+import { meshModel, meshScene } from "./mesh.ts";
 
 /** Pixel size of the reference photo. */
 export interface ReferenceSize {
@@ -155,7 +156,7 @@ const img2scene = definePlugin({
       description: "Rebuild an object from one photo in staged passes (blockout, form, materials), comparing each render with the photo.",
     },
   ],
-  helpers: { referenceCamera, frameHeight, backdrop, propScene, turntable },
+  helpers: { referenceCamera, frameHeight, backdrop, propScene, turntable, meshModel, meshScene },
   cli: {
     bin: "motion-sdk-img2scene",
     commands: [
@@ -177,3 +178,6 @@ const img2scene = definePlugin({
 
 export default img2scene;
 export { img2scene };
+
+export { meshModel, meshScene };
+export type { MeshModel, MeshModelOptions, MeshSceneOptions } from "./mesh.ts";
