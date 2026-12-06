@@ -13,11 +13,13 @@ on:
       - 'crates/motion-sdk-spec/**'
       - 'examples/ts/**'
       - 'schema/**'
+      - 'packages/mcp/**'
       - 'scripts/build-wasm.sh'
       - '.github/workflows/deploy-docs.yml'
   pull_request:
     paths:
       - 'apps/docs/**'
+      - 'packages/mcp/**'
       - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
     inputs:
@@ -92,6 +94,16 @@ jobs:
           test -s apps/docs/out/sitemap.xml
           test -s apps/docs/out/robots.txt
           test -s apps/docs/out/docs/index.md
+
+      # The remote MCP server at /mcp (routes in apps/docs/vercel.json). It
+      # bundles the docs content and the authoring wasm into one function.
+      # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET live in the Vercel project.
+      - name: Build the MCP function (api/mcp.mjs)
+        run: |
+          npm run build -w @motion-sdk/mcp
+          npm test -w @motion-sdk/mcp
+          node packages/mcp/scripts/build.mjs --remote
+          test -s apps/docs/out/api/mcp.mjs
 
       - name: Deploy static export to Vercel
         id: vercel

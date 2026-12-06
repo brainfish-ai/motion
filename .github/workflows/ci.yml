@@ -184,8 +184,8 @@ jobs:
         run: |
           npm run build -w @motion-sdk/mcp
           npm test -w @motion-sdk/mcp
-          node packages/mcp/scripts/build.mjs --remote
-          test -s apps/mcp/api/mcp.mjs
+          node packages/mcp/scripts/build.mjs --remote --remote-out "$RUNNER_TEMP/mcp.mjs"
+          test -s "$RUNNER_TEMP/mcp.mjs"
       - name: WebXR pose math (@motion-sdk/core/xr)
         run: npm run test:xr -w @motion-sdk/core
       - name: Orbit controls (@motion-sdk/core/controls)

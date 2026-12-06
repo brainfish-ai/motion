@@ -11,5 +11,3 @@ node_modules/
 tools/scene-model/.work/
 tools/scene-model/__pycache__/
 /packages/mcp/dist/
-/apps/mcp/api/
-/apps/mcp/.vercel/

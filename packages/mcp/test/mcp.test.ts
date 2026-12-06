@@ -220,19 +220,17 @@ async function listen(handler: ReturnType<typeof createHttpHandler>): Promise<{ 
   return { url: `http://127.0.0.1:${port}/mcp`, server };
 }
 
-test("Streamable HTTP: bearer auth, tools over HTTP, rate limit", async () => {
-  const handler = createHttpHandler(() => createMotionServer({ mode: "remote", content, validator }), { token: "test-token", rateLimit: 8, trustProxy: false });
+test("Streamable HTTP: local handler serves the tools and rate-limits", async () => {
+  const handler = createHttpHandler(() => createMotionServer({ mode: "remote", content, validator }), { rateLimit: 8, trustProxy: false });
   const { url, server } = await listen(handler);
   try {
-    const anon = await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: "{}" });
-    assert.equal(anon.status, 401);
     const c = new Client({ name: "motion-mcp-test", version: "0" });
-    await c.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: "Bearer test-token" } } }));
+    await c.connect(new StreamableHTTPClientTransport(new URL(url)));
     assert.deepEqual((await c.listTools()).tools.map((t) => t.name).sort(), REMOTE_TOOLS);
     assert.match(textOf(await c.callTool({ name: "validate_scene", arguments: { scene: { nodes: {} } } })), /^Valid/);
     let status = 0;
     for (let i = 0; i < 10 && status !== 429; i++) {
-      status = (await fetch(url, { method: "POST", headers: { authorization: "Bearer test-token", "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: i, method: "ping" }) })).status;
+      status = (await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: i, method: "ping" }) })).status;
     }
     assert.equal(status, 429);
     await c.close();
