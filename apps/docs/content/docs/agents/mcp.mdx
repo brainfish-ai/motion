@@ -1,0 +1,135 @@
+---
+title: MCP Server
+description: Give any MCP client the Motion SDK docs, examples, schema, validator and typechecker, plus local builds and headless renders.
+---
+
+`@motion-sdk/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server for Motion SDK. It runs two ways from one set of tools:
+
+- **Local** over stdio, started by your agent. It has every tool, including the ones that run scene code or the native renderer on your machine.
+- **Remote** over Streamable HTTP, deployed as a serverless function. It has only the read-only tools: docs, examples, schema, validation and typechecking. It never runs your code, reads files or renders.
+
+## Tools
+
+| Tool | Local | Remote | What it does |
+| --- | --- | --- | --- |
+| `search_docs` | yes | yes | Keyword search over every docs page and the agent skills. |
+| `list_docs` | yes | yes | Every page and skill, by section. |
+| `read_doc` | yes | yes | One page or skill as Markdown, the same text as `/docs/<page>.md`. |
+| `list_examples` | yes | yes | The typed example scenes in `examples/ts`. |
+| `get_example` | yes | yes | An example's TypeScript source, or its built scene JSON. |
+| `get_schema` | yes | yes | The scene JSON Schema, one definition at a time. |
+| `validate_scene` | yes | yes | The engine's own validator (compiled to wasm): every issue has a JSON Pointer `path` and a `suggested_fix`. |
+| `typecheck_scene` | yes | yes | Strict TypeScript against `@motion-sdk/scene` and its subpaths, in memory. Nothing runs. |
+| `build_scene` | yes | no | Runs scene code in a child Node process and returns the JSON, validated. |
+| `render_still` | yes | no | Renders one frame headless with the `motion-sdk` CLI and returns the PNG for the agent to look at. |
+| `render_video` | yes | no | Exports an MP4 or GIF with a preset or one of the scene's `exports`. |
+| `img2scene_compare` | yes | no | Scores a render against a reference photo with the [img2scene plugin](/docs/guides/plugins). |
+| `img2scene_mesh` | opt-in | no | Turns an image into a GLB with your image-to-3D backend. Listed only when `MOTION_IMG2MESH_CMD` or `MOTION_IMG2MESH_URL` is set. |
+
+Resources: every docs page as `motion://docs/<page>`, every skill as `motion://skills/<name>`, and the schema as `motion://schema/scene.json`. The `create_scene` prompt walks an agent through the write, check and render loop.
+
+## Run It Locally
+
+Build it in the repository checkout. The render tools need the CLI, and `img2scene_compare` needs the plugin binary next to it.
+
+```bash title="Terminal"
+npm ci
+npm run build -w @motion-sdk/mcp
+cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene   # for render and img2scene tools
+node packages/mcp/dist/cli.js --help
+```
+
+`validate_scene` uses the authoring wasm when it's built (`scripts/build-wasm.sh webgpu-authoring`, before `npm run build -w @motion-sdk/mcp`). Otherwise it runs `motion-sdk validate`.
+
+Once the package is published, `npx -y @motion-sdk/mcp` replaces `node /path/to/motion/packages/mcp/dist/cli.js` in the configs below.
+
+| Variable | Use |
+| --- | --- |
+| `MOTION_SDK_BIN` | Path to the `motion-sdk` CLI for render and img2scene tools. Default: `motion-sdk` on `PATH`. |
+| `MOTION_MCP_OUT` | Where renders and built scenes are written. Default: a `motion-mcp` folder in the system temp directory. |
+| `MOTION_IMG2MESH_CMD` | Image-to-3D backend run as `<command> <image> <out.glb>`. Turns on `img2scene_mesh`. |
+| `MOTION_IMG2MESH_URL` | Or an HTTP endpoint that takes the image as the POST body and returns a GLB. `MOTION_IMG2MESH_TOKEN` is sent as a bearer token. |
+
+### Cursor
+
+Add it to `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for every project.
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "motion-sdk": {
+      "command": "node",
+      "args": ["/path/to/motion/packages/mcp/dist/cli.js"],
+      "env": { "MOTION_SDK_BIN": "/path/to/motion/target/release/motion-sdk" }
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+Add the same entry to `claude_desktop_config.json` (Settings, then Developer, then Edit Config), then restart Claude Desktop.
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "motion-sdk": {
+      "command": "node",
+      "args": ["/path/to/motion/packages/mcp/dist/cli.js"],
+      "env": { "MOTION_SDK_BIN": "/path/to/motion/target/release/motion-sdk" }
+    }
+  }
+}
+```
+
+### Claude Code
+
+```bash title="Terminal"
+claude mcp add motion-sdk --env MOTION_SDK_BIN=/path/to/motion/target/release/motion-sdk -- node /path/to/motion/packages/mcp/dist/cli.js
+```
+
+### Local HTTP
+
+`--http` serves the same tools over Streamable HTTP on `http://127.0.0.1:3333/mcp`. Add `--remote` to serve only the read-only tools, as deployed.
+
+```bash title="Terminal"
+node packages/mcp/dist/cli.js --http --port 3333
+```
+
+## Use the Remote Server
+
+Point the client at the deployment's `/mcp` URL. Send the token as a bearer header if the deployment sets one.
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "motion-sdk": {
+      "url": "https://<your-deployment>/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+```bash title="Terminal"
+claude mcp add --transport http motion-sdk https://<your-deployment>/mcp --header "Authorization: Bearer <token>"
+```
+
+Claude Desktop adds remote servers under Settings, then Connectors. Leave out the header if the deployment has no token.
+
+## Deploy the Remote Server
+
+`apps/mcp` is a Vercel project with one Node function. The build inlines the docs, examples, schema and wasm validator, so the function reads no files at run time.
+
+```bash title="Terminal"
+scripts/build-wasm.sh webgpu-authoring
+node packages/mcp/scripts/build.mjs --remote   # writes apps/mcp/api/mcp.mjs
+npx vercel deploy apps/mcp                     # a preview deployment
+```
+
+| Variable | Use |
+| --- | --- |
+| `MOTION_MCP_TOKEN` | Require `Authorization: Bearer <token>`. Unset, the endpoint is open. |
+| `MOTION_MCP_RATE_LIMIT` | Requests per minute per client IP, per instance. Default `60`. |
+
+The endpoint is stateless and answers each POST with JSON, so it scales like any serverless function. Requests over 512 kB and scene inputs over 256 kB are refused.

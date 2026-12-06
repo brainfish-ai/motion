@@ -1,0 +1,38 @@
+{
+  "name": "@motion-sdk/mcp",
+  "version": "0.1.0",
+  "description": "Motion SDK MCP server: docs search, examples, schema, validation, typechecking, scene builds, headless renders and img2scene for agents. Local over stdio (`npx @motion-sdk/mcp`) or remote over Streamable HTTP.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brainfish-ai/motion.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://github.com/brainfish-ai/motion/tree/main/packages/mcp",
+  "bugs": {
+    "url": "https://github.com/brainfish-ai/motion/issues"
+  },
+  "type": "module",
+  "bin": {
+    "motion-sdk-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p .",
+    "test": "node --test test/*.test.ts",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.3",
+    "zod": "^4.6.7"
+  }
+}
