@@ -3305,10 +3305,21 @@ impl MeshPass {
                 None => instances.push((Mat4::IDENTITY, [1.0; 3])),
             }
             // Flags: 1 casts, 2 receives, 4 hard-edged box (outlines push
-            // corners out along the box axes so they stay closed).
-            let shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
+            // corners out along the box axes so they stay closed), 8
+            // billboard (+16 cylindrical; mesh.wgsl turns it to the camera).
+            #[allow(unused_mut)]
+            let mut shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
                 + 2.0 * f32::from(u8::from(mesh.receive_shadows))
                 + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
+            #[cfg(feature = "billboard")]
+            {
+                use motion_sdk_spec::Billboard;
+                shadow_flags += match mesh.billboard {
+                    Some(Billboard::Spherical) => 8.0,
+                    Some(Billboard::Cylindrical) => 24.0,
+                    None => 0.0,
+                };
+            }
             self.items.push(Item {
                 node: i as u32,
                 mesh: mesh_idx,
@@ -3439,7 +3450,7 @@ impl MeshPass {
             if it.transparent
                 || it.water
                 || overlay
-                || it.shadow_flags as u32 & 1 == 1
+                || it.shadow_flags as u32 & 9 != 0
                 || it.clip.is_some()
                 || it.instances.len() != 1
                 || it.instances[0].0 != Mat4::IDENTITY

@@ -303,6 +303,26 @@ pub struct Mesh {
     /// Bend the mesh with a procedural rig: other nodes act as bones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skin: Option<Skin>,
+    /// Turn the mesh to face the camera every frame, keeping its position
+    /// and scale: `spherical` points its +z at the camera (its +y stays as
+    /// close to the node's up as it can), `cylindrical` turns it only about
+    /// its own +y (trees, flames, standing impostors). Use it on planes with
+    /// `angle` flipbooks so they never go edge-on; the flipbook still picks
+    /// its frame from the node's own facing. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub billboard: Option<Billboard>,
+}
+
+/// How a mesh turns to face the camera.
+#[cfg(feature = "authoring")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Billboard {
+    /// Face the camera fully.
+    Spherical,
+    /// Turn only about the node's own +y.
+    Cylindrical,
 }
 
 /// A procedural rig. Each vertex follows the bones nearest to it (weights
@@ -443,7 +463,9 @@ pub struct Model {
     /// node id). Unmapped joints stay in their glTF rest pose (or follow their
     /// parent joint). Each mapped joint inherits the scene node's world delta
     /// from its rest transform, so articulated physics bodies or keyframed
-    /// nodes can directly deform a rigged `.glb`.
+    /// nodes can directly deform a rigged `.glb`. With an `animation` playing,
+    /// that delta is layered on the clip's pose instead (a look-at head on
+    /// a walking body), and morph weights still apply.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bones: BTreeMap<String, String>,
     /// Morph target (Blender shape key) weights, by target name (glTF

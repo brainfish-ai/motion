@@ -324,6 +324,14 @@ export interface Beats {
 export type Bend = "cw" | "ccw";
 
 /**
+ * How a mesh turns to face the camera.
+ *
+ * - `"spherical"`: Face the camera fully.
+ * - `"cylindrical"`: Turn only about the node's own +y.
+ */
+export type Billboard = "spherical" | "cylindrical";
+
+/**
  * Blend mode of a material.
  */
 export type Blend = "normal" | "add";
@@ -2655,6 +2663,15 @@ export type MaterialPreset = "matte_clay" | "glossy_plastic" | "chrome" | "brush
  */
 export interface Mesh {
   /**
+   * Turn the mesh to face the camera every frame, keeping its position
+   * and scale: `spherical` points its +z at the camera (its +y stays as
+   * close to the node's up as it can), `cylindrical` turns it only about
+   * its own +y (trees, flames, standing impostors). Use it on planes with
+   * `angle` flipbooks so they never go edge-on; the flipbook still picks
+   * its frame from the node's own facing. Authoring builds.
+   */
+  billboard?: Billboard | null;
+  /**
    * @default true
    */
   cast_shadows?: boolean;
@@ -2709,7 +2726,9 @@ export interface Model {
    * node id). Unmapped joints stay in their glTF rest pose (or follow their
    * parent joint). Each mapped joint inherits the scene node's world delta
    * from its rest transform, so articulated physics bodies or keyframed
-   * nodes can directly deform a rigged `.glb`.
+   * nodes can directly deform a rigged `.glb`. With an `animation` playing,
+   * that delta is layered on the clip's pose instead (a look-at head on
+   * a walking body), and morph weights still apply.
    */
   bones?: { [id: string]: string };
   /**
