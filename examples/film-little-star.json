@@ -77,49 +77,65 @@
   },
   "materials": {
     "fur": {
-      "color": "#e2601a",
+      "color": "#e0702e",
       "roughness": 0.8,
-      "sheen": 0.8,
-      "sheen_color": "#ffb070",
-      "sheen_roughness": 0.45
+      "specular": 0.15,
+      "sheen": 1,
+      "sheen_color": "#ffc48a",
+      "sheen_roughness": 0.35,
+      "surface": {
+        "pattern": "noise",
+        "scale": 0.009,
+        "bump": 0.3,
+        "contrast": 0.3,
+        "roughness_variation": 0.15,
+        "color": "#c85c24"
+      }
     },
     "cream": {
-      "color": "#fff0dc",
-      "roughness": 0.85,
-      "sheen": 0.8,
-      "sheen_color": "#fff4e4",
-      "sheen_roughness": 0.4
+      "color": "#f6e9d6",
+      "roughness": 0.82,
+      "specular": 0.15,
+      "sheen": 1,
+      "sheen_color": "#fff6ea",
+      "sheen_roughness": 0.35,
+      "surface": {
+        "pattern": "noise",
+        "scale": 0.009,
+        "bump": 0.28,
+        "contrast": 0.2,
+        "roughness_variation": 0.1,
+        "color": "#e8d4bc"
+      }
     },
     "socks": {
-      "color": "#4a2d26",
+      "color": "#4a2d22",
       "roughness": 0.85,
+      "specular": 0.15,
       "sheen": 0.8,
       "sheen_color": "#a77a6a",
-      "sheen_roughness": 0.5
-    },
-    "ear_inner": {
-      "color": "#f7bfae",
-      "roughness": 0.8,
-      "sheen": 0.6,
-      "sheen_color": "#ffe2d8"
+      "sheen_roughness": 0.45
     },
     "nose": {
-      "color": "#20161a",
-      "roughness": 0.25,
-      "clearcoat": 1,
-      "clearcoat_roughness": 0.08
+      "color": "#3a2219",
+      "roughness": 0.35,
+      "clearcoat": 0.6,
+      "clearcoat_roughness": 0.15
     },
     "mouth": {
-      "color": "#5a1c27",
-      "roughness": 0.5
+      "color": "#5a1c24",
+      "roughness": 0.6,
+      "specular": 0.2
     },
-    "brows": {
-      "color": "#c4561d",
-      "roughness": 0.85
+    "tongue": {
+      "color": "#ee8794",
+      "roughness": 0.5,
+      "clearcoat": 0.3,
+      "clearcoat_roughness": 0.3
     },
     "eyes": {
-      "color": "#1b1220",
-      "roughness": 0.15,
+      "color": "#5a2c12",
+      "roughness": 0.12,
       "clearcoat": 1,
       "clearcoat_roughness": 0.03
     },
@@ -77481,40 +77497,31 @@
         "material": "fur"
       }
     },
-    "pip__hill_establish__head_ear_tips": {
+    "pip__hill_establish__head_cream": {
       "parent": "pip__hill_establish__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_establish__head_ear_inner": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__hill_establish__head_muzzle": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__hill_establish__head_dark": {
+      "parent": "pip__hill_establish__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "worry": 0.9
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__hill_establish__head_nose": {
@@ -77545,19 +77552,20 @@
         "material": "mouth"
       }
     },
-    "pip__hill_establish__head_brows": {
+    "pip__hill_establish__head_tongue": {
       "parent": "pip__hill_establish__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "worry": 0.9
+              "smile": 0,
+              "oh": 0.12
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__hill_establish__eyes_eyes": {
@@ -77750,40 +77758,31 @@
         "material": "fur"
       }
     },
-    "pip__hill_longing__head_ear_tips": {
+    "pip__hill_longing__head_cream": {
       "parent": "pip__hill_longing__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_longing__head_ear_inner": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__hill_longing__head_muzzle": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__hill_longing__head_dark": {
+      "parent": "pip__hill_longing__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "worry": 0.9
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__hill_longing__head_nose": {
@@ -77814,19 +77813,20 @@
         "material": "mouth"
       }
     },
-    "pip__hill_longing__head_brows": {
+    "pip__hill_longing__head_tongue": {
       "parent": "pip__hill_longing__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "worry": 0.9
+              "smile": 0,
+              "oh": 0.12
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__hill_longing__eyes_eyes": {
@@ -78559,40 +78559,31 @@
         "material": "fur"
       }
     },
-    "pip__landing_surprise__head_ear_tips": {
+    "pip__landing_surprise__head_cream": {
       "parent": "pip__landing_surprise__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__landing_surprise__head_ear_inner": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__landing_surprise__head_muzzle": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__landing_surprise__head_dark": {
+      "parent": "pip__landing_surprise__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 1
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__landing_surprise__head_nose": {
@@ -78623,19 +78614,20 @@
         "material": "mouth"
       }
     },
-    "pip__landing_surprise__head_brows": {
+    "pip__landing_surprise__head_tongue": {
       "parent": "pip__landing_surprise__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 1
+              "oh": 0.9,
+              "open": 0.2
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__landing_surprise__eyes_eyes": {
@@ -78812,7 +78804,7 @@
         "rotation": [
           10,
           0,
-          0
+          -7
         ]
       }
     },
@@ -78828,40 +78820,31 @@
         "material": "fur"
       }
     },
-    "pip__tree_meet__head_ear_tips": {
+    "pip__tree_meet__head_cream": {
       "parent": "pip__tree_meet__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_meet__head_ear_inner": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__tree_meet__head_muzzle": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__tree_meet__head_dark": {
+      "parent": "pip__tree_meet__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 0.5
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__tree_meet__head_nose": {
@@ -78892,19 +78875,20 @@
         "material": "mouth"
       }
     },
-    "pip__tree_meet__head_brows": {
+    "pip__tree_meet__head_tongue": {
       "parent": "pip__tree_meet__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 0.5
+              "smile": 1,
+              "open": 0.2
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__tree_meet__eyes_eyes": {
@@ -79374,40 +79358,29 @@
         "material": "fur"
       }
     },
-    "pip__tree_hop__head_ear_tips": {
+    "pip__tree_hop__head_cream": {
       "parent": "pip__tree_hop__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_hop__head_ear_inner": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__tree_hop__head_muzzle": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__tree_hop__head_dark": {
+      "parent": "pip__tree_hop__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {}
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__tree_hop__head_nose": {
@@ -79437,17 +79410,19 @@
         "material": "mouth"
       }
     },
-    "pip__tree_hop__head_brows": {
+    "pip__tree_hop__head_tongue": {
       "parent": "pip__tree_hop__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
-            "morph": {}
+            "mesh": "tongue",
+            "morph": {
+              "smile": 0.45
+            }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__tree_hop__eyes_eyes": {
@@ -79897,7 +79872,7 @@
         "rotation": [
           -20,
           0,
-          0
+          -7
         ]
       }
     },
@@ -79913,40 +79888,31 @@
         "material": "fur"
       }
     },
-    "pip__tree_toss__head_ear_tips": {
+    "pip__tree_toss__head_cream": {
       "parent": "pip__tree_toss__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_toss__head_ear_inner": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__tree_toss__head_muzzle": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__tree_toss__head_dark": {
+      "parent": "pip__tree_toss__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 1
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__tree_toss__head_nose": {
@@ -79977,19 +79943,20 @@
         "material": "mouth"
       }
     },
-    "pip__tree_toss__head_brows": {
+    "pip__tree_toss__head_tongue": {
       "parent": "pip__tree_toss__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 1
+              "smile": 0.75,
+              "open": 0.85
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__tree_toss__eyes_eyes": {
@@ -80459,40 +80426,32 @@
         "material": "fur"
       }
     },
-    "pip__tree_bonk__head_ear_tips": {
+    "pip__tree_bonk__head_cream": {
       "parent": "pip__tree_bonk__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_bonk__head_ear_inner": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__tree_bonk__head_muzzle": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__tree_bonk__head_dark": {
+      "parent": "pip__tree_bonk__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 0.35,
+              "worry": 0.9
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__tree_bonk__head_nose": {
@@ -80522,20 +80481,19 @@
         "material": "mouth"
       }
     },
-    "pip__tree_bonk__head_brows": {
+    "pip__tree_bonk__head_tongue": {
       "parent": "pip__tree_bonk__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 0.35,
-              "worry": 0.9
+              "oh": 0.55
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__tree_bonk__eyes_eyes": {
@@ -81005,40 +80963,31 @@
         "material": "fur"
       }
     },
-    "pip__joy_glow__head_ear_tips": {
+    "pip__joy_glow__head_cream": {
       "parent": "pip__joy_glow__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_glow__head_ear_inner": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__joy_glow__head_muzzle": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__joy_glow__head_dark": {
+      "parent": "pip__joy_glow__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 0.5
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__joy_glow__head_nose": {
@@ -81069,19 +81018,20 @@
         "material": "mouth"
       }
     },
-    "pip__joy_glow__head_brows": {
+    "pip__joy_glow__head_tongue": {
       "parent": "pip__joy_glow__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 0.5
+              "smile": 1,
+              "open": 0.2
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__joy_glow__eyes_eyes": {
@@ -81551,40 +81501,31 @@
         "material": "fur"
       }
     },
-    "pip__joy_rise__head_ear_tips": {
+    "pip__joy_rise__head_cream": {
       "parent": "pip__joy_rise__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_rise__head_ear_inner": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__joy_rise__head_muzzle": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__joy_rise__head_dark": {
+      "parent": "pip__joy_rise__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 1
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__joy_rise__head_nose": {
@@ -81615,19 +81556,20 @@
         "material": "mouth"
       }
     },
-    "pip__joy_rise__head_brows": {
+    "pip__joy_rise__head_tongue": {
       "parent": "pip__joy_rise__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 1
+              "smile": 0.75,
+              "open": 0.85
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__joy_rise__eyes_eyes": {
@@ -82126,40 +82068,31 @@
         "material": "fur"
       }
     },
-    "pip__homeward_gift__head_ear_tips": {
+    "pip__homeward_gift__head_cream": {
       "parent": "pip__homeward_gift__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_gift__head_ear_inner": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__homeward_gift__head_muzzle": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__homeward_gift__head_dark": {
+      "parent": "pip__homeward_gift__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 0.5
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__homeward_gift__head_nose": {
@@ -82190,19 +82123,20 @@
         "material": "mouth"
       }
     },
-    "pip__homeward_gift__head_brows": {
+    "pip__homeward_gift__head_tongue": {
       "parent": "pip__homeward_gift__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 0.5
+              "smile": 1,
+              "open": 0.2
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__homeward_gift__eyes_eyes": {
@@ -82663,40 +82597,31 @@
         "material": "fur"
       }
     },
-    "pip__homeward_title__head_ear_tips": {
+    "pip__homeward_title__head_cream": {
       "parent": "pip__homeward_title__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "ear_tips"
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_title__head_ear_inner": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "ear_inner"
-          }
-        },
-        "material": "ear_inner"
-      }
-    },
-    "pip__homeward_title__head_muzzle": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "muzzle"
+            "mesh": "cream"
           }
         },
         "material": "cream"
+      }
+    },
+    "pip__homeward_title__head_dark": {
+      "parent": "pip__homeward_title__head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/fox/head.glb",
+            "mesh": "dark",
+            "morph": {
+              "raise": 0.5
+            }
+          }
+        },
+        "material": "socks"
       }
     },
     "pip__homeward_title__head_nose": {
@@ -82727,19 +82652,20 @@
         "material": "mouth"
       }
     },
-    "pip__homeward_title__head_brows": {
+    "pip__homeward_title__head_tongue": {
       "parent": "pip__homeward_title__head",
       "mesh": {
         "geometry": {
           "model": {
             "src": "/showcase/fox/head.glb",
-            "mesh": "brows",
+            "mesh": "tongue",
             "morph": {
-              "raise": 0.5
+              "smile": 1,
+              "open": 0.2
             }
           }
         },
-        "material": "brows"
+        "material": "tongue"
       }
     },
     "pip__homeward_title__eyes_eyes": {

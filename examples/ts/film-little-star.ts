@@ -67,10 +67,11 @@ const pip = character("pip", (take: PipTake, shot) => {
   const animation = { clip: take.clip, offset: -shot.start };
   for (const [part, material] of Object.entries(BODY_PARTS))
     nodes[`body_${part}`] = { parent: "rig", mesh: { geometry: { model: { src: `${FOX}/body.glb`, mesh: part, animation } }, material } };
-  nodes.head = { parent: "rig", transform: { position: NECK, rotation: [-(take.look ?? 0), take.glance ?? 0, 0] } };
+  // A wave comes with a little head tilt toward the raised paw.
+  nodes.head = { parent: "rig", transform: { position: NECK, rotation: [-(take.look ?? 0), take.glance ?? 0, take.clip === "wave" ? -7 : 0] } };
   const face = FACES[take.face];
   for (const [part, material] of Object.entries(HEAD_PARTS)) {
-    const morph = part === "mouth" ? face.mouth : part === "brows" ? face.brows : undefined;
+    const morph = part === "mouth" || part === "tongue" ? face.mouth : part === "dark" ? face.brows : undefined;
     nodes[`head_${part}`] = { parent: "head", mesh: { geometry: { model: { src: `${FOX}/head.glb`, mesh: part, ...(morph ? { morph } : {}) } }, material } };
   }
   for (const [part, material] of Object.entries(EYE_PARTS))
