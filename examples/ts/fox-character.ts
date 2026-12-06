@@ -490,7 +490,7 @@ export function foxHead(): Uint8Array {
   const [mask, skull] = split(headPoly, f, (x, y, z) => {
     const u = Math.abs(x);
     const w = y - c[1];
-    const h = Math.max(0.072 - 1.35 * u, -0.045 - 0.12 * u - 0.2 * Math.max(0, u - 0.2));
+    const h = -0.05 - 0.12 * u + 0.122 * Math.exp(-((u / 0.07) ** 2)) - 0.2 * Math.max(0, u - 0.2);
     return Math.max(w - h, (-0.03 - z) * 2);
   });
 
@@ -520,7 +520,7 @@ export function foxHead(): Uint8Array {
 
   // Pale inner ears with cream tufts, and the upper teeth (a cream strip that only shows when the mouth opens).
   const earInner = merge(...[1, -1].map((s) => ear(s, -0.04, 0.05, 0.16, 0.034)), earTufts(1), earTufts(-1));
-  const teeth = decal(f, weld(ellipsoid(0.03, 0.0075, 0.002, 6)), 0.0045, (x, y, z) => [x + MOUTH[0], y + MOUTH[1] - 0.002 + 5.8 * x * x, z]);
+  const teeth = decal(f, weld(ellipsoid(0.034, 0.0075, 0.002, 6)), 0.0045, (x, y, z) => [x + MOUTH[0], y + MOUTH[1] + 0.0075 + 5.8 * x * x, z]);
 
   // A small, rounded nose on the snout tip.
   const tip = onHead(f, 0, SNOUT_B[1] + 0.022).p;
@@ -648,11 +648,11 @@ export const FOX = "/showcase/fox";
 
 /** Plush, clay-soft materials: sheen on every fur surface, clearcoat on the eyes and nose. */
 export const foxMaterials: Record<string, Material> = {
-  fur: { color: "#e0702e", roughness: 0.8, specular: 0.15, sheen: 1, sheen_color: "#ffd6a6", sheen_roughness: 0.3, surface: { pattern: "noise", scale: 0.007, bump: 0.3, contrast: 0.22, roughness_variation: 0.15, color: "#c85c24" } },
-  fur_dark: { color: "#c95f28", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#ffb478", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.007, bump: 0.3, contrast: 0.22, roughness_variation: 0.15, color: "#b0501f" } },
-  cream: { color: "#f6e9d6", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#fff6ea", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.007, bump: 0.25, contrast: 0.15, roughness_variation: 0.1, color: "#e8d4bc" } },
+  fur: { color: "#e0702e", roughness: 0.8, specular: 0.15, sheen: 1, sheen_color: "#ffd6a6", sheen_roughness: 0.3, surface: { pattern: "noise", scale: 0.006, bump: 0.22, contrast: 0.14, roughness_variation: 0.15, color: "#c85c24" } },
+  fur_dark: { color: "#c95f28", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#ffb478", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.006, bump: 0.22, contrast: 0.14, roughness_variation: 0.15, color: "#b0501f" } },
+  cream: { color: "#f6e9d6", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#fff6ea", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.006, bump: 0.2, contrast: 0.1, roughness_variation: 0.1, color: "#e8d4bc" } },
   socks: { color: "#4a2d22", roughness: 0.85, specular: 0.15, sheen: 0.8, sheen_color: "#a77a6a", sheen_roughness: 0.45 },
-  nose: { color: "#3a2219", roughness: 0.35, clearcoat: 0.6, clearcoat_roughness: 0.15 },
+  nose: { color: "#3a2219", roughness: 0.45, clearcoat: 0.3, clearcoat_roughness: 0.25 },
   mouth: { color: "#5a1c24", roughness: 0.6, specular: 0.2 },
   tongue: { color: "#ee8794", roughness: 0.5, clearcoat: 0.3, clearcoat_roughness: 0.3 },
   eyes: { color: "#5a2c12", roughness: 0.2, specular: 0.4, clearcoat: 0.6, clearcoat_roughness: 0.05 },
