@@ -6,6 +6,7 @@ import type { OrbitControls } from "@motion-sdk/core/controls"
 import type { GazeControls } from "@motion-sdk/core/gaze"
 import { CodeEditor } from "./code-editor"
 import { morphTweener, pointerFollow, runAction, type ActionsConfig, type PointerConfig } from "@/lib/live"
+import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
@@ -132,7 +133,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const player = useRef<Player | null>(null)
   const controls = useRef<OrbitControls | null>(null)
   const gaze = useRef<GazeControls | null>(null)
-  const sceneRef = useRef<{ shots?: Shot[]; timeline?: { duration?: number } }>({})
+  const sceneRef = useRef<{ shots?: Shot[]; timeline?: TimelineLoop }>({})
   const grab = useRef<(() => void) | null>(null)
   const [directing, setDirecting] = useState(false)
   const generation = useRef(0)
@@ -166,6 +167,8 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
+  // The scrub readout follows playback, not only seeks.
+  usePlayhead(player, playing && ready, () => sceneRef.current.timeline, setTime, duration)
 
   const follow = useRef<(() => void) | null>(null)
   const tween = useRef<ReturnType<typeof morphTweener> | null>(null)
