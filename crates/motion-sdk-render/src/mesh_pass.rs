@@ -166,7 +166,9 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
 }
 
 /// A model's previous clip, fading out over `anim.fade` seconds of scene
-/// time from `start` after its `clip` changed.
+/// time from `start` after its `clip` changed. Its weight depends only on
+/// the time (none before `start` or after the fade), so seeking is
+/// deterministic.
 #[cfg(feature = "models")]
 #[derive(Debug, Clone)]
 struct FadeFrom {
@@ -351,6 +353,10 @@ enum DeformKind {
         last: f32,
         /// Per-frame layer list (reused).
         mix: Vec<crate::model::Layer>,
+        /// `model.bones` layered on the clip: `(glTF node, scene node,
+        /// bind offset, inverse rest)` (see [`bound_joints`]), and the
+        /// per-frame deltas (reused). Boxed: most clips have none.
+        bones: Option<Box<ClipBones>>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -366,6 +372,13 @@ enum DeformKind {
         /// Preallocated per-frame fitted joint matrices (zero-alloc update).
         work: Vec<Mat4>,
     },
+}
+
+/// `model.bones` on a model playing a clip.
+#[cfg(feature = "models")]
+struct ClipBones {
+    joints: Vec<(usize, u32, Mat4, Mat4)>,
+    deltas: Vec<(usize, Mat4)>,
 }
 
 /// A `model.morph` weight for target `name` (or its index `k`).
@@ -403,6 +416,30 @@ fn model_bone_bind_offset(body_rest: Mat4, model_rest: Mat4, rest_fitted: Mat4) 
 #[cfg(feature = "models")]
 fn model_bone_fitted_world(model_inverse: Mat4, body_world: Mat4, bind_offset: Mat4) -> Mat4 {
     model_inverse * body_world * bind_offset
+}
+
+/// `model.bones` resolved against the model and the scene: `(glTF node,
+/// scene node, bind offset, inverse fitted rest world)` per mapped joint
+/// both sides have.
+#[cfg(feature = "models")]
+fn bound_joints(
+    model: &crate::model::Model,
+    m: &motion_sdk_spec::Model,
+    (graph, rest): (&SceneGraph, &[Mat4]),
+    node: u32,
+    rest_fitted: &[Mat4],
+) -> Vec<(usize, u32, Mat4, Mat4)> {
+    let at = |i: u32| rest.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
+    m.bones
+        .iter()
+        .filter_map(|(joint, target)| {
+            let g = model.node_index(joint)?;
+            let k = graph.index_of(target)?;
+            let fitted = *rest_fitted.get(g)?;
+            let bind = model_bone_bind_offset(at(k), at(node), fitted);
+            Some((g, k, bind, fitted.inverse()))
+        })
+        .collect()
 }
 
 #[cfg(all(test, feature = "models"))]
@@ -740,6 +777,8 @@ pub(crate) struct MeshPass {
     opaque_draws: usize,
     /// Draws from here on are overlays (drawn after the stylise pass).
     overlay_draws: usize,
+    /// Draws from here on repeat the additive ones for the light target.
+    light_draws: usize,
     /// The last prepared view was orthographic (flat 2D: layers order
     /// text and see-through shapes together, see [`MeshPass::flat_view`]).
     #[cfg(feature = "motion-graphics")]
@@ -1155,6 +1194,7 @@ impl MeshPass {
             draws: Vec::new(),
             opaque_draws: 0,
             overlay_draws: 0,
+            light_draws: 0,
             #[cfg(feature = "motion-graphics")]
             flat: false,
             instance_buf: instance_buffer(device, 64),
@@ -1398,7 +1438,7 @@ impl MeshPass {
             &mut pass,
             self.pipes(1),
             &self.mirror_group,
-            self.opaque_draws..self.draws.len(),
+            self.opaque_draws..self.light_draws,
         );
     }
 
@@ -1864,27 +1904,23 @@ impl MeshPass {
             return None;
         }
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
+        // Playing a clip: the bones layer on it (see `deform_index`).
+        if m.animation
+            .as_ref()
+            .is_some_and(|a| model.clip(a.clip.as_deref()).is_some())
+        {
+            return None;
+        }
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let fit_mat = model.fit_matrix(m.mesh.as_deref(), m.fit);
         let rest_world = model.rest_world();
         let rest_fitted: Vec<Mat4> = rest_world.iter().map(|&jw| fit_mat * jw).collect();
-        let model_rest = rest.get(node as usize).copied().unwrap_or(Mat4::IDENTITY);
-        let mut bones = Vec::with_capacity(m.bones.len());
-        for (joint_name, target_id) in &m.bones {
-            let Some(gltf_idx) = model.node_index(joint_name) else {
-                continue;
-            };
-            let Some(scene_idx) = graph.index_of(target_id) else {
-                continue;
-            };
-            let bone_rest = rest
-                .get(scene_idx as usize)
-                .copied()
-                .unwrap_or(Mat4::IDENTITY);
-            let bind_offset = model_bone_bind_offset(bone_rest, model_rest, rest_fitted[gltf_idx]);
-            bones.push((gltf_idx, scene_idx, bind_offset));
-        }
+        let bones: Vec<(usize, u32, Mat4)> =
+            bound_joints(model, m, (graph, rest), node, &rest_fitted)
+                .into_iter()
+                .map(|(g, k, bind, _)| (g, k, bind))
+                .collect();
         if bones.is_empty() {
             return None;
         }
@@ -1952,6 +1988,7 @@ impl MeshPass {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        scene: (&SceneGraph, &[Mat4]),
         node: u32,
         g: &Geometry,
     ) -> Option<u32> {
@@ -2001,6 +2038,15 @@ impl MeshPass {
                     was_from.clone()
                 }
             });
+        let bones = (!m.bones.is_empty()).then(|| {
+            let fit = model.fit_matrix(m.mesh.as_deref(), m.fit);
+            let rest_fitted: Vec<Mat4> = model.rest_world().iter().map(|&w| fit * w).collect();
+            let joints = bound_joints(model, m, scene, node, &rest_fitted);
+            Box::new(ClipBones {
+                deltas: Vec::with_capacity(joints.len()),
+                joints,
+            })
+        });
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
@@ -2043,6 +2089,7 @@ impl MeshPass {
                 from,
                 last: 0.0,
                 mix: Vec::new(),
+                bones,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2056,6 +2103,7 @@ impl MeshPass {
         &mut self,
         _: &wgpu::Device,
         _: &wgpu::Queue,
+        _: (&SceneGraph, &[Mat4]),
         _: u32,
         _: &Geometry,
     ) -> Option<u32> {
@@ -2499,8 +2547,12 @@ impl MeshPass {
                     from,
                     last,
                     mix,
+                    bones,
                 } => {
-                    *last = time;
+                    // Fades run on unwrapped scene time, so a looping
+                    // timeline's wrap doesn't restart them.
+                    let now = frame.time as f32;
+                    *last = now;
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
                         mix.clear();
@@ -2512,8 +2564,10 @@ impl MeshPass {
                             additive: l.additive,
                         }));
                         if let Some(f) = from.as_ref() {
-                            let k = ((time - f.start) / anim.fade.max(1e-6)).clamp(0.0, 1.0);
-                            if k < 1.0 {
+                            // A pure function of time: before the switch
+                            // (seeking back) the old clip has no weight.
+                            let k = (now - f.start) / anim.fade.max(1e-6);
+                            if (0.0..1.0).contains(&k) {
                                 // The old clip over the new one, fading out
                                 // (smoothstep, so it eases in and out).
                                 mix.push(crate::model::Layer {
@@ -2524,6 +2578,18 @@ impl MeshPass {
                                     additive: false,
                                 });
                             }
+                        }
+                        // Each bound scene node's turn from its rest, in
+                        // its joint's frame, on top of the clip pose.
+                        if let Some(b) = bones.as_deref_mut() {
+                            let get =
+                                |i: u32| world.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
+                            let inv = get(*node).inverse();
+                            b.deltas.clear();
+                            b.deltas
+                                .extend(b.joints.iter().map(|&(g, k, bind, rest_inv)| {
+                                    (g, rest_inv * model_bone_fitted_world(inv, get(k), bind))
+                                }));
                         }
                         let ranges = d.ranges.get_or_insert_with(Vec::new);
                         ranges.clear();
@@ -2539,6 +2605,7 @@ impl MeshPass {
                                 time: t,
                                 looped: anim.looped,
                                 layers: mix,
+                                bones: bones.as_deref().map_or(&[], |b| &b.deltas),
                             },
                             &weight,
                             prev,
@@ -3197,8 +3264,9 @@ impl MeshPass {
                 .or_else(|| {
                     self.model_bones_index(device, queue, (graph, &rest), i as u32, &mesh.geometry)
                 })
-                .or_else(|| self.deform_index(device, queue, i as u32, &mesh.geometry))
-            {
+                .or_else(|| {
+                    self.deform_index(device, queue, (graph, &rest), i as u32, &mesh.geometry)
+                }) {
                 Some(m) => Some(m),
                 None => self.mesh_index(device, queue, &mesh.geometry),
             };
@@ -3247,10 +3315,21 @@ impl MeshPass {
                 None => instances.push((Mat4::IDENTITY, [1.0; 3])),
             }
             // Flags: 1 casts, 2 receives, 4 hard-edged box (outlines push
-            // corners out along the box axes so they stay closed).
-            let shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
+            // corners out along the box axes so they stay closed), 8
+            // billboard (+16 cylindrical; mesh.wgsl turns it to the camera).
+            #[allow(unused_mut)]
+            let mut shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
                 + 2.0 * f32::from(u8::from(mesh.receive_shadows))
                 + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
+            #[cfg(feature = "billboard")]
+            {
+                use motion_sdk_spec::Billboard;
+                shadow_flags += match mesh.billboard {
+                    Some(Billboard::Spherical) => 8.0,
+                    Some(Billboard::Cylindrical) => 24.0,
+                    None => 0.0,
+                };
+            }
             self.items.push(Item {
                 node: i as u32,
                 mesh: mesh_idx,
@@ -3314,12 +3393,24 @@ impl MeshPass {
         #[cfg(feature = "motion-graphics")]
         self.batch_shapes(device, queue, scene, graph);
         let total: usize = self.items.iter().map(|it| it.instances.len()).sum();
-        self.instance_data
-            .reserve(total.saturating_sub(self.instance_data.len()));
+        // Additive instances draw twice (the second time for the light target).
+        let light: usize = self
+            .items
+            .iter()
+            .filter(|it| {
+                self.materials
+                    .get(it.material as usize)
+                    .is_some_and(|m| m.tex[2] == 1.0)
+            })
+            .map(|it| it.instances.len())
+            .sum();
         self.blend_scratch
             .reserve(total.saturating_sub(self.blend_scratch.len()));
+        let total = total + light;
+        self.instance_data
+            .reserve(total.saturating_sub(self.instance_data.len()));
         self.draws
-            .reserve((self.meshes.len() * 2).saturating_sub(self.draws.len()));
+            .reserve((self.meshes.len() * 2 + light).saturating_sub(self.draws.len()));
         if total > self.instance_capacity {
             self.instance_capacity = total.next_power_of_two();
             self.instance_buf = instance_buffer(device, self.instance_capacity);
@@ -3381,7 +3472,7 @@ impl MeshPass {
             if it.transparent
                 || it.water
                 || overlay
-                || it.shadow_flags as u32 & 1 == 1
+                || it.shadow_flags as u32 & 9 != 0
                 || it.clip.is_some()
                 || it.instances.len() != 1
                 || it.instances[0].0 != Mat4::IDENTITY
@@ -3941,6 +4032,31 @@ impl MeshPass {
             self.instance_data.push(*raw);
         }
         self.overlay_draws = self.overlay_draws.min(self.draws.len());
+        self.light_draws = self.draws.len();
+        for (_, mesh, variant, raw, overlay) in &self.blend_scratch {
+            let additive = self
+                .materials
+                .get(raw.params[0] as usize)
+                .is_some_and(|m| m.tex[2] == 1.0);
+            if additive && !overlay {
+                if self.draws.len() == self.light_draws {
+                    self.draws.push(Draw {
+                        mesh: *mesh,
+                        first: self.instance_data.len() as u32,
+                        count: 1,
+                        variant: *variant,
+                    });
+                } else {
+                    push_draw(
+                        &mut self.draws,
+                        *mesh,
+                        *variant,
+                        self.instance_data.len() as u32,
+                    );
+                }
+                self.instance_data.push(*raw);
+            }
+        }
         self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
         (
             self.draws.len() as u32,
@@ -4211,7 +4327,7 @@ impl MeshPass {
     /// Whether the last prepared frame has overlay draws.
     #[cfg(feature = "stylise")]
     pub fn has_overlay_draws(&self) -> bool {
-        self.overlay_draws < self.draws.len()
+        self.overlay_draws < self.light_draws
     }
 
     /// Whether any node is an overlay (the renderer keeps a target for them).
@@ -4227,7 +4343,23 @@ impl MeshPass {
             pass,
             self.pipes(1),
             &self.bind_group,
-            self.overlay_draws..self.draws.len(),
+            self.overlay_draws..self.light_draws,
+        );
+    }
+
+    /// Whether any material adds light (`blend: "add"`): the renderer then
+    /// keeps a light target.
+    pub fn has_light(&self) -> bool {
+        self.materials.iter().any(|m| m.tex[2] == 1.0)
+    }
+
+    /// The additive draws again, into the light target.
+    pub fn draw_light<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        self.draw_range(
+            pass,
+            self.pipes(1),
+            &self.bind_group,
+            self.light_draws..self.draws.len(),
         );
     }
 

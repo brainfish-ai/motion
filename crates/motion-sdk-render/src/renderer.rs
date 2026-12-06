@@ -267,6 +267,7 @@ mod fx {
     pub const OVERLAY: u32 = 1 << 16;
     #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const PIXEL: u32 = 1 << 17;
+    pub const LIGHT: u32 = 1 << 18;
     // Bit order must match FX_MARKERS in build.rs (`#0` is CA, …).
 }
 
@@ -425,6 +426,7 @@ impl CompositePass {
                 tex_entry(5),
                 #[cfg(feature = "stylise")]
                 tex_entry(6),
+                tex_entry(7),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -521,6 +523,7 @@ impl CompositePass {
         bloom: &wgpu::TextureView,
         dof: Option<&DofTargets>,
         #[cfg(feature = "stylise")] overlay: Option<&wgpu::TextureView>,
+        light: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("composite"),
@@ -558,6 +561,10 @@ impl CompositePass {
                 wgpu::BindGroupEntry {
                     binding: 6,
                     resource: wgpu::BindingResource::TextureView(overlay.unwrap_or(&self.black)),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(light.unwrap_or(&self.black)),
                 },
             ],
         })
@@ -1100,12 +1107,17 @@ impl Renderer {
         let overlay = false;
         #[cfg(feature = "stylise")]
         let grid = pixel_grid(&self.settings.post, w, h);
+        let light = self.meshes.has_light();
         let ok = self.sized.as_ref().is_some_and(|s| {
             #[cfg(feature = "stylise")]
             let same = s.targets.overlay.is_some() == overlay && s.grid == grid;
             #[cfg(not(feature = "stylise"))]
             let same = !overlay;
-            s.targets.width == w && s.targets.height == h && s.targets.samples == samples && same
+            s.targets.width == w
+                && s.targets.height == h
+                && s.targets.samples == samples
+                && s.targets.light.is_some() == light
+                && same
         });
         if !ok {
             let (sw, sh) = self.scene_size(w, h);
@@ -1126,6 +1138,7 @@ impl Renderer {
                     samples,
                     headless: self.output == Output::Headless,
                     depth_sampled: dof_on,
+                    light,
                     #[cfg(feature = "stylise")]
                     overlay,
                     #[cfg(feature = "stylise")]
@@ -1156,6 +1169,7 @@ impl Renderer {
                 dof.as_ref(),
                 #[cfg(feature = "stylise")]
                 targets.overlay.as_ref().map(|o| &o.1),
+                targets.light.as_ref().map(|o| &o.1),
             );
             #[cfg(feature = "stylise")]
             let blit_group = match (&targets.art, &self.composite.blit) {
@@ -1216,6 +1230,12 @@ impl Renderer {
         set(fx::NEUTRAL, mode == 1);
         set(fx::ACES, mode == 2);
         set(fx::AGX, mode == 3);
+        set(
+            fx::LIGHT,
+            self.sized
+                .as_ref()
+                .is_some_and(|s| s.targets.light.is_some()),
+        );
         #[cfg(feature = "motion-graphics")]
         set(
             fx::TRANSITION,
@@ -1588,8 +1608,8 @@ impl Renderer {
                     view: &t.depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
-                        // Depth of field reads it afterwards.
-                        store: if sized.dof.is_some() {
+                        // Depth of field and the light pass read it afterwards.
+                        store: if sized.dof.is_some() || t.light.is_some() {
                             wgpu::StoreOp::Store
                         } else {
                             wgpu::StoreOp::Discard
@@ -1620,6 +1640,47 @@ impl Renderer {
                 self.sprites.draw(&mut pass);
                 self.meshes.draw_transparent(&mut pass);
             }
+        }
+        if let Some((ms, one)) = &t.light {
+            // Additive light again, alone, against the scene's depth: the
+            // composite adds it over the background, which the scene
+            // target (coverage-weighted) can't carry.
+            let (view, resolve) = match ms {
+                Some(ms) => (ms, Some(one)),
+                None => (one, None),
+            };
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("light"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: resolve,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: if resolve.is_some() {
+                            wgpu::StoreOp::Discard
+                        } else {
+                            wgpu::StoreOp::Store
+                        },
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &t.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: if sized.dof.is_some() {
+                            wgpu::StoreOp::Store
+                        } else {
+                            wgpu::StoreOp::Discard
+                        },
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.meshes.draw_light(&mut pass);
         }
         if let (Some(dof), Some(pass)) = (&sized.dof, &self.dof) {
             pass.encode(enc, dof);

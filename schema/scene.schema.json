@@ -293,6 +293,21 @@
         }
       ]
     },
+    "Billboard": {
+      "description": "How a mesh turns to face the camera.",
+      "oneOf": [
+        {
+          "const": "spherical",
+          "description": "Face the camera fully.",
+          "type": "string"
+        },
+        {
+          "const": "cylindrical",
+          "description": "Turn only about the node's own +y.",
+          "type": "string"
+        }
+      ]
+    },
     "Blend": {
       "description": "Blend mode of a material.",
       "enum": [
@@ -4006,6 +4021,17 @@
       "additionalProperties": false,
       "description": "A primitive mesh with a material.",
       "properties": {
+        "billboard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Billboard"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Turn the mesh to face the camera every frame, keeping its position\nand scale: `spherical` points its +z at the camera (its +y stays as\nclose to the node's up as it can), `cylindrical` turns it only about\nits own +y (trees, flames, standing impostors). Use it on planes with\n`angle` flipbooks so they never go edge-on; the flipbook still picks\nits frame from the node's own facing. Authoring builds."
+        },
         "cast_shadows": {
           "default": true,
           "type": "boolean"
@@ -4086,7 +4112,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Drive glTF skin joints from scene nodes (glTF joint node name -> scene\nnode id). Unmapped joints stay in their glTF rest pose (or follow their\nparent joint). Each mapped joint inherits the scene node's world delta\nfrom its rest transform, so articulated physics bodies or keyframed\nnodes can directly deform a rigged `.glb`.",
+          "description": "Drive glTF skin joints from scene nodes (glTF joint node name -> scene\nnode id). Unmapped joints stay in their glTF rest pose (or follow their\nparent joint). Each mapped joint inherits the scene node's world delta\nfrom its rest transform, so articulated physics bodies or keyframed\nnodes can directly deform a rigged `.glb`. With an `animation` playing,\nthat delta is layered on the clip's pose instead (a look-at head on\na walking body), and morph weights still apply.",
           "type": "object"
         },
         "fit": {
