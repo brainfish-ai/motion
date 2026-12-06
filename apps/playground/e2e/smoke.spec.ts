@@ -362,10 +362,10 @@ test.describe("playground", () => {
     const errors = await open(page, backend, "slide-hero");
     const repo = join(import.meta.dirname, "..", "..", "..");
     const fox = (file: string) =>
-      `data:model/gltf-binary;base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "fox", file)).toString("base64")}`;
+      `data:${file.endsWith(".jpg") ? "image/jpeg" : "model/gltf-binary"};base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "fox", file)).toString("base64")}`;
     const json = readFileSync(join(repo, "examples", "film-little-star.json"), "utf8").replace(
-      /"\/showcase\/fox\/(body|head|eyes)\.glb"/g,
-      (_m, part: string) => JSON.stringify(fox(`${part}.glb`)),
+      /"\/showcase\/fox\/([\w-]+\.(?:glb|jpg))"/g,
+      (_m, file: string) => JSON.stringify(fox(file)),
     );
     const film = JSON.parse(json);
     delete film.post;

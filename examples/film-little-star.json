@@ -78,59 +78,75 @@
   "materials": {
     "fur": {
       "color": "#e0702e",
-      "roughness": 0.8,
-      "specular": 0.15,
+      "roughness": 0.82,
+      "specular": 0.12,
       "sheen": 1,
-      "sheen_color": "#ffd6a6",
+      "sheen_color": "#ffd8ac",
       "sheen_roughness": 0.3,
+      "normal_map": {
+        "texture": "fox_fur"
+      },
+      "normal_scale": 0.5,
       "surface": {
         "pattern": "noise",
-        "scale": 0.006,
-        "bump": 0.22,
-        "contrast": 0.14,
-        "roughness_variation": 0.15,
-        "color": "#c85c24"
+        "scale": 0.02,
+        "bump": 0,
+        "contrast": 0.12,
+        "roughness_variation": 0.1,
+        "color": "#cc6026"
       }
     },
     "fur_dark": {
       "color": "#d2662b",
-      "roughness": 0.82,
-      "specular": 0.15,
+      "roughness": 0.84,
+      "specular": 0.12,
       "sheen": 1,
-      "sheen_color": "#ffb478",
-      "sheen_roughness": 0.35,
+      "sheen_color": "#ffbe86",
+      "sheen_roughness": 0.32,
+      "normal_map": {
+        "texture": "fox_fur"
+      },
+      "normal_scale": 0.5,
       "surface": {
         "pattern": "noise",
-        "scale": 0.006,
-        "bump": 0.22,
-        "contrast": 0.14,
-        "roughness_variation": 0.15,
-        "color": "#b0501f"
+        "scale": 0.02,
+        "bump": 0,
+        "contrast": 0.12,
+        "roughness_variation": 0.1,
+        "color": "#b9541f"
       }
     },
     "cream": {
       "color": "#f6e9d6",
-      "roughness": 0.82,
-      "specular": 0.15,
+      "roughness": 0.84,
+      "specular": 0.12,
       "sheen": 1,
-      "sheen_color": "#fff6ea",
-      "sheen_roughness": 0.35,
+      "sheen_color": "#fffaf0",
+      "sheen_roughness": 0.3,
+      "normal_map": {
+        "texture": "fox_fur"
+      },
+      "normal_scale": 0.6,
       "surface": {
         "pattern": "noise",
-        "scale": 0.006,
-        "bump": 0.2,
-        "contrast": 0.1,
+        "scale": 0.02,
+        "bump": 0,
+        "contrast": 0.08,
         "roughness_variation": 0.1,
-        "color": "#e8d4bc"
+        "color": "#eadac4"
       }
     },
     "socks": {
       "color": "#4a2d22",
-      "roughness": 0.85,
-      "specular": 0.15,
-      "sheen": 0.8,
-      "sheen_color": "#a77a6a",
-      "sheen_roughness": 0.45
+      "roughness": 0.86,
+      "specular": 0.12,
+      "sheen": 0.9,
+      "sheen_color": "#b08474",
+      "sheen_roughness": 0.4,
+      "normal_map": {
+        "texture": "fox_fur"
+      },
+      "normal_scale": 0.5
     },
     "nose": {
       "color": "#3a2219",
@@ -150,11 +166,14 @@
       "clearcoat_roughness": 0.3
     },
     "eyes": {
-      "color": "#5a2c12",
-      "roughness": 0.2,
-      "specular": 0.4,
-      "clearcoat": 0.6,
-      "clearcoat_roughness": 0.05
+      "color": "#ffffff",
+      "map": {
+        "texture": "fox_iris"
+      },
+      "roughness": 0.15,
+      "specular": 0.5,
+      "clearcoat": 1,
+      "clearcoat_roughness": 0.03
     },
     "shine": {
       "color": "#ffffff",
@@ -85434,6 +85453,14 @@
           "text": "And it never forgot him."
         }
       ]
+    }
+  },
+  "textures": {
+    "fox_fur": {
+      "src": "/showcase/fox/fur-normal.jpg"
+    },
+    "fox_iris": {
+      "src": "radial-gradient(#0c0503, #0c0503 32%, #22100a 40%, #42200e 56%, #64321a 74%, #74401f 85%, #1c0b04 98%)"
     }
   }
 }
