@@ -1,0 +1,231 @@
+# Publish `@motion-sdk/scene` and `@motion-sdk/core` to npm and create a GitHub Release.
+# (Plugins under `packages/plugin-*` are published separately by `.github/workflows/publish-plugin.yml`.)
+#
+# Runs on:
+#   - pushing a semver tag `v*.*.*`, e.g. `v0.1.0`
+#   - workflow_dispatch with optional version bump (`none`, `patch`, `minor`, `major`) and `dry_run` toggle
+#
+# Auth is npm trusted publishing (OIDC, `id-token: write`) with provenance. No `NPM_TOKEN` secret required.
+name: Release Packages to npm
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (none publishes current version in package.json)"
+        required: false
+        default: "none"
+        type: choice
+        options:
+          - none
+          - patch
+          - minor
+          - major
+      dry_run:
+        description: "Build, test, and pack only (do not publish to npm or create GitHub Release)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    name: Build, Test & Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: -D warnings
+      MOTION_TOOLS: ${{ github.workspace }}/.web-tools
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Rust (wasm32-unknown-unknown)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm
+
+      - name: Cache wasm-bindgen and binaryen tools
+        uses: actions/cache@v4
+        with:
+          path: .web-tools
+          key: web-tools-${{ runner.os }}-${{ hashFiles('scripts/build-wasm.sh') }}
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Optional version bump (workflow_dispatch)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.bump != 'none' && inputs.dry_run != true }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Bump package.json files and refresh package-lock.json so @motion-sdk/* stay workspace-linked.
+          # Skip wasm/tests here because the workflow runs them right below before publishing.
+          NEW_VERSION=$(node -e '
+            const fs = require("fs");
+            const bump = process.argv[1];
+            const current = JSON.parse(fs.readFileSync("packages/scene/package.json", "utf8")).version;
+            const [maj, min, pat] = current.split(".").map((n) => parseInt(n, 10));
+            const next = bump === "major" ? `${maj + 1}.0.0` : bump === "minor" ? `${maj}.${min + 1}.0` : `${maj}.${min}.${pat + 1}`;
+            for (const file of ["packages/scene/package.json", "packages/core/package.json"]) {
+              const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+              pkg.version = next;
+              if (pkg.dependencies?.["@motion-sdk/scene"]) pkg.dependencies["@motion-sdk/scene"] = `^${next}`;
+              fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
+            }
+            process.stdout.write(next);
+          ' "${{ inputs.bump }}")
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git add package-lock.json packages/scene/package.json packages/core/package.json
+          git commit -m "chore(release): v${NEW_VERSION}"
+          git tag -a "v${NEW_VERSION}" -m "Release v${NEW_VERSION}"
+          # Push the branch first, then the tag. `git push --follow-tags` can
+          # create the remote tag even when a protected-main update is rejected.
+          if ! git push origin HEAD:main; then
+            echo "::error::Push to main was rejected. Open a PR with the version bump, merge it, then re-run this workflow with bump=none."
+            exit 1
+          fi
+          git push origin "v${NEW_VERSION}"
+
+      - name: Verify tag matches package versions
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          set -euo pipefail
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          SCENE_VER="$(jq -r .version packages/scene/package.json)"
+          CORE_VER="$(jq -r .version packages/core/package.json)"
+          if [ "$SCENE_VER" != "$TAG_VER" ] || [ "$CORE_VER" != "$TAG_VER" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package versions (scene=${SCENE_VER}, core=${CORE_VER})"
+            exit 1
+          fi
+
+      - name: Build wasm bundles (wasm-bindgen + wasm-opt)
+        run: scripts/build-wasm.sh
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run @motion-sdk/scene tests
+        run: npm run test:scene
+
+      - name: Run @motion-sdk/core tests
+        run: |
+          npm run test:validate -w @motion-sdk/core
+          npm run test:xr -w @motion-sdk/core
+          npm run test:controls -w @motion-sdk/core
+          npm run test:gaze -w @motion-sdk/core
+
+      - name: Check wasm bundle sizes
+        run: npm run size
+
+      - name: Pack and verify tarballs
+        run: |
+          set -euo pipefail
+          mkdir -p packed
+          npm pack -w @motion-sdk/scene --pack-destination packed
+          npm pack -w @motion-sdk/core --pack-destination packed
+          # Ensure @motion-sdk/core includes the compiled wasm bundles
+          core_tgz="$(ls packed/motion-sdk-core-*.tgz)"
+          if ! tar -tzf "$core_tgz" | grep -q '^package/wasm/webgpu/motion_sdk_bg\.wasm$'; then
+            echo "::error::@motion-sdk/core tarball is missing compiled wasm bundles"
+            exit 1
+          fi
+          npm publish -w @motion-sdk/scene --dry-run --access public
+          npm publish -w @motion-sdk/core --dry-run --access public
+
+      - name: Publish @motion-sdk/scene and @motion-sdk/core to npm with provenance
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./packages/scene/package.json').version")
+          echo "Publishing version ${VERSION} to npm..."
+
+          is_on_registry() {
+            local pkg_name="$1"
+            local encoded="${pkg_name/\//%2f}"
+            local has_ver
+            has_ver=$(curl -fsSL -H 'Cache-Control: no-cache' "https://registry.npmjs.org/${encoded}?t=$(date +%s)$RANDOM" 2>/dev/null | node -e '
+              try {
+                const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+                const v = process.argv[1];
+                if (d.versions && d.versions[v]) process.stdout.write("yes");
+              } catch {}
+            ' "$VERSION")
+            [ "$has_ver" = "yes" ]
+          }
+
+          publish_if_needed() {
+            local pkg_name="$1"
+            local workspace_path="$2"
+            if is_on_registry "$pkg_name"; then
+              echo "✓ ${pkg_name}@${VERSION} is already published on npm, skipping."
+            else
+              echo "→ Publishing ${pkg_name}@${VERSION} (${workspace_path})..."
+              local out
+              if ! out=$(npm publish --workspace="${workspace_path}" --access public --provenance 2>&1); then
+                echo "$out"
+                if echo "$out" | grep -qE "E409|previously (staged|published)|cannot publish over"; then
+                  echo "✓ ${pkg_name}@${VERSION} was already published (registry conflict), continuing."
+                else
+                  return 1
+                fi
+              else
+                echo "$out"
+              fi
+            fi
+          }
+
+          publish_if_needed "@motion-sdk/scene" "packages/scene"
+          publish_if_needed "@motion-sdk/core" "packages/core"
+
+      - name: Create GitHub Release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./packages/scene/package.json').version")
+          TAG="v${VERSION}"
+          HEAD_SHA=$(git rev-parse HEAD)
+          git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}" --force || true
+          if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
+            TAG_SHA=$(git rev-parse "${TAG}^{commit}")
+            if [ "${TAG_SHA}" != "${HEAD_SHA}" ]; then
+              echo "Tag ${TAG} points at ${TAG_SHA}, not HEAD (${HEAD_SHA}). Moving ${TAG} to HEAD."
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git tag -fa "${TAG}" -m "Release ${TAG}"
+              git push origin "refs/tags/${TAG}" --force
+              if gh release view "${TAG}" >/dev/null 2>&1; then
+                gh release delete "${TAG}" --yes
+              fi
+            fi
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --generate-notes --title "$TAG"
+          fi

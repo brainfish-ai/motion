@@ -3,7 +3,19 @@
   "version": "0.1.0",
   "description": "Motion SDK for the web: load a scene into a canvas (WebGPU, WebGL2 fallback), stream patches, wire input.",
   "license": "MIT OR Apache-2.0",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brainfish-ai/motion.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/brainfish-ai/motion/tree/main/packages/core",
+  "bugs": {
+    "url": "https://github.com/brainfish-ai/motion/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",

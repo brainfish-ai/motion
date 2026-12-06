@@ -19,7 +19,8 @@
     "test:unit": "npm test -w @motion-sdk/city-game",
     "test:scene": "npm test -w @motion-sdk/scene",
     "test:plugins": "npm test -w @motion-sdk/plugin-img2scene",
-    "pack:plugins": "node scripts/pack-plugin.mjs"
+    "pack:plugins": "node scripts/pack-plugin.mjs",
+    "release": "bash scripts/release.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
