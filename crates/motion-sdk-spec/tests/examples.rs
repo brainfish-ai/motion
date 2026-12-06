@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use motion_sdk_spec::{validate_str, Mode, PatchOp, Scene, SceneStream};
 use serde_json::{json, Map, Value};
 
-const EXAMPLES: [&str; 8] = [
+const EXAMPLES: [&str; 9] = [
     "viral-x-loop.json",
     "interactive-state-machine.json",
     "slide-hero.json",
@@ -17,6 +17,7 @@ const EXAMPLES: [&str; 8] = [
     "physics-flood.json",
     "svg-painter.json",
     "rig-walk.json",
+    "film-little-star.json",
 ];
 
 fn load(name: &str) -> String {
@@ -165,6 +166,10 @@ fn examples_roundtrip_and_report_stats() {
         // An SVG drawing is one small draw per filled or stroked part.
         let budget = if name.starts_with("svg-") || name.starts_with("rig-walk") {
             80
+        } else if name.starts_with("film-") {
+            // A film() document keeps every take of every shot; hidden takes
+            // are scaled to zero, so one shot draws a fraction of this.
+            200
         } else {
             20
         };
