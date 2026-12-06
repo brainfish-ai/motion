@@ -93,7 +93,7 @@
       }
     },
     "fur_dark": {
-      "color": "#c95f28",
+      "color": "#d2662b",
       "roughness": 0.82,
       "specular": 0.15,
       "sheen": 1,
@@ -77530,18 +77530,6 @@
         "material": "fur"
       }
     },
-    "pip__hill_establish__head_fur_dark": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
     "pip__hill_establish__head_cream": {
       "parent": "pip__hill_establish__head",
       "mesh": {
@@ -77817,18 +77805,6 @@
           }
         },
         "material": "fur"
-      }
-    },
-    "pip__hill_longing__head_fur_dark": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
       }
     },
     "pip__hill_longing__head_cream": {
@@ -78648,18 +78624,6 @@
         "material": "fur"
       }
     },
-    "pip__landing_surprise__head_fur_dark": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
     "pip__landing_surprise__head_cream": {
       "parent": "pip__landing_surprise__head",
       "mesh": {
@@ -78935,18 +78899,6 @@
           }
         },
         "material": "fur"
-      }
-    },
-    "pip__tree_meet__head_fur_dark": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
       }
     },
     "pip__tree_meet__head_cream": {
@@ -79503,18 +79455,6 @@
         "material": "fur"
       }
     },
-    "pip__tree_hop__head_fur_dark": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
     "pip__tree_hop__head_cream": {
       "parent": "pip__tree_hop__head",
       "mesh": {
@@ -80059,18 +79999,6 @@
           }
         },
         "material": "fur"
-      }
-    },
-    "pip__tree_toss__head_fur_dark": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
       }
     },
     "pip__tree_toss__head_cream": {
@@ -80627,18 +80555,6 @@
         "material": "fur"
       }
     },
-    "pip__tree_bonk__head_fur_dark": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
     "pip__tree_bonk__head_cream": {
       "parent": "pip__tree_bonk__head",
       "mesh": {
@@ -81190,18 +81106,6 @@
           }
         },
         "material": "fur"
-      }
-    },
-    "pip__joy_glow__head_fur_dark": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
       }
     },
     "pip__joy_glow__head_cream": {
@@ -81756,18 +81660,6 @@
           }
         },
         "material": "fur"
-      }
-    },
-    "pip__joy_rise__head_fur_dark": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
       }
     },
     "pip__joy_rise__head_cream": {
@@ -82353,18 +82245,6 @@
         "material": "fur"
       }
     },
-    "pip__homeward_gift__head_fur_dark": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
     "pip__homeward_gift__head_cream": {
       "parent": "pip__homeward_gift__head",
       "mesh": {
@@ -82908,18 +82788,6 @@
           }
         },
         "material": "fur"
-      }
-    },
-    "pip__homeward_title__head_fur_dark": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur_dark"
-          }
-        },
-        "material": "fur_dark"
       }
     },
     "pip__homeward_title__head_cream": {
