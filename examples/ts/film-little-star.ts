@@ -206,7 +206,7 @@ const short = film({
   },
   sequences: [
     {
-      name: "dusk",
+      name: "afternoon",
       act: 1,
       scenes: [
         {
@@ -280,8 +280,8 @@ const short = film({
             shot("tree", {
               name: "meet", duration: 6, focus: [0.2, 0.7, 0.2],
               note: "Low two-shot: the little star blinks up at Pip, who waves hello.",
-              camera: { position: [1.7, 0.38, 2.7], target: [0.25, 0.62, 0], focal_length: 35 },
-              to: { position: [1.5, 0.42, 2.45], target: [0.25, 0.64, 0], focal_length: 36 },
+              camera: { position: [1.9, 0.5, 3.2], target: [0.3, 0.82, 0], focal_length: 32 },
+              to: { position: [1.7, 0.52, 2.95], target: [0.3, 0.84, 0], focal_length: 33 },
               easing: "ease_in_out_sine",
               cast: [act(pip, { clip: "wave", face: "smile", look: -10 }, at(-0.25, 0, 0, 32)), act(star, { glow: 2.5 }, at(0.65, 0.15, 0.45, -40))],
               tracks: { tilt: { target: "star/body", property: "rotation", keyframes: [{ t: 0, value: [-10, 0, 0] }, { t: 3, value: [-14, 0, 12], easing: "ease_in_out_sine" }, { t: 6, value: [-10, 0, -6] }] }, blink: blink(2.2) },
