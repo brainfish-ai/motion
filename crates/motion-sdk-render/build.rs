@@ -152,6 +152,7 @@ const FX_MARKERS: &[&str] = &[
     "rays",
     "overlay",
     "pixel",
+    "light",
 ];
 
 fn main() {

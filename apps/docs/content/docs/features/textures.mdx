@@ -106,9 +106,31 @@ materials: {
 - `by: "index"` shows `frame`. Replace `/materials/<id>/map/flipbook/frame` with a patch to switch it.
 - A flipbook ignores `repeat` and `rotation`; `offset` still shifts it. Neighbouring frames can bleed at a cell's edge when the image is minified, so leave a pixel or two of padding between frames.
 
+### Billboards
+
+An impostor plane goes edge-on as the camera orbits it. Set `billboard` on its mesh and it turns to face the camera every frame, keeping its position and size:
+
+```ts
+import { flipbook, mesh } from "@motion-sdk/scene";
+
+materials: { knight: { color: "#ffffff", map: flipbook("knight", 8, 1, { by: "angle" }), alpha_cutoff: 0.5 } },
+nodes: {
+  // Turns only about its own +y: stays upright when the camera looks down at it.
+  knight: { mesh: mesh({ plane: { size: [1, 2] } }, { material: "knight", billboard: "cylindrical" }) },
+  // Faces the camera fully: glows, puffs of smoke, sparks, a sun disc.
+  puff: { mesh: mesh({ plane: {} }, { material: "smoke", billboard: "spherical" }) },
+}
+```
+
+- `spherical` points the mesh's +z at the camera, keeping its +y as close to the node's up as it can. `cylindrical` turns it only about its own +y (trees, flames, standing sprites).
+- An `angle` flipbook on a billboard still picks its frame from the node's own facing, so the plane always faces you and shows the view from where you stand.
+- It applies to the mesh's drawing, its outline and its shadow (shadows face the camera too, not the light). Picking and culling use bounding spheres, so they work unchanged.
+- Authoring builds (the loader picks them for scenes that use it).
+
 ## API Reference
 
 <SchemaTable def="Texture" />
 <SchemaTable def="TextureMap" />
 <SchemaTable def="Flipbook" />
 <SchemaTable def="FlipbookKey" />
+<SchemaTable def="Billboard" />

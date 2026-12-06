@@ -77,3 +77,8 @@ export const faceMorph = svgNode(face, { morph: { head: ["smile"] } });
 // @ts-expect-error `bend` takes a number of degrees.
 export const badBend = svgTrack("face#eyes", "bend", [svgKey(0, [0, 0, 1])]);
 import { key as svgKey, track as svgTrack } from "../src/index.ts";
+
+// Billboards: typed modes only.
+export const billboarded: Node = { mesh: { geometry: { plane: {} }, billboard: "cylindrical" } };
+// @ts-expect-error not a billboard mode.
+export const badBillboard: Node = { mesh: { geometry: { plane: {} }, billboard: "screen" } };

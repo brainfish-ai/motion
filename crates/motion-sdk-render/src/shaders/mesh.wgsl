@@ -213,13 +213,36 @@ fn clipped(p: vec2<f32>, c0: vec4<f32>, c1: vec4<f32>) -> bool {
 }
 
 
+// The instance's model matrix. Billboards (flag 8, +16 cylindrical) keep
+// their position and axis lengths and turn +z to the camera: fully, or
+// only about their own +y.
+fn inst_model(v: VsIn) -> mat4x4<f32> {
+    // #if billboard
+    let f = u32(v.params.w + 0.5);
+    if ((f & 8u) != 0u) {
+        let up = normalize(v.m1.xyz);
+        var z = frame.cam_pos.xyz - v.m3.xyz;
+        if ((f & 16u) != 0u) {
+            z = z - up * dot(z, up);
+        }
+        let x = cross(up, z);
+        if (dot(x, x) > 1e-12) {
+            let zn = normalize(z);
+            let xn = normalize(x);
+            return mat4x4<f32>(vec4<f32>(xn * length(v.m0.xyz), 0.0), vec4<f32>(cross(zn, xn) * length(v.m1.xyz), 0.0), vec4<f32>(zn * length(v.m2.xyz), 0.0), v.m3);
+        }
+    }
+    // #endif
+    return mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+}
+
 @vertex
 fn vs_mesh(v: VsIn) -> VsOut {
-    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    let model = inst_model(v);
     let world = model * vec4<f32>(v.position, 1.0);
     // Inverse-transpose for TRS without shear: divide by squared axis scale.
     let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
-    let n = mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
+    let n = mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
     var out: VsOut;
     out.clip = frame.view_proj * world;
     out.world_pos = world.xyz;
@@ -229,8 +252,8 @@ fn vs_mesh(v: VsIn) -> VsOut {
     /*#if pbrmaps*/
     // Tangents turn with the model (not its inverse-transpose); a
     // mirroring transform flips the bitangent.
-    let m3 = mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz);
-    let mirrored = dot(v.m0.xyz, cross(v.m1.xyz, v.m2.xyz)) < 0.0;
+    let m3 = mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz);
+    let mirrored = dot(m3[0], cross(m3[1], m3[2])) < 0.0;
     out.tangent = vec4<f32>(m3 * v.tangent.xyz, select(v.tangent.w, -v.tangent.w, mirrored));
     /*#endif*/
     out.tint = v.tint;
@@ -243,7 +266,7 @@ fn vs_mesh(v: VsIn) -> VsOut {
     let lx = dot(to_cam, v.m0.xyz) / max(dot(v.m0.xyz, v.m0.xyz), 1e-12);
     let lz = dot(to_cam, v.m2.xyz) / max(dot(v.m2.xyz, v.m2.xyz), 1e-12);
     let az = fract(atan2(lx, lz) / (2.0 * PI) + 1.0);
-    out.params.w = floor(v.params.w + 0.5) + 16.0 * min(floor(az * 4096.0), 4095.0);
+    out.params.w = f32(u32(v.params.w + 0.5) & 15u) + 16.0 * min(floor(az * 4096.0), 4095.0);
     /*#endif*/
 // #if motion-graphics
     if (v.params.z > 1.5) {
@@ -267,8 +290,7 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
         // Not a caster: collapse outside the clip volume.
         return vec4<f32>(2.0, 2.0, 2.0, 1.0);
     }
-    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
-    return frame.shadow_mat * model * vec4<f32>(v.position, 1.0);
+    return frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
 }
 
 // Cut-out shadows (`alpha_cutoff`): depth only, with the material's holes.
@@ -283,7 +305,7 @@ fn vs_shadow_mask(v: VsIn) -> ShadowCut {
     var out: ShadowCut;
     out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     if ((u32(v.params.w + 0.5) & 1u) != 0u) {
-        out.clip = frame.shadow_mat * mat4x4<f32>(v.m0, v.m1, v.m2, v.m3) * vec4<f32>(v.position, 1.0);
+        out.clip = frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
     }
     out.uv = v.uv;
     out.params = vec4<f32>(v.params.x, v.tint.a, 0.0, 0.0);
@@ -438,17 +460,17 @@ fn vs_outline(v: VsIn) -> OutlineOut {
         out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
         return out;
     }
-    let model = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
+    let model = inst_model(v);
     var world = (model * vec4<f32>(v.position, 1.0)).xyz;
     let flags = u32(v.params.w + 0.5);
     if ((flags & 4u) != 0u) {
         // Box: push along the box axes by the signs of the corner, so every
         // face moves out by `w` and the corners stay welded.
         let s = sign(v.position);
-        world = world + (normalize(v.m0.xyz) * s.x + normalize(v.m1.xyz) * s.y + normalize(v.m2.xyz) * s.z) * w;
+        world = world + (normalize(model[0].xyz) * s.x + normalize(model[1].xyz) * s.y + normalize(model[2].xyz) * s.z) * w;
     } else {
         let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
-        let n = normalize(mat3x3<f32>(v.m0.xyz, v.m1.xyz, v.m2.xyz) * (v.normal / max(s2, vec3<f32>(1e-12))));
+        let n = normalize(mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12))));
         world = world + n * w;
     }
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);

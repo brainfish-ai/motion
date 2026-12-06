@@ -75,6 +75,10 @@ pub struct Playback<'a> {
     pub time: f32,
     pub looped: bool,
     pub layers: &'a [Layer],
+    /// `(glTF node, delta)`: applied after the clip and layers, each
+    /// multiplies that node's local transform (`model.bones` layered on the
+    /// clip pose); child nodes follow.
+    pub bones: &'a [(usize, Mat4)],
 }
 
 impl From<(usize, f32, bool)> for Playback<'static> {
@@ -84,6 +88,7 @@ impl From<(usize, f32, bool)> for Playback<'static> {
             time,
             looped,
             layers: &[],
+            bones: &[],
         }
     }
 }
@@ -637,6 +642,13 @@ impl Model {
                         _ => j.s = j.s.lerp(Vec3::new(v[0], v[1], v[2]), w),
                     }
                 }
+            }
+        }
+        for &(k, d) in play.bones {
+            if let Some(j) = nodes.get_mut(k) {
+                let (s, r, t) = (Mat4::from_scale_rotation_translation(j.s, j.r, j.t) * d)
+                    .to_scale_rotation_translation();
+                (j.s, j.r, j.t) = (s, r.normalize(), t);
             }
         }
         (world_from(&nodes), t)

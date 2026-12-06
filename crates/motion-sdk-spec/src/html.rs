@@ -1910,6 +1910,7 @@ mod imp {
                 receive_shadows: true,
                 instances: None,
                 skin: None,
+                billboard: None,
             });
         }
 
@@ -1957,6 +1958,7 @@ mod imp {
                 receive_shadows: true,
                 instances: None,
                 skin: None,
+                billboard: None,
             });
             frame.transform.position = [pos[0], pos[1], pos[2] - depth * 0.08];
             let id = self.next_anon_id("_border");

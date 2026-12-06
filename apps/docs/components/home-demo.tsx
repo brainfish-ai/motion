@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import type { Player } from "@motion-sdk/core"
 import scene from "@/examples/timeline.json"
 import { CodeEditor } from "./code-editor"
+import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
 
 const sceneJson = JSON.stringify(scene, null, 2)
 export function HomeDemo({ tsSource, tsHighlighted }: { tsSource: string; tsHighlighted?: ReactNode }) {
@@ -15,6 +16,7 @@ export function HomeDemo({ tsSource, tsHighlighted }: { tsSource: string; tsHigh
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
+  usePlayhead(player, playing && ready, () => (scene as { timeline?: TimelineLoop }).timeline, setTime, 3)
   useEffect(() => () => { generation.current++; player.current?.destroy(); player.current = null }, [])
   useEffect(() => {
     const hide = () => {
