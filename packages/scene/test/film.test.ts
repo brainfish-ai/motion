@@ -7,6 +7,8 @@ const yard = set("yard", { grass: { mesh: { geometry: { plane: { size: [30, 30] 
 const hero = character("hero", (take: { clip: "idle" | "wave" }, shot) => ({
   body: { mesh: { geometry: { capsule: {} } }, params: { clip: take.clip, from: shot.start } },
   hand: { parent: "body", constrain: [{ look_at: { at: "body" } }, { look_at: { at: "sun" } }] },
+  look: {},
+  fox: { mesh: { geometry: { model: { src: "fox.glb", bones: { head: "look", spine: "sun" } } } } },
 }));
 const ball = prop("ball", () => ({ orb: { mesh: { geometry: { sphere: {} } } } }));
 const cam: { position: [number, number, number]; target: [number, number, number] } = { position: [0, 2, 8], target: [0, 1, 0] };
@@ -54,6 +56,9 @@ test("film compiles shots, sets and takes to a plain scene", () => {
   assert.equal(nodes.hero__inside_wide__hand.parent, "hero__inside_wide__body");
   assert.deepEqual(nodes.hero__inside_wide__hand.constrain, [{ look_at: { at: "hero__inside_wide__body" } }, { look_at: { at: "sun" } }]);
   assert.deepEqual(nodes.hero__inside_close__body.params, { clip: "wave", from: 2 });
+  // model.bones targets inside the take are renamed with it; outside ones are left alone.
+  const fox = nodes.hero__inside_wide__fox.mesh?.geometry as { model: { bones: Record<string, string> } };
+  assert.deepEqual(fox.model.bones, { head: "hero__inside_wide__look", spine: "sun" });
   assert.ok(nodes.sun);
   // Visible only during their shots.
   const tracks = scene.timeline?.tracks ?? {};
