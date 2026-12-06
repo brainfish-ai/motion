@@ -10,9 +10,11 @@
  * garden, a little fox named Pip has to find a way to send it home, even
  * though it means saying goodbye.
  *
- * Look: a soft, plush storybook world in golden afternoon light. Pip is the
- * hand-authored fox from examples/ts/fox-character.ts; the school, garden
- * and meadow are hand-authored sets from examples/ts/storybook-sets.ts.
+ * Look: a soft, plush storybook world in golden afternoon light. Pip is a
+ * generated, auto-rigged fox (TRELLIS v1 from a character reference plus
+ * AI-generated helper views; see examples/ts/fox-character.ts and its licence
+ * caveat); the school, garden and meadow are hand-authored sets from
+ * examples/ts/storybook-sets.ts.
  *
  * Structure: setup (Pip alone on the hill), inciting moment (a star falls),
  * rising action (they meet; two failed tries to send it back up), climax (a
@@ -21,63 +23,61 @@
  *
  * Every shot is staged on its own, the way an animated feature cheats each
  * setup: Pip and the star are built once (characters), and each shot casts
- * them with a take (a clip and an expression) and a spot. Clip and
- * expression changes land on cuts. The meadow hill and the school garden are
+ * them with a take (clip layers, ear flicks and a head pose) and a spot. The meadow hill and the school garden are
  * sets that only draw in the shots that use them.
  *
  *   node examples/ts/film-little-star.ts > film-little-star.json
  */
 import type { Material, Node, Track, Vec3 } from "@motion-sdk/scene";
-import { act, character, film, prop, set, type FilmShot, type Staging } from "@motion-sdk/scene/film";
-import { BODY_PARTS, EYE_PARTS, FOX, HEAD_CENTER, HEAD_PARTS, NECK, foxMaterials, foxTextures } from "./fox-character.ts";
+import { act, character, film, prop, set, type FilmShot, type Performance, type Staging } from "@motion-sdk/scene/film";
+import { EAR_TWITCH_AT, FOX_FIT, FOX_GLB, FOX_HEAD_JOINT, foxMaterials, foxTextures } from "./fox-character.ts";
 import { gardenSet, hillSet, storybookMaterials } from "./storybook-sets.ts";
 
 // ---------------------------------------------------------------------------
 // Characters
 
-type PipClip = "idle" | "wave" | "cheer" | "shrug" | "walk";
-type Face = "content" | "worry" | "oh" | "smile" | "joy" | "puzzled";
-
-/** Shape key weights per expression: mouth, brows and eyes (the eyes keep their blink clip). */
-const FACES: Record<Face, { mouth: Record<string, number>; brows: Record<string, number>; eyes: Record<string, number> }> = {
-  content: { mouth: { smile: 0.45 }, brows: {}, eyes: {} },
-  worry: { mouth: { smile: 0, oh: 0.12 }, brows: { worry: 0.9 }, eyes: { wide: 0.1 } },
-  oh: { mouth: { oh: 0.9, open: 0.2 }, brows: { raise: 1 }, eyes: { wide: 0.3 } },
-  smile: { mouth: { smile: 1, open: 0.2 }, brows: { raise: 0.5 }, eyes: { happy: 0.6 } },
-  joy: { mouth: { smile: 0.75, open: 0.85 }, brows: { raise: 1 }, eyes: { happy: 0.95 } },
-  puzzled: { mouth: { oh: 0.55 }, brows: { raise: 0.35, worry: 0.9 }, eyes: { wide: 0.35 } },
-};
-
+/**
+ * What Pip does in one shot. The fox is one rigged glTF with three clips (idle, wave,
+ * ear_twitch) and a painted face, so he acts with clips layered over the idle, his head
+ * (a look node driving the `head` joint) and whole-body moves.
+ */
 interface PipTake {
-  clip: PipClip;
-  face: Face;
+  /** Wave the raised paw (the `wave` clip, added over the idle). */
+  wave?: boolean;
+  /** Shot seconds where his ears flick (one `ear_twitch` each). */
+  ears?: number[];
   /** Head pitch in degrees: positive looks up. */
   look?: number;
   /** Head turn in degrees: positive looks to Pip's left (screen right when facing the camera). */
   glance?: number;
+  /** Head roll in degrees: positive tips toward Pip's left shoulder. */
+  tilt?: number;
 }
 
-/** How much bigger than the model's own size Pip is drawn (a fox cub about 1.75 m to the ear tips at this scale, matching the sets). */
-const PIP_SCALE = 1.3;
-
-/** Pip the fox: a skinned body playing one clip per take, a head and eyes with shape keys. */
+/** Pip the fox: the rigged glTF, idle under everything, with a wave and ear flicks layered on. */
 const pip = character("pip", (take: PipTake, shot) => {
-  const nodes: Record<string, Node> = { rig: { transform: { scale: [PIP_SCALE, PIP_SCALE, PIP_SCALE] } } };
   // Clips start at the top of the shot, so a wave begins with the cut.
-  const animation = { clip: take.clip, offset: -shot.start };
-  for (const [part, material] of Object.entries(BODY_PARTS))
-    nodes[`body_${part}`] = { parent: "rig", mesh: { geometry: { model: { src: `${FOX}/body.glb`, mesh: part, animation } }, material } };
-  // A wave comes with a little head tilt toward the raised paw.
-  nodes.head = { parent: "rig", transform: { position: NECK, rotation: [-(take.look ?? 0), take.glance ?? 0, take.clip === "wave" ? -7 : 0] } };
-  const face = FACES[take.face];
-  for (const [part, material] of Object.entries(HEAD_PARTS)) {
-    const morph = part === "mouth" || part === "tongue" ? face.mouth : part === "dark" ? face.brows : undefined;
-    nodes[`head_${part}`] = { parent: "head", mesh: { geometry: { model: { src: `${FOX}/head.glb`, mesh: part, ...(morph ? { morph } : {}) } }, material } };
-  }
-  for (const [part, material] of Object.entries(EYE_PARTS))
-    nodes[`eyes_${part}`] = { parent: "head", transform: { position: HEAD_CENTER }, mesh: { geometry: { model: { src: `${FOX}/eyes.glb`, mesh: part, animation: { clip: "blink", offset: shot.start % 6 }, morph: face.eyes } }, material, cast_shadows: false } };
-  return nodes;
+  const layers = [
+    ...(take.wave ? [{ clip: "wave", additive: true, offset: -shot.start }] : []),
+    // One flick each: the clip plays once, timed so the twitch lands on the beat.
+    ...(take.ears ?? []).map((t) => ({ clip: "ear_twitch", additive: true, loop: false, offset: EAR_TWITCH_AT - (shot.start + t) })),
+  ];
+  return {
+    // The head turns about its joint: the look node's rotation (keyed per shot) layers on the clip.
+    look: { transform: { position: FOX_HEAD_JOINT } },
+    fox: {
+      mesh: {
+        geometry: { model: { src: FOX_GLB, fit: FOX_FIT, animation: { clip: "idle", offset: -shot.start, ...(layers.length ? { layers } : {}) }, bones: { head: "look" } } },
+        material: "fox",
+      },
+    },
+  };
 });
+
+/** Pip in a shot: his take, and the head key that sets where he looks (joints follow keyed nodes). */
+const castPip = (take: PipTake, staging: Staging): Performance => act(pip, take, staging);
+/** Hops as whole-body moves on the take root: [shot second, height] keys from a standing spot. */
+const hops = (spot: Vec3, keys: [number, number][]) => keys.map(([t, y]) => ({ t, at: [spot[0], spot[1] + y, spot[2]] as Vec3, easing: (y > 0 ? "ease_out_quad" : "ease_in_quad") as "ease_out_quad" }));
 
 interface StarTake {
   /** Emissive strength: 2 is a tired glow, 12 and up blazes through the bloom. */
@@ -153,6 +153,10 @@ const FOCUS: Record<string, Vec3> = {};
 const shot = (scene: string, s: FilmShot & { focus: Vec3 }): FilmShot => {
   const { focus, ...rest } = s;
   FOCUS[`${scene}/${s.name}`] = focus;
+  // Pip's head pose for the shot: one key on his look node (model.bones follow keyed nodes).
+  const take = s.cast?.find((c) => c.actor.id === "pip")?.take as PipTake | undefined;
+  if (take && (take.look || take.glance || take.tilt))
+    rest.tracks = { head: { target: "pip/look", property: "rotation", keyframes: [{ t: 0, value: [-(take.look ?? 0), take.glance ?? 0, -(take.tilt ?? 0)] }] }, ...rest.tracks };
   return rest;
 };
 const at = (x: number, y: number, z: number, turn = 0, extra: Staging = {}): Staging => ({ at: [x, y, z], turn, ...extra });
@@ -220,7 +224,7 @@ const short = film({
               camera: { position: [-4.2, 0.7, 9.5], target: [0, 1.2, 0], focal_length: 28 },
               to: { position: [-1.6, 1.05, 5.4], target: [0, 1.15, 0], focal_length: 32 },
               easing: "ease_in_out_sine",
-              cast: [act(pip, { clip: "idle", face: "worry", look: 12 }, at(0, 0, 0, -12))],
+              cast: [castPip({ look: 12, tilt: -4, ears: [3.6] }, at(0, 0, 0, -12))],
               beats: [{ name: "alone", at: 1.5, caption: "Every evening, Pip waited for the first star." }],
             }),
             shot("hill", {
@@ -229,7 +233,7 @@ const short = film({
               camera: { position: [0.8, 1.25, 3.1], target: [0, 1.2, 0], focal_length: 55 },
               to: { position: [0.7, 1.22, 2.8], target: [0, 1.22, 0], focal_length: 57 },
               easing: "ease_in_out_sine",
-              cast: [act(pip, { clip: "idle", face: "worry", look: 22 }, at(0, 0, 0, 8))],
+              cast: [castPip({ look: 22, tilt: 6 }, at(0, 0, 0, 8))],
               beats: [{ name: "sigh", at: 2, note: "He has never had a friend up there." }],
             }),
             shot("hill", {
@@ -263,7 +267,7 @@ const short = film({
               note: "Close-up: Pip, eyes wide. Something is out there.",
               camera: { position: [0.2, 1.15, 2.95], target: [0, 1.12, 0], focal_length: 50 },
               to: { position: [0.16, 1.15, 2.7], target: [0, 1.13, 0], focal_length: 52 },
-              cast: [act(pip, { clip: "idle", face: "oh", glance: 18 }, at(0, 0, 0, 0))],
+              cast: [castPip({ glance: 18, look: 4, ears: [0.3] }, at(0, 0, 0, 0, { moves: hops([0, 0, 0], [[0.25, 0], [0.4, 0.05], [0.6, 0]]) }))],
               beats: [{ name: "oh", at: 0.4 }],
             }),
           ],
@@ -284,7 +288,7 @@ const short = film({
               camera: { position: [1.9, 0.5, 3.2], target: [0.3, 0.82, 0], focal_length: 32 },
               to: { position: [1.7, 0.52, 2.95], target: [0.3, 0.84, 0], focal_length: 33 },
               easing: "ease_in_out_sine",
-              cast: [act(pip, { clip: "wave", face: "smile", look: -10 }, at(-0.25, 0, 0, 32)), act(star, { glow: 2.5 }, at(0.65, 0.15, 0.45, -40))],
+              cast: [castPip({ wave: true, look: -10, tilt: 6, ears: [4.2] }, at(-0.25, 0, 0, 32)), act(star, { glow: 2.5 }, at(0.65, 0.15, 0.45, -40))],
               tracks: { tilt: { target: "star/body", property: "rotation", keyframes: [{ t: 0, value: [-10, 0, 0] }, { t: 3, value: [-14, 0, 12], easing: "ease_in_out_sine" }, { t: 6, value: [-10, 0, -6] }] }, blink: blink(2.2) },
               beats: [{ name: "hello", at: 1.2, caption: "\u201cHello, little star.\u201d" }, { name: "blink", at: 2.2 }],
             }),
@@ -292,7 +296,7 @@ const short = film({
               name: "hop", duration: 5, focus: [0.6, 0.4, 0],
               note: "Side on: the star tries to jump back to the sky. Each hop is lower. Flop.",
               camera: { position: [0.6, 0.55, 3.4], target: [0.6, 0.55, 0], focal_length: 40 },
-              cast: [act(pip, { clip: "idle", face: "content", glance: 25 }, at(-0.9, 0, -0.2, 30)), act(star, { glow: 2.5 }, at(0.7, 0, 0, -10))],
+              cast: [castPip({ glance: 25, look: -8, ears: [2.85] }, at(-0.9, 0, -0.2, 30)), act(star, { glow: 2.5 }, at(0.7, 0, 0, -10))],
               tracks: {
                 hops: pos("star/body", [
                   [0, [0, 0.15, 0], "ease_out_quad"], [0.5, [0.05, 1.0, 0], "ease_in_quad"], [1.0, [0.1, 0.15, 0], "ease_out_quad"],
@@ -307,17 +311,17 @@ const short = film({
               name: "toss", duration: 3, focus: [0.1, 1.6, 0.2],
               note: "Tilted up: Pip tosses the star as high as he can.",
               camera: { position: [0.3, 0.9, 3.9], target: [0, 1.5, 0], focal_length: 30 },
-              cast: [act(pip, { clip: "wave", face: "joy", look: 20 }, at(0, 0, 0, 0)), act(star, { glow: 3 }, at(0, 0, 0, 0))],
-              tracks: { arc: pos("star/body", [[0, [0.28, 0.85, 0.3], "ease_out_quad"], [1.5, [0.12, 3.4, 0.2], "ease_in_quad"], [3, [0, 1.62, 0.04]]]) },
+              cast: [castPip({ wave: true, look: 20 }, at(0, 0, 0, 0, { moves: hops([0, 0, 0], [[0, 0], [0.2, 0.12], [0.45, 0]]) })), act(star, { glow: 3 }, at(0, 0, 0, 0))],
+              tracks: { arc: pos("star/body", [[0, [0.28, 0.85, 0.3], "ease_out_quad"], [1.5, [0.12, 3.4, 0.2], "ease_in_quad"], [3, [-0.06, 1.6, 0.04]]]) },
               beats: [{ name: "throw", at: 0.2, caption: "So Pip tried to throw it home." }],
             }),
             shot("tree", {
               name: "bonk", duration: 3, focus: [0, 1.3, 0],
               note: "Closer: it bonks off his head, between the ears. Pip shrugs.",
               camera: { position: [0.6, 1.3, 2.9], target: [0.05, 1.3, 0], focal_length: 42 },
-              cast: [act(pip, { clip: "shrug", face: "puzzled", look: 8 }, at(0, 0, 0, -5)), act(star, { glow: 3 }, at(0, 0, 0, 0))],
+              cast: [castPip({ look: 8, tilt: 12, ears: [0.08, 1.3] }, at(0, 0, 0, -5, { moves: hops([0, 0, 0], [[0, 0], [0.1, -0.04], [0.35, 0]]) })), act(star, { glow: 3 }, at(0, 0, 0, 0))],
               tracks: {
-                bounce: pos("star/body", [[0, [0, 1.62, 0.04], "ease_out_quad"], [0.4, [0.45, 1.95, 0.3], "ease_in_quad"], [1.0, [0.75, 0.15, 0.5], "ease_out_quad"], [1.25, [0.8, 0.28, 0.52], "ease_in_quad"], [1.5, [0.85, 0.15, 0.55]]]),
+                bounce: pos("star/body", [[0, [-0.06, 1.6, 0.04], "ease_out_quad"], [0.4, [0.45, 1.95, 0.3], "ease_in_quad"], [1.0, [0.75, 0.15, 0.5], "ease_out_quad"], [1.25, [0.8, 0.28, 0.52], "ease_in_quad"], [1.5, [0.85, 0.15, 0.55]]]),
                 spin: { target: "star/body", property: "rotation", keyframes: [{ t: 0, value: [0, 0, 0] }, { t: 1.5, value: [0, 0, -400], easing: "ease_out_cubic" }] },
               },
               beats: [{ name: "bonk", at: 0.05, caption: "Bonk." }],
@@ -338,7 +342,7 @@ const short = film({
               name: "glow", duration: 4, focus: [0.25, 0.8, 0.3],
               note: "Over the star: Pip laughs at the mess, and the star glows a little brighter.",
               camera: { position: [1.2, 0.8, 2.9], target: [0.1, 1.05, 0], focal_length: 40 },
-              cast: [act(pip, { clip: "idle", face: "smile" }, at(-0.1, 0, 0, 15)), act(star, { glow: 2.5 }, at(0.45, 0.55, 0.6, -35))],
+              cast: [castPip({ tilt: -6, glance: 8, ears: [2.2] }, at(-0.1, 0, 0, 15)), act(star, { glow: 2.5 }, at(0.45, 0.55, 0.6, -35))],
               tracks: { ...starGlow([[0, 2.5], [1.2, 2.5], [3.6, 7]]), float: pos("star/body", [[0, [0, 0, 0], "ease_in_out_sine"], [4, [0, 0.12, 0]]]), blink: blink(1.6) },
               beats: [{ name: "brighter", at: 1.6, caption: "When Pip laughed, it shone a little brighter." }],
             }),
@@ -348,7 +352,7 @@ const short = film({
               camera: { position: [1.2, 0.3, 3.4], target: [0.15, 1.5, 0], focal_length: 24 },
               to: { position: [1.05, 0.28, 3.6], target: [0.1, 3.2, -0.5], focal_length: 24 },
               easing: "ease_in_out_sine",
-              cast: [act(pip, { clip: "cheer", face: "joy", look: 25 }, at(-0.15, 0, 0, 10)), act(star, { glow: 8, burst: true }, at(0.4, 0.6, 0.5, -20))],
+              cast: [castPip({ wave: true, look: 25, ears: [0.85] }, at(-0.15, 0, 0, 10, { moves: hops([-0.15, 0, 0], [[0.5, 0], [0.8, 0.2], [1.1, 0], [1.4, 0.14], [1.7, 0], [2.0, 0.08], [2.25, 0]]) })), act(star, { glow: 8, burst: true }, at(0.4, 0.6, 0.5, -20))],
               tracks: {
                 lift: pos("star/body", [[0, [0, 0, 0]], [0.8, [0, 0.15, 0], "ease_in_cubic"], [6, [-0.2, 6, -2]]]),
                 burst: scale("star/burst", [[0, [0, 0, 0]], [0.8, [1, 1, 1]], [2, [0, 0, 0]]], hold),
@@ -369,7 +373,7 @@ const short = film({
               to: { position: [-2.1, 0.95, 5.6], target: [0.3, 2.2, -2.5], focal_length: 27 },
               easing: "ease_in_out_sine",
               cast: [
-                act(pip, { clip: "idle", face: "smile", look: 28 }, at(0, 0, 0, 12)),
+                castPip({ look: 28, ears: [5.3] }, at(0, 0, 0, 12)),
                 act(star, { glow: 16, face: false }, at(3.2, 8.5, -14, 0, { scale: 3 })),
                 act(mote, undefined, at(3.2, 8.5, -14, 0, { moves: [{ t: 0.5, at: [3.2, 8.5, -14] }, { t: 5.2, at: [0.04, 0.82, 0.32], easing: "ease_in_out_sine" }] })),
               ],
@@ -384,7 +388,7 @@ const short = film({
               easing: "ease_in_out_sine",
               transition: { fade: { duration: 1 } },
               cast: [
-                act(pip, { clip: "idle", face: "smile", look: 30 }, at(0, 0, 0, 180)),
+                castPip({ look: 30, tilt: 5 }, at(0, 0, 0, 180)),
                 act(star, { glow: 16, face: false }, at(1.6, 6.2, -12, 0, { scale: 2 })),
               ],
               tracks: {

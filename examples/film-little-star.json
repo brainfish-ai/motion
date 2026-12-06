@@ -76,123 +76,12 @@
     }
   },
   "materials": {
-    "fur": {
-      "color": "#e0702e",
-      "roughness": 0.82,
-      "specular": 0.12,
-      "sheen": 1,
-      "sheen_color": "#ffd8ac",
-      "sheen_roughness": 0.3,
-      "normal_map": {
-        "texture": "fox_fur"
-      },
-      "normal_scale": 0.5,
-      "surface": {
-        "pattern": "noise",
-        "scale": 0.02,
-        "bump": 0,
-        "contrast": 0.12,
-        "roughness_variation": 0.1,
-        "color": "#cc6026"
-      }
-    },
-    "fur_dark": {
-      "color": "#d2662b",
-      "roughness": 0.84,
-      "specular": 0.12,
-      "sheen": 1,
-      "sheen_color": "#ffbe86",
-      "sheen_roughness": 0.32,
-      "normal_map": {
-        "texture": "fox_fur"
-      },
-      "normal_scale": 0.5,
-      "surface": {
-        "pattern": "noise",
-        "scale": 0.02,
-        "bump": 0,
-        "contrast": 0.12,
-        "roughness_variation": 0.1,
-        "color": "#b9541f"
-      }
-    },
-    "cream": {
-      "color": "#f6e9d6",
-      "roughness": 0.84,
-      "specular": 0.12,
-      "sheen": 1,
-      "sheen_color": "#fffaf0",
-      "sheen_roughness": 0.3,
-      "normal_map": {
-        "texture": "fox_fur"
-      },
-      "normal_scale": 0.6,
-      "surface": {
-        "pattern": "noise",
-        "scale": 0.02,
-        "bump": 0,
-        "contrast": 0.08,
-        "roughness_variation": 0.1,
-        "color": "#eadac4"
-      }
-    },
-    "socks": {
-      "color": "#4a2d22",
-      "roughness": 0.86,
-      "specular": 0.12,
-      "sheen": 0.9,
-      "sheen_color": "#b08474",
-      "sheen_roughness": 0.4,
-      "normal_map": {
-        "texture": "fox_fur"
-      },
-      "normal_scale": 0.5
-    },
-    "nose": {
-      "color": "#3a2219",
-      "roughness": 0.45,
-      "clearcoat": 0.3,
-      "clearcoat_roughness": 0.25
-    },
-    "mouth": {
-      "color": "#5a1c24",
-      "roughness": 0.6,
-      "specular": 0.2
-    },
-    "tongue": {
-      "color": "#ee8794",
-      "roughness": 0.5,
-      "clearcoat": 0.3,
-      "clearcoat_roughness": 0.3
-    },
-    "eyes": {
-      "color": "#ffffff",
+    "fox": {
+      "roughness": 0.85,
+      "metalness": 0,
       "map": {
-        "texture": "fox_iris"
-      },
-      "roughness": 0.18,
-      "specular": 0.4,
-      "clearcoat": 0.8,
-      "clearcoat_roughness": 0.04
-    },
-    "shine": {
-      "color": "#ffffff",
-      "emissive": "#ffffff",
-      "emissive_intensity": 1.6,
-      "roughness": 1
-    },
-    "pack": {
-      "color": "#3d86dc",
-      "roughness": 0.7,
-      "sheen": 0.7,
-      "sheen_color": "#bfe0ff",
-      "sheen_roughness": 0.5
-    },
-    "pack_dark": {
-      "color": "#2a5fae",
-      "roughness": 0.65,
-      "sheen": 0.5,
-      "sheen_color": "#a8c8ff"
+        "texture": "fox_base"
+      }
     },
     "lawn": {
       "color": "#7aba4e",
@@ -77416,263 +77305,42 @@
         ]
       }
     },
-    "pip__hill_establish__rig": {
+    "pip__hill_establish__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__hill_establish"
     },
-    "pip__hill_establish__body_fur": {
-      "parent": "pip__hill_establish__rig",
+    "pip__hill_establish__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
               "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_establish__body_fur_dark": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__hill_establish__body_cream": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__hill_establish__body_socks": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_establish__body_pack": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__hill_establish__body_pack_trim": {
-      "parent": "pip__hill_establish__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "idle",
-              "offset": 0
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__hill_establish__head": {
-      "parent": "pip__hill_establish__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          -12,
-          0,
-          0
-        ]
-      }
-    },
-    "pip__hill_establish__head_fur": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_establish__head_cream": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__hill_establish__head_dark": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "worry": 0.9
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_establish__head_nose": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__hill_establish__head_mouth": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 0,
-              "oh": 0.12
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__hill_establish__head_tongue": {
-      "parent": "pip__hill_establish__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 0,
-              "oh": 0.12
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__hill_establish__eyes_eyes": {
-      "parent": "pip__hill_establish__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 0
+              "offset": 0,
+              "layers": [
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -1.9300000000000002
+                }
+              ]
             },
-            "morph": {
-              "wide": 0.1
+            "bones": {
+              "head": "pip__hill_establish__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__hill_establish__eyes_shine": {
-      "parent": "pip__hill_establish__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 0
-            },
-            "morph": {
-              "wide": 0.1
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__hill_establish"
     },
     "pip__hill_longing": {
       "transform": {
@@ -77693,263 +77361,34 @@
         ]
       }
     },
-    "pip__hill_longing__rig": {
+    "pip__hill_longing__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__hill_longing"
     },
-    "pip__hill_longing__body_fur": {
-      "parent": "pip__hill_longing__rig",
+    "pip__hill_longing__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
               "clip": "idle",
               "offset": -6
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_longing__body_fur_dark": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__hill_longing__body_cream": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__hill_longing__body_socks": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_longing__body_pack": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__hill_longing__body_pack_trim": {
-      "parent": "pip__hill_longing__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "idle",
-              "offset": -6
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__hill_longing__head": {
-      "parent": "pip__hill_longing__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          -22,
-          0,
-          0
-        ]
-      }
-    },
-    "pip__hill_longing__head_fur": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__hill_longing__head_cream": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__hill_longing__head_dark": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "worry": 0.9
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__hill_longing__head_nose": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__hill_longing__head_mouth": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 0,
-              "oh": 0.12
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__hill_longing__head_tongue": {
-      "parent": "pip__hill_longing__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 0,
-              "oh": 0.12
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__hill_longing__eyes_eyes": {
-      "parent": "pip__hill_longing__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 0
             },
-            "morph": {
-              "wide": 0.1
+            "bones": {
+              "head": "pip__hill_longing__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__hill_longing__eyes_shine": {
-      "parent": "pip__hill_longing__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 0
-            },
-            "morph": {
-              "wide": 0.1
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__hill_longing"
     },
     "star__hill_falling": {
       "transform": {
@@ -78510,263 +77949,42 @@
         ]
       }
     },
-    "pip__landing_surprise__rig": {
+    "pip__landing_surprise__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__landing_surprise"
     },
-    "pip__landing_surprise__body_fur": {
-      "parent": "pip__landing_surprise__rig",
+    "pip__landing_surprise__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
               "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__landing_surprise__body_fur_dark": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__landing_surprise__body_cream": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__landing_surprise__body_socks": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__landing_surprise__body_pack": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__landing_surprise__body_pack_trim": {
-      "parent": "pip__landing_surprise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "idle",
-              "offset": -17
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__landing_surprise__head": {
-      "parent": "pip__landing_surprise__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          0,
-          18,
-          0
-        ]
-      }
-    },
-    "pip__landing_surprise__head_fur": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__landing_surprise__head_cream": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__landing_surprise__head_dark": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 1
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__landing_surprise__head_nose": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__landing_surprise__head_mouth": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "oh": 0.9,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__landing_surprise__head_tongue": {
-      "parent": "pip__landing_surprise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "oh": 0.9,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__landing_surprise__eyes_eyes": {
-      "parent": "pip__landing_surprise__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
+              "offset": -17,
+              "layers": [
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -15.63
+                }
+              ]
             },
-            "morph": {
-              "wide": 0.3
+            "bones": {
+              "head": "pip__landing_surprise__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__landing_surprise__eyes_shine": {
-      "parent": "pip__landing_surprise__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
-            },
-            "morph": {
-              "wide": 0.3
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__landing_surprise"
     },
     "pip__tree_meet": {
       "transform": {
@@ -78787,263 +78005,47 @@
         ]
       }
     },
-    "pip__tree_meet__rig": {
+    "pip__tree_meet__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__tree_meet"
     },
-    "pip__tree_meet__body_fur": {
-      "parent": "pip__tree_meet__rig",
+    "pip__tree_meet__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_meet__body_fur_dark": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__tree_meet__body_cream": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_meet__body_socks": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_meet__body_pack": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__tree_meet__body_pack_trim": {
-      "parent": "pip__tree_meet__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "wave",
-              "offset": -20
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_meet__head": {
-      "parent": "pip__tree_meet__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          10,
-          0,
-          -7
-        ]
-      }
-    },
-    "pip__tree_meet__head_fur": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_meet__head_cream": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_meet__head_dark": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 0.5
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_meet__head_nose": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__tree_meet__head_mouth": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__tree_meet__head_tongue": {
-      "parent": "pip__tree_meet__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__tree_meet__eyes_eyes": {
-      "parent": "pip__tree_meet__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 2
+              "clip": "idle",
+              "offset": -20,
+              "layers": [
+                {
+                  "clip": "wave",
+                  "additive": true,
+                  "offset": -20
+                },
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -22.53
+                }
+              ]
             },
-            "morph": {
-              "happy": 0.6
+            "bones": {
+              "head": "pip__tree_meet__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__tree_meet__eyes_shine": {
-      "parent": "pip__tree_meet__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 2
-            },
-            "morph": {
-              "happy": 0.6
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__tree_meet"
     },
     "star__tree_meet": {
       "transform": {
@@ -79341,255 +78343,42 @@
         ]
       }
     },
-    "pip__tree_hop__rig": {
+    "pip__tree_hop__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__tree_hop"
     },
-    "pip__tree_hop__body_fur": {
-      "parent": "pip__tree_hop__rig",
+    "pip__tree_hop__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
               "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_hop__body_fur_dark": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__tree_hop__body_cream": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_hop__body_socks": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_hop__body_pack": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__tree_hop__body_pack_trim": {
-      "parent": "pip__tree_hop__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "idle",
-              "offset": -26
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_hop__head": {
-      "parent": "pip__tree_hop__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          0,
-          25,
-          0
-        ]
-      }
-    },
-    "pip__tree_hop__head_fur": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_hop__head_cream": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_hop__head_dark": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {}
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_hop__head_nose": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__tree_hop__head_mouth": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 0.45
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__tree_hop__head_tongue": {
-      "parent": "pip__tree_hop__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 0.45
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__tree_hop__eyes_eyes": {
-      "parent": "pip__tree_hop__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 2
+              "offset": -26,
+              "layers": [
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -27.18
+                }
+              ]
             },
-            "morph": {}
+            "bones": {
+              "head": "pip__tree_hop__look"
+            }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__tree_hop__eyes_shine": {
-      "parent": "pip__tree_hop__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 2
-            },
-            "morph": {}
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__tree_hop"
     },
     "star__tree_hop": {
       "transform": {
@@ -79887,263 +78676,41 @@
         ]
       }
     },
-    "pip__tree_toss__rig": {
+    "pip__tree_toss__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__tree_toss"
     },
-    "pip__tree_toss__body_fur": {
-      "parent": "pip__tree_toss__rig",
+    "pip__tree_toss__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_toss__body_fur_dark": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__tree_toss__body_cream": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_toss__body_socks": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_toss__body_pack": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__tree_toss__body_pack_trim": {
-      "parent": "pip__tree_toss__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "wave",
-              "offset": -31
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_toss__head": {
-      "parent": "pip__tree_toss__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          -20,
-          0,
-          -7
-        ]
-      }
-    },
-    "pip__tree_toss__head_fur": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_toss__head_cream": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_toss__head_dark": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 1
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_toss__head_nose": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__tree_toss__head_mouth": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 0.75,
-              "open": 0.85
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__tree_toss__head_tongue": {
-      "parent": "pip__tree_toss__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 0.75,
-              "open": 0.85
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__tree_toss__eyes_eyes": {
-      "parent": "pip__tree_toss__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 1
+              "clip": "idle",
+              "offset": -31,
+              "layers": [
+                {
+                  "clip": "wave",
+                  "additive": true,
+                  "offset": -31
+                }
+              ]
             },
-            "morph": {
-              "happy": 0.95
+            "bones": {
+              "head": "pip__tree_toss__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__tree_toss__eyes_shine": {
-      "parent": "pip__tree_toss__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 1
-            },
-            "morph": {
-              "happy": 0.95
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__tree_toss"
     },
     "star__tree_toss": {
       "transform": {
@@ -80441,262 +79008,48 @@
         ]
       }
     },
-    "pip__tree_bonk__rig": {
+    "pip__tree_bonk__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__tree_bonk"
     },
-    "pip__tree_bonk__body_fur": {
-      "parent": "pip__tree_bonk__rig",
+    "pip__tree_bonk__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_bonk__body_fur_dark": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__tree_bonk__body_cream": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_bonk__body_socks": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_bonk__body_pack": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__tree_bonk__body_pack_trim": {
-      "parent": "pip__tree_bonk__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "shrug",
-              "offset": -34
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__tree_bonk__head": {
-      "parent": "pip__tree_bonk__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          -8,
-          0,
-          0
-        ]
-      }
-    },
-    "pip__tree_bonk__head_fur": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__tree_bonk__head_cream": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__tree_bonk__head_dark": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 0.35,
-              "worry": 0.9
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__tree_bonk__head_nose": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__tree_bonk__head_mouth": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "oh": 0.55
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__tree_bonk__head_tongue": {
-      "parent": "pip__tree_bonk__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "oh": 0.55
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__tree_bonk__eyes_eyes": {
-      "parent": "pip__tree_bonk__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 4
+              "clip": "idle",
+              "offset": -34,
+              "layers": [
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -32.41
+                },
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -33.629999999999995
+                }
+              ]
             },
-            "morph": {
-              "wide": 0.35
+            "bones": {
+              "head": "pip__tree_bonk__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__tree_bonk__eyes_shine": {
-      "parent": "pip__tree_bonk__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 4
-            },
-            "morph": {
-              "wide": 0.35
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__tree_bonk"
     },
     "star__tree_bonk": {
       "transform": {
@@ -80994,263 +79347,42 @@
         ]
       }
     },
-    "pip__joy_glow__rig": {
+    "pip__joy_glow__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__joy_glow"
     },
-    "pip__joy_glow__body_fur": {
-      "parent": "pip__joy_glow__rig",
+    "pip__joy_glow__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
               "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_glow__body_fur_dark": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__joy_glow__body_cream": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__joy_glow__body_socks": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_glow__body_pack": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__joy_glow__body_pack_trim": {
-      "parent": "pip__joy_glow__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "idle",
-              "offset": -37
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__joy_glow__head": {
-      "parent": "pip__joy_glow__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0
-        ]
-      }
-    },
-    "pip__joy_glow__head_fur": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_glow__head_cream": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__joy_glow__head_dark": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 0.5
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_glow__head_nose": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__joy_glow__head_mouth": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__joy_glow__head_tongue": {
-      "parent": "pip__joy_glow__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__joy_glow__eyes_eyes": {
-      "parent": "pip__joy_glow__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 1
+              "offset": -37,
+              "layers": [
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -37.53
+                }
+              ]
             },
-            "morph": {
-              "happy": 0.6
+            "bones": {
+              "head": "pip__joy_glow__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__joy_glow__eyes_shine": {
-      "parent": "pip__joy_glow__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 1
-            },
-            "morph": {
-              "happy": 0.6
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__joy_glow"
     },
     "star__joy_glow": {
       "transform": {
@@ -81548,263 +79680,47 @@
         ]
       }
     },
-    "pip__joy_rise__rig": {
+    "pip__joy_rise__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__joy_rise"
     },
-    "pip__joy_rise__body_fur": {
-      "parent": "pip__joy_rise__rig",
+    "pip__joy_rise__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_rise__body_fur_dark": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__joy_rise__body_cream": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__joy_rise__body_socks": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_rise__body_pack": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__joy_rise__body_pack_trim": {
-      "parent": "pip__joy_rise__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "cheer",
-              "offset": -41
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__joy_rise__head": {
-      "parent": "pip__joy_rise__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          -25,
-          0,
-          0
-        ]
-      }
-    },
-    "pip__joy_rise__head_fur": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__joy_rise__head_cream": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__joy_rise__head_dark": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 1
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__joy_rise__head_nose": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__joy_rise__head_mouth": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 0.75,
-              "open": 0.85
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__joy_rise__head_tongue": {
-      "parent": "pip__joy_rise__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 0.75,
-              "open": 0.85
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__joy_rise__eyes_eyes": {
-      "parent": "pip__joy_rise__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
+              "clip": "idle",
+              "offset": -41,
+              "layers": [
+                {
+                  "clip": "wave",
+                  "additive": true,
+                  "offset": -41
+                },
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -40.18
+                }
+              ]
             },
-            "morph": {
-              "happy": 0.95
+            "bones": {
+              "head": "pip__joy_rise__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__joy_rise__eyes_shine": {
-      "parent": "pip__joy_rise__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
-            },
-            "morph": {
-              "happy": 0.95
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__joy_rise"
     },
     "star__joy_rise": {
       "transform": {
@@ -82131,263 +80047,42 @@
         ]
       }
     },
-    "pip__homeward_gift__rig": {
+    "pip__homeward_gift__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__homeward_gift"
     },
-    "pip__homeward_gift__body_fur": {
-      "parent": "pip__homeward_gift__rig",
+    "pip__homeward_gift__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
               "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_gift__body_fur_dark": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__homeward_gift__body_cream": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__homeward_gift__body_socks": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_gift__body_pack": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__homeward_gift__body_pack_trim": {
-      "parent": "pip__homeward_gift__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "idle",
-              "offset": -47
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__homeward_gift__head": {
-      "parent": "pip__homeward_gift__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          -28,
-          0,
-          0
-        ]
-      }
-    },
-    "pip__homeward_gift__head_fur": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_gift__head_cream": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__homeward_gift__head_dark": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 0.5
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_gift__head_nose": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__homeward_gift__head_mouth": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__homeward_gift__head_tongue": {
-      "parent": "pip__homeward_gift__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__homeward_gift__eyes_eyes": {
-      "parent": "pip__homeward_gift__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
+              "offset": -47,
+              "layers": [
+                {
+                  "clip": "ear_twitch",
+                  "additive": true,
+                  "loop": false,
+                  "offset": -50.629999999999995
+                }
+              ]
             },
-            "morph": {
-              "happy": 0.6
+            "bones": {
+              "head": "pip__homeward_gift__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__homeward_gift__eyes_shine": {
-      "parent": "pip__homeward_gift__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
-            },
-            "morph": {
-              "happy": 0.6
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__homeward_gift"
     },
     "star__homeward_gift": {
       "transform": {
@@ -82676,263 +80371,34 @@
         ]
       }
     },
-    "pip__homeward_title__rig": {
+    "pip__homeward_title__look": {
       "transform": {
-        "scale": [
-          1.3,
-          1.3,
-          1.3
+        "position": [
+          -0.078,
+          0.927,
+          0.017
         ]
       },
       "parent": "pip__homeward_title"
     },
-    "pip__homeward_title__body_fur": {
-      "parent": "pip__homeward_title__rig",
+    "pip__homeward_title__fox": {
       "mesh": {
         "geometry": {
           "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur",
+            "src": "/showcase/fox/pip-fox.glb",
+            "fit": 1.75,
             "animation": {
               "clip": "idle",
               "offset": -53
-            }
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_title__body_fur_dark": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "fur_dark",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "fur_dark"
-      }
-    },
-    "pip__homeward_title__body_cream": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "cream",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__homeward_title__body_socks": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "socks",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_title__body_pack": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "pack"
-      }
-    },
-    "pip__homeward_title__body_pack_trim": {
-      "parent": "pip__homeward_title__rig",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/body.glb",
-            "mesh": "pack_trim",
-            "animation": {
-              "clip": "idle",
-              "offset": -53
-            }
-          }
-        },
-        "material": "pack_dark"
-      }
-    },
-    "pip__homeward_title__head": {
-      "parent": "pip__homeward_title__rig",
-      "transform": {
-        "position": [
-          0,
-          0.6,
-          0
-        ],
-        "rotation": [
-          -30,
-          0,
-          0
-        ]
-      }
-    },
-    "pip__homeward_title__head_fur": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "fur"
-          }
-        },
-        "material": "fur"
-      }
-    },
-    "pip__homeward_title__head_cream": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "cream"
-          }
-        },
-        "material": "cream"
-      }
-    },
-    "pip__homeward_title__head_dark": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "dark",
-            "morph": {
-              "raise": 0.5
-            }
-          }
-        },
-        "material": "socks"
-      }
-    },
-    "pip__homeward_title__head_nose": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "nose"
-          }
-        },
-        "material": "nose"
-      }
-    },
-    "pip__homeward_title__head_mouth": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "mouth",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "mouth"
-      }
-    },
-    "pip__homeward_title__head_tongue": {
-      "parent": "pip__homeward_title__head",
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/head.glb",
-            "mesh": "tongue",
-            "morph": {
-              "smile": 1,
-              "open": 0.2
-            }
-          }
-        },
-        "material": "tongue"
-      }
-    },
-    "pip__homeward_title__eyes_eyes": {
-      "parent": "pip__homeward_title__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "eyes",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
             },
-            "morph": {
-              "happy": 0.6
+            "bones": {
+              "head": "pip__homeward_title__look"
             }
           }
         },
-        "material": "eyes",
-        "cast_shadows": false
-      }
-    },
-    "pip__homeward_title__eyes_shine": {
-      "parent": "pip__homeward_title__head",
-      "transform": {
-        "position": [
-          0,
-          0.28,
-          0
-        ]
+        "material": "fox"
       },
-      "mesh": {
-        "geometry": {
-          "model": {
-            "src": "/showcase/fox/eyes.glb",
-            "mesh": "shine",
-            "animation": {
-              "clip": "blink",
-              "offset": 5
-            },
-            "morph": {
-              "happy": 0.6
-            }
-          }
-        },
-        "material": "shine",
-        "cast_shadows": false
-      }
+      "parent": "pip__homeward_title"
     },
     "star__homeward_title": {
       "transform": {
@@ -83286,6 +80752,20 @@
           }
         ]
       },
+      "hill_establish__head": {
+        "target": "pip__hill_establish__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -12,
+              0,
+              4
+            ]
+          }
+        ]
+      },
       "vis_pip__hill_longing": {
         "target": "pip__hill_longing",
         "property": "scale",
@@ -83322,6 +80802,20 @@
             "easing": {
               "steps": 1
             }
+          }
+        ]
+      },
+      "hill_longing__head": {
+        "target": "pip__hill_longing__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 6,
+            "value": [
+              -22,
+              0,
+              -6
+            ]
           }
         ]
       },
@@ -83671,6 +81165,53 @@
           }
         ]
       },
+      "move_pip__landing_surprise": {
+        "target": "pip__landing_surprise",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 17.25,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          },
+          {
+            "t": 17.4,
+            "value": [
+              0,
+              0.05,
+              0
+            ],
+            "easing": "ease_out_quad"
+          },
+          {
+            "t": 17.6,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          }
+        ]
+      },
+      "landing_surprise__head": {
+        "target": "pip__landing_surprise__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 17,
+            "value": [
+              -4,
+              18,
+              0
+            ]
+          }
+        ]
+      },
       "vis_pip__tree_meet": {
         "target": "pip__tree_meet",
         "property": "scale",
@@ -83746,6 +81287,20 @@
             "easing": {
               "steps": 1
             }
+          }
+        ]
+      },
+      "tree_meet__head": {
+        "target": "pip__tree_meet__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 20,
+            "value": [
+              10,
+              0,
+              -6
+            ]
           }
         ]
       },
@@ -83897,6 +81452,20 @@
             "easing": {
               "steps": 1
             }
+          }
+        ]
+      },
+      "tree_hop__head": {
+        "target": "pip__tree_hop__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 26,
+            "value": [
+              8,
+              25,
+              0
+            ]
           }
         ]
       },
@@ -84076,6 +81645,39 @@
           }
         ]
       },
+      "move_pip__tree_toss": {
+        "target": "pip__tree_toss",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 31,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          },
+          {
+            "t": 31.2,
+            "value": [
+              0,
+              0.12,
+              0
+            ],
+            "easing": "ease_out_quad"
+          },
+          {
+            "t": 31.45,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          }
+        ]
+      },
       "vis_star__tree_toss": {
         "target": "star__tree_toss",
         "property": "scale",
@@ -84115,6 +81717,20 @@
           }
         ]
       },
+      "tree_toss__head": {
+        "target": "pip__tree_toss__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 31,
+            "value": [
+              -20,
+              0,
+              0
+            ]
+          }
+        ]
+      },
       "tree_toss__arc": {
         "target": "star__tree_toss__body",
         "property": "position",
@@ -84140,8 +81756,8 @@
           {
             "t": 34,
             "value": [
-              0,
-              1.62,
+              -0.06,
+              1.6,
               0.04
             ]
           }
@@ -84186,6 +81802,39 @@
           }
         ]
       },
+      "move_pip__tree_bonk": {
+        "target": "pip__tree_bonk",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 34,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          },
+          {
+            "t": 34.1,
+            "value": [
+              0,
+              -0.04,
+              0
+            ],
+            "easing": "ease_in_quad"
+          },
+          {
+            "t": 34.35,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          }
+        ]
+      },
       "vis_star__tree_bonk": {
         "target": "star__tree_bonk",
         "property": "scale",
@@ -84225,6 +81874,20 @@
           }
         ]
       },
+      "tree_bonk__head": {
+        "target": "pip__tree_bonk__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 34,
+            "value": [
+              -8,
+              0,
+              -12
+            ]
+          }
+        ]
+      },
       "tree_bonk__bounce": {
         "target": "star__tree_bonk__body",
         "property": "position",
@@ -84232,8 +81895,8 @@
           {
             "t": 34,
             "value": [
-              0,
-              1.62,
+              -0.06,
+              1.6,
               0.04
             ],
             "easing": "ease_out_quad"
@@ -84373,6 +82036,20 @@
             "easing": {
               "steps": 1
             }
+          }
+        ]
+      },
+      "joy_glow__head": {
+        "target": "pip__joy_glow__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 37,
+            "value": [
+              0,
+              8,
+              6
+            ]
           }
         ]
       },
@@ -84606,6 +82283,75 @@
           }
         ]
       },
+      "move_pip__joy_rise": {
+        "target": "pip__joy_rise",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 41.5,
+            "value": [
+              -0.15,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          },
+          {
+            "t": 41.8,
+            "value": [
+              -0.15,
+              0.2,
+              0
+            ],
+            "easing": "ease_out_quad"
+          },
+          {
+            "t": 42.1,
+            "value": [
+              -0.15,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          },
+          {
+            "t": 42.4,
+            "value": [
+              -0.15,
+              0.14,
+              0
+            ],
+            "easing": "ease_out_quad"
+          },
+          {
+            "t": 42.7,
+            "value": [
+              -0.15,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          },
+          {
+            "t": 43,
+            "value": [
+              -0.15,
+              0.08,
+              0
+            ],
+            "easing": "ease_out_quad"
+          },
+          {
+            "t": 43.25,
+            "value": [
+              -0.15,
+              0,
+              0
+            ],
+            "easing": "ease_in_quad"
+          }
+        ]
+      },
       "vis_star__joy_rise": {
         "target": "star__joy_rise",
         "property": "scale",
@@ -84642,6 +82388,20 @@
             "easing": {
               "steps": 1
             }
+          }
+        ]
+      },
+      "joy_rise__head": {
+        "target": "pip__joy_rise__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 41,
+            "value": [
+              -25,
+              0,
+              0
+            ]
           }
         ]
       },
@@ -84981,6 +82741,20 @@
           }
         ]
       },
+      "homeward_gift__head": {
+        "target": "pip__homeward_gift__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 47,
+            "value": [
+              -28,
+              0,
+              0
+            ]
+          }
+        ]
+      },
       "homeward_gift__twinkle": {
         "target": "star__homeward_gift__body",
         "property": "scale",
@@ -85103,6 +82877,20 @@
             "easing": {
               "steps": 1
             }
+          }
+        ]
+      },
+      "homeward_title__head": {
+        "target": "pip__homeward_title__look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 53,
+            "value": [
+              -30,
+              0,
+              -5
+            ]
           }
         ]
       },
@@ -85456,11 +83244,8 @@
     }
   },
   "textures": {
-    "fox_fur": {
-      "src": "/showcase/fox/fur-normal.jpg"
-    },
-    "fox_iris": {
-      "src": "radial-gradient(#0c0503, #0c0503 32%, #22100a 40%, #42200e 56%, #64321a 74%, #74401f 85%, #1c0b04 98%)"
+    "fox_base": {
+      "src": "/showcase/fox/pip-fox-basecolor.jpg"
     }
   }
 }
