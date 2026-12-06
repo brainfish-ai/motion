@@ -85,9 +85,9 @@
       "sheen_roughness": 0.3,
       "surface": {
         "pattern": "noise",
-        "scale": 0.007,
-        "bump": 0.3,
-        "contrast": 0.22,
+        "scale": 0.006,
+        "bump": 0.22,
+        "contrast": 0.14,
         "roughness_variation": 0.15,
         "color": "#c85c24"
       }
@@ -101,9 +101,9 @@
       "sheen_roughness": 0.35,
       "surface": {
         "pattern": "noise",
-        "scale": 0.007,
-        "bump": 0.3,
-        "contrast": 0.22,
+        "scale": 0.006,
+        "bump": 0.22,
+        "contrast": 0.14,
         "roughness_variation": 0.15,
         "color": "#b0501f"
       }
@@ -117,9 +117,9 @@
       "sheen_roughness": 0.35,
       "surface": {
         "pattern": "noise",
-        "scale": 0.007,
-        "bump": 0.25,
-        "contrast": 0.15,
+        "scale": 0.006,
+        "bump": 0.2,
+        "contrast": 0.1,
         "roughness_variation": 0.1,
         "color": "#e8d4bc"
       }
@@ -134,9 +134,9 @@
     },
     "nose": {
       "color": "#3a2219",
-      "roughness": 0.35,
-      "clearcoat": 0.6,
-      "clearcoat_roughness": 0.15
+      "roughness": 0.45,
+      "clearcoat": 0.3,
+      "clearcoat_roughness": 0.25
     },
     "mouth": {
       "color": "#5a1c24",
