@@ -289,7 +289,7 @@ function clips() {
   idle.tail1 = rot([0, 5, 0], [0, -5, 0], [0, 5, 0]);
   const wave: Keys = {
     shoulder_l: rot([0, 0, 3], [-3, 0, 5], [0, 0, 3]),
-    shoulder_r: rot([-38, 0, -150], [-40, 0, -156], [-38, 0, -150]),
+    shoulder_r: rot([-44, 0, -166], [-46, 0, -172], [-44, 0, -166]),
     elbow_r: rot([0, 0, -12], [0, 0, 16], [0, 0, -12]),
     wrist_r: rot([0, 0, -14], [0, 0, 16], [0, 0, -14]),
     elbow_l: rot([-8, 0, 0], [-12, 0, 0], [-8, 0, 0]),
@@ -455,19 +455,21 @@ function headField(): SDF {
   const c = HEAD_CENTER;
   // Soft, fluffy cheeks: a few rounded clumps flaring out at jaw level (no needle points).
   const cheeks: SDF[] = [1, -1].flatMap((s) => [
-    sdCapsule([0.18 * s, c[1] - 0.08, 0.07], [0.36 * s, c[1] - 0.12, 0.0], 0.085, 0.05),
-    sdCapsule([0.16 * s, c[1] - 0.14, 0.08], [0.32 * s, c[1] - 0.21, 0.02], 0.07, 0.042),
-    sdCapsule([0.19 * s, c[1] - 0.03, 0.03], [0.34 * s, c[1] - 0.05, -0.04], 0.06, 0.038),
+    sdCapsule([0.18 * s, c[1] - 0.08, 0.07], [0.35 * s, c[1] - 0.12, 0.0], 0.09, 0.062),
+    sdCapsule([0.16 * s, c[1] - 0.14, 0.08], [0.31 * s, c[1] - 0.2, 0.02], 0.075, 0.056),
+    sdCapsule([0.19 * s, c[1] - 0.03, 0.03], [0.33 * s, c[1] - 0.05, -0.03], 0.065, 0.05),
   ]);
+  const cheekBlend = sdUnion(0.11, ...cheeks);
   // A soft little tuft on the crown.
   const crown: SDF[] = [
-    sdCapsule([0, c[1] + 0.22, 0.08], [0.015, c[1] + 0.31, 0.12], 0.05, 0.026),
-    sdCapsule([0.05, c[1] + 0.21, 0.08], [0.08, c[1] + 0.28, 0.11], 0.04, 0.022),
-    sdCapsule([-0.045, c[1] + 0.21, 0.08], [-0.07, c[1] + 0.275, 0.115], 0.038, 0.02),
+    sdCapsule([0, c[1] + 0.2, 0.08], [0.01, c[1] + 0.275, 0.115], 0.06, 0.04),
+    sdCapsule([0.05, c[1] + 0.2, 0.08], [0.07, c[1] + 0.25, 0.105], 0.045, 0.034),
+    sdCapsule([-0.045, c[1] + 0.2, 0.08], [-0.065, c[1] + 0.25, 0.105], 0.042, 0.032),
   ];
+  const crownBlend = sdUnion(0.09, ...crown);
   const chin = sdCapsule([0, c[1] - 0.2, 0.1], [0, c[1] - 0.26, 0.12], 0.05, 0.03);
   const skull = sdUnion(0.07, sdEllipsoid(c, HEAD), sdEllipsoid([0, c[1] - 0.09, 0.03], [0.26, 0.17, 0.22]), sdCapsule(SNOUT_A, SNOUT_B, 0.095, 0.05));
-  return sdUnion(0.05, skull, ...cheeks, ...crown, chin);
+  return sdUnion(0.06, skull, cheekBlend, crownBlend, chin);
 }
 
 /** Where the ray along -z at (x, y) meets the head, and the surface normal there. */
