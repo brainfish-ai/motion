@@ -29,7 +29,7 @@
  */
 import type { Material, Node, Track, Vec3 } from "@motion-sdk/scene";
 import { act, character, film, prop, set, type FilmShot, type Staging } from "@motion-sdk/scene/film";
-import { BODY_PARTS, EYE_PARTS, FOX, HEAD_CENTER, HEAD_PARTS, NECK, foxMaterials } from "./fox-character.ts";
+import { BODY_PARTS, EYE_PARTS, FOX, HEAD_CENTER, HEAD_PARTS, NECK, foxMaterials, foxTextures } from "./fox-character.ts";
 import { gardenSet, hillSet, storybookMaterials } from "./storybook-sets.ts";
 
 // ---------------------------------------------------------------------------
@@ -406,6 +406,9 @@ const short = film({
   },
   exports: { master: { preset: "x_16x9", seamless_loop: false } },
 });
+
+// The fox's fur normal map and iris gradient.
+short.scene.textures = { ...short.scene.textures, ...foxTextures };
 
 // The title card floats in front of the end-card camera, drawn over the look.
 short.scene.nodes!.title = {

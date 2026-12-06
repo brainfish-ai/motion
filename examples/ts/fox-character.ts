@@ -53,7 +53,18 @@ import {
 } from "@motion-sdk/scene/model";
 
 const smooth = { crease: 180, uv: false as const };
-const mesh = (p: Poly): Mesh => toMesh(p, smooth);
+/** Fur UVs: a flat projection from the front, one tile of the fur normal map every 8 cm (strands run down the body). */
+const FUR_TILE = 0.08;
+const withUv = (m: Mesh): Mesh => {
+  const n = m.positions.length / 3;
+  const uvs = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    uvs[i * 2] = m.positions[i * 3] / FUR_TILE + 0.37;
+    uvs[i * 2 + 1] = -m.positions[i * 3 + 1] / FUR_TILE + 0.21;
+  }
+  return { ...m, uvs };
+};
+const mesh = (p: Poly): Mesh => withUv(toMesh(p, smooth));
 const shape = (base: Poly, name: string, fn: (v: V3) => V3) => {
   const m = mesh(deform(base, fn));
   return { name, positions: m.positions, normals: m.normals };
@@ -176,10 +187,10 @@ function torsoAndChest(): [Poly, Poly, Poly] {
   const core = sdUnion(0.08, sdEllipsoid([0, 0.37, 0], [0.19, 0.15, 0.17]), sdEllipsoid([0, 0.5, 0.005], [0.14, 0.13, 0.13]), sdCapsule([0, 0.5, 0], [0, 0.64, 0], 0.08));
   // A ruff of little fur tufts at the top of the chest.
   const ruff: SDF[] = [
-    sdCapsule([0, 0.585, 0.1], [0, 0.515, 0.165], 0.035, 0.006),
-    ...[1, -1].flatMap((s) => [sdCapsule([0.04 * s, 0.59, 0.095], [0.065 * s, 0.53, 0.15], 0.03, 0.006), sdCapsule([0.075 * s, 0.6, 0.075], [0.11 * s, 0.55, 0.12], 0.026, 0.005)]),
+    sdCapsule([0, 0.585, 0.1], [0, 0.53, 0.15], 0.036, 0.022),
+    ...[1, -1].flatMap((s) => [sdCapsule([0.045 * s, 0.59, 0.095], [0.065 * s, 0.54, 0.14], 0.03, 0.02), sdCapsule([0.08 * s, 0.6, 0.075], [0.105 * s, 0.56, 0.11], 0.026, 0.018)]),
   ];
-  const f = sdUnion(0.025, core, ...ruff);
+  const f = sdUnion(0.035, core, ...ruff);
   const body = sculpt(f, [-0.25, 0.18, -0.24], [0.25, 0.7, 0.24], 0.012);
   const [bib, furAll] = split(body, f, (x, y, z) => Math.max((x / 0.11) ** 2 + ((y - 0.43) / (y < 0.43 ? 0.15 : 0.19)) ** 2 - 1, (0.05 - z) * 10));
   // A slightly deeper orange down the back.
@@ -233,8 +244,8 @@ function tailAndTip(): [Poly, Poly] {
     [-0.06, 0.05, 0.02],
     [0.02, 0.04, 0.08],
     [-0.03, 0.08, 0.0],
-  ].map(([x, y, z]) => sdCapsule([t4[0] + x * 0.3, t4[1] + y * 0.3, t4[2] + z * 0.3], [t5[0] + x, t5[1] + y, t5[2] + z], 0.055, 0.006));
-  const f = sdUnion(0.035, sdUnion(0.06, ...segs), ...tufts);
+  ].map(([x, y, z]) => sdCapsule([t4[0] + x * 0.3, t4[1] + y * 0.3, t4[2] + z * 0.3], [t5[0] + x, t5[1] + y, t5[2] + z], 0.055, 0.03));
+  const f = sdUnion(0.045, sdUnion(0.06, ...segs), ...tufts);
   const tail = sculpt(f, [-0.5, 0.1, -0.65], [0.2, 0.95, 0.0], 0.013);
   const tip = TAIL[TAIL.length - 2];
   const [cream, fur] = split(tail, f, (x, y, z) => Math.hypot(x - tip[0], y - tip[1], z - tip[2]) - 0.13);
@@ -278,8 +289,8 @@ function clips() {
   idle.tail1 = rot([0, 5, 0], [0, -5, 0], [0, 5, 0]);
   const wave: Keys = {
     shoulder_l: rot([0, 0, 3], [-3, 0, 5], [0, 0, 3]),
-    shoulder_r: rot([-30, 0, -140], [-32, 0, -146], [-30, 0, -140]),
-    elbow_r: rot([0, 0, -36], [0, 0, -4], [0, 0, -36]),
+    shoulder_r: rot([-38, 0, -150], [-40, 0, -156], [-38, 0, -150]),
+    elbow_r: rot([0, 0, -12], [0, 0, 16], [0, 0, -12]),
     wrist_r: rot([0, 0, -14], [0, 0, 16], [0, 0, -14]),
     elbow_l: rot([-8, 0, 0], [-12, 0, 0], [-8, 0, 0]),
     ...tailSway(14),
@@ -300,7 +311,8 @@ function clips() {
     wrist_r: rot([0, 0, -20], [0, 0, -28], [0, 0, -20]),
     tail1: rot([0, 0, 0], [8, 0, 0], [0, 0, 0]),
   };
-  // walk: a 0.8 s stride, keys every 0.2 s (contact, pass, contact, pass, contact).
+  // walk: a 0.8 s stride, keys every 0.2 s (contact, pass, contact, pass, contact). The hips stay put, so the
+  // head (its own node at the neck) never drifts off the body.
   const walk: Keys = {
     leg_l: rot([-26, 0, 0], [0, 0, 0], [26, 0, 0], [0, 0, 0], [-26, 0, 0]),
     leg_r: rot([26, 0, 0], [0, 0, 0], [-26, 0, 0], [0, 0, 0], [26, 0, 0]),
@@ -308,7 +320,6 @@ function clips() {
     foot_r: rot([0, 0, 0], [10, 0, 0], [10, 0, 0], [-20, 0, 0], [0, 0, 0]),
     shoulder_l: rot([22, 0, 6], [0, 0, 6], [-22, 0, 6], [0, 0, 6], [22, 0, 6]),
     shoulder_r: rot([-22, 0, -6], [0, 0, -6], [22, 0, -6], [0, 0, -6], [-22, 0, -6]),
-    hips: { translation: [[0, 0.3, 0], [0, 0.318, 0], [0, 0.3, 0], [0, 0.318, 0], [0, 0.3, 0]], rotation: [[0, 4, 0], [0, 0, 0], [0, -4, 0], [0, 0, 0], [0, 4, 0]].map((e) => quat(e as V3)) },
     tail1: rot([0, -10, 0], [0, 0, 0], [0, 10, 0], [0, 0, 0], [0, -10, 0]),
     tail2: rot([0, -14, 0], [0, 0, 0], [0, 14, 0], [0, 0, 0], [0, -14, 0]),
     tail3: rot([0, -16, 0], [0, 0, 0], [0, 16, 0], [0, 0, 0], [0, -16, 0]),
@@ -392,17 +403,19 @@ const onFace = (x: number, y: number, lift = 0): V3 => {
 };
 
 /** Ear placement: a flattened cone stands on +y, tilted out and a little back. */
+/** The ears stand on top of the head, pointing up and a little out; their lower part is buried in the skull, so there is no gap. */
 const earMat = (s: number, dz = 0) =>
-  mat4Mul(translation([0.17 * s, 0.47, -0.05]), mat4Mul(rotationBetween([0, 1, 0], [0.36 * s, 1, -0.1]), translation([0, 0, dz])));
-const EAR_H = 0.34;
+  mat4Mul(translation([0.14 * s, 0.44, -0.03]), mat4Mul(rotationBetween([0, 1, 0], [0.24 * s, 1, 0.03]), translation([0, 0, dz])));
+const EAR_H = 0.4;
 /** A tall, softly pointed ear. `grow` thickens it, `from` keeps only the part above that height (0 to 1). */
-function ear(s: number, grow = 0, from = 0, flat = 0.4, dz = 0, width = 0.125): Poly {
+function ear(s: number, grow = 0, from = 0, flat = 0.42, dz = 0, width = 0.108): Poly {
   const prof: [number, number][] = [];
   const n = 12;
   for (let i = 0; i <= n; i++) {
     const t = from + ((1 - from) * i) / n;
     // Round at the base, straight sides, a soft rounded point at the top.
-    const r = width * Math.sin(Math.min(1, (1 - t) * 1.3) * (Math.PI / 2)) ** 0.85 * (1 - 0.2 * t) + grow;
+    // Full width through the buried base, then straight sides to a soft point.
+    const r = width * Math.sin(Math.min(1, (1 - t) * 1.25) * (Math.PI / 2)) ** 0.8 * (1 - 0.25 * Math.max(0, t - 0.2)) + grow;
     prof.push([Math.max(0.002, r), t * EAR_H]);
   }
   if (from > 0) prof.unshift([0, from * EAR_H]);
@@ -411,12 +424,13 @@ function ear(s: number, grow = 0, from = 0, flat = 0.4, dz = 0, width = 0.125): 
 }
 /** Fluffy cream tufts poking out of the inner ear, in ear space (y up the ear, z out the front). */
 function earTufts(s: number): Poly {
-  const t = (a: V3, b: V3, r: number) => capsule(a, b, r, 0.004, 4, 10);
+  // Soft, rounded clumps (no needles), starting just above where the ear leaves the head.
+  const t = (a: V3, b: V3, r: number) => capsule(a, b, r, r * 0.55, 4, 10);
   const local = merge(
-    t([0, 0.02, 0.03], [0.035, 0.15, 0.07], 0.034),
-    t([-0.025, 0.03, 0.03], [-0.05, 0.13, 0.065], 0.028),
-    t([0.01, 0.05, 0.035], [0.0, 0.2, 0.06], 0.026),
-    t([0.04, 0.02, 0.03], [0.075, 0.1, 0.06], 0.024),
+    t([0, 0.1, 0.028], [0.025, 0.2, 0.05], 0.03),
+    t([-0.025, 0.1, 0.028], [-0.04, 0.18, 0.045], 0.024),
+    t([0.03, 0.09, 0.028], [0.055, 0.16, 0.045], 0.022),
+    t([0.005, 0.14, 0.03], [0.0, 0.24, 0.045], 0.02),
   );
   return transform(local, earMat(s));
 }
@@ -439,19 +453,21 @@ const MOUTH: [number, number] = [0, HEAD_CENTER[1] - 0.165];
 /** The head shape: skull, jaw, a pointed snout, flaring cheek tufts and a crown tuft, blended like clay. */
 function headField(): SDF {
   const c = HEAD_CENTER;
+  // Soft, fluffy cheeks: a few rounded clumps flaring out at jaw level (no needle points).
   const cheeks: SDF[] = [1, -1].flatMap((s) => [
-    sdCapsule([0.19 * s, c[1] - 0.08, 0.07], [0.44 * s, c[1] - 0.14, -0.01], 0.085, 0.01),
-    sdCapsule([0.17 * s, c[1] - 0.14, 0.08], [0.39 * s, c[1] - 0.25, 0.01], 0.07, 0.01),
-    sdCapsule([0.2 * s, c[1] - 0.03, 0.03], [0.4 * s, c[1] - 0.03, -0.06], 0.06, 0.008),
+    sdCapsule([0.18 * s, c[1] - 0.08, 0.07], [0.36 * s, c[1] - 0.12, 0.0], 0.085, 0.05),
+    sdCapsule([0.16 * s, c[1] - 0.14, 0.08], [0.32 * s, c[1] - 0.21, 0.02], 0.07, 0.042),
+    sdCapsule([0.19 * s, c[1] - 0.03, 0.03], [0.34 * s, c[1] - 0.05, -0.04], 0.06, 0.038),
   ]);
+  // A soft little tuft on the crown.
   const crown: SDF[] = [
-    sdCapsule([0, c[1] + 0.22, 0.08], [0.02, c[1] + 0.36, 0.13], 0.05, 0.006),
-    sdCapsule([0.055, c[1] + 0.21, 0.08], [0.1, c[1] + 0.32, 0.12], 0.038, 0.006),
-    sdCapsule([-0.05, c[1] + 0.21, 0.08], [-0.085, c[1] + 0.31, 0.13], 0.036, 0.006),
+    sdCapsule([0, c[1] + 0.22, 0.08], [0.015, c[1] + 0.31, 0.12], 0.05, 0.026),
+    sdCapsule([0.05, c[1] + 0.21, 0.08], [0.08, c[1] + 0.28, 0.11], 0.04, 0.022),
+    sdCapsule([-0.045, c[1] + 0.21, 0.08], [-0.07, c[1] + 0.275, 0.115], 0.038, 0.02),
   ];
-  const chin = sdCapsule([0, c[1] - 0.2, 0.1], [0, c[1] - 0.29, 0.13], 0.05, 0.008);
+  const chin = sdCapsule([0, c[1] - 0.2, 0.1], [0, c[1] - 0.26, 0.12], 0.05, 0.03);
   const skull = sdUnion(0.07, sdEllipsoid(c, HEAD), sdEllipsoid([0, c[1] - 0.09, 0.03], [0.26, 0.17, 0.22]), sdCapsule(SNOUT_A, SNOUT_B, 0.095, 0.05));
-  return sdUnion(0.035, skull, ...cheeks, ...crown, chin);
+  return sdUnion(0.05, skull, ...cheeks, ...crown, chin);
 }
 
 /** Where the ray along -z at (x, y) meets the head, and the surface normal there. */
@@ -494,7 +510,7 @@ export function foxHead(): Uint8Array {
   });
 
   // Dark brown: rounded ear tips, short brows.
-  const earTips = merge(ear(1, 0.004, 0.6), ear(-1, 0.004, 0.6));
+  const earTips = merge(ear(1, 0.004, 0.66), ear(-1, 0.004, 0.66));
   const browBase = (s: number) => {
     const b = weld(ellipsoid(0.03, 0.008, 0.006, 5));
     // Short and slightly arched, a little higher at the outer end.
@@ -515,7 +531,7 @@ export function foxHead(): Uint8Array {
   const worry = keyed("worry", (x, y) => [x, y + 0.01 + (0.15 - Math.abs(x)) * 0.3]);
 
   // Pale inner ears with cream tufts, and the upper teeth (a cream strip that only shows when the mouth opens).
-  const earInner = merge(...[1, -1].map((s) => ear(s, -0.04, 0.05, 0.16, 0.034)), earTufts(1), earTufts(-1));
+  const earInner = merge(...[1, -1].map((s) => ear(s, -0.035, 0.22, 0.16, 0.036)), earTufts(1), earTufts(-1));
   const teeth = decal(f, weld(ellipsoid(0.034, 0.0075, 0.002, 6)), 0.0045, (x, y, z) => [x + MOUTH[0], y + MOUTH[1] + 0.0075 + 5.8 * x * x, z]);
 
   // A small, rounded nose on the snout tip.
@@ -582,9 +598,10 @@ export const EYE_PARTS = { eyes: "eyes", shine: "shine" } as const;
 
 /** The eyes (warm dark brown, with a darker upper-lid line) and catchlights, origin at the middle of the head. */
 export function foxEyes(): Uint8Array {
-  const R: V3 = [0.062, 0.078, 0.034];
+  // Big, round and flatter in depth, so they sit on the face instead of bulging out in profile.
+  const R: V3 = [0.074, 0.084, 0.026];
   const centres = [1, -1].map((s) => {
-    const p = onFace(0.128 * s, 0.035, -0.03);
+    const p = onFace(0.13 * s, 0.035, -0.024);
     return [p[0], p[1] - HEAD_CENTER[1], p[2]] as V3;
   });
   // The lid line: a thin arc hugging the top of each eye.
@@ -594,7 +611,7 @@ export function foxEyes(): Uint8Array {
     let prev: V3 | null = null;
     for (let i = 0; i <= n; i++) {
       const a = Math.PI * (0.12 + (0.76 * i) / n);
-      const q: V3 = [c[0] + Math.cos(a) * R[0] * 1.04 * s, c[1] + Math.sin(a) * R[1] * 1.02, c[2] + R[2] * 0.35];
+      const q: V3 = [c[0] + Math.cos(a) * R[0] * 1.03 * s, c[1] + Math.sin(a) * R[1] * 1.02, c[2] + R[2] * 0.3];
       if (prev) parts.push(capsule(prev, q, 0.006 + 0.003 * Math.sin((Math.PI * i) / n), 0.006 + 0.003 * Math.sin((Math.PI * i) / n), 2, 8));
       prev = q;
     }
@@ -615,8 +632,8 @@ export function foxEyes(): Uint8Array {
     ...centres.flatMap((c) => {
       const s = c[0] > 0 ? 1 : -1;
       return [
-        blob([0.022, 0.026, 0.008], [c[0] + 0.016 * s, c[1] + 0.026, c[2] + R[2] * 0.84], 5),
-        blob([0.01, 0.01, 0.005], [c[0] - 0.022 * s, c[1] - 0.028, c[2] + R[2] * 0.86], 4),
+        blob([0.024, 0.028, 0.006], [c[0] + 0.02 * s, c[1] + 0.03, c[2] + R[2] * 0.9], 5),
+        blob([0.011, 0.011, 0.004], [c[0] - 0.026 * s, c[1] - 0.032, c[2] + R[2] * 0.92], 4),
       ];
     }),
   );
@@ -625,12 +642,23 @@ export function foxEyes(): Uint8Array {
       const [a, b, c] = fn(x, y, z);
       return [a * shrink, b * shrink, c];
     }));
+  // The iris gradient (pupil in the middle) maps across each eye from the front.
+  const eyeUv = (m: Mesh): Mesh => {
+    const uvs = new Float32Array((m.positions.length / 3) * 2);
+    for (let i = 0; i < m.positions.length / 3; i++) {
+      const v: V3 = [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]];
+      const c = near(v);
+      uvs[i * 2] = Math.min(1, Math.max(0, (v[0] - c[0]) / (2 * R[0]) + 0.5));
+      uvs[i * 2 + 1] = Math.min(1, Math.max(0, 0.5 - (v[1] - c[1]) / (2 * R[1])));
+    }
+    return { ...m, uvs };
+  };
   const k = (b: number): number[] => [b, 0, 0];
   const times = [0, 2.3, 2.38, 2.46, 2.54, 4.6, 4.68, 4.76, 4.84, 4.95, 5.03, 5.11, 6];
   const w = [k(0), k(0), k(1), k(1), k(0), k(0), k(1), k(1), k(0), k(0.9), k(0.9), k(0), k(0)];
   return toGlb(
     [
-      { name: "eyes", mesh: mesh(eyes), targets: [target(eyes, "blink", blinkFn), target(eyes, "happy", happyFn), target(eyes, "wide", wideFn)] },
+      { name: "eyes", mesh: eyeUv(mesh(eyes)), targets: [target(eyes, "blink", blinkFn), target(eyes, "happy", happyFn), target(eyes, "wide", wideFn)] },
       // The catchlights shrink away when the lids close.
       { name: "shine", mesh: mesh(shine), targets: [target(shine, "blink", blinkFn, 0.05), target(shine, "happy", happyFn, 0.4), target(shine, "wide", wideFn)] },
     ],
@@ -641,16 +669,26 @@ export function foxEyes(): Uint8Array {
 /** Where the docs site serves the files (apps/docs/public/showcase/fox). */
 export const FOX = "/showcase/fox";
 
+/**
+ * Textures the fox materials use: put these in the scene's `textures`. `fox_fur` is a tileable
+ * fur-strand normal map made by examples/ts/fox-fur-normal.py (procedural, no source images);
+ * `fox_iris` is a generated gradient: a dark pupil, then warm browns out to a dark rim.
+ */
+export const foxTextures = {
+  fox_fur: { src: `${FOX}/fur-normal.jpg` },
+  fox_iris: { src: "radial-gradient(#0c0503, #0c0503 32%, #22100a 40%, #42200e 56%, #64321a 74%, #74401f 85%, #1c0b04 98%)" },
+};
+
 /** Plush, clay-soft materials: sheen on every fur surface, clearcoat on the eyes and nose. */
 export const foxMaterials: Record<string, Material> = {
-  fur: { color: "#e0702e", roughness: 0.8, specular: 0.15, sheen: 1, sheen_color: "#ffd6a6", sheen_roughness: 0.3, surface: { pattern: "noise", scale: 0.006, bump: 0.22, contrast: 0.14, roughness_variation: 0.15, color: "#c85c24" } },
-  fur_dark: { color: "#d2662b", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#ffb478", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.006, bump: 0.22, contrast: 0.14, roughness_variation: 0.15, color: "#b0501f" } },
-  cream: { color: "#f6e9d6", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#fff6ea", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.006, bump: 0.2, contrast: 0.1, roughness_variation: 0.1, color: "#e8d4bc" } },
-  socks: { color: "#4a2d22", roughness: 0.85, specular: 0.15, sheen: 0.8, sheen_color: "#a77a6a", sheen_roughness: 0.45 },
+  fur: { color: "#e0702e", roughness: 0.82, specular: 0.12, sheen: 1, sheen_color: "#ffd8ac", sheen_roughness: 0.3, normal_map: { texture: "fox_fur" }, normal_scale: 0.5, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.12, roughness_variation: 0.1, color: "#cc6026" } },
+  fur_dark: { color: "#d2662b", roughness: 0.84, specular: 0.12, sheen: 1, sheen_color: "#ffbe86", sheen_roughness: 0.32, normal_map: { texture: "fox_fur" }, normal_scale: 0.5, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.12, roughness_variation: 0.1, color: "#b9541f" } },
+  cream: { color: "#f6e9d6", roughness: 0.84, specular: 0.12, sheen: 1, sheen_color: "#fffaf0", sheen_roughness: 0.3, normal_map: { texture: "fox_fur" }, normal_scale: 0.6, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.08, roughness_variation: 0.1, color: "#eadac4" } },
+  socks: { color: "#4a2d22", roughness: 0.86, specular: 0.12, sheen: 0.9, sheen_color: "#b08474", sheen_roughness: 0.4, normal_map: { texture: "fox_fur" }, normal_scale: 0.5 },
   nose: { color: "#3a2219", roughness: 0.45, clearcoat: 0.3, clearcoat_roughness: 0.25 },
   mouth: { color: "#5a1c24", roughness: 0.6, specular: 0.2 },
   tongue: { color: "#ee8794", roughness: 0.5, clearcoat: 0.3, clearcoat_roughness: 0.3 },
-  eyes: { color: "#5a2c12", roughness: 0.2, specular: 0.4, clearcoat: 0.6, clearcoat_roughness: 0.05 },
+  eyes: { color: "#ffffff", map: { texture: "fox_iris" }, roughness: 0.15, specular: 0.5, clearcoat: 1, clearcoat_roughness: 0.03 },
   shine: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 1.6, roughness: 1 },
   pack: { color: "#3d86dc", roughness: 0.7, sheen: 0.7, sheen_color: "#bfe0ff", sheen_roughness: 0.5 },
   pack_dark: { color: "#2a5fae", roughness: 0.65, sheen: 0.5, sheen_color: "#a8c8ff" },
