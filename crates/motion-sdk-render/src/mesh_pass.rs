@@ -354,10 +354,9 @@ enum DeformKind {
         /// Per-frame layer list (reused).
         mix: Vec<crate::model::Layer>,
         /// `model.bones` layered on the clip: `(glTF node, scene node,
-        /// bind offset, inverse rest)` (see [`bound_joints`]).
-        bones: Vec<(usize, u32, Mat4, Mat4)>,
-        /// Per-frame bone deltas (reused).
-        deltas: Vec<(usize, Mat4)>,
+        /// bind offset, inverse rest)` (see [`bound_joints`]), and the
+        /// per-frame deltas (reused). Boxed: most clips have none.
+        bones: Option<Box<ClipBones>>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -373,6 +372,13 @@ enum DeformKind {
         /// Preallocated per-frame fitted joint matrices (zero-alloc update).
         work: Vec<Mat4>,
     },
+}
+
+/// `model.bones` on a model playing a clip.
+#[cfg(feature = "models")]
+struct ClipBones {
+    joints: Vec<(usize, u32, Mat4, Mat4)>,
+    deltas: Vec<(usize, Mat4)>,
 }
 
 /// A `model.morph` weight for target `name` (or its index `k`).
@@ -2032,13 +2038,15 @@ impl MeshPass {
                     was_from.clone()
                 }
             });
-        let bones = if m.bones.is_empty() {
-            Vec::new()
-        } else {
+        let bones = (!m.bones.is_empty()).then(|| {
             let fit = model.fit_matrix(m.mesh.as_deref(), m.fit);
             let rest_fitted: Vec<Mat4> = model.rest_world().iter().map(|&w| fit * w).collect();
-            bound_joints(model, m, scene, node, &rest_fitted)
-        };
+            let joints = bound_joints(model, m, scene, node, &rest_fitted);
+            Box::new(ClipBones {
+                deltas: Vec::with_capacity(joints.len()),
+                joints,
+            })
+        });
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
@@ -2081,7 +2089,6 @@ impl MeshPass {
                 from,
                 last: 0.0,
                 mix: Vec::new(),
-                deltas: Vec::with_capacity(bones.len()),
                 bones,
             },
             out: Vec::with_capacity(data.vertices.len()),
@@ -2541,7 +2548,6 @@ impl MeshPass {
                     last,
                     mix,
                     bones,
-                    deltas,
                 } => {
                     // Fades run on unwrapped scene time, so a looping
                     // timeline's wrap doesn't restart them.
@@ -2575,14 +2581,15 @@ impl MeshPass {
                         }
                         // Each bound scene node's turn from its rest, in
                         // its joint's frame, on top of the clip pose.
-                        deltas.clear();
-                        if !bones.is_empty() {
+                        if let Some(b) = bones.as_deref_mut() {
                             let get =
                                 |i: u32| world.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
                             let inv = get(*node).inverse();
-                            deltas.extend(bones.iter().map(|&(g, k, bind, rest_inv)| {
-                                (g, rest_inv * model_bone_fitted_world(inv, get(k), bind))
-                            }));
+                            b.deltas.clear();
+                            b.deltas
+                                .extend(b.joints.iter().map(|&(g, k, bind, rest_inv)| {
+                                    (g, rest_inv * model_bone_fitted_world(inv, get(k), bind))
+                                }));
                         }
                         let ranges = d.ranges.get_or_insert_with(Vec::new);
                         ranges.clear();
@@ -2598,7 +2605,7 @@ impl MeshPass {
                                 time: t,
                                 looped: anim.looped,
                                 layers: mix,
-                                bones: deltas,
+                                bones: bones.as_deref().map_or(&[], |b| &b.deltas),
                             },
                             &weight,
                             prev,
