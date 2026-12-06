@@ -166,7 +166,9 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
 }
 
 /// A model's previous clip, fading out over `anim.fade` seconds of scene
-/// time from `start` after its `clip` changed.
+/// time from `start` after its `clip` changed. Its weight depends only on
+/// the time (none before `start` or after the fade), so seeking is
+/// deterministic.
 #[cfg(feature = "models")]
 #[derive(Debug, Clone)]
 struct FadeFrom {
@@ -2500,7 +2502,10 @@ impl MeshPass {
                     last,
                     mix,
                 } => {
-                    *last = time;
+                    // Fades run on unwrapped scene time, so a looping
+                    // timeline's wrap doesn't restart them.
+                    let now = frame.time as f32;
+                    *last = now;
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
                         mix.clear();
@@ -2512,8 +2517,10 @@ impl MeshPass {
                             additive: l.additive,
                         }));
                         if let Some(f) = from.as_ref() {
-                            let k = ((time - f.start) / anim.fade.max(1e-6)).clamp(0.0, 1.0);
-                            if k < 1.0 {
+                            // A pure function of time: before the switch
+                            // (seeking back) the old clip has no weight.
+                            let k = (now - f.start) / anim.fade.max(1e-6);
+                            if (0.0..1.0).contains(&k) {
                                 // The old clip over the new one, fading out
                                 // (smoothstep, so it eases in and out).
                                 mix.push(crate::model::Layer {
