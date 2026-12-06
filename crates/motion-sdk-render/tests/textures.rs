@@ -512,6 +512,42 @@ fn flipbook_by_angle_follows_the_camera_around_the_object() {
     assert!(close(right, [255, 255, 255]), "{right:?}");
 }
 
+#[cfg(feature = "billboard")]
+#[test]
+fn billboards_face_the_camera_and_keep_their_angle_frame() {
+    let sheet = |rot: f32, billboard: Option<&str>| -> Scene {
+        let s = scene(
+            json!({"double_sided": true, "map": {"texture": "quads", "flipbook": {"columns": 2, "rows": 2, "by": "angle"}}}),
+            &quads(),
+        );
+        let mut v = serde_json::to_value(s).unwrap();
+        v["nodes"]["p"]["transform"] = json!({"rotation": [0, rot, 0]});
+        if let Some(b) = billboard {
+            v["nodes"]["p"]["mesh"]["billboard"] = json!(b);
+        }
+        serde_json::from_value(v).unwrap()
+    };
+    if common::renderer(&sheet(0.0, None)).is_none() {
+        return;
+    }
+    // Turned edge-on to the camera, a plain plane disappears.
+    let edge = centre(&sheet(-90.0, None), 0.0);
+    assert!(close(edge, [0, 0, 0]), "edge-on: {edge:?}");
+    // A billboard still faces the camera and shows the frame for the
+    // camera's direction around the node: a quarter turn is frame 1.
+    for b in ["spherical", "cylindrical"] {
+        let p = centre(&sheet(-90.0, Some(b)), 0.0);
+        assert!(close(p, [0, 255, 0]), "{b} at -90: {p:?}");
+    }
+    let p = centre(&sheet(90.0, Some("spherical")), 0.0);
+    assert!(close(p, [255, 255, 255]), "spherical at 90: {p:?}");
+    // Facing the camera already, it matches a plain plane.
+    assert_eq!(
+        centre(&sheet(0.0, Some("spherical")), 0.0),
+        centre(&sheet(0.0, None), 0.0)
+    );
+}
+
 #[test]
 fn alpha_map_masks_with_its_red_channel() {
     // White plane, the quadrants as a mask: red and white stay, green and
