@@ -232,6 +232,22 @@ fn changing_clip_crossfades_over_fade_seconds() {
     let (l1, r1) = sides(&r.render(1.6, opts).unwrap());
     assert!(l1 == 0 && r1 > 8, "after the fade: {l1} / {r1}");
 
+    // The weights are a pure function of scene time: seeking back before
+    // the switch shows only the new clip (the old one never returns at full
+    // strength), and seeking into the fade again gives the same frame.
+    let fresh = |t: f64| {
+        let s = scene("right", 0.5);
+        let mut r = common::renderer(&s).unwrap();
+        r.load_model(&s, "arm.gltf", arm().as_bytes()).unwrap();
+        sides(&r.render(t, opts).unwrap())
+    };
+    let back = sides(&r.render(0.75, opts).unwrap());
+    assert_eq!(back, fresh(0.75), "seeking back before the switch");
+    assert!(back.0 == 0 && back.1 > 4, "only the new clip: {back:?}");
+    let again = sides(&r.render(1.25, opts).unwrap());
+    assert_eq!(again, (lh, rh), "seeking into the fade again");
+    assert_eq!(sides(&r.render(0.5, opts).unwrap()), fresh(0.5));
+
     // Without `fade` the switch snaps.
     let s = scene("left", 0.0);
     let mut r = common::renderer(&s).unwrap();
