@@ -518,12 +518,13 @@ export function foxHead(): Uint8Array {
   };
   const browsFlat = merge(browBase(1), browBase(-1));
   const brows = decal(f, browsFlat, 0.003);
-  const darkPoly = merge(earTips, brows);
+  const darkPoly = merge(earTips, brows, lids());
   const nEar = earTips.verts.length;
+  const nBrow = brows.verts.length;
   // Shape keys move only the brow vertices (they come after the ear tips).
   const keyed = (name: string, fn: (x: number, y: number) => [number, number]) => {
     const moved = decal(f, browsFlat, 0.003, (x, y, z) => [...fn(x, y), z]);
-    const p = { ...darkPoly, verts: darkPoly.verts.map((v, i) => (i < nEar ? v : moved.verts[i - nEar])) };
+    const p = { ...darkPoly, verts: darkPoly.verts.map((v, i) => (i < nEar || i >= nEar + nBrow ? v : moved.verts[i - nEar])) };
     const m = mesh(p);
     return { name, positions: m.positions, normals: m.normals };
   };
@@ -593,31 +594,61 @@ export function foxHead(): Uint8Array {
   return toGlb(headParts);
 }
 
+/**
+ * Big, round and shallow eyes, each turned to face along the head's surface normal and partly
+ * sunk into it, so they sit on the face instead of bulging out in profile. Positions are relative
+ * to the middle of the head (the eyes node).
+ */
+function eyeFrames() {
+  const R: V3 = [0.074, 0.084, 0.026];
+  const frames = [1, -1].map((s) => {
+    const x = 0.13 * s;
+    const y = 0.035;
+    const p = onFace(x, y);
+    const n0: V3 = [x / HEAD[0] ** 2, y / HEAD[1] ** 2, p[2] / HEAD[2] ** 2];
+    const nl = Math.hypot(...n0);
+    const n: V3 = [n0[0] / nl, n0[1] / nl, n0[2] / nl];
+    const xl = Math.hypot(n[2], n[0]);
+    const ax: V3 = [n[2] / xl, 0, -n[0] / xl];
+    const ay: V3 = [n[1] * ax[2] - n[2] * ax[1], n[2] * ax[0] - n[0] * ax[2], n[0] * ax[1] - n[1] * ax[0]];
+    const c: V3 = [p[0] - n[0] * R[2] * 0.7, p[1] - HEAD_CENTER[1] - n[1] * R[2] * 0.7, p[2] - n[2] * R[2] * 0.7];
+    return { c, ax, ay, n };
+  });
+  /** From an eye's own frame (x across, y up, z out of the face) to the eyes node. */
+  const toEye = (i: number, [x, y, z]: V3): V3 => {
+    const { c, ax, ay, n } = frames[i];
+    return [c[0] + ax[0] * x + ay[0] * y + n[0] * z, c[1] + ax[1] * x + ay[1] * y + n[1] * z, c[2] + ax[2] * x + ay[2] * y + n[2] * z];
+  };
+  return { R, frames, toEye };
+}
+
+/** The upper-lid line over each eye: a thin dark arc (drawn with the brows, so it stays matte). */
+function lids(): Poly {
+  const { R, toEye } = eyeFrames();
+  const parts: Poly[] = [];
+  for (const [e, s] of [[0, 1], [1, -1]]) {
+    const n = 7;
+    let prev: V3 | null = null;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI * (0.12 + (0.76 * i) / n);
+      const q = toEye(e, [Math.cos(a) * R[0] * 1.03 * s, Math.sin(a) * R[1] * 1.02, R[2] * 0.3]);
+      const w = 0.006 + 0.003 * Math.sin((Math.PI * i) / n);
+      if (prev) parts.push(capsule([prev[0], prev[1] + HEAD_CENTER[1], prev[2]], [q[0], q[1] + HEAD_CENTER[1], q[2]], w, w, 2, 8));
+      prev = q;
+    }
+  }
+  return merge(...parts);
+}
+
 /** Eye parts and their materials. */
 export const EYE_PARTS = { eyes: "eyes", shine: "shine" } as const;
 
 /** The eyes (warm dark brown, with a darker upper-lid line) and catchlights, origin at the middle of the head. */
 export function foxEyes(): Uint8Array {
-  // Big, round and flatter in depth, so they sit on the face instead of bulging out in profile.
-  const R: V3 = [0.074, 0.084, 0.026];
-  const centres = [1, -1].map((s) => {
-    const p = onFace(0.13 * s, 0.035, -0.024);
-    return [p[0], p[1] - HEAD_CENTER[1], p[2]] as V3;
-  });
-  // The lid line: a thin arc hugging the top of each eye.
-  const lid = (c: V3, s: number): Poly => {
-    const parts: Poly[] = [];
-    const n = 7;
-    let prev: V3 | null = null;
-    for (let i = 0; i <= n; i++) {
-      const a = Math.PI * (0.12 + (0.76 * i) / n);
-      const q: V3 = [c[0] + Math.cos(a) * R[0] * 1.03 * s, c[1] + Math.sin(a) * R[1] * 1.02, c[2] + R[2] * 0.3];
-      if (prev) parts.push(capsule(prev, q, 0.006 + 0.003 * Math.sin((Math.PI * i) / n), 0.006 + 0.003 * Math.sin((Math.PI * i) / n), 2, 8));
-      prev = q;
-    }
-    return merge(...parts);
-  };
-  const eyes = merge(...centres.map((c) => blob(R, c, 8)), ...centres.map((c, i) => lid(c, i ? -1 : 1)));
+  const { R, frames, toEye } = eyeFrames();
+  const centres = frames.map((f) => f.c);
+  const place = (i: number, p: Poly): Poly => deform(p, (v) => toEye(i, v));
+  const eyes = merge(...frames.map((_, i) => place(i, blob(R, [0, 0, 0], 8))));
   const near = (v: V3) => centres[v[0] > 0 ? 0 : 1];
   const rel = (v: V3, fn: (x: number, y: number, z: number) => V3): V3 => {
     const c = near(v);
@@ -629,11 +660,11 @@ export function foxEyes(): Uint8Array {
   const wideFn = (x: number, y: number, z: number): V3 => [x * 1.15, y * 1.15 + 0.006, z * 1.04];
   // Catchlights: a big one up and out, a small one down and in, on the front of each eye.
   const shine = merge(
-    ...centres.flatMap((c) => {
-      const s = c[0] > 0 ? 1 : -1;
+    ...frames.flatMap((_, i) => {
+      const s = i ? -1 : 1;
       return [
-        blob([0.024, 0.028, 0.006], [c[0] + 0.02 * s, c[1] + 0.03, c[2] + R[2] * 0.9], 5),
-        blob([0.011, 0.011, 0.004], [c[0] - 0.026 * s, c[1] - 0.032, c[2] + R[2] * 0.92], 4),
+        place(i, blob([0.024, 0.028, 0.006], [0.02 * s, 0.03, R[2] * 0.82], 5)),
+        place(i, blob([0.011, 0.011, 0.004], [-0.026 * s, -0.032, R[2] * 0.8], 4)),
       ];
     }),
   );
@@ -647,9 +678,12 @@ export function foxEyes(): Uint8Array {
     const uvs = new Float32Array((m.positions.length / 3) * 2);
     for (let i = 0; i < m.positions.length / 3; i++) {
       const v: V3 = [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]];
-      const c = near(v);
-      uvs[i * 2] = Math.min(1, Math.max(0, (v[0] - c[0]) / (2 * R[0]) + 0.5));
-      uvs[i * 2 + 1] = Math.min(1, Math.max(0, 0.5 - (v[1] - c[1]) / (2 * R[1])));
+      const f = frames[v[0] > 0 ? 0 : 1];
+      const d: V3 = [v[0] - f.c[0], v[1] - f.c[1], v[2] - f.c[2]];
+      const lx = (d[0] * f.ax[0] + d[1] * f.ax[1] + d[2] * f.ax[2]) * (v[0] > 0 ? 1 : -1);
+      const ly = d[0] * f.ay[0] + d[1] * f.ay[1] + d[2] * f.ay[2];
+      uvs[i * 2] = Math.min(1, Math.max(0, lx / (2 * R[0]) + 0.5));
+      uvs[i * 2 + 1] = Math.min(1, Math.max(0, 0.5 - ly / (2 * R[1])));
     }
     return { ...m, uvs };
   };
@@ -688,7 +722,7 @@ export const foxMaterials: Record<string, Material> = {
   nose: { color: "#3a2219", roughness: 0.45, clearcoat: 0.3, clearcoat_roughness: 0.25 },
   mouth: { color: "#5a1c24", roughness: 0.6, specular: 0.2 },
   tongue: { color: "#ee8794", roughness: 0.5, clearcoat: 0.3, clearcoat_roughness: 0.3 },
-  eyes: { color: "#ffffff", map: { texture: "fox_iris" }, roughness: 0.15, specular: 0.5, clearcoat: 1, clearcoat_roughness: 0.03 },
+  eyes: { color: "#ffffff", map: { texture: "fox_iris" }, roughness: 0.18, specular: 0.4, clearcoat: 0.8, clearcoat_roughness: 0.04 },
   shine: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 1.6, roughness: 1 },
   pack: { color: "#3d86dc", roughness: 0.7, sheen: 0.7, sheen_color: "#bfe0ff", sheen_roughness: 0.5 },
   pack_dark: { color: "#2a5fae", roughness: 0.65, sheen: 0.5, sheen_color: "#a8c8ff" },
