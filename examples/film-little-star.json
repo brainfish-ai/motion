@@ -170,10 +170,10 @@
       "map": {
         "texture": "fox_iris"
       },
-      "roughness": 0.15,
-      "specular": 0.5,
-      "clearcoat": 1,
-      "clearcoat_roughness": 0.03
+      "roughness": 0.18,
+      "specular": 0.4,
+      "clearcoat": 0.8,
+      "clearcoat_roughness": 0.04
     },
     "shine": {
       "color": "#ffffff",
