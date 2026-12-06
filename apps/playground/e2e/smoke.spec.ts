@@ -352,7 +352,7 @@ test.describe("playground", () => {
   test("plays a film() short and scrubs between its shots", async ({ page }, info) => {
     // examples/film-little-star.json (examples/ts/film-little-star.ts): 13
     // shots on one 60 s timeline, sets and takes switched by stepped scale
-    // keys, the fox models inlined from the docs site's public folder.
+    // keys, the fox models served from the docs site's public folder.
     // SwiftShader draws this scene at well under one frame per second, so
     // give it time and leave out the post stack, the particle systems and the
     // instanced set dressing (grass, flowers, bushes): this test is about the
@@ -361,13 +361,17 @@ test.describe("playground", () => {
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");
     const repo = join(import.meta.dirname, "..", "..", "..");
-    const fox = (file: string) =>
-      `data:${file.endsWith(".jpg") ? "image/jpeg" : "model/gltf-binary"};base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "fox", file)).toString("base64")}`;
-    const json = readFileSync(join(repo, "examples", "film-little-star.json"), "utf8").replace(
-      /"\/showcase\/fox\/([\w-]+\.(?:glb|jpg))"/g,
-      (_m, file: string) => JSON.stringify(fox(file)),
-    );
-    const film = JSON.parse(json);
+    // Each take references the same few fox files dozens of times, so inlining
+    // them as data URIs would make a ~130 MB scene that crashes the page. Serve
+    // the docs site's /showcase/fox/ files from disk instead.
+    await page.route("**/showcase/fox/*", (route) => {
+      const file = new URL(route.request().url()).pathname.split("/").pop()!;
+      return route.fulfill({
+        body: readFileSync(join(repo, "apps", "docs", "public", "showcase", "fox", file)),
+        contentType: file.endsWith(".jpg") ? "image/jpeg" : "model/gltf-binary",
+      });
+    });
+    const film = JSON.parse(readFileSync(join(repo, "examples", "film-little-star.json"), "utf8"));
     delete film.post;
     for (const node of Object.values(film.nodes) as { particles?: unknown }[]) delete node.particles;
     for (const [id, node] of Object.entries(film.nodes) as [string, { mesh?: { instances?: unknown } }][]) if (node.mesh?.instances) delete film.nodes[id];
