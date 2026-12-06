@@ -52,7 +52,6 @@ export const storybookMaterials: Record<string, Material> = {
   clock: { color: "#fff8ea", roughness: 0.6 },
   ink: { color: "#3b2a2a", roughness: 0.6 },
   wood_paint: { color: "#fff6ea", roughness: 0.6, clearcoat: 0.4 },
-  wood: { color: "#a06a44", roughness: 0.8 },
   bark: { color: "#7a5236", roughness: 0.95, sheen: 0.2, sheen_color: "#c09070" },
   lamp: { color: "#2f5a4a", roughness: 0.5, clearcoat: 0.6 },
   bulb: { color: "#fff2c8", emissive: "#ffd98a", emissive_intensity: 3, roughness: 0.4 },
@@ -61,7 +60,6 @@ export const storybookMaterials: Record<string, Material> = {
   cap: { color: "#e2503e", roughness: 0.5, clearcoat: 0.5 },
   stem_pale: { color: "#f3e8d4", roughness: 0.8 },
   pot: { color: "#d9774a", roughness: 0.75 },
-  soil: { color: "#6a4a36", roughness: 1 },
 };
 
 const LEAVES = ["#4f9a4a", "#5aa84f", "#69b65a", "#478f45", "#7cc06a"] as const;

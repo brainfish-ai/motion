@@ -352,7 +352,7 @@ test.describe("playground", () => {
   test("plays a film() short and scrubs between its shots", async ({ page }, info) => {
     // examples/film-little-star.json (examples/ts/film-little-star.ts): 13
     // shots on one 60 s timeline, sets and takes switched by stepped scale
-    // keys, the Pip models inlined from the docs site's public folder.
+    // keys, the fox models inlined from the docs site's public folder.
     // SwiftShader draws this scene at well under one frame per second, so
     // give it time and leave out the post stack and the particle systems:
     // this test is about the cuts (sets and takes switching on the timeline).
@@ -360,11 +360,11 @@ test.describe("playground", () => {
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");
     const repo = join(import.meta.dirname, "..", "..", "..");
-    const pip = (file: string) =>
-      `data:model/gltf-binary;base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "pip", file)).toString("base64")}`;
+    const fox = (file: string) =>
+      `data:model/gltf-binary;base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "fox", file)).toString("base64")}`;
     const json = readFileSync(join(repo, "examples", "film-little-star.json"), "utf8").replace(
-      /"\/showcase\/pip\/(body|head|eyes)\.glb"/g,
-      (_m, part: string) => JSON.stringify(pip(`${part}.glb`)),
+      /"\/showcase\/fox\/(body|head|eyes)\.glb"/g,
+      (_m, part: string) => JSON.stringify(fox(`${part}.glb`)),
     );
     const film = JSON.parse(json);
     delete film.post;
