@@ -349,6 +349,45 @@ test.describe("playground", () => {
     expect(errors).toEqual([]);
   });
 
+  test("plays a film() short and scrubs between its shots", async ({ page }, info) => {
+    // examples/film-little-star.json (examples/ts/film-little-star.ts): 13
+    // shots on one 60 s timeline, sets and takes switched by stepped scale
+    // keys, the Pip models inlined from the docs site's public folder.
+    // SwiftShader draws this scene at well under one frame per second, so
+    // give it time and leave out the post stack and the particle systems:
+    // this test is about the cuts (sets and takes switching on the timeline).
+    test.setTimeout(360_000);
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "slide-hero");
+    const repo = join(import.meta.dirname, "..", "..", "..");
+    const pip = (file: string) =>
+      `data:model/gltf-binary;base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "pip", file)).toString("base64")}`;
+    const json = readFileSync(join(repo, "examples", "film-little-star.json"), "utf8").replace(
+      /"\/showcase\/pip\/(body|head|eyes)\.glb"/g,
+      (_m, part: string) => JSON.stringify(pip(`${part}.glb`)),
+    );
+    const film = JSON.parse(json);
+    delete film.post;
+    for (const node of Object.values(film.nodes) as { particles?: unknown }[]) delete node.particles;
+    await page.evaluate((s) => window.motion.player!.load(s), film);
+    await page.evaluate(() => window.motion.player!.pause());
+    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 3, undefined, { timeout: 60_000 });
+    const shots: Record<string, number> = { hill: 3, meet: 23, rise: 44 };
+    const frames: Record<string, Buffer> = {};
+    for (const [name, t] of Object.entries(shots)) {
+      await page.evaluate((t) => window.motion.player!.seek(t), t);
+      await page.waitForFunction((f) => window.motion.frames > f + 1, await page.evaluate(() => window.motion.frames), { timeout: 90_000 });
+      expect(await shoot(page, `${backend}-film-${name}`)).toBeGreaterThan(8);
+      frames[name] = readFileSync(join(outDir, `${backend}-film-${name}.png`));
+    }
+    // Every cut shows a different setup.
+    const names = Object.keys(frames);
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) expect(frames[names[i]].equals(frames[names[j]])).toBe(false);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   test("drives glTF morph targets with setMorphWeights", async ({ page }, info) => {
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");

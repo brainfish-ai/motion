@@ -106,3 +106,26 @@
 @media (prefers-reduced-motion:reduce) { .demo-poster, .demo-hud { transition:none; } }
 /* Expanded beats the phone's edge-to-edge margins (same specificity, later rule). */
 .demos .demos-stage:fullscreen, .demos .demos-stage[data-expanded=theater] { margin:0; border:0; border-radius:0; }
+
+/* Film demos: the shot and beat strip (components/film-strip.tsx). */
+.film-strip { padding:10px 12px 12px; border-top:1px solid var(--border); background:var(--background); font-size:12px; }
+.film-now { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-bottom:8px; }
+.film-now-shot { font-weight:600; }
+.film-now-note { color:var(--muted-foreground, #737373); flex:1 1 240px; min-width:0; }
+.film-now-time { font-variant-numeric:tabular-nums; margin-left:auto; }
+.film-rows { display:grid; grid-template-columns:64px 1fr; gap:4px 8px; align-items:center; }
+.film-row-label { color:var(--muted-foreground, #737373); font-size:11px; }
+.film-track { position:relative; height:22px; border-radius:6px; background:rgb(127 127 127 / .08); }
+.film-block { position:absolute; top:0; bottom:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:0 6px; border:1px solid var(--background); border-radius:6px; font:inherit; font-size:11px; text-align:left; cursor:pointer; color:inherit; }
+.film-block:disabled, .film-beat:disabled { cursor:default; }
+.film-seq { background:rgb(59 130 246 / .22); }
+.film-shot { background:rgb(234 179 8 / .2); text-align:center; padding:0; }
+.film-shot[aria-current=true] { background:rgb(234 179 8 / .55); font-weight:600; }
+.film-clip { background:rgb(6 182 212 / .25); }
+.film-ruler { cursor:pointer; }
+.film-beat { position:absolute; top:4px; width:10px; height:14px; margin-left:-5px; padding:0; border:0; border-radius:3px; background:rgb(127 127 127 / .55); cursor:pointer; }
+.film-beat[data-caption=true] { background:rgb(234 88 12 / .8); }
+.film-playhead { position:absolute; top:-80px; bottom:-30px; width:2px; margin-left:-1px; background:#e11d48; pointer-events:none; }
+.film-rows { position:relative; }
+.film-jump { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+.film-jump .button { padding:4px 10px; border-radius:999px; font-size:12px; }
