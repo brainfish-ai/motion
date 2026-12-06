@@ -37,6 +37,7 @@ struct Post {
 // #if stylise
 @group(0) @binding(6) var overlay_tex: texture_2d<f32>;
 // #endif
+@group(0) @binding(7) var light_tex: texture_2d<f32>;
 
 fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -471,6 +472,18 @@ fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
     } else {
         color = mix(background(uv), mapped, a);
     }
+    /*#if light*/
+    // Additive light where nothing covers the background: the scene target
+    // weights everything by coverage, so it adds here (screen, like bloom).
+    let lit = tonemap(textureSampleLevel(light_tex, samp, uv, 0.0).rgb * post.extra.z) * (1.0 - a);
+    if (transparent) {
+        let la = max(lit.r, max(lit.g, lit.b));
+        color = (color * alpha + lit) / max(alpha + la, 1e-4);
+        alpha = min(alpha + la, 1.0);
+    } else {
+        color = color + lit * (vec3<f32>(1.0) - color);
+    }
+    /*#endif*/
     /*#if bloom*/
     let bloom = textureSampleLevel(bloom_tex, samp, guv, 0.0).rgb * post.tm.y;
     let glow = vec3<f32>(1.0) - exp(-bloom);
