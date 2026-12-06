@@ -11,7 +11,8 @@ as fractions of its bounding box (0..1 on each axis), so it works for any scale:
   {"bones": {"spine": [[hx,hy,hz],[tx,ty,tz]], "head": ..., "ear.L": ..., "upper_arm.L": ..., ...},
    "parents": {"head": "neck", ...},
    "clips": {"idle": {...}, "wave": {...}, "ear_twitch": {...}},
-   "rotate_y": 180}   # optional: turn the mesh about up first so it faces +Z
+   "rotate_y": 180,   # optional: turn the mesh about up first so it faces +Z
+   "limit": {"ear.L": {"min": [...], "max": [...]}}}  # optional: keep a bone's weights inside a box
 Bones: any names; parents form the tree, "root" is added at the floor.
 Weights: Blender's automatic (bone heat) weights; vertices heat leaves unweighted
 (common on generated, non-manifold meshes) fall back to nearest-bone distance weights.
@@ -113,6 +114,29 @@ for vs in keyed.values():
         for k, w in acc.items(): body.vertex_groups[gi[k]].add([v.index], w, "REPLACE")
     welded += 1
 print(f"[autorig] averaged weights over {welded} seam vertex sets")
+
+# Optional "limit": {"bone": {"min": [fx,fy,fz], "max": [...]}} in the same bbox fractions.
+# Weight a bone holds outside its box passes to its parent (children first), so an ear
+# can't drag the skull and a tail can't drag a backpack sitting next to it.
+lim = cfg.get("limit", {})
+if lim:
+    def depth(b): return 0 if b.parent is None else 1 + depth(b.parent)
+    vg = {g.name: g for g in body.vertex_groups}
+    def F(co): return np.array([(co[0] - lo[0]) / size[0], (co[2] - lo[2]) / size[2], 1 - (co[1] - lo[1]) / size[1]])
+    fr = np.array([F(v.co) for v in body.data.vertices])
+    for b in sorted([arm_data.bones[n] for n in lim], key=depth, reverse=True):
+        a, z = np.array(lim[b.name]["min"]), np.array(lim[b.name]["max"])
+        par = b.parent.name if b.parent and b.parent.name != "root" else None
+        g = vg[b.name]; moved = 0
+        for v in body.data.vertices:
+            if ((fr[v.index] >= a) & (fr[v.index] <= z)).all(): continue
+            w = next((x.weight for x in v.groups if x.group == g.index), 0.0)
+            if w <= 0: continue
+            g.remove([v.index]); moved += 1
+            if par:
+                pw = next((x.weight for x in v.groups if x.group == vg[par].index), 0.0)
+                vg[par].add([v.index], pw + w, "REPLACE")
+        print(f"[autorig] limit {b.name}: moved weight on {moved} verts to {par}")
 
 # Clips.
 rig.animation_data_create()
