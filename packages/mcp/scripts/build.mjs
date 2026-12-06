@@ -6,10 +6,12 @@
 //   dist/wasm/              the authoring wasm validator (packages/core/wasm/webgpu-authoring,
 //                           from scripts/build-wasm.sh webgpu-authoring), when built
 //   dist/cli.js             the local server (stdio, or --http), `npx @motion-sdk/mcp`
-//   ../../apps/mcp/api/mcp.mjs  the remote server as one self-contained Vercel
-//                           function (content and wasm inlined), when --remote is passed
+//   apps/docs/out/api/mcp.mjs  the remote server (GitHub sign-in) as one
+//                           self-contained Vercel function deployed with the docs site
+//                           (content and wasm inlined), when --remote is passed. Run it
+//                           after the docs build, which recreates apps/docs/out.
 //
-//   node packages/mcp/scripts/build.mjs [--remote] [--content-only]
+//   node packages/mcp/scripts/build.mjs [--remote [--remote-out <file>]] [--content-only]
 
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
@@ -19,7 +21,8 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const repo = path.resolve(pkgDir, "../..")
 const dist = path.join(pkgDir, "dist")
-const args = new Set(process.argv.slice(2))
+const argv = process.argv.slice(2)
+const args = new Set(argv)
 const pkg = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8"))
 const site = "https://motionsdk.dev"
 // Larger built scenes (glTF-heavy showcases) stay out of the bundle; the TS source is always there.
@@ -166,7 +169,7 @@ if (existsSync(path.join(wasmSrc, "motion_sdk_bg.wasm"))) {
 if (args.has("--content-only")) process.exit(0)
 
 const esbuild = await import("esbuild")
-const external = ["@modelcontextprotocol/sdk", "zod", "typescript", "esbuild"]
+const external = ["@modelcontextprotocol/sdk", "zod", "typescript", "esbuild", "express", "cors"]
 await esbuild.build({
   entryPoints: [path.join(pkgDir, "src/cli.ts")],
   outfile: path.join(dist, "cli.js"),
@@ -182,7 +185,8 @@ await esbuild.build({
 console.log(`cli: dist/cli.js (${kb(statSync(path.join(dist, "cli.js")).size)})`)
 
 if (args.has("--remote")) {
-  const out = path.join(repo, "apps/mcp/api/mcp.mjs")
+  const i = argv.indexOf("--remote-out")
+  const out = path.resolve(i >= 0 ? argv[i + 1] : path.join(repo, "apps/docs/out/api/mcp.mjs"))
   await esbuild.build({
     entryPoints: [path.join(pkgDir, "src/vercel.ts")],
     outfile: out,
@@ -196,5 +200,5 @@ if (args.has("--remote")) {
     legalComments: "none",
     logLevel: "warning",
   })
-  console.log(`remote: apps/mcp/api/mcp.mjs (${kb(statSync(out).size)})`)
+  console.log(`remote: ${path.relative(repo, out)} (${kb(statSync(out).size)})`)
 }

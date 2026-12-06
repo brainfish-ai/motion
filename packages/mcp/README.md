@@ -3,7 +3,7 @@
 A [Model Context Protocol](https://modelcontextprotocol.io) server for Motion SDK. One set of tools runs two ways:
 
 - **Local** (stdio, or `--http`): every tool, including the ones that run scene code and the native `motion-sdk` renderer on your machine.
-- **Remote** (Streamable HTTP, `apps/mcp` on Vercel): only the read-only tools. It never runs your code, reads files or renders.
+- **Remote** (Streamable HTTP at `https://motionsdk.dev/mcp`, deployed with the docs site): only the read-only tools, behind GitHub sign-in (OAuth 2.1 per the MCP authorization spec). It never runs your code, reads files or renders.
 
 | Tool | Local | Remote | |
 | --- | --- | --- | --- |
@@ -27,18 +27,23 @@ scripts/build-wasm.sh webgpu-authoring          # optional: the wasm validator
 npm run build -w @motion-sdk/mcp                # dist/content.json, dist/wasm, dist/cli.js
 cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene   # for render and img2scene tools
 node packages/mcp/dist/cli.js                   # stdio
-node packages/mcp/dist/cli.js --http --port 3333            # http://127.0.0.1:3333/mcp
+node packages/mcp/dist/cli.js --http --port 3333            # http://127.0.0.1:3333/mcp, no auth
 npm test -w @motion-sdk/mcp                     # MOTION_SDK_BIN=... also runs the render tests
 ```
 
-Client setup (Cursor, Claude Desktop, Claude Code, remote URL) is in [the docs](../../apps/docs/content/docs/agents/mcp.mdx).
+Client setup (Cursor, Claude Desktop, Claude Code, remote URL) and deployment are in [the docs](https://motionsdk.dev/docs/agents/mcp).
+
+## Publishing
+
+`.github/workflows/publish-mcp.yml` packs the package on PRs that touch it and publishes from a `mcp-v<version>` tag or a manual run with `dry_run` unchecked, with npm trusted publishing and provenance.
 
 ## Layout
 
 - `src/server.ts`: the shared server (tools, resources, prompt), `mode: "local" | "remote"`.
 - `src/tools-local.ts`, `src/local.ts`: local-only tools.
-- `src/http.ts`: stateless Streamable HTTP handler with optional bearer auth (`MOTION_MCP_TOKEN`), a per-IP rate limit and a body cap.
-- `src/cli.ts`: the `motion-sdk-mcp` binary. `src/vercel.ts`: the remote function, bundled by `scripts/build.mjs --remote` into `apps/mcp/api/mcp.mjs`.
+- `src/http.ts`: stateless Streamable HTTP handler with a rate limit (per GitHub user remotely) and a body cap.
+- `src/auth.ts`, `src/remote.ts`: GitHub sign-in. The server is its own OAuth 2.1 authorization server (PKCE, RFC 9728 and RFC 8414 metadata, dynamic client registration) that delegates login to a GitHub OAuth App and issues its own sealed, short-lived tokens. No database. Env: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `MOTION_MCP_PUBLIC_URL`, `MOTION_MCP_ALLOWLIST`, `MOTION_MCP_AUTH_SECRET`, `MOTION_MCP_RATE_LIMIT`.
+- `src/cli.ts`: the `motion-sdk-mcp` binary. `src/vercel.ts`: the remote function, bundled by `scripts/build.mjs --remote` into `apps/docs/out/api/mcp.mjs` after the docs build.
 - `scripts/build.mjs`: generates the content from the repository (docs via `apps/docs/lib/markdown.mjs`, skills, examples, schema, scene sources, TypeScript's ES2022 lib).
 
 Nothing here is imported by `@motion-sdk/core` or any browser bundle.

@@ -3,20 +3,20 @@
  * server per POST, so it runs on serverless functions. Used by the Vercel
  * deployment and by `motion-sdk-mcp --http`.
  *
- * - Optional bearer auth: when `token` is set, requests need
- *   `Authorization: Bearer <token>`.
- * - Rate limit per client IP (fixed one-minute window, per instance).
+ * - Auth is not handled here: the remote server puts GitHub sign-in in front
+ *   (./remote.ts); local HTTP is open and binds to 127.0.0.1.
+ * - Rate limit per key (the GitHub user behind ./remote.ts, else the client
+ *   IP), in a fixed one-minute window, per instance.
  * - Request bodies over `maxBodyBytes` are refused.
  */
-import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
 export interface HttpOptions {
-  /** Require `Authorization: Bearer <token>` (unset: open). */
-  token?: string;
-  /** Requests per minute per client IP (default 60; 0 disables). */
+  /** Rate-limit key for a request (default: the client IP). */
+  rateKey?: (req: IncomingMessage) => string | undefined;
+  /** Requests per minute per key (default 60; 0 disables). */
   rateLimit?: number;
   /** Largest request body (default 512 kB). */
   maxBodyBytes?: number;
@@ -48,12 +48,6 @@ function clientIp(req: IncomingMessage, trustProxy: boolean): string {
   return req.socket?.remoteAddress ?? "unknown";
 }
 
-function sameToken(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 async function readBody(req: IncomingMessage, max: number): Promise<string | null> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -77,16 +71,8 @@ export function createHttpHandler(factory: () => McpServer, o: HttpOptions = {})
       res.end();
       return;
     }
-    if (o.token) {
-      const auth = req.headers.authorization ?? "";
-      const m = auth.match(/^Bearer\s+(.+)$/i);
-      if (!m || !sameToken(m[1].trim(), o.token)) {
-        rpcError(res, 401, "Unauthorized: send Authorization: Bearer <token>", { "www-authenticate": 'Bearer realm="motion-sdk-mcp"' });
-        return;
-      }
-    }
     if (limit > 0) {
-      const ip = clientIp(req, trustProxy);
+      const ip = o.rateKey?.(req) ?? clientIp(req, trustProxy);
       const now = Date.now();
       const w = windows.get(ip);
       if (!w || now - w.start >= 60_000) {

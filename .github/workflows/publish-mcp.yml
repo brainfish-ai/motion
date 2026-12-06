@@ -1,0 +1,130 @@
+# Publish `packages/mcp` to npm as `@motion-sdk/mcp` (the `motion-sdk-mcp` bin).
+#
+# Pack (dry-run) runs on PRs that touch the package, and before every publish.
+# It never publishes. A real publish runs only from:
+#   - a tag `mcp-v<semver>` matching packages/mcp/package.json, e.g. `mcp-v0.1.0`
+#   - workflow_dispatch with `dry_run` left unchecked
+#
+# Auth is npm trusted publishing (OIDC, `id-token: write`), like
+# publish-plugin.yml. There is no `NPM_TOKEN`. Configure the trusted publisher
+# for @motion-sdk/mcp on npmjs.com (repo brainfish-ai/motion, workflow
+# publish-mcp.yml) before the first publish.
+name: publish mcp
+
+on:
+  pull_request:
+    paths:
+      - "packages/mcp/**"
+      - ".github/workflows/publish-mcp.yml"
+  push:
+    tags:
+      - "mcp-v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Pack only, do not publish to npm"
+        type: boolean
+        default: true
+
+concurrency:
+  group: publish-mcp-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MOTION_TOOLS: ${{ github.workspace }}/.web-tools
+
+jobs:
+  pack:
+    name: pack @motion-sdk/mcp
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm
+      - name: Cache pinned wasm-bindgen / binaryen tools
+        uses: actions/cache@v4
+        with:
+          path: .web-tools
+          key: web-tools-${{ runner.os }}-${{ hashFiles('scripts/build-wasm.sh') }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The package ships the authoring validator wasm in dist/wasm.
+      - name: Build wasm bundles
+        run: scripts/build-wasm.sh
+      - name: Build, typecheck and test
+        run: |
+          npm run build -w @motion-sdk/mcp
+          npx tsc -p packages/mcp
+          npm test -w @motion-sdk/mcp
+      - name: Check the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/mcp-v')
+        run: |
+          set -euo pipefail
+          ver="$(jq -r .version packages/mcp/package.json)"
+          if [ "${GITHUB_REF_NAME#mcp-v}" != "$ver" ]; then
+            echo "tag $GITHUB_REF_NAME does not match packages/mcp/package.json version $ver"
+            exit 1
+          fi
+      - name: Pack and check the tarball
+        run: |
+          set -euo pipefail
+          mkdir -p packed
+          npm pack -w @motion-sdk/mcp --pack-destination packed
+          tgz="$(ls packed/*.tgz)"
+          tar -tzf "$tgz" > packed/files.txt
+          for f in package/dist/cli.js package/dist/content.json package/dist/wasm/motion_sdk_bg.wasm package/dist/wasm/motion_sdk.js package/README.md package/package.json; do
+            grep -qx "$f" packed/files.txt || { echo "missing $f in $tgz"; cat packed/files.txt; exit 1; }
+          done
+          if grep -E '^package/(src|test)/' packed/files.txt; then echo "sources leaked into the tarball"; exit 1; fi
+          # The packed CLI runs from a clean install and answers over stdio.
+          mkdir -p "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "$GITHUB_WORKSPACE/$tgz"
+          npx motion-sdk-mcp --help
+          ls -la "$GITHUB_WORKSPACE/packed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motion-sdk-mcp
+          path: packed/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: publish @motion-sdk/mcp
+    needs: pack
+    if: ${{ startsWith(github.ref, 'refs/tags/mcp-v') || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: motion-sdk-mcp
+          path: packed
+      - name: Check this version is not already on npm
+        run: |
+          set -euo pipefail
+          tgz="$(ls packed/*.tgz)"
+          ver="$(tar -xOzf "$tgz" package/package.json | jq -r .version)"
+          if npm view "@motion-sdk/mcp@$ver" version >/dev/null 2>&1; then
+            echo "@motion-sdk/mcp@$ver is already on npm; bump the version and retag"
+            exit 1
+          fi
+          echo "publishing @motion-sdk/mcp@$ver"
+      - name: Publish to npm with provenance
+        run: npm publish packed/*.tgz --access public --provenance
