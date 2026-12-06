@@ -75,7 +75,7 @@ test("clips become exports with ranges and captions", () => {
   assert.equal(v?.framing, "cover");
   assert.deepEqual(v?.captions, [{ start: 1, end: 2, text: "Hello" }, { start: 2.5, end: 2.5, text: "Bye" }].filter((c) => c.end > c.start));
   assert.equal(scene.exports?.hello_square?.preset, "x_1x1");
-  assert.deepEqual(scene.exports?.act2, { start: 3.5, duration: 1 });
+  assert.deepEqual(scene.exports?.act2, { seamless_loop: false, start: 3.5, duration: 1 });
   assert.deepEqual(timeline.clips.map((c) => [c.name, c.start, c.end, c.exports]), [["hello", 1, 2.5, ["hello_vertical", "hello_square"]], ["act2", 3.5, 4.5, ["act2"]]]);
   assert.deepEqual(timeline.beats.map((b) => [b.id, b.t]), [["inside/wide#look", 1], ["inside/close#wave", 2.5]]);
 });

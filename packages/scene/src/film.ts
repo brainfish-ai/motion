@@ -177,7 +177,7 @@ export interface FilmInput extends Omit<Scene, "shots" | "timeline" | "nodes" | 
   sequences: FilmSequence[];
   /** Nodes in every shot (sky, distant hills, a sun). */
   nodes?: Record<string, Node>;
-  /** Extra master-timeline settings and tracks (`duration` comes from the edit). */
+  /** Extra master-timeline settings and tracks (`duration` comes from the edit; `loop` defaults to `once`). */
   timeline?: Omit<Timeline, "duration">;
   /** The edit decision list. Defaults to every shot in story order. */
   edit?: EditEntry[];
@@ -477,7 +477,7 @@ export function film(input: FilmInput): Film {
       const id = entries.length === 1 ? name : `${name}_${fmt}`;
       if (outExports[id]) fail(`export "${id}" (clip "${name}") is already defined`);
       const caps = c.captions === false ? [] : captions.filter((k) => k.end > start + EPS && k.start < end - EPS).map((k) => ({ ...k, start: Math.max(k.start, start), end: Math.min(k.end, end) }));
-      outExports[id] = { ...target, start, duration: round(end - start, fps), ...(caps.length || target.captions ? { captions: [...(target.captions ?? []), ...caps] } : {}) };
+      outExports[id] = { seamless_loop: false, ...target, start, duration: round(end - start, fps), ...(caps.length || target.captions ? { captions: [...(target.captions ?? []), ...caps] } : {}) };
       ids.push(id);
     }
     clipList.push({ name, start, end, exports: ids, ...(c.title ? { title: c.title } : {}) });
@@ -498,7 +498,7 @@ export function film(input: FilmInput): Film {
     meta: { title, description: logline ?? "" },
     shots,
     nodes,
-    timeline: { ...tl, duration, tracks },
+    timeline: { loop: "once", ...tl, duration, tracks },
     ...(Object.keys(outExports).length ? { exports: outExports } : {}),
     ...(sound.length ? { audio: sound } : {}),
     ...(timeline_clips ? { clips: timeline_clips } : {}),
