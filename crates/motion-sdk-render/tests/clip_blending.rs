@@ -139,6 +139,7 @@ fn blend_layers_move_toward_their_pose_by_weight() {
             time: 1.0,
             looped: false,
             layers,
+            bones: &[],
         }
     }
     assert!(top(&m, play(left, &[])).distance(bent(90.0)) < 1e-4);
@@ -167,6 +168,7 @@ fn additive_layers_add_their_motion() {
             time: 0.5,
             looped: false,
             layers: &[layer(left, 0.5, 1.0, true)],
+            bones: &[],
         },
     );
     assert!(p.distance(bent(90.0)) < 1e-3, "{p}");
@@ -178,6 +180,7 @@ fn additive_layers_add_their_motion() {
             time: 0.0,
             looped: false,
             layers: &[layer(right, 1.0, 0.5, true)],
+            bones: &[],
         },
     );
     assert!(p.distance(bent(-45.0)) < 1e-3, "{p}");
@@ -286,4 +289,36 @@ fn scene_layers_mix_in_the_renderer() {
     r.load_model(&s, "arm.gltf", arm().as_bytes()).unwrap();
     let (l, rt) = sides(&r.render(1.0, RenderOptions::new(96, 96)).unwrap());
     assert!(l < 4 && rt < 4, "upright: {l} / {rt}");
+}
+
+#[test]
+fn model_bones_layer_on_the_playing_clip() {
+    // "left" turns the elbow +90; the scene node bound to it is turned -90
+    // from its rest, so together the arm stands upright.
+    let with_bones = |bones: bool| -> Scene {
+        let mut v = serde_json::to_value(scene("left", 0.0)).unwrap();
+        v["nodes"]["e"] = json!({"transform": {"position": [0, 1, 0]}});
+        v["timeline"] = json!({"duration": 2, "tracks": {"turn": {"target": "e",
+            "property": "rotation", "keyframes": [{"t": 0, "value": [0, 0, -90]},
+                {"t": 2, "value": [0, 0, -90]}]}}});
+        if bones {
+            v["nodes"]["arm"]["mesh"]["geometry"]["model"]["bones"] = json!({"elbow": "e"});
+        }
+        serde_json::from_value(v).unwrap()
+    };
+    let opts = RenderOptions::new(96, 96);
+    let render = |s: &Scene, t: f64| {
+        let mut r = common::renderer(s)?;
+        r.load_model(s, "arm.gltf", arm().as_bytes()).unwrap();
+        Some(sides(&r.render(t, opts).unwrap()))
+    };
+    let Some((l, rt)) = render(&with_bones(false), 1.0) else {
+        return;
+    };
+    assert!(l > 8 && rt == 0, "the clip alone bends left: {l} / {rt}");
+    let (l, rt) = render(&with_bones(true), 1.0).unwrap();
+    assert!(l < 4 && rt < 4, "clip + bone: upright {l} / {rt}");
+    // At t = 0 the clip is at rest, so only the bone's -90 shows.
+    let (l, rt) = render(&with_bones(true), 0.0).unwrap();
+    assert!(l == 0 && rt > 8, "bone alone bends right: {l} / {rt}");
 }

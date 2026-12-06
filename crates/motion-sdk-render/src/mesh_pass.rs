@@ -353,6 +353,11 @@ enum DeformKind {
         last: f32,
         /// Per-frame layer list (reused).
         mix: Vec<crate::model::Layer>,
+        /// `model.bones` layered on the clip: `(glTF node, scene node,
+        /// bind offset, inverse rest)` (see [`bound_joints`]).
+        bones: Vec<(usize, u32, Mat4, Mat4)>,
+        /// Per-frame bone deltas (reused).
+        deltas: Vec<(usize, Mat4)>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -405,6 +410,30 @@ fn model_bone_bind_offset(body_rest: Mat4, model_rest: Mat4, rest_fitted: Mat4) 
 #[cfg(feature = "models")]
 fn model_bone_fitted_world(model_inverse: Mat4, body_world: Mat4, bind_offset: Mat4) -> Mat4 {
     model_inverse * body_world * bind_offset
+}
+
+/// `model.bones` resolved against the model and the scene: `(glTF node,
+/// scene node, bind offset, inverse fitted rest world)` per mapped joint
+/// both sides have.
+#[cfg(feature = "models")]
+fn bound_joints(
+    model: &crate::model::Model,
+    m: &motion_sdk_spec::Model,
+    (graph, rest): (&SceneGraph, &[Mat4]),
+    node: u32,
+    rest_fitted: &[Mat4],
+) -> Vec<(usize, u32, Mat4, Mat4)> {
+    let at = |i: u32| rest.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
+    m.bones
+        .iter()
+        .filter_map(|(joint, target)| {
+            let g = model.node_index(joint)?;
+            let k = graph.index_of(target)?;
+            let fitted = *rest_fitted.get(g)?;
+            let bind = model_bone_bind_offset(at(k), at(node), fitted);
+            Some((g, k, bind, fitted.inverse()))
+        })
+        .collect()
 }
 
 #[cfg(all(test, feature = "models"))]
@@ -1866,27 +1895,23 @@ impl MeshPass {
             return None;
         }
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
+        // Playing a clip: the bones layer on it (see `deform_index`).
+        if m.animation
+            .as_ref()
+            .is_some_and(|a| model.clip(a.clip.as_deref()).is_some())
+        {
+            return None;
+        }
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let fit_mat = model.fit_matrix(m.mesh.as_deref(), m.fit);
         let rest_world = model.rest_world();
         let rest_fitted: Vec<Mat4> = rest_world.iter().map(|&jw| fit_mat * jw).collect();
-        let model_rest = rest.get(node as usize).copied().unwrap_or(Mat4::IDENTITY);
-        let mut bones = Vec::with_capacity(m.bones.len());
-        for (joint_name, target_id) in &m.bones {
-            let Some(gltf_idx) = model.node_index(joint_name) else {
-                continue;
-            };
-            let Some(scene_idx) = graph.index_of(target_id) else {
-                continue;
-            };
-            let bone_rest = rest
-                .get(scene_idx as usize)
-                .copied()
-                .unwrap_or(Mat4::IDENTITY);
-            let bind_offset = model_bone_bind_offset(bone_rest, model_rest, rest_fitted[gltf_idx]);
-            bones.push((gltf_idx, scene_idx, bind_offset));
-        }
+        let bones: Vec<(usize, u32, Mat4)> =
+            bound_joints(model, m, (graph, rest), node, &rest_fitted)
+                .into_iter()
+                .map(|(g, k, bind, _)| (g, k, bind))
+                .collect();
         if bones.is_empty() {
             return None;
         }
@@ -1954,6 +1979,7 @@ impl MeshPass {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        scene: (&SceneGraph, &[Mat4]),
         node: u32,
         g: &Geometry,
     ) -> Option<u32> {
@@ -2003,6 +2029,13 @@ impl MeshPass {
                     was_from.clone()
                 }
             });
+        let bones = if m.bones.is_empty() {
+            Vec::new()
+        } else {
+            let fit = model.fit_matrix(m.mesh.as_deref(), m.fit);
+            let rest_fitted: Vec<Mat4> = model.rest_world().iter().map(|&w| fit * w).collect();
+            bound_joints(model, m, scene, node, &rest_fitted)
+        };
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
@@ -2045,6 +2078,8 @@ impl MeshPass {
                 from,
                 last: 0.0,
                 mix: Vec::new(),
+                deltas: Vec::with_capacity(bones.len()),
+                bones,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2058,6 +2093,7 @@ impl MeshPass {
         &mut self,
         _: &wgpu::Device,
         _: &wgpu::Queue,
+        _: (&SceneGraph, &[Mat4]),
         _: u32,
         _: &Geometry,
     ) -> Option<u32> {
@@ -2501,6 +2537,8 @@ impl MeshPass {
                     from,
                     last,
                     mix,
+                    bones,
+                    deltas,
                 } => {
                     // Fades run on unwrapped scene time, so a looping
                     // timeline's wrap doesn't restart them.
@@ -2532,6 +2570,17 @@ impl MeshPass {
                                 });
                             }
                         }
+                        // Each bound scene node's turn from its rest, in
+                        // its joint's frame, on top of the clip pose.
+                        deltas.clear();
+                        if !bones.is_empty() {
+                            let get =
+                                |i: u32| world.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
+                            let inv = get(*node).inverse();
+                            deltas.extend(bones.iter().map(|&(g, k, bind, rest_inv)| {
+                                (g, rest_inv * model_bone_fitted_world(inv, get(k), bind))
+                            }));
+                        }
                         let ranges = d.ranges.get_or_insert_with(Vec::new);
                         ranges.clear();
                         let live = &self.morph_live;
@@ -2546,6 +2595,7 @@ impl MeshPass {
                                 time: t,
                                 looped: anim.looped,
                                 layers: mix,
+                                bones: deltas,
                             },
                             &weight,
                             prev,
@@ -3204,8 +3254,9 @@ impl MeshPass {
                 .or_else(|| {
                     self.model_bones_index(device, queue, (graph, &rest), i as u32, &mesh.geometry)
                 })
-                .or_else(|| self.deform_index(device, queue, i as u32, &mesh.geometry))
-            {
+                .or_else(|| {
+                    self.deform_index(device, queue, (graph, &rest), i as u32, &mesh.geometry)
+                }) {
                 Some(m) => Some(m),
                 None => self.mesh_index(device, queue, &mesh.geometry),
             };
