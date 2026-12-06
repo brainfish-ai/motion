@@ -1,0 +1,123 @@
+---
+title: Films
+description: Write a long-form film as one typed project, then cut short clips from it. Sequences, scenes, shots and beats on one timeline, with sets and characters defined once.
+---
+
+`film()` from `@motion-sdk/scene/film` lays a film out the way a screenplay is broken down: **sequences** hold **scenes**, scenes hold **shots**, and shots hold **beats**, all on one master timeline. Sets, characters and props are written once and reused by every shot they appear in. An **edit decision list** orders the shots, and **clips** name ranges of the master that export as short videos.
+
+It compiles to the ordinary scene document, so the player, the CLI and `validate` need nothing new. Frames are a pure function of the scene and the time (see [Determinism](/docs/concepts/determinism)), so a clip renders exactly what the same range of the long version shows.
+
+<Callout type="note">See it live: [Pip and the Little Star](/demos#film-little-star) is a one-minute short written with `film()`. The strip under the stage shows its sequences, shots, beats and clips; click any of them to jump there.</Callout>
+
+## A Film
+
+```ts title="film.ts"
+import { act, character, film, set } from "@motion-sdk/scene/film";
+
+const meadow = set("meadow", {
+  ground: { mesh: { geometry: { plane: { size: [40, 40] } }, material: "grass" }, transform: { rotation: [-90, 0, 0] } },
+});
+
+// A character is a function from a take (what it does in one shot) to nodes.
+const hero = character("hero", (take: { mood: "calm" | "happy" }) => ({
+  body: { mesh: { geometry: { capsule: {} }, material: take.mood === "happy" ? "bright" : "plain" } },
+}));
+
+const short = film({
+  title: "Hello",
+  logline: "A hero finds a reason to smile.",
+  canvas: { width: 1920, height: 1080, fps: 30 },
+  materials: { grass: { color: "#4f7a45" }, plain: { color: "#999999" }, bright: { color: "#ffb347" } },
+  sequences: [{
+    name: "intro",
+    act: 1,
+    scenes: [{
+      name: "meadow",
+      set: meadow,
+      shots: [
+        { name: "wide", duration: 4, camera: { position: [0, 2, 10], target: [0, 1, 0] }, cast: [act(hero, { mood: "calm" })] },
+        {
+          name: "close", duration: 3, camera: { position: [0, 1.4, 3], target: [0, 1.2, 0], focal_length: 60 },
+          cast: [act(hero, { mood: "happy" }, { turn: 15 })],
+          beats: [{ name: "smile", at: 1, caption: "There it is." }],
+        },
+      ],
+    }],
+  }],
+  clips: {
+    smile: { from: "meadow/close#smile", before: 1, after: 2, formats: { vertical: { preset: "x_9x16", framing: "cover" } } },
+  },
+});
+
+export default short.scene; // plain scene JSON
+export const timeline = short.timeline; // sequence, shot, beat and clip ranges
+```
+
+```bash title="Terminal"
+node film.ts > film.json
+motion-sdk render film.json                        # the whole film
+motion-sdk render film.json --export smile         # the 9:16 clip
+```
+
+## Building Blocks
+
+- `set(id, nodes)`: a place. Its nodes hang under a `set_<id>` group that only draws in the shots that use the set, so several sets can share the same space.
+- `character(id, build)` and `prop(id, build)`: `build(take, shot)` returns the nodes for one take: a clip, an expression, a pose. `shot.start` is the take's start on the master timeline, handy for starting a clip on the cut (`animation: { clip: "wave", offset: -shot.start }`).
+- `act(actor, take, staging)`: puts an actor in a shot. `staging` has `at`, `turn` (degrees about y), `scale` and `moves`, blocking keys in shot seconds.
+- A **shot** is an ordinary [shot](/docs/features/shots) (`camera`, `to`, `via`, `move`, `transition`, `stylise`, `rays`...) plus `name`, `set`, `cast`, `beats`, shot-local `tracks` and a `note`. A track target that names an actor in the shot (`"star"`) means its take; `"star/body"` means a node inside the take.
+- A **beat** is a named moment: `{ name, at, caption?, note? }`, `at` in shot seconds.
+- **Scenes** give their shots a default `set` and `cast`. **Sequences** group scenes and can carry an `act` number.
+
+Each actor in each shot becomes its own node group (`<actor>__<scene>_<shot>`), visible only during that shot. That is how animated features are staged: each setup is cheated for its camera, and clip or expression changes land on cuts.
+
+## References
+
+Clips, sounds and the edit refer to parts of the film by name:
+
+| Ref | Means |
+| --- | --- |
+| `intro` | a sequence |
+| `meadow` | a scene (scene names are unique across the film) |
+| `meadow/close` | a shot |
+| `meadow/close#smile` | a beat (a moment) |
+
+A broken reference, a duplicate name or a shot whose `duration * fps` isn't whole throws with the fix, before anything renders.
+
+## The Edit
+
+`edit` is the edit decision list: shot refs in screen order, each optionally with the `transition` into it. Without it, every shot plays in story order. Shots left out of the edit are not in the scene at all.
+
+```ts
+edit: ["meadow/close", { shot: "meadow/wide", transition: { fade: { duration: 0.5 } } }],
+```
+
+## Clips
+
+`clips` name ranges of the master. `from` and `to` are refs, `before` and `after` pad them in seconds, and each entry of `formats` becomes an export (`<clip>_<format>`, or `<clip>` when there is one). Clip exports get `start` and `duration`, `seamless_loop: false`, and the captions of the beats they cover.
+
+Vertical framings use `framing: "cover"`, which crops the frame. Compose shots you plan to cut vertically with the subject near the middle. A per-format camera is not in the engine yet.
+
+## Sound
+
+`audio` entries take `at`, a time or a ref, plus `delay`. They compile to the scene's [audio](/docs/features/timeline#audio) clips.
+
+## The Timeline
+
+`short.timeline` is the film's structure in master time: `sequences`, `scenes` (contiguous runs), `shots`, `beats` and `clips`, each with `start` and `end` (beats have `t`). The /demos page draws its shot and beat strip from it. `shotAt(timeline, t)` says which shot is on screen.
+
+## Writing a Film with an Agent
+
+Work in reviewable stages, each a typed file the next one builds on:
+
+1. **Logline**: one sentence, who wants what and what stands in the way, plus a runtime.
+2. **Beat sheet**: setup, inciting moment, rising action, climax, button, with a duration for each.
+3. **Shot list**: each beat becomes one to four shots with a set, cast, lens and move. `film()` checks the names, the references and frame-aligned cuts.
+4. **Scenes**: fill in sets, characters and animation. Render a still per shot (`motion-sdk render film.json -t <mid-shot>`) and fix what's off.
+
+Reuse keeps it small: one set serves every shot in its scenes, one character serves every take, and loops (fireflies, snow, an idle clip) fill time without new keyframes.
+
+## Limits
+
+- `film()` is TypeScript only. The scene JSON it writes is the format the engine reads.
+- Post settings (`grade`, `bloom`, `dof`) are scene-wide. To refocus per shot, point `dof.focus` at an empty and key its position on the cuts, as the demo does.
+- Hidden takes are scaled to zero, so a long film keeps every take in memory and lights are shared by every shot (up to 8).

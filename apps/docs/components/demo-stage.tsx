@@ -5,6 +5,7 @@ import type { Player } from "@motion-sdk/core"
 import type { OrbitControls } from "@motion-sdk/core/controls"
 import type { GazeControls } from "@motion-sdk/core/gaze"
 import { CodeEditor } from "./code-editor"
+import { FilmStrip, type FilmTimelineData } from "./film-strip"
 import { morphTweener, pointerFollow, runAction, type ActionsConfig, type PointerConfig } from "@/lib/live"
 import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
 
@@ -99,6 +100,8 @@ export interface DemoCard {
   actions?: boolean
   /** One line beside the controls: what to try. */
   hint?: string
+  /** A film made with film(): show its shot and beat strip (the example's `timeline` export). */
+  film?: boolean
   credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
 }
 
@@ -167,6 +170,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
+  const [filmData, setFilmData] = useState<FilmTimelineData | null>(null)
   // The scrub readout follows playback, not only seeks.
   usePlayhead(player, playing && ready, () => sceneRef.current.timeline, setTime, duration)
 
@@ -291,6 +295,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
     setStatus(`Loading ${demo.title}…`)
     setSource("")
     setHighlighted("")
+    setFilmData(null)
     try {
       const [json, code, html] = await Promise.all([
         fetch(`/demos/${demo.id}.json`).then((r) => { if (!r.ok) throw new Error(`scene ${r.status}`); return r.text() }),
@@ -299,6 +304,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
         fetch(`/demos/${demo.id}.html`).then((r) => (r.ok ? r.text() : "")),
       ])
       if (current !== generation.current) return
+      if (demo.film) void fetch(`/demos/${demo.id}.film.json`).then((r) => (r.ok ? r.json() : null)).then((f: FilmTimelineData | null) => { if (current === generation.current) setFilmData(f) })
       setSource(code)
       setHighlighted(html)
       const scene = JSON.parse(json)
@@ -341,6 +347,12 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
     player.current?.seek(value)
     setPlaying(false)
     setTime(value)
+  }
+  // Jump to a shot, beat or clip and keep playing if it was playing.
+  function jump(value: number) {
+    const was = playing
+    seek(value)
+    if (was) { player.current?.play(); setPlaying(true) }
   }
   function replay() {
     seek(0)
@@ -488,6 +500,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
           <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>
         </div>}
       </div>
+      {shown?.film && filmData && <FilmStrip film={filmData} time={time} disabled={!ready} onSeek={jump} />}
       {shown?.orbit && <p className="px-5 pt-3 muted demo-hint demo-hint-line">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset · F for full screen</p>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
       {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}

@@ -35,3 +35,8 @@ test("examples/ts/rain-street.ts emits examples/benchmarks/rain-street.json", ()
 test("examples/ts/rain-street-splats.ts emits examples/rain-street-splats.json", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(rainStreetSplats)), committed("examples/rain-street-splats.json"));
 });
+
+test("examples/ts/film-little-star.ts emits examples/film-little-star.json", async () => {
+  const { default: filmLittleStar } = await import("../../../examples/ts/film-little-star.ts");
+  assert.deepEqual(JSON.parse(JSON.stringify(filmLittleStar)), committed("examples/film-little-star.json"));
+});

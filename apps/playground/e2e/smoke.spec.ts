@@ -349,6 +349,38 @@ test.describe("playground", () => {
     expect(errors).toEqual([]);
   });
 
+  test("plays a film() short and scrubs between its shots", async ({ page }, info) => {
+    // examples/film-little-star.json (examples/ts/film-little-star.ts): 13
+    // shots on one 60 s timeline, sets and takes switched by stepped scale
+    // keys, the Pip models inlined from the docs site's public folder.
+    const backend = info.project.metadata.backend as string;
+    const errors = await open(page, backend, "slide-hero");
+    const repo = join(import.meta.dirname, "..", "..", "..");
+    const pip = (file: string) =>
+      `data:model/gltf-binary;base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "pip", file)).toString("base64")}`;
+    const json = readFileSync(join(repo, "examples", "film-little-star.json"), "utf8").replace(
+      /"\/showcase\/pip\/(body|head|eyes)\.glb"/g,
+      (_m, part: string) => JSON.stringify(pip(`${part}.glb`)),
+    );
+    await page.evaluate((s) => window.motion.player!.load(s), JSON.parse(json));
+    await page.evaluate(() => window.motion.player!.pause());
+    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 3, undefined, { timeout: 60_000 });
+    const shots: Record<string, number> = { hill: 3, meet: 23, rise: 44, title: 57 };
+    const frames: Record<string, Buffer> = {};
+    for (const [name, t] of Object.entries(shots)) {
+      await page.evaluate((t) => window.motion.player!.seek(t), t);
+      await page.waitForTimeout(900);
+      expect(await shoot(page, `${backend}-film-${name}`)).toBeGreaterThan(8);
+      frames[name] = readFileSync(join(outDir, `${backend}-film-${name}.png`));
+    }
+    // Every cut shows a different setup.
+    const names = Object.keys(frames);
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) expect(frames[names[i]].equals(frames[names[j]])).toBe(false);
+    expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+    expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   test("drives glTF morph targets with setMorphWeights", async ({ page }, info) => {
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");
