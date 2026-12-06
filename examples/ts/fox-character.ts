@@ -172,11 +172,19 @@ export const skeleton: GlbJoint[] = [
 ];
 
 /** The torso as one soft shape, and the cream bib down its front. */
-function torsoAndChest(): [Poly, Poly] {
-  const f = sdUnion(0.08, sdEllipsoid([0, 0.37, 0], [0.19, 0.15, 0.17]), sdEllipsoid([0, 0.5, 0.005], [0.14, 0.13, 0.13]), sdCapsule([0, 0.5, 0], [0, 0.64, 0], 0.08));
-  const body = sculpt(f, [-0.25, 0.18, -0.24], [0.25, 0.7, 0.24], 0.014);
-  const [bib, fur] = split(body, f, (x, y, z) => Math.max((x / 0.11) ** 2 + ((y - 0.43) / (y < 0.43 ? 0.15 : 0.19)) ** 2 - 1, (0.05 - z) * 10));
-  return [fur, bib];
+function torsoAndChest(): [Poly, Poly, Poly] {
+  const core = sdUnion(0.08, sdEllipsoid([0, 0.37, 0], [0.19, 0.15, 0.17]), sdEllipsoid([0, 0.5, 0.005], [0.14, 0.13, 0.13]), sdCapsule([0, 0.5, 0], [0, 0.64, 0], 0.08));
+  // A ruff of little fur tufts at the top of the chest.
+  const ruff: SDF[] = [
+    sdCapsule([0, 0.585, 0.1], [0, 0.515, 0.165], 0.035, 0.006),
+    ...[1, -1].flatMap((s) => [sdCapsule([0.04 * s, 0.59, 0.095], [0.065 * s, 0.53, 0.15], 0.03, 0.006), sdCapsule([0.075 * s, 0.6, 0.075], [0.11 * s, 0.55, 0.12], 0.026, 0.005)]),
+  ];
+  const f = sdUnion(0.025, core, ...ruff);
+  const body = sculpt(f, [-0.25, 0.18, -0.24], [0.25, 0.7, 0.24], 0.012);
+  const [bib, furAll] = split(body, f, (x, y, z) => Math.max((x / 0.11) ** 2 + ((y - 0.43) / (y < 0.43 ? 0.15 : 0.19)) ** 2 - 1, (0.05 - z) * 10));
+  // A slightly deeper orange down the back.
+  const [back, fur] = split(furAll, f, (x, y, z) => z + 0.07);
+  return [fur, bib, back];
 }
 
 function arms(): Poly {
@@ -211,15 +219,25 @@ const feet = (): Poly =>
 
 /** Points along the tail's curve, from the hips out to the tip. */
 const TAIL: V3[] = [[0, 0.24, -0.13], [-0.06, 0.25, -0.26], [-0.15, 0.32, -0.33], [-0.24, 0.43, -0.33], [-0.3, 0.55, -0.28], [-0.31, 0.63, -0.22]];
-const TAIL_R = [0.045, 0.1, 0.13, 0.125, 0.09, 0.03];
+const TAIL_R = [0.05, 0.115, 0.15, 0.145, 0.105, 0.035];
 /** The bushy tail as one soft shape, and its cream tip. */
 function tailAndTip(): [Poly, Poly] {
   const segs: SDF[] = [];
   for (let i = 0; i < TAIL.length - 1; i++) segs.push(sdCapsule(TAIL[i], TAIL[i + 1], TAIL_R[i], TAIL_R[i + 1]));
-  const f = sdUnion(0.06, ...segs);
-  const tail = sculpt(f, [-0.45, 0.1, -0.6], [0.2, 0.85, -0.03], 0.014);
+  // Spiky clumps of fur fan out around the tip.
+  const t4 = TAIL[TAIL.length - 2];
+  const t5 = TAIL[TAIL.length - 1];
+  const tufts: SDF[] = [
+    [0, 0.07, 0.05],
+    [0.05, 0.05, 0.03],
+    [-0.06, 0.05, 0.02],
+    [0.02, 0.04, 0.08],
+    [-0.03, 0.08, 0.0],
+  ].map(([x, y, z]) => sdCapsule([t4[0] + x * 0.3, t4[1] + y * 0.3, t4[2] + z * 0.3], [t5[0] + x, t5[1] + y, t5[2] + z], 0.055, 0.006));
+  const f = sdUnion(0.035, sdUnion(0.06, ...segs), ...tufts);
+  const tail = sculpt(f, [-0.5, 0.1, -0.65], [0.2, 0.95, 0.0], 0.013);
   const tip = TAIL[TAIL.length - 2];
-  const [cream, fur] = split(tail, f, (x, y, z) => Math.hypot(x - tip[0], y - tip[1], z - tip[2]) - 0.12);
+  const [cream, fur] = split(tail, f, (x, y, z) => Math.hypot(x - tip[0], y - tip[1], z - tip[2]) - 0.13);
   return [fur, cream];
 }
 
@@ -307,6 +325,7 @@ function clips() {
 /** Body parts and the material each one wears. */
 export const BODY_PARTS = {
   fur: "fur",
+  fur_dark: "fur_dark",
   cream: "cream",
   socks: "socks",
   pack: "pack",
@@ -347,11 +366,12 @@ export function foxBody(): Uint8Array {
   };
   const armBones = ["shoulder_l", "elbow_l", "wrist_l", "shoulder_r", "elbow_r", "wrist_r"];
   const tailBones = ["tail1", "tail2", "tail3"];
-  const [torsoFur, bib] = torsoAndChest();
+  const [torsoFur, bib, torsoBack] = torsoAndChest();
   const [tailFur, tailCream] = tailAndTip();
   return toGlb(
     [
       combine("fur", [part("torso", torsoFur, ["spine"]), part("arms", arms(), armBones, 0.03), part("legs", legs(), ["leg_l", "leg_r"]), part("tail", tailFur, tailBones, 0.08)]),
+      part("fur_dark", torsoBack, ["spine"]),
       combine("cream", [part("chest", bib, ["spine"]), part("tail_tip", tailCream, tailBones, 0.08)]),
       combine("socks", [part("paws", paws(), ["wrist_l", "wrist_r"]), part("feet", feet(), ["foot_l", "foot_r"])]),
       part("pack", pack(), ["spine"]),
@@ -403,6 +423,7 @@ function earTufts(s: number): Poly {
 
 export const HEAD_PARTS = {
   fur: "fur",
+  fur_dark: "fur_dark",
   cream: "cream",
   dark: "socks",
   nose: "nose",
@@ -469,9 +490,12 @@ export function foxHead(): Uint8Array {
   const [mask, skull] = split(headPoly, f, (x, y, z) => {
     const u = Math.abs(x);
     const w = y - c[1];
-    const h = Math.max(0.085 - 1.25 * u, -0.045 - 0.12 * u - 0.2 * Math.max(0, u - 0.2));
+    const h = Math.max(0.072 - 1.35 * u, -0.045 - 0.12 * u - 0.2 * Math.max(0, u - 0.2));
     return Math.max(w - h, (-0.03 - z) * 2);
   });
+
+  // A slightly deeper orange over the back and top of the head (a tilted plane, so it shows only as the crown from the front).
+  const [skullBack, skullFront] = split(skull, f, (x, y, z) => z - (-0.03 + 0.55 * (y - c[1] - 0.04)));
 
   // Dark brown: rounded ear tips, short brows.
   const earTips = merge(ear(1, 0.004, 0.6), ear(-1, 0.004, 0.6));
@@ -496,7 +520,7 @@ export function foxHead(): Uint8Array {
 
   // Pale inner ears with cream tufts, and the upper teeth (a cream strip that only shows when the mouth opens).
   const earInner = merge(...[1, -1].map((s) => ear(s, -0.04, 0.05, 0.16, 0.034)), earTufts(1), earTufts(-1));
-  const teeth = decal(f, weld(ellipsoid(0.026, 0.006, 0.002, 6)), 0.0045, (x, y, z) => [x + MOUTH[0], y + MOUTH[1] - 0.001 + 5.5 * x * x, z]);
+  const teeth = decal(f, weld(ellipsoid(0.03, 0.0075, 0.002, 6)), 0.0045, (x, y, z) => [x + MOUTH[0], y + MOUTH[1] - 0.002 + 5.8 * x * x, z]);
 
   // A small, rounded nose on the snout tip.
   const tip = onHead(f, 0, SNOUT_B[1] + 0.022).p;
@@ -513,8 +537,8 @@ export function foxHead(): Uint8Array {
   };
   const rest = mouthAt((xn, yn) => [xn * A, yn * B + 9 * (xn * A) ** 2]);
   const smileFn = mouthAt((xn, yn) => {
-    const X = xn * 0.072;
-    return [X, (yn >= 0 ? 0.004 * yn : 0.042 * yn * (1 - 0.25 * xn * xn)) + 5.5 * X * X];
+    const X = xn * 0.078;
+    return [X, (yn >= 0 ? 0.004 * yn : 0.044 * yn * (1 - 0.25 * xn * xn)) + 5.8 * X * X];
   });
   const openFn = mouthAt((xn, yn) => {
     const X = xn * 0.062;
@@ -535,7 +559,8 @@ export function foxHead(): Uint8Array {
   const tongue = decal(f, tongueBase, 0.003, tongueAt(0.2, 0.2, -0.004, 0.02));
 
   const headParts = [
-    { name: "fur", mesh: mesh(merge(skull, ear(1), ear(-1))) },
+    { name: "fur", mesh: mesh(merge(skullFront, ear(1), ear(-1))) },
+    { name: "fur_dark", mesh: mesh(skullBack) },
     { name: "cream", mesh: mesh(merge(mask, earInner, teeth)) },
     { name: "dark", mesh: mesh(darkPoly), targets: [raise, worry] },
     { name: "nose", mesh: mesh(nose) },
@@ -623,13 +648,14 @@ export const FOX = "/showcase/fox";
 
 /** Plush, clay-soft materials: sheen on every fur surface, clearcoat on the eyes and nose. */
 export const foxMaterials: Record<string, Material> = {
-  fur: { color: "#e0702e", roughness: 0.8, specular: 0.15, sheen: 1, sheen_color: "#ffc48a", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.009, bump: 0.3, contrast: 0.3, roughness_variation: 0.15, color: "#c85c24" } },
-  cream: { color: "#f6e9d6", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#fff6ea", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.009, bump: 0.28, contrast: 0.2, roughness_variation: 0.1, color: "#e8d4bc" } },
+  fur: { color: "#e0702e", roughness: 0.8, specular: 0.15, sheen: 1, sheen_color: "#ffd6a6", sheen_roughness: 0.3, surface: { pattern: "noise", scale: 0.007, bump: 0.3, contrast: 0.22, roughness_variation: 0.15, color: "#c85c24" } },
+  fur_dark: { color: "#c95f28", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#ffb478", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.007, bump: 0.3, contrast: 0.22, roughness_variation: 0.15, color: "#b0501f" } },
+  cream: { color: "#f6e9d6", roughness: 0.82, specular: 0.15, sheen: 1, sheen_color: "#fff6ea", sheen_roughness: 0.35, surface: { pattern: "noise", scale: 0.007, bump: 0.25, contrast: 0.15, roughness_variation: 0.1, color: "#e8d4bc" } },
   socks: { color: "#4a2d22", roughness: 0.85, specular: 0.15, sheen: 0.8, sheen_color: "#a77a6a", sheen_roughness: 0.45 },
   nose: { color: "#3a2219", roughness: 0.35, clearcoat: 0.6, clearcoat_roughness: 0.15 },
   mouth: { color: "#5a1c24", roughness: 0.6, specular: 0.2 },
   tongue: { color: "#ee8794", roughness: 0.5, clearcoat: 0.3, clearcoat_roughness: 0.3 },
-  eyes: { color: "#5a2c12", roughness: 0.12, clearcoat: 1, clearcoat_roughness: 0.03 },
+  eyes: { color: "#5a2c12", roughness: 0.2, specular: 0.4, clearcoat: 0.6, clearcoat_roughness: 0.05 },
   shine: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 1.6, roughness: 1 },
   pack: { color: "#3d86dc", roughness: 0.7, sheen: 0.7, sheen_color: "#bfe0ff", sheen_roughness: 0.5 },
   pack_dark: { color: "#2a5fae", roughness: 0.65, sheen: 0.5, sheen_color: "#a8c8ff" },
