@@ -354,8 +354,9 @@ test.describe("playground", () => {
     // shots on one 60 s timeline, sets and takes switched by stepped scale
     // keys, the fox models inlined from the docs site's public folder.
     // SwiftShader draws this scene at well under one frame per second, so
-    // give it time and leave out the post stack and the particle systems:
-    // this test is about the cuts (sets and takes switching on the timeline).
+    // give it time and leave out the post stack, the particle systems and the
+    // instanced set dressing (grass, flowers, bushes): this test is about the
+    // cuts (sets and takes switching on the timeline).
     test.setTimeout(360_000);
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");
@@ -369,6 +370,7 @@ test.describe("playground", () => {
     const film = JSON.parse(json);
     delete film.post;
     for (const node of Object.values(film.nodes) as { particles?: unknown }[]) delete node.particles;
+    for (const [id, node] of Object.entries(film.nodes) as [string, { mesh?: { instances?: unknown } }][]) if (node.mesh?.instances) delete film.nodes[id];
     await page.evaluate((s) => window.motion.player!.load(s), film);
     await page.evaluate(() => window.motion.player!.pause());
     await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 3, undefined, { timeout: 60_000 });
