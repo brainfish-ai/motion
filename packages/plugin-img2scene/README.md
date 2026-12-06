@@ -11,7 +11,7 @@ It has four parts:
 
 The numbers show which pass helped. The agent's own look at the sheet decides what to fix next.
 
-Scope: rigid props built from primitives and material presets. It doesn't add engine primitives, and it doesn't handle characters, cloth or scans.
+Scope: rigid props built from primitives and material presets. It doesn't add engine primitives. For characters and other organic subjects, use [mesh mode](#mesh-mode).
 
 ## Install
 
@@ -42,6 +42,31 @@ console.log(motion.agentsNote()); // paste into AGENTS.md so agents find the ski
 const report = await compare(scene, "reference.png", { sheet: "pass-1.png" });
 console.log(formatReport(report));
 ```
+
+## Mesh Mode
+
+For organic subjects (characters, plush, food), skip the primitive passes. An image-to-3D backend turns the reference into a textured GLB, and `meshModel` imports it as a `model` node with its base colour mapped through scene `textures`.
+
+```bash
+export MOTION_IMG2MESH_CMD="python3 node_modules/@motion-sdk/plugin-img2scene/backends/trellis-hf.py"   # or MOTION_IMG2MESH_URL=https://... (POST image, get GLB)
+```
+
+```ts
+import { meshModel, meshScene, referenceCamera } from "@motion-sdk/plugin-img2scene";
+import { imageToMesh } from "@motion-sdk/plugin-img2scene/node";
+
+await imageToMesh("fox.png", "fox.glb"); // writes fox.glb and fox.basecolor.png
+export const scene = meshScene({
+  reference: { width: 1400, height: 1400 },
+  camera: referenceCamera({ distance: 7.2, elevation: 6, target: [0, 1.05, 0] }),
+  model: meshModel({ src: "fox.glb", texture: "fox.basecolor.png", fit: 2.2 }),
+});
+```
+
+- The backend is any command run as `<command> <input.png> <out.glb>`, or an HTTP endpoint that takes the image as the POST body and returns the GLB (`MOTION_IMG2MESH_TOKEN` is sent as a bearer token).
+- `backends/trellis-hf.py` runs [Microsoft TRELLIS](https://github.com/microsoft/TRELLIS) (MIT code, MIT `microsoft/TRELLIS-image-large` weights) on a public Hugging Face Space with `gradio_client`. It's free but queued, and it uses your `HF_TOKEN` account's ZeroGPU quota. On a stand-in fox it took 45 to 61 s per image and returned a 4.6 to 5.8 MB GLB with a 2048 px texture.
+- Generated meshes are static and unrigged: animate the node's transform, or rig the GLB elsewhere and play its clips. Busy backgrounds come back as geometry, so cut the subject out first.
+- Nothing goes into the engine or player bundles.
 
 ## Demos
 
