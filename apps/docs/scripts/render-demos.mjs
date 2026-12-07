@@ -1,6 +1,6 @@
 // Renders a small looping GIF poster for every live demo into
 // public/renders/demos/<id>.gif with our own CLI. Demos with a `still` time
-// get a sharp WebP still at 2x the card size (768x432) instead, so text and
+// get a sharp WebP still at 2x the card size (768x432, or 900 tall at the demo's `aspect`) instead, so text and
 // texture detail stay crisp on high-density screens (ffmpeg converts it). Run
 // prepare first (it writes public/demos/<id>.json and copies the models), then:
 //   MOTION_SDK=target/release/motion-sdk npm run render-demos -w @motion-sdk/docs [id...]
@@ -39,8 +39,10 @@ for (const demo of demos) {
   const scene = sceneFile(demo.id)
   try {
     if (demo.still !== undefined) {
+      // 2x the card height: 432 for 16:9, 900 for a portrait scene.
+      const [w, h] = demo.aspect ? [Math.round(900 * demo.aspect), 900] : [768, 432]
       const png = path.join(tmpdir(), `motion-demo-${demo.id}.png`)
-      execFileSync(bin, ["render", scene, "-t", String(demo.still), "--width", "768", "--height", "432", "-o", png], { stdio: "inherit" })
+      execFileSync(bin, ["render", scene, "-t", String(demo.still), "--width", String(w), "--height", String(h), "-o", png], { stdio: "inherit" })
       execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", png, "-c:v", "libwebp", "-quality", "88", "-compression_level", "6",
         path.join(out, `${demo.id}.webp`)], { stdio: "inherit" })
       unlinkSync(png)

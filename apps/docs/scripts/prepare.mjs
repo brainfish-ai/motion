@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url"
 import { codeToHtml } from "shiki"
 import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
+import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
 
 const site = "https://motionsdk.dev"
@@ -75,6 +76,7 @@ for (const demo of demos) {
   const mod = await import(pathToFileURL(file).href)
   const scene = mod.default ?? mod.scene
   if (!scene || typeof scene !== "object") throw new Error(`examples/ts/${demo.id}.ts has no default or \`scene\` export`)
+  assertSceneBudget(demo.id, scene)
   write(`demos/${demo.id}.json`, JSON.stringify(scene))
   const code = readFileSync(file, "utf8").trimEnd() + "\n"
   write(`demos/${demo.id}.ts.txt`, code)
