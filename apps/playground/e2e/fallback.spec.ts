@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { stillShot } from "./capture";
 import { lumaSpread } from "./png";
 
 test("moves to WebGL2 when the WebGPU device is lost", async ({ page }) => {
@@ -13,7 +14,7 @@ test("moves to WebGL2 when the WebGPU device is lost", async ({ page }) => {
   await page.waitForFunction((f) => window.motion.frames > f + 5, frames);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.motion.player!.stats.drawCalls)).toBeGreaterThan(0);
-  const png = await page.locator("main").screenshot();
+  const png = await stillShot(page, "main");
   expect(lumaSpread(png)).toBeGreaterThan(8);
   expect(pageErrors).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { stillShot } from "./capture";
 import { lumaSpread } from "./png";
 
 // Set SCREENSHOT_DIR to keep the screenshots somewhere (CI uploads them).
@@ -66,7 +67,7 @@ async function open(page: Page, backend: string, example: string, extra = "") {
 const FLAT_NORMAL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGNoaPgPRwzEcQA20R/x6taOpAAAAABJRU5ErkJggg==";
 
 async function shoot(page: Page, name: string) {
-  const png = await page.locator("main").screenshot({ path: join(outDir, `${name}.png`) });
+  const png = await stillShot(page, "main", { path: join(outDir, `${name}.png`) });
   return lumaSpread(png);
 }
 
@@ -395,20 +396,7 @@ test.describe("playground", () => {
     for (const [name, t] of Object.entries(shots)) {
       await page.evaluate((t) => window.motion.player!.seek(t), t);
       await page.waitForFunction((f) => window.motion.frames > f + 1, await page.evaluate(() => window.motion.frames), { timeout: 90_000 });
-      // A clipped page screenshot: SwiftShader's slow frames can keep the locator's
-      // "element is stable" check from ever settling on WebGL2.
-      // Stop the render loop while capturing so the compositor can catch up; the
-      // last presented frame stays on the canvas.
-      await page.evaluate(() => {
-        const p = window.motion.player as unknown as { raf: number };
-        cancelAnimationFrame(p.raf);
-      });
-      const box = (await page.locator("main").boundingBox())!;
-      const png = await page.screenshot({ path: join(outDir, `${backend}-film-${name}.png`), clip: box, timeout: 90_000 });
-      await page.evaluate(() => {
-        const p = window.motion.player as unknown as { raf: number; tick: FrameRequestCallback };
-        p.raf = requestAnimationFrame(p.tick);
-      });
+      const png = await stillShot(page, "main", { path: join(outDir, `${backend}-film-${name}.png`) });
       expect(lumaSpread(png)).toBeGreaterThan(8);
       frames[name] = readFileSync(join(outDir, `${backend}-film-${name}.png`));
     }
