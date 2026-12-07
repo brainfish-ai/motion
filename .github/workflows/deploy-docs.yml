@@ -51,23 +51,24 @@ jobs:
       deployments: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
+          toolchain: stable
           targets: wasm32-unknown-unknown
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: wasm
 
       - name: Cache pinned wasm-bindgen / binaryen tools
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .web-tools
           key: web-tools-${{ runner.os }}-${{ hashFiles('scripts/build-wasm.sh') }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
@@ -124,7 +125,7 @@ jobs:
             PROD_FLAG="--prod"
           fi
 
-          URL=$(npx --yes vercel@latest deploy apps/docs/out \
+          URL=$(npx --yes vercel@68.6.0 deploy apps/docs/out \
             --yes \
             $PROD_FLAG \
             --local-config=apps/docs/vercel.json \
