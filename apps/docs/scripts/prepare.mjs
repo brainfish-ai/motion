@@ -1,22 +1,21 @@
-// Before `next dev` and `next build`: copy the benchmark stills into public/,
+// Before `next dev` and `next build`: copy the fonts and models into public/,
 // write every page as Markdown (public/docs/**.md), and write the llms.txt
 // files, search index, sitemap and crawler rules. The static export serves
 // them next to the HTML using https://motionsdk.dev as the canonical origin.
 
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { build } from "esbuild"
 import { codeToHtml } from "shiki"
 import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
+import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
 
 const site = "https://motionsdk.dev"
 const pub = path.join(docsRoot, "public")
 const content = path.join(docsRoot, "content/docs")
-const bench = path.join(repoRoot, "assets/benchmarks")
-if (existsSync(bench)) cpSync(bench, path.join(pub, "benchmarks"), { recursive: true })
 // The live demos load text fonts on demand from /fonts/ (the player's default fontBase).
 cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/fonts"), path.join(pub, "fonts"), { recursive: true })
 // Demos load glTF models from /models/ (the physics hand), like the playground, which serves the same folder.
@@ -83,6 +82,7 @@ for (const demo of demos) {
   const mod = await import(pathToFileURL(file).href)
   const scene = mod.default ?? mod.scene
   if (!scene || typeof scene !== "object") throw new Error(`examples/ts/${demo.id}.ts has no default or \`scene\` export`)
+  assertSceneBudget(demo.id, scene)
   write(`demos/${demo.id}.json`, JSON.stringify(scene))
   const code = readFileSync(file, "utf8").trimEnd() + "\n"
   write(`demos/${demo.id}.ts.txt`, code)

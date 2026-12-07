@@ -60,6 +60,3 @@ nodes = { ...nodes, ...gltfNodes(imp, { id: "chair", parent: { transform: { posi
 
 [Splat](/docs/features/splats) clouds sample meshes too: `splats.meshes` takes a glTF `src` and a colour per part, spreads splats over its triangles at the cloud's `spacing`, and bakes the cloud's `light` into them (shadows come from the cloud's SDF shapes). `partSplatMesh` builds the entry from kit parts.
 
-## The rain street
-
-`examples/ts/rain-street.ts` builds the woman on the bench, the parked sedan and the passing wagon with the kits; `rain-street-splats.ts` samples the woman and the sedan into the splat street.

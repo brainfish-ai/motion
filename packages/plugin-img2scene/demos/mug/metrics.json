@@ -3,45 +3,42 @@
   "passes": [
     {
       "pass": "pass-1-blockout",
-      "score": 0.653,
-      "iou": 0.596,
-      "iou_aligned": 0.82,
-      "palette_delta_e": 26.61,
-      "phash_similarity": 0.651,
+      "score": 0.638,
+      "iou": 0.576,
+      "iou_aligned": 0.807,
+      "palette_delta_e": 28.52,
+      "phash_similarity": 0.683,
       "hints": [
-        "colour #ba5230 (67% of the subject) renders as #787a80 (ΔE 28): adjust that material's color, roughness or the light rig",
-        "31% of the reference silhouette is missing (red in the sheet): add or enlarge those parts",
-        "subject is 19% too small: move the camera closer, narrow its fov or scale the prop up",
-        "colour #b64417 (12% of the subject) renders as #66686f (ΔE 29): adjust that material's color, roughness or the light rig",
-        "colour #da7751 (11% of the subject) renders as #949599 (ΔE 26): adjust that material's color, roughness or the light rig",
-        "10% of the render is outside the reference silhouette (blue in the sheet): trim or move those parts"
+        "colour #c3511b (73% of the subject) renders as #787a80 (ΔE 29): adjust that material's color, roughness or the light rig",
+        "35% of the reference silhouette is missing (red in the sheet): add or enlarge those parts",
+        "subject is 22% too small: move the camera closer, narrow its fov or scale the prop up",
+        "colour #d7643c (12% of the subject) renders as #949599 (ΔE 28): adjust that material's color, roughness or the light rig",
+        "colour #dd7559 (10% of the subject) renders as #949599 (ΔE 26): adjust that material's color, roughness or the light rig"
       ]
     },
     {
       "pass": "pass-2-form",
-      "score": 0.766,
-      "iou": 0.848,
-      "iou_aligned": 0.884,
-      "palette_delta_e": 26.41,
+      "score": 0.759,
+      "iou": 0.805,
+      "iou_aligned": 0.909,
+      "palette_delta_e": 28.34,
       "phash_similarity": 0.873,
       "hints": [
-        "colour #ba5230 (67% of the subject) renders as #787a80 (ΔE 28): adjust that material's color, roughness or the light rig",
-        "colour #b64417 (12% of the subject) renders as #686a71 (ΔE 29): adjust that material's color, roughness or the light rig",
-        "colour #da7751 (11% of the subject) renders as #929399 (ΔE 26): adjust that material's color, roughness or the light rig",
-        "9% of the render is outside the reference silhouette (blue in the sheet): trim or move those parts",
+        "colour #c3511b (73% of the subject) renders as #787a80 (ΔE 29): adjust that material's color, roughness or the light rig",
+        "colour #d7643c (12% of the subject) renders as #929399 (ΔE 28): adjust that material's color, roughness or the light rig",
+        "colour #dd7559 (10% of the subject) renders as #929399 (ΔE 26): adjust that material's color, roughness or the light rig",
+        "12% of the reference silhouette is missing (red in the sheet): add or enlarge those parts",
         "subject sits 3% of the frame too far low: move the prop up or aim the camera lower"
       ]
     },
     {
       "pass": "pass-3-materials",
-      "score": 0.89,
-      "iou": 0.895,
-      "iou_aligned": 0.894,
-      "palette_delta_e": 3.5,
-      "phash_similarity": 0.841,
-      "hints": [
-        "8% of the render is outside the reference silhouette (blue in the sheet): trim or move those parts"
-      ]
+      "score": 0.94,
+      "iou": 0.95,
+      "iou_aligned": 0.937,
+      "palette_delta_e": 2.39,
+      "phash_similarity": 0.937,
+      "hints": []
     }
   ]
 }

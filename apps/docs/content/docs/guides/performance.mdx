@@ -7,47 +7,21 @@ Motion SDK is built to beat Three.js where agents feel it most. That means fewer
 
 ## Scene Size
 
-An agent writes a Motion SDK scene as JSON, not as a program. The benchmark scenes rebuild viral Three.js animations made by Opus 5.6 and Claude 3.7.
+An agent writes a Motion SDK scene as JSON, not as a program. This is the size of the city block example.
 
 | Scene | Lines | Tokens (cl100k) | Minified |
 | --- | --- | --- | --- |
 | City block | 146 | ~4.7k | ~3.5k |
-| Desert gas station | 402 | ~5.8k | ~4.1k |
-| Night airport | 177 | ~7.8k | ~5.9k |
-| Snowplow | — | ~10.8k | ~5.8k |
-| Abrams tank | — | ~15.3k | ~8.0k |
-| Live city | — | ~31k, mostly four PNGs as data URIs | — |
-
-<Callout type="note">
-The originals didn't publish their Three.js source, so there's no token count to put next to ours yet. A side-by-side on identical scenes is planned.
-</Callout>
 
 Small scenes come from presets, prefabs, `repeat` and expressions. A generated version of the city block with every node written out was 4,551 lines and ~30.6k tokens, more than six times bigger.
 
-## Side By Side
-
-Left is the Opus 5.6 original. Right is Motion SDK.
-
-![Night airport, original and Motion SDK](/benchmarks/night-airport.jpg)
-
-![Snowplow, original and Motion SDK](/benchmarks/snowplow.jpg)
-
-![Abrams tank, original and Motion SDK](/benchmarks/tank.jpg)
-
-![Live city, original and Motion SDK](/benchmarks/live-city.jpg)
-
 ## Export Time
 
-Full 1080p MP4 exports from the CLI, on a CPU-only machine with Mesa llvmpipe on 8 shared cores. These compare our scenes with each other. A real GPU is much faster.
+Full 1080p MP4 exports from the CLI, on a CPU-only machine with Mesa llvmpipe on 8 shared cores. A real GPU is much faster.
 
 | Scene | Size | ms/frame |
 | --- | --- | --- |
 | City block | 1920x1080 | 79 |
-| Night airport | 1920x1080 | 106 |
-| Abrams tank | 1920x1080 | ~196 |
-| Desert gas station | 1080x1920 | 217 |
-| Snowplow | 1920x1080 | 220 |
-| Live city | 1920x1080 | 365 |
 
 Three.js has no headless export. You'd need a browser, a screen recorder or a frame-capture loop, and an encoder.
 

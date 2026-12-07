@@ -7,8 +7,8 @@
  *
  * Env: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET (a GitHub OAuth App; without
  * them every endpoint answers 503), MOTION_MCP_ALLOWLIST (optional logins and
- * org:<name>), MOTION_MCP_PUBLIC_URL (e.g. https://motionsdk.dev),
- * MOTION_MCP_AUTH_SECRET (optional sealing key), MOTION_MCP_RATE_LIMIT
+ * org:<name>), MOTION_MCP_PUBLIC_URL (required, e.g. https://motionsdk.dev),
+ * MOTION_MCP_AUTH_SECRET (required sealing key), MOTION_MCP_RATE_LIMIT
  * (requests per minute per GitHub user, default 60).
  *
  * Sign-in capture (all optional, each channel is off without its vars):

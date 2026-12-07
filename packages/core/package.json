@@ -28,7 +28,9 @@
   },
   "files": [
     "src",
-    "wasm"
+    "wasm",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
   ],
   "sideEffects": false,
   "dependencies": {

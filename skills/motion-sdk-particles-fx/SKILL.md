@@ -92,4 +92,4 @@ See `examples/physics-demolition.json` for a wall that shatters under a wrecking
 ## Docs
 
 - [Particles](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/particles.mdx), [Physics](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/physics.mdx), [Post Effects](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/post.mdx)
-- Examples: `examples/viral-x-loop.json` (sparkles), `examples/benchmarks/snowplow.json` (snow and spray with trails), `examples/physics-demolition.json`
+- Examples: `examples/viral-x-loop.json` (sparkles), `examples/physics-demolition.json`

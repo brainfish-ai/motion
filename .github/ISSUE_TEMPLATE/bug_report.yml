@@ -1,0 +1,72 @@
+name: Bug report
+description: Something renders wrong, fails to validate, crashes or is slower than it should be.
+title: "bug: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please search [existing issues](https://github.com/brainfish-ai/motion/issues) first. For security problems use the private report link in the issue chooser instead.
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend
+      description: Where did you see it? Pick every one that shows the problem.
+      multiple: true
+      options:
+        - WebGPU (browser)
+        - WebGL2 (browser)
+        - Native (wgpu: Vulkan, Metal or DX12)
+        - Headless export (CLI: PNG, GIF, MP4)
+        - Not a rendering problem (spec, validator, TS SDK, docs, MCP)
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser and version, or native GPU and driver
+      placeholder: "Chrome 140 / Safari 26 / Firefox 142, or NVIDIA RTX 4070 with driver 570, Vulkan"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      placeholder: "macOS 15.5, Windows 11, Ubuntu 24.04, Android 15, iOS 26"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Motion SDK version or commit
+      placeholder: "0.1.0, or the output of `git rev-parse --short HEAD`"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal scene and steps to reproduce
+      description: The smallest `@motion-sdk/scene` TypeScript file or scene JSON that shows the problem, and the command or page you ran. Do not include secrets or private assets.
+      render: typescript
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output, validator output or screenshots
+      description: Browser console errors (including WebGPU validation messages), `motion-sdk validate` output, or a screenshot. Drag files in here.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: The scene contains no secrets and no assets I don't have the right to share.
+          required: true
