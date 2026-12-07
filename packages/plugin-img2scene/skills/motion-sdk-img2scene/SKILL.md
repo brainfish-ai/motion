@@ -7,7 +7,7 @@ description: Rebuild a hard-surface object from one reference photo as a typed @
 
 Comes with `@motion-sdk/plugin-img2scene`. It gives you scene helpers, a `motion-sdk img2scene` command and this loop. Load `motion-sdk-scene-authoring` and `motion-sdk-look-dev` alongside this one.
 
-Scope: rigid, hard-surface props built from the primitives (`box`, `rounded_box`, `cylinder`, `cone`, `sphere`, `capsule`, `torus`) and material presets. No characters, cloth, hair or scanned detail. If the photo needs those, say so instead of faking them.
+Scope: rigid, hard-surface props built from the primitives (`box`, `rounded_box`, `cylinder`, `cone`, `sphere`, `capsule`, `torus`) and material presets. No characters, cloth, hair or scanned detail from primitives. For those, use [mesh mode](#mesh-mode-organic-subjects) if a backend is configured, else say so instead of faking them.
 
 The loop is **write the TS → validate → render → compare → patch**. Run it once per pass. The compare's numbers tell you which pass helped. **Your own look at the sheet decides what to fix next.** The numbers miss things like a wrong part that has the right outline.
 
@@ -95,6 +95,17 @@ import { matchesFraming, propInFrame } from "@motion-sdk/plugin-img2scene";
 // bbox from the compare report's silhouette.bbox_reference
 export const checks = [propInFrame("lamp"), matchesFraming("lamp", [0.31, 0.15, 0.71, 0.87])];
 ```
+
+## Mesh Mode (Organic Subjects)
+
+When the photo is a character, plush toy, food or anything else primitives can't reach, don't fake it with blobs. If an image-to-3D backend is configured (`MOTION_IMG2MESH_CMD` or `MOTION_IMG2MESH_URL`), use mesh mode:
+
+1. Cut the subject out onto a plain backdrop. Background clutter comes back as geometry.
+2. `await imageToMesh("ref.png", "out/ref.glb")` from `@motion-sdk/plugin-img2scene/node`. It writes the GLB and `ref.basecolor.png`.
+3. `meshScene({ reference, camera, model: meshModel({ src: "ref.glb", texture: "ref.basecolor.png", fit }) })`, then validate, render and `compare` as usual.
+4. Generated meshes are unrigged. Animate the node (`turntable`, tracks), and say so if the brief needs a skeleton.
+
+If no backend is configured, say so instead of guessing.
 
 ## Worked Examples
 

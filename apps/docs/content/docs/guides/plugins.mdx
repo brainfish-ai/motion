@@ -119,6 +119,36 @@ Two original objects, each rebuilt in three passes. The photo, every pass's TS a
 
 ![Desk lamp, pass 3: reference, render and overlay](/plugins/img2scene/desk-lamp/pass-3-materials.png)
 
+### Mesh Mode
+
+The primitive passes top out on organic subjects like characters, plush toys and food. Mesh mode skips them. An image-to-3D model turns the reference into a textured GLB, and Motion lights and animates it as a `model` geometry.
+
+```bash
+# Any program run as `<command> <input.png> <out.glb>`, or an HTTP endpoint that takes the image as its POST body and returns a GLB.
+export MOTION_IMG2MESH_CMD="python3 node_modules/@motion-sdk/plugin-img2scene/backends/trellis-hf.py"
+```
+
+```ts
+import { meshModel, meshScene, referenceCamera } from "@motion-sdk/plugin-img2scene";
+import { imageToMesh } from "@motion-sdk/plugin-img2scene/node";
+
+const { texture } = await imageToMesh("fox.png", "fox.glb"); // also writes fox.basecolor.png
+export const scene = meshScene({
+  reference: { width: 1400, height: 1400 },
+  camera: referenceCamera({ distance: 7.2, elevation: 6, azimuth: 20, target: [0, 1.05, 0] }),
+  model: meshModel({ src: "fox.glb", texture: "fox.basecolor.png", fit: 2.2 }),
+});
+```
+
+- `imageToMesh(image, out, { command | endpoint })` runs the backend, checks that the result is a GLB 2.0 and splits its base colour image out. Motion maps textures through scene `textures`, not from glTF materials. `MOTION_IMG2MESH_CMD`, `MOTION_IMG2MESH_URL` and `MOTION_IMG2MESH_TOKEN` (a bearer token for the endpoint) are the defaults.
+- `meshModel` builds the node, its matte material and the texture entry. `meshScene` frames it the way `propScene` does, so `compare` works on it too.
+- `backends/trellis-hf.py` is a reference backend. It runs [Microsoft TRELLIS](https://github.com/microsoft/TRELLIS) (code and `TRELLIS-image-large` weights are MIT) on a public Hugging Face Space through `gradio_client`. It costs nothing, but it waits in the Space's queue and uses your `HF_TOKEN` account's ZeroGPU quota. The TRELLIS.2 Space asks for more GPU time than a free account allows. For your own GPU, `backends/trellis-ssh.sh` runs TRELLIS v1 over SSH (`TRELLIS_HOST`). Its rasterisers, nvdiffrast and diff-gaussian-rasterization, have non-commercial licences, so check them before serving meshes commercially. Try two or three seeds, because v1 sometimes returns a flat card. Extra views of the same subject (`TRELLIS_VIEWS`, run through TRELLIS's `run_multi_image`) give a single-image subject real depth and a real back.
+- Nothing is added to the engine or the player bundles. The plugin only writes scene JSON and files next to it.
+- Generated meshes are static and unrigged. Turn them with `turntable` or tracks, or rig the GLB and play its clips with `animation`. `backends/blender_autorig.py` is a headless Blender auto-rig for bipeds: bones from bounding-box fractions, automatic weights and keyed clips. Layer gestures with `additive: true` so they add to the idle instead of replacing it. `backends/blender_mesh_cleanup.py` cuts away stray generated parts, such as a second tail when the input views disagree, and patches the hole. A cleaner seed often beats a cut.
+- Busy backgrounds come back as geometry. Cut the subject out onto a plain backdrop first.
+
+![Mesh mode stand-in: a Motion render of the hand-authored fox (left) through TRELLIS v1, rendered back in Motion (right)](/showcase/img2scene-mesh/fox-standin.png)
+
 <Callout type="note">
 Comparing a silhouette, a palette and a perceptual hash between a photo and a render follows ideas from the img2threejs project (Apache 2.0). img2scene is a separate implementation for Motion SDK's renderer.
 </Callout>
