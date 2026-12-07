@@ -20,6 +20,9 @@ const EXAMPLES: [&str; 9] = [
     "film-little-star.json",
 ];
 
+/// Larger scenes (many draws), validated and streamed but not held to the small draw budget.
+const LARGE: [&str; 1] = ["city-block.json"];
+
 fn load(name: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples")
@@ -27,24 +30,13 @@ fn load(name: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// Benchmark recreations of viral posts (examples/benchmarks/).
-const BENCHMARKS: [&str; 7] = [
-    "benchmarks/city-block.json",
-    "benchmarks/gas-station.json",
-    "benchmarks/live-city.json",
-    "benchmarks/night-airport.json",
-    "benchmarks/rain-street.json",
-    "benchmarks/snowplow.json",
-    "benchmarks/tank.json",
-];
-
 fn esc(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
 
 #[test]
 fn examples_validate_without_issues() {
-    for name in EXAMPLES.into_iter().chain(BENCHMARKS) {
+    for name in EXAMPLES.into_iter().chain(LARGE) {
         let v = validate_str(&load(name), Mode::Final);
         assert!(v.scene.is_some(), "{name} failed to parse:\n{}", v.report);
         assert!(v.report.is_clean(), "{name} has issues:\n{}", v.report);
@@ -125,7 +117,7 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
 
 #[test]
 fn examples_stream_patch_by_patch_and_stay_renderable() {
-    for name in EXAMPLES.into_iter().chain(BENCHMARKS) {
+    for name in EXAMPLES.into_iter().chain(LARGE) {
         let text = load(name);
         let doc: Value = serde_json::from_str(&text).unwrap();
         let patches = agent_style_patches(doc.as_object().unwrap());
@@ -182,7 +174,7 @@ fn examples_roundtrip_and_report_stats() {
 
 #[test]
 fn city_block_is_written_with_authoring_features() {
-    let scene = Scene::from_json(&load("benchmarks/city-block.json")).unwrap();
+    let scene = Scene::from_json(&load("city-block.json")).unwrap();
     // Hand-written: a handful of prefab placements, no keyframes.
     assert!(scene.nodes.len() < 20 && scene.prefabs.len() >= 5);
     assert!(scene.timeline.tracks.is_empty());
@@ -190,7 +182,7 @@ fn city_block_is_written_with_authoring_features() {
     assert!(ex.nodes.len() > 150, "{} nodes", ex.nodes.len());
     assert!(ex.nodes.values().filter(|n| n.follow.is_some()).count() >= 12);
     assert!(ex.nodes.values().filter(|n| n.show_when.is_some()).count() == 12);
-    // The original's five shots, cut on frames 65, 129, 216 and 269.
+    // Five shots with hard cuts, on frames 65, 129, 216, 269 and 320.
     let fps = f64::from(scene.canvas.fps);
     let mut t = 0.0;
     let cuts: Vec<i64> = scene

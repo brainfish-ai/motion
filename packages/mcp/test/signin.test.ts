@@ -4,7 +4,7 @@
 // breaks sign-in. Needs `npm run build -w @motion-sdk/mcp` (dist/content.json).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -71,11 +71,12 @@ after(() => servers.forEach((s) => s.close()));
 
 // --- the remote server under test --------------------------------------------
 async function start(o: { tracker?: Tracker; github?: Partial<GitHubAuthOptions> } = {}) {
-  const opts: GitHubAuthOptions = { clientId: gh.clientId, clientSecret: gh.clientSecret, githubUrl: ghUrl, githubApiUrl: ghUrl, ...o.github };
-  const handler = createRemoteHandler({ server: (hooks) => createMotionServer({ mode: "remote", content, validator, ...hooks }), github: opts, tracker: o.tracker, rateLimit: 0, trustProxy: false, oauthRateLimit: false });
+  let handler: (req: IncomingMessage, res: ServerResponse) => void = () => undefined;
   const server = createServer((req, res) => handler(req, res));
   servers.push(server);
   const origin = await listen(server);
+  const opts: GitHubAuthOptions = { clientId: gh.clientId, clientSecret: gh.clientSecret, githubUrl: ghUrl, githubApiUrl: ghUrl, secret: "test-sealing-secret-0123456789abcdef", publicUrl: origin, ...o.github };
+  handler = createRemoteHandler({ server: (hooks) => createMotionServer({ mode: "remote", content, validator, ...hooks }), github: opts, tracker: o.tracker, rateLimit: 0, trustProxy: false, oauthRateLimit: false });
   return { origin, mcp: `${origin}/mcp` };
 }
 
@@ -127,11 +128,25 @@ async function startSignIn(mcp: string, auth: MemoryAuth) {
   return auth.authUrl!;
 }
 
-async function follow(from: string, stopAt: string): Promise<URL> {
+/** Cookies a browser would keep through the redirects (the sign-in binding cookie). */
+function cookieHeader(jar: Map<string, string>): Record<string, string> {
+  return jar.size ? { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") } : {};
+}
+function storeCookies(jar: Map<string, string>, r: Response) {
+  for (const c of r.headers.getSetCookie()) {
+    const [pair, ...attrs] = c.split(";");
+    const [k, ...v] = pair.split("=");
+    if (attrs.some((a) => /^\s*max-age=0\s*$/i.test(a))) jar.delete(k.trim());
+    else jar.set(k.trim(), v.join("="));
+  }
+}
+
+async function follow(from: string, stopAt: string, jar: Map<string, string> = new Map()): Promise<URL> {
   let url = from;
   for (let i = 0; i < 6; i++) {
     if (url.startsWith(stopAt)) return new URL(url);
-    const r = await fetch(url, { redirect: "manual" });
+    const r = await fetch(url, { redirect: "manual", headers: cookieHeader(jar) });
+    storeCookies(jar, r);
     const loc = r.headers.get("location");
     if (!loc) throw new Error(`no redirect from ${url}: ${r.status}`);
     url = new URL(loc, url).href;
@@ -148,7 +163,9 @@ async function signInThroughPage(origin: string, authUrl: URL, auth: MemoryAuth,
   assert.ok(token, "the page carries the sealed request");
   const post = await fetch(`${origin}/mcp/consent`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ s: token!, ...(optin ? { optin: "1" } : {}) }) });
   assert.equal(post.status, 302);
-  const landed = await follow(post.headers.get("location")!, auth.redirectUrl);
+  const jar = new Map<string, string>();
+  storeCookies(jar, post);
+  const landed = await follow(post.headers.get("location")!, auth.redirectUrl, jar);
   return landed;
 }
 

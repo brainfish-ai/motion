@@ -5,7 +5,7 @@ description: Make flat 2D-style motion graphics with Motion SDK - title cards, l
 
 # 2D Motion Graphics
 
-Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. `examples/benchmarks/split-launch.json` uses every 2D feature, and `examples/benchmarks/gen/gen_split_launch.py` generates it. In the browser, shapes, brush strokes, layers, dynamic text, text strokes, clips, transitions, gradients and paper/watercolour patterns come with the authoring bundle, which is picked automatically.
+Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unlit cards and text. What's on `main` today is below. `examples/slide-hero.json` is a flat 2D scene to start from. In the browser, shapes, brush strokes, layers, dynamic text, text strokes, clips, transitions, gradients and paper/watercolour patterns come with the authoring bundle, which is picked automatically.
 
 ## Setup
 

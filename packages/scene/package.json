@@ -30,7 +30,9 @@
     "./film": "./src/film.ts"
   },
   "files": [
-    "src"
+    "src",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
   ],
   "sideEffects": false,
   "scripts": {

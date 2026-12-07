@@ -1,13 +1,15 @@
 /**
  * Rebuild the demo evidence: for every demo, write each pass's scene JSON,
  * run `motion-sdk img2scene compare` against the reference, and save the
- * sheet and the metrics. Needs the `motion-sdk` and `motion-sdk-img2scene`
+ * sheet and the metrics. A demo's `reference.png` is rendered first from its
+ * `reference-scene.ts` (a Motion render standing in for a photo). Needs the `motion-sdk` and `motion-sdk-img2scene`
  * binaries (`cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene`,
  * then `MOTION_SDK_BIN=target/release/motion-sdk`).
  *
  *   node packages/plugin-img2scene/demos/build.ts [demo...]
  */
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { compare } from "../src/node.ts";
 
 const root = new URL("./", import.meta.url);
@@ -23,6 +25,12 @@ for (const demo of demos) {
     .sort();
   mkdirSync(new URL("passes/", dir), { recursive: true });
   mkdirSync(new URL("sheets/", dir), { recursive: true });
+  if (existsSync(new URL("reference-scene.ts", dir))) {
+    const { scene } = (await import(new URL("reference-scene.ts", dir).href)) as { scene: object };
+    const ref = new URL("reference.json", dir);
+    writeFileSync(ref, JSON.stringify(scene));
+    execFileSync(process.env.MOTION_SDK_BIN ?? "motion-sdk", ["render", ref.pathname, "--t", "0", "-o", new URL("reference.png", dir).pathname], { stdio: "inherit" });
+  }
   const rows = [];
   for (const file of passes) {
     const id = file.replace(/\.ts$/, "");

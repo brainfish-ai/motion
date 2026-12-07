@@ -1,0 +1,146 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "City block: prefab buildings, traffic lights and cars",
+    "description": "A small living city block: prefab buildings, cars that queue and turn at cycling traffic lights, pedestrians on sidewalk paths, and five hard-cut shots (13.3 s at 24 fps)."
+  },
+  "seed": 7,
+  "canvas": {"width": 1920, "height": 1080, "fps": 24},
+  "camera": {"fov": 55, "far": 400},
+  "shots": [
+    {"name": "oblique", "duration": 2.708333, "camera": {"position": [-22, 38, 34], "target": [0, 0, 8]}, "to": {"position": [-18, 36, 30], "target": [1, 0, 6]}},
+    {"name": "bus chase", "duration": 2.666667, "follow": "bus", "camera": {"position": [1.2, 4.7, 13], "target": [-0.4, 0.9, -14]}},
+    {"name": "corner", "duration": 3.625, "camera": {"position": [-6.6, 8, -21], "target": [4, 0, 5]}, "to": {"position": [-6.4, 7.8, -20], "target": [4.4, 0, 5]}},
+    {"name": "avenue", "duration": 2.208333, "camera": {"position": [1.2, 2, 34], "target": [0.5, 3.5, -40]}, "to": {"position": [1.2, 2, 27], "target": [0.5, 3.5, -47]}},
+    {"name": "top down", "duration": 2.125, "camera": {"position": [0, 66, 0.01], "target": [0, 0, 0]}, "to": {"position": [0, 58, 0.01]}}
+  ],
+  "lighting": {
+    "rig": null,
+    "shadows": {"softness": 1.5, "strength": 0.55},
+    "lights": {
+      "sky": {"ambient": {"intensity": 0.9}},
+      "sun": {"directional": {"direction": [-0.45, -1, -0.35], "intensity": 1.7, "cast_shadows": true}}
+    }
+  },
+  "environment": {"background": {"solid": "#87ceeb"}, "reflections": "none"},
+  "post": {"bloom": 0, "vignette": 0, "tone_mapping": "none", "msaa": 4, "color_management": "legacy"},
+  "materials": {
+    "asphalt": {"color": "#242424", "shading": "flat"},
+    "sidewalk": {"color": "#999999", "shading": "flat"},
+    "paint": {"color": "#ffffff", "shading": "flat"},
+    "facade": {"color": "#ffffff", "shading": "flat"},
+    "window": {"color": "#7d76c7", "shading": "flat"},
+    "dark": {"color": "#222222", "shading": "flat"},
+    "lamp": {"color": "#ffffff", "unlit": true}
+  },
+  "paths": {
+    "sn": {"polyline": {"points": [[2.4, 0, 110], [2.4, 0, -110]]}},
+    "ns": {"polyline": {"points": [[-2.4, 0, -110], [-2.4, 0, 110]]}},
+    "we": {"polyline": {"points": [[-110, 0, 2.4], [-2.4, 0, 2.4], [-2.4, 0, 110]], "corner_radius": 3}},
+    "ew": {"polyline": {"points": [[110, 0, -2.4], [2.4, 0, -2.4], [2.4, 0, -110]], "corner_radius": 3}},
+    "walk_e": {"polyline": {"points": [[6.8, 1.03, -60], [6.8, 1.03, 60]]}},
+    "walk_w": {"polyline": {"points": [[-6.8, 1.03, 60], [-6.8, 1.03, -60]]}},
+    "walk_n": {"polyline": {"points": [[-60, 1.03, -6.8], [60, 1.03, -6.8]]}},
+    "walk_s": {"polyline": {"points": [[60, 1.03, 6.8], [-60, 1.03, 6.8]]}}
+  },
+  "signals": {
+    "ns": {"phases": [{"state": "go", "duration": 5.5}, {"state": "caution", "duration": 1.5}, {"state": "stop", "duration": 7}]},
+    "ew": {"phases": [{"state": "go", "duration": 5.5}, {"state": "caution", "duration": 1.5}, {"state": "stop", "duration": 7}], "offset": 7}
+  },
+  "prefabs": {
+    "building": {
+      "params": {"x": 0, "z": 0, "w": 12, "d": 12, "h": 15, "c": "#b24c4a"},
+      "root": {"transform": {"position": "=[x, 0.3, z]"}},
+      "nodes": {
+        "body": {"transform": {"position": "=[0, h/2, 0]"}, "mesh": {"geometry": {"box": {"size": "=[w, h, d]"}}, "material": "facade"}, "color": "=c"},
+        "s": {"use": "windows", "params": {"span": "=w", "h": "=h"}, "transform": {"position": "=[0, 0, d/2]"}},
+        "n": {"use": "windows", "params": {"span": "=w", "h": "=h"}, "transform": {"position": "=[0, 0, -d/2]", "rotation": [0, 180, 0]}},
+        "e": {"use": "windows", "params": {"span": "=d", "h": "=h"}, "transform": {"position": "=[w/2, 0, 0]", "rotation": [0, 90, 0]}},
+        "w": {"use": "windows", "params": {"span": "=d", "h": "=h"}, "transform": {"position": "=[-w/2, 0, 0]", "rotation": [0, -90, 0]}}
+      }
+    },
+    "windows": {
+      "params": {"span": 12, "h": 15},
+      "nodes": {
+        "grid": {"transform": {"position": "=[0, h/2 + 0.6, 0]"}, "mesh": {"geometry": {"box": {"size": [1.4, 1.8, 0.12]}}, "material": "window", "cast_shadows": false,
+          "instances": {"grid": {"count": "=[floor((span - 2) / 3.2), floor((h - 3) / 3.6), 1]", "spacing": [3.2, 3.6, 1]}}}}
+      }
+    },
+    "markings": {
+      "root": {"transform": {"rotation": "=[0, 90 * i, 0]"}},
+      "nodes": {
+        "dashes": {"mesh": {"geometry": {"box": {"size": [0.25, 0.02, 2.6]}}, "material": "paint", "cast_shadows": false,
+          "instances": {"array": {"count": 17, "start": [0, 0.02, 14], "step": [0, 0, 6]}}}},
+        "edges": {"mesh": {"geometry": {"box": {"size": [0.2, 0.02, 100]}}, "material": "paint", "cast_shadows": false,
+          "instances": {"array": {"count": 2, "start": [-4.4, 0.02, 58], "step": [8.8, 0, 0]}}}},
+        "crosswalk": {"mesh": {"geometry": {"box": {"size": [0.6, 0.02, 2.4]}}, "material": "paint", "cast_shadows": false,
+          "instances": {"array": {"count": 7, "start": [-3.6, 0.02, 6.6], "step": [1.2, 0, 0]}}}}
+      }
+    },
+    "light": {
+      "params": {"x": 6.3, "z": 6.3, "ry": 0, "sig": "ns"},
+      "root": {"transform": {"position": "=[x, 0.3, z]", "rotation": "=[0, ry, 0]"}},
+      "nodes": {
+        "pole": {"transform": {"position": [0, 3.5, 0]}, "mesh": {"geometry": {"cylinder": {"radius": 0.14, "height": 7}}, "material": "dark"}},
+        "arm": {"transform": {"position": [-2.2, 6.8, 0]}, "mesh": {"geometry": {"box": {"size": [4.5, 0.18, 0.18]}}, "material": "dark"}},
+        "head": {"transform": {"position": [-4.2, 5.9, 0]}, "mesh": {"geometry": {"box": {"size": [0.7, 1.9, 0.6]}}, "material": "dark"}},
+        "red": {"transform": {"position": [-4.2, 6.5, 0.32]}, "mesh": {"geometry": {"box": {"size": [0.4, 0.4, 0.06]}}, "material": "lamp", "cast_shadows": false}, "color": "#ff2a2a", "show_when": {"signal": "=sig", "states": ["stop"]}},
+        "amber": {"transform": {"position": [-4.2, 5.9, 0.32]}, "mesh": {"geometry": {"box": {"size": [0.4, 0.4, 0.06]}}, "material": "lamp", "cast_shadows": false}, "color": "#ffb020", "show_when": {"signal": "=sig", "states": ["caution"]}},
+        "green": {"transform": {"position": [-4.2, 5.3, 0.32]}, "mesh": {"geometry": {"box": {"size": [0.4, 0.4, 0.06]}}, "material": "lamp", "cast_shadows": false}, "color": "#30ff60", "show_when": {"signal": "=sig", "states": ["go"]}}
+      }
+    },
+    "car": {
+      "params": {"route": "sn", "sig": "ns", "off": 0, "c": "#f2c230"},
+      "root": {"transform": {"scale": [0.7, 0.7, 0.7]}, "follow": {"path": "=route", "speed": 9, "offset": "=off", "brake": 1.2, "gap": 4.5, "stops": [{"at": 100, "signal": "=sig"}]}},
+      "nodes": {
+        "body": {"transform": {"position": [0, 0.6, 0]}, "mesh": {"geometry": {"box": {"size": [2, 0.9, 4.2]}}, "material": "facade"}, "color": "=c"},
+        "cab": {"transform": {"position": [0, 1.4, 0.3]}, "mesh": {"geometry": {"box": {"size": [1.8, 0.75, 2.2]}}, "material": "facade"}, "color": "=c"}
+      }
+    },
+    "crowd": {
+      "params": {"walk": "walk_e", "sig": "ns"},
+      "nodes": {
+        "people": {"mesh": {"geometry": {"capsule": {"radius": 0.28, "length": 0.9}}, "material": "facade",
+          "instances": {"path": {"path": "=walk", "count": 6, "spacing": 19, "offset": 50, "speed": 1.4, "speed_jitter": 0.2, "spread": 0.8,
+            "brake": 0.4, "gap": 0.9, "stops": [{"at": 54.2, "signal": "=sig"}],
+            "colors": ["#2e9e5b", "#2a5bd7", "#7a3db8", "#d23a33", "#e6c229", "#2e9e5b"]}}}}
+      }
+    }
+  },
+  "nodes": {
+    "asphalt": {"transform": {"position": [0, -0.05, 0]}, "mesh": {"geometry": {"box": {"size": [240, 0.1, 240]}}, "material": "asphalt", "cast_shadows": false}},
+    "sidewalks": {"transform": {"position": [-60, 0.15, -60]}, "repeat": {"grid": [2, 1, 2], "spacing": [120, 1, 120]},
+      "mesh": {"geometry": {"box": {"size": [110, 0.3, 110]}}, "material": "sidewalk", "cast_shadows": false}},
+    "markings": {"use": "markings", "repeat": {"count": 4}},
+    "buildings": {"use": "building", "repeat": {"each": [
+      {"x": -15, "z": 15, "w": 14, "h": 11, "c": "#b24c4a"}, {"x": 15, "z": 15, "d": 14, "h": 15, "c": "#6e906d"},
+      {"x": -15, "z": -15, "w": 14, "d": 14, "h": 19, "c": "#c6a67a"}, {"x": 15, "z": -15, "h": 23, "c": "#8b9cb2"},
+      {"x": -15, "z": 34, "h": 17, "c": "#a06d50"}, {"x": 15, "z": 35, "h": 21, "c": "#bba47f"},
+      {"x": -35, "z": 15, "h": 22, "c": "#7f8fa6"}, {"x": 35, "z": 15, "h": 13, "c": "#c08a5c"},
+      {"x": -35, "z": -15, "h": 14, "c": "#9e5653"}, {"x": 35, "z": -15, "h": 18, "c": "#75926f"},
+      {"x": -15, "z": -35, "h": 24, "c": "#a7b0b8"}, {"x": 15, "z": -35, "h": 16, "c": "#b65d4f"},
+      {"x": -15, "z": 54, "h": 26, "c": "#8d7f6c"}, {"x": 15, "z": 55, "h": 12, "c": "#6f8aa0"},
+      {"x": -15, "z": -55, "h": 15, "c": "#c2a07a"}, {"x": 15, "z": -55, "h": 27, "c": "#887a9a"},
+      {"x": -55, "z": 15, "h": 16, "c": "#a9937a"}, {"x": 55, "z": -15, "h": 24, "c": "#93a07b"}
+    ]}},
+    "lights": {"use": "light", "repeat": {"each": [
+      {"x": 6.3, "z": 6.3, "ry": 0, "sig": "ns"}, {"x": -6.3, "z": -6.3, "ry": 180, "sig": "ns"},
+      {"x": 6.3, "z": -6.3, "ry": 90, "sig": "ew"}, {"x": -6.3, "z": 6.3, "ry": -90, "sig": "ew"}
+    ]}},
+    "north": {"use": "car", "params": {"route": "sn", "sig": "ns"}, "repeat": {"each": [{"off": 85, "c": "#f2c230"}, {"off": 72, "c": "#d23a33"}]}},
+    "south": {"use": "car", "params": {"route": "ns", "sig": "ns"}, "repeat": {"each": [{"off": 88, "c": "#2a5bd7"}, {"off": 60, "c": "#c7c7c7"}, {"off": 30, "c": "#5b2a86"}, {"off": 5, "c": "#e67e22"}]}},
+    "east": {"use": "car", "params": {"route": "we", "sig": "ew"}, "repeat": {"each": [{"off": 92, "c": "#2e9e5b"}, {"off": 75, "c": "#f2c230"}, {"off": 50, "c": "#d23a33"}]}},
+    "west": {"use": "car", "params": {"route": "ew", "sig": "ew"}, "repeat": {"each": [{"off": 90, "c": "#2a5bd7"}, {"off": 66, "c": "#5b2a86"}]}},
+    "bus": {"follow": {"path": "sn", "speed": 5.5, "offset": 60, "brake": 1.5, "stops": [{"at": 96.5, "signal": "ns"}]}},
+    "bus_body": {"parent": "bus", "transform": {"position": [0, 1.7, 0]}, "mesh": {"geometry": {"box": {"size": [2.7, 3, 10]}}, "material": "facade"}, "color": "#0f3d8f"},
+    "bus_windows": {"parent": "bus", "transform": {"position": [0, 2.3, -0.2]}, "mesh": {"geometry": {"box": {"size": [2.74, 0.9, 9.2]}}, "material": "dark"}},
+    "bus_lights": {"parent": "bus", "transform": {"position": [-0.9, 0.8, 5.02]}, "mesh": {"geometry": {"box": {"size": [0.45, 0.25, 0.08]}}, "material": "lamp", "cast_shadows": false,
+      "instances": {"array": {"count": 2, "step": [1.8, 0, 0]}}}, "color": "#fff2a0"},
+    "crowds": {"use": "crowd", "repeat": {"each": [{"walk": "walk_e", "sig": "ns"}, {"walk": "walk_w", "sig": "ns"}, {"walk": "walk_n", "sig": "ew"}, {"walk": "walk_s", "sig": "ew"}]}}
+  },
+  "timeline": {"duration": 13.333333, "loop": "once"},
+  "exports": {
+    "x": {"preset": "x_16x9", "fps": 24, "duration": 13.333333, "seamless_loop": false},
+    "poster": {"preset": "x_image", "frame_time": 6.5}
+  }
+}

@@ -5,14 +5,12 @@ import { readFileSync } from "node:fs";
 import cityBlock from "../../../examples/ts/city-block.ts";
 import svgPainter from "../../../examples/ts/svg-painter.ts";
 import rigWalk, { rigChecks } from "../../../examples/ts/rig-walk.ts";
-import rainStreet from "../../../examples/ts/rain-street.ts";
-import rainStreetSplats from "../../../examples/ts/rain-street-splats.ts";
 import xrGallery from "../../../examples/ts/xr-gallery.ts";
 
 const committed = (path: string) => JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8"));
 
-test("examples/ts/city-block.ts emits examples/benchmarks/city-block.json", () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(cityBlock)), committed("examples/benchmarks/city-block.json"));
+test("examples/ts/city-block.ts emits examples/city-block.json", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(cityBlock)), committed("examples/city-block.json"));
 });
 
 test("examples/ts/svg-painter.ts emits examples/svg-painter.json", () => {
@@ -26,14 +24,6 @@ test("examples/ts/rig-walk.ts emits examples/rig-walk.json and its checks", () =
 
 test("examples/ts/xr-gallery.ts emits examples/xr-gallery.json", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(xrGallery)), committed("examples/xr-gallery.json"));
-});
-
-test("examples/ts/rain-street.ts emits examples/benchmarks/rain-street.json", () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(rainStreet)), committed("examples/benchmarks/rain-street.json"));
-});
-
-test("examples/ts/rain-street-splats.ts emits examples/rain-street-splats.json", () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(rainStreetSplats)), committed("examples/rain-street-splats.json"));
 });
 
 test("examples/ts/film-little-star.ts emits examples/film-little-star.json", async () => {

@@ -5,7 +5,7 @@ description: Recreate a reference video or animation as a Motion SDK scene - fin
 
 # Recreate a Reference
 
-This is how the scenes in `examples/benchmarks/` were made, each from the video alone. Load `motion-sdk-camera` and `motion-sdk-look-dev` alongside this.
+Use this to rebuild a reference clip you made or have the right to reproduce, from the video alone. Build from your own models, textures and copy. Load `motion-sdk-camera` and `motion-sdk-look-dev` alongside this.
 
 ## 1. Study the Clip
 
@@ -76,9 +76,9 @@ Fix the biggest difference first. Re-render the same frames, since renders are d
 
 ## 7. Write Down the Gaps
 
-Note what you couldn't match and why, like model detail, a missing feature or a timing guess. Every benchmark scene has a "where it falls short" list in `examples/benchmarks/README.md`. That list is how engine work gets prioritised.
+Note what you couldn't match and why, like model detail, a missing feature or a timing guess. Keep that list with the scene; it is how engine work gets prioritised.
 
 ## Docs
 
 - [Recreate a Reference Video](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/recreate-a-reference-video.mdx), [Shots](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/shots.mdx), [Paths](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/paths.mdx), [Prefabs](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/prefabs.mdx)
-- Examples: `examples/benchmarks/city-block.json`, `gas-station.json`, `night-airport.json`
+- Example: `examples/city-block.json`
