@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans"
 import type { ReactNode } from "react"
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
+import { Analytics } from "@/components/analytics"
 import "./global.css"
 
 const DESCRIPTION =
@@ -35,6 +36,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <SiteHeader />
         {children}
         <SiteFooter />
+        <Analytics />
       </body>
     </html>
   )

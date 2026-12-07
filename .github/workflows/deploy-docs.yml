@@ -80,6 +80,34 @@ jobs:
       - name: Check docs reference and examples
         run: npm run check -w @motion-sdk/docs
 
+      # Web analytics: the static export inlines NEXT_PUBLIC_POSTHOG_KEY/HOST at
+      # build time, so read those two public values from the Vercel project's
+      # env (production for main, preview otherwise). Unset means the site
+      # ships with analytics off.
+      - name: Load public analytics config from Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Vercel secrets missing; building without analytics."
+            exit 0
+          fi
+          TARGET=preview
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            TARGET=production
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.environment }}" = "production" ]; then
+            TARGET=production
+          fi
+          ENV_FILE="$RUNNER_TEMP/vercel-public.env"
+          if npx --yes vercel@latest env pull "$ENV_FILE" --yes --environment="$TARGET" --token="$VERCEL_TOKEN" >/dev/null 2>&1; then
+            grep -E '^NEXT_PUBLIC_POSTHOG_(KEY|HOST)=' "$ENV_FILE" | sed -E 's/^([A-Z_]+)="?([^"]*)"?$/\1=\2/' >> "$GITHUB_ENV" || echo "No PostHog config in Vercel ($TARGET); analytics off."
+          else
+            echo "::warning::Could not read Vercel env; building without analytics."
+          fi
+          rm -f "$ENV_FILE"
+
       - name: Build static website export
         env:
           DOCS_URL: ${{ vars.DOCS_URL }}

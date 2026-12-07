@@ -6,6 +6,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { build } from "esbuild"
 import { codeToHtml } from "shiki"
 import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
@@ -20,6 +21,13 @@ if (existsSync(bench)) cpSync(bench, path.join(pub, "benchmarks"), { recursive: 
 cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/fonts"), path.join(pub, "fonts"), { recursive: true })
 // Demos load glTF models from /models/ (the physics hand), like the playground, which serves the same folder.
 cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/models"), path.join(pub, "models"), { recursive: true })
+
+// Website analytics client, tree-shaken (see lib/posthog-entry.mjs).
+await build({
+  entryPoints: [path.join(docsRoot, "lib/posthog-entry.mjs")],
+  outfile: path.join(docsRoot, "lib/posthog.bundle.mjs"),
+  bundle: true, minify: true, format: "esm", target: "es2020", platform: "browser", legalComments: "none", logLevel: "warning",
+})
 
 const mdUrl = (url) => `${url === "/docs" ? "/docs/index" : url}.md`
 const write = (rel, text) => {

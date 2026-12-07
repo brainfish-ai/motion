@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { Player } from "@motion-sdk/core"
 import { morphTweener, pointerFollow, runAction, type LiveConfig, type LiveControl } from "@/lib/live"
+import { track } from "@/lib/analytics"
 
 // A live, interactive example next to the API it shows: examples/ts/live/<id>.ts
 // rendered by the real engine, with the controls from its `live` export. The
@@ -14,6 +15,7 @@ export function LiveExample({ id, caption }: { id: string; caption?: string }) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const player = useRef<Player | null>(null)
+  const reported = useRef(false)
   const cleanups = useRef<(() => void)[]>([])
   const tween = useRef<ReturnType<typeof morphTweener> | null>(null)
   const generation = useRef(0)
@@ -91,6 +93,7 @@ export function LiveExample({ id, caption }: { id: string; caption?: string }) {
       setReady(true)
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
       if (!reduced) p.play()
+      if (!reported.current) { reported.current = true; track("live_example_started", { example: id, backend: p.backend }) }
       setStatus(`Live on ${p.backend === "webgpu" ? "WebGPU" : "WebGL2"}.${reduced ? " Reduced motion is on: the scene is paused." : ""}`)
     } catch (e) {
       console.error(`live example ${id} could not start:`, e)
@@ -143,6 +146,7 @@ export function LiveExample({ id, caption }: { id: string; caption?: string }) {
     const a = config?.actions?.list[i]
     if (!a || !player.current || !tween.current) return
     runAction(player.current, tween.current, a, config?.actions?.ease)
+    track("demo_action", { example: id, action: a.label })
     setActionAt(i)
   }
 

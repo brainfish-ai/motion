@@ -1,8 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { pageArea, track, type EventProps } from "@/lib/analytics"
 
-export function CopyButton({ text, label = "Copy prompt" }: { text: string; label?: string }) {
+// `event` names the copy for analytics (install_command_copied, prompt_copied,
+// code_copied…); copies on the MCP setup page are also sent as mcp_setup_copied.
+export function CopyButton({ text, label = "Copy prompt", event = "prompt_copied", props }: { text: string; label?: string; event?: string; props?: EventProps }) {
   const [status, setStatus] = useState("")
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -11,6 +14,10 @@ export function CopyButton({ text, label = "Copy prompt" }: { text: string; labe
     try {
       await navigator.clipboard.writeText(text)
       setStatus("Copied")
+      const area = pageArea(location.pathname)
+      const detail = { ...props, label, area, path: location.pathname, chars: text.length }
+      track(event, detail)
+      if (area === "mcp") track("mcp_setup_copied", detail)
     } catch { setStatus("Copy unavailable — select the text instead") }
     timer.current = setTimeout(() => setStatus(""), 4000)
   }
