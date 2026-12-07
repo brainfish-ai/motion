@@ -18,8 +18,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "playwright": "^1.65.1",
-    "vite": "^8.4.0"
+    "playwright": "^1.65.2",
+    "vite": "^8.4.1"
   },
   "private": true
 }
