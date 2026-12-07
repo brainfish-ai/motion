@@ -1,5 +1,5 @@
 /**
- * examples/benchmarks/city-block.json written as typed TypeScript: the same
+ * examples/city-block.json written as typed TypeScript: the same
  * document (checked by packages/scene/test/ts-examples.test.ts), with the
  * repetitive parts (lamps, building list, car queues) as code.
  *
@@ -70,9 +70,9 @@ const bus = (extra: Node): Node => ({ parent: "bus", ...extra });
 const scene = defineScene({
   version: "0.1",
   meta: {
-    title: "Benchmark: 3D city block (Claude 3.7 artifact)",
+    title: "City block: prefab buildings, traffic lights and cars",
     description:
-      "Hand-written recreation of the Three.js city-block artifact from a viral AI-generated animation: prefab buildings, cars that queue and turn at cycling traffic lights, pedestrians on sidewalk paths, and the original's five shots with hard cuts (13.3 s at 24 fps).",
+      "A small living city block: prefab buildings, cars that queue and turn at cycling traffic lights, pedestrians on sidewalk paths, and five hard-cut shots (13.3 s at 24 fps).",
   },
   seed: 7,
   canvas: { width: 1920, height: 1080, fps: 24 },

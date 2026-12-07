@@ -95,10 +95,6 @@ Splats are opt-in, so the default bundles do not grow:
 - In the browser, `createPlayer` loads the separate `webgpu-splat` or `webgl-splat` bundle for a scene with a `splats` node (or when you pass `splats: true`). They are the authoring bundles plus the splat module and are fetched only then.
 - The small player, the authoring bundle, the standard WebGL2 bundle and the WebXR bundles do not know `splats`. `validate()` in `@motion-sdk/core` uses the authoring bundle, so it reports `splats` as an unknown field; `motion-sdk validate` knows it.
 
-## The rain street
-
-`examples/ts/rain-street-splats.ts` rebuilds the rain street's architecture as splat shapes with the moon, neon, doorway and street lamp baked in, samples the woman and the parked sedan (modelled with the kits) as `meshes`, and keeps the passing wagon, the rain and the neon letters as meshes and particles, all under the pixel-art pass. Render it with `motion-sdk render examples/rain-street-splats.json --frame 12 -o frame.png`.
-
 ## Credits
 
 The sampling and baked lighting follow [pixelart-gaussiansplat](https://github.com/cobanov/pixelart-gaussiansplat) and the file formats and projection follow [Spark](https://github.com/sparkjsdev/spark) (both MIT); see `THIRD_PARTY.md`.
