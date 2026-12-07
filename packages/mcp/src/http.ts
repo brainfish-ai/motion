@@ -59,7 +59,7 @@ async function readBody(req: IncomingMessage, max: number): Promise<string | nul
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export function createHttpHandler(factory: () => McpServer, o: HttpOptions = {}) {
+export function createHttpHandler(factory: (req: IncomingMessage) => McpServer, o: HttpOptions = {}) {
   const limit = o.rateLimit ?? 60;
   const maxBody = o.maxBodyBytes ?? 512 * 1024;
   const trustProxy = o.trustProxy ?? true;
@@ -101,7 +101,7 @@ export function createHttpHandler(factory: () => McpServer, o: HttpOptions = {})
       return;
     }
     for (const [k, v] of Object.entries(CORS)) res.setHeader(k, v);
-    const server = factory();
+    const server = factory(req);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => {
       void transport.close();
