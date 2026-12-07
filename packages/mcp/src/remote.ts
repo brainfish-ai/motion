@@ -1,0 +1,121 @@
+/**
+ * The remote server as one Node request handler: MCP over Streamable HTTP at
+ * /mcp behind GitHub sign-in (./auth.ts), plus the OAuth endpoints and
+ * discovery metadata. Used by the Vercel function on motionsdk.dev and by
+ * `motion-sdk-mcp --http --remote`.
+ */
+import type { IncomingMessage, ServerResponse } from "node:http";
+import express from "express";
+import cors from "cors";
+import { authorizationHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/authorize.js";
+import { tokenHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/token.js";
+import { clientRegistrationHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/register.js";
+import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { GitHubOAuthProvider, originOf, PATHS, type GitHubAuthOptions } from "./auth.ts";
+import { createHttpHandler } from "./http.ts";
+
+export interface RemoteOptions {
+  /** Builds a fresh MCP server per request. */
+  server: () => McpServer;
+  /** GitHub sign-in; when undefined the endpoint answers 503 (fail closed). */
+  github?: GitHubAuthOptions;
+  /** MCP requests per minute per GitHub user (default 60; 0 disables). */
+  rateLimit?: number;
+  /** Behind a proxy that sets x-forwarded-* (Vercel). Default true. */
+  trustProxy?: boolean;
+  /** Rate limits on the OAuth endpoints (default on; tests turn them off). */
+  oauthRateLimit?: boolean;
+}
+
+const SCOPES: string[] = [];
+
+export function protectedResourceMetadata(origin: string) {
+  return {
+    resource: `${origin}${PATHS.mcp}`,
+    authorization_servers: [origin],
+    scopes_supported: SCOPES,
+    bearer_methods_supported: ["header"],
+    resource_name: "Motion SDK",
+    resource_documentation: "https://motionsdk.dev/docs/agents/mcp",
+  };
+}
+
+export function authorizationServerMetadata(origin: string) {
+  return {
+    issuer: origin,
+    authorization_endpoint: `${origin}${PATHS.authorize}`,
+    token_endpoint: `${origin}${PATHS.token}`,
+    registration_endpoint: `${origin}${PATHS.register}`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["client_secret_post", "none"],
+    scopes_supported: SCOPES,
+    service_documentation: "https://motionsdk.dev/docs/agents/mcp",
+  };
+}
+
+export function createRemoteHandler(o: RemoteOptions): (req: IncomingMessage, res: ServerResponse) => void {
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", o.trustProxy ?? true);
+  const prmPaths = [PATHS.prm, `${PATHS.prm}${PATHS.mcp}`];
+  const asmPaths = [PATHS.asm, `${PATHS.asm}${PATHS.mcp}`];
+  const mcpPaths = [PATHS.mcp, "/api/mcp"];
+
+  if (!o.github) {
+    const off = (_req: express.Request, res: express.Response) => {
+      res.status(503).set(Object.fromEntries([["cache-control", "no-store"]])).json({ error: "temporarily_unavailable", error_description: "GitHub sign-in is not configured on this deployment (GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)." });
+    };
+    app.all([...mcpPaths, ...prmPaths, ...asmPaths, PATHS.authorize, PATHS.token, PATHS.register, PATHS.callback], cors(), off);
+    return app as unknown as (req: IncomingMessage, res: ServerResponse) => void;
+  }
+
+  const provider = new GitHubOAuthProvider(o.github);
+  const origin = (req: IncomingMessage) => originOf(req, o.github!.publicUrl);
+  const limit = o.oauthRateLimit === false ? { rateLimit: false as const } : {};
+
+  app.get(prmPaths, cors(), (req, res) => {
+    res.set("cache-control", "public, max-age=300").json(protectedResourceMetadata(origin(req)));
+  });
+  app.get(asmPaths, cors(), (req, res) => {
+    res.set("cache-control", "public, max-age=300").json(authorizationServerMetadata(origin(req)));
+  });
+  app.use(PATHS.authorize, authorizationHandler({ provider, ...limit }));
+  app.use(PATHS.token, tokenHandler({ provider, ...limit }));
+  app.use(PATHS.register, clientRegistrationHandler({ clientsStore: provider.clientsStore, clientSecretExpirySeconds: 0, ...limit }));
+  app.get(PATHS.callback, (req, res) => void provider.callback(req, res));
+
+  const mcp = createHttpHandler(o.server, {
+    rateLimit: o.rateLimit ?? 60,
+    trustProxy: o.trustProxy ?? true,
+    rateKey: (req) => {
+      const login = (req as IncomingMessage & { auth?: AuthInfo }).auth?.extra?.login;
+      return login ? `github:${login}` : undefined;
+    },
+  });
+  app.all(mcpPaths, async (req, res) => {
+    if (req.method === "OPTIONS") return void mcp(req, res);
+    const o2 = origin(req);
+    const challenge = (error: string, description: string) => {
+      res.status(401)
+        .set("www-authenticate", `Bearer error="${error}", error_description="${description}", resource_metadata="${o2}${PATHS.prm}${PATHS.mcp}"`)
+        .set("access-control-allow-origin", "*")
+        .set("access-control-expose-headers", "www-authenticate, mcp-session-id, mcp-protocol-version")
+        .json({ error, error_description: description });
+    };
+    const m = (req.headers.authorization ?? "").match(/^Bearer\s+(\S+)$/i);
+    if (!m) return challenge("invalid_token", "Sign in with GitHub: this server requires a bearer token");
+    let auth: AuthInfo;
+    try {
+      auth = await provider.verifyAccessToken(m[1]);
+    } catch {
+      return challenge("invalid_token", "Invalid or expired access token");
+    }
+    if (auth.resource && auth.resource.href !== `${o2}${PATHS.mcp}`) return challenge("invalid_token", "Token was issued for another resource");
+    (req as unknown as { auth: AuthInfo }).auth = auth;
+    await mcp(req, res);
+  });
+  return app as unknown as (req: IncomingMessage, res: ServerResponse) => void;
+}

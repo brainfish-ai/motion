@@ -10,3 +10,4 @@ node_modules/
 /.web-tools
 tools/scene-model/.work/
 tools/scene-model/__pycache__/
+/packages/mcp/dist/
