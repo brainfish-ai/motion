@@ -396,7 +396,7 @@ test.describe("playground", () => {
     for (const [name, t] of Object.entries(shots)) {
       await page.evaluate((t) => window.motion.player!.seek(t), t);
       await page.waitForFunction((f) => window.motion.frames > f + 1, await page.evaluate(() => window.motion.frames), { timeout: 90_000 });
-      const png = await stillShot(page, "main", { path: join(outDir, `${backend}-film-${name}.png`) });
+      const png = await stillShot(page, "main", { path: join(outDir, `${backend}-film-${name}.png`), pause: true });
       expect(lumaSpread(png)).toBeGreaterThan(8);
       frames[name] = readFileSync(join(outDir, `${backend}-film-${name}.png`));
     }
