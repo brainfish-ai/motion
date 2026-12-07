@@ -116,7 +116,18 @@ test("typecheck_scene catches spec mistakes without running code", async () => {
   const bad = textOf(await c.callTool({ name: "typecheck_scene", arguments: { code: ORB_TS.replace("sphere: { radius", "spher: { radius") } }));
   assert.match(bad, /TS2561|TS2353/);
   assert.match(bad, /sphere/);
-  const film = textOf(await c.callTool({ name: "typecheck_scene", arguments: { code: content.examples.find((e) => e.id === "film-little-star")!.source, files: { "./pip-character.ts": content.examples.find((e) => e.id === "pip-character")!.source } } }));
+  // A multi-file example: pass every sibling module it imports (read from its
+  // import lines, so the test follows the example when its helpers change).
+  const source = (id: string) => content.examples.find((e) => e.id === id)?.source;
+  const filmCode = source("film-little-star")!;
+  const files: Record<string, string> = {};
+  for (const [, spec, id] of filmCode.matchAll(/from "(\.\/([\w-]+)\.ts)"/g)) {
+    const dep = source(id);
+    assert.ok(dep, `film-little-star imports ${spec}, which isn't an example source`);
+    files[spec] = dep;
+  }
+  assert.ok(Object.keys(files).length > 0, "film-little-star should import at least one sibling module");
+  const film = textOf(await c.callTool({ name: "typecheck_scene", arguments: { code: filmCode, files } }));
   assert.match(film, /^OK/);
   await c.close();
 });
