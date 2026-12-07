@@ -381,7 +381,7 @@ test.describe("playground", () => {
     // no procedural clouds, and a tiny flat normal map instead of the fur texture.
     delete film.post;
     for (const light of Object.values(film.lighting?.lights ?? {}) as Record<string, { cast_shadows?: boolean }>[]) {
-      for (const kind of Object.values(light)) if (kind && typeof kind === "object") kind.cast_shadows = false;
+      for (const kind of Object.values(light)) if (kind && typeof kind === "object" && "cast_shadows" in kind) kind.cast_shadows = false;
     }
     delete film.environment?.background?.sky?.clouds;
     if (film.textures?.fox_fur) film.textures.fox_fur.src = FLAT_NORMAL;
