@@ -62,6 +62,9 @@ async function open(page: Page, backend: string, example: string, extra = "") {
   return errors;
 }
 
+/** A 4x4 flat normal map (rgb 128,128,255) as a PNG data URI. */
+const FLAT_NORMAL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGNoaPgPRwzEcQA20R/x6taOpAAAAABJRU5ErkJggg==";
+
 async function shoot(page: Page, name: string) {
   const png = await page.locator("main").screenshot({ path: join(outDir, `${name}.png`) });
   return lumaSpread(png);
@@ -358,6 +361,8 @@ test.describe("playground", () => {
     // instanced set dressing (grass, flowers, bushes): this test is about the
     // cuts (sets and takes switching on the timeline).
     test.setTimeout(360_000);
+    // Render small: the software rasteriser's cost scales with the pixel count.
+    await page.setViewportSize({ width: 640, height: 360 });
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");
     const repo = join(import.meta.dirname, "..", "..", "..");
@@ -372,7 +377,14 @@ test.describe("playground", () => {
       });
     });
     const film = JSON.parse(readFileSync(join(repo, "examples", "film-little-star.json"), "utf8"));
+    // Keep the cuts, drop the expensive look: no post stack, no shadow passes,
+    // no procedural clouds, and a tiny flat normal map instead of the fur texture.
     delete film.post;
+    for (const light of Object.values(film.lighting?.lights ?? {}) as Record<string, { cast_shadows?: boolean }>[]) {
+      for (const kind of Object.values(light)) if (kind && typeof kind === "object") kind.cast_shadows = false;
+    }
+    delete film.environment?.background?.sky?.clouds;
+    if (film.textures?.fox_fur) film.textures.fox_fur.src = FLAT_NORMAL;
     for (const node of Object.values(film.nodes) as { particles?: unknown }[]) delete node.particles;
     for (const [id, node] of Object.entries(film.nodes) as [string, { mesh?: { instances?: unknown } }][]) if (node.mesh?.instances) delete film.nodes[id];
     await page.evaluate((s) => window.motion.player!.load(s), film);
