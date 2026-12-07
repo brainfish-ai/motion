@@ -52,6 +52,8 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -112,6 +114,9 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
             echo "::error::Missing Vercel secrets. Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID in GitHub repository secrets."
@@ -119,9 +124,9 @@ jobs:
           fi
 
           PROD_FLAG=""
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
             PROD_FLAG="--prod"
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.environment }}" = "production" ]; then
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$TARGET_ENV" = "production" ]; then
             PROD_FLAG="--prod"
           fi
 
@@ -135,7 +140,9 @@ jobs:
           echo "Deployed to $URL"
 
       - name: Write deployment summary
+        env:
+          DEPLOY_URL: ${{ steps.vercel.outputs.url }}
         run: |
           echo "### Website deployed to Vercel" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **URL**: ${{ steps.vercel.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **URL**: $DEPLOY_URL" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Source**: \`apps/docs/out\`" >> "$GITHUB_STEP_SUMMARY"
