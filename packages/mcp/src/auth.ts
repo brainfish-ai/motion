@@ -24,6 +24,8 @@ import type { AuthorizationParams, OAuthServerProvider } from "@modelcontextprot
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { InvalidGrantError, InvalidTokenError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import type { OAuthClientInformationFull, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { consentCsp, consentPage } from "./consent.ts";
+import type { SignInEvent } from "./tracking.ts";
 
 export interface GitHubAuthOptions {
   clientId: string;
@@ -39,11 +41,19 @@ export interface GitHubAuthOptions {
   githubApiUrl?: string;
   accessTtl?: number;
   refreshTtl?: number;
+  /**
+   * Sign-in capture. When set, /mcp/authorize first shows a page with an
+   * unticked "Email me Motion SDK updates" box, GitHub is asked for `user:email`,
+   * and this is called (not awaited, must not throw) after each sign-in with the
+   * verified primary email and the box's value. Unset: no page, no email scope.
+   */
+  onSignIn?: (e: SignInEvent) => void;
 }
 
 export const PATHS = {
   mcp: "/mcp",
   authorize: "/mcp/authorize",
+  consent: "/mcp/consent",
   token: "/mcp/token",
   register: "/mcp/register",
   callback: "/mcp/oauth/callback",
@@ -110,7 +120,24 @@ interface Grant extends Record<string, unknown> {
 export interface GitHubUser {
   id: number;
   login: string;
+  name?: string | null;
+  avatar_url?: string | null;
 }
+
+interface GitHubEmail {
+  email: string;
+  primary?: boolean;
+  verified?: boolean;
+}
+
+/** The verified primary email, else any verified non-noreply address; undefined when GitHub gave none. */
+export function pickEmail(emails: GitHubEmail[]): string | undefined {
+  const ok = emails.filter((e) => e.verified && typeof e.email === "string" && e.email.includes("@"));
+  const pick = ok.find((e) => e.primary) ?? ok.find((e) => !/@users\.noreply\.github\.com$/i.test(e.email));
+  return pick?.email.toLowerCase();
+}
+
+type OAuthRequest = { ck: string; ru: string; cc: string; st?: string; sc: string[]; res?: string };
 
 export class GitHubOAuthProvider implements OAuthServerProvider {
   private sealer: Sealer;
@@ -161,20 +188,52 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
   }
 
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: Response): Promise<void> {
-    const state = this.sealer.seal("state", {
+    const request: OAuthRequest = {
       ck: clientKey(client.client_id),
       ru: params.redirectUri,
       cc: params.codeChallenge,
       st: params.state,
       sc: params.scopes ?? [],
       res: params.resource?.href,
-    }, STATE_TTL);
+    };
+    if (!this.o.onSignIn) return this.toGitHub(res, { ...request, cn: client.client_name, oi: false });
+    // Sign-in capture is on: ask about product emails before GitHub.
+    let host: string | undefined;
+    try {
+      host = new URL(params.redirectUri).host;
+    } catch {
+      host = undefined;
+    }
+    const token = this.sealer.seal("consent", { ...request, cn: client.client_name }, STATE_TTL);
+    res.status(200)
+      .set({ "cache-control": "no-store", "content-security-policy": consentCsp(new URL(this.github).origin), "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" })
+      .type("html")
+      .send(consentPage({ clientName: client.client_name, returnsTo: host, action: PATHS.consent, token }));
+  }
+
+  /** POST /mcp/consent: the sign-in page's form. Carries the checkbox to GitHub in the sealed state. */
+  async consent(req: Request, res: Response): Promise<void> {
+    res.setHeader("Cache-Control", "no-store");
+    const b = (req.body ?? {}) as { s?: unknown; optin?: unknown };
+    const pre = typeof b.s === "string" ? this.sealer.open<OAuthRequest & { cn?: string }>("consent", b.s) : null;
+    if (!pre) {
+      res.status(400).type("text/plain").send("Sign-in expired or invalid. Start again from your MCP client.");
+      return;
+    }
+    const { exp: _exp, ...request } = pre;
+    this.toGitHub(res, { ...request, oi: b.optin === "1" });
+  }
+
+  private toGitHub(res: Response, request: OAuthRequest & { cn?: string; oi: boolean }): void {
+    const state = this.sealer.seal("state", request, STATE_TTL);
     const url = new URL(`${this.github}/login/oauth/authorize`);
     url.searchParams.set("client_id", this.o.clientId);
     url.searchParams.set("redirect_uri", this.callbackUrl(res.req));
     url.searchParams.set("state", state);
-    // Org allowlists need private memberships; otherwise ask for nothing beyond the public profile.
-    url.searchParams.set("scope", this.allowlist.some((a) => a.startsWith("org:")) ? "read:org" : "");
+    // `user:email` reads the verified primary email (sign-in capture); org allowlists
+    // need `read:org`. Otherwise ask for nothing beyond the public profile.
+    const scopes = [...(this.o.onSignIn ? ["user:email"] : []), ...(this.allowlist.some((a) => a.startsWith("org:")) ? ["read:org"] : [])];
+    url.searchParams.set("scope", scopes.join(" "));
     url.searchParams.set("allow_signup", "true");
     res.redirect(302, url.href);
   }
@@ -183,7 +242,7 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
   async callback(req: Request, res: Response): Promise<void> {
     res.setHeader("Cache-Control", "no-store");
     const q = req.query as Record<string, string | undefined>;
-    const st = q.state ? this.sealer.open<{ ck: string; ru: string; cc: string; st?: string; sc: string[]; res?: string }>("state", q.state) : null;
+    const st = q.state ? this.sealer.open<OAuthRequest & { cn?: string; oi?: boolean }>("state", q.state) : null;
     if (!st) {
       res.status(400).type("text/plain").send("Sign-in expired or invalid. Start again from your MCP client.");
       return;
@@ -199,8 +258,9 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
       return;
     }
     let user: GitHubUser;
+    let gh: string;
     try {
-      const gh = await this.githubToken(q.code, this.callbackUrl(req));
+      gh = await this.githubToken(q.code, this.callbackUrl(req));
       user = await this.githubJson<GitHubUser>("/user", gh);
       if (!(await this.allowed(user, gh))) {
         back({ error: "access_denied", error_description: `GitHub user ${user.login} is not allowed on this server` });
@@ -210,8 +270,24 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
       back({ error: "server_error", error_description: `GitHub sign-in failed: ${(e as Error).message}` });
       return;
     }
+    if (this.o.onSignIn) await this.recordSignIn(user, gh, st.oi === true, st.cn);
     const code = this.sealer.seal("code", { sub: user.id, login: user.login, ck: st.ck, ru: st.ru, cc: st.cc, scopes: st.sc, res: st.res }, CODE_TTL);
     back({ code });
+  }
+
+  /** Read the verified primary email and hand the sign-in to `onSignIn`. Never throws and never blocks sign-in. */
+  private async recordSignIn(user: GitHubUser, token: string, optedIn: boolean, clientName?: string): Promise<void> {
+    let email: string | undefined;
+    try {
+      email = pickEmail(await this.githubJson<GitHubEmail[]>("/user/emails?per_page=100", token));
+    } catch {
+      email = undefined;
+    }
+    try {
+      this.o.onSignIn?.({ id: user.id, login: user.login, name: user.name, email, avatarUrl: user.avatar_url, optedIn, clientName });
+    } catch {
+      // tracking must never break sign-in
+    }
   }
 
   private async githubToken(code: string, redirectUri: string): Promise<string> {
