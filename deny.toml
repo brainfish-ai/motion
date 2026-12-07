@@ -1,0 +1,18 @@
+# Supply-chain policy. Run locally with `cargo install cargo-deny --locked && cargo deny check`.
+[advisories]
+version = 2
+# Known and accepted: ttf-parser is unmaintained (RUSTSEC-2026-0192), pulled in by
+# ab_glyph with no fixed upgrade. `cargo audit` reports it as a warning.
+
+[licenses]
+version = 2
+# Permissive licences only. r-efi is MIT OR Apache-2.0 OR LGPL-2.1-or-later (we take MIT).
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "ISC", "Unicode-3.0", "Unlicense", "Zlib", "0BSD"]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
