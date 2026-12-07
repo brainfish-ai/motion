@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://motionsdk.dev/docs
+    about: Guides, the scene reference and the CLI reference. Most usage questions are answered here.
+  - name: Report a security vulnerability
+    url: https://github.com/brainfish-ai/motion/security/advisories/new
+    about: Report security problems privately. Please do not open a public issue.

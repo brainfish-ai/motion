@@ -276,3 +276,7 @@ Building the export crate compiles OpenH264 from source: it needs a C++ compiler
 GPU tests skip when no adapter exists; set `MOTION_SDK_REQUIRE_GPU=1` (CI does, on Mesa lavapipe) to make that a failure.
 
 See [AGENTS.md](AGENTS.md) for principles and rules.
+
+## Contributing
+
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md): dev setup, the checks CI runs, the bundle size caps (never raised in a PR) and DCO sign-off (`git commit -s`, no CLA). Be kind: see the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as described in [SECURITY.md](SECURITY.md). For usage questions, start with the [docs](https://motionsdk.dev/docs); for bugs and feature requests, use the [issue forms](https://github.com/brainfish-ai/motion/issues/new/choose).
