@@ -11,7 +11,7 @@ It has four parts:
 
 The numbers show which pass helped. The agent's own look at the sheet decides what to fix next.
 
-Scope: rigid props built from primitives and material presets. It doesn't add engine primitives, and it doesn't handle characters, cloth or scans.
+Scope: rigid props built from primitives and material presets. It doesn't add engine primitives. For characters and other organic subjects, use [mesh mode](#mesh-mode).
 
 ## Install
 
@@ -42,6 +42,32 @@ console.log(motion.agentsNote()); // paste into AGENTS.md so agents find the ski
 const report = await compare(scene, "reference.png", { sheet: "pass-1.png" });
 console.log(formatReport(report));
 ```
+
+## Mesh Mode
+
+For organic subjects (characters, plush, food), skip the primitive passes. An image-to-3D backend turns the reference into a textured GLB, and `meshModel` imports it as a `model` node with its base colour mapped through scene `textures`.
+
+```bash
+export MOTION_IMG2MESH_CMD="python3 node_modules/@motion-sdk/plugin-img2scene/backends/trellis-hf.py"   # or MOTION_IMG2MESH_URL=https://... (POST image, get GLB)
+```
+
+```ts
+import { meshModel, meshScene, referenceCamera } from "@motion-sdk/plugin-img2scene";
+import { imageToMesh } from "@motion-sdk/plugin-img2scene/node";
+
+await imageToMesh("fox.png", "fox.glb"); // writes fox.glb and fox.basecolor.png
+export const scene = meshScene({
+  reference: { width: 1400, height: 1400 },
+  camera: referenceCamera({ distance: 7.2, elevation: 6, target: [0, 1.05, 0] }),
+  model: meshModel({ src: "fox.glb", texture: "fox.basecolor.png", fit: 2.2 }),
+});
+```
+
+- The backend is any command run as `<command> <input.png> <out.glb>`, or an HTTP endpoint that takes the image as the POST body and returns the GLB (`MOTION_IMG2MESH_TOKEN` is sent as a bearer token).
+- `backends/trellis-hf.py` runs [Microsoft TRELLIS](https://github.com/microsoft/TRELLIS) (MIT code, MIT `microsoft/TRELLIS-image-large` weights) on a public Hugging Face Space with `gradio_client`. It's free but queued, and it uses your `HF_TOKEN` account's ZeroGPU quota. On a stand-in fox it took 45 to 61 s per image and returned a 4.6 to 5.8 MB GLB with a 2048 px texture.
+- `backends/trellis-ssh.sh` runs self-hosted TRELLIS v1 on your own GPU box over SSH (`TRELLIS_HOST`). On a Brev RTX A6000 (48 GB), one pipeline load took 53 s and then each seed took 46 to 48 s. The TRELLIS code and weights are MIT, but its rasterisers (nvdiffrast, diff-gaussian-rasterization) have non-commercial licences, so check them before serving meshes commercially. Try two or three seeds: TRELLIS v1 sometimes returns a flat card instead of a body. From a single image the back is a mirrored guess and the body can come out as a thin relief. Pass extra views of the same subject (`TRELLIS_VIEWS=side.png,back.png`, `--mode stochastic|multidiffusion`) to get real depth and a real back. On an L40 with four views, each seed took 41 to 48 s.
+- Generated meshes are static and unrigged. Animate the node's transform, or rig the GLB and play its clips. `backends/blender_autorig.py` rigs a biped headlessly in Blender 4.x (`blender -b -P backends/blender_autorig.py -- in.glb out.glb rig.json`). It places bones from bounding-box fractions (start from `autorig-biped.example.json`) and uses automatic weights. It averages weights across the split UV-seam vertices that generated meshes have, so seams don't tear, then exports keyed clips as glTF animations. Play gestures as `additive` layers over the idle. `limit` boxes keep a bone's weights in its own region, so an ear can't drag the skull. `backends/blender_mesh_cleanup.py` cuts stray parts out of a generated mesh, such as an extra tail when the input views disagree. You give it bounding-box fractions; it fills and smooths the hole and textures the patch with the colour around it. Patches over large or detailed areas still show, so try another seed first. Busy backgrounds come back as geometry, so cut the subject out first.
+- Nothing goes into the engine or player bundles.
 
 ## Demos
 

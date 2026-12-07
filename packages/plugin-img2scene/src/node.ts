@@ -115,3 +115,6 @@ export function formatReport(r: CompareReport): string {
   if (r.sheet) lines.push(`sheet: ${r.sheet} (reference | render | overlay: green both, red missing, blue extra)`);
   return lines.join("\n");
 }
+
+export { extractBaseColor, imageToMesh, parseGlb } from "./mesh-node.ts";
+export type { GlbInfo, ImageToMeshOptions, ImageToMeshResult } from "./mesh-node.ts";

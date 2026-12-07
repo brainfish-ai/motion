@@ -1,7 +1,7 @@
 {
   "name": "@motion-sdk/plugin-img2scene",
   "version": "0.1.0",
-  "description": "Motion SDK plugin: rebuild a hard-surface prop from a reference photo as a typed scene, and compare renders with the photo (silhouette IoU, palette ΔE, pHash, a side-by-side sheet).",
+  "description": "Motion SDK plugin: rebuild a hard-surface prop from a reference photo as a typed scene, and compare renders with the photo (silhouette IoU, palette ΔE, pHash, a side-by-side sheet). Mesh mode imports a generated image-to-3D GLB (e.g. TRELLIS) as a scene model.",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
@@ -27,6 +27,7 @@
   "files": [
     "src",
     "skills",
+    "backends",
     "README.md"
   ],
   "sideEffects": false,
