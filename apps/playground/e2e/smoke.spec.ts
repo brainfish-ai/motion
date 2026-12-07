@@ -397,8 +397,18 @@ test.describe("playground", () => {
       await page.waitForFunction((f) => window.motion.frames > f + 1, await page.evaluate(() => window.motion.frames), { timeout: 90_000 });
       // A clipped page screenshot: SwiftShader's slow frames can keep the locator's
       // "element is stable" check from ever settling on WebGL2.
+      // Stop the render loop while capturing so the compositor can catch up; the
+      // last presented frame stays on the canvas.
+      await page.evaluate(() => {
+        const p = window.motion.player as unknown as { raf: number };
+        cancelAnimationFrame(p.raf);
+      });
       const box = (await page.locator("main").boundingBox())!;
       const png = await page.screenshot({ path: join(outDir, `${backend}-film-${name}.png`), clip: box, timeout: 90_000 });
+      await page.evaluate(() => {
+        const p = window.motion.player as unknown as { raf: number; tick: FrameRequestCallback };
+        p.raf = requestAnimationFrame(p.tick);
+      });
       expect(lumaSpread(png)).toBeGreaterThan(8);
       frames[name] = readFileSync(join(outDir, `${backend}-film-${name}.png`));
     }
