@@ -395,7 +395,11 @@ test.describe("playground", () => {
     for (const [name, t] of Object.entries(shots)) {
       await page.evaluate((t) => window.motion.player!.seek(t), t);
       await page.waitForFunction((f) => window.motion.frames > f + 1, await page.evaluate(() => window.motion.frames), { timeout: 90_000 });
-      expect(await shoot(page, `${backend}-film-${name}`)).toBeGreaterThan(8);
+      // A clipped page screenshot: SwiftShader's slow frames can keep the locator's
+      // "element is stable" check from ever settling on WebGL2.
+      const box = (await page.locator("main").boundingBox())!;
+      const png = await page.screenshot({ path: join(outDir, `${backend}-film-${name}.png`), clip: box, timeout: 90_000 });
+      expect(lumaSpread(png)).toBeGreaterThan(8);
       frames[name] = readFileSync(join(outDir, `${backend}-film-${name}.png`));
     }
     // Every cut shows a different setup.
