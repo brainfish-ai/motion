@@ -5,14 +5,14 @@
 // issued token. Needs `npm run build -w @motion-sdk/mcp` (dist/content.json).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
-import { GitHubOAuthProvider, parseAllowlist, type GitHubAuthOptions } from "../src/auth.ts";
+import { checkPublicUrl, GitHubOAuthProvider, githubAuthFromEnv, parseAllowlist, type GitHubAuthOptions } from "../src/auth.ts";
 import { loadContent, loadValidator } from "../src/node.ts";
 import { createRemoteHandler } from "../src/remote.ts";
 import { createMotionServer } from "../src/server.ts";
@@ -76,19 +76,19 @@ async function listen(s: Server): Promise<string> {
 }
 const ghUrl = await listen(github);
 
-function remote(extra: Partial<GitHubAuthOptions> = {}, rateLimit = 0) {
-  const opts: GitHubAuthOptions = { clientId: gh.clientId, clientSecret: gh.clientSecret, githubUrl: ghUrl, githubApiUrl: ghUrl, ...extra };
-  const handler = createRemoteHandler({ server: () => createMotionServer({ mode: "remote", content, validator }), github: opts, rateLimit, trustProxy: false, oauthRateLimit: false });
-  return { server: createServer((req, res) => handler(req, res)), provider: new GitHubOAuthProvider(opts) };
-}
+const SEAL = "test-sealing-secret-0123456789abcdef";
 
 const servers: Server[] = [github];
 after(() => servers.forEach((s) => s.close()));
 async function start(extra: Partial<GitHubAuthOptions> = {}, rateLimit = 0) {
-  const r = remote(extra, rateLimit);
-  servers.push(r.server);
-  const origin = await listen(r.server);
-  return { origin, mcp: `${origin}/mcp`, provider: r.provider };
+  // The public URL must be the server's own origin, so listen first and build the handler after.
+  let handler: (req: IncomingMessage, res: ServerResponse) => void = () => undefined;
+  const server = createServer((req, res) => handler(req, res));
+  servers.push(server);
+  const origin = await listen(server);
+  const opts: GitHubAuthOptions = { clientId: gh.clientId, clientSecret: gh.clientSecret, githubUrl: ghUrl, githubApiUrl: ghUrl, secret: SEAL, publicUrl: origin, ...extra };
+  handler = createRemoteHandler({ server: () => createMotionServer({ mode: "remote", content, validator }), github: opts, rateLimit, trustProxy: false, oauthRateLimit: false });
+  return { origin, mcp: `${origin}/mcp`, provider: new GitHubOAuthProvider(opts) };
 }
 
 // --- an MCP client's OAuth state, in memory, with a scripted browser --------
@@ -112,12 +112,26 @@ class MemoryAuth implements OAuthClientProvider {
   codeVerifier() { return this.verifier; }
 }
 
+/** A tiny cookie jar: the browser keeps the sign-in binding cookie between redirects. */
+function cookieHeader(jar: Map<string, string>): Record<string, string> {
+  return jar.size ? { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") } : {};
+}
+function storeCookies(jar: Map<string, string>, r: Response) {
+  for (const c of r.headers.getSetCookie()) {
+    const [pair, ...attrs] = c.split(";");
+    const [k, ...v] = pair.split("=");
+    if (attrs.some((a) => /^\s*max-age=0\s*$/i.test(a))) jar.delete(k.trim());
+    else jar.set(k.trim(), v.join("="));
+  }
+}
+
 /** Follow redirects like a browser until we land on the client's redirect URI. */
-async function browse(start: URL, stopAt: string): Promise<URL> {
+async function browse(start: URL, stopAt: string, jar: Map<string, string> = new Map()): Promise<URL> {
   let url = start.href;
   for (let i = 0; i < 6; i++) {
     if (url.startsWith(stopAt)) return new URL(url);
-    const r = await fetch(url, { redirect: "manual" });
+    const r = await fetch(url, { redirect: "manual", headers: cookieHeader(jar) });
+    storeCookies(jar, r);
     const loc = r.headers.get("location");
     if (!loc) throw new Error(`no redirect from ${url}: ${r.status} ${await r.text()}`);
     url = new URL(loc, url).href;
@@ -209,7 +223,7 @@ test("tokens are bound to the resource and can't be forged", async () => {
   const call = (tok: string) => fetch(mcp, { method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) });
   assert.equal((await call(provider.mintAccessToken({ id: 1, login: "octocat" }, "c", mcp))).status, 200);
   assert.equal((await call(provider.mintAccessToken({ id: 1, login: "octocat" }, "c", "https://elsewhere.example/mcp"))).status, 401);
-  const forged = new GitHubOAuthProvider({ clientId: "x", clientSecret: "another-secret" }).mintAccessToken({ id: 1, login: "octocat" });
+  const forged = new GitHubOAuthProvider({ clientId: "x", clientSecret: "another-secret", secret: "a-different-sealing-secret-abcdef012345", publicUrl: "http://127.0.0.1:1" }).mintAccessToken({ id: 1, login: "octocat" });
   assert.equal((await call(forged)).status, 401);
 });
 
@@ -257,4 +271,49 @@ test("without GitHub credentials the remote server fails closed", async () => {
   const r = await fetch(`${origin}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) });
   assert.equal(r.status, 503);
   assert.match(((await r.json() as any) as { error_description: string }).error_description, /GITHUB_CLIENT_ID/);
+});
+
+test("a sign-in callback minted in another browser is refused (login CSRF)", async () => {
+  const { mcp } = await start();
+  const auth = new MemoryAuth();
+  const c = new Client({ name: "t", version: "0" });
+  await assert.rejects(c.connect(new StreamableHTTPClientTransport(new URL(mcp), { authProvider: auth })), UnauthorizedError);
+  // The attacker's browser starts the sign-in and keeps its cookie...
+  const attacker = new Map<string, string>();
+  const toGitHub = await fetch(auth.authUrl!, { redirect: "manual" });
+  storeCookies(attacker, toGitHub);
+  assert.ok(attacker.size === 1, "the sign-in sets a binding cookie");
+  const cookie = toGitHub.headers.getSetCookie()[0];
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /SameSite=Lax/i);
+  const fromGitHub = await fetch(toGitHub.headers.get("location")!, { redirect: "manual" });
+  const callback = fromGitHub.headers.get("location")!;
+  // ...and lures a victim onto the callback URL. No cookie, or a different one: refused.
+  assert.equal((await fetch(callback, { redirect: "manual" })).status, 400);
+  assert.equal((await fetch(callback, { redirect: "manual", headers: { cookie: "motion_mcp_bind=not-the-nonce" } })).status, 400);
+  // The browser that started it completes normally.
+  const ok = await fetch(callback, { redirect: "manual", headers: cookieHeader(attacker) });
+  assert.equal(ok.status, 302);
+  assert.match(ok.headers.get("location") ?? "", /[?&]code=/);
+});
+
+test("the public URL and sealing secret are required, and request headers are not trusted", async () => {
+  assert.equal(githubAuthFromEnv({}), undefined, "no client id or secret: sign-in is off");
+  const base = { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret" };
+  assert.throws(() => githubAuthFromEnv({ ...base, MOTION_MCP_PUBLIC_URL: "https://motionsdk.dev" }), /MOTION_MCP_AUTH_SECRET/);
+  assert.throws(() => githubAuthFromEnv({ ...base, MOTION_MCP_AUTH_SECRET: SEAL }), /MOTION_MCP_PUBLIC_URL/);
+  const ok = githubAuthFromEnv({ ...base, MOTION_MCP_AUTH_SECRET: SEAL, MOTION_MCP_PUBLIC_URL: "https://motionsdk.dev/" });
+  assert.equal(ok?.publicUrl, "https://motionsdk.dev");
+  assert.equal(ok?.secret, SEAL);
+  assert.equal(checkPublicUrl("http://localhost:3333"), "http://localhost:3333");
+  for (const bad of ["http://motionsdk.dev", "motionsdk.dev", "https://motionsdk.dev/mcp", "https://user:pw@motionsdk.dev", "ftp://x.dev"]) {
+    assert.throws(() => checkPublicUrl(bad), Error, bad);
+  }
+  assert.throws(() => new GitHubOAuthProvider({ clientId: "x", clientSecret: "y", secret: "", publicUrl: "https://motionsdk.dev" }), /MOTION_MCP_AUTH_SECRET/);
+  // Forwarded host headers do not change what the server advertises.
+  const { origin } = await start();
+  const meta = await fetch(`${origin}/.well-known/oauth-authorization-server`, { headers: { "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" } });
+  const text = await meta.text();
+  assert.ok(!text.includes("evil.example"));
+  assert.equal((JSON.parse(text) as { issuer: string }).issuer, origin);
 });

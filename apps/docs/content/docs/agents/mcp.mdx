@@ -145,9 +145,9 @@ Create a GitHub OAuth App with the callback `https://<host>/mcp/oauth/callback`,
 | --- | --- |
 | `GITHUB_CLIENT_ID` | The OAuth App's client ID. Required: without it and the secret, every MCP and OAuth endpoint answers 503. |
 | `GITHUB_CLIENT_SECRET` | The OAuth App's client secret. Required. |
-| `MOTION_MCP_PUBLIC_URL` | The public origin, e.g. `https://motionsdk.dev`. Default: the request's host. |
+| `MOTION_MCP_PUBLIC_URL` | Required with sign-in. The public origin, e.g. `https://motionsdk.dev` (https; http only for localhost). Redirect URIs and metadata are built from it, never from `Host` or `X-Forwarded-*` headers. |
 | `MOTION_MCP_ALLOWLIST` | Optional. GitHub logins and `org:<name>` entries, comma separated. Unset, any GitHub account can sign in. |
-| `MOTION_MCP_AUTH_SECRET` | Optional. Key for the server's sealed tokens and client registrations. Default: derived from `GITHUB_CLIENT_SECRET`. Changing it signs everyone out. |
+| `MOTION_MCP_AUTH_SECRET` | Required with sign-in. A long random string: the key for the server's sealed tokens and client registrations. Keep it separate from `GITHUB_CLIENT_SECRET`. Changing it signs everyone out. |
 | `MOTION_MCP_RATE_LIMIT` | MCP requests per minute per GitHub account, per instance. Default `60`. |
 | `RESEND_API_KEY`, `MOTION_MCP_RESEND_AUDIENCE_ID` | Optional. A Resend API key with full access and the id of the Resend segment (audience) sign-ins are added to. Both are needed. Without them, no contacts are saved. |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | Optional. A PostHog project API key (also read from `NEXT_PUBLIC_POSTHOG_KEY`) and the ingest host, default `https://us.i.posthog.com`. Without a key, no events are sent. |

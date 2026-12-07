@@ -10,13 +10,13 @@
  * orgs, for an org allowlist) and is never stored or returned.
  *
  * Stateless: registered clients, authorization codes and tokens are sealed
- * (AES-256-GCM) with a key from MOTION_MCP_AUTH_SECRET, or derived from
- * GITHUB_CLIENT_SECRET when that is unset. No database or KV. The trade-off:
+ * (AES-256-GCM) with a key from MOTION_MCP_AUTH_SECRET (required: it is never
+ * derived from the GitHub client secret). No database or KV. The trade-off:
  * a code can't be marked used, so codes live 2 minutes and need the PKCE
  * verifier, and tokens can't be revoked before they expire (access 1 hour,
  * refresh 7 days; rotating the secret revokes everything).
  */
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Request, Response } from "express";
 import type { OAuthRegisteredClientsStore } from "@modelcontextprotocol/sdk/server/auth/clients.js";
@@ -30,12 +30,16 @@ import type { SignInEvent } from "./tracking.ts";
 export interface GitHubAuthOptions {
   clientId: string;
   clientSecret: string;
-  /** Sealing key material (default: derived from clientSecret). */
-  secret?: string;
+  /** Sealing key material (MOTION_MCP_AUTH_SECRET). Required; keep it independent of clientSecret. */
+  secret: string;
   /** Allowed GitHub logins and `org:<name>` entries; empty allows any GitHub user. */
   allowlist?: string[];
-  /** Fixed public origin, e.g. https://motionsdk.dev (default: from the request's host). */
-  publicUrl?: string;
+  /**
+   * The server's public origin, e.g. https://motionsdk.dev (MOTION_MCP_PUBLIC_URL). Required:
+   * redirect URIs and metadata are built from it, never from request headers. https, or
+   * http on a loopback host for local development.
+   */
+  publicUrl: string;
   /** GitHub web and API origins (tests point these at a mock). */
   githubUrl?: string;
   githubApiUrl?: string;
@@ -69,16 +73,42 @@ export function parseAllowlist(value: string | undefined): string[] {
   return (value ?? "").split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
 }
 
-/** The public origin of a request: the configured URL, else the (forwarded) host. */
-export function originOf(req: IncomingMessage, publicUrl?: string): string {
-  if (publicUrl) return publicUrl.replace(/\/+$/, "");
-  const h = req.headers;
-  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.split(",")[0]?.trim();
-  const host = first(h["x-forwarded-host"]) ?? first(h.host) ?? "localhost";
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
-  const proto = first(h["x-forwarded-proto"]) ?? (local ? "http" : "https");
-  return `${proto}://${host}`;
+/** The public origin: always the configured URL. Request headers (Host, X-Forwarded-*) are never trusted. */
+export function originOf(_req: IncomingMessage, publicUrl: string): string {
+  return publicUrl.replace(/\/+$/, "");
 }
+
+const isLoopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+
+/** Validate MOTION_MCP_PUBLIC_URL: an origin over https (http only on a loopback host). Returns it without a trailing slash. */
+export function checkPublicUrl(value: string): string {
+  let u: URL;
+  try {
+    u = new URL(value);
+  } catch {
+    throw new Error("MOTION_MCP_PUBLIC_URL must be a URL such as https://motionsdk.dev");
+  }
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && isLoopback(u.hostname))) {
+    throw new Error("MOTION_MCP_PUBLIC_URL must use https (http is only allowed for localhost)");
+  }
+  if (u.username || u.password || u.search || u.hash || (u.pathname !== "/" && u.pathname !== "")) {
+    throw new Error("MOTION_MCP_PUBLIC_URL must be an origin only, e.g. https://motionsdk.dev");
+  }
+  return u.origin;
+}
+
+/** Name of the cookie that ties a callback to the browser that started the sign-in. */
+const bindCookie = (secure: boolean) => (secure ? "__Host-motion_mcp_bind" : "motion_mcp_bind");
+
+function readCookie(req: IncomingMessage, name: string): string | undefined {
+  for (const part of (req.headers.cookie ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return undefined;
+}
+
+const sameValue = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 class Sealer {
   private key: Buffer;
@@ -149,8 +179,10 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
   readonly o: GitHubAuthOptions;
 
   constructor(o: GitHubAuthOptions) {
-    this.o = o;
-    this.sealer = new Sealer(o.secret || `github:${o.clientSecret}`);
+    if (!o.secret?.trim()) throw new Error("MOTION_MCP_AUTH_SECRET is required (it seals client ids, codes and tokens)");
+    if (!o.publicUrl?.trim()) throw new Error("MOTION_MCP_PUBLIC_URL is required (the server's public https origin)");
+    this.o = { ...o, publicUrl: checkPublicUrl(o.publicUrl.trim()) };
+    this.sealer = new Sealer(o.secret);
     this.allowlist = (o.allowlist ?? []).map((s) => s.toLowerCase());
     this.github = (o.githubUrl ?? "https://github.com").replace(/\/+$/, "");
     this.api = (o.githubApiUrl ?? "https://api.github.com").replace(/\/+$/, "");
@@ -225,7 +257,13 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
   }
 
   private toGitHub(res: Response, request: OAuthRequest & { cn?: string; oi: boolean }): void {
-    const state = this.sealer.seal("state", request, STATE_TTL);
+    // Bind the sign-in to this browser: the state carries a nonce and the same nonce is set
+    // as a cookie, which the callback must present. A callback URL minted by someone else
+    // (login CSRF) arrives without the cookie and is refused.
+    const nonce = randomBytes(18).toString("base64url");
+    const secure = this.o.publicUrl.startsWith("https:");
+    res.append("Set-Cookie", `${bindCookie(secure)}=${nonce}; Max-Age=${STATE_TTL}; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`);
+    const state = this.sealer.seal("state", { ...request, nn: nonce }, STATE_TTL);
     const url = new URL(`${this.github}/login/oauth/authorize`);
     url.searchParams.set("client_id", this.o.clientId);
     url.searchParams.set("redirect_uri", this.callbackUrl(res.req));
@@ -242,9 +280,17 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
   async callback(req: Request, res: Response): Promise<void> {
     res.setHeader("Cache-Control", "no-store");
     const q = req.query as Record<string, string | undefined>;
-    const st = q.state ? this.sealer.open<OAuthRequest & { cn?: string; oi?: boolean }>("state", q.state) : null;
+    const st = q.state ? this.sealer.open<OAuthRequest & { cn?: string; oi?: boolean; nn?: string }>("state", q.state) : null;
     if (!st) {
       res.status(400).type("text/plain").send("Sign-in expired or invalid. Start again from your MCP client.");
+      return;
+    }
+    const secure = this.o.publicUrl.startsWith("https:");
+    const bound = readCookie(req, bindCookie(secure));
+    // Single use: clear the cookie whatever happens next.
+    res.append("Set-Cookie", `${bindCookie(secure)}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`);
+    if (!st.nn || !bound || !sameValue(st.nn, bound)) {
+      res.status(400).type("text/plain").send("This sign-in was not started in this browser. Start again from your MCP client.");
       return;
     }
     const back = (params: Record<string, string>) => {
@@ -372,18 +418,18 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
 
 /**
  * GitHub sign-in from the environment: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
- * and optionally MOTION_MCP_ALLOWLIST, MOTION_MCP_AUTH_SECRET,
- * MOTION_MCP_PUBLIC_URL. Undefined when the client id or secret is missing.
+ * MOTION_MCP_AUTH_SECRET and MOTION_MCP_PUBLIC_URL, and optionally
+ * MOTION_MCP_ALLOWLIST. Undefined when the client id or secret is missing
+ * (sign-in off); throws when sign-in is configured but the auth secret or public
+ * URL is missing, so the server fails closed instead of guessing.
  */
 export function githubAuthFromEnv(env: NodeJS.ProcessEnv = process.env): GitHubAuthOptions | undefined {
   const clientId = env.GITHUB_CLIENT_ID?.trim();
   const clientSecret = env.GITHUB_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return undefined;
-  return {
-    clientId,
-    clientSecret,
-    secret: env.MOTION_MCP_AUTH_SECRET?.trim() || undefined,
-    allowlist: parseAllowlist(env.MOTION_MCP_ALLOWLIST),
-    publicUrl: env.MOTION_MCP_PUBLIC_URL?.trim() || undefined,
-  };
+  const secret = env.MOTION_MCP_AUTH_SECRET?.trim();
+  const publicUrl = env.MOTION_MCP_PUBLIC_URL?.trim();
+  if (!secret) throw new Error("MOTION_MCP_AUTH_SECRET is required when GitHub sign-in is configured");
+  if (!publicUrl) throw new Error("MOTION_MCP_PUBLIC_URL is required when GitHub sign-in is configured (e.g. https://motionsdk.dev)");
+  return { clientId, clientSecret, secret, allowlist: parseAllowlist(env.MOTION_MCP_ALLOWLIST), publicUrl: checkPublicUrl(publicUrl) };
 }
