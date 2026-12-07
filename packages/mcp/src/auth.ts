@@ -87,7 +87,7 @@ class Sealer {
   }
   seal(kind: string, payload: Record<string, unknown>, ttl: number): string {
     const iv = randomBytes(12);
-    const c = createCipheriv("aes-256-gcm", this.key, iv);
+    const c = createCipheriv("aes-256-gcm", this.key, iv, { authTagLength: 16 });
     c.setAAD(Buffer.from(kind));
     const body = Buffer.concat([c.update(JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + ttl })), c.final()]);
     return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64url");
@@ -96,7 +96,7 @@ class Sealer {
     try {
       const buf = Buffer.from(token, "base64url");
       if (buf.length < 29) return null;
-      const d = createDecipheriv("aes-256-gcm", this.key, buf.subarray(0, 12));
+      const d = createDecipheriv("aes-256-gcm", this.key, buf.subarray(0, 12), { authTagLength: 16 });
       d.setAAD(Buffer.from(kind));
       d.setAuthTag(buf.subarray(12, 28));
       const out = JSON.parse(Buffer.concat([d.update(buf.subarray(28)), d.final()]).toString("utf8")) as T & { exp: number };
