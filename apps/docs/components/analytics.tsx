@@ -31,8 +31,12 @@ export function Analytics() {
     async function load() {
       const { posthog, autocapture, historyAutocapture } = await import("@/lib/posthog.bundle.mjs")
       if (cancelled) return
+      const api = apiHost()
       posthog.init(KEY!, {
-        api_host: apiHost(),
+        api_host: api,
+        // The site has trailingSlash: false, so Vercel would 308 "/ingest/e/"
+        // before the rewrite; PostHog takes the same paths without the slash.
+        rewriteRequestPath: api === "/ingest" ? (url) => { if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, ""); return url } : undefined,
         ui_host: HOST.replace(".i.posthog.com", ".posthog.com"),
         // Slim bundle: only autocapture and route-change pageviews are included.
         // No session replay, surveys, flags, toolbar or remote scripts.
