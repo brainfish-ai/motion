@@ -99,7 +99,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers nasm ffmpeg
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build --release -p motion-sdk-cli --locked
+      - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
       - name: Export the viral loop (MP4 via OpenH264, GIF), failing on a loop seam
         run: |
           mkdir -p exports
@@ -118,6 +118,15 @@ jobs:
           grep -q nb_read_frames=180 exports/viral-x-loop.mp4.probe.txt
           grep -q nb_read_frames=90 exports/viral-x-loop.gif.probe.txt
           grep -q codec_name=h264 exports/viral-x-loop.mp4.probe.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
+        env:
+          MOTION_SDK_BIN: ${{ github.workspace }}/target/release/motion-sdk
+        run: npm run build -w @motion-sdk/mcp && npm test -w @motion-sdk/mcp
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -171,6 +180,12 @@ jobs:
       - run: npm run typecheck
       - name: Validate from Node with the authoring wasm (@motion-sdk/core/validate)
         run: npm run test:validate -w @motion-sdk/core
+      - name: MCP server (content, wasm validator, tools in memory, over stdio and Streamable HTTP; remote bundle)
+        run: |
+          npm run build -w @motion-sdk/mcp
+          npm test -w @motion-sdk/mcp
+          node packages/mcp/scripts/build.mjs --remote --remote-out "$RUNNER_TEMP/mcp.mjs"
+          test -s "$RUNNER_TEMP/mcp.mjs"
       - name: WebXR pose math (@motion-sdk/core/xr)
         run: npm run test:xr -w @motion-sdk/core
       - name: Orbit controls (@motion-sdk/core/controls)

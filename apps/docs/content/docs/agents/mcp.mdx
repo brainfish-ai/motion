@@ -1,0 +1,150 @@
+---
+title: MCP Server
+description: Give any MCP client the Motion SDK docs, examples, schema, validator and typechecker, plus local builds and headless renders.
+---
+
+`@motion-sdk/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server for Motion SDK. It runs two ways from one set of tools:
+
+- **Local** over stdio, started by your agent. It has every tool, including the ones that run scene code or the native renderer on your machine.
+- **Remote** at `https://motionsdk.dev/mcp` over Streamable HTTP, behind GitHub sign-in. It has only the read-only tools: docs, examples, schema, validation and typechecking. It never runs your code, reads files or renders.
+
+## Tools
+
+| Tool | Local | Remote | What it does |
+| --- | --- | --- | --- |
+| `search_docs` | yes | yes | Keyword search over every docs page and the agent skills. |
+| `list_docs` | yes | yes | Every page and skill, by section. |
+| `read_doc` | yes | yes | One page or skill as Markdown, the same text as `/docs/<page>.md`. |
+| `list_examples` | yes | yes | The typed example scenes in `examples/ts`. |
+| `get_example` | yes | yes | An example's TypeScript source, or its built scene JSON. |
+| `get_schema` | yes | yes | The scene JSON Schema, one definition at a time. |
+| `validate_scene` | yes | yes | The engine's own validator (compiled to wasm): every issue has a JSON Pointer `path` and a `suggested_fix`. |
+| `typecheck_scene` | yes | yes | Strict TypeScript against `@motion-sdk/scene` and its subpaths, in memory. Nothing runs. |
+| `build_scene` | yes | no | Runs scene code in a child Node process and returns the JSON, validated. |
+| `render_still` | yes | no | Renders one frame headless with the `motion-sdk` CLI and returns the PNG for the agent to look at. |
+| `render_video` | yes | no | Exports an MP4 or GIF with a preset or one of the scene's `exports`. |
+| `img2scene_compare` | yes | no | Scores a render against a reference photo with the [img2scene plugin](/docs/guides/plugins). |
+| `img2scene_mesh` | opt-in | no | Turns an image into a GLB with your image-to-3D backend. Listed only when `MOTION_IMG2MESH_CMD` or `MOTION_IMG2MESH_URL` is set. |
+
+Resources: every docs page as `motion://docs/<page>`, every skill as `motion://skills/<name>`, and the schema as `motion://schema/scene.json`. The `create_scene` prompt walks an agent through the write, check and render loop.
+
+## Run It Locally
+
+Build it in the repository checkout. The render tools need the CLI, and `img2scene_compare` needs the plugin binary next to it.
+
+```bash title="Terminal"
+npm ci
+npm run build -w @motion-sdk/mcp
+cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene   # for render and img2scene tools
+node packages/mcp/dist/cli.js --help
+```
+
+`validate_scene` uses the authoring wasm when it's built (`scripts/build-wasm.sh webgpu-authoring`, before `npm run build -w @motion-sdk/mcp`). Otherwise it runs `motion-sdk validate`.
+
+The local server has no sign-in. Once the package is published, `npx -y @motion-sdk/mcp` replaces `node /path/to/motion/packages/mcp/dist/cli.js` in the configs below.
+
+| Variable | Use |
+| --- | --- |
+| `MOTION_SDK_BIN` | Path to the `motion-sdk` CLI for render and img2scene tools. Default: `motion-sdk` on `PATH`. |
+| `MOTION_MCP_OUT` | Where renders and built scenes are written. Default: a `motion-mcp` folder in the system temp directory. |
+| `MOTION_IMG2MESH_CMD` | Image-to-3D backend run as `<command> <image> <out.glb>`. Turns on `img2scene_mesh`. |
+| `MOTION_IMG2MESH_URL` | Or an HTTP endpoint that takes the image as the POST body and returns a GLB. `MOTION_IMG2MESH_TOKEN` is sent as a bearer token. |
+
+### Cursor
+
+Add it to `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for every project.
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "motion-sdk": {
+      "command": "node",
+      "args": ["/path/to/motion/packages/mcp/dist/cli.js"],
+      "env": { "MOTION_SDK_BIN": "/path/to/motion/target/release/motion-sdk" }
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+Add the same entry to `claude_desktop_config.json` (Settings, then Developer, then Edit Config), then restart Claude Desktop.
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "motion-sdk": {
+      "command": "node",
+      "args": ["/path/to/motion/packages/mcp/dist/cli.js"],
+      "env": { "MOTION_SDK_BIN": "/path/to/motion/target/release/motion-sdk" }
+    }
+  }
+}
+```
+
+### Claude Code
+
+```bash title="Terminal"
+claude mcp add motion-sdk --env MOTION_SDK_BIN=/path/to/motion/target/release/motion-sdk -- node /path/to/motion/packages/mcp/dist/cli.js
+```
+
+### Local HTTP
+
+`--http` serves the same tools over Streamable HTTP on `http://127.0.0.1:3333/mcp`, with no sign-in. Add `--remote` to run the deployed setup instead: read-only tools behind GitHub sign-in (see [Deploy the Remote Server](#deploy-the-remote-server)).
+
+```bash title="Terminal"
+node packages/mcp/dist/cli.js --http --port 3333
+```
+
+## Use the Remote Server
+
+Add the URL, then sign in with GitHub when your client asks. The client registers itself, opens GitHub in your browser, and keeps the token. You don't copy any keys.
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "motion-sdk": { "url": "https://motionsdk.dev/mcp" }
+  }
+}
+```
+
+```bash title="Terminal"
+claude mcp add --transport http motion-sdk https://motionsdk.dev/mcp
+```
+
+In Claude Code, run `/mcp` and pick `motion-sdk` to sign in. In Claude Desktop, add the URL under Settings, then Connectors, and choose Connect. Cursor shows a Connect button next to the server in its MCP settings.
+
+### How Sign-In Works
+
+The server follows the [MCP authorization spec](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization): OAuth 2.1 with PKCE, discovery from `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`, and dynamic client registration at `/mcp/register`. It sends you to GitHub to sign in, then issues its own token bound to your GitHub account. Access tokens last an hour and refresh tokens a week.
+
+It reads only your public GitHub profile. With an org allowlist it also asks for `read:org` to check membership. GitHub's token is used once during sign-in and never stored. Any GitHub account can sign in unless the deployment sets an allowlist, and each account gets its own rate limit.
+
+## Deploy the Remote Server
+
+The function ships with the docs site: the deploy workflow builds `apps/docs/out`, adds the bundled function as `api/mcp.mjs`, and `apps/docs/vercel.json` routes `/mcp`, `/mcp/*` and the OAuth discovery paths to it. Everything is inlined, so the function reads no files and needs no database.
+
+```bash title="Terminal"
+scripts/build-wasm.sh
+npm run build -w @motion-sdk/docs
+node packages/mcp/scripts/build.mjs --remote   # writes apps/docs/out/api/mcp.mjs
+```
+
+Create a GitHub OAuth App with the callback `https://<host>/mcp/oauth/callback`, then set these on the Vercel project:
+
+| Variable | Use |
+| --- | --- |
+| `GITHUB_CLIENT_ID` | The OAuth App's client ID. Required: without it and the secret, every MCP and OAuth endpoint answers 503. |
+| `GITHUB_CLIENT_SECRET` | The OAuth App's client secret. Required. |
+| `MOTION_MCP_PUBLIC_URL` | The public origin, e.g. `https://motionsdk.dev`. Default: the request's host. |
+| `MOTION_MCP_ALLOWLIST` | Optional. GitHub logins and `org:<name>` entries, comma separated. Unset, any GitHub account can sign in. |
+| `MOTION_MCP_AUTH_SECRET` | Optional. Key for the server's sealed tokens and client registrations. Default: derived from `GITHUB_CLIENT_SECRET`. Changing it signs everyone out. |
+| `MOTION_MCP_RATE_LIMIT` | MCP requests per minute per GitHub account, per instance. Default `60`. |
+
+The server keeps no state. Registered clients, authorization codes and tokens are encrypted with the key above. So codes expire after two minutes and need the PKCE verifier, and a token stays valid until it expires. To revoke every token, rotate `MOTION_MCP_AUTH_SECRET`. Requests over 512 kB and scene inputs over 256 kB are refused.
+
+To try the remote server and sign-in on your machine, create a second OAuth App with the callback `http://localhost:3333/mcp/oauth/callback`, then run:
+
+```bash title="Terminal"
+GITHUB_CLIENT_ID=... GITHUB_CLIENT_SECRET=... node packages/mcp/dist/cli.js --http --remote --host localhost --port 3333
+```
