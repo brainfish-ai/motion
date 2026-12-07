@@ -271,8 +271,21 @@ test.describe("playground", () => {
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero", "&interval=250");
     await page.click("#stream");
-    await page.waitForFunction(() => window.motion.streamed >= 8);
-    const partial = await page.evaluate(() => window.motion.player!.stats.revision);
+    // Sample a rendered revision while the stream is still running. Poll on a
+    // timer, not on animation frames: on a software GPU a frame can take longer
+    // than the whole stream.
+    const partial = (await (
+      await page.waitForFunction(
+        () => {
+          // The status line reads "<sent>/<total> <patch>" while streaming.
+          const total = Number(/^\d+\/(\d+) /.exec(document.getElementById("patch")?.textContent ?? "")?.[1] ?? 0);
+          const revision = window.motion.player!.stats.revision;
+          return window.motion.streaming && revision > 0 && revision < total ? revision : 0;
+        },
+        undefined,
+        { polling: 50 },
+      )
+    ).jsonValue()) as number;
     await shoot(page, `${backend}-stream-partial`);
     await page.waitForFunction(() => !window.motion.streaming);
     await page.waitForFunction(() => window.motion.player!.stats.revision === window.motion.streamed);
