@@ -352,26 +352,32 @@ test.describe("playground", () => {
   test("plays a film() short and scrubs between its shots", async ({ page }, info) => {
     // examples/film-little-star.json (examples/ts/film-little-star.ts): 13
     // shots on one 60 s timeline, sets and takes switched by stepped scale
-    // keys, the Pip models inlined from the docs site's public folder.
+    // keys, the rigged fox glTF and its texture served from the docs site's public folder.
     // SwiftShader draws this scene at well under one frame per second, so
-    // give it time and leave out the post stack and the particle systems:
-    // this test is about the cuts (sets and takes switching on the timeline).
+    // give it time and leave out the post stack, the particle systems and the
+    // instanced set dressing (grass, flowers, bushes): this test is about the
+    // cuts (sets and takes switching on the timeline).
     test.setTimeout(360_000);
     const backend = info.project.metadata.backend as string;
     const errors = await open(page, backend, "slide-hero");
     const repo = join(import.meta.dirname, "..", "..", "..");
-    const pip = (file: string) =>
-      `data:model/gltf-binary;base64,${readFileSync(join(repo, "apps", "docs", "public", "showcase", "pip", file)).toString("base64")}`;
-    const json = readFileSync(join(repo, "examples", "film-little-star.json"), "utf8").replace(
-      /"\/showcase\/pip\/(body|head|eyes)\.glb"/g,
-      (_m, part: string) => JSON.stringify(pip(`${part}.glb`)),
-    );
-    const film = JSON.parse(json);
+    // Every take references the fox's GLB and texture, so inlining them as data
+    // URIs would repeat them per take and bloat the scene. Serve the docs site's
+    // /showcase/fox/ files from disk instead.
+    await page.route("**/showcase/fox/*", (route) => {
+      const file = new URL(route.request().url()).pathname.split("/").pop()!;
+      return route.fulfill({
+        body: readFileSync(join(repo, "apps", "docs", "public", "showcase", "fox", file)),
+        contentType: file.endsWith(".jpg") ? "image/jpeg" : "model/gltf-binary",
+      });
+    });
+    const film = JSON.parse(readFileSync(join(repo, "examples", "film-little-star.json"), "utf8"));
     delete film.post;
     for (const node of Object.values(film.nodes) as { particles?: unknown }[]) delete node.particles;
+    for (const [id, node] of Object.entries(film.nodes) as [string, { mesh?: { instances?: unknown } }][]) if (node.mesh?.instances) delete film.nodes[id];
     await page.evaluate((s) => window.motion.player!.load(s), film);
     await page.evaluate(() => window.motion.player!.pause());
-    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 3, undefined, { timeout: 60_000 });
+    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 1, undefined, { timeout: 60_000 });
     const shots: Record<string, number> = { hill: 3, meet: 23, rise: 44 };
     const frames: Record<string, Buffer> = {};
     for (const [name, t] of Object.entries(shots)) {

@@ -58,7 +58,7 @@ export interface FilmSet {
 /**
  * A character or prop: a function from a take (what it does in one shot: a
  * clip, an expression, a pose) to the nodes that draw it. Ids are local to
- * the take; `film()` prefixes them per shot and rewires `parent` and
+ * the take; `film()` prefixes them per shot and rewires `parent`, `model.bones` and
  * constraint targets that point at other local nodes.
  */
 export interface FilmActor<T> {
@@ -304,6 +304,12 @@ function rewire(node: Node, local: Set<string>, prefix: string): Node {
     });
   }
   if (node.ik) out.ik = { ...node.ik, target: p(node.ik.target), ...(node.ik.pole ? { pole: p(node.ik.pole) } : {}) };
+  // A rigged model's joints driven by take nodes (`model.bones`) follow the rename too.
+  const model = node.mesh?.geometry && "model" in node.mesh.geometry ? node.mesh.geometry.model : undefined;
+  if (model?.bones && Object.keys(model.bones).length) {
+    const bones = Object.fromEntries(Object.entries(model.bones).map(([joint, id]) => [joint, p(id)]));
+    out.mesh = { ...node.mesh!, geometry: { model: { ...model, bones } } };
+  }
   return out;
 }
 
