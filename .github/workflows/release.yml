@@ -82,6 +82,8 @@ jobs:
 
       - name: Optional version bump (workflow_dispatch)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.bump != 'none' && inputs.dry_run != true }}
+        env:
+          BUMP: ${{ inputs.bump }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -100,7 +102,7 @@ jobs:
               fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
             }
             process.stdout.write(next);
-          ' "${{ inputs.bump }}")
+          ' "$BUMP")
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           git add package-lock.json packages/scene/package.json packages/core/package.json
           git commit -m "chore(release): v${NEW_VERSION}"
