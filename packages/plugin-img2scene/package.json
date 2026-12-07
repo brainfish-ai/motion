@@ -28,7 +28,9 @@
     "src",
     "skills",
     "backends",
-    "README.md"
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
   ],
   "sideEffects": false,
   "motion-sdk": {
