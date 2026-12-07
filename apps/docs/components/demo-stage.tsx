@@ -87,6 +87,10 @@ type Vec3 = [number, number, number]
 interface View { position: Vec3; target: Vec3; fov?: number }
 export interface DemoCard {
   id: string; title: string; category: string; description: string; href: string; poster: string
+  /** Width / height of the scene: sizes the poster and stage before the scene loads (default 16/9). */
+  aspect?: number
+  /** One line shown under the stage. */
+  caption?: string
   /** Orbitable showcase: start view and limits for @motion-sdk/core/controls. */
   orbit?: View & { minDistance?: number; maxDistance?: number; maxPolar?: number; bounds?: { min: Vec3; max: Vec3 } }
   views?: (View & { label: string })[]
@@ -151,6 +155,8 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const [linked, setLinked] = useState<DemoCard | null>(null)
   const [theaterLinked, setTheaterLinked] = useState(false)
   const shown = active ?? linked ?? demos[0]
+  // The poster is shown at the demo's own aspect until its scene (which carries the canvas size) loads.
+  useEffect(() => { setAspect(shown.aspect ?? 16 / 9) }, [shown.id, shown.aspect])
   const fs = useStageFullscreen(stage)
   // Lazy: the engine (and its wasm bundle) loads only once the stage is on
   // screen, and a running demo pauses while the stage is scrolled out of view.
@@ -503,6 +509,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       {shown?.film && filmData && <FilmStrip film={filmData} time={time} disabled={!ready} onSeek={jump} />}
       {shown?.orbit && <p className="px-5 pt-3 muted demo-hint demo-hint-line">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset · F for full screen</p>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
+      {shown?.caption && <p className="px-5 pb-1 muted demo-caption">{shown.caption}</p>}
       {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}
       <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${shown?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>
     </div>
