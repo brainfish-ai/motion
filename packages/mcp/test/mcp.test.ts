@@ -116,7 +116,8 @@ test("typecheck_scene catches spec mistakes without running code", async () => {
   const bad = textOf(await c.callTool({ name: "typecheck_scene", arguments: { code: ORB_TS.replace("sphere: { radius", "spher: { radius") } }));
   assert.match(bad, /TS2561|TS2353/);
   assert.match(bad, /sphere/);
-  const film = textOf(await c.callTool({ name: "typecheck_scene", arguments: { code: content.examples.find((e) => e.id === "film-little-star")!.source, files: { "./pip-character.ts": content.examples.find((e) => e.id === "pip-character")!.source } } }));
+  const src = (id: string) => content.examples.find((e) => e.id === id)!.source;
+  const film = textOf(await c.callTool({ name: "typecheck_scene", arguments: { code: src("film-little-star"), files: { "./pip-character.ts": src("pip-character"), "./fox-character.ts": src("fox-character"), "./storybook-sets.ts": src("storybook-sets") } } }));
   assert.match(film, /^OK/);
   await c.close();
 });

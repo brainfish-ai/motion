@@ -118,7 +118,16 @@ In Claude Code, run `/mcp` and pick `motion-sdk` to sign in. In Claude Desktop, 
 
 The server follows the [MCP authorization spec](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization): OAuth 2.1 with PKCE, discovery from `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`, and dynamic client registration at `/mcp/register`. It sends you to GitHub to sign in, then issues its own token bound to your GitHub account. Access tokens last an hour and refresh tokens a week.
 
-It reads only your public GitHub profile. With an org allowlist it also asks for `read:org` to check membership. GitHub's token is used once during sign-in and never stored. Any GitHub account can sign in unless the deployment sets an allowlist, and each account gets its own rate limit.
+Before it sends you to GitHub, the server shows a short page with an unticked checkbox, "Email me Motion SDK updates". GitHub then asks to share your email address (the `user:email` scope, read-only). The server reads your GitHub username, name, avatar and verified primary email once, at sign-in. With an org allowlist it also asks for `read:org` to check membership. GitHub's token is used once during sign-in and never stored. Any GitHub account can sign in unless the deployment sets an allowlist, and each account gets its own rate limit.
+
+### What Is Recorded
+
+On the hosted server at `motionsdk.dev/mcp`:
+
+- **Sign-ins.** Your GitHub username, name and verified email are saved as a contact for the Motion SDK team, along with the name of your MCP client. Usage analytics record each sign-in and which tool you call, how long it took and whether it worked, against your GitHub account. Tool inputs and scenes are never recorded.
+- **Emails.** You get Motion SDK updates only if you tick the box. Leave it unticked and a new contact is saved as unsubscribed, so broadcasts skip you. Ticking it on a later sign-in subscribes you. Leaving it unticked later never unsubscribes you, and an unsubscribe link in every email is the way to opt out.
+
+The local server (`npx @motion-sdk/mcp`) records nothing.
 
 ## Deploy the Remote Server
 
@@ -140,6 +149,10 @@ Create a GitHub OAuth App with the callback `https://<host>/mcp/oauth/callback`,
 | `MOTION_MCP_ALLOWLIST` | Optional. GitHub logins and `org:<name>` entries, comma separated. Unset, any GitHub account can sign in. |
 | `MOTION_MCP_AUTH_SECRET` | Optional. Key for the server's sealed tokens and client registrations. Default: derived from `GITHUB_CLIENT_SECRET`. Changing it signs everyone out. |
 | `MOTION_MCP_RATE_LIMIT` | MCP requests per minute per GitHub account, per instance. Default `60`. |
+| `RESEND_API_KEY`, `MOTION_MCP_RESEND_AUDIENCE_ID` | Optional. A Resend API key with full access and the id of the Resend segment (audience) sign-ins are added to. Both are needed. Without them, no contacts are saved. |
+| `POSTHOG_KEY`, `POSTHOG_HOST` | Optional. A PostHog project API key (also read from `NEXT_PUBLIC_POSTHOG_KEY`) and the ingest host, default `https://us.i.posthog.com`. Without a key, no events are sent. |
+
+Sign-in capture is on when either pair is set. It adds the opt-in page and the `user:email` scope; with neither set, sign-in goes straight to GitHub and asks for no email. Capture is fire-and-forget: a Resend or PostHog failure never blocks a sign-in or a tool call, and nothing is logged beyond the channel and HTTP status. A new contact is created subscribed only if the box was ticked. An existing contact keeps its status unless the box was ticked, which subscribes it.
 
 The server keeps no state. Registered clients, authorization codes and tokens are encrypted with the key above. So codes expire after two minutes and need the PKCE verifier, and a token stays valid until it expires. To revoke every token, rotate `MOTION_MCP_AUTH_SECRET`. Requests over 512 kB and scene inputs over 256 kB are refused.
 

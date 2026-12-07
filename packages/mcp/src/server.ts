@@ -19,7 +19,11 @@ export interface ServerContext {
   validator: Validator;
   /** Largest scene or code input accepted, in bytes (default 1 MB locally, 256 kB remote). */
   maxInputBytes?: number;
+  /** Called after every tool call (name, success, duration). Must not throw; errors in it are ignored. */
+  onToolCall?: ToolCallHook;
 }
+
+export type ToolCallHook = (e: { tool: string; ok: boolean; ms: number }) => void;
 
 export const SERVER_NAME = "motion-sdk";
 
@@ -62,6 +66,31 @@ export function createMotionServer(ctx: ServerContext): McpServer {
       ].join(" "),
     },
   );
+
+  if (ctx.onToolCall) {
+    // Time every tool registered from here on (including registerLocalTools) and report it.
+    const hook = ctx.onToolCall;
+    const register = server.registerTool.bind(server) as (name: string, config: unknown, cb: (...a: unknown[]) => unknown) => unknown;
+    const report = (tool: string, ok: boolean, t0: number) => {
+      try {
+        hook({ tool, ok, ms: performance.now() - t0 });
+      } catch {
+        // tracking must never break a tool call
+      }
+    };
+    server.registerTool = ((name: string, config: unknown, cb: (...a: unknown[]) => unknown) =>
+      register(name, config, async (...args: unknown[]) => {
+        const t0 = performance.now();
+        try {
+          const r = await cb(...args);
+          report(name, !(r as { isError?: boolean } | undefined)?.isError, t0);
+          return r;
+        } catch (e) {
+          report(name, false, t0);
+          throw e;
+        }
+      })) as typeof server.registerTool;
+  }
 
   server.registerTool("search_docs", {
     title: "Search the Motion SDK docs",

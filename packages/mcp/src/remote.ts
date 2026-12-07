@@ -14,10 +14,18 @@ import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { GitHubOAuthProvider, originOf, PATHS, type GitHubAuthOptions } from "./auth.ts";
 import { createHttpHandler } from "./http.ts";
+import type { ToolCallHook } from "./server.ts";
+import type { Tracker } from "./tracking.ts";
 
 export interface RemoteOptions {
-  /** Builds a fresh MCP server per request. */
-  server: () => McpServer;
+  /** Builds a fresh MCP server per request; pass `onToolCall` through to `createMotionServer`. */
+  server: (hooks: { onToolCall?: ToolCallHook }) => McpServer;
+  /**
+   * Sign-in capture (./tracking.ts): when enabled, sign-in shows the opt-in page and
+   * asks GitHub for the email, then records the sign-in (Resend + PostHog) and each
+   * tool call (PostHog). Fire-and-forget; omit or leave unconfigured for none.
+   */
+  tracker?: Tracker;
   /** GitHub sign-in; when undefined the endpoint answers 503 (fail closed). */
   github?: GitHubAuthOptions;
   /** MCP requests per minute per GitHub user (default 60; 0 disables). */
@@ -72,7 +80,8 @@ export function createRemoteHandler(o: RemoteOptions): (req: IncomingMessage, re
     return app as unknown as (req: IncomingMessage, res: ServerResponse) => void;
   }
 
-  const provider = new GitHubOAuthProvider(o.github);
+  const tracker = o.tracker?.enabled ? o.tracker : undefined;
+  const provider = new GitHubOAuthProvider(tracker ? { ...o.github, onSignIn: (e) => void tracker.signedIn(e) } : o.github);
   const origin = (req: IncomingMessage) => originOf(req, o.github!.publicUrl);
   const limit = o.oauthRateLimit === false ? { rateLimit: false as const } : {};
 
@@ -82,12 +91,16 @@ export function createRemoteHandler(o: RemoteOptions): (req: IncomingMessage, re
   app.get(asmPaths, cors(), (req, res) => {
     res.set("cache-control", "public, max-age=300").json(authorizationServerMetadata(origin(req)));
   });
+  app.post(PATHS.consent, express.urlencoded({ extended: false, limit: "8kb" }), (req, res) => void provider.consent(req, res));
   app.use(PATHS.authorize, authorizationHandler({ provider, ...limit }));
   app.use(PATHS.token, tokenHandler({ provider, ...limit }));
   app.use(PATHS.register, clientRegistrationHandler({ clientsStore: provider.clientsStore, clientSecretExpirySeconds: 0, ...limit }));
   app.get(PATHS.callback, (req, res) => void provider.callback(req, res));
 
-  const mcp = createHttpHandler(o.server, {
+  const mcp = createHttpHandler((req) => {
+    const who = (req as IncomingMessage & { auth?: AuthInfo }).auth?.extra as { githubId?: number; login?: string } | undefined;
+    return o.server({ onToolCall: tracker ? (e) => void tracker.toolCalled({ ...e, githubId: who?.githubId, login: who?.login }) : undefined });
+  }, {
     rateLimit: o.rateLimit ?? 60,
     trustProxy: o.trustProxy ?? true,
     rateKey: (req) => {

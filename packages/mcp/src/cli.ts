@@ -20,7 +20,8 @@ import { githubAuthFromEnv } from "./auth.ts";
 import { createHttpHandler } from "./http.ts";
 import { createRemoteHandler } from "./remote.ts";
 import { loadContent, loadValidator } from "./node.ts";
-import { createMotionServer, type Mode } from "./server.ts";
+import { createMotionServer, type Mode, type ToolCallHook } from "./server.ts";
+import { trackerFromEnv } from "./tracking.ts";
 import { localStatus, registerLocalTools } from "./tools-local.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -43,7 +44,8 @@ if (flag("--help") || flag("-h")) {
 
 Env: MOTION_SDK_BIN, MOTION_MCP_OUT, MOTION_IMG2MESH_CMD | MOTION_IMG2MESH_URL
      --remote: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, MOTION_MCP_ALLOWLIST, MOTION_MCP_PUBLIC_URL,
-               MOTION_MCP_AUTH_SECRET, MOTION_MCP_RATE_LIMIT
+               MOTION_MCP_AUTH_SECRET, MOTION_MCP_RATE_LIMIT; sign-in capture: RESEND_API_KEY,
+               MOTION_MCP_RESEND_AUDIENCE_ID, POSTHOG_KEY, POSTHOG_HOST
 `);
   process.exit(0);
 }
@@ -51,8 +53,8 @@ Env: MOTION_SDK_BIN, MOTION_MCP_OUT, MOTION_IMG2MESH_CMD | MOTION_IMG2MESH_URL
 const content = loadContent(dist);
 const validator = loadValidator(dist);
 const mode: Mode = flag("--remote") ? "remote" : "local";
-const make = () => {
-  const server = createMotionServer({ mode, content, validator });
+const make = (hooks: { onToolCall?: ToolCallHook } = {}) => {
+  const server = createMotionServer({ mode, content, validator, ...hooks });
   if (mode === "local") registerLocalTools(server, content, validator);
   return server;
 };
@@ -63,8 +65,8 @@ if (flag("--http")) {
   const github = githubAuthFromEnv();
   const handle =
     mode === "remote"
-      ? createRemoteHandler({ server: make, github, trustProxy: false, rateLimit: process.env.MOTION_MCP_RATE_LIMIT ? Number(process.env.MOTION_MCP_RATE_LIMIT) : 60 })
-      : createHttpHandler(make, { rateLimit: 0, trustProxy: false });
+      ? createRemoteHandler({ server: (hooks) => make(hooks), tracker: trackerFromEnv(), github, trustProxy: false, rateLimit: process.env.MOTION_MCP_RATE_LIMIT ? Number(process.env.MOTION_MCP_RATE_LIMIT) : 60 })
+      : createHttpHandler(() => make(), { rateLimit: 0, trustProxy: false });
   createServer((req, res) => {
     const path = (req.url ?? "/").split("?")[0];
     if (mode === "remote" || path === "/mcp" || path === "/api/mcp") return void handle(req, res);
