@@ -104,16 +104,16 @@ From TypeScript, `compare(scene, "reference.png")` in `@motion-sdk/plugin-img2sc
 
 ### Demos
 
-Two original objects, each rebuilt in three passes. The photo, every pass's TS and JSON, the sheets and `metrics.json` are in [`packages/plugin-img2scene/demos`](https://github.com/brainfish-ai/motion/tree/main/packages/plugin-img2scene/demos).
+Two original objects, each rebuilt in three passes. The reference is a Motion render made by the demo's `reference-scene.ts`, standing in for a photo (so the repo ships no third-party image). It is built separately from the passes. The reference, every pass's TS and JSON, the sheets and `metrics.json` are in [`packages/plugin-img2scene/demos`](https://github.com/brainfish-ai/motion/tree/main/packages/plugin-img2scene/demos).
 
 | Demo | Pass | Score | IoU | Palette ΔE |
 | --- | --- | --- | --- | --- |
-| Ceramic mug | 1 blockout | 0.653 | 0.596 | 26.6 |
-| | 2 form | 0.766 | 0.848 | 26.4 |
-| | 3 materials | 0.89 | 0.895 | 3.5 |
-| Desk lamp | 1 blockout | 0.431 | 0.291 | 8.9 |
-| | 2 form | 0.658 | 0.631 | 7.5 |
-| | 3 materials | 0.687 | 0.721 | 6.4 |
+| Ceramic mug | 1 blockout | 0.638 | 0.576 | 28.5 |
+| | 2 form | 0.759 | 0.805 | 28.3 |
+| | 3 materials | 0.94 | 0.95 | 2.4 |
+| Desk lamp | 1 blockout | 0.395 | 0.277 | 10.1 |
+| | 2 form | 0.739 | 0.619 | 9.5 |
+| | 3 materials | 0.889 | 0.856 | 5.5 |
 
 ![Mug, pass 3: reference, render and overlay](/plugins/img2scene/mug/pass-3-materials.png)
 
@@ -146,8 +146,6 @@ export const scene = meshScene({
 - Nothing is added to the engine or the player bundles. The plugin only writes scene JSON and files next to it.
 - Generated meshes are static and unrigged. Turn them with `turntable` or tracks, or rig the GLB and play its clips with `animation`. `backends/blender_autorig.py` is a headless Blender auto-rig for bipeds: bones from bounding-box fractions, automatic weights and keyed clips. Layer gestures with `additive: true` so they add to the idle instead of replacing it. `backends/blender_mesh_cleanup.py` cuts away stray generated parts, such as a second tail when the input views disagree, and patches the hole. A cleaner seed often beats a cut.
 - Busy backgrounds come back as geometry. Cut the subject out onto a plain backdrop first.
-
-![Mesh mode stand-in: a Motion render of the hand-authored fox (left) through TRELLIS v1, rendered back in Motion (right)](/showcase/img2scene-mesh/fox-standin.png)
 
 <Callout type="note">
 Comparing a silhouette, a palette and a perceptual hash between a photo and a render follows ideas from the img2threejs project (Apache 2.0). img2scene is a separate implementation for Motion SDK's renderer.

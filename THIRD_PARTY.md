@@ -72,6 +72,15 @@ No code is copied verbatim. three.js is under the MIT License:
   C2RMF scan. Used by the Mona Lisa demo (`apps/docs/public/showcase/mona-lisa/`).
   Derived: eye-socket openings cut into the painting plane, eyeball textures
   projected from the painting. See the LICENSE.md next to the files.
+- **Original showcase assets** (Pip, the Pip fox, the launch sticker scene and the
+  img2scene mug and desk-lamp demos) are made in code or rendered by Motion SDK
+  itself, with no scanned, traced or third-party source, and are MIT OR
+  Apache-2.0 like the rest of the repo. The fonts used for lettering are SIL
+  OFL 1.1. Each folder has a LICENSE.md with its provenance. Nothing in the
+  repo is taken from another project's video, screenshots or art.
+- **Fonts** bundled with the renderer (Inter, JetBrains Mono, Space Grotesk,
+  Playfair Display) are SIL OFL 1.1, unmodified; see
+  `crates/motion-sdk-render/assets/fonts/`.
 
 ## bevy_mikktspace (tests only)
 

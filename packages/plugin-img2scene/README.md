@@ -71,18 +71,18 @@ export const scene = meshScene({
 
 ## Demos
 
-[`demos/`](demos) has two original objects, a ceramic mug and a desk lamp. Each has its reference photo, three passes as TS, the generated scene JSON, the comparison sheets and `metrics.json`. Rebuild them with `MOTION_SDK_BIN=target/release/motion-sdk npm run demos -w @motion-sdk/plugin-img2scene`.
+[`demos/`](demos) has two original objects, a ceramic mug and a desk lamp. Each has a reference image (a Motion render of its `reference-scene.ts`, standing in for a photo), three passes as TS, the generated scene JSON, the comparison sheets and `metrics.json`. Rebuild them with `MOTION_SDK_BIN=target/release/motion-sdk npm run demos -w @motion-sdk/plugin-img2scene`.
 
 | Demo | Pass | Score | IoU | IoU aligned | Palette ΔE | pHash |
 | --- | --- | --- | --- | --- | --- | --- |
-| mug | 1 blockout | 0.653 | 0.596 | 0.82 | 26.61 | 0.651 |
-| mug | 2 form | 0.766 | 0.848 | 0.884 | 26.41 | 0.873 |
-| mug | 3 materials | **0.89** | **0.895** | **0.894** | **3.5** | 0.841 |
-| desk lamp | 1 blockout | 0.431 | 0.291 | 0.286 | 8.88 | 0.587 |
-| desk lamp | 2 form | 0.658 | 0.631 | 0.572 | 7.54 | 0.746 |
-| desk lamp | 3 materials | **0.687** | **0.721** | 0.552 | **6.4** | **0.841** |
+| mug | 1 blockout | 0.638 | 0.576 | 0.807 | 28.52 | 0.683 |
+| mug | 2 form | 0.759 | 0.805 | 0.909 | 28.34 | 0.873 |
+| mug | 3 materials | **0.94** | **0.95** | **0.937** | **2.39** | **0.937** |
+| desk lamp | 1 blockout | 0.395 | 0.277 | 0.238 | 10.14 | 0.556 |
+| desk lamp | 2 form | 0.739 | 0.619 | 0.736 | 9.45 | 0.873 |
+| desk lamp | 3 materials | **0.889** | **0.856** | **0.89** | **5.5** | **0.968** |
 
-The lamp's thin rods keep its aligned IoU low. A one-pixel offset on a rod three pixels wide costs a third of its area, so judge those parts by eye.
+The references are Motion renders from each demo's `reference-scene.ts`, standing in for photos. With a thin prop like the lamp's rods, judge the small parts by eye.
 
 ![Mug, pass 3: reference, render, overlay](demos/mug/sheets/pass-3-materials.png)
 

@@ -56,8 +56,6 @@ export default defineScene({
 });
 ```
 
-`examples/ts/rain-street.ts` is a full scene built this way: a wet night street with a neon sign, rain, a parked sedan and a passing wagon (see [the benchmarks](https://github.com/brainfish-ai/motion/tree/main/examples/benchmarks)).
-
 ## Where it Runs
 
 Native rendering and export (the CLI) have it, and in the browser the authoring bundle and the WebGL2 fallback do: `createPlayer` loads the authoring bundle for any scene that uses `pixel_art`. The small WebGPU player bundle leaves it out, like [`stylise`](/docs/features/stylise).

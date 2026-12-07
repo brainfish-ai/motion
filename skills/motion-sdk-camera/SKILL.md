@@ -81,4 +81,4 @@ Find cut frames with scene detection, then convert to seconds: `duration = frame
 ## Docs
 
 - [Camera](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/camera.mdx), [Shots](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/shots.mdx), [Paths](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/paths.mdx)
-- Example: `examples/benchmarks/city-block.json` has five shots, including one that follows a bus
+- Example: `examples/city-block.json` has five shots, including one that follows a bus
