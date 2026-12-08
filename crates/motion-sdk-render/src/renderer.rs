@@ -1411,7 +1411,11 @@ impl Renderer {
         self.meshes.upload(q);
         self.sprites.upload(q);
         #[cfg(feature = "splat")]
-        self.splats.upload(q);
+        {
+            let f = &self.meshes.frame;
+            let fog = [f.fog_color[0], f.fog_color[1], f.fog_color[2], f.env[2]];
+            self.splats.upload(q, fog, f.fog_color[3]);
+        }
     }
 
     fn post_uniform(&self, t: f64, opts: RenderOptions) -> PostUniform {

@@ -76,7 +76,20 @@ The bake runs once per load (and when the node's shapes change), on the CPU. A 1
 
 `light` bakes colour into the splats; without it they keep their shape colours. It has a `sun` (direction, colour, intensity), a `sky` and `ground` ambient, optional point `lamps` (position, colour, intensity, radius) and `shadows`, which marches each splat toward every light through the shapes. Ambient occlusion darkens creases. `emissive` shapes skip the light and are drawn 4x brighter, so they bloom.
 
-The mesh lights, fog and shadow maps of the rest of the scene do not touch splats, and splats cast no shadow maps; bake any light that should be on them.
+The mesh lights and shadow maps of the rest of the scene do not touch splats, and splats cast no shadow maps; bake any light that should be on them.
+
+## Look
+
+Grade a cloud when drawing it, with no re-bake, for baked and loaded splats alike:
+
+- `exposure` in stops (-4 to 4; +1 doubles the brightness). A dark capture or a moonlit bake usually wants +0.5 to +1.5.
+- `saturation` (0 grey, 1 as baked, up to 2 vivid).
+- `tint`, a colour the splats are multiplied by: match a cloud to the scene's key light or palette.
+- `fog` (default `true`): the cloud fades into `environment.fog` with distance, exactly like meshes, so splats and meshes sit in the same air. `false` keeps it crisp.
+
+```ts
+splats: { src: "capture.ply", exposure: 1, saturation: 0.85, tint: "#fff1e2" }
+```
 
 ## Solid or soft
 

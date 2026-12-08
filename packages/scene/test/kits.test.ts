@@ -195,7 +195,7 @@ test("readGltf maps KHR material extensions: clearcoat, transmission, ior, sheen
   assert.equal(m.film.iridescence, 0.8);
   assert.equal(m.film.unlit, true);
   assert.equal(m.film.ior, undefined);
-  assert.equal(m.velvet.specular, undefined);
+  assert.equal(m.velvet.specular, 1, "glTF's default specular is 1, above the scene's plain default");
   assert.deepEqual(skipped, ["velvet: KHR_materials_sheen.sheenColorTexture", "glass: KHR_materials_volume"]);
 });
 

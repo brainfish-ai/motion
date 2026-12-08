@@ -3457,8 +3457,13 @@
       "description": "Curated light setups tuned to look good with the material presets.",
       "oneOf": [
         {
+          "const": "auto",
+          "description": "The default: `studio_soft` while the scene has no `lights` of its\nown, no rig once it does.",
+          "type": "string"
+        },
+        {
           "const": "studio_soft",
-          "description": "Soft key + fill + rim; flattering product look (default).",
+          "description": "Soft key + fill + rim; flattering product look (what `auto` uses).",
           "type": "string"
         },
         {
@@ -3495,7 +3500,7 @@
     },
     "Lighting": {
       "additionalProperties": false,
-      "description": "Scene lighting: start from a `rig` and add or override named `lights`.",
+      "description": "Scene lighting: a curated `rig`, named `lights`, or both.\n\nThe default rig is `auto`: `studio_soft` when the scene has no `lights`\nof its own, nothing once it does, so custom lighting is never mixed\nwith stray rig lights. Name a rig to add it to custom lights on purpose.",
       "properties": {
         "lights": {
           "additionalProperties": {
@@ -3514,8 +3519,8 @@
               "type": "null"
             }
           ],
-          "default": "studio_soft",
-          "description": "Curated multi-light setup. Defaults to `studio_soft`; `null` for\nnone (kept as `null` when serialized, so it doesn't revert to the\ndefault on a round trip)."
+          "default": "auto",
+          "description": "Curated multi-light setup. Defaults to `auto` (`studio_soft` only\nwhile `lights` is empty). A named rig is always added, even next to\ncustom lights; `null` for none (kept as `null` when serialized, so\nit doesn't revert to the default on a round trip)."
         },
         "rig_intensity": {
           "default": 1.0,
@@ -3926,7 +3931,7 @@
           ]
         },
         "specular": {
-          "description": "Strength of a non-metal's reflections, 0..1 (default 1; 0 removes\nthem, for chalky or dusty surfaces; glTF `KHR_materials_specular`).",
+          "description": "Strength of a non-metal's reflections, 0..1 (glTF\n`KHR_materials_specular`). Default 0.5: 2% head-on (F0 0.02, the low\nend of real dielectrics, like water), so dark floors grey less at\ngrazing angles. Material presets and imported glTF materials use 1\n(F0 0.04, IOR 1.5). 1 for glossy plastic and lacquer, 0.1 to 0.2 for\nan ink-black floor, 0 for chalk and dust. Metals ignore it.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
@@ -6907,6 +6912,13 @@
       "additionalProperties": false,
       "description": "A node's cloud of Gaussian splats.",
       "properties": {
+        "exposure": {
+          "description": "Brightness in stops, applied when drawing (-4..4; +1 doubles it),\nfor baked and loaded splats alike, without re-baking.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": -4.0,
+          "type": "number"
+        },
         "falloff": {
           "default": 1.0,
           "description": "Edge softness, 0..1. 1 is a Gaussian that fades into its\nneighbours (sorted back to front and blended); 0 is a solid disc\nthat writes depth, with no sorting and no blending, which keeps\npixel-art frames crisp.",
@@ -6914,6 +6926,10 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "fog": {
+          "description": "Fade into the scene's `environment.fog` with distance, like meshes\ndo (default true). `false` keeps the cloud crisp through the fog.",
+          "type": "boolean"
         },
         "light": {
           "anyOf": [
@@ -6938,6 +6954,13 @@
           "description": "Opacity multiplier, 0..1.",
           "format": "float",
           "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "saturation": {
+          "description": "Colour saturation, 0..2 (0 grey, 1 as baked, 2 vivid).",
+          "format": "float",
+          "maximum": 2.0,
           "minimum": 0.0,
           "type": "number"
         },
@@ -6970,6 +6993,10 @@
             "string",
             "null"
           ]
+        },
+        "tint": {
+          "$ref": "#/$defs/Color",
+          "description": "Colour the splats are multiplied by (white leaves them as they are)."
         }
       },
       "type": "object"
@@ -8551,7 +8578,7 @@
       "$ref": "#/$defs/Lighting",
       "default": {
         "lights": {},
-        "rig": "studio_soft",
+        "rig": "auto",
         "rig_intensity": 1.0,
         "shadows": {
           "softness": 1.0,
