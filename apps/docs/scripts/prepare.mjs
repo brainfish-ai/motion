@@ -10,6 +10,7 @@ import { build } from "esbuild"
 import { codeToHtml } from "shiki"
 import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
+import * as startPage from "../lib/start.mjs"
 import { categories, prompts, promptText, siteUrl as promptSite } from "../lib/prompts.mjs"
 import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
@@ -132,7 +133,11 @@ for (const id of liveExamples) {
   }))
 }
 
-const urls = ["/", "/demos", "/prompts", ...ordered.map((page) => page.url)]
+// /start: the 5-minute path as Markdown, from the same text the page renders.
+const fence = (lang, code) => `\`\`\`${lang}\n${code}\n\`\`\``
+write("start.md", `# ${startPage.startTitle}\n\n${startPage.startDescription} Every command below was run as written in a fresh project. Needs Node 24 and Rust (cargo); rendering needs a GPU or Mesa lavapipe.\n\nPage: ${site}/start\n\n## 1. Install the packages\n\n${fence("bash", startPage.install)}\n\n${fence("json", startPage.tsconfig)}\n\n## 2. Write a scene\n\nSave examples/ts/learn/start.ts from the repository as scene.ts:\n\n${fence("ts", readFileSync(path.join(repoRoot, "examples/ts/learn/start.ts"), "utf8").trim())}\n\n## 3. Check and build it\n\n${fence("bash", startPage.build)}\n\n## 4. Render a frame and a video\n\n${fence("bash", startPage.cli)}\n\n${fence("text", startPage.cliOutput)}\n\n## 5. Play it in the browser\n\n${fence("html", startPage.html)}\n\n${fence("ts", startPage.main)}\n\n${fence("bash", startPage.browser)}\n\n## 6. Have your agent do it\n\n${fence("bash", startPage.skills)}\n\n${fence("bash", startPage.mcp)}\n\n${fence("text", startPage.prompt)}\n`)
+
+const urls = ["/", "/start", "/demos", "/prompts", ...ordered.map((page) => page.url)]
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${xml(`${site}${url}`)}</loc></url>`).join("\n")}\n</urlset>\n`)
 write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`)
 
@@ -143,7 +148,7 @@ const intro = [
   "",
   "Write scenes in TypeScript with `@motion-sdk/scene` (types generated from the spec, typed helpers, path-checked patches; see the TypeScript SDK page) and check them with `tsc` and `validate()` from `@motion-sdk/core/validate`.",
   "",
-  "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file. `/prompts.md` has copy-paste prompts for building scenes.",
+  "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file. `/prompts.md` has copy-paste prompts for building scenes. `/start.md` is the 5-minute path from install to a rendered frame. The Learn section (`/docs/learn`) has in-depth tutorials and explainers.",
   "",
 ].join("\n")
 const index = sections
