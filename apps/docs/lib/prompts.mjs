@@ -272,17 +272,18 @@ export const prompts = [
     features: ["Deterministic randomness", "Per-node colour", "Shots with easing", "Long shadows"], aspect: 16 / 9, still: 3,
   },
   {
-    id: "particle-aurora", category: "generative", title: "Particle aurora",
-    summary: "A restrained aurora: thin curtains of bone particles hanging over a black ridge, one low vermilion band.",
+    id: "particle-aurora", category: "generative", title: "Aurora in lines",
+    summary: "An aurora drawn in hairlines: curtains of thin additive bone lines over a black ridge, one low vermilion band, a slow wave.",
     brief: {
-      scene: "A black ridged terrain across the bottom of the frame. Above it, curtains of fine particles fall slowly from long thin emitters high in the sky: one bone curtain, one stone curtain further back, and one short low vermilion band. A sparse starfield.",
-      look: "Ink background with faint ink fog, a weak cool moonlight, small particles (size about 0.035) with low glow and colour fading to transparent over life. Bloom 0.35 at most.",
-      camera: "Landscape 1920 x 1080, 34 degree lens looking up past the ridge. A slow side-to-side drift that returns to its start for a 10 second loop.",
-      details: "Keep particle counts modest (a few hundred per emitter) so the curtains read as lines, not noise.",
+      scene: "A black ridged terrain across the bottom third. Above it, three curtains of thin vertical lines generated in a loop along gentle S-curves: about 150 bone (#ece7dd) lines, about 120 stone (#8c877e) lines further back, and one short low band of 60 vermilion (#ff4a1c) lines. Each line is a 0.02 wide box hung from a parent so it grows downward. A sparse starfield.",
+      look: "Ink background (#0e0e0c) with faint ink fog, unlit additive line materials (opacity about 0.3, accent 0.55), a weak cool moonlight on the ridge, bloom 0.3 at most.",
+      camera: "Landscape 1920 x 1080, 34 degree lens looking up past the ridge, the curtains in the middle band of the frame with sky above.",
+      motion: "Each line's length breathes on a sine with a phase offset along the curtain, so a slow wave runs across it; the camera drifts side to side. Everything returns to its start for a 10 second loop.",
+      details: "Keep the lines thin and evenly spaced so the curtains read like an engraving, not noise.",
       avoid: "Green and purple auroras, thousands of glowing particles, gradients, heavy bloom.",
     },
-    result: "A calm night sky with drawn lines of light over a black ridge.",
-    features: ["Particle emitters", "Colour over life", "Terrain", "Starfield preset"], aspect: 16 / 9, still: 4,
+    result: "A calm night sky with an aurora drawn in fine lines over a black ridge.",
+    features: ["Generated nodes", "Additive blending", "Terrain", "Starfield preset"], aspect: 16 / 9, still: 4,
   },
 
   // Physics
