@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { stillShot } from "./capture";
 import { decodePng } from "./png";
 
 // Physics runs live in the browser from the opt-in physics bundle
@@ -46,7 +47,7 @@ async function frameAt(page: Page, t: number) {
   }, t);
   const f = await page.evaluate(() => window.motion.frames);
   await page.waitForFunction((n) => window.motion.frames > n + 2, f);
-  return decodePng(await page.locator("#view").screenshot());
+  return decodePng(await stillShot(page, "#view"));
 }
 
 /** Mean absolute per-channel difference between two same-size frames, 0-255. */
