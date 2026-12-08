@@ -175,10 +175,10 @@ jobs:
             echo "::error::Missing Vercel secrets. Add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID as secrets of the 'production' environment."
             exit 1
           fi
-          URL=$(npx --yes vercel@68.6.0 deploy site/apps/docs/out \
+          URL=$(npx --yes vercel@68.6.0 deploy site/out \
             --yes \
             --prod \
-            --local-config=site/apps/docs/vercel.json \
+            --local-config=site/vercel.json \
             --token="$VERCEL_TOKEN")
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Deployed to $URL"
