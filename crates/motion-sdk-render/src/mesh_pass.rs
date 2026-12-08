@@ -81,7 +81,14 @@ pub(crate) struct FrameRaw {
     /// `reflections: "sky"`: zenith (linear rgb, haze), horizon, ground,
     /// sun direction (xyz, glow) and sun colour (rgb, 1 with a sun).
     pub sky: [[f32; 4]; 5],
+    /// Open water's rim (see [`OPEN_WATER`]): centre x, z and the plane's
+    /// x axis in xz; then 1 / half width, 1 / half depth, on, _.
+    pub rim: [[f32; 4]; 2],
 }
+
+/// Water planes at least this wide (world units) are open water: their rim
+/// fades into the horizon colour instead of ending in a hard square edge.
+const OPEN_WATER: f32 = 100.0;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
@@ -3830,6 +3837,7 @@ impl MeshPass {
         // The mirrored pass sees what the camera does not: no culling with water.
         let cull = !self.has_water;
         self.water_level = None;
+        self.frame.rim[1][2] = 0.0;
         self.instance_data.clear();
         self.blend_scratch.clear();
         self.draws.clear();
@@ -3915,12 +3923,21 @@ impl MeshPass {
                 }
                 if item.water && self.water_level.is_none() {
                     // A flood mirrors about its mean surface.
-                    let lift = frame
-                        .floods
-                        .iter()
-                        .find(|f| f.node == item.node)
-                        .map_or(0.0, |f| f.level);
-                    self.water_level = Some(center.y + lift);
+                    let flood = frame.floods.iter().find(|f| f.node == item.node);
+                    self.water_level = Some(center.y + flood.map_or(0.0, |f| f.level));
+                    if let (None, Geometry::Plane { size }) =
+                        (flood, &self.meshes[item.mesh as usize].geometry)
+                    {
+                        let (ax, ay) = (model.x_axis.truncate(), model.y_axis.truncate());
+                        let half = [ax.length() * size[0] * 0.5, ay.length() * size[1] * 0.5];
+                        if half[0].min(half[1]) * 2.0 >= OPEN_WATER {
+                            let u = glam::Vec2::new(ax.x, ax.z).normalize_or(glam::Vec2::X);
+                            self.frame.rim = [
+                                [center.x, center.z, u.x, u.y],
+                                [1.0 / half[0], 1.0 / half[1], 1.0, 0.0],
+                            ];
+                        }
+                    }
                 }
                 if cull && !frustum.sphere_visible(center, radius * scale) {
                     culled += 1;

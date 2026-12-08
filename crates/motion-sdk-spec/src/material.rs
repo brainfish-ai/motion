@@ -63,8 +63,12 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub sheen_roughness: Option<f32>,
-    /// Strength of a non-metal's reflections, 0..1 (default 1; 0 removes
-    /// them, for chalky or dusty surfaces; glTF `KHR_materials_specular`).
+    /// Strength of a non-metal's reflections, 0..1 (glTF
+    /// `KHR_materials_specular`). Default 0.5: 2% head-on (F0 0.02, the low
+    /// end of real dielectrics, like water), so dark floors grey less at
+    /// grazing angles. Material presets and imported glTF materials use 1
+    /// (F0 0.04, IOR 1.5). 1 for glossy plastic and lacquer, 0.1 to 0.2 for
+    /// an ink-black floor, 0 for chalk and dust. Metals ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub specular: Option<f32>,
@@ -539,7 +543,11 @@ impl MaterialPreset {
 
     /// Fully resolved parameters for this preset.
     pub fn params(self) -> ResolvedMaterial {
-        let base = ResolvedMaterial::default();
+        // Presets are tuned at the full IOR 1.5 reflectance.
+        let base = ResolvedMaterial {
+            specular: 1.0,
+            ..ResolvedMaterial::default()
+        };
         match self {
             MaterialPreset::MatteClay => ResolvedMaterial {
                 color: Color::from_rgb8(0xe8, 0xe2, 0xd9),
@@ -649,6 +657,12 @@ impl MaterialPreset {
     }
 }
 
+/// Reflection strength of a plain non-metal (`specular` unset, no preset):
+/// half of glTF's 1, so F0 is 0.02 instead of 0.04 and grazing reflections
+/// are halved too. Bright studio reflections otherwise turn dark floors grey
+/// at low camera angles.
+pub const DEFAULT_SPECULAR: f32 = 0.5;
+
 /// A material with every parameter filled in, ready for the renderer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ResolvedMaterial {
@@ -692,7 +706,7 @@ impl Default for ResolvedMaterial {
             sheen: 0.0,
             sheen_color: Color::WHITE,
             sheen_roughness: 0.5,
-            specular: 1.0,
+            specular: DEFAULT_SPECULAR,
             specular_color: Color::WHITE,
             iridescence: 0.0,
             opacity: 1.0,
@@ -794,6 +808,17 @@ mod tests {
             let json = serde_json::to_string(&p).unwrap();
             assert_eq!(json, format!("\"{}\"", p.name()));
         }
+    }
+
+    #[test]
+    fn plain_dielectrics_reflect_less_than_presets() {
+        let plain: Material = serde_json::from_str(r##"{"color":"#0e0e0c"}"##).unwrap();
+        assert_eq!(plain.resolve().specular, DEFAULT_SPECULAR);
+        for p in MaterialPreset::ALL {
+            assert_eq!(p.params().specular, 1.0, "{}", p.name());
+        }
+        let set: Material = serde_json::from_str(r#"{"specular":1}"#).unwrap();
+        assert_eq!(set.resolve().specular, 1.0);
     }
 
     #[test]

@@ -7,13 +7,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Color, Vec3};
 
-/// Scene lighting: start from a `rig` and add or override named `lights`.
+/// Scene lighting: a curated `rig`, named `lights`, or both.
+///
+/// The default rig is `auto`: `studio_soft` when the scene has no `lights`
+/// of its own, nothing once it does, so custom lighting is never mixed
+/// with stray rig lights. Name a rig to add it to custom lights on purpose.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Lighting {
-    /// Curated multi-light setup. Defaults to `studio_soft`; `null` for
-    /// none (kept as `null` when serialized, so it doesn't revert to the
-    /// default on a round trip).
+    /// Curated multi-light setup. Defaults to `auto` (`studio_soft` only
+    /// while `lights` is empty). A named rig is always added, even next to
+    /// custom lights; `null` for none (kept as `null` when serialized, so
+    /// it doesn't revert to the default on a round trip).
     pub rig: Option<LightRig>,
     /// Multiplier applied to every rig light.
     #[schemars(range(min = 0.0, max = 10.0))]
@@ -70,7 +75,7 @@ impl Default for Shadows {
 impl Default for Lighting {
     fn default() -> Self {
         Self {
-            rig: Some(LightRig::StudioSoft),
+            rig: Some(LightRig::Auto),
             rig_intensity: 1.0,
             lights: BTreeMap::new(),
             shadows: Shadows::default(),
@@ -79,10 +84,20 @@ impl Default for Lighting {
 }
 
 impl Lighting {
+    /// The rig that actually lights the scene: `auto` resolves to
+    /// `studio_soft` without custom lights and to none with them.
+    pub fn effective_rig(&self) -> Option<LightRig> {
+        match self.rig {
+            Some(LightRig::Auto) if !self.lights.is_empty() => None,
+            Some(LightRig::Auto) => Some(LightRig::StudioSoft),
+            r => r,
+        }
+    }
+
     /// Every light in the scene: rig lights (scaled) followed by custom lights.
     pub fn all_lights(&self) -> Vec<Light> {
         let mut out: Vec<Light> = self
-            .rig
+            .effective_rig()
             .map(|r| r.lights())
             .unwrap_or_default()
             .into_iter()
@@ -195,7 +210,10 @@ impl Light {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum LightRig {
-    /// Soft key + fill + rim; flattering product look (default).
+    /// The default: `studio_soft` while the scene has no `lights` of its
+    /// own, no rig once it does.
+    Auto,
+    /// Soft key + fill + rim; flattering product look (what `auto` uses).
     StudioSoft,
     /// Classic three-point lighting with crisp shadows.
     ThreePoint,
@@ -218,7 +236,7 @@ impl LightRig {
         use Light::*;
         let c = Color::from_rgb8;
         match self {
-            LightRig::StudioSoft => vec![
+            LightRig::Auto | LightRig::StudioSoft => vec![
                 Ambient { color: c(0xdd, 0xe4, 0xff), intensity: 0.35 },
                 Directional { color: Color::WHITE, intensity: 2.2, direction: [-0.5, -1.0, -0.7], cast_shadows: true },
                 Directional { color: c(0xc7, 0xd2, 0xff), intensity: 0.8, direction: [0.8, -0.3, -0.4], cast_shadows: false },
@@ -735,8 +753,32 @@ mod tests {
     }
 
     #[test]
+    fn auto_rig_steps_aside_for_custom_lights() {
+        let l = Lighting::default();
+        assert_eq!(l.rig, Some(LightRig::Auto));
+        assert_eq!(l.effective_rig(), Some(LightRig::StudioSoft));
+        assert_eq!(l.all_lights(), LightRig::StudioSoft.lights());
+
+        let l: Lighting = serde_json::from_str(r#"{"lights":{"key":{"directional":{}}}}"#).unwrap();
+        assert_eq!(l.effective_rig(), None);
+        assert_eq!(l.all_lights().len(), 1);
+
+        // A named rig is an explicit opt-in and still adds to custom lights.
+        let l: Lighting =
+            serde_json::from_str(r#"{"rig":"studio_soft","lights":{"key":{"directional":{}}}}"#)
+                .unwrap();
+        assert_eq!(
+            l.all_lights().len(),
+            LightRig::StudioSoft.lights().len() + 1
+        );
+        let back: Lighting = serde_json::from_value(serde_json::to_value(&l).unwrap()).unwrap();
+        assert_eq!(back.rig, Some(LightRig::StudioSoft));
+    }
+
+    #[test]
     fn every_rig_expands_to_lights() {
         for rig in [
+            LightRig::Auto,
             LightRig::StudioSoft,
             LightRig::ThreePoint,
             LightRig::DramaticNoir,

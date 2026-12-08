@@ -29,6 +29,7 @@ struct Frame {
     cascades: array<mat4x4<f32>, 3>, // shadow matrices of cascades 1..3
     cascade_texel: vec4<f32>,        // world size of a shadow texel per cascade
     sky: array<vec4<f32>, 5>,        // sky env: zenith, horizon, ground, sun dir + glow, sun colour
+    rim: array<vec4<f32>, 2>,        // open water: centre xz, x axis xz; 1/half size, on
 };
 
 struct Material {
@@ -822,8 +823,16 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     let dielectric = pow((ior - 1.0) / (ior + 1.0), 2.0);
     // KHR_materials_specular: tint and scale a non-metal's reflections.
-    let spec_w = mix(clamp(mat.layer.z, 0.0, 1.0), 1.0, metal);
+    var spec_w = mix(clamp(mat.layer.z, 0.0, 1.0), 1.0, metal);
     var f0 = mix(min(vec3<f32>(dielectric) * unpack_rgb(mat.layer.w), vec3<f32>(1.0)), base, metal);
+    /*#if water*/
+    if (is_water) {
+        // Water is IOR 1.33 (F0 0.02) for the sun's glint too, as for its
+        // reflections below, not the material's glass-like 1.5.
+        f0 = vec3<f32>(0.02);
+        spec_w = 1.0;
+    }
+    /*#endif*/
     /*#if irid*/
     f0 = mix(f0, thin_film(nv) * mix(0.6, 1.0, metal), irid * 0.85);
     /*#endif*/
@@ -950,6 +959,19 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     // highlights survive compositing over any background.
     var premul = color * alpha + spec_sum;
     alpha = clamp(max(alpha, luminance(spec_sum)), 0.0, 1.0);
+    /*#if water*/
+    if (is_water && frame.rim[1].z > 0.5) {
+        // Open water fades out toward its rim, along a circle, into the
+        // sky or background behind it, so a big sea plane never shows a
+        // square edge.
+        let d = in.world_pos.xz - frame.rim[0].xy;
+        let u = frame.rim[0].zw;
+        let q = vec2<f32>(dot(d, u), dot(d, vec2<f32>(-u.y, u.x))) * frame.rim[1].xy;
+        let keep = 1.0 - smoothstep(0.6, 0.97, length(q));
+        premul = premul * keep;
+        alpha = alpha * keep;
+    }
+    /*#endif*/
 
     premul = apply_fog(premul, alpha, in.world_pos);
     return vec4<f32>(premul, alpha * coverage(mat.tex.z));
