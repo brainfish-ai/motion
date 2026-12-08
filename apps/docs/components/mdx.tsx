@@ -10,6 +10,7 @@ import { TypeIndex } from "./type-index"
 import { TsExample } from "./ts-example"
 import { BarChart, BenchChart, AuthoringChart } from "./bar-chart"
 import { Pipeline, Architecture } from "./pipeline"
+import { Answer, Diagram, Render } from "./learn"
 
 function heading(Tag: "h2" | "h3" | "h4", className: string) {
   return function Heading({ id, children, ...props }: ComponentProps<"h2">) {
@@ -123,5 +124,8 @@ export function getMDXComponents() {
     AuthoringChart,
     Pipeline,
     Architecture,
+    Answer,
+    Diagram,
+    Render,
   }
 }

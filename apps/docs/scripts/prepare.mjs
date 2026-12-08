@@ -3,6 +3,7 @@
 // files, search index, sitemap and crawler rules. The static export serves
 // them next to the HTML using https://motionsdk.dev as the canonical origin.
 
+import { execFileSync } from "node:child_process"
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -10,6 +11,7 @@ import { build } from "esbuild"
 import { codeToHtml } from "shiki"
 import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
+import * as startPage from "../lib/start.mjs"
 import { categories, prompts, promptText, siteUrl as promptSite } from "../lib/prompts.mjs"
 import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
@@ -132,8 +134,32 @@ for (const id of liveExamples) {
   }))
 }
 
-const urls = ["/", "/demos", "/prompts", ...ordered.map((page) => page.url)]
-write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${xml(`${site}${url}`)}</loc></url>`).join("\n")}\n</urlset>\n`)
+// /start: the 5-minute path as Markdown, from the same text the page renders.
+const fence = (lang, code) => `\`\`\`${lang}\n${code}\n\`\`\``
+write("start.md", `# ${startPage.startTitle}\n\n${startPage.startDescription} Every command below was run as written in a fresh project. Needs Node 24 and Rust (cargo); rendering needs a GPU or Mesa lavapipe.\n\nPage: ${site}/start\n\n## 1. Install the packages\n\n${fence("bash", startPage.install)}\n\n${fence("json", startPage.tsconfig)}\n\n## 2. Write a scene\n\nSave examples/ts/learn/start.ts from the repository as scene.ts:\n\n${fence("ts", readFileSync(path.join(repoRoot, "examples/ts/learn/start.ts"), "utf8").trim())}\n\n## 3. Check and build it\n\n${fence("bash", startPage.build)}\n\n## 4. Render a frame and a video\n\n${fence("bash", startPage.cli)}\n\n${fence("text", startPage.cliOutput)}\n\n## 5. Play it in the browser\n\n${fence("html", startPage.html)}\n\n${fence("ts", startPage.main)}\n\n${fence("bash", startPage.browser)}\n\n## 6. Have your agent do it\n\n${fence("bash", startPage.skills)}\n\n${fence("bash", startPage.mcp)}\n\n${fence("text", startPage.prompt)}\n`)
+
+// <lastmod> is the last commit that touched a page's sources (YYYY-MM-DD),
+// so search engines and IndexNow recrawl what changed. Without git history
+// (a shallow or missing checkout) it falls back to the build date.
+const buildDate = new Date().toISOString().slice(0, 10)
+const lastModified = (...files) => {
+  try {
+    const out = execFileSync("git", ["log", "-1", "--format=%cs", "--", ...files], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+    return /^\d{4}-\d{2}-\d{2}$/.test(out) ? out : buildDate
+  } catch {
+    return buildDate
+  }
+}
+const app = (rel) => path.join(docsRoot, rel)
+const entries = [
+  { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
+  { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
+  { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
+  { url: "/start", lastmod: lastModified(app("app/start"), app("lib/start.mjs"), path.join(repoRoot, "examples/ts/learn/start.ts")) },
+  ...ordered.map((page) => ({ url: page.url, lastmod: lastModified(page.file) })),
+]
+const urls = entries.map((e) => e.url)
+write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map((e) => `  <url><loc>${xml(`${site}${e.url}`)}</loc><lastmod>${e.lastmod}</lastmod></url>`).join("\n")}\n</urlset>\n`)
 write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`)
 
 const intro = [
@@ -143,7 +169,9 @@ const intro = [
   "",
   "Write scenes in TypeScript with `@motion-sdk/scene` (types generated from the spec, typed helpers, path-checked patches; see the TypeScript SDK page) and check them with `tsc` and `validate()` from `@motion-sdk/core/validate`.",
   "",
-  "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file. `/prompts.md` has copy-paste prompts for building scenes.",
+  "Agent Skills: `npx skills add brainfish-ai/motion` installs the Motion SDK skills (overview, product showcase, data viz, slides, physics, splats and worlds, web embed, three.js, Remotion and HyperFrames migration, camera, look-dev, motion, export, debugging) for Claude Code, Cursor, Codex and other agents. See https://motionsdk.dev/docs/agents/skills.md.",
+  "",
+  "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file. `/prompts.md` has copy-paste prompts for building scenes. `/start.md` is the 5-minute path from install to a rendered frame. The Learn section (`/docs/learn`) has in-depth tutorials and explainers.",
   "",
 ].join("\n")
 const index = sections

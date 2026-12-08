@@ -2,9 +2,11 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
-## Unreleased
+## 0.1.2 (2026-12-08)
 
-### Changed: better-looking defaults (visual change, semver-minor)
+`@motion-sdk/scene` and `@motion-sdk/core` 0.1.2 on npm. This release changes how scenes that rely on defaults look, so read the migration note below. The 0.x policy above would call that a minor release; it ships as 0.1.2 to keep the launch-week version numbers.
+
+### Changed: better-looking defaults (visual change)
 
 Scenes that set these fields explicitly render exactly as before. Scenes that relied on the defaults change:
 
@@ -20,6 +22,15 @@ Scenes that set these fields explicitly render exactly as before. Scenes that re
 
 - Splat look controls on `splats`: `exposure` (stops), `saturation`, `tint` and `fog` (`false` opts a cloud out of the scene fog). They apply at draw time, to baked and loaded splats alike, without re-baking.
 - `"auto"` in `LightRig`.
+
+### Added: docs, skills and prompts
+
+- **Prompt library redo.** `/prompts` now has 34 copy-paste prompts in 8 categories, including a slides and presentations category, one shared art direction for every reference scene, and a poster rendered by our own CLI for each. The reference scenes build their own lights, so they no longer need `rig: null`.
+- **20 Agent Skills** for `npx skills add brainfish-ai/motion`: overview, product showcase, data viz, slides, physics, splats and worlds, web embed, three.js migration, camera, look-dev, motion, export, debugging and more, plus two new migration skills, **Remotion to Motion** and **HyperFrames to Motion**. Skills now keep `neutral` tone mapping except in neon and fire examples.
+- **Learn section and Start page.** Nine in-depth articles under `/docs/learn` (agent-built product scenes, headless 3D video in CI, Blender to Motion SDK, MCP with Claude, Cursor and ChatGPT, physics and splats, why LLMs get three.js scenes wrong, deterministic rendering, one renderer for WebGPU, WebGL2 and native, and a comparison with three.js and Blender) and a 5-minute `/start` guide, each with diagrams, FAQ and structured data, all listed in `llms.txt`. `/start.md` is the same guide as Markdown.
+- **X link** in the site header.
+- **Search discovery.** `sitemap.xml` has `<lastmod>` per page, and every production deploy pings IndexNow (Bing, Yandex and others) with the sitemap URLs.
+- **Docs now say the packages install from npm.** `npm install @motion-sdk/scene @motion-sdk/core`. `@motion-sdk/mcp` is still repository-only.
 
 ### Migration: getting the old look back
 

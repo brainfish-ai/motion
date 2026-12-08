@@ -1,0 +1,88 @@
+---
+title: Motion SDK vs Three.js vs Blender
+seo_title: "Motion SDK vs Three.js vs Blender · Motion SDK"
+description: "An honest comparison of Motion SDK, Three.js and Blender for AI-generated 3D and video: what each does best, measured sizes and speeds, and when to use which."
+kind: explainer
+published: 2026-12-08
+updated: 2026-12-08
+time: PT10M
+keywords: three js alternative, blender alternative, threejs vs blender, motion sdk vs three js, ai 3d animation tool, three.js for ai agents, best 3d library for llm
+---
+
+<Answer>
+They solve different problems. Three.js is a JavaScript library for building any 3D experience in a browser, with the largest ecosystem. Blender is a full desktop 3D suite for modelling, animation and film-quality rendering. Motion SDK is a typed scene format and one renderer for AI agents: the agent writes data that `tsc` and a validator check, and the same scene plays in the browser and renders to identical video headless. Use Three.js for custom interactive web 3D, Blender to make assets and offline renders, and Motion SDK when an agent writes the scene and you need it checked and repeatable. They also combine well.
+</Answer>
+
+## At a Glance
+
+| | Motion SDK | Three.js | Blender |
+| --- | --- | --- | --- |
+| What it is | A typed scene format, a Rust/wgpu renderer, a browser player and a CLI | A JavaScript 3D library | A desktop 3D creation suite |
+| Who writes the scene | An agent, or you, as TypeScript that builds JSON | You, as a JavaScript program | You, in the UI or with Python (`bpy`) |
+| Checked before rendering | `tsc` types, the engine's validator with JSON Pointer paths and fixes, and motion checks | TypeScript types if you use them; runtime errors otherwise | Python errors at run time |
+| Deterministic frames | Built in: time and seed are inputs | Up to your code (a pure `seek(t)`, seeded randomness) | Yes for keyframed renders; simulations once baked |
+| Runs in a browser | Yes, WebGPU with WebGL2 fallback | Yes, WebGL2 and WebGPU | No |
+| Video export | `motion-sdk render`, native and headless | Via a headless browser and ffmpeg, or Remotion | Built in (Cycles, EEVEE) |
+| Modelling, sculpting, UVs | No (built-in geometry, glTF import, procedural kits) | No (code or imported models) | Yes, the core of it |
+| Rendering | Real-time raster with presets | Real-time raster, fully programmable | Path tracing (Cycles) and real-time (EEVEE) |
+| Custom shaders | Not yet | Yes (GLSL, TSL) | Yes (shader nodes, OSL) |
+| Ecosystem | New | Very large: examples, add-ons, React Three Fiber | Very large: add-ons, assets, tutorials |
+| Licence | MIT or Apache-2.0 | MIT | GPL |
+
+## Where Each One Is the Right Choice
+
+**Pick Three.js** when you're building an interactive product on the web and want full control: a configurator with custom shaders, a game, a data visualisation with its own interaction model, or anything that leans on its ecosystem (React Three Fiber, drei, physics and post-processing libraries). It's also smaller to download for a minimal app: about 107 kB brotli for a one-cube `WebGLRenderer` app, against 275 kB for the Motion SDK WebGPU player in [our benchmark](/docs/guides/benchmarks).
+
+**Pick Blender** when you need to make the assets, or a film-quality frame. Modelling, sculpting, UV unwrapping, rigging, texture painting and path-traced rendering are what it's for, and nothing on this page competes with Cycles for physically based light. It also has an official [MCP server](https://www.blender.org/lab/mcp-server/) from Blender Lab, so a model can drive it.
+
+**Pick Motion SDK** when an AI agent writes the scene. The scene is data, so it's short and diffable, and the agent gets precise errors (`/nodes/case/mesh/material`: material `shel` is not defined, with the fix "did you mean material `shell`?") before anything renders. The same document plays in a page and renders headless to the same frame on every run, which you need for CI video, tests and an agent reviewing its own frames. [LLM 3D scene generation](/docs/learn/llm-3d-scene-generation) explains why that matters.
+
+## Measured, Not Claimed
+
+From the [benchmarks](/docs/guides/benchmarks) page (Apple M4 Max, Chrome, Three.js r187, median of three runs, WebGPU):
+
+| Scene | Motion SDK | Three.js |
+| --- | --- | --- |
+| 10,000 separate cubes | 2.8 ms | 76.3 ms |
+| 10,000 instanced cubes | 2.3 ms | 1.0 ms |
+| Lit PBR with shadows | 1.4 ms | 1.2 ms |
+| 20 rigged walkers | 8.5 ms | 1.2 ms |
+| 1,000 live edits per frame | 1.3 ms | 5.6 ms |
+
+Motion SDK batches separate objects for you and applies batched edits quickly; Three.js is faster for hand-instanced geometry and skinned characters. Neither is "faster" across the board.
+
+For determinism, see [what we measured](/docs/learn/deterministic-3d-rendering#what-we-measured): identical MP4 hashes across exports on one machine, and a mean difference of 0.12 of 255 between native and browser WebGL2 renders.
+
+## Using Them Together
+
+- **Blender → Motion SDK.** Model in Blender (by hand, or with an agent writing `bpy`), export glTF with named parts, and let the agent write the shot in Motion SDK. [From Blender to Motion SDK](/docs/learn/blender-to-motion-sdk) walks through it.
+- **Motion SDK → your web app.** The player renders into a canvas you own, so a Motion SDK scene can sit next to a Three.js or React app on the same page.
+- **Motion SDK → Remotion or an editor.** Export an MP4 or PNG sequence and use it as a clip.
+
+## What Motion SDK Doesn't Do (Yet)
+
+Honesty matters more than a feature table, so here are the gaps: no custom shaders, no modelling or sculpting tools, no path tracer, physics bodies collide as boxes, spheres or capsules, and the ecosystem is new. The npm packages ship TypeScript source, so run scene files with `tsx` or a bundler rather than plain `node`. The CLI installs from source with Cargo.
+
+## Frequently Asked Questions
+
+### Is Motion SDK a Three.js alternative?
+
+For agent-written scenes, product shots, motion graphics and video rendered in CI, yes. For a custom interactive 3D web app with your own shaders and interaction, Three.js is the better tool. Many projects can use both.
+
+### Is Motion SDK a Blender alternative?
+
+Only for the scene, animation and rendering of real-time-style shots that an agent writes. It doesn't model, sculpt or path trace. Blender is the better tool for making assets; Motion SDK is a good place to animate and render them as code.
+
+### Can ChatGPT or Claude use Three.js, Blender or Motion SDK?
+
+All three. Models write Three.js code directly, drive Blender through an MCP server, and use Motion SDK through its [MCP server](/docs/learn/mcp-3d-claude-chatgpt), skills or llms.txt. The difference is how much gets checked before you look at the result.
+
+### Which is best for AI-generated 3D video?
+
+If the video must come out the same every time and be produced without a browser, Motion SDK. If you need film-quality light, Blender. If the scene already exists as a Three.js page, capture it with a pure `seek(t)` and a headless browser, or use Remotion.
+
+### Is Motion SDK free for commercial use?
+
+Yes. It's dual-licensed MIT or Apache-2.0. If you ship MP4 export in a product, check the H.264 patent note on the [Export](/docs/features/export#licensing) page.
+
+<small>Three.js and Blender are trademarks of their respective owners. Motion SDK isn't affiliated with or endorsed by them; this page compares public, documented behaviour.</small>

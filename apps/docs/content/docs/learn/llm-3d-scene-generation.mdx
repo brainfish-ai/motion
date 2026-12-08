@@ -1,0 +1,122 @@
+---
+title: Why AI Gets Three.js Wrong, and What Fixes It
+description: "Why LLM-written 3D code fails silently, and how a typed scene graph with generated types, a validator and streamed patches makes scene generation reliable."
+kind: explainer
+published: 2026-12-08
+updated: 2026-12-08
+time: PT12M
+keywords: llm 3d scene generation, text to 3d scene generation, why ai gets three.js wrong, three js ai prompt, ai generated three js, structured output 3d
+---
+
+<Answer>
+LLMs get Three.js wrong for three structural reasons, not because they're bad at 3D. The API they learned has changed many times, so they mix versions. Their mistakes fail silently as black or wrong frames instead of errors. And they have to write the whole program (renderer, loop, loaders, materials) to change one thing. A typed scene graph fixes all three. The model writes a small declarative document whose types are generated from the renderer itself, a compiler and validator reject mistakes with the exact path and fix, and the engine owns everything that isn't the scene.
+</Answer>
+
+## Three Ways Raw 3D Code Goes Wrong
+
+### The API moved under the model
+
+Three.js is a mature, fast-moving library, and its training data spans more than a decade of releases. Some changes that still show up in generated code:
+
+- The legacy `Geometry` class was removed in r125. Models still write `new THREE.Geometry()` and `geometry.vertices`.
+- `renderer.outputEncoding` gave way to `renderer.outputColorSpace` in r152, and `physicallyCorrectLights` became `useLegacyLights`, which was later removed too. Code that mixes them compiles and runs, but the colours and light levels come out wrong.
+- The newer `WebGPURenderer` uses its own node-based shading language (TSL), so a `ShaderMaterial` written for `WebGLRenderer` has to be ported.
+
+None of this is a criticism of Three.js: it is what a library looks like after years of improvement. But a model can't tell which release a snippet in its training data came from, and nothing in a plain JavaScript file tells it either.
+
+### Mistakes don't raise errors
+
+A misspelled property on a plain object is just a new property. A light that's a thousand times too dim, a camera inside a mesh, or a material on the wrong colour space all give you a frame. It's the wrong frame, and there's no exception. Community write-ups put "black screen" at the top of the list of [AI Three.js failures](https://threejsresources.com/blog/why-ai-gets-three-js-wrong) for this reason. An agent can only catch it by rendering and looking, and many agent setups can't look at all.
+
+### The program is most of the tokens
+
+A minimal Three.js page needs a renderer, a scene, a camera, lights, a resize handler, an animation loop and usually a loader and post-processing passes before the first object appears. When the brief changes ("open the lid later"), the model either rewrites the file or patches a long program it can no longer see in full. The [one-prompt house benchmark](https://finebutwhy.com/benchmarks/house/) is a good example of what frontier models can do, and of the scale involved: 1,206 lines of JavaScript.
+
+## The Fix: Constrain the Output, Not the Model
+
+Independent projects have converged on the same idea. [elsewhere](https://dev.to/rawr/elsewhere-a-text-to-3d-studio-3bif) has the model emit a constrained JSON vocabulary that a deterministic compiler turns into Three.js. [AI Three.js Studio](https://github.com/ed-ke-st/ai-threejs-studio) validates a Scene3D document. The model never writes executable code; it describes the scene in a format a program can check.
+
+Motion SDK takes that idea all the way down, so the format the model writes *is* the renderer's input:
+
+<Diagram name="typed-vs-raw" caption="Top: the model writes a program and finds mistakes by looking. Bottom: the model writes data, and mistakes are rejected before anything renders." />
+
+### Types generated from the renderer
+
+The scene format is defined once, as Rust types in `motion-sdk-spec`. A JSON Schema is generated from those types, and the TypeScript types in `@motion-sdk/scene` are generated from the schema. CI fails if either is stale. So the model's autocomplete, the compiler and the renderer always agree on what a field means, and there is no "older release" for the model to confuse it with.
+
+The shapes are chosen for models, too:
+
+- **Id-keyed maps, not arrays.** `nodes.lid`, `materials.shell`. A patch can address any part by name, and reordering never breaks a reference.
+- **Single-key variants.** A geometry is `{ rounded_box: {...} }` or `{ sphere: {...} }`, never both. The type system enforces that exactly one key is present.
+- **Defaults everywhere.** `{}` is a valid scene that renders. The model only writes what's specific to the brief.
+- **Presets for taste.** `preset: "ceramic"`, `rig: "studio_soft"`, `tone_mapping: "agx"`. Tuned looks with names a model can pick, instead of BRDF parameters it has to guess.
+
+### A compiler that knows every field
+
+```ts title="scene.ts"
+nodes: {
+  orb: { transform: { positon: [0, 1, 0] } },
+},
+materials: { chrome: { preset: "chrom" } },
+```
+
+```txt title="tsc --noEmit"
+error TS2561: Object literal may only specify known properties, but 'positon' does not exist in type 'Transform'. Did you mean to write 'position'?
+error TS2820: Type '"chrom"' is not assignable to type 'MaterialPreset | null | undefined'. Did you mean '"chrome"'?
+```
+
+These messages are enough to fix the code without reading any docs. That matters for agents: a fix costs a few tokens instead of a render-and-look round trip.
+
+### A validator for what types can't see
+
+Some mistakes are valid TypeScript: a reference to a material that doesn't exist, a value out of range, a prefab expression that doesn't parse. The engine's validator (the same Rust code the renderer runs, compiled to WebAssembly for Node and the browser) checks the built document. Every issue comes back with a JSON Pointer to the exact field, a stable code and a suggested fix:
+
+```txt title="motion-sdk validate product.json --final"
+error dangling_ref /nodes/case/mesh/material: material `shel` is not defined (the default material is used meanwhile) (fix: did you mean material `shell`?)
+```
+
+### Checks for what the brief asked
+
+Valid isn't the same as right. "The title appears before the caption" and "the ball stays in frame" are facts about time and space, and `motion-sdk verify` checks them on the evaluated timeline, without rendering. The failure says what was expected, what happened and when. See [Verify Motion](/docs/agents/verify) and the [product scene tutorial](/docs/learn/ai-agent-3d-product-scene#check-the-motion-against-the-brief) for real output.
+
+### Patches instead of rewrites
+
+To change a scene, the model doesn't regenerate it. It sends [RFC 6902 JSON Patch](/docs/concepts/streaming) operations, and in TypeScript the paths are type-checked too:
+
+```ts title="edits.ts"
+import { key, mesh, patch, track } from "@motion-sdk/scene"
+
+player.patch([
+  patch.replace("/materials/chrome/color", "#ffcc66"),
+  patch.add("/nodes/ring", { mesh: mesh({ torus: { radius: 1.6, tube: 0.05 } }, { material: "chrome" }) }),
+  patch.add("/timeline/tracks/ring_spin", track("ring", "rotation", [key(0, [90, 0, 0]), key(3, [90, 360, 0])])),
+])
+```
+
+Each patch is validated before it's applied, and one that would break the scene is rejected with an issue while the last good scene stays on screen. Ids are stable, so the renderer updates only what changed.
+
+## What This Costs
+
+A constrained format means the model can only express what the format has. Motion SDK has no custom shaders yet; looks come from material presets and layers, procedural textures, post effects and stylisation. If a brief needs a bespoke raymarched shader, a Three.js program is the right tool today. The [comparison](/docs/learn/motion-sdk-vs-threejs-vs-blender) is honest about where each one fits.
+
+## Frequently Asked Questions
+
+### Is JSON or TypeScript better than code for LLM 3D scene generation?
+
+For scenes, yes. A declarative document is smaller, can be validated before anything renders, and can be edited with targeted patches. Motion SDK uses typed TypeScript for authoring (so `tsc` catches mistakes) and plain JSON as the engine's input, so you get both.
+
+### Why does my AI-generated Three.js scene show a black screen?
+
+Usually one of: the camera is inside or behind the object, the lights are missing or far too dim for the renderer's light units, the material is on the wrong colour space, or an API from an older Three.js release was silently ignored. None of these throw an error, which is why they're hard for an agent to catch without looking at a frame.
+
+### Does a typed scene graph limit what the model can make?
+
+It limits *how* it's drawn, not *what*. Scenes can have glTF models, rigs and skinned animation, particles, physics, Gaussian splats, text, SVG drawings, state machines and post effects. What you can't do yet is write your own shader.
+
+### How do I give an LLM the scene format?
+
+Point it at [llms.txt](/llms.txt), install the [Agent Skills](/docs/agents/skills), or connect the [MCP server](/docs/learn/mcp-3d-claude-chatgpt), which also gives it `get_schema`, `typecheck_scene` and `validate_scene` as tools.
+
+### Can the model stream a scene while it's still writing?
+
+Yes. Patches are validated in streaming mode, where references to things that haven't arrived yet are warnings rather than errors, so viewers can watch the scene build up.

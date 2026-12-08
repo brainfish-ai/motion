@@ -19,7 +19,7 @@ Scope: rigid props built from primitives and material presets. It doesn't add en
 npm install @motion-sdk/plugin-img2scene
 ```
 
-`@motion-sdk/scene` is a peer dependency. It is not on npm yet, so in this repository you use the workspace package. The compare CLI is the `motion-sdk-img2scene` crate, not this npm package: build it with `cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene` and leave the binary next to `motion-sdk` or on `PATH`.
+`@motion-sdk/scene` is a peer dependency: install it from npm (`npm install @motion-sdk/scene`), or use the workspace package in this repository. The compare CLI is the `motion-sdk-img2scene` crate, not this npm package: build it with `cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene` and leave the binary next to `motion-sdk` or on `PATH`.
 
 Publishing to npm is handled by the `publish plugin` workflow. See [Publishing a plugin](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/plugins.mdx#publishing-a-plugin).
 

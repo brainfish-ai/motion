@@ -7,17 +7,19 @@ description: Write scenes as type-checked TypeScript with @motion-sdk/scene. Gen
 
 ## Installation
 
-`@motion-sdk/scene` isn't on npm yet. In the repository it's a workspace package:
+`@motion-sdk/scene` is on npm. It has no runtime dependencies:
 
 ```bash title="Terminal"
-npm install
+npm install @motion-sdk/scene @motion-sdk/core
 ```
+
+In this repository it's a workspace package, so `npm install` at the root links it.
 
 ```json title="package.json"
 {
   "dependencies": {
-    "@motion-sdk/scene": "0.1.0",
-    "@motion-sdk/core": "0.1.0"
+    "@motion-sdk/scene": "0.1.2",
+    "@motion-sdk/core": "0.1.2"
   }
 }
 ```

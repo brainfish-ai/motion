@@ -1,6 +1,6 @@
 ---
 name: motion-sdk
-description: Write, stream and fix Motion SDK scenes - declarative 3D scenes, animations, interactive state machines and X/slide/web exports, as type-checked TypeScript (@motion-sdk/scene) or JSON. Use when asked to create 3D or animated visuals, hero sections, social video loops or slide animations with Motion SDK.
+description: Write, stream and fix Motion SDK scenes - declarative 3D scenes, animations, motion graphics and interactive state machines for AI agents, as type-checked TypeScript (@motion-sdk/scene) or JSON, rendered deterministically on WebGPU, WebGL2, native and headless MP4, GIF and PNG. Use when asked to create 3D graphics, animated visuals, product renders, data visualisations, slides, hero sections, social video loops or interactive 3D with Motion SDK, or for an agent-friendly, deterministic alternative to three.js, or to port Remotion and HyperFrames compositions to 3D. Start here, then load a focused motion-sdk-* skill.
 ---
 
 # Motion SDK
@@ -192,7 +192,7 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 
 ## Making it look good
 
-**For anything someone will watch (a launch film, promo, logo sting, demo reel), load `motion-sdk-direction` first.** Write the director's brief, give each shot one hero move, check the banned-looks list, and critique the result from a contact sheet (`node scripts/contact-sheet.mjs scene.json`) with three timestamped defects per round. To fix them, run `node --experimental-strip-types scripts/review.mjs scene.ts`. Each round writes the frames plus `review.md`: per frame, the moving tracks with their source `file:line`, evaluated values and pixel flags. Edit those lines and run it again: it reports which frames changed since the last round. Rendering stills and saying they "look good" is not a review.
+**For anything someone will watch (a launch film, promo, logo sting, demo reel), review it like a director, not a linter.** Give each shot one hero move, then render stills across the timeline (`motion-sdk render scene.json --t 0.5 -o f1.png`, then 2, 4, ... seconds) and look at every one. Write down three concrete, timestamped defects per round (a pop at 1.2 s, a title under 4% of frame height, a flat grey stage), fix them, and render again. `motion-sdk verify scene.json --trace --nodes hero` prints where each node is at every sample when you need numbers. Rendering one still and saying it "looks good" is not a review.
 
 - Start from a rig and material presets, then adjust colors.
 - Loops for X: `"loop": "loop"` on the timeline and make every track end where it starts (rotations may end a full turn later). The validator flags loop seams.
@@ -204,13 +204,29 @@ Apply the `suggested_fix` (often a ready patch), then validate again. Finish wit
 
 Load these for deeper work. Each one links to its docs pages and has a worked example that validates.
 
-- `motion-sdk-direction`: the director's brief, taste rules, banned looks, timing tables and the contact-sheet critique loop. Load before any film or promo.
+By task:
+
+- `motion-sdk-product-showcase`: turntables, packshots, unboxing and launch reveals.
+- `motion-sdk-data-viz`: animated bar charts, races, KPI counters and stat slides from data arrays.
+- `motion-sdk-slides`: animated keynote slides and whole decks with shots and transitions.
+- `motion-sdk-physics`: rigid bodies, shatter, joints, cloth and flood water.
+- `motion-sdk-splats-worlds`: terrain, sky, water, scatter and Gaussian splats.
+- `motion-sdk-web-embed`: the browser player in a page, React or Next.js, with interaction.
+- `motion-sdk-threejs-migration`: port three.js or React Three Fiber code.
+- `motion-sdk-remotion-migration`: convert a Remotion composition, add 3D to a Remotion video, or render Motion clips into one.
+- `motion-sdk-hyperframes-migration`: convert a HyperFrames composition and its GSAP timeline, or render Motion clips into one.
+
+By craft:
+
 - `motion-sdk-scene-authoring`: write a scene from a brief, block it out and check it.
 - `motion-sdk-camera`: framing, lenses, move presets and edits with shots.
 - `motion-sdk-look-dev`: materials, light rigs, sky, fog, water and post.
 - `motion-sdk-motion`: tracks, easing, springs, loops, paths and state machines.
 - `motion-sdk-particles-fx`: particles, physics and shatter.
 - `motion-sdk-motion-graphics`: flat 2D title cards, kinetic type and slides.
+- `motion-sdk-modelling`: cars, people, props and glTF import in TypeScript.
 - `motion-sdk-export`: MP4, GIF and stills for X, LinkedIn, Reels, TikTok and slides.
 - `motion-sdk-debugging`: validation errors, failed motion checks and renders that look wrong.
 - `motion-sdk-recreate-reference`: rebuild a reference video shot by shot.
+
+Copy-paste prompts with a reference scene for each: [motionsdk.dev/prompts](https://motionsdk.dev/prompts) (sources in `examples/ts/prompts/`).

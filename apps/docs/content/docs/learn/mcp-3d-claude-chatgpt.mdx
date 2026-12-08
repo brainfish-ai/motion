@@ -1,0 +1,164 @@
+---
+title: 3D Scenes from Claude, Cursor or ChatGPT via MCP
+seo_title: "MCP Server for 3D: Claude, Cursor, ChatGPT · Motion SDK"
+description: "Connect Claude, Cursor, ChatGPT or Codex to the Motion SDK MCP server so the model can type-check and validate a 3D scene, render a frame and look at it."
+kind: tutorial
+published: 2026-12-08
+updated: 2026-12-08
+time: PT10M
+tools: An MCP client, motion-sdk MCP server
+keywords: mcp server 3d, claude 3d scene, chatgpt 3d animation, chatgpt three js, cursor mcp 3d, blender mcp alternative, ai 3d scene generator, codex mcp
+---
+
+<Answer>
+The Motion SDK MCP server gives an AI client the tools to make a 3D scene and check it: search and read the docs, fetch the schema and examples, type-check scene code, run the engine's validator, and, when it runs locally, build the scene and render a frame that goes back to the model as an image. Add `https://motionsdk.dev/mcp` to Claude, Cursor, ChatGPT or Codex and sign in with GitHub for the read-only tools, or run the server on your machine for rendering too.
+</Answer>
+
+<Diagram name="mcp" caption="The remote server never runs your code. The local one adds building and rendering, and returns the frame as an image the model can see." />
+
+## What the Model Can Do With It
+
+Below is a real session with the local server, driven by a small MCP client script: the product scene from [Make a 3D product scene with an AI agent](/docs/learn/ai-agent-3d-product-scene) with two typos added, then fixed.
+
+```txt title="tools/list"
+search_docs, list_docs, read_doc, list_examples, get_example, get_schema, validate_scene,
+typecheck_scene, build_scene, render_still, render_video, img2scene_compare
+```
+
+`typecheck_scene` compiles the code in memory against `@motion-sdk/scene`, with nothing run:
+
+```txt title="typecheck_scene"
+Type errors (228 ms):
+scene.ts:18:14 error TS2820: Type '"ceramics"' is not assignable to type 'MaterialPreset | null | undefined'. Did you mean '"ceramic"'?
+scene.ts:44:28 error TS2345: Argument of type '"rotaton"' is not assignable to parameter of type 'Property'.
+```
+
+After the fix, `build_scene` runs it and validates the JSON, and `validate_scene` catches what types can't, such as a material name that doesn't exist:
+
+```txt title="build_scene, then validate_scene"
+Built in 68 ms (3263 bytes).
+Validation: no issues.
+
+error dangling_ref /nodes/case/mesh/material: material `shel` is not defined (the default material is used meanwhile) (fix: did you mean material `shell`?)
+```
+
+Then `render_still` renders a frame with the `motion-sdk` CLI and returns it as an MCP image, so the model can look at its own work and decide what to change:
+
+```txt title="render_still"
+product.json -> still-mxejn1ib-0.png (640x360, t=3.4s) on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 7 draws, 8 instances, 0 culled | init 215 ms, total 389 ms
+```
+
+<Render src="/learn/mcp-render-still.png" alt="A small 640 by 360 render of the earbuds case with its lid open and both earbuds lifted out, as returned to the model by render_still." caption="The image render_still returned. Our client asked for 640 pixels wide to keep the model's context small; the default is the scene's canvas size." />
+
+## Connect a Client
+
+<Steps>
+
+## Pick Remote or Local
+
+| | Remote, `motionsdk.dev/mcp` | Local, on your machine |
+| --- | --- | --- |
+| Sign-in | GitHub (OAuth) | none |
+| Docs, examples, schema | yes | yes |
+| `typecheck_scene`, `validate_scene` | yes | yes |
+| `build_scene`, `render_still`, `render_video` | no, it never runs code | yes |
+| Needs | nothing | Node, a repository checkout and the `motion-sdk` CLI |
+
+Start with the remote server. It's enough for a model to write a scene that passes every check; you render it yourself with the CLI or in the browser.
+
+## Claude Code or Claude Desktop
+
+```bash title="Terminal"
+claude mcp add --transport http motion-sdk https://motionsdk.dev/mcp
+```
+
+Then run `/mcp` in Claude Code and pick `motion-sdk` to sign in. In Claude Desktop, add the URL under Settings, then Connectors, and choose Connect.
+
+## Cursor
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "motion-sdk": { "url": "https://motionsdk.dev/mcp" }
+  }
+}
+```
+
+Cursor shows a Connect button next to the server in its MCP settings.
+
+## ChatGPT Desktop and Codex
+
+The ChatGPT desktop app, Codex CLI and the Codex IDE extension share one MCP configuration. Following [OpenAI's MCP guide](https://learn.chatgpt.com/docs/extend/mcp): in the ChatGPT desktop app, open Settings, then MCP servers, choose Add server, pick Streamable HTTP, enter `https://motionsdk.dev/mcp`, save and restart, then select Authenticate. From a terminal:
+
+```bash title="Terminal"
+codex mcp add motion-sdk --url https://motionsdk.dev/mcp
+codex mcp login motion-sdk
+```
+
+ChatGPT on the web uses MCP tools through installed plugins rather than local configuration, so use the desktop app or Codex.
+
+## Run It Locally for Rendering
+
+The local server is in the repository (it isn't on npm yet). Build it and the CLI once:
+
+```bash title="Terminal"
+git clone https://github.com/brainfish-ai/motion && cd motion
+npm ci
+npm run build -w @motion-sdk/mcp
+cargo build --release -p motion-sdk-cli
+```
+
+Then point your client at it over stdio, for example in Claude Code:
+
+```bash title="Terminal"
+claude mcp add motion-sdk --env MOTION_SDK_BIN=$PWD/target/release/motion-sdk -- node $PWD/packages/mcp/dist/cli.js
+```
+
+or Codex:
+
+```bash title="Terminal"
+codex mcp add motion-sdk --env MOTION_SDK_BIN=$PWD/target/release/motion-sdk -- node $PWD/packages/mcp/dist/cli.js
+```
+
+Configs for Cursor and Claude Desktop are on the [MCP Server](/docs/agents/mcp) page.
+
+## Ask for a Scene
+
+The server includes a `create_scene` prompt with the write, check and render loop. A plain request works too:
+
+```text title="Prompt"
+Using the motion-sdk tools, make a 6-second 16:9 scene of a ceramic coffee cup on a
+wooden table with steam rising and a slow orbit. Typecheck and validate it until
+there are no issues, render a still at 3 seconds, look at it, and fix anything that
+looks wrong before you show me the JSON.
+```
+
+</Steps>
+
+## Why Not Generate Three.js Directly?
+
+You can, and for a small effect it's often fine. The difficulty is checking it. A Three.js answer is a program: to know whether it works, you have to run it in a browser and look, and the model's knowledge of the API may be several releases out of date. A Motion SDK scene is data with a schema, so the MCP tools can say exactly what's wrong (`/nodes/case/mesh/material`, with a suggested fix) before anything renders. [LLM 3D scene generation](/docs/learn/llm-3d-scene-generation) goes into this in depth.
+
+Compared with a Blender MCP server: the remote server runs nothing on your machine. The local one's `build_scene` does run the model's scene file in a child Node process, so treat it like any script a model writes; the renderer itself only reads the JSON it produces. A Blender MCP server runs model-written Python inside your open Blender session, which is more powerful and less contained. See [From Blender to Motion SDK](/docs/learn/blender-to-motion-sdk).
+
+## Frequently Asked Questions
+
+### Can ChatGPT make 3D animations?
+
+ChatGPT can write the code or data for one, but it can't see or run the result by itself. Connect the desktop app or Codex to an MCP server like this one and it can type-check and validate its scene. With the local server it can also render a frame and look at it before you do.
+
+### Is the Motion SDK MCP server free?
+
+Yes. The server is part of the open-source repository, and the hosted one at `motionsdk.dev/mcp` only needs a GitHub account. It records your sign-in and which tools you call, never your scenes; the details are on the [MCP Server](/docs/agents/mcp#what-is-recorded) page.
+
+### Which tools need the local server?
+
+`build_scene`, `render_still`, `render_video` and `img2scene_compare`. They run your scene code or the native renderer, so the hosted server doesn't offer them.
+
+### Do I need MCP at all?
+
+No. The [agent skills](/docs/agents/skills) and [llms.txt](/docs/agents/llms-txt) give an agent the same knowledge, and an agent with a terminal can run `tsc`, `motion-sdk validate` and `motion-sdk render` itself. MCP helps most in chat apps that can't run commands.
+
+### Does it work with other MCP clients?
+
+It's a standard MCP server over Streamable HTTP (remote) or stdio (local), with OAuth 2.1 discovery for sign-in, so any client that supports those should connect. We've documented Claude, Cursor, ChatGPT and Codex.

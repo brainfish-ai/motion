@@ -1,0 +1,147 @@
+---
+title: Deterministic 3D Rendering, Explained
+seo_title: "Deterministic 3D Rendering Explained · Motion SDK"
+description: "Why a real-time 3D loop gives different frames each run, how to make rendering a pure function of time and seed, and how to test it with hashes and diffs."
+kind: explainer
+published: 2026-12-08
+updated: 2026-12-08
+time: PT12M
+keywords: deterministic rendering, deterministic 3d animation, reproducible webgl render, three js deterministic, golden image test 3d, visual regression webgl, seeded random animation
+---
+
+<Answer>
+A 3D render is deterministic when frame N depends only on the scene, a seed and the time `N / fps`, and never on the wall clock, the speed of earlier frames or unseeded randomness. Motion SDK is built that way: time is an input, one `seed` drives every random choice, motion is evaluated in closed form, and physics is simulated once at load. On one machine and driver, a frame rendered alone, the same frame inside a video and the same video rendered twice are byte-identical. Across GPUs, a small share of pixels can differ slightly, so tests use a tolerance.
+</Answer>
+
+## Where Non-Determinism Comes From
+
+Most real-time 3D code is written around a loop like this:
+
+```js title="A typical render loop"
+let last = performance.now()
+function frame(now) {
+  const dt = (now - last) / 1000
+  last = now
+  mesh.rotation.y += dt * 0.8                     // depends on every earlier frame's timing
+  if (Math.random() < 0.02) spawnSpark()          // different on every run
+  for (const p of sparks) p.position.addScaledVector(p.velocity, dt)
+  renderer.render(scene, camera)
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+```
+
+It looks right on screen, but frame 300 is the sum of 300 timing measurements and a sequence of random numbers. A slower machine, a busy tab or a recorder that can't keep up gives a different frame 300. That breaks three things you want from rendered 3D: an MP4 that matches the preview, a test that can compare frames, and an agent that can render `t = 2.5`, fix something and render the same `t = 2.5` again.
+
+<Diagram name="determinism" caption="Frame N from accumulated history, versus frame N as a function of its inputs." />
+
+## The Four Rules Motion SDK Follows
+
+1. **Time is an input.** The core evaluates the scene at any `t`. An export renders frame `i` at `t = start + i / fps`, so a slow machine takes longer but draws the same frames.
+2. **One seed.** The scene's `seed` drives a portable random number generator for particles, scatter, jitter, cloud drift and film grain. Change the seed and you get a different, equally repeatable variation.
+3. **Closed-form motion.** Keyframes, springs, particles and path following are evaluated from `t` directly, or with a fixed number of iterations, not stepped by the frame's `dt`. A particle's position at `t` is computed from its spawn time and parameters.
+4. **Simulate once, then scrub.** Rigid bodies, joints and cloth are simulated when the scene loads, with a fixed 120 Hz step from time 0, and stored. A frame reads the stored state at `t`, like a keyframe. [Physics and Gaussian splats that scrub](/docs/learn/physics-and-gaussian-splats) shows it on a domino run.
+
+The same rules apply if you capture Three.js with a headless browser: write a pure `seek(t)` and seed your randomness. The difference is that in Motion SDK there is no other way to write a scene, so an agent can't accidentally break it.
+
+## What We Measured
+
+All of these were run with the `motion-sdk` CLI on Mesa lavapipe (a CPU Vulkan driver), using the 4-second loop from [Render 3D video headless](/docs/learn/render-3d-video-headless) and the domino scene from the physics article.
+
+| Test | Result |
+| --- | --- |
+| The same still (`-t 2.5`) rendered twice | identical files |
+| That still vs frame 75 of a 120-frame PNG sequence | identical pixels |
+| Two 120-frame PNG sequences | identical, file for file |
+| Two MP4 exports | identical SHA-256 (`2ff62d22…`) |
+| Loop seam: first frame vs the frame after the last | mean difference 0.000 |
+| Physics: a domino still at `t = 2.2`, twice, and frame 66 of a sequence | all identical |
+
+The "still vs frame inside a sequence" row is the important one for agents. It means the frame an agent reviews is the frame that ends up in the video.
+
+## Across Machines: Native vs the Browser
+
+The same scene, at the same `t`, rendered natively (lavapipe) and in headless Chrome on the WebGL2 backend (SwiftShader), both at 960x540:
+
+<Render src="/learn/native-vs-webgl2.jpg" alt="Three panels: the gold torus knot rendered natively, the same frame rendered in the browser with WebGL2, and their difference amplified 16 times, which is almost entirely black with faint outlines along a few edges and sparkles." caption="Native (left), browser WebGL2 (middle), and the difference ×16 (right)." />
+
+| Measure | Value |
+| --- | --- |
+| Mean absolute difference | 0.12 of 255 per channel |
+| Pixels that differ at all | 18.2% |
+| Pixels off by more than 2 | 0.51% |
+| Pixels off by more than 8 | 0.19% |
+| Pixels off by more than 32 | 0.04% |
+| Largest single difference | 93 of 255 |
+
+Almost all of the difference is rounding: the same shaders compiled by two different drivers, one through Vulkan and one through OpenGL ES. The few large values sit on anti-aliased edges and on sparkles, where one sub-pixel of coverage changes the colour a lot. That's why the Motion SDK repository's golden-image tests compare with a tolerance, and why you should too when CI and your laptop differ. On one runner image and driver version, compare hashes. (We couldn't measure Chrome's WebGPU backend this way: headless screenshots of the WebGPU canvas came back blank on our machine.)
+
+Physics has one more caveat. Native builds use SIMD vector maths and wasm doesn't, so the last bits of some floats differ, and a long chaotic pile, like a wall breaking into dozens of pieces, can drift visibly after a few seconds between the CLI and the browser. Each runtime is still deterministic on its own.
+
+## Test It in Your Project
+
+<Steps>
+
+## Hash a Frame on One Machine
+
+```bash title="Terminal"
+motion-sdk render scene.json -t 2.5 -o a.png
+motion-sdk render scene.json -t 2.5 -o b.png
+sha256sum a.png b.png   # the same hash, or something is reading a clock
+```
+
+## Compare With a Tolerance Across Machines
+
+Save a reference frame, then compare new renders by pixel. This uses `pngjs` (MIT) and `pixelmatch` (ISC):
+
+```js title="compare.mjs"
+import fs from "node:fs"
+import { PNG } from "pngjs"
+import pixelmatch from "pixelmatch"
+
+const [ref, cur] = process.argv.slice(2).map((f) => PNG.sync.read(fs.readFileSync(f)))
+const diff = new PNG({ width: ref.width, height: ref.height })
+const bad = pixelmatch(ref.data, cur.data, diff.data, ref.width, ref.height, { threshold: 0.1 })
+const share = bad / (ref.width * ref.height)
+fs.writeFileSync("diff.png", PNG.sync.write(diff))
+console.log(`${(share * 100).toFixed(3)}% of pixels differ`)
+process.exit(share > 0.005 ? 1 : 0)   // fail above 0.5%
+```
+
+Run on the native and WebGL2 frames above, it passes; pixelmatch's perceptual threshold ignores the rounding differences:
+
+```bash title="Terminal"
+node compare.mjs native.png webgl2.png
+```
+
+```txt title="Output"
+0.026% of pixels differ
+```
+
+## Check Your Own Code
+
+If a TypeScript scene builds its JSON with loops, keep that code pure too: no `Date.now()` and no `Math.random()` in the builder. Put randomness in the scene (`seed`, `scatter`, particle settings) where the engine seeds it, or use a seeded generator in your build script.
+
+</Steps>
+
+## Frequently Asked Questions
+
+### Is Three.js deterministic?
+
+Three.js draws whatever state you give it, so it's as deterministic as your code. With a pure `seek(t)` function, seeded randomness and a fixed canvas size, a Three.js page renders repeatably on one machine. The `requestAnimationFrame` loop with `dt` that most examples use isn't.
+
+### Why do my WebGL screenshots differ between machines?
+
+Different GPUs, drivers and shader compilers round floating-point maths differently, and anti-aliasing amplifies tiny coverage changes on edges. Expect small differences on a fraction of a percent of pixels and compare with a tolerance, not a hash.
+
+### How do I get a different variation that's still repeatable?
+
+Change the scene's `seed`. Every random choice (particle spawns, scatter placement, grain) comes from it, so seed 7 always gives the same variation and seed 8 a different one.
+
+### Does motion blur break determinism?
+
+No. `--motion-blur` averages a fixed number of sub-frames at fixed offsets inside each frame's shutter, so it's the same on every run.
+
+### Is physics deterministic across browser and CLI?
+
+Short, simple simulations land on the same pixels in both. Long chaotic ones can diverge slightly because native code uses SIMD and wasm doesn't. Each runtime is deterministic with itself: the same scene gives the same motion on every load and at every scrub position.
