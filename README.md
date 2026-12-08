@@ -1,15 +1,7 @@
 # Motion SDK
 
-[![CI](https://img.shields.io/github/actions/workflow/status/brainfish-ai/motion/ci.yml?branch=main&label=CI&logo=github)](https://github.com/brainfish-ai/motion/actions/workflows/ci.yml?query=branch%3Amain)
-[![@motion-sdk/core](https://img.shields.io/npm/v/@motion-sdk/core?label=%40motion-sdk%2Fcore&logo=npm&color=cb3837)](https://www.npmjs.com/package/@motion-sdk/core)
-[![@motion-sdk/scene](https://img.shields.io/npm/v/@motion-sdk/scene?label=%40motion-sdk%2Fscene&logo=npm&color=cb3837)](https://www.npmjs.com/package/@motion-sdk/scene)
-[![core downloads](https://img.shields.io/npm/dw/@motion-sdk/core?label=core%20downloads)](https://www.npmjs.com/package/@motion-sdk/core)
-[![scene downloads](https://img.shields.io/npm/dw/@motion-sdk/scene?label=scene%20downloads)](https://www.npmjs.com/package/@motion-sdk/scene)
-[![License: MIT OR Apache-2.0](https://img.shields.io/npm/l/@motion-sdk/core?color=blue)](#license)
-<br>
-[![Agent skills: 21](https://img.shields.io/badge/agent%20skills-21-6f42c1)](https://motionsdk.dev/docs/agents/skills)
-[![Docs](https://img.shields.io/badge/docs-motionsdk.dev-0a66c2)](https://motionsdk.dev/docs)
-[![X: @usemotionsdk](https://img.shields.io/badge/X-%40usemotionsdk-000000?logo=x&logoColor=white)](https://x.com/usemotionsdk)
+[![CI](https://img.shields.io/github/actions/workflow/status/brainfish-ai/motion/ci.yml?branch=main&label=CI&logo=github)](https://github.com/brainfish-ai/motion/actions/workflows/ci.yml?query=branch%3Amain) [![@motion-sdk/core](https://img.shields.io/npm/v/@motion-sdk/core?label=%40motion-sdk%2Fcore&logo=npm&color=cb3837)](https://www.npmjs.com/package/@motion-sdk/core) [![@motion-sdk/scene](https://img.shields.io/npm/v/@motion-sdk/scene?label=%40motion-sdk%2Fscene&logo=npm&color=cb3837)](https://www.npmjs.com/package/@motion-sdk/scene) [![core downloads](https://img.shields.io/npm/dw/@motion-sdk/core?label=core%20downloads)](https://www.npmjs.com/package/@motion-sdk/core) [![scene downloads](https://img.shields.io/npm/dw/@motion-sdk/scene?label=scene%20downloads)](https://www.npmjs.com/package/@motion-sdk/scene)<br>
+[![License: MIT OR Apache-2.0](https://img.shields.io/npm/l/@motion-sdk/core?color=blue)](#license) [![Agent skills: 21](https://img.shields.io/badge/agent%20skills-21-6f42c1)](https://motionsdk.dev/docs/agents/skills) [![Docs](https://img.shields.io/badge/docs-motionsdk.dev-0a66c2)](https://motionsdk.dev/docs) [![X: @usemotionsdk](https://img.shields.io/badge/X-%40usemotionsdk-000000?logo=x&logoColor=white)](https://x.com/usemotionsdk)
 
 A 3D engine for agents, written in Rust on WebGPU. An alternative to Three.js.
 
