@@ -24,7 +24,7 @@ const scene = defineScene(used({
   canvas: { width: 1080, height: 1080, fps: 30 },
   camera: { position: [0, 10.5, 13.5], target: [0, 0.2, 0], fov: 30 },
   lighting: light(1),
-  environment: { background: { solid: ink }, fog: { color: ink, density: 0.03, scatter: 0 }, reflections: "none" },
+  environment: { background: { solid: ink }, fog: { color: ink, density: 0.01, scatter: 0 }, reflections: "none" },
   post: post(),
   materials: { ...textMaterials, ...surfaces, barMat: { color: "#d9d3c7", roughness: 0.7, specular: 0.3 } },
   nodes,

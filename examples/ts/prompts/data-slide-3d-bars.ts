@@ -38,7 +38,7 @@ const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [0.4, 1.6, 15], target: [0, 0.3, 0], fov: 28 },
   lighting: light(1.5),
-  environment: { background: { solid: bone }, fog: { color: bone, density: 0.025, scatter: 0 }, reflections: "none" },
+  environment: { background: { solid: bone }, fog: { color: bone, density: 0.01, scatter: 0 }, reflections: "none" },
   post: post({ vignette: 0.1 }),
   materials: { ...textMaterials, ...surfaces, paper: { color: bone, roughness: 0.92, specular: 0.15, emissive: bone, emissive_intensity: 0.3 }, barMat: { color: "#cfc9bd", roughness: 0.8 } },
   nodes,

@@ -13,7 +13,7 @@ const scene = defineScene(used({
     },
     shadows: { softness: 0.8 },
   },
-  environment: { background: { solid: ink }, fog: { color: ink, density: 0.05, scatter: 0 }, reflections: "none" },
+  environment: { background: { solid: ink }, fog: { color: ink, density: 0.01, scatter: 0 }, reflections: "none" },
   post: post({ vignette: 0.28 }),
   materials: { ...textMaterials, ...surfaces },
   nodes: {

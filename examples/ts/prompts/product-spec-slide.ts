@@ -10,7 +10,7 @@ const specs = [
   { label: "Finishes", to: 4, suffix: "" },
 ];
 const nodes: Record<string, Node> = {
-  floor: { transform: { position: [0, -2.6, 0], rotation: [-90, 0, 0] }, mesh: mesh({ plane: { size: [80, 80] } }, { material: "s_floor" }) },
+  floor: { transform: { position: [0, -2.6, 0], rotation: [-90, 0, 0] }, mesh: mesh({ plane: { size: [80, 80] } }, { material: "floorMat" }) },
   eyebrow: label("Introducing", [L, 3.0, 0], "t_accent", 0.15),
   index: label("02 / Product", [5.85, 3.0, 0], "t_stone", 0.15, "right"),
   name: { transform: { position: [L, 1.85, 0] }, text: { content: "Halo One", font: "display_black", size: 1.05, align: "left", letter_spacing: -0.035, material: "t_bone", animate_in: { preset: "fade_up", start: 0.2 } } },
@@ -19,7 +19,7 @@ const nodes: Record<string, Node> = {
   body: { parent: "phone", mesh: mesh({ rounded_box: { size: [2.2, 4.5, 0.26], radius: 0.12 } }, { material: "shell" }) },
   glass: { parent: "phone", transform: { position: [0, 0, 0.132] }, mesh: mesh({ rounded_box: { size: [2.06, 4.36, 0.01], radius: 0.004 } }, { material: "glassBlack" }) },
   lens: { parent: "phone", transform: { position: [-0.6, 1.72, -0.15], rotation: [90, 0, 0] }, mesh: mesh({ cylinder: { radius: 0.2, height: 0.06 } }, { material: "glassBlack" }) },
-  ring: { parent: "phone", transform: { position: [-0.6, 1.72, -0.185], rotation: [90, 0, 0] }, mesh: mesh({ torus: { radius: 0.21, tube: 0.018 } }, { material: "s_accent" }) },
+  ring: { parent: "phone", transform: { position: [-0.6, 1.72, -0.185], rotation: [90, 0, 0] }, mesh: mesh({ torus: { radius: 0.21, tube: 0.018 } }, { material: "shell" }) },
 };
 const tracks: Record<string, Track> = {};
 specs.forEach((s, i) => {
@@ -35,9 +35,9 @@ const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [0, 0.4, 15], target: [0, 0.2, 0], fov: 28 },
   lighting: { ...light(), lights: { ...light().lights, pool: { spot: { position: [3.6, 7, -3], target: [3.4, -2.6, -1.6], angle: 22, penumbra: 0.9, intensity: 60, color: "#fff2e4" } } } },
-  environment: { background: { solid: ink }, fog: { color: ink, density: 0.04, scatter: 0 }, reflections: "studio" },
+  environment: { background: { solid: "#2a2b2e" }, fog: { color: "#2a2b2e", density: 0.01, scatter: 0 }, reflections: "studio" },
   post: post(),
-  materials: { ...textMaterials, ...surfaces, shell: { preset: "brushed_metal", color: "#cbc6bc" }, glassBlack: { color: "#050506", roughness: 0.06, metalness: 0.2 } },
+  materials: { ...textMaterials, ...surfaces, shell: { color: "#a39d92", metalness: 1, roughness: 0.32 }, glassBlack: { color: "#0b0c0e", roughness: 0.06, specular: 1, emissive: "#1c2230", emissive_intensity: 0.5 }, floorMat: { color: "#3a3b3e", roughness: 0.85, specular: 0.2 } },
   nodes,
   timeline: { duration: 6, loop: "once", tracks },
   exports: { slide: { preset: "slide_16x9", seamless_loop: false } },

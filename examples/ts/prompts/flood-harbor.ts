@@ -1,10 +1,10 @@
-/** Prompt: physics / flood-harbor. Black, glassy water pours into a bone basin and lifts bone crates and a small vermilion boat. Seen from high, like an architectural model. */
+/** Prompt: physics / flood-harbor. Dark teal water pours into a concrete basin and lifts pine crates and a small red-and-white boat. Seen from high on a grey overcast day. */
 import { defineScene, mesh } from "@motion-sdk/scene";
 import type { Node } from "@motion-sdk/scene";
-import { bone, light, post, surfaces, textMaterials, used } from "./_art.ts";
+import { post, used } from "./_art.ts";
 
 const nodes: Record<string, Node> = {
-  ground: { mesh: mesh({ plane: { size: [80, 80] } }, { material: "s_cyc" }), transform: { rotation: [-90, 0, 0] } },
+  ground: { mesh: mesh({ plane: { size: [80, 80] } }, { material: "quay" }), transform: { rotation: [-90, 0, 0] } },
   wallN: { transform: { position: [0, 0.8, -6] }, mesh: mesh({ box: { size: [14, 1.6, 0.6] } }, { material: "stone" }), body: { type: "static" } },
   wallS: { transform: { position: [0, 0.8, 6] }, mesh: mesh({ box: { size: [14, 1.6, 0.6] } }, { material: "stone" }), body: { type: "static" } },
   wallW: { transform: { position: [-7, 0.8, 0] }, mesh: mesh({ box: { size: [0.6, 1.6, 12.6] } }, { material: "stone" }), body: { type: "static" } },
@@ -20,18 +20,23 @@ for (let i = 0; i < 5; i++) {
 const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [11, 12, 18], target: [0, 0.3, 0], fov: 30 },
-  lighting: light(1.3),
-  environment: { background: { solid: bone }, fog: { color: bone, density: 0.015, scatter: 0 }, reflections: "studio" },
+  lighting: {
+    lights: {
+      fill: { ambient: { color: "#c3d0dc", intensity: 0.7 } },
+      sun: { directional: { direction: [-0.45, -0.8, -0.4], color: "#f6f1e8", intensity: 2.0, cast_shadows: true } },
+    },
+    shadows: { softness: 0.7 },
+  },
+  environment: { background: { sky: { zenith: "#94a8bb", horizon: "#dde4e8", ground: "#8b8a85", sun: null, clouds: null, haze: 0.5 } }, fog: { color: "#d6dde2", density: 0.01, scatter: 0 }, reflections: "sky" },
   post: post(),
   physics: { ground: 0 },
   materials: {
-    ...textMaterials,
-    ...surfaces,
-    stone: { color: "#d9d3c7", roughness: 0.9, specular: 0.15 },
-    crate: { color: "#e4ded2", roughness: 0.85, specular: 0.2 },
-    hull: { color: "#ff4a1c", roughness: 0.4 },
-    cabin: { color: "#ece7dd", roughness: 0.6 },
-    sea: { color: "#1b1a17", roughness: 0.08, water: { waves: 0.2, scale: 2 } },
+    quay: { color: "#8b8a85", roughness: 1, specular: 0 },
+    stone: { color: "#9b9992", roughness: 0.9, specular: 0.15 },
+    crate: { color: "#b98d58", roughness: 0.85, specular: 0.2 },
+    hull: { color: "#b3261e", roughness: 0.4 },
+    cabin: { color: "#e6e2d8", roughness: 0.6 },
+    sea: { color: "#1d6178", roughness: 0.08, water: { waves: 0.2, scale: 2 } },
   },
   nodes,
   timeline: { duration: 8, loop: "once" },
