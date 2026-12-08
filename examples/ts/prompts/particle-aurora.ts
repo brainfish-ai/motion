@@ -31,7 +31,7 @@ for (const c of curtains) {
 const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [0, 1.5, 12], target: [0, 5.5, -10], fov: 34 },
-  lighting: { rig: null, lights: { moon: { directional: { direction: [0.3, -0.4, -0.85], color: "#d6e0ff", intensity: 0.5 } }, fill: { ambient: { color: "#e9e4da", intensity: 0.05 } } } },
+  lighting: { lights: { moon: { directional: { direction: [0.3, -0.4, -0.85], color: "#d6e0ff", intensity: 0.5 } }, fill: { ambient: { color: "#e9e4da", intensity: 0.05 } } } },
   environment: { background: { solid: ink }, fog: { color: ink, density: 0.012, scatter: 0 } },
   post: post({ bloom: 0.3, bloom_threshold: 0.9, vignette: 0.25 }),
   materials: {

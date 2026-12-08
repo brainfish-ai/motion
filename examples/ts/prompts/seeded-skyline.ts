@@ -32,7 +32,6 @@ const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [21, 10, 21], target: [0, 3.4, 0], fov: 30 },
   lighting: {
-    rig: null,
     lights: {
       fill: { ambient: { color: "#e9e4da", intensity: 0.35 } },
       sun: { directional: { direction: [-0.75, -0.42, -0.5], color: "#ffe6cc", intensity: 2.4, cast_shadows: true } },

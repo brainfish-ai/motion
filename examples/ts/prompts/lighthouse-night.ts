@@ -6,7 +6,6 @@ const scene = defineScene(used({
   canvas: { width: 1080, height: 1350, fps: 30 },
   camera: { position: [4.5, 3, 18], target: [0, 4.4, 0], fov: 30 },
   lighting: {
-    rig: null,
     lights: {
       fill: { ambient: { color: "#e9e4da", intensity: 0.08 } },
       moon: { directional: { direction: [0.5, -0.45, -0.75], color: "#d6e0ff", intensity: 0.9, cast_shadows: true } },

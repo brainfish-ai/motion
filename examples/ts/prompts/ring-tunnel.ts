@@ -18,7 +18,7 @@ for (let i = 0; i < N; i++) {
 const scene = defineScene(used({
   canvas: { width: 1080, height: 1350, fps: 30 },
   camera: { position: [0, 0, 6], target: [0, 0, -20], fov: 44 },
-  lighting: { rig: null, lights: { fill: { ambient: { color: "#e9e4da", intensity: 0.2 } } } },
+  lighting: { lights: { fill: { ambient: { color: "#e9e4da", intensity: 0.2 } } } },
   environment: { background: { solid: ink }, fog: { color: ink, density: 0.06, scatter: 0 } },
   post: post({ bloom: 0 }),
   materials: { ...textMaterials, ringMat: { color: "#000000", roughness: 1, specular: 0, emissive: "#ece7dd", emissive_intensity: 0.9 }, hotMat: { color: "#000000", roughness: 1, specular: 0, emissive: "#ff4a1c", emissive_intensity: 1 } },

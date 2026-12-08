@@ -41,10 +41,9 @@ export const surfaces: Record<string, Material> = {
   s_metal: { preset: "brushed_metal", color: "#d9d4ca" },
 };
 
-/** Warm key, cool rim, low fill, soft shadows. `rig: null` so the default studio rig is not added on top. */
+/** Warm key, cool rim, low fill, soft shadows. Custom lights replace the default studio rig (`rig` defaults to `auto`). */
 export function light(intensity = 1): Lighting {
   return {
-    rig: null,
     lights: {
       fill: { ambient: { color: "#e9e4da", intensity: 0.15 * intensity } },
       key: { directional: { direction: [0.55, -0.75, -0.4], color: "#fff1e2", intensity: 1.7 * intensity, cast_shadows: true } },
