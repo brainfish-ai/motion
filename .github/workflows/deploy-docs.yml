@@ -1,55 +1,38 @@
 name: Deploy Website (Vercel)
 
+# Production deploys happen ONLY from a published GitHub release (a v* tag).
+#   - release: published        -> build, then deploy to production
+#   - workflow_dispatch         -> same, to redeploy an existing v* tag (pick the tag in "Use workflow from")
+#   - pull_request              -> build only, no secrets, no deploy (also safe for forks)
+# Who can create a v* tag or release is limited by the `protect-release-tags` ruleset
+# (admins and maintainers), and the `production` environment only accepts v* tags.
+# The Vercel secrets belong to the `production` environment, not to the repository.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'apps/docs/**'
-      - 'packages/core/**'
-      - 'packages/scene/**'
-      - 'crates/motion-sdk-wasm/**'
-      - 'crates/motion-sdk-render/**'
-      - 'crates/motion-sdk-core/**'
-      - 'crates/motion-sdk-spec/**'
-      - 'examples/ts/**'
-      - 'schema/**'
-      - 'packages/mcp/**'
-      - 'scripts/build-wasm.sh'
-      - '.github/workflows/deploy-docs.yml'
+  release:
+    types: [published]
   pull_request:
     paths:
       - 'apps/docs/**'
       - 'packages/mcp/**'
       - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Target Vercel environment'
-        required: true
-        default: 'production'
-        type: choice
-        options:
-          - production
-          - preview
 
 concurrency:
   group: deploy-docs-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a production deploy halfway; superseded PR builds can be cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
   MOTION_TOOLS: ${{ github.workspace }}/.web-tools
 
 jobs:
-  deploy:
-    name: build & deploy website
+  # Unprivileged: no secrets, no environment. Runs for PRs and releases alike.
+  build:
+    name: build website
     runs-on: ubuntu-latest
-    # Skip fork PRs where repository secrets are unavailable.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
-      deployments: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -60,11 +43,14 @@ jobs:
           toolchain: stable
           targets: wasm32-unknown-unknown
 
+      # Release builds ship to production, so they use no caches (a poisoned cache can't reach them).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: ${{ github.event_name == 'pull_request' }}
         with:
           shared-key: wasm
 
       - name: Cache pinned wasm-bindgen / binaryen tools
+        if: ${{ github.event_name == 'pull_request' }}
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .web-tools
@@ -73,7 +59,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ github.event_name == 'pull_request' && 'npm' || '' }}
 
       - run: npm ci
 
@@ -108,41 +94,72 @@ jobs:
           node packages/mcp/scripts/build.mjs --remote
           test -s apps/docs/out/api/mcp.mjs
 
-      - name: Deploy static export to Vercel
+      - name: Upload the site for the deploy job
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: website
+          path: |
+            apps/docs/out
+            apps/docs/vercel.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # Privileged but runs no repository code: it downloads the site the build job made and hands
+  # it to the Vercel CLI. Only a v* tag can reach the `production` environment.
+  deploy:
+    name: deploy to production
+    needs: build
+    if: ${{ github.ref_type == 'tag' && (github.event_name == 'release' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.vercel.outputs.url }}
+    permissions:
+      contents: read
+    steps:
+      - name: The release commit must be on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          status=$(gh api "repos/${REPO}/compare/main...${SHA}" --jq .status)
+          echo "tag commit vs main: ${status}"
+          # identical or behind: the tagged commit is main or an ancestor of it.
+          case "$status" in identical|behind) ;; *) echo "::error::${SHA} is not on main; only commits merged to main can be released."; exit 1 ;; esac
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: website
+          path: site
+
+      - name: Deploy static export to Vercel (production)
         id: vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          EVENT_NAME: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          TARGET_ENV: ${{ inputs.environment }}
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::error::Missing Vercel secrets. Configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID in GitHub repository secrets."
+            echo "::error::Missing Vercel secrets. Add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID as secrets of the 'production' environment."
             exit 1
           fi
-
-          PROD_FLAG=""
-          if [ "$EVENT_NAME" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
-            PROD_FLAG="--prod"
-          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$TARGET_ENV" = "production" ]; then
-            PROD_FLAG="--prod"
-          fi
-
-          URL=$(npx --yes vercel@68.6.0 deploy apps/docs/out \
+          URL=$(npx --yes vercel@68.6.0 deploy site/apps/docs/out \
             --yes \
-            $PROD_FLAG \
-            --local-config=apps/docs/vercel.json \
+            --prod \
+            --local-config=site/apps/docs/vercel.json \
             --token="$VERCEL_TOKEN")
-
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Deployed to $URL"
 
       - name: Write deployment summary
         env:
           DEPLOY_URL: ${{ steps.vercel.outputs.url }}
+          TAG: ${{ github.ref_name }}
         run: |
-          echo "### Website deployed to Vercel" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Website deployed to Vercel (production)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Release**: $TAG" >> "$GITHUB_STEP_SUMMARY"
           echo "- **URL**: $DEPLOY_URL" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Source**: \`apps/docs/out\`" >> "$GITHUB_STEP_SUMMARY"
