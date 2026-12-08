@@ -7,6 +7,20 @@
 import type { Color } from "@motion-sdk/scene";
 import { Rng } from "./rng";
 
+/** Half width of a tree-trunk collider and of a lamp-post collider, metres. */
+export const TRUNK = 0.3;
+export const POST = 0.12;
+
+/** Where a block's four street lamps stand (shared by the scene and the colliders). */
+export function lampPosts(o: Rect): [number, number][] {
+  return [
+    [o.x0 + 1, o.z0 + 1],
+    [o.x1 - 1, o.z0 + 1],
+    [o.x0 + 1, o.z1 - 1],
+    [o.x1 - 1, o.z1 - 1],
+  ];
+}
+
 /** Distance between road center lines, metres. */
 export const BLOCK = 48;
 /** Road width (two lanes plus gutters). */
@@ -24,6 +38,8 @@ export interface Rect {
   z0: number;
   x1: number;
   z1: number;
+  /** A street-lamp post: solid for cars and people, but too thin to block anyone's line of sight. */
+  post?: boolean;
 }
 
 export interface Building extends Rect {
@@ -164,7 +180,11 @@ export function generateCity(seed = 2026): City {
       }
     }
   const solids: Rect[] = buildings.map(({ x0, z0, x1, z1 }) => ({ x0, z0, x1, z1 }));
-  for (const t of trees) solids.push({ x0: t.x - 0.4, z0: t.z - 0.4, x1: t.x + 0.4, z1: t.z + 0.4 });
+  // Tree trunks are drawn 0.5 m square (scene.ts); the collider is the trunk plus a 5 cm skin.
+  for (const t of trees) solids.push({ x0: t.x - TRUNK, z0: t.z - TRUNK, x1: t.x + TRUNK, z1: t.z + TRUNK });
+  // Street lamps stand on the four corners of every block's sidewalk (scene.ts draws them 0.18 m square).
+  for (const b of blocks)
+    for (const [lx, lz] of lampPosts(b.outer)) solids.push({ x0: lx - POST, z0: lz - POST, x1: lx + POST, z1: lz + POST, post: true });
   // The city edge: walls just outside the ring road.
   const e = half + 1;
   const big = 40;

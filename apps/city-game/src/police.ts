@@ -100,7 +100,7 @@ export class Police {
     const n = Math.ceil(d / 3);
     for (let i = 1; i < n; i++) {
       const t = i / n;
-      if (pushOut(this.game.city, ax + (bx - ax) * t, az + (bz - az) * t, 0.8)) return false;
+      if (pushOut(this.game.city, ax + (bx - ax) * t, az + (bz - az) * t, 0.8, true)) return false;
     }
     return true;
   }

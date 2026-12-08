@@ -60,11 +60,11 @@ describe("pedestrians", () => {
   it("a fast car knocks someone down; a slow one only shoves", () => {
     const g = emptyGame();
     const [p, q] = near(g, 2);
-    const c = place(g.cars[3], p.x, p.z - 2.2, 0, 3);
+    const c = place(g.cars[3], p.x, p.z - 2.4, 0, 3);
     run(g, 1);
     expect(p.state).not.toBe("dead");
     c.active = false;
-    place(g.cars[4], q.x, q.z - 2.2, 0, 12);
+    place(g.cars[4], q.x, q.z - 2.4, 0, 12);
     const events = run(g, 2);
     expect(q.state).toBe("dead");
     expect(g.peds.hits).toBe(1);
