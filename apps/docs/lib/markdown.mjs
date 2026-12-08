@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { prettyJson } from "./json.mjs"
+import { learnMarkdown } from "./learn.mjs"
 import { contentFiles, defPages, describeDef, docsRoot, repoRoot, sceneSchema, urlOf } from "./schema.mjs"
 // The chart and pipeline components read the same file.
 import benchData from "../data/benchmarks.json" with { type: "json" }
@@ -100,7 +101,7 @@ export function toMarkdown(body, { site = "" } = {}) {
     .split(/^(```[\s\S]*?^```)$/m)
     .map((part, i) => {
       if (i % 2) return part
-      return part
+      return learnMarkdown(part, site)
         .replace(/<SchemaTable\s+([^>]*?)\/>/g, (_, a) => schemaMarkdown(attr(a, "def"), attr(a, "title")))
         .replace(/<TypeIndex\s*\/>/g, () => typeIndexMarkdown(site))
         .replace(/<ErrorCode\s+([^>]*?)\/>/g, (_, a) => errorMarkdown(attr(a, "code")))

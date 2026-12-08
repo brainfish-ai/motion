@@ -1,0 +1,118 @@
+---
+title: One 3D Renderer for WebGPU, WebGL2 and Native
+seo_title: "One Renderer: WebGPU, WebGL2, Native · Motion SDK"
+description: "How Motion SDK uses Rust and wgpu to draw one 3D scene on WebGPU, WebGL2 and natively on Vulkan, Metal or DX12, with measured bundle sizes."
+kind: explainer
+published: 2026-12-08
+updated: 2026-12-08
+time: PT10M
+keywords: webgpu webgl2 fallback, wgpu wasm, rust webgpu renderer, three js webgpu vs webgl, webgpu renderer browser support, headless webgpu, wgpu webgl2
+---
+
+<Answer>
+Motion SDK has one renderer, written in Rust on [wgpu](https://wgpu.rs) with WGSL shaders. Compiled to WebAssembly, it runs in the browser on WebGPU, or on WebGL2 through wgpu's GL backend in a separate fallback bundle that loads only when WebGPU isn't there. Compiled natively, the same code runs on Vulkan, Metal, DirectX 12 or a software Vulkan driver, which is how the CLI renders stills and video. There is no second engine to keep in sync, so a scene looks the same in the preview, the browser and the MP4.
+</Answer>
+
+<Diagram name="one-renderer" caption="From one scene document to every target. The browser bundles and the CLI are builds of the same crates." />
+
+## Why One Renderer Matters
+
+A common setup for 3D on the web is a browser engine for the page and something else for video: a headless browser recording, or a separate offline renderer. Each pair of engines drifts. Lighting, colour management, text and particle maths end up implemented twice, and "it looked different in the export" becomes a bug class.
+
+Motion SDK avoids it structurally. The crates are:
+
+| Crate | Job |
+| --- | --- |
+| `motion-sdk-spec` | The scene types, JSON Schema, validator and JSON patches |
+| `motion-sdk-core` | The scene graph, and deterministic evaluation of the timeline, camera and state machines at a time `t` |
+| `motion-sdk-render` | Draws an evaluated frame with wgpu: PBR, light rigs, instancing, batching, culling |
+| `motion-sdk-wasm` | The browser bindings, built into the bundles `@motion-sdk/core` loads |
+| `motion-sdk-export` | Steps frames deterministically and encodes MP4 (H.264), GIF or PNG sequences |
+| `motion-sdk-verify` | Checks expected motion (moves up, stays in frame, appears before) on the evaluated timeline, without a GPU |
+| `motion-sdk-cli` | `motion-sdk validate`, `render`, `verify` and more |
+
+The browser player and the CLI both call `motion-sdk-core` and `motion-sdk-render`. Only the way frames leave differs: a canvas in the browser, an encoder on the command line.
+
+## How One Codebase Reaches Every GPU API
+
+wgpu implements the WebGPU API in Rust and maps it to each platform's native API. Shaders are written once in WGSL (the renderer has 11 shader files) and wgpu's shader translator, naga, turns them into what each backend needs: SPIR-V for Vulkan, MSL for Metal, HLSL for DirectX 12 and GLSL ES for WebGL2. In the browser's WebGPU path, the browser itself consumes the WGSL.
+
+One choice keeps the backends honest. The renderer asks for WebGL2-level device limits everywhere, even on a desktop GPU:
+
+```rust title="crates/motion-sdk-render/src/gpu.rs"
+let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+```
+
+So a feature can't quietly depend on something WebGL2 lacks, such as compute shaders or a larger binding budget, and then break on the fallback. If it runs natively, it runs on WebGL2.
+
+## In the Browser
+
+`createPlayer` picks the backend. With `backend: "auto"` (the default) it uses WebGPU when the browser gives an adapter, and otherwise fetches the WebGL2 bundle. If a WebGPU device is lost mid-session, the player moves the current document to a WebGL2 engine on a fresh canvas and keeps playing.
+
+This is the page we used to compare backends, a Vite project with `@motion-sdk/core` 0.1.1 from npm:
+
+```ts title="main.ts"
+import { createPlayer } from "@motion-sdk/core"
+import scene from "./scene.json"
+
+const backend = (new URLSearchParams(location.search).get("backend") ?? "auto") as "auto" | "webgpu" | "webgl2"
+const canvas = document.getElementById("c") as HTMLCanvasElement
+const player = await createPlayer(canvas, scene, { backend, autoplay: false })
+player.seek(2.5)
+await new Promise((r) => setTimeout(r, 1500))
+document.title = `ready ${player.backend} ${player.adapter()}`
+```
+
+Each animation frame makes one call into wasm, and input goes through shared memory, so the JavaScript side stays small (the `@motion-sdk/core` script has an 11 kB gzip cap).
+
+### What You Download
+
+Bundles are split so a page pays only for what its scene uses. Measured from the published `@motion-sdk/core` 0.1.1 package, brotli quality 11, against the caps CI enforces in `size-limit.json`:
+
+| Bundle | Raw | Brotli | Cap | Loaded when |
+| --- | --- | --- | --- | --- |
+| WebGPU player | 914,815 B | 270,770 B | 272,000 B | Plain scenes on WebGPU |
+| WebGPU authoring | 1,784,616 B | 461,780 B | 475,000 B | Prefabs, glTF models, SVG, stylise and similar |
+| WebGL2 fallback | 3,639,373 B | 930,106 B | 950,000 B | No WebGPU (always includes authoring) |
+| WebGPU splats | 1,882,167 B | 485,470 B | 500,000 B | Scenes with `splats` |
+| WebGPU physics | 1,894,676 B | 498,368 B | 550,000 B | Scenes with bodies, cloth or joints |
+
+The WebGL2 bundle is the largest because it carries wgpu's GL backend and naga's GLSL translator, which run in the page, plus the authoring features. Most visitors never download it: WebGPU is available in current Chrome, Edge and Safari, and Firefox has shipped it on some platforms. For comparison, a one-cube Three.js app is smaller (about 107 kB brotli with `WebGLRenderer`); the Motion SDK player includes the validator, timeline, text, particles and post effects. Both are on the [benchmarks](/docs/guides/benchmarks) page with frame times.
+
+## Native and Headless
+
+The CLI builds the same renderer for Vulkan, Metal or DirectX 12. With no GPU it takes a software adapter, such as Mesa lavapipe on Linux:
+
+```txt title="motion-sdk render scene.json -t 1.3 -o frame.png"
+loop.json -> frame.png (1920x1080, t=1.3s) on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 5 draws, 4 instances, 0 culled | init 247 ms, total 1309 ms
+```
+
+## Does It Really Look the Same?
+
+We rendered one frame natively on lavapipe and in headless Chrome on WebGL2 (SwiftShader) and compared them:
+
+<Render src="/learn/native-vs-webgl2.jpg" alt="Native render, browser WebGL2 render and their difference amplified 16 times; the difference is nearly black." caption="Native (left), browser WebGL2 (middle), difference ×16 (right). Mean difference 0.12 of 255; 0.19% of pixels off by more than 8." />
+
+The rest of the difference is driver rounding, mostly on anti-aliased edges. [Deterministic 3D rendering](/docs/learn/deterministic-3d-rendering) has the full numbers. We couldn't screenshot Chrome's WebGPU canvas headlessly on our machine, so that pair isn't in the table.
+
+## Frequently Asked Questions
+
+### Does Motion SDK need WebGPU?
+
+No. It uses WebGPU when the browser has it and falls back to WebGL2 automatically, with the same scene and the same look. You can force either with `createPlayer(canvas, scene, { backend: "webgl2" })`.
+
+### What's the difference between Three.js WebGPURenderer and this?
+
+Three.js `WebGPURenderer` is a JavaScript renderer with its own WebGL2 fallback, and it runs only in a browser. Motion SDK's renderer is Rust compiled to wasm for the browser and to native code for the CLI, so the same renderer also makes your videos. Three.js has a far larger ecosystem and gives you lower-level control; Motion SDK gives you a checked scene format.
+
+### Can WebGPU run headless on a server?
+
+Motion SDK's CLI doesn't need a browser at all: it uses wgpu natively, on a GPU or on a software Vulkan driver. Getting a WebGPU canvas out of headless Chrome is possible but fiddly; we got blank screenshots from it, which is one reason the CLI exists.
+
+### Why is the WebGL2 bundle so much bigger?
+
+WebGL2 doesn't understand WGSL or the WebGPU API, so the bundle includes wgpu's GL backend and a shader translator that turn them into OpenGL ES calls and GLSL, and it always includes the authoring features. It's fetched only when WebGPU isn't available.
+
+### Which native GPU APIs are supported?
+
+Vulkan, Metal and DirectX 12, plus OpenGL ES where wgpu supports it, and software Vulkan (lavapipe) for CI. The CLI picks a hardware adapter first and falls back to software.

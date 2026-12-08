@@ -1,0 +1,190 @@
+---
+title: From Blender to Motion SDK, With an AI Agent
+seo_title: "Blender + AI Agent: Script 3D Scenes · Motion SDK"
+description: "Have an AI agent model in Blender with bpy, export glTF, then animate and render the parts as a typed Motion SDK scene. Tested script and scene included."
+kind: tutorial
+published: 2026-12-08
+updated: 2026-12-08
+time: PT20M
+tools: Blender 4.2 or the bpy module, Node.js 24, motion-sdk CLI
+keywords: chatgpt blender, blender python api ai, blender alternative for ai, blender llm 3d scene generation, bpy script llm, blender mcp, blender to gltf
+---
+
+<Answer>
+Use each tool for what it's best at. Blender is the better modeller, so have the agent write a Blender Python (`bpy`) script that builds named parts and exports one glTF file. Then have it write the scene (materials, lights, camera, animation) as typed Motion SDK TypeScript that loads each part by name. The scene is checked by `tsc` and the validator, renders headless to the same frame every time, and plays in the browser. Everything below was run with Blender 5.3's `bpy` module and the `motion-sdk` CLI.
+</Answer>
+
+<Render src="/learn/blender-mug.jpg" video="/learn/blender-mug.mp4" alt="A cream ceramic mug of coffee on a saucer, modelled in Blender, with steam rising and a slow camera orbit in warm golden light." caption="Modelled by a 58-line bpy script, then lit, animated and rendered by a 47-line Motion SDK scene." />
+
+## Two Ways for an Agent to Use Blender
+
+The popular way is to let the model drive a live Blender session over MCP. Blender Lab's official [MCP server](https://www.blender.org/lab/mcp-server/) and the community [blender-mcp](https://github.com/ahujasid/blender-mcp) both give the model an `execute_blender_code` tool that runs `bpy` in your open file, plus tools to inspect the scene and look at the viewport. It works, and it's the right setup when a person is working in Blender alongside the model. Two things to know, though. Blender Lab's own page warns that the server "will execute LLM generated code in Blender without any guards in place", and the state of the work lives in a `.blend` file the agent can't diff or review.
+
+The split this tutorial uses keeps Blender where it shines and moves the parts that change most (look, motion, timing, camera) into a text file:
+
+<Diagram name="blender-pipeline" caption="The agent writes two files: a bpy script that makes the geometry, and a typed scene that makes the shot." />
+
+- **The geometry is a script.** Re-run it and you get the same `.glb`. It goes in Git and in code review like anything else.
+- **The shot is data.** Materials, lights, camera moves and keyframes live in `blender-mug.ts`, so "warmer light, slower orbit" is a two-value edit that `tsc` checks.
+- **Nothing runs arbitrary code at render time.** The renderer reads a document; it never executes the model's code.
+
+<Steps>
+
+## Install Blender or the bpy Module
+
+Any Blender 4.2 or newer can run the script from the command line. For CI or a headless box, the `bpy` package on PyPI is Blender as a Python module; we used `bpy` 5.3.0 on Python 3.13.
+
+```bash title="Terminal"
+python3 -m venv .venv
+.venv/bin/pip install bpy
+```
+
+## Have the Agent Model the Parts
+
+Ask for a script, not a session, and ask for one object per part with a clear name. Those names are how the Motion SDK scene finds them.
+
+```text title="Prompt"
+Write mug.py, a Blender Python script that models a mug and a saucer and exports
+them as one glTF binary. Use bmesh to lathe profiles into the Mug, Saucer and
+Coffee (the liquid surface); make the Handle from a torus. One object per part,
+named exactly Mug, Handle, Coffee and Saucer. Smooth shading, normals facing out,
+Y-up glTF, no materials. Take the output path from the command line.
+```
+
+This is the script, as committed in the repository:
+
+```python title="examples/learn/blender/mug.py"
+"""Model a mug and saucer in Blender and export them as one glTF file.
+
+Run it with Blender, or with the `bpy` Python module (pip install bpy):
+
+    blender --background --python mug.py -- mug.glb
+    python mug.py mug.glb
+
+Every part is its own object (Mug, Handle, Coffee, Saucer), so a Motion SDK
+scene can give each one a material by name.
+"""
+import math
+import sys
+
+import bpy  # import bpy before bmesh when running as a Python module
+import bmesh
+
+
+def lathe(name, profile, steps=96):
+    """Spin a (radius, height) profile around Z into a smooth solid of revolution."""
+    bm = bmesh.new()
+    verts = [bm.verts.new((r, 0.0, z)) for r, z in profile]
+    edges = [bm.edges.new((a, b)) for a, b in zip(verts, verts[1:])]
+    bmesh.ops.spin(bm, geom=verts + edges, cent=(0, 0, 0), axis=(0, 0, 1), angle=2 * math.pi, steps=steps)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # point every face outward
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+# Outer wall up to a rounded lip, then the inner wall back down to a thick base.
+lathe("Mug", [(0.0, 0.0), (0.40, 0.0), (0.44, 0.04), (0.45, 0.12), (0.46, 0.96), (0.445, 1.0),
+              (0.42, 1.0), (0.405, 0.97), (0.40, 0.14), (0.36, 0.1), (0.0, 0.1)])
+# A shallow dish with a raised ring where the mug sits.
+lathe("Saucer", [(0.0, -0.06), (0.55, -0.06), (0.78, -0.01), (0.86, 0.04), (0.84, 0.05),
+                 (0.74, 0.0), (0.5, -0.02), (0.47, 0.0), (0.0, 0.0)])
+lathe("Coffee", [(0.0, 0.8), (0.402, 0.8)], steps=64)
+for name in ("Mug", "Coffee"):
+    bpy.data.objects[name].location.z = 0.01  # sit on the saucer, not in it
+
+# The handle: a torus stood upright on the mug's side, squashed into a D.
+bpy.ops.mesh.primitive_torus_add(major_radius=0.25, minor_radius=0.055, major_segments=64, minor_segments=24,
+                                 location=(0.5, 0.0, 0.54), rotation=(math.pi / 2, 0.0, 0.0))
+handle = bpy.context.active_object
+handle.name = handle.data.name = "Handle"
+handle.scale = (0.85, 1.0, 1.15)
+bpy.ops.object.shade_smooth()
+
+out = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else (sys.argv[1] if len(sys.argv) > 1 else "mug.glb")
+bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True, export_yup=True, export_materials="NONE")
+print(f"wrote {out}: {[o.name for o in bpy.data.objects]}")
+```
+
+Two details the agent had to get right, both found by rendering: `recalc_face_normals` (without it, the lathed walls faced inward and the mug looked inside-out), and lifting the mug 1 cm so its base doesn't z-fight with the saucer.
+
+## Run It and Export glTF
+
+```bash title="Terminal"
+blender --background --python mug.py -- mug.glb   # with Blender installed
+.venv/bin/python mug.py mug.glb                   # or with the bpy module
+```
+
+```txt title="Output"
+INFO: Finished glTF 2.0 export in 0.009659528732299805 s
+wrote mug.glb: ['Coffee', 'Handle', 'Mug', 'Saucer']
+```
+
+The file is 131 KB (130,900 bytes). Blender is Z-up and glTF is Y-up; the exporter converts it (`export_yup=True`), and Motion SDK is Y-up too, so nothing needs rotating.
+
+## Write the Shot as a Typed Scene
+
+Each Blender object becomes a node whose geometry is `{ model: { src: "mug.glb", mesh: "Handle" } }`, parented to one `mug` group so the whole thing moves together. glTF materials aren't read, which is deliberate here: the look is chosen in the scene, where it's easy to change.
+
+<TsExample file="learn/blender-mug.ts" />
+
+## Check and Render
+
+Put `mug.json` next to `mug.glb` (relative `src` paths resolve from the scene file), then validate and render.
+
+```bash title="Terminal"
+npx tsx blender-mug.ts > mug.json
+motion-sdk validate mug.json --final
+motion-sdk render mug.json -t 2 -o mug.png
+motion-sdk render mug.json --preset x_16x9 --duration 6 -o mug.mp4
+```
+
+For a web page, `createPlayer(canvas, scene)` from `@motion-sdk/core` loads the same `.glb`; set the `textureBase` option if the file isn't next to the page.
+
+</Steps>
+
+## Blender Concepts in Motion SDK
+
+| In Blender | In a Motion SDK scene |
+| --- | --- |
+| Object, parent | A node in `nodes`, with `parent` |
+| Mesh data | `{ model: { src, mesh } }` from glTF, or built-in geometry (`rounded_box`, `torus_knot`, ...) |
+| Material (Principled BSDF) | A `materials` entry: a preset such as `ceramic` or `brushed_metal`, plus colour, roughness and maps |
+| Keyframes, F-curves | `timeline.tracks` with `key(t, value, easing)` |
+| Armature and actions | glTF clips played by `model.animation`, blended with `layers` |
+| Shape keys | glTF morph targets, set with `morph` by name |
+| Camera, lights | `camera` (with moves such as `orbit`), `lighting.rig` or `lighting.lights` |
+| Rigid body world | `physics` and `"body": {}` on nodes, simulated once at load |
+| Cycles, EEVEE | One real-time wgpu renderer, the same in the browser and on the CLI |
+
+The last row is the real difference. Motion SDK is a real-time rasteriser with tuned presets, not a path tracer. For a film-quality Cycles render, stay in Blender.
+
+## Frequently Asked Questions
+
+### Can ChatGPT or Claude control Blender?
+
+Yes, through an MCP server such as Blender Lab's official one or blender-mcp. The model runs `bpy` code in your live Blender session and can look at the viewport. Save your file first: these servers run model-written code without a sandbox.
+
+### Is Motion SDK a Blender alternative for AI?
+
+For part of the job. It replaces the scene, animation and rendering steps with typed code an agent can check and diff, which suits product shots, motion graphics and anything rendered in CI or in a browser. It doesn't do modelling, sculpting, UV unwrapping or path tracing, and it isn't trying to.
+
+### Do Blender materials and textures come across in glTF?
+
+Geometry, normals, UVs, node transforms, skins, animation clips and morph targets do. glTF materials and textures aren't read: you set materials in the scene and map image textures through `textures`. That keeps the look in the file the agent edits.
+
+### Can I use animation made in Blender?
+
+Yes. Export the action as a glTF animation clip and play it with `animation: { clip: "Walk" }` on the model. Clips play on scene time, so they scrub and export deterministically like everything else. See [Models and Rigs](/docs/features/models).
+
+### Does this work without a GPU?
+
+Yes. The bpy module models and exports on the CPU, and the `motion-sdk` CLI renders on Mesa lavapipe, a software Vulkan driver. Every image on this page was made that way.

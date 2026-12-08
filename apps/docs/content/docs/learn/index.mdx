@@ -1,0 +1,36 @@
+---
+title: Learn
+seo_title: "Learn: AI-Generated 3D Scenes and Video · Motion SDK"
+description: "In-depth tutorials and explainers on AI-generated 3D scenes, headless video, Blender and MCP workflows, and deterministic rendering, all with tested code."
+kind: hub
+published: 2026-12-08
+updated: 2026-12-08
+keywords: ai 3d scene generation, three js ai, blender ai, mcp 3d, render 3d video headless, deterministic rendering
+---
+
+<Answer>
+These articles go deep on making 3D with AI agents. Every command and code sample was run as written against the published packages and the `motion-sdk` CLI, every image and video on them was rendered by that code, and every number was measured. New here? The [5-minute start](/start) gets you from install to a rendered frame.
+</Answer>
+
+## Tutorials
+
+<Cards>
+  <Card title="Have an AI Agent Build a 3D Product Scene" href="/docs/learn/ai-agent-3d-product-scene" description="Claude Code, Codex or Cursor writes a typed scene, checks it, looks at a frame and exports MP4." />
+  <Card title="Render 3D Video Headless in CI" href="/docs/learn/render-3d-video-headless" description="MP4 from a Linux runner with no GPU and no browser, byte-identical on every run, plus a GitHub Actions workflow." />
+  <Card title="From Blender to Motion SDK" href="/docs/learn/blender-to-motion-sdk" description="An agent models with bpy, exports glTF, then animates and renders the parts as a typed scene." />
+  <Card title="3D Scenes from Claude, Cursor or ChatGPT" href="/docs/learn/mcp-3d-claude-chatgpt" description="Connect the MCP server so the model can type-check, validate and render, and see its own frame." />
+  <Card title="Physics and Gaussian Splats That Scrub" href="/docs/learn/physics-and-gaussian-splats" description="A domino run and a splat hut that jump to any moment and render the same every time." />
+</Cards>
+
+## Explainers
+
+<Cards>
+  <Card title="Why AI Gets Three.js Wrong" href="/docs/learn/llm-3d-scene-generation" description="API drift, silent failures and whole-program rewrites, and how a typed scene graph fixes them." />
+  <Card title="Deterministic 3D Rendering" href="/docs/learn/deterministic-3d-rendering" description="Where non-determinism comes from, the four rules that remove it, and measured hashes and pixel diffs." />
+  <Card title="One Renderer for WebGPU, WebGL2 and Native" href="/docs/learn/one-renderer-webgpu-webgl2-native" description="Rust and wgpu from the browser to the CLI, with measured bundle sizes." />
+  <Card title="Motion SDK vs Three.js vs Blender" href="/docs/learn/motion-sdk-vs-threejs-vs-blender" description="What each is best at, measured trade-offs, and how they work together." />
+</Cards>
+
+## How These Were Made
+
+Each tutorial's scene is in [`examples/ts/learn`](https://github.com/brainfish-ai/motion/tree/main/examples/ts/learn) and type-checks with the rest of the examples. The images and videos come from `apps/docs/scripts/render-learn.mjs`, which builds each scene and renders it with the CLI on a software GPU. The Blender model is made by [`examples/learn/blender/mug.py`](https://github.com/brainfish-ai/motion/tree/main/examples/learn/blender/mug.py).

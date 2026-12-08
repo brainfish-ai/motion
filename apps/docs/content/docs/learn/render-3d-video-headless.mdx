@@ -1,0 +1,156 @@
+---
+title: Render 3D Video Headless in CI, No Browser
+description: "Render 3D animation to MP4 or GIF on a Linux CI runner with no GPU and no browser: byte-identical output, seamless-loop checks and a GitHub Actions workflow."
+kind: tutorial
+published: 2026-12-08
+updated: 2026-12-08
+time: PT20M
+tools: GitHub Actions, Mesa lavapipe, Node.js 24, motion-sdk CLI
+keywords: three js render video, three js headless, three.js to mp4, render 3d video headless, remotion 3d animation, 3d video github actions, webgl headless render
+---
+
+<Answer>
+To render 3D video headless, render frames as a function of time instead of recording a live page. Motion SDK does this natively: `motion-sdk render scene.json --preset x_16x9 -o out.mp4` evaluates the scene at `t = start + i / fps` for every frame, draws it with the same wgpu renderer the browser uses, and encodes H.264 with no browser, no screen capture and no GPU. On a Linux runner you only need Mesa's software Vulkan driver (`mesa-vulkan-drivers`). In our test, two exports of the same scene produced byte-identical MP4 files.
+</Answer>
+
+<Render src="/learn/ci-loop.jpg" video="/learn/ci-loop.mp4" alt="A gold torus knot turning inside three thin counter-rotating metal rings on a near-black background, with faint sparkles; a four-second seamless loop." caption="The CI loop: 4 s, 120 frames at 960x540, rendered on lavapipe, a CPU Vulkan driver, in 4.1 s on an idle machine and 12.4 s on a busy shared one. The loop check reported a mean difference of 0.000 across the seam." />
+
+## Two Ways to Get Video Out of a 3D Scene
+
+If you already have a Three.js page, the reliable method is the one [vawe](https://vawe.dev/blog/threejs-to-mp4), [stereoframe](https://github.com/kiyeonjeon21/stereoframe) and [webgl2video](https://www.reddit.com/r/threejs/comments/1xc7czv/) use. You expose a `seek(t)` function that poses the scene for time `t`, drive headless Chrome with Puppeteer or Playwright, screenshot each frame and pipe the PNGs into ffmpeg. Its rule is the important part: never read the wall clock, `requestAnimationFrame` timing or unseeded `Math.random()`, or two runs give different frames. [Remotion](https://www.remotion.dev/docs/three/) applies the same rule to React Three Fiber: `<ThreeCanvas>` renders on demand and you animate from `useCurrentFrame()`.
+
+Motion SDK makes that rule the only way the engine works, and removes the browser:
+
+<Diagram name="headless-ci" caption="No browser in the loop: the CLI evaluates and renders each frame natively, checks the loop seam, and encodes." />
+
+| | Browser capture (Three.js, R3F) | Motion SDK CLI |
+| --- | --- | --- |
+| Runs | headless Chrome + ffmpeg | one native binary |
+| Time | your `seek(t)` must be pure | always `t = start + i / fps` |
+| Randomness | up to your code | one `seed` for every random choice |
+| GPU on CI | SwiftShader inside Chrome | Mesa lavapipe (software Vulkan) |
+| Encode | ffmpeg | built-in OpenH264, or ffmpeg |
+| Loop check | write your own | `--require-seamless` |
+
+Pick browser capture when the scene already exists as a web page, or you need a Three.js feature Motion SDK doesn't have (custom shaders, for one). Pick the CLI when an agent or a pipeline writes the scene, and you want the same video from every run.
+
+<Steps>
+
+## Install the CLI and a Software GPU Driver
+
+On Ubuntu or Debian, Mesa's lavapipe gives wgpu a Vulkan device that runs on the CPU. On a machine with a GPU, skip it.
+
+```bash title="Terminal"
+sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+cargo install --locked --git https://github.com/brainfish-ai/motion motion-sdk-cli
+motion-sdk --version
+```
+
+`nasm` is optional; when it's installed, the built-in OpenH264 encoder compiles with its assembly and encodes faster.
+
+## Write a Loop
+
+A seamless loop has a duration, `loop: "loop"`, and tracks whose last value leads back into the first. Linear rotations by whole turns do that. Particles and grain repeat with the timeline length when the scene loops.
+
+<TsExample file="learn/ci-loop.ts" />
+
+## Render a Frame, Then the Video
+
+Check a frame first; it's fast and you can look at it.
+
+```bash title="Terminal"
+npx tsx ci-loop.ts > loop.json
+motion-sdk render loop.json -t 1.3 -o frame.png
+motion-sdk render loop.json --preset x_16x9 --width 960 --height 540 --require-seamless -o loop.mp4
+```
+
+```txt title="Output"
+loop.json [x_16x9] -> loop.mp4 | Mp4 960x540 @ 30 fps, 120 frames (4.00s) | openh264 on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 12.4 s total (12.0 s rendering), 3.10 s per second of video | 1.2 MB
+loop: seamless: first vs last+1 frame mean diff 0.000 (max 0, 0.000% pixels > 32); wrap step 3.460 vs normal step 3.326
+```
+
+The loop check renders the frame after the last one and compares it with the first, and compares the size of that wrap step with an ordinary step. `--require-seamless` turns a visible seam into a non-zero exit code, so CI fails instead of shipping a jump.
+
+For a GIF, use the `x_gif` preset (ordered dithering, one palette, infinite loop). For editing in another tool, `--format png-sequence` writes lossless frames.
+
+## Prove It Is Repeatable
+
+Render it twice and compare. We exported the MP4 twice and the PNG sequence twice, on the same machine:
+
+```bash title="Terminal"
+motion-sdk render loop.json --preset x_16x9 --width 960 --height 540 -o loop2.mp4
+sha256sum loop.mp4 loop2.mp4
+```
+
+```txt title="Output"
+2ff62d2221d459432c341aa5c13540df61f24f5e5460bcd46c0760a9c9d09b47  loop.mp4
+2ff62d2221d459432c341aa5c13540df61f24f5e5460bcd46c0760a9c9d09b47  loop2.mp4
+```
+
+The two 120-frame PNG sequences were identical file for file, and a still rendered on its own at `t = 2.5` had exactly the same pixels as frame 75 of the sequence. [Deterministic 3D rendering, explained](/docs/learn/deterministic-3d-rendering) covers why, and the one caveat: a different GPU or driver can round a few pixels differently.
+
+## Run It in GitHub Actions
+
+These are the same steps the Motion SDK repository's own CI runs for its export job, trimmed for a project that uses the published packages. The CLI is cached so only the first run compiles it.
+
+```yaml title=".github/workflows/video.yml"
+name: video
+on: [push]
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    env:
+      WGPU_BACKEND: vulkan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Software Vulkan (Mesa lavapipe) and nasm for OpenH264
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers nasm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/motion-sdk
+          key: motion-sdk-cli-${{ runner.os }}-v0.1.1
+      - name: Install the motion-sdk CLI
+        run: command -v motion-sdk || cargo install --locked --git https://github.com/brainfish-ai/motion --tag v0.1.1 motion-sdk-cli
+      - run: npm ci
+      - name: Type-check, build and validate the scene
+        run: |
+          npx tsc --noEmit
+          npx tsx ci-loop.ts > loop.json
+          motion-sdk validate loop.json --final
+      - name: Export, failing on a loop seam
+        run: motion-sdk render loop.json --preset x_16x9 --width 960 --height 540 --require-seamless -o loop.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loop
+          path: loop.mp4
+```
+
+To catch unintended visual changes, render a few stills and compare them with saved ones. Exact hashes are reliable on one runner image and driver version; across machines, compare with a small per-pixel tolerance, the way the Motion SDK repository's golden tests do.
+
+</Steps>
+
+## Frequently Asked Questions
+
+### Can Three.js render video without a browser?
+
+Not on its own. Three.js needs a WebGL or WebGPU context, which in practice means a browser (headless Chrome) or a headless GL shim. The standard approach is a pure `seek(t)` function, screenshots and ffmpeg. Motion SDK is different because its renderer is native Rust on wgpu, so it doesn't need a browser to draw.
+
+### Do I need a GPU on the CI runner?
+
+No. Mesa lavapipe is a Vulkan driver that runs on the CPU. The 4-second 960x540 loop above took 4 to 12 seconds on it, depending on how busy the machine was; a 1080p frame with more geometry takes longer. A GPU runner is faster and draws the same scene.
+
+### How do I make an animation loop seamlessly?
+
+Make the last state lead into the first: rotate by whole turns, end position keys where they start, and set `loop: "loop"` on the timeline so particles and grain repeat with it. Then export with `--require-seamless` and the CLI measures the seam for you.
+
+### What about Remotion for 3D?
+
+Remotion is a good choice for React-based video, and `@remotion/three` lets you put React Three Fiber scenes in it, animated with `useCurrentFrame()`. It renders through a headless browser. Motion SDK is for scenes an agent writes as data and renders natively; the two can live side by side, with a Motion SDK MP4 used as a clip inside a Remotion composition.
+
+### Is the MP4 encoder free to use?
+
+The default encoder is Cisco's OpenH264 (BSD-2-Clause), compiled from source. H.264 itself is patent-encumbered, so if you ship MP4 export inside a product, check whether you need a patent licence, or use `--encoder ffmpeg` with your own ffmpeg build. GIF and PNG output have no such constraint. See [Export](/docs/features/export#licensing).

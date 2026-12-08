@@ -1,0 +1,185 @@
+---
+title: Have an AI Agent Build a 3D Product Scene
+description: "Step by step: Claude Code, Codex or Cursor writes a typed TypeScript 3D scene, checks it with tsc and a validator, views a rendered frame and exports MP4."
+kind: tutorial
+published: 2026-12-08
+updated: 2026-12-08
+time: PT15M
+keywords: three js ai agent, claude code three js, claude three.js animation, three js ai code generator, ai generated 3d product video, typescript 3d scene
+---
+
+<Answer>
+To have an AI agent build a 3D product scene, give it a typed scene API instead of a blank renderer. With Motion SDK the agent writes a TypeScript file with `defineScene` from `@motion-sdk/scene`, runs `tsc` and `motion-sdk validate` (both point at the exact field to fix), renders a still with `motion-sdk render -t 2.4` so it can look at the frame, and exports MP4 only when the still is right. Every command and every output on this page was run as written, in a fresh npm project.
+</Answer>
+
+<Render src="/learn/product-scene.jpg" video="/learn/product-scene.mp4" alt="An earbuds case on a dark studio set: the lid swings open on a hinge, two earbuds rise out, and the headline Quiet, on cue. fades in on the left." caption="The finished scene: 4 seconds at 30 fps, rendered headless on a CPU (Mesa lavapipe) with the motion-sdk CLI." />
+
+## Why Not Just Ask for Three.js?
+
+You can, and frontier models are good at it. A [one-prompt Three.js house](https://finebutwhy.com/benchmarks/house/) came back as 1,206 lines of JavaScript after two hours and fifteen minutes. That's impressive, but a product shot has a different job. It has to match a brief exactly, render the same frame every time, and be cheap to change on the tenth round of feedback.
+
+A program the agent writes from scratch makes those three things hard:
+
+- **Every change is a rewrite.** The renderer, loaders, lights, render loop and resize handling are all in the file, so "make the lid open a bit later" touches code that has nothing to do with the lid.
+- **Mistakes are silent.** A misspelled property or an API from an older Three.js release often gives a black or subtly wrong frame, not an error ([common failure modes](https://threejsresources.com/blog/why-ai-gets-three-js-wrong)).
+- **The output isn't repeatable.** `requestAnimationFrame`, the wall clock and `Math.random()` decide what each frame looks like, so the video you export is not quite the preview you approved.
+
+Motion SDK moves the "how" into the engine. The agent writes *what* is in the scene and *how it moves*; the types, the validator and the renderer handle the rest. [Why AI gets Three.js wrong](/docs/learn/llm-3d-scene-generation) goes deeper on the trade-off.
+
+<Diagram name="agent-loop" caption="The loop the agent runs. Each check returns something it can act on: a type error, an issue with a JSON Pointer path, or a picture." />
+
+<Steps>
+
+## Install the Packages and the CLI
+
+You need Node 24 and, for rendering, Rust. The TypeScript packages are on npm; the CLI builds from the repository and renders on any GPU or on a software Vulkan driver such as Mesa lavapipe (`sudo apt-get install mesa-vulkan-drivers` on Ubuntu).
+
+```bash title="Terminal"
+mkdir product-shot && cd product-shot
+npm init -y && npm pkg set type=module
+npm install @motion-sdk/scene @motion-sdk/core
+npm install -D typescript tsx @types/node
+cargo install --locked --git https://github.com/brainfish-ai/motion motion-sdk-cli
+```
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["*.ts"]
+}
+```
+
+`@motion-sdk/scene` ships TypeScript source. Node 24 strips types from your own files but [not from files inside `node_modules`](https://nodejs.org/api/typescript.html), so run scene files with `npx tsx`.
+
+## Give the Agent the Skill and the Brief
+
+The [Agent Skills](/docs/agents/skills) teach the API, the lighting presets and the check-render-fix loop. Install them into the project, then paste the brief:
+
+```bash title="Terminal"
+npx skills@latest add brainfish-ai/motion
+```
+
+```text title="Prompt"
+Use Motion SDK (@motion-sdk/scene) to build a 4-second 1920x1080 product shot
+in scene.ts: a white earbuds case on a dark round stage. The lid opens on a
+hinge at the back, then the two earbuds rise out of the case one after the
+other. A headline "Quiet, on cue." and a one-line caption fade in on the left
+after the buds are up. Studio lighting, AgX tone mapping, no camera move.
+Follow the motion-sdk skill: run tsc --noEmit and motion-sdk validate --final
+after every edit, render stills at t=1.4 and t=3.4 and look at them, then
+export MP4 with the x_16x9 preset.
+```
+
+## Let It Write the Scene
+
+This is the scene the agent ended up with. It is the actual file the render above came from, type-checked in CI with the rest of the examples.
+
+<TsExample file="learn/product-scene.ts" />
+
+A few things worth noticing, because they are what make an agent-written scene easy to change:
+
+- **Parenting does the mechanics.** The lid is a child of an empty `hinge` node placed on the case's back edge, so one rotation track on `hinge` opens it. Nobody computes a pivot matrix.
+- **Presets carry the look.** `ceramic`, `glossy_plastic`, `neon` and the `studio_soft` rig are tuned defaults. The agent picks names; it doesn't write shaders.
+- **Motion is data.** Each track is a target, a property and keyframes. A keyframe's easing shapes the move to the next key, so `spring({ damping: 12 })` on the 1.1 s key makes the bud overshoot a little and settle. Moving the reveal later is a one-number edit.
+
+## Type-Check and Validate
+
+Here is what happens when a draft has two typos, a material preset and a track property (we put them in on purpose). `tsc` reports both, with the fix for the first:
+
+```txt title="npx tsc --noEmit"
+scene.ts(18,14): error TS2820: Type '"ceramics"' is not assignable to type 'MaterialPreset | null | undefined'. Did you mean '"ceramic"'?
+scene.ts(44,28): error TS2345: Argument of type '"rotaton"' is not assignable to parameter of type 'Property'.
+```
+
+Types can't see everything. A material name that is referenced but never defined is still a valid string, so the engine's own validator checks the built document. With `shell` misspelled as `shel` on the case:
+
+```bash title="Terminal"
+npx tsx scene.ts > product.json
+motion-sdk validate product.json --final
+```
+
+```txt title="Output"
+error dangling_ref /nodes/case/mesh/material: material `shel` is not defined (the default material is used meanwhile) (fix: did you mean material `shell`?)
+```
+
+Each issue has a JSON Pointer path, a stable code and a suggested fix, so the agent edits the right line instead of guessing. The [errors reference](/docs/reference/errors) lists every code.
+
+## Check the Motion Against the Brief
+
+"The buds rise after the lid opens" is a fact about time, so check it on the timeline instead of eyeballing a video. Checks run on the evaluated timeline with no GPU:
+
+<TsExample file="learn/product-checks.ts" />
+
+```txt title="motion-sdk verify product.json checks.json"
+5 of 5 checks passed
+```
+
+When a check fails, the report says what happened and what to change. Here the brief was flipped to "caption before headline":
+
+```txt title="Output"
+FAIL [3] appears_before sub / title (appears_too_late): `sub` should appear before `title`; it appears at 2.217 s and `title` at 1.717 s
+  hint: reveal `sub` before 1.717 s (opacity or visibility keys), or hold `title` hidden until after 2.233 s
+4 of 5 checks passed
+```
+
+## Render a Still and Look at It
+
+Types and checks can't tell the agent that the headline runs off the left edge. A picture can. Render the frames that matter and have the agent open them:
+
+```bash title="Terminal"
+motion-sdk render product.json -t 1.4 -o lid.png
+motion-sdk render product.json -t 3.4 -o final.png
+```
+
+While we built this scene, an early still showed a camera arc pushing the headline out of frame, and another showed a thin trim band flickering against the lid (z-fighting). Both were fixed by deleting things: the camera move and the band. Because frame `t = 3.4` is a pure function of the scene, the "after" still is directly comparable with the "before" one.
+
+## Export the Video
+
+```bash title="Terminal"
+motion-sdk render product.json --preset x_16x9 -o product.mp4
+```
+
+```txt title="Output"
+product.json [x_16x9] -> product.mp4 | Mp4 1920x1080 @ 30 fps, 120 frames (4.00s) | openh264 on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 25.5 s total (24.6 s rendering), 6.37 s per second of video | 412.8 KB
+```
+
+That's 1080p on a CPU-only software driver, on a busy shared machine. A real GPU is much faster.
+
+The MP4 is H.264 4:2:0 with fast start, ready for X, LinkedIn or a landing page. See [Export](/docs/features/export) for the other presets, captions and loop checks. To put the same scene on a web page instead, pass it to `createPlayer` from `@motion-sdk/core`.
+
+</Steps>
+
+## What the Agent Didn't Have to Write
+
+There's no renderer setup, render loop, resize handler, asset loader or shader in the scene file. That's the point: the [whole scene](https://github.com/brainfish-ai/motion/blob/main/examples/ts/learn/product-scene.ts) is about 60 lines, and every line is about the product.
+
+## Frequently Asked Questions
+
+### Can Claude Code or Codex use Motion SDK without extra setup?
+
+Yes. Any coding agent that can run shell commands can write `scene.ts`, run `tsc`, `motion-sdk validate`, `motion-sdk verify` and `motion-sdk render`, and open the PNG. The Agent Skills (`npx skills@latest add brainfish-ai/motion`) and the [MCP server](/docs/learn/mcp-3d-claude-chatgpt) make it faster, but neither is required.
+
+### Is this a Three.js wrapper?
+
+No. Motion SDK has its own renderer written in Rust on wgpu. It draws the scene document in the browser through WebAssembly (WebGPU, with a WebGL2 fallback) and natively for video export. [One renderer for WebGPU, WebGL2 and native](/docs/learn/one-renderer-webgpu-webgl2-native) explains how.
+
+### Do I need a GPU to render the video?
+
+No. Every render on this page ran on Mesa lavapipe, a software Vulkan driver, on a Linux machine with no GPU. A GPU is faster; the frames are the same scene either way.
+
+### How do I change the product's colour or timing later?
+
+Edit one value. Colours live in `materials`, timing in the keyframes. Ask the agent ("open the lid half a second later, make the case matte black"), and it changes those values, re-runs the checks and renders the same frames again.
+
+### Can I use my own 3D model instead of primitives?
+
+Yes. Export glTF (`.glb`) from Blender or any DCC tool and reference it as a `model` geometry, one node per named part. [From Blender to Motion SDK](/docs/learn/blender-to-motion-sdk) walks through it.

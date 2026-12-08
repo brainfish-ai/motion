@@ -5,6 +5,7 @@ export const sections = [
   { id: "features", title: "Features", href: "/docs/features" },
   { id: "reference", title: "Reference", href: "/docs/reference" },
   { id: "guides", title: "Guides", href: "/docs/guides" },
+  { id: "learn", title: "Learn", href: "/docs/learn" },
   { id: "agents", title: "Agents", href: "/docs/agents" },
 ] as const
 

@@ -1,0 +1,131 @@
+---
+title: Physics and Gaussian Splats That Scrub
+seo_title: "Scrubbable 3D Physics and Splats · Motion SDK"
+description: "How Motion SDK makes rigid-body physics and Gaussian splats deterministic and scrubbable, with a tested domino run and a splat hut built in TypeScript."
+kind: tutorial
+published: 2026-12-08
+updated: 2026-12-08
+time: PT15M
+keywords: gaussian splatting web, gaussian splats from sdf, deterministic physics animation, scrub physics timeline, three js physics video, rigid body animation export, procedural gaussian splats
+---
+
+<Answer>
+Physics and Gaussian splats usually resist scrubbing: physics is stepped frame by frame, and splat scenes are heavy captures. Motion SDK makes both behave like keyframes. When a scene loads, rigid bodies are simulated once at a fixed 120 Hz step and stored, so any time `t` can be shown directly. Splat surfaces are sampled from signed-distance shapes or glTF meshes with a fixed pattern, with light and shadows baked into their colours once. Below, a domino run and a lamp-lit hut, both written in TypeScript and rendered with the CLI.
+</Answer>
+
+<Diagram name="physics-splats" caption="The expensive work happens once at load. Each frame reads the stored state at t and draws." />
+
+## Physics as a Timeline
+
+A game engine steps physics forward with the frame time, so the state at 2.2 seconds is whatever 66 earlier steps produced on this run. That's fine for a game and wrong for video: you can't jump to a frame, and two exports can differ.
+
+Motion SDK runs the whole simulation when the scene loads, from time 0 to the end of the timeline, at a fixed 120 Hz step, and records every body's pose. After that, physics is just another animated property: the frame at `t` reads the recorded pose at `t`. Bodies can also follow keyframes until a `start` time and then be released with the speed they had, which is how you throw something.
+
+<Render src="/learn/physics-dominoes.jpg" video="/learn/physics-dominoes.mp4" alt="Twenty white and orange dominoes standing on an S-shaped curve on a grey floor; a chrome ball has knocked over the first five, which are falling in sequence." caption="Twenty dominoes and a ball, 5 seconds. A still rendered at t = 2.2 s is the same file as frame 66 of the exported sequence." />
+
+<Steps>
+
+## Build the Domino Run in a Loop
+
+The curve is ordinary TypeScript: each domino's position and yaw come from a sine wave, and `body` makes it a rigid body. The collision shape comes from the mesh (a box here, a sphere for the ball).
+
+<TsExample file="learn/physics-dominoes.ts" />
+
+## Render Any Moment
+
+```bash title="Terminal"
+npx tsx physics-dominoes.ts > dominoes.json
+motion-sdk render dominoes.json -t 2.2 --width 640 -o a.png
+motion-sdk render dominoes.json -t 2.2 --width 640 -o b.png
+motion-sdk render dominoes.json --preset x_16x9 --width 640 --format png-sequence -o seq
+sha256sum a.png b.png seq/frame_00066.png
+```
+
+```txt title="Output"
+dominoes.json -> a.png (640x360, t=2.2s) on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 3 draws, 22 instances, 0 culled | init 200 ms, total 719 ms
+dominoes.json -> b.png (640x360, t=2.2s) on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 3 draws, 22 instances, 0 culled | init 120 ms, total 329 ms
+dominoes.json [x_16x9] -> seq | PngSequence 640x360 @ 30 fps, 150 frames (5.00s) | png on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 6.4 s total (6.2 s rendering), 1.28 s per second of video | 10.4 MB
+loop: loop jumps: first vs last+1 frame mean diff 4.493 (max 170, 5.744% pixels > 32); wrap step 4.480 vs normal step 0.033
+67965ca607466d4d7aa4d4405af7d364a175484638051bc88c2346ea148a3a18  a.png
+67965ca607466d4d7aa4d4405af7d364a175484638051bc88c2346ea148a3a18  b.png
+67965ca607466d4d7aa4d4405af7d364a175484638051bc88c2346ea148a3a18  seq/frame_00066.png
+```
+
+The two stills and frame 66 of the sequence (`2.2 × 30`) are the same file. Rendering a moment on its own gives exactly the frame the video has there. The `loop jumps` line is only a note: the `x_16x9` preset checks for a seam, and a domino run isn't meant to loop. Add `--no-loop-check` to skip it.
+
+## Scrub It in the Browser
+
+In the browser, `createPlayer` fetches the physics bundle for a scene with bodies, bakes the simulation on load, and then `seek` jumps anywhere:
+
+```ts title="main.ts"
+import { createPlayer } from "@motion-sdk/core"
+import scene from "./dominoes.json"
+
+const canvas = document.querySelector("canvas")!
+const player = await createPlayer(canvas, scene)
+player.seek(2.2)   // the same moment as frame 66, without playing to it
+```
+
+The browser runs the same simulation code as the CLI. Native builds use SIMD maths and wasm doesn't, so in a long, chaotic pile the last bits of some floats can diverge. A simple run like this one lands the same way in both; each runtime is deterministic on its own regardless.
+
+</Steps>
+
+## Gaussian Splats Without a Capture
+
+[3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) (Kerbl et al., SIGGRAPH 2023) represents a scene as millions of soft, oriented, semi-transparent ellipses, usually trained from photos. It looks remarkable and it's hard to author: you can't easily change a captured room.
+
+Motion SDK can load `.ply` and `.splat` captures, but it can also make splats from shapes. A `splats` node lists signed-distance shapes (boxes, spheres, cylinders, capsules, ellipsoids) that are united, smooth-blended or carved out, and Motion samples their visible surface at a `spacing` you choose. Then it bakes the light: a sun direction, ambient sky and ground, point lamps, soft shadows marched through the shapes, and ambient occlusion in the creases. All of that happens once on load. Per frame, only sorting the soft splats back to front and drawing them remains.
+
+<Render src="/learn/splat-hut.jpg" video="/learn/splat-hut.mp4" alt="A small hut made of soft splats on a rounded rock at night, with a glowing window, a dark doorway and a street lamp casting a warm pool of light; the camera slowly arcs around it." caption="Seven shapes, one baked moonlight-and-lamp setup, no capture. The window and doorway are subtracted boxes; the window is emissive, so it blooms." />
+
+<Steps>
+
+## Describe the Hut as Shapes
+
+<TsExample file="learn/splat-hut.ts" />
+
+## Render It
+
+```bash title="Terminal"
+npx tsx splat-hut.ts > hut.json
+motion-sdk render hut.json -t 3 -o hut.png
+motion-sdk render hut.json --preset x_16x9 --width 960 --height 540 -o hut.mp4
+```
+
+```txt title="Output"
+hut.json -> hut.png (1920x1080, t=3s) on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 1 draws, 0 instances, 0 culled | init 125 ms, total 561 ms
+hut.json [x_16x9] -> hut.mp4 | Mp4 960x540 @ 30 fps, 180 frames (6.00s) | openh264 on llvmpipe (LLVM 19.1.7, 256 bits) (Vulkan, Cpu) | 9.3 s total (9.1 s rendering), 1.55 s per second of video | 780.0 KB
+```
+
+Halving `spacing` quadruples the splats, so give large flat surfaces a coarser `spacing` (the rock uses 0.09 here) and keep detail where the camera goes. A hundred thousand splats is comfortable; a million is for powerful GPUs.
+
+</Steps>
+
+## Limits Worth Knowing
+
+- **Baked light doesn't move.** Splat colours are lit once. The scene's mesh lights, fog and shadow maps don't touch splats, and splats cast no shadow maps.
+- **Physics shapes are simple.** A body collides as its sphere, its box, or a `shape` you set (`box`, `sphere`, `capsule`); there's no concave mesh collision.
+- **Bundles are opt-in.** In the browser, splats and physics each load a separate bundle (about 485 kB and 498 kB brotli for WebGPU), only for scenes that use them. The CLI always has both.
+- **Animated splat meshes cost CPU.** Splats sampled from a skinned glTF follow its clip, but are placed and re-sorted on the CPU each frame, so keep those clouds to tens of thousands.
+
+## Frequently Asked Questions
+
+### Can I scrub a physics simulation like keyframes?
+
+Yes, if the simulation is baked. Motion SDK simulates rigid bodies, joints and cloth once when the scene loads, at a fixed step, and stores the result, so `seek(t)` and `motion-sdk render -t` show any moment directly and the same way every time.
+
+### What are Gaussian splats?
+
+A way to draw a surface as many small, soft, oriented ellipses that blend into each other, instead of triangles. They became popular through 3D Gaussian Splatting, which trains splats from photos. Motion SDK draws them from captures or samples them from shapes and meshes you describe.
+
+### Do I need a capture to use Gaussian splats?
+
+No. Describe the surface with signed-distance shapes or point at a glTF model, and Motion SDK samples splats from it with baked light. You can also load `.ply` and `.splat` files, which are drawn as captured.
+
+### Is the physics deterministic?
+
+Each runtime is: the same scene gives the same motion on every load and at every scrub position, and the CLI's stills match its video frames exactly. Between native and the browser, long chaotic simulations can diverge slightly because of SIMD rounding.
+
+### How do I throw an object?
+
+Keyframe its position up to a time, set `body: { start: <that time> }`, and it's released with the speed it had, plus any `velocity` and `spin` you add. The ball here just starts with a `velocity`.
