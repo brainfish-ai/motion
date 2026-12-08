@@ -7,12 +7,14 @@ import { track } from "@/lib/analytics"
 
 export type PromptItem = {
   id: string
+  index: number
   category: string
   title: string
   summary: string
   result: string
   features: string[]
   aspect: number
+  tone: string
   interactive: string | null
   text: string
   poster: string
@@ -59,7 +61,7 @@ function PromptPlayer({ item, onStop }: { item: PromptItem; onStop: () => void }
     player.current?.key(e.key)
   }
   return (
-    <div className="prompt-stage prompt-live" tabIndex={0} onKeyDown={onKeyDown} aria-label={`Live preview: ${item.title}. Press Escape to stop.`}>
+    <div className="prompt-stage prompt-live" style={{ background: item.tone }} tabIndex={0} onKeyDown={onKeyDown} aria-label={`Live preview: ${item.title}. Press Escape to stop.`}>
       <canvas ref={canvas} className="prompt-canvas" style={{ aspectRatio: item.aspect, visibility: ready ? "visible" : "hidden" }} />
       {!ready && <p className="live-wait">{status}</p>}
       <button type="button" className="button prompt-stop" onClick={onStop}>Stop</button>
@@ -93,40 +95,44 @@ export function PromptLibrary({ categories, prompts }: { categories: Category[];
 
   return (
     <>
-      <div className="prompt-filters" role="group" aria-label="Filter by category">
-        <button type="button" className="button" aria-pressed={category === "all"} onClick={() => { setCategory("all"); setLive(null) }}>All <span className="muted">{prompts.length}</span></button>
-        {categories.map((c) => (
-          <button key={c.id} type="button" className="button" aria-pressed={category === c.id} onClick={() => { setCategory(c.id); setLive(null); track("prompt_category", { category: c.id }) }}>
-            {c.title} <span className="muted">{prompts.filter((p) => p.category === c.id).length}</span>
-          </button>
-        ))}
+      <div className="prompt-toolbar">
+        <div className="prompt-filters" role="group" aria-label="Filter by category">
+          <button type="button" aria-pressed={category === "all"} onClick={() => { setCategory("all"); setLive(null) }}>All<sup>{prompts.length}</sup></button>
+          {categories.map((c) => (
+            <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => { setCategory(c.id); setLive(null); track("prompt_category", { category: c.id }) }}>
+              {c.title}<sup>{prompts.filter((p) => p.category === c.id).length}</sup>
+            </button>
+          ))}
+        </div>
       </div>
-      <p className="prompt-blurb muted" role="status">{current ? current.blurb : `${prompts.length} prompts in ${categories.length} categories.`}</p>
+      <p className="prompt-blurb" role="status">{current ? current.blurb : `${prompts.length} prompts in ${categories.length} categories, one art direction.`}</p>
       <div className="prompt-grid">
         {shown.map((p) => (
           <article key={p.id} id={p.id} className="prompt-card">
             {live === p.id ? <PromptPlayer item={p} onStop={stop} /> : (
-              <div className="prompt-stage">
+              <div className="prompt-stage" style={{ background: p.tone }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.poster} alt={`A frame from the ${p.title} scene`} loading="lazy" width={720} height={Math.round(720 / p.aspect)} />
+                <img src={p.poster} alt={`A frame from the ${p.title} scene`} loading="lazy" decoding="async" width={720} height={Math.round(720 / p.aspect)} />
                 <button type="button" className="prompt-play" aria-label={`Play ${p.title} live`} onClick={() => setLive(p.id)}><span aria-hidden="true">▶</span> Play live</button>
               </div>
             )}
             <div className="prompt-body">
-              <p className="prompt-cat muted">{titleOf(p.category)}</p>
+              <p className="prompt-cat"><span className="prompt-index">{String(p.index).padStart(2, "0")}</span>{titleOf(p.category)}</p>
               <h2><a href={`#${p.id}`} aria-label={`Link to ${p.title}`}>{p.title}</a></h2>
               <p className="prompt-summary">{p.summary}</p>
-              <p className="prompt-result muted"><strong>You get:</strong> {p.result}</p>
-              {p.interactive && <p className="prompt-result muted"><strong>Try it:</strong> {p.interactive}</p>}
-              <ul className="prompt-features" aria-label="Features used">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
+              <dl className="prompt-meta">
+                <div><dt>You get</dt><dd>{p.result}</dd></div>
+                {p.interactive && <div><dt>Try it</dt><dd>{p.interactive}</dd></div>}
+                <div><dt>Uses</dt><dd><ul className="prompt-features" aria-label="Features used">{p.features.map((f) => <li key={f}>{f}</li>)}</ul></dd></div>
+              </dl>
               <details className="prompt-text" open={opened === p.id || undefined}>
                 <summary>Show the full prompt</summary>
                 <pre tabIndex={0}>{p.text}</pre>
               </details>
               <div className="prompt-actions">
                 <CopyButton text={p.text} label="Copy prompt" event="prompt_copied" props={{ prompt: p.id, category: p.category }} />
-                <a className="button" href={p.share} target="_blank" rel="noopener noreferrer" onClick={() => track("prompt_shared", { prompt: p.id, category: p.category })}>Share on X ↗</a>
-                <a className="button" href={p.source} target="_blank" rel="noopener noreferrer">Reference scene ↗</a>
+                <a className="prompt-link" href={p.share} target="_blank" rel="noopener noreferrer" onClick={() => track("prompt_shared", { prompt: p.id, category: p.category })}>Share on X <span aria-hidden="true">↗</span></a>
+                <a className="prompt-link" href={p.source} target="_blank" rel="noopener noreferrer">Reference scene <span aria-hidden="true">↗</span></a>
               </div>
             </div>
           </article>

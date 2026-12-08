@@ -1,18 +1,19 @@
-/** Prompt: motion graphics / loop-logo-sting. A seamless 1:1 loop: a chrome mark spinning in a ring of sparkles with a caption. */
+/** Prompt: motion graphics / loop-logo-sting. A seamless 1:1 loop on ink: a bone ceramic mark turning once inside one thin vermilion ring, mono caption flush left. No sparkles. */
 import { defineScene, key, mesh, track } from "@motion-sdk/scene";
+import { ink, label, light, post, surfaces, textMaterials, used } from "./_art.ts";
 
-const scene = defineScene({
+const scene = defineScene(used({
   canvas: { width: 1080, height: 1080, fps: 30 },
-  camera: { position: [0, 0.4, 10], target: [0, 0, 0], fov: 34 },
-  lighting: { rig: "neon_rim" },
-  environment: { background: { radial_gradient: { inner: "#2a1650", outer: "#07040f" } } },
-  post: { bloom: 1, tone_mapping: "agx", vignette: 0.3 },
-  materials: { ring: { preset: "neon", color: "#ff2ec4", emissive_intensity: 2.5 } },
+  camera: { position: [0, 0.3, 11], target: [0, 0.1, 0], fov: 30 },
+  lighting: light(1.1),
+  environment: { background: { solid: ink }, reflections: "studio" },
+  post: post(),
+  materials: { ...textMaterials, ...surfaces },
   nodes: {
-    mark: { transform: { position: [0, 0, 0] }, mesh: mesh({ torus_knot: { radius: 0.9, tube: 0.3 } }, { material: "preset:chrome" }) },
-    halo: { transform: { position: [0, 0, 0], rotation: [75, 0, 0] }, mesh: mesh({ torus: { radius: 2.2, tube: 0.03 } }, { material: "ring" }) },
-    glitter: { transform: { position: [0, 0, 0] }, particles: { preset: "sparkles", count: 220, lifetime: 3, size: 0.04, glow: 4, emitter: { sphere: { radius: 2.6 } }, speed: 0.15 } },
-    caption: { transform: { position: [0, -2.6, 0] }, text: { content: "built by an agent", font: "space_grotesk", size: 0.28 } },
+    mark: { transform: { position: [0, 0.2, 0] }, mesh: mesh({ torus_knot: { radius: 0.85, tube: 0.26 } }, { material: "s_bone" }) },
+    halo: { transform: { position: [0, 0.2, 0], rotation: [75, 0, 0] }, mesh: mesh({ torus: { radius: 2.0, tube: 0.012 } }, { material: "t_accent" }) },
+    caption: label("Built by an agent", [-2.55, -2.45, 0], "t_bone", 0.15),
+    index: label("Motion SDK", [2.55, -2.45, 0], "t_stone", 0.15, "right"),
   },
   timeline: {
     duration: 6,
@@ -20,10 +21,9 @@ const scene = defineScene({
     tracks: {
       spin: track("mark", "rotation", [key(0, [0, 0, 0], "linear"), key(6, [0, 360, 0])]),
       tilt: track("halo", "rotation", [key(0, [75, 0, 0], "linear"), key(6, [75, 0, 360])]),
-      breathe: track("mark", "scale", [key(0, [1, 1, 1], "ease_in_out_sine"), key(3, [1.12, 1.12, 1.12], "ease_in_out_sine"), key(6, [1, 1, 1])]),
     },
   },
   exports: { x: { preset: "x_1x1", seamless_loop: true } },
-});
+}));
 
 export default scene;
