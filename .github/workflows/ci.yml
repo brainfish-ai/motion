@@ -100,30 +100,49 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,physics --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics --locked -- -D warnings
 
+  # The workspace tests split in two by nextest's hash partition: each half
+  # builds every test binary (~1.5 min warm) and runs its half of the tests in
+  # parallel. Doctests run in the first half.
   test:
-    name: test (lavapipe)
+    name: test (lavapipe, ${{ matrix.partition }}/2)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2]
     env:
       # Render tests must not silently skip in CI.
       MOTION_SDK_REQUIRE_GPU: "1"
       WGPU_BACKEND: vulkan
-      # Same tests, same debug assertions and overflow checks, built with
-      # light optimisation: the CPU-heavy tests (the spec's patch streaming
-      # over every example, the export goldens) run about 5x faster for a
-      # small compile cost. Line tables keep panics' file:line.
-      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+      # Line tables keep panics' file:line at a fraction of full debuginfo.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install software Vulkan (mesa lavapipe) in the background
         run: |
           (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+      # Same tests, same debug assertions and overflow checks; dependencies
+      # (cached) and the spec crate are built with light optimisation, so the
+      # spec's patch-streaming test over every example takes ~18 s, not ~90 s.
+      # The other workspace crates stay at opt-level 0 to keep compiles short.
+      - name: CI build profile for tests
+        run: |
+          mkdir -p .cargo
+          cat >> .cargo/config.toml <<'TOML'
+          [profile.dev.package."*"]
+          opt-level = 1
+          [profile.dev.package.motion-sdk-spec]
+          opt-level = 1
+          TOML
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: test
+          save-if: ${{ matrix.partition == 1 }}
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-nextest
@@ -134,19 +153,32 @@ jobs:
           while [ ! -f "$RUNNER_TEMP/apt.done" ]; do sleep 1; done
           cat "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
       # nextest runs every test binary's tests in parallel (cargo test runs the
-      # binaries one after another); doctests run separately, as nextest
-      # does not run them.
-      - run: cargo nextest run --workspace --locked --no-fail-fast
-      - run: cargo test --workspace --locked --doc
-      - name: Test the spec as the lean player sees it (no authoring)
-        run: cargo nextest run -p motion-sdk-spec --no-default-features --locked && cargo test -p motion-sdk-spec --no-default-features --locked --doc
+      # binaries one after another).
+      - run: cargo nextest run --workspace --locked --no-fail-fast --partition hash:${{ matrix.partition }}/2
+      # nextest does not run doctests.
+      - if: matrix.partition == 1
+        run: cargo test --workspace --locked --doc
       - name: Upload render outputs on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: render-failures
+          name: render-failures-${{ matrix.partition }}
           path: target/render-failures/
           if-no-files-found: ignore
+
+  test-lean:
+    name: test (spec, lean player)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Test the spec as the lean player sees it (no authoring)
+        run: cargo test -p motion-sdk-spec --no-default-features --locked
 
   export:
     name: export (viral loop mp4 + gif)
@@ -176,26 +208,14 @@ jobs:
           while [ ! -f "$RUNNER_TEMP/apt.done" ]; do sleep 1; done
           tail -n 20 "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
       - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
-      # The four renders and the MCP tests are independent: run them side by
-      # side and fail if any of them failed.
-      - name: Export the viral loop (MP4 via OpenH264, GIF), failing on a loop seam; MCP server tools on the CLI
-        env:
-          MOTION_SDK_BIN: ${{ github.workspace }}/target/release/motion-sdk
+      - name: Export the viral loop (MP4 via OpenH264, GIF), failing on a loop seam
         run: |
           mkdir -p exports
           bin=target/release/motion-sdk
-          $bin render examples/viral-x-loop.json --export x_square --width 540 --height 540 -o exports/viral-x-loop.mp4 --require-seamless > exports/log-1.txt 2>&1 & p1=$!
-          $bin render examples/viral-x-loop.json --export gif --width 320 --height 320 -o exports/viral-x-loop.gif --require-seamless > exports/log-2.txt 2>&1 & p2=$!
-          $bin render examples/viral-x-loop.json --export tiktok --width 540 --height 960 --duration 2 --encoder ffmpeg -o exports/viral-x-loop-tiktok-ffmpeg.mp4 --no-loop-check > exports/log-3.txt 2>&1 & p3=$!
-          $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 > exports/log-4.txt 2>&1 & p4=$!
-          # MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
-          (npm run build -w @motion-sdk/mcp && npm test -w @motion-sdk/mcp) > exports/mcp-log.txt 2>&1 & p5=$!
-          status=0
-          for p in $p1 $p2 $p3 $p4 $p5; do wait $p || status=1; done
-          cat exports/log-1.txt exports/log-2.txt exports/log-3.txt exports/log-4.txt | tee exports/log.txt
-          cat exports/mcp-log.txt
-          rm exports/log-[1-4].txt
-          exit $status
+          $bin render examples/viral-x-loop.json --export x_square --width 540 --height 540 -o exports/viral-x-loop.mp4 --require-seamless 2>&1 | tee exports/log.txt
+          $bin render examples/viral-x-loop.json --export gif --width 320 --height 320 -o exports/viral-x-loop.gif --require-seamless 2>&1 | tee -a exports/log.txt
+          $bin render examples/viral-x-loop.json --export tiktok --width 540 --height 960 --duration 2 --encoder ffmpeg -o exports/viral-x-loop-tiktok-ffmpeg.mp4 --no-loop-check 2>&1 | tee -a exports/log.txt
+          $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 2>&1 | tee -a exports/log.txt
       - name: Check the files with ffprobe
         run: |
           for f in exports/*.mp4 exports/*.gif; do
@@ -206,6 +226,10 @@ jobs:
           grep -q nb_read_frames=180 exports/viral-x-loop.mp4.probe.txt
           grep -q nb_read_frames=90 exports/viral-x-loop.gif.probe.txt
           grep -q codec_name=h264 exports/viral-x-loop.mp4.probe.txt
+      - name: MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
+        env:
+          MOTION_SDK_BIN: ${{ github.workspace }}/target/release/motion-sdk
+        run: npm run build -w @motion-sdk/mcp && npm test -w @motion-sdk/mcp
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -369,12 +393,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # No apt step: the runner image ships Google Chrome, so Chromium's system
+      # libraries are already there (install-deps spent 12-45 s in apt).
       - name: Install headless Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Install Chromium system deps (browser from cache)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install chromium
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: wasm-*
@@ -472,7 +495,7 @@ jobs:
   # skipped for a docs-only change.
   ci-ok:
     name: ci ok
-    needs: [changes, fmt, clippy, clippy-wasm, test, export, web, docs, ts-sdk]
+    needs: [changes, fmt, clippy, clippy-wasm, test, test-lean, export, web, docs, ts-sdk]
     if: always()
     runs-on: ubuntu-latest
     steps:
