@@ -13,7 +13,13 @@ Agents write a scene as typed TypeScript with `@motion-sdk/scene`, not a rendere
 
 ## Install
 
-Motion SDK is in beta and `@motion-sdk/core` isn't on npm yet. Install from the repo:
+Motion SDK is in beta. The browser player and the TypeScript SDK are on npm:
+
+```bash
+npm install @motion-sdk/core @motion-sdk/scene
+```
+
+`@motion-sdk/core` ships the WebGPU and WebGL2 wasm bundles. Text loads its fonts from `/fonts/` by default, so serve the files in [`crates/motion-sdk-render/assets/fonts`](crates/motion-sdk-render/assets/fonts) there or set `fontBase`. To work on Motion SDK itself, build from the repo:
 
 ```bash
 git clone https://github.com/brainfish-ai/motion && cd motion
