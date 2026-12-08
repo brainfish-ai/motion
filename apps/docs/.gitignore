@@ -15,3 +15,5 @@ public/fonts/
 public/models/
 public/live/
 lib/posthog.bundle.mjs
+public/prompts/
+public/prompts.md

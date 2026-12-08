@@ -10,6 +10,7 @@ import { build } from "esbuild"
 import { codeToHtml } from "shiki"
 import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
+import { categories, prompts, promptText, siteUrl as promptSite } from "../lib/prompts.mjs"
 import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
 
@@ -103,6 +104,18 @@ for (const demo of demos) {
   }))
 }
 
+// Prompt library (/prompts): each prompt's reference scene (examples/ts/prompts)
+// to public/prompts/<id>.json for the live preview, and the whole library as
+// public/prompts.md so an agent can read it without the page.
+for (const p of prompts) {
+  const mod = await import(pathToFileURL(path.join(repoRoot, "examples/ts/prompts", `${p.id}.ts`)).href)
+  const scene = mod.default ?? mod.scene
+  if (!scene || typeof scene !== "object") throw new Error(`examples/ts/prompts/${p.id}.ts has no default or \`scene\` export`)
+  assertSceneBudget(p.id, scene)
+  write(`prompts/${p.id}.json`, JSON.stringify(scene))
+}
+write("prompts.md", `# Motion SDK prompt library\n\nCopy-paste prompts that make an agent build a scene with @motion-sdk/scene. Browse them at ${promptSite}/prompts.\n\n${categories.map((c) => `## ${c.title}\n\n${c.blurb}\n\n${prompts.filter((p) => p.category === c.id).map((p) => `### ${p.title}\n\n${p.summary}\n\n${promptSite}/prompts#${p.id}\n\n\`\`\`text\n${promptText(p)}\n\`\`\``).join("\n\n")}`).join("\n\n")}\n`)
+
 // Live examples on docs pages (<LiveExample id="..." />): each module in
 // examples/ts/live/ exports a scene and its `live` controls (lib/live.ts),
 // written to public/live/<id>.json and <id>.live.json with highlighted source.
@@ -119,7 +132,7 @@ for (const id of liveExamples) {
   }))
 }
 
-const urls = ["/", "/demos", ...ordered.map((page) => page.url)]
+const urls = ["/", "/demos", "/prompts", ...ordered.map((page) => page.url)]
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${xml(`${site}${url}`)}</loc></url>`).join("\n")}\n</urlset>\n`)
 write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`)
 
@@ -130,7 +143,7 @@ const intro = [
   "",
   "Write scenes in TypeScript with `@motion-sdk/scene` (types generated from the spec, typed helpers, path-checked patches; see the TypeScript SDK page) and check them with `tsc` and `validate()` from `@motion-sdk/core/validate`.",
   "",
-  "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file.",
+  "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file. `/prompts.md` has copy-paste prompts for building scenes.",
   "",
 ].join("\n")
 const index = sections
