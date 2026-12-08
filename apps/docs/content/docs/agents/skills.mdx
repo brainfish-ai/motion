@@ -1,6 +1,6 @@
 ---
 title: Skills
-description: Agent Skills that teach an agent to write, direct, light, animate, export and debug Motion SDK scenes.
+description: Agent Skills that teach an agent to build 3D product shots, charts, slides, physics, worlds and web embeds with Motion SDK, and to write, light, animate, export and debug any scene. Install with npx skills add brainfish-ai/motion.
 ---
 
 The [`skills/`](https://github.com/brainfish-ai/motion/tree/main/skills) folder holds [Agent Skills](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills). Each one is a `SKILL.md` with a `name` and a `description`. The agent reads the description to decide when to load it. Each skill is short and links to the docs pages it relies on, so the agent reads more only when it needs to.
@@ -8,12 +8,28 @@ The [`skills/`](https://github.com/brainfish-ai/motion/tree/main/skills) folder 
 ## Install
 
 ```bash title="Terminal"
-npx skills@latest add brainfish-ai/motion
+npx skills add brainfish-ai/motion
 ```
 
-That installs every skill. Add `--skill <name>` for one. Or copy a folder from `skills/` into your agent's skills directory, such as `.claude/skills/`.
+That installs every skill for your agent (Claude Code, Cursor, Codex, Gemini CLI, Copilot and others the [skills CLI](https://github.com/vercel-labs/skills) supports). Add `--skill <name>` for one. Or copy a folder from `skills/` into your agent's skills directory, such as `.claude/skills/`. The skills are listed on [skills.sh](https://skills.sh/brainfish-ai/motion).
 
 ## The Skills
+
+Start with `motion-sdk`: the scene shape, the fix loop and a map of the others.
+
+### By task
+
+| Skill | Use it to |
+| --- | --- |
+| `motion-sdk-product-showcase` | Make 3D product turntables, packshots, unboxing and launch reveals. |
+| `motion-sdk-data-viz` | Animate 3D and 2D charts, bar races, KPI counters and stat slides from data. |
+| `motion-sdk-slides` | Build animated keynote slides and whole 3D decks, exported for Keynote, PowerPoint and Google Slides. |
+| `motion-sdk-physics` | Add rigid bodies, shatter, joints, cloth and flood water that scrub like keyframes. |
+| `motion-sdk-splats-worlds` | Build terrain, sky, water and scatter worlds, and Gaussian splat scenes. |
+| `motion-sdk-web-embed` | Put a WebGPU scene in a page, React or Next.js, with hover, click and scroll. |
+| `motion-sdk-threejs-migration` | Port three.js or React Three Fiber code to a typed scene. |
+
+### By craft
 
 | Skill | Use it to |
 | --- | --- |
@@ -24,14 +40,17 @@ That installs every skill. Add `--skill <name>` for one. Or copy a folder from `
 | `motion-sdk-motion` | Animate with tracks, easing, springs, paths and expressions. |
 | `motion-sdk-particles-fx` | Add smoke, sparks, snow, dust and physics shatter. |
 | `motion-sdk-motion-graphics` | Make 2D-style title cards, text animation and slide motion. |
+| `motion-sdk-modelling` | Model cars, people and props in TypeScript, or import glTF. |
 | `motion-sdk-export` | Render MP4s, GIFs and stills for X, LinkedIn, Instagram, TikTok and slides. |
 | `motion-sdk-debugging` | Fix validation errors and renders that look wrong. |
 | `motion-sdk-recreate-reference` | Rebuild a reference video shot by shot. |
 
+The task skills reuse the reference scenes behind the [prompt library](/prompts), so an agent that loads one starts from a scene that is known to validate and render.
+
 ## How They're Built
 
 - **Short.** A skill has the rules and one or two worked examples, not the whole spec. It links to [Features](/docs/features) and [Reference](/docs/reference) for detail.
-- **Real examples.** Every example in a skill comes from `examples/` or `apps/docs/examples/` and passes `validate --final` in CI.
+- **Real examples.** Every example in a skill comes from `examples/` (including the prompt library scenes in `examples/ts/prompts/`) or `apps/docs/examples/`, and every complete JSON scene in a skill passes `validate --final` in CI.
 - **A loop, not a lecture.** Each skill ends with what to check. Validate, render a still, look at it, fix.
 
 For models without skill support, use [llms.txt](/docs/agents/llms-txt).

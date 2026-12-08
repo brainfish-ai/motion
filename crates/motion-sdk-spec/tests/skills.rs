@@ -77,6 +77,6 @@ fn skills_have_frontmatter_and_valid_examples() {
             scenes += 1;
         }
     }
-    assert!(skills >= 11, "expected the skills in {}", dir.display());
-    assert!(scenes >= 8, "expected worked examples in the skills");
+    assert!(skills >= 18, "expected the skills in {}", dir.display());
+    assert!(scenes >= 14, "expected worked examples in the skills");
 }

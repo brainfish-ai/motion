@@ -100,13 +100,13 @@ Motion SDK renders 2D as flat 3D: an orthographic camera looking down -z at unli
 
 ## Taste
 
-Flat 2D shows weak direction fastest. Load `motion-sdk-direction` for the full rules. The short version:
+Flat 2D shows weak direction fastest. The rules:
 
 - **No centred title on a gradient.** Put the type on a third, let it break the frame edge, or stamp it over the action.
 - **Type is big.** Hooks at ≥ 8% of frame height (with `ortho_height: 10`, `size` ≥ 0.8), taglines at ≥ 4% (`size` ≥ 0.4). A 0.2 tagline is invisible in a feed.
 - **Not everything fades up.** Choose one entrance per film, and make the hero line a stamp (scale 1.4 → 1 over 3 frames with `ease_out_expo`) or a hard cut.
 - **One hero move per card,** with secondary motion lagging behind it by 2–6 frames.
-- **Every second changes.** End holds breathe (a small scale or drift). Check with `node scripts/contact-sheet.mjs scene.json --every 1`.
+- **Every second changes.** End holds breathe (a small scale or drift). Check by rendering a still every second (`motion-sdk render scene.json --t 1 -o t1.png`, `--t 2`, ...) and comparing them.
 - **The logo shows early and holds last.**
 
 ## Rules

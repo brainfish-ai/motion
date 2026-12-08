@@ -30,7 +30,7 @@ cargo install --locked --path crates/motion-sdk-cli
 Then give your agent the Motion SDK skills:
 
 ```bash
-npx skills@latest add brainfish-ai/motion
+npx skills add brainfish-ai/motion
 ```
 
 ## Example
@@ -163,15 +163,39 @@ Each feature has a docs page with a minimal scene, a render and every property.
 
 ## Agent Skills
 
-The [`skills/`](skills) folder holds [Agent Skills](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills) that teach an agent to use Motion SDK. Install them all with `npx skills@latest add brainfish-ai/motion`, or point your agent at a `SKILL.md`.
+[![skills.sh](https://skills.sh/b/brainfish-ai/motion)](https://skills.sh/brainfish-ai/motion)
 
-- [`motion-sdk`](skills/motion-sdk/SKILL.md): write, stream and fix scenes. Start here.
+The [`skills/`](skills) folder holds [Agent Skills](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills) that teach an agent to use Motion SDK. They work with Claude Code, Cursor, Codex, Gemini CLI, Copilot and any agent that reads `SKILL.md`. Install them all with:
+
+```bash
+npx skills add brainfish-ai/motion
+```
+
+Add `--skill motion-sdk-product-showcase` (or any name below) for one, or point your agent at a `SKILL.md`.
+
+Start here:
+
+- [`motion-sdk`](skills/motion-sdk/SKILL.md): write, stream and fix scenes. The overview and router.
+
+By task:
+
+- [`motion-sdk-product-showcase`](skills/motion-sdk-product-showcase/SKILL.md): 3D product turntables, packshots, unboxing and launch reveals.
+- [`motion-sdk-data-viz`](skills/motion-sdk-data-viz/SKILL.md): animated 3D and 2D charts, bar races, KPI counters and stat slides from data.
+- [`motion-sdk-slides`](skills/motion-sdk-slides/SKILL.md): animated keynote slides and whole 3D decks with transitions, exported for Keynote, PowerPoint and Google Slides.
+- [`motion-sdk-physics`](skills/motion-sdk-physics/SKILL.md): rigid bodies, shatter, joints, cloth and flood water, deterministic and scrubbable.
+- [`motion-sdk-splats-worlds`](skills/motion-sdk-splats-worlds/SKILL.md): terrain, sky, water, scatter and Gaussian splats.
+- [`motion-sdk-web-embed`](skills/motion-sdk-web-embed/SKILL.md): a WebGPU hero in a page, React or Next.js, with hover, click and scroll.
+- [`motion-sdk-threejs-migration`](skills/motion-sdk-threejs-migration/SKILL.md): port three.js or React Three Fiber code to a typed scene.
+
+By craft:
+
 - [`motion-sdk-scene-authoring`](skills/motion-sdk-scene-authoring/SKILL.md): write a scene from a brief, block it out and check it.
 - [`motion-sdk-camera`](skills/motion-sdk-camera/SKILL.md): framing, lenses, move presets and edits with shots.
 - [`motion-sdk-look-dev`](skills/motion-sdk-look-dev/SKILL.md): materials, light rigs, sky, fog, water and post.
 - [`motion-sdk-motion`](skills/motion-sdk-motion/SKILL.md): tracks, easing, springs, loops, paths and state machines.
 - [`motion-sdk-particles-fx`](skills/motion-sdk-particles-fx/SKILL.md): particles, physics and shatter.
 - [`motion-sdk-motion-graphics`](skills/motion-sdk-motion-graphics/SKILL.md): flat 2D title cards, kinetic type and slides.
+- [`motion-sdk-modelling`](skills/motion-sdk-modelling/SKILL.md): cars, people, props and glTF import in TypeScript.
 - [`motion-sdk-export`](skills/motion-sdk-export/SKILL.md): MP4, GIF and stills for X, LinkedIn, Reels, TikTok and slides.
 - [`motion-sdk-debugging`](skills/motion-sdk-debugging/SKILL.md): validation errors and renders that look wrong.
 - [`motion-sdk-recreate-reference`](skills/motion-sdk-recreate-reference/SKILL.md): rebuild a reference video shot by shot.
