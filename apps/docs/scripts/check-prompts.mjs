@@ -57,7 +57,7 @@ for (const p of prompts) {
   if (report.issues.length) fail(`${p.id}: the reference scene has validator issues:\n${formatIssues(report)}`)
 }
 for (const f of readdirSync(dir)) {
-  if (f.endsWith(".ts") && !ids.has(f.slice(0, -3))) fail(`examples/ts/prompts/${f} is not listed in lib/prompts.mjs`)
+  if (f.endsWith(".ts") && !f.startsWith("_") && !ids.has(f.slice(0, -3))) fail(`examples/ts/prompts/${f} is not listed in lib/prompts.mjs`)
 }
 
 if (problems.length) {

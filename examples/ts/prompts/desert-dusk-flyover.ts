@@ -1,22 +1,30 @@
-/** Prompt: worlds / desert-dusk-flyover. Ridged dunes under a glowing sky, scattered rocks, a camera crane-up reveal. */
+/** Prompt: worlds / desert-dusk-flyover. Bone dunes raked by a low warm sun, long shadows, ink rocks, a small vermilion sun disc in a bone haze; one crane-up reveal. */
 import { defineScene } from "@motion-sdk/scene";
+import { bone, post, surfaces, textMaterials, used } from "./_art.ts";
 
-const scene = defineScene({
+const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
-  camera: { position: [0, 3, 30], target: [0, 4, 0], fov: 46, move: { preset: "crane_up", easing: "ease_in_out_sine" } },
-  lighting: { rig: "golden_hour" },
-  environment: {
-    background: { sky: { sun: { azimuth: -20, elevation: 5 }, clouds: { coverage: 0.35 }, glow: { color: "#ff8a3d", intensity: 1.5, azimuth: 20, width: 90, height: 8 } } },
-    fog: { density: 0.01 },
+  camera: { position: [0, 3.5, 30], target: [0, 4, 0], fov: 30 },
+  lighting: {
+    rig: null,
+    lights: {
+      fill: { ambient: { color: "#e9e4da", intensity: 0.3 } },
+      sun: { directional: { direction: [0.92, -0.28, 0.25], color: "#ffd9b8", intensity: 2.4, cast_shadows: true } },
+    },
+    shadows: { softness: 0.4 },
   },
-  post: { tone_mapping: "agx", bloom: 0.5, grain: 0.1, vignette: 0.25 },
-  materials: { sand: { preset: "gravel", color: "#d49a5b" }, rock: { preset: "rock", color: "#7a4e3a" } },
+  environment: { background: { solid: bone }, fog: { color: bone, density: 0.012, scatter: 0 }, reflections: "none" },
+  post: post(),
+  materials: { ...textMaterials, ...surfaces, sand: { color: "#e4ded2", roughness: 0.95, specular: 0.1 }, rock: { color: "#2a2925", roughness: 0.9 } },
   nodes: {
     dunes: { mesh: { geometry: { terrain: { size: [220, 220], height: 7, scale: 38, ridged: true } }, material: "sand" } },
     rocks: { parent: "dunes", mesh: { geometry: { icosahedron: { radius: 0.5 } }, material: "rock", instances: { on_terrain: { terrain: "dunes", count: 260, scale: [0.4, 2], squash: 0.6, tilt: 25, sink: 0.2, clump: 0.6, max_slope: 28 } } } },
-    dust: { transform: { position: [0, 3, 0] }, particles: { preset: "smoke", count: 120, lifetime: 6, size: 1.2, emitter: { box: { size: [60, 1, 40] } }, colors: ["#e8b27a40", "#e8b27a00"] } },
+    sunDisc: { transform: { position: [-14, 16, -120] }, mesh: { geometry: { sphere: { radius: 3.2 } }, material: "t_accent" } },
   },
+  shots: [
+    { name: "crane", duration: 8, camera: { position: [0, 3.5, 30], target: [0, 4, 0], fov: 30 }, to: { position: [0, 15, 38], target: [0, 5, -20], fov: 30 }, easing: "ease_in_out_quart" },
+  ],
   timeline: { duration: 8, loop: "once" },
-});
+}));
 
 export default scene;

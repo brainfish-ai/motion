@@ -1,23 +1,23 @@
-/** Prompt: physics / glass-pane-smash. A chrome ball smashes a glass pane that shatters into chunks, sparks on impact. */
-import { defineScene, key, mesh, track } from "@motion-sdk/scene";
+/** Prompt: physics / glass-pane-smash. A vermilion ball smashes a clear pane between two bone posts on an ink set; the glass breaks into baked chunks. No sparks. */
+import { defineScene, mesh } from "@motion-sdk/scene";
+import { ink, light, post, surfaces, textMaterials, used } from "./_art.ts";
 
-const scene = defineScene({
+const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
-  camera: { position: [4, 2.2, 6.5], target: [0, 1.3, 0], fov: 38 },
-  lighting: { rig: "dramatic_noir" },
-  environment: { background: { radial_gradient: { inner: "#1b2233", outer: "#05070c" } } },
-  post: { bloom: 0.6, tone_mapping: "agx", vignette: 0.35 },
+  camera: { position: [5.6, 2.3, 8.4], target: [0, 1.35, 0], fov: 30 },
+  lighting: light(1.2),
+  environment: { background: { solid: ink }, fog: { color: ink, density: 0.035, scatter: 0 }, reflections: "studio" },
+  post: post(),
   physics: { gravity: [0, -9.81, 0], ground: 0 },
-  materials: { floor: { preset: "brushed_metal", color: "#1c2029" }, pane: { preset: "glass", color: "#aee7ff" }, frame: { preset: "matte_clay", color: "#3b3f4a" } },
+  materials: { ...textMaterials, ...surfaces, pane: { preset: "glass", color: "#f4f1ea" }, frame: { color: "#d9d3c7", roughness: 0.85, specular: 0.2 }, ball: { color: "#ff4a1c", roughness: 0.3 } },
   nodes: {
-    floor: { mesh: mesh({ plane: { size: [40, 40] } }, { material: "floor" }), transform: { rotation: [-90, 0, 0] } },
+    floor: { mesh: mesh({ plane: { size: [40, 40] } }, { material: "s_floor" }), transform: { rotation: [-90, 0, 0] } },
     postL: { transform: { position: [-1.7, 1.4, 0] }, mesh: mesh({ box: { size: [0.25, 2.8, 0.4] } }, { material: "frame" }), body: { type: "static" } },
     postR: { transform: { position: [1.7, 1.4, 0] }, mesh: mesh({ box: { size: [0.25, 2.8, 0.4] } }, { material: "frame" }), body: { type: "static" } },
     pane: { transform: { position: [0, 1.4, 0] }, mesh: mesh({ box: { size: [3.2, 2.4, 0.12] } }, { material: "pane" }), shatter: { start: 0.9, pieces: [9, 7, 1], speed: 5, from: [0, 1.4, 1] } },
-    ball: { transform: { position: [0, 1.4, 8] }, mesh: mesh({ sphere: { radius: 0.5 } }, { material: "preset:chrome" }), body: { mass: 30, velocity: [0, 0.3, -12], bounce: 0.2 } },
-    burst: { transform: { position: [0, 1.4, 0.2] }, particles: { preset: "sparks", count: 200, lifetime: 0.9, speed: 6, size: 0.04, glow: 4, spread: 80, direction: [0, 0.2, 1], gravity: [0, -8, 0] } },
+    ball: { transform: { position: [0, 1.4, 8] }, mesh: mesh({ sphere: { radius: 0.5 } }, { material: "ball" }), body: { mass: 30, velocity: [0, 0.3, -12], bounce: 0.2 } },
   },
-  timeline: { duration: 4, loop: "once", tracks: { burstOn: track("burst", "opacity", [key(0, 0, "linear"), key(0.85, 0, "linear"), key(0.9, 1, "linear")]) } },
-});
+  timeline: { duration: 4, loop: "once" },
+}));
 
 export default scene;
