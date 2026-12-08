@@ -103,7 +103,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 ## Stylised looks
 
 - Materials: `"shading": "flat"` (faceted matte, low-poly) or `"toon"` with `"bands": 3`; `"outline": {"color": "#111", "width": 0.04}` (world units).
-- Material layers: `"clearcoat": 1` lacquer (`"clearcoat_roughness": 0.35` for satin); `"sheen": 1, "sheen_color": "#e7b8ff", "sheen_roughness": 0.4` with high `roughness` for velvet, felt or fuzz; `"specular": 0` for chalky non-metals with no highlight, `"specular_color"` to tint it.
+- Material layers: `"clearcoat": 1` lacquer (`"clearcoat_roughness": 0.35` for satin); `"sheen": 1, "sheen_color": "#e7b8ff", "sheen_roughness": 0.4` with high `roughness` for velvet, felt or fuzz; `"specular": 0` for chalky non-metals with no highlight (plain materials default to 0.5, presets to 1; 0.1 to 0.2 keeps an ink floor black), `"specular_color"` to tint it.
 - `lighting.shadows`: `{"softness": 2, "strength": 0.6}` (lighter, blurrier shadows). Big scenes under a sun (streets, cities, landscapes over ~50 units) get cascaded shadows automatically: crisp up close and still reaching the far end. Force it with `"cascades": 1` (one map around everything, best for a single subject) to `4`, and cap how far they reach with `"distance": 80`. In the browser, cascades come with the authoring bundle; the lean player uses one map.
 - `post.color_management: "legacy"` + `"tone_mapping": "none"` reproduces the flat, washed-out look of older three.js demos (colors used as written, no linear-light conversion).
 
@@ -154,7 +154,7 @@ Flat promos, launch videos and UI animation (orthographic camera, gradients, vec
 ## Presets
 
 - Materials: `matte_clay`, `glossy_plastic`, `chrome`, `brushed_metal`, `gold`, `glass`, `frosted_glass`, `ceramic`, `velvet`, `neon`, `holographic`, `toon`, `gravel`, `rock`, `weathered_paint`, `stucco`.
-- Light rigs: `studio_soft`, `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key`, `moonlight`.
+- Light rigs: `studio_soft`, `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key`, `moonlight`. The default `auto` is `studio_soft` only while `lighting.lights` is empty; a named rig always adds to your lights.
 - Camera moves: `orbit`, `arc`, `dolly_in`, `dolly_out`, `crane_up`, `dolly_zoom`, `handheld_drift`, `reveal_spin`.
 - Easing: `linear`, `ease_{in,out,in_out}_{sine,quad,cubic,quart,expo,back}`, `ease_out_elastic`, `ease_out_bounce`, `spring_gentle`, `spring_bouncy`, `spring_snappy`, `{"spring": {...}}`, `{"cubic_bezier": [...]}`, `{"steps": n}`.
 - Smooth tracks: `"curve": "smooth"` on a track draws one flowing curve through all its keys (no stop or corner at each key; eases in and out at the ends, loops seamlessly when the first and last values match). Use it for swaying, floating, hand-drawn paths: a few keys, no per-key easing. `"spring": {"stiffness": 120, "damping": 8}` on a track adds follow-through: the value chases the keys like a mass on a spring, overshooting and settling (lower damping wobbles more; 2 * sqrt(stiffness) is critical). Pair it with `{"steps": 1}` or quick keys for a snappy pop that settles.

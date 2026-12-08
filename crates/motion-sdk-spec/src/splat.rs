@@ -48,6 +48,32 @@ pub struct Splats {
     /// splats keep their plain shape colours.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub light: Option<SplatLight>,
+    /// Brightness in stops, applied when drawing (-4..4; +1 doubles it),
+    /// for baked and loaded splats alike, without re-baking.
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = -4.0, max = 4.0))]
+    pub exposure: f32,
+    /// Colour saturation, 0..2 (0 grey, 1 as baked, 2 vivid).
+    #[serde(skip_serializing_if = "is_one")]
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub saturation: f32,
+    /// Colour the splats are multiplied by (white leaves them as they are).
+    #[serde(skip_serializing_if = "is_white")]
+    pub tint: Color,
+    /// Fade into the scene's `environment.fog` with distance, like meshes
+    /// do (default true). `false` keeps the cloud crisp through the fog.
+    #[serde(skip_serializing_if = "is_true")]
+    pub fog: bool,
+}
+
+fn is_one(v: &f32) -> bool {
+    *v == 1.0
+}
+fn is_white(c: &Color) -> bool {
+    *c == Color::WHITE
+}
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 impl Default for Splats {
@@ -61,6 +87,10 @@ impl Default for Splats {
             scale: 1.0,
             opacity: 1.0,
             light: None,
+            exposure: 0.0,
+            saturation: 1.0,
+            tint: Color::WHITE,
+            fog: true,
         }
     }
 }

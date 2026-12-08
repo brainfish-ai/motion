@@ -62,8 +62,12 @@ struct SplatUniform {
     model: [[f32; 4]; 4],
     /// Viewport width and height in pixels, falloff, opacity.
     params: [f32; 4],
-    /// Size multiplier, then padding.
+    /// Size multiplier, fog start distance, then padding.
     extra: [f32; 4],
+    /// Tint times 2^exposure (rgb), saturation.
+    look: [f32; 4],
+    /// Fog colour (rgb, working space) and density (0: no fog).
+    fog: [f32; 4],
 }
 
 /// A cloud sampled from models that play a clip: where each bound splat
@@ -147,6 +151,8 @@ struct Item {
     falloff: f32,
     scale: f32,
     opacity: f32,
+    look: [f32; 4],
+    fog: bool,
     buffer: wgpu::Buffer,
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
@@ -442,7 +448,7 @@ impl SplatPass {
             if cloud.is_empty() {
                 continue;
             }
-            let mut item = Self::item(device, queue, &self.bgl, i as u32, cloud, sp);
+            let mut item = Self::item(device, queue, &self.bgl, i as u32, cloud, sp, self.legacy);
             item.skin = skin;
             self.items.push(item);
         }
@@ -456,7 +462,10 @@ impl SplatPass {
         node: u32,
         base: Arc<Vec<RawSplat>>,
         sp: &motion_sdk_spec::Splats,
+        legacy: bool,
     ) -> Item {
+        let gain = sp.exposure.clamp(-4.0, 4.0).exp2();
+        let tint = working(sp.tint, legacy);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("splats"),
             size: (base.len() * std::mem::size_of::<RawSplat>()) as u64,
@@ -489,6 +498,13 @@ impl SplatPass {
             falloff: sp.falloff,
             scale: sp.scale,
             opacity: sp.opacity,
+            look: [
+                tint[0] * gain,
+                tint[1] * gain,
+                tint[2] * gain,
+                sp.saturation.clamp(0.0, 2.0),
+            ],
+            fog: sp.fog,
             buffer,
             uniform,
             group,
@@ -526,6 +542,8 @@ impl SplatPass {
                 model: model.to_cols_array_2d(),
                 params: [viewport[0] as f32, viewport[1] as f32, it.falloff, opacity],
                 extra: [it.scale, 0.0, 0.0, 0.0],
+                look: it.look,
+                fog: [0.0; 4],
             };
             if let Some(sk) = &mut it.skin {
                 if sk.place(
@@ -558,12 +576,19 @@ impl SplatPass {
             .sort_by(|&a, &b| items[a].depth.total_cmp(&items[b].depth));
     }
 
-    pub fn upload(&self, queue: &wgpu::Queue) {
+    /// `fog` is the scene fog's colour and density, `fog_start` the
+    /// distance it starts at (the meshes' fog, so both fade alike).
+    pub fn upload(&self, queue: &wgpu::Queue, fog: [f32; 4], fog_start: f32) {
         for it in &self.items {
             if !it.live {
                 continue;
             }
-            queue.write_buffer(&it.uniform, 0, bytemuck::bytes_of(&it.uni));
+            let mut uni = it.uni;
+            if it.fog {
+                uni.fog = fog;
+                uni.extra[1] = fog_start;
+            }
+            queue.write_buffer(&it.uniform, 0, bytemuck::bytes_of(&uni));
             if it.dirty.get() {
                 let data = if it.hard() {
                     &it.base[..]
