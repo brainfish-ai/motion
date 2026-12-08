@@ -29,7 +29,7 @@ These match glTF's `KHR_materials_clearcoat`, `KHR_materials_sheen` and `KHR_mat
 
 - `clearcoat` (0..1) adds a clear lacquer over the base: car paint, varnished wood, glazed ceramic. `clearcoat_roughness` (default 0.05) blurs it, from a mirror-like coat to satin.
 - `sheen` (0..1) adds the soft bright rim that cloth and fuzz catch at grazing angles: velvet, felt, suede, peach skin. `sheen_color` tints it (default white) and `sheen_roughness` (default 0.5) spreads it from a tight edge to a broad glow. Pair it with a high `roughness` and a dark `color`.
-- `specular` (0..1, default 1) scales a non-metal's reflections: 0 is chalky or dusty, with no highlight. `specular_color` tints them head-on (default white); grazing reflections stay white. Metals ignore both: their reflections are their `color`.
+- `specular` (0..1) scales a non-metal's reflections: 0 is chalky or dusty, with no highlight. A plain material defaults to 0.5, which reflects 2% head-on (F0 0.02, like water, the low end of real dielectrics) and halves the grazing reflections that turn dark floors grey at low camera angles. Material presets and materials read from glTF keep glTF's 1 (F0 0.04, IOR 1.5). Use 1 for glossy plastic and lacquer, and 0.1 to 0.2 for an ink-black floor. `specular_color` tints them head-on (default white); grazing reflections stay white. Metals ignore both: their reflections are their `color`.
 
 ```ts
 materials: {

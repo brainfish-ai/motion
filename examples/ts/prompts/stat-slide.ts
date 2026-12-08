@@ -1,25 +1,24 @@
-/** Prompt: motion graphics / stat-slide. A 16:9 presentation slide with one big counting stat and a supporting line. */
+/** Prompt: motion graphics / stat-slide. A 16:9 slide on bone: one huge ink stat that counts up, set flush left on the grid, a short vermilion rule, one supporting line and a source note. */
 import { defineScene, key, track } from "@motion-sdk/scene";
+import { bone, grid, label, textMaterials, type, used } from "./_art.ts";
 
-const scene = defineScene({
+const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { projection: "orthographic", ortho_height: 10, position: [0, 0, 10] },
-  environment: { background: { linear_gradient: { from: "#101936", to: "#05060e", angle: 135 } } },
-  materials: {
-    white: { color: "#ffffff", unlit: true },
-    dim: { color: "#8b95b8", unlit: true },
-    lime: { color: "#b6f23a", unlit: true },
-    rule: { color: "#b6f23a", unlit: true },
-  },
+  environment: { background: { solid: bone } },
+  post: { grain: 0.04 },
+  materials: { ...textMaterials },
   nodes: {
-    eyebrow: { transform: { position: [-5.6, 3.9, 0] }, text: { content: "WHAT CHANGED", font: "jetbrains_mono", size: 0.34, align: "left", letter_spacing: 0.2, material: "dim" } },
-    stat: { transform: { position: [-5.6, 0.9, 0] }, text: { content: "4.2x", font: "display_black", size: 3.6, align: "left", material: "lime", dynamic: { counter: { from: 0, to: 4.2, duration: 1.6, decimals: 1, suffix: "x" } } } },
-    line: { transform: { position: [-5.6, -2.5, 0] }, text: { content: "faster to first render than hand-written scene graphs", font: "inter_bold", size: 0.5, align: "left", max_width: 12, material: "white", animate_in: { preset: "fade_up" } } },
-    rule: { transform: { position: [-5.2, 3.35, 0], scale: [0.001, 1, 1] }, mesh: { geometry: { box: { size: [0.8, 0.1, 0.02] } }, material: "rule" } },
-    note: { transform: { position: [-5.6, -4.3, 0] }, text: { content: "Source: your benchmark here", font: "inter", size: 0.28, align: "left", material: "dim" } },
+    eyebrow: label("What changed", [grid.left, grid.top, 0], "t_ink", type.label),
+    index: label("02", [grid.right, grid.top, 0], "t_stone", type.label, "right"),
+    rulePivot: { transform: { position: [grid.left, 3.6, 0], scale: [0.001, 1, 1] } },
+    rule: { parent: "rulePivot", transform: { position: [0.6, 0, 0] }, mesh: { geometry: { box: { size: [1.2, 0.05, 0.01] } }, material: "t_accent" } },
+    stat: { transform: { position: [grid.left - 0.2, 0.85, 0] }, text: { content: "4.2x", font: "display_black", size: 4.4, align: "left", letter_spacing: -0.05, material: "t_ink", dynamic: { counter: { from: 0, to: 4.2, duration: 1.6, decimals: 1, suffix: "x" } } } },
+    line: { transform: { position: [grid.left, -2.95, 0] }, text: { content: "Faster to first render than hand-written scene graphs.", font: "inter", size: 0.42, align: "left", max_width: 8.5, material: "t_ink", animate_in: { preset: "fade_up", start: 1.2 } } },
+    note: label("Source: your benchmark here", [grid.left, grid.bottom, 0], "t_stone", type.label),
   },
-  timeline: { duration: 4, loop: "once", tracks: { rule: track("rule", "scale", [key(0.2, [0.001, 1, 1], "ease_out_expo"), key(1, [1, 1, 1])]) } },
+  timeline: { duration: 4, loop: "once", tracks: { rule: track("rulePivot", "scale", [key(0.2, [0.001, 1, 1], "ease_in_out_quart"), key(1, [1, 1, 1])]) } },
   exports: { slide: { preset: "slide_16x9", seamless_loop: false } },
-});
+}));
 
 export default scene;

@@ -1,19 +1,28 @@
-/** Prompt: worlds / lighthouse-night. A rock lighthouse in a stormy moonlit sea, a rotating beam, light shafts and bloom. */
+/** Prompt: worlds / lighthouse-night. A bone lighthouse with one vermilion band on a dark rock in an ink sea, a slow rotating beam, restrained bloom. Locked camera, seamless loop. */
 import { defineScene, key, track } from "@motion-sdk/scene";
+import { ink, post, surfaces, textMaterials, used } from "./_art.ts";
 
-const scene = defineScene({
+const scene = defineScene(used({
   canvas: { width: 1080, height: 1350, fps: 30 },
-  camera: { position: [4, 3, 14], target: [0, 4, 0], fov: 40 },
-  lighting: { rig: "moonlight" },
-  environment: { background: { sky: { zenith: "#050a1c", horizon: "#37456b", sun: { elevation: 2, azimuth: 40 }, clouds: { coverage: 0.7 } } }, fog: { color: "#0e1630", density: 0.025, scatter: 1 } },
-  post: { tone_mapping: "agx", bloom: 1.1, bloom_threshold: 0.6, vignette: 0.4, rays: { from: [0.5, 0.35], strength: 1.2, length: 0.8, threshold: 0.9 } },
+  camera: { position: [4.5, 3, 18], target: [0, 4.4, 0], fov: 30 },
+  lighting: {
+    lights: {
+      fill: { ambient: { color: "#e9e4da", intensity: 0.08 } },
+      moon: { directional: { direction: [0.5, -0.45, -0.75], color: "#d6e0ff", intensity: 0.9, cast_shadows: true } },
+      rim: { directional: { direction: [-0.4, -0.2, 0.9], color: "#d6e0ff", intensity: 0.5 } },
+    },
+  },
+  environment: { background: { solid: ink }, fog: { color: ink, density: 0.03, scatter: 0 } },
+  post: post({ bloom: 0.35, bloom_threshold: 1, vignette: 0.25 }),
   materials: {
-    sea: { color: "#0a1e30", roughness: 0.2, water: { waves: 0.45, scale: 3, speed: 1.2, reflect: 1 } },
-    rock: { preset: "rock", color: "#3a3a44" },
-    tower: { preset: "stucco", color: "#e9e4da" },
-    stripe: { preset: "glossy_plastic", color: "#c8302b" },
-    lamp: { preset: "neon", color: "#ffe9a8", emissive_intensity: 8 },
-    beamGlow: { color: "#ffe9a8", unlit: true, blend: "add", opacity: 0.09 },
+    ...textMaterials,
+    ...surfaces,
+    sea: { color: "#121210", roughness: 0.15, water: { waves: 0.35, scale: 3, speed: 1, reflect: 1 } },
+    rock: { preset: "rock", color: "#2a2925" },
+    tower: { color: "#ece7dd", roughness: 0.8 },
+    stripe: { color: "#ff4a1c", roughness: 0.5 },
+    lamp: { color: "#fff1e2", emissive: "#fff1e2", emissive_intensity: 3 },
+    beamGlow: { color: "#fff1e2", unlit: true, blend: "add", opacity: 0.014 },
   },
   nodes: {
     sea: { mesh: { geometry: { plane: { size: [300, 300] } }, material: "sea" }, transform: { rotation: [-90, 0, 0] } },
@@ -22,10 +31,9 @@ const scene = defineScene({
     band: { transform: { position: [0, 4.4, 0] }, mesh: { geometry: { cylinder: { radius: 0.82, height: 0.7 } }, material: "stripe" } },
     lantern: { transform: { position: [0, 7.4, 0] }, mesh: { geometry: { sphere: { radius: 0.45 } }, material: "lamp" } },
     beamPivot: { transform: { position: [0, 7.4, 0] } },
-    beam: { parent: "beamPivot", transform: { position: [0, 0, 7], rotation: [-90, 0, 0] }, mesh: { geometry: { cone: { radius: 2, height: 14, segments: 24 } }, material: "beamGlow", cast_shadows: false } },
-    spray: { transform: { position: [0, 0.6, 3] }, particles: { preset: "spray", count: 300, lifetime: 1.4, speed: 3, direction: [0, 1, 0], spread: 40, size: 0.1 } },
+    beam: { parent: "beamPivot", transform: { position: [0, 0, 9], rotation: [-90, 0, 0] }, mesh: { geometry: { cone: { radius: 1.5, height: 18, segments: 32 } }, material: "beamGlow", cast_shadows: false } },
   },
   timeline: { duration: 8, loop: "loop", tracks: { sweep: track("beamPivot", "rotation", [key(0, [0, 0, 0], "linear"), key(8, [0, 360, 0])]) } },
-});
+}));
 
 export default scene;

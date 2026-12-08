@@ -49,7 +49,7 @@ export interface Scene {
    */
   ground?: Ground | null;
   /**
-   * @default {"lights": {}, "rig": "studio_soft", "rig_intensity": 1, "shadows": {"softness": 1, "strength": 1}}
+   * @default {"lights": {}, "rig": "auto", "rig_intensity": 1, "shadows": {"softness": 1, "strength": 1}}
    */
   lighting?: Lighting;
   /**
@@ -2346,7 +2346,8 @@ export type Light = {
 /**
  * Curated light setups tuned to look good with the material presets.
  *
- * - `"studio_soft"`: Soft key + fill + rim; flattering product look (default).
+ * - `"auto"`: The default: `studio_soft` while the scene has no `lights` of its own, no rig once it does.
+ * - `"studio_soft"`: Soft key + fill + rim; flattering product look (what `auto` uses).
  * - `"three_point"`: Classic three-point lighting with crisp shadows.
  * - `"dramatic_noir"`: Hard single key, deep shadows.
  * - `"golden_hour"`: Warm low sun with cool sky fill.
@@ -2354,10 +2355,14 @@ export type Light = {
  * - `"high_key"`: Bright, even, high-key lighting for slides and UI.
  * - `"moonlight"`: Cool moonlight with a single warm accent.
  */
-export type LightRig = "studio_soft" | "three_point" | "dramatic_noir" | "golden_hour" | "neon_rim" | "high_key" | "moonlight";
+export type LightRig = "auto" | "studio_soft" | "three_point" | "dramatic_noir" | "golden_hour" | "neon_rim" | "high_key" | "moonlight";
 
 /**
- * Scene lighting: start from a `rig` and add or override named `lights`.
+ * Scene lighting: a curated `rig`, named `lights`, or both.
+ *
+ * The default rig is `auto`: `studio_soft` when the scene has no `lights`
+ * of its own, nothing once it does, so custom lighting is never mixed
+ * with stray rig lights. Name a rig to add it to custom lights on purpose.
  */
 export interface Lighting {
   /**
@@ -2366,10 +2371,11 @@ export interface Lighting {
    */
   lights?: { [id: string]: Light };
   /**
-   * Curated multi-light setup. Defaults to `studio_soft`; `null` for
-   * none (kept as `null` when serialized, so it doesn't revert to the
-   * default on a round trip).
-   * @default "studio_soft"
+   * Curated multi-light setup. Defaults to `auto` (`studio_soft` only
+   * while `lights` is empty). A named rig is always added, even next to
+   * custom lights; `null` for none (kept as `null` when serialized, so
+   * it doesn't revert to the default on a round trip).
+   * @default "auto"
    */
   rig?: LightRig | null;
   /**
@@ -2615,8 +2621,12 @@ export interface Material {
    */
   sheen_roughness?: number | null;
   /**
-   * Strength of a non-metal's reflections, 0..1 (default 1; 0 removes
-   * them, for chalky or dusty surfaces; glTF `KHR_materials_specular`).
+   * Strength of a non-metal's reflections, 0..1 (glTF
+   * `KHR_materials_specular`). Default 0.5: 2% head-on (F0 0.02, the low
+   * end of real dielectrics, like water), so dark floors grey less at
+   * grazing angles. Material presets and imported glTF materials use 1
+   * (F0 0.04, IOR 1.5). 1 for glossy plastic and lacquer, 0.1 to 0.2 for
+   * an ink-black floor, 0 for chalk and dust. Metals ignore it.
    *
    * Range: min 0, max 1.
    */
@@ -4494,6 +4504,13 @@ export interface SplatShape {
  */
 export interface Splats {
   /**
+   * Brightness in stops, applied when drawing (-4..4; +1 doubles it),
+   * for baked and loaded splats alike, without re-baking.
+   *
+   * Range: min -4, max 4.
+   */
+  exposure?: number;
+  /**
    * Edge softness, 0..1. 1 is a Gaussian that fades into its
    * neighbours (sorted back to front and blended); 0 is a solid disc
    * that writes depth, with no sorting and no blending, which keeps
@@ -4503,6 +4520,11 @@ export interface Splats {
    * @default 1
    */
   falloff?: number;
+  /**
+   * Fade into the scene's `environment.fog` with distance, like meshes
+   * do (default true). `false` keeps the cloud crisp through the fog.
+   */
+  fog?: boolean;
   /**
    * Light baked into the procedural splats' colours once, when the
    * scene loads: sun with soft shadows, sky and lamps. Without it the
@@ -4522,6 +4544,12 @@ export interface Splats {
    * @default 1
    */
   opacity?: number;
+  /**
+   * Colour saturation, 0..2 (0 grey, 1 as baked, 2 vivid).
+   *
+   * Range: min 0, max 2.
+   */
+  saturation?: number;
   /**
    * Size multiplier for every splat (procedural and loaded).
    *
@@ -4549,6 +4577,10 @@ export interface Splats {
    * are drawn along with the shapes' and are not re-lit.
    */
   src?: string | null;
+  /**
+   * Colour the splats are multiplied by (white leaves them as they are).
+   */
+  tint?: Color;
 }
 
 /**

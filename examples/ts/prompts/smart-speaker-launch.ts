@@ -1,33 +1,41 @@
-/** Prompt: product / smart-speaker-launch. A speaker with a pulsing light ring and a headline. */
+/** Prompt: product / smart-speaker-launch. A fabric speaker in a bone studio, a vermilion ring that breathes, the headline set flush left. */
 import { defineScene, key, mesh, track } from "@motion-sdk/scene";
+import { accent, bone, label, light, post, rule, surfaces, textMaterials, used } from "./_art.ts";
 
-const scene = defineScene({
+const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
-  camera: { position: [0, 1.3, 7], target: [0, 1.1, 0], fov: 32, move: { preset: "arc", easing: "ease_in_out_sine" } },
-  lighting: { rig: "neon_rim" },
-  environment: { background: { linear_gradient: { from: "#1a0f33", to: "#05030a", angle: 180 } } },
-  post: { bloom: 1.1, tone_mapping: "agx", vignette: 0.35 },
+  camera: { position: [0, 2.7, 9.2], target: [0, 1.3, 0], fov: 30 },
+  lighting: light(1.35),
+  environment: { background: { solid: bone }, fog: { color: bone, density: 0.035, scatter: 0 }, reflections: "studio" },
+  post: post(),
   materials: {
-    fabric: { preset: "velvet", color: "#2c2f3a" },
-    ring: { preset: "neon", color: "#4de2ff", emissive_intensity: 3 },
-    floor: { preset: "glossy_plastic", color: "#0c0a16" },
+    ...textMaterials,
+    ...surfaces,
+    fabric: { preset: "velvet", color: "#2a2925" },
+    ring: { color: accent, emissive: accent, emissive_intensity: 0.6, roughness: 0.4 },
   },
   nodes: {
-    floor: { mesh: mesh({ plane: { size: [30, 30] } }, { material: "floor" }), transform: { rotation: [-90, 0, 0] } },
-    speaker: { transform: { position: [-2.6, 1.1, 0] }, mesh: mesh({ cylinder: { radius: 0.9, height: 2.2 } }, { material: "fabric" }) },
-    top: { parent: "speaker", transform: { position: [0, 1.12, 0] }, mesh: mesh({ cylinder: { radius: 0.9, height: 0.06 } }, { material: "preset:chrome" }) },
-    halo: { parent: "speaker", transform: { position: [0, 1.16, 0] }, mesh: mesh({ torus: { radius: 0.62, tube: 0.04 } }, { material: "ring" }) },
-    headline: { transform: { position: [-0.6, 1.7, 0] }, text: { content: "Hear\neverything.", font: "display_black", size: 0.5, align: "left", animate_in: { preset: "fade_up" } } },
-    sub: { transform: { position: [-0.6, 0.45, 0] }, text: { content: "Room-filling sound. One light ring.", font: "inter", size: 0.15, align: "left" } },
+    floor: { mesh: mesh({ plane: { size: [60, 60] } }, { material: "s_cyc" }), transform: { rotation: [-90, 0, 0] } },
+    speaker: { transform: { position: [2.5, 1.1, 0] }, mesh: mesh({ cylinder: { radius: 0.85, height: 2.2 } }, { material: "fabric" }) },
+    top: { parent: "speaker", transform: { position: [0, 1.11, 0] }, mesh: mesh({ cylinder: { radius: 0.85, height: 0.04 } }, { material: "s_ink" }) },
+    halo: { parent: "speaker", transform: { position: [0, 1.14, 0] }, mesh: mesh({ torus: { radius: 0.6, tube: 0.03 } }, { material: "ring" }) },
+    tag: label("Model S / Home speaker", [-3.78, 3.3, 0], "t_ink", 0.12),
+    index: label("01", [3.78, 3.3, 0], "t_stone", 0.12, "right"),
+    headline: { transform: { position: [-3.8, 2.05, 0] }, text: { content: "Hear\neverything.", font: "display_black", size: 0.54, align: "left", letter_spacing: -0.04, material: "t_ink", animate_in: { preset: "fade_up", start: 0.5, stagger: 0.12 } } },
+    rule: rule(-3.78, -0.9, 0.95, 0, "t_stone", 0.008),
+    sub: { transform: { position: [-3.78, 0.7, 0] }, text: { content: "Room-filling sound. One light ring.", font: "inter", size: 0.15, align: "left", material: "t_stone", animate_in: { preset: "fade_up", start: 1.1 } } },
   },
+  shots: [
+    { name: "push", duration: 6, camera: { position: [0, 2.7, 9.2], target: [0, 1.3, 0], fov: 30 }, to: { position: [0.15, 2.6, 8.7], target: [0.1, 1.3, 0], fov: 30 }, easing: "ease_in_out_quart" },
+  ],
   timeline: {
     duration: 6,
     loop: "once",
     tracks: {
-      pulse: track("halo", "emissive_intensity", [key(0, 1, "ease_in_out_sine"), key(1.5, 5, "ease_in_out_sine"), key(3, 1, "ease_in_out_sine"), key(4.5, 5, "ease_in_out_sine"), key(6, 1)]),
-      rise: track("speaker", "position", [key(0, [-2.6, 0.8, 0], "ease_out_back"), key(1.2, [-2.6, 1.1, 0])]),
+      breathe: track("halo", "emissive_intensity", [key(0, 0.3, "ease_in_out_sine"), key(3, 1.4, "ease_in_out_sine"), key(6, 0.3)]),
+      turn: track("speaker", "rotation", [key(0, [0, -20, 0], "ease_in_out_quart"), key(6, [0, 10, 0])]),
     },
   },
-});
+}));
 
 export default scene;

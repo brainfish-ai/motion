@@ -116,3 +116,34 @@ fn a_flood_draws_only_where_there_is_water() {
         "the water did not spread"
     );
 }
+
+#[test]
+fn open_water_fades_out_at_its_rim_instead_of_a_square_edge() {
+    // A black sea over a white background, seen from low down. Planes at
+    // least 100 units wide are open water and fade out toward their rim;
+    // a slightly smaller one keeps its hard edge.
+    let sea = |size: f32| {
+        json!({
+            "camera": {"position": [0, 6, 0], "target": [0, 5.4, -40], "fov": 50},
+            "environment": {"background": {"solid": "#ffffff"}, "reflections": "none"},
+            "lighting": {"rig": null, "lights": {"amb": {"ambient": {"intensity": 0.2}}}},
+            "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none"},
+            "materials": {"sea": {"color": "#000000", "water": {"waves": 0, "reflect": 0}}},
+            "nodes": {"sea": {"transform": {"rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [size, size]}}, "material": "sea"}}}
+        })
+    };
+    // Just inside the smaller plane's far edge (about 40 to 50 units out).
+    let band = |img: &Image| {
+        (57..=60)
+            .map(|y| u32::from(img.pixel(W / 2, y)[0]))
+            .sum::<u32>()
+            / 4
+    };
+    let Some(open) = render(sea(101.0), 1) else {
+        return;
+    };
+    let pool = render(sea(99.0), 1).unwrap();
+    let (o, p) = (band(&open), band(&pool));
+    assert!(p < 40, "pool {p}");
+    assert!(o > p + 100, "open {o} vs pool {p}");
+}

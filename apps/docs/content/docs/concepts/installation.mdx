@@ -3,7 +3,7 @@ title: Installation
 description: Install the CLI for headless renders, the Rust crates, and the browser player.
 ---
 
-Motion SDK is pre-alpha. Everything installs from the [repository](https://github.com/brainfish-ai/motion) for now.
+Motion SDK is in beta. The browser player (`@motion-sdk/core`) and the TypeScript SDK (`@motion-sdk/scene`) are on npm. The CLI and the Rust crates install from the [repository](https://github.com/brainfish-ai/motion).
 
 ## CLI
 
@@ -37,7 +37,13 @@ motion-sdk-export = { git = "https://github.com/brainfish-ai/motion" }
 
 ## Browser
 
-`@motion-sdk/core` isn't on npm yet. Build it from the repo (Node 24 and the `wasm32-unknown-unknown` Rust target):
+```bash
+npm install @motion-sdk/core @motion-sdk/scene
+```
+
+`@motion-sdk/core` ships the WebGPU and WebGL2 wasm bundles and loads the one it needs. The packages ship TypeScript source, so bundle them with a tool that compiles TypeScript in dependencies (Vite does; in Next.js add them to `transpilePackages`). Text loads fonts on demand from `/fonts/`: serve the files in [`crates/motion-sdk-render/assets/fonts`](https://github.com/brainfish-ai/motion/tree/main/crates/motion-sdk-render/assets/fonts) there, or set `fontBase`.
+
+To build the player from the repo instead (Node 24 and the `wasm32-unknown-unknown` Rust target):
 
 ```bash
 npm install

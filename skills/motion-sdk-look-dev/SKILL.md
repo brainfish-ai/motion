@@ -21,7 +21,7 @@ motion-sdk render scene.json -t 1 -o look.png
 
 ## Light Rigs
 
-`"lighting": {"rig": "studio_soft"}`. Pick by mood.
+`"lighting": {"rig": "studio_soft"}`. Pick by mood. The default `auto` is `studio_soft` until you add `lights`, then no rig: your own key and rim are not mixed with the rig. Name a rig to add it to your lights on purpose.
 
 | Rig | Mood |
 | --- | --- |
@@ -34,6 +34,8 @@ motion-sdk render scene.json -t 1 -o look.png
 | `moonlight` | Cool night |
 
 Add up to 8 lights in total, rig included, in `lighting.lights`: `directional`, `point`, `spot` or `ambient`. Give a point or spot light `"parent": "<node>"` and it travels with that node. `lighting.shadows` takes `softness`, `strength`, and `cascades` (2 to 4 for streets and landscapes, so sun shadows stay crisp near and far; 0 picks automatically). A scene with no rig and no lights renders lit materials black (`no_lights`).
+
+Dark floors: plain materials default to `specular` 0.5; for an ink-black floor under a back or rim light use 0.1 to 0.2 so it doesn't sheen grey at grazing angles.
 
 ## Materials
 
@@ -90,7 +92,7 @@ From `examples/viral-x-loop.json`: a dark gradient, a neon rim rig, an emissive 
 | Glow | `bloom`, `bloom_threshold`, `bloom_radius` 0.6 to 0.8 for neon |
 | Night air | `mist` 0.2 to 0.4 |
 | Brighter | `exposure` in stops |
-| Colour | `tone_mapping`: `neutral`, `aces`, `agx` for neon, or `none` |
+| Colour | `tone_mapping`: `neutral` (default; exact brand colours, true blacks), `aces`, `agx` only for neon and fire, or `none` |
 | A grade | `grade`: `contrast`, `saturation`, `temperature`, `shadows` and `highlights` tints |
 | Shallow focus | `dof`: `{"focus": "hero", "aperture": 1.8}` with a long lens, fov 15 to 30 |
 | Film | `grain`, `vignette`, `chromatic_aberration` |
@@ -101,7 +103,8 @@ From `examples/viral-x-loop.json`: a dark gradient, a neon rim rig, an emissive 
 - **Too dark.** Raise `rig_intensity` or `post.exposure`. Check for `no_lights`.
 - **Plastic.** Lower `roughness` on metals, add `environment.reflections`, add a rim light.
 - **Flat.** Add fog, a darker floor, a vignette, or a key light from the side.
-- **Washed out.** `tone_mapping: "agx"` and a `grade` with `contrast` 1.1.
+- **Washed out or grey.** Keep `tone_mapping: "neutral"` (AgX lifts blacks and greys bone whites), check that no rig is stacked on your own lights, lower a dark floor's `specular`, then a `grade` with `contrast` 1.1.
+- **Splats too dark or off-palette.** `exposure`, `saturation` and `tint` on the `splats` node; they also fade into `environment.fog` like meshes.
 - **Emissive map shows nothing.** Set `emissive` too (`emissive_map_dark`).
 
 ## Docs

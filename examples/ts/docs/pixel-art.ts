@@ -43,7 +43,7 @@ const scene = defineScene({
     }
   },
   materials: {
-    ground: { color: "#243a34", roughness: 1 },
+    ground: { color: "#243a34", roughness: 1, specular: 1 },
     wall: { color: "#8c9aa0", roughness: 0.9 },
     roof: { color: "#b02e72", roughness: 0.8 },
     pine: { color: "#243a34", roughness: 1, shading: "flat" },

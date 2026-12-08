@@ -9,8 +9,12 @@ struct U {
     model: mat4x4<f32>,
     // viewport width, height, falloff, opacity
     params: vec4<f32>,
-    // size multiplier
+    // size multiplier, fog start distance
     extra: vec4<f32>,
+    // tint * 2^exposure (rgb), saturation
+    look: vec4<f32>,
+    // fog colour (rgb), density (0: none)
+    fog: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 
@@ -36,6 +40,13 @@ fn vs_splat(
     o.color = col;
     let mvm = u.view * u.model;
     let mv = mvm * vec4<f32>(c, 1.0);
+    // Look: saturation around luminance, then tint and exposure; then the
+    // scene's squared-exponential fog, as on meshes.
+    let lum = dot(col.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    var rgb = max(mix(vec3<f32>(lum), col.rgb, u.look.w), vec3<f32>(0.0)) * u.look.rgb;
+    let fd = u.fog.w * max(length(mv.xyz) - u.extra.y, 0.0);
+    rgb = mix(rgb, u.fog.rgb, 1.0 - exp(-fd * fd));
+    o.color = vec4<f32>(rgb, col.a);
     let clip = u.proj * mv;
     if (clip.w <= 1e-4 || clip.z < 0.0 || clip.z > clip.w || abs(clip.x) > 1.5 * clip.w || abs(clip.y) > 1.5 * clip.w) {
         return o;

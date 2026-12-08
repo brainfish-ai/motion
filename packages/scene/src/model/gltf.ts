@@ -202,12 +202,11 @@ export function readGltf(bytes: Uint8Array, o: { src?: string } = {}): GltfImpor
       mat.sheen_color = hex(sc.map((c) => c / peak)) as never;
       mat.sheen_roughness = unit(sh.sheenRoughnessFactor ?? 0);
     }
+    // glTF's specular defaults to 1 (F0 0.04); the scene's plain default is lower, so always say it.
     const sp = x.KHR_materials_specular;
-    if (sp) {
-      if (sp.specularFactor !== undefined && sp.specularFactor !== 1) mat.specular = unit(sp.specularFactor);
-      const c = sp.specularColorFactor;
-      if (c && c.some((v) => v !== 1)) mat.specular_color = hex(c) as never;
-    }
+    mat.specular = unit(sp?.specularFactor ?? 1);
+    const c = sp?.specularColorFactor;
+    if (c && c.some((v) => v !== 1)) mat.specular_color = hex(c) as never;
     const ir = x.KHR_materials_iridescence?.iridescenceFactor;
     if (ir) mat.iridescence = unit(ir);
     if (x.KHR_materials_unlit) mat.unlit = true;

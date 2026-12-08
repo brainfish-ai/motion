@@ -9,7 +9,7 @@ Motion SDK is a library of motion for agents to build scenes, animations, and in
 npx skills@latest add brainfish-ai/motion
 ```
 
-Use the [repository setup](/docs) for the CLI. `@motion-sdk/scene` and `@motion-sdk/core` are private workspace packages: author inside the checkout, not with a public npm install.
+Use the [repository setup](/docs) for the CLI. `@motion-sdk/scene` and `@motion-sdk/core` are on npm (`npm install @motion-sdk/scene @motion-sdk/core`).
 
 Start with [typed TypeScript](/docs/concepts/typescript); use JSON and [patches](/docs/concepts/streaming) for transport and streaming. The working loop is **write → validate → verify → inspect renders → export**. Fix failures and repeat before delivering the result.
 

@@ -435,3 +435,50 @@ fn mesh_splats_follow_their_models_skinned_clip() {
     let none = arm_frames(0.0, json!({"clip": "wave"}), &[1.0]).unwrap();
     assert_eq!(none[0].diff(&still[0]).unwrap().max, 0);
 }
+
+#[test]
+fn exposure_saturation_and_tint_grade_the_cloud() {
+    let mut grey = ball(0.0, "#808080");
+    let Some(plain) = render(base(json!({"b": grey.clone()}))) else {
+        return;
+    };
+    grey["splats"]["exposure"] = json!(1);
+    let brighter = render(base(json!({"b": grey.clone()}))).unwrap();
+    assert!(
+        centre(&brighter)[0] > centre(&plain)[0] + 40,
+        "{:?} vs {:?}",
+        centre(&brighter),
+        centre(&plain)
+    );
+    grey["splats"]["exposure"] = json!(0);
+    grey["splats"]["tint"] = json!("#ff0000");
+    let red = centre(&render(base(json!({"b": grey}))).unwrap());
+    assert!(red[0] > 100 && red[1] < 10 && red[2] < 10, "{red:?}");
+
+    let mut colour = ball(0.0, "#ff2010");
+    colour["splats"]["saturation"] = json!(0);
+    let c = centre(&render(base(json!({"b": colour}))).unwrap());
+    assert!(c[0].abs_diff(c[1]) < 4 && c[1].abs_diff(c[2]) < 4, "{c:?}");
+}
+
+#[test]
+fn splats_fade_into_the_scene_fog_unless_told_not_to() {
+    let fogged = |fog: bool| {
+        let mut v = base(json!({"b": {"splats": {
+            "falloff": 0, "spacing": 0.08, "fog": fog,
+            "shapes": [{"shape": {"sphere": {"radius": 1.5}}, "color": "#ff2010"}]
+        }}}));
+        v["environment"]["fog"] = json!({"density": 0.6, "color": "#00ff00"});
+        // Fog starts at the camera's target distance: bring it close.
+        v["camera"]["target"] = json!([0, 0, 5]);
+        render(v).map(|img| centre(&img))
+    };
+    let Some(on) = fogged(true) else {
+        return;
+    };
+    let off = fogged(false).unwrap();
+    assert!(
+        on[1] > off[1] + 60 && on[0] + 60 < off[0],
+        "{on:?} vs {off:?}"
+    );
+}

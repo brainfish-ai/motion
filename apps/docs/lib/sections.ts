@@ -20,3 +20,4 @@ export function sectionOf(slugs: string[]): Section {
 }
 
 export const github = "https://github.com/brainfish-ai/motion"
+export const x = "https://x.com/usemotionsdk"

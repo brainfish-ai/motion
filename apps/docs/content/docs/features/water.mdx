@@ -16,6 +16,10 @@ Add `water` to the material of a flat plane. It ripples and mirrors the scene ab
 
 Give the material a dark `color` and `roughness` 0.2 to 0.4. Where nothing is mirrored, the water shows the horizon or fog colour.
 
+Water reflects like water (IOR 1.33, 2% head-on), the sun's glint included, so a low sun leaves a path on the sea instead of a sheet of glare.
+
+A water `plane` at least 100 units across is open water: near its rim it fades out along a circle into the sky or background behind it, so a sea never ends in a hard, square edge. Make it a few hundred units across, and add a little `fog` for a softer horizon still. Smaller planes (pools, wet roads) and flood water keep their edges.
+
 ## Limits
 
 - One water level per scene: the first water plane's height.
