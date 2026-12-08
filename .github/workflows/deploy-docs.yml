@@ -37,6 +37,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Full history so the sitemap's <lastmod> is each page's last commit.
+          fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -182,6 +184,28 @@ jobs:
             --token="$VERCEL_TOKEN")
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Deployed to $URL"
+
+      # Tell Bing, Yandex, Naver, Seznam and other IndexNow engines that the
+      # pages changed. The key is public by design: it is served at
+      # https://motionsdk.dev/<key>.txt (apps/docs/public). A failed ping never
+      # fails the deploy.
+      - name: Notify IndexNow
+        continue-on-error: true
+        env:
+          INDEXNOW_KEY: fadea2f24ed759252f5852b8e2ca7992
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > "$RUNNER_TEMP/indexnow.json"
+          import json, os, re
+          urls = re.findall(r"<loc>([^<]+)</loc>", open("site/out/sitemap.xml").read())
+          key = os.environ["INDEXNOW_KEY"]
+          print(json.dumps({"host": "motionsdk.dev", "key": key, "keyLocation": f"https://motionsdk.dev/{key}.txt", "urlList": urls[:10000]}))
+          PY
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST https://api.indexnow.org/indexnow \
+            -H 'Content-Type: application/json; charset=utf-8' \
+            --data-binary @"$RUNNER_TEMP/indexnow.json")
+          echo "IndexNow responded $code"
+          echo "- **IndexNow**: HTTP $code" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Write deployment summary
         env:

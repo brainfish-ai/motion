@@ -3,6 +3,7 @@
 // files, search index, sitemap and crawler rules. The static export serves
 // them next to the HTML using https://motionsdk.dev as the canonical origin.
 
+import { execFileSync } from "node:child_process"
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -132,8 +133,27 @@ for (const id of liveExamples) {
   }))
 }
 
-const urls = ["/", "/demos", "/prompts", ...ordered.map((page) => page.url)]
-write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>${xml(`${site}${url}`)}</loc></url>`).join("\n")}\n</urlset>\n`)
+// <lastmod> is the last commit that touched a page's sources (YYYY-MM-DD),
+// so search engines and IndexNow recrawl what changed. Without git history
+// (a shallow or missing checkout) it falls back to the build date.
+const buildDate = new Date().toISOString().slice(0, 10)
+const lastModified = (...files) => {
+  try {
+    const out = execFileSync("git", ["log", "-1", "--format=%cs", "--", ...files], { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+    return /^\d{4}-\d{2}-\d{2}$/.test(out) ? out : buildDate
+  } catch {
+    return buildDate
+  }
+}
+const app = (rel) => path.join(docsRoot, rel)
+const entries = [
+  { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
+  { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
+  { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
+  ...ordered.map((page) => ({ url: page.url, lastmod: lastModified(page.file) })),
+]
+const urls = entries.map((e) => e.url)
+write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map((e) => `  <url><loc>${xml(`${site}${e.url}`)}</loc><lastmod>${e.lastmod}</lastmod></url>`).join("\n")}\n</urlset>\n`)
 write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`)
 
 const intro = [
@@ -142,6 +162,8 @@ const intro = [
   "> Motion SDK is an agent-first motion graphics SDK built with Rust and WebGPU. Agents create JSON scenes, validate them with structured errors, apply incremental patches, and render in the browser, natively, or headlessly to MP4.",
   "",
   "Write scenes in TypeScript with `@motion-sdk/scene` (types generated from the spec, typed helpers, path-checked patches; see the TypeScript SDK page) and check them with `tsc` and `validate()` from `@motion-sdk/core/validate`.",
+  "",
+  "Agent Skills: `npx skills add brainfish-ai/motion` installs the Motion SDK skills (overview, product showcase, data viz, slides, physics, splats and worlds, web embed, three.js, Remotion and HyperFrames migration, camera, look-dev, motion, export, debugging) for Claude Code, Cursor, Codex and other agents. See https://motionsdk.dev/docs/agents/skills.md.",
   "",
   "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file. `/prompts.md` has copy-paste prompts for building scenes.",
   "",

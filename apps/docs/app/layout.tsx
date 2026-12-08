@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
   openGraph: { title: "Motion SDK", description: DESCRIPTION, siteName: "Motion SDK", type: "website" },
-  twitter: { card: "summary", title: "Motion SDK", description: DESCRIPTION },
+  twitter: { card: "summary", site: "@usemotionsdk", title: "Motion SDK", description: DESCRIPTION },
 }
 
 export default function Layout({ children }: { children: ReactNode }) {

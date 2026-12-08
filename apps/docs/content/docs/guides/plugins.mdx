@@ -175,7 +175,7 @@ Each plugin's `package.json` must be public and provenance-ready:
 The repo has no `NPM_TOKEN` secret and the workflow does not use one. Later publishes use [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) over OIDC. A trusted publisher can only be added on a package that already exists, so the very first version of a new name is a one-time bootstrap.
 
 1. Create the `@motion-sdk` organization on [npmjs.com](https://www.npmjs.com/org/create) if it is not there yet, with 2FA on the owner account, and make sure you can publish under that scope.
-2. `@motion-sdk/scene` is a peer of every plugin and is **not on npm yet**. Publishing a plugin first is fine, but people who install it from npm will need `@motion-sdk/scene` from this repo until that package is published too.
+2. `@motion-sdk/scene` is a peer of every plugin. It is on npm, so people who install a plugin get it from the registry.
 3. From a clean checkout of the commit you want to release (do this on a machine where you are logged in, not from this workflow):
 
    ```bash
