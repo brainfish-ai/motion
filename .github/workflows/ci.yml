@@ -116,8 +116,10 @@ jobs:
       # Render tests must not silently skip in CI.
       MOTION_SDK_REQUIRE_GPU: "1"
       WGPU_BACKEND: vulkan
-      # Line tables keep panics' file:line at a fraction of full debuginfo.
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # No debuginfo: less to compile and link. Panic messages keep their
+      # file:line (that comes from the panic location, not debuginfo); only
+      # backtraces lose line numbers.
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install software Vulkan (mesa lavapipe) in the background
