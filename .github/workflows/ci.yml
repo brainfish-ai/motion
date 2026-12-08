@@ -8,13 +8,18 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels its older run; runs on main queue instead of
+# cancelling each other, so every main commit is checked and saves caches.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # CI never rebuilds the same target dir incrementally; incremental files
+  # only cost time and cache space.
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   # Docs-only changes (apps/docs, docs/, agent notes) skip the Rust and browser
@@ -68,6 +73,33 @@ jobs:
       - name: Clippy (spec, lean player build without authoring)
         run: cargo clippy -p motion-sdk-spec --no-default-features --all-targets --locked -- -D warnings
 
+  # Every wasm32 feature set the bundles ship with, linted (was a step of the
+  # web build; on its own runner it is off the browser jobs' path).
+  clippy-wasm:
+    name: clippy (wasm32, every bundle)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: wasm-clippy
+      - run: |
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,xr --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,xr --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,physics --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics --locked -- -D warnings
+
   test:
     name: test (lavapipe)
     needs: changes
@@ -77,17 +109,37 @@ jobs:
       # Render tests must not silently skip in CI.
       MOTION_SDK_REQUIRE_GPU: "1"
       WGPU_BACKEND: vulkan
+      # Same tests, same debug assertions and overflow checks, built with
+      # light optimisation: the CPU-heavy tests (the spec's patch streaming
+      # over every example, the export goldens) run about 5x faster for a
+      # small compile cost. Line tables keep panics' file:line.
+      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Install software Vulkan (mesa lavapipe)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+      - name: Install software Vulkan (mesa lavapipe) in the background
+        run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo test --workspace --locked
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-nextest
+      - name: Build the tests
+        run: cargo nextest run --workspace --locked --no-run
+      - name: Wait for lavapipe
+        run: |
+          while [ ! -f "$RUNNER_TEMP/apt.done" ]; do sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
+      # nextest runs every test binary's tests in parallel (cargo test runs the
+      # binaries one after another); doctests run separately, as nextest
+      # does not run them.
+      - run: cargo nextest run --workspace --locked --no-fail-fast
+      - run: cargo test --workspace --locked --doc
       - name: Test the spec as the lean player sees it (no authoring)
-        run: cargo test -p motion-sdk-spec --no-default-features --locked
+        run: cargo nextest run -p motion-sdk-spec --no-default-features --locked && cargo test -p motion-sdk-spec --no-default-features --locked --doc
       - name: Upload render outputs on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -105,21 +157,45 @@ jobs:
       WGPU_BACKEND: vulkan
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Install software Vulkan, nasm (OpenH264 assembly) and ffmpeg (ffprobe checks)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers nasm ffmpeg
+      # ffmpeg is a large install: start it while the toolchain and cache
+      # restore, and wait for it right before the build (nasm assembles OpenH264).
+      - name: Install software Vulkan, nasm (OpenH264 assembly) and ffmpeg (ffprobe checks) in the background
+        run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers nasm ffmpeg; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Wait for the apt packages
+        run: |
+          while [ ! -f "$RUNNER_TEMP/apt.done" ]; do sleep 1; done
+          tail -n 20 "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
       - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
-      - name: Export the viral loop (MP4 via OpenH264, GIF), failing on a loop seam
+      # The four renders and the MCP tests are independent: run them side by
+      # side and fail if any of them failed.
+      - name: Export the viral loop (MP4 via OpenH264, GIF), failing on a loop seam; MCP server tools on the CLI
+        env:
+          MOTION_SDK_BIN: ${{ github.workspace }}/target/release/motion-sdk
         run: |
           mkdir -p exports
           bin=target/release/motion-sdk
-          $bin render examples/viral-x-loop.json --export x_square --width 540 --height 540 -o exports/viral-x-loop.mp4 --require-seamless 2>&1 | tee exports/log.txt
-          $bin render examples/viral-x-loop.json --export gif --width 320 --height 320 -o exports/viral-x-loop.gif --require-seamless 2>&1 | tee -a exports/log.txt
-          $bin render examples/viral-x-loop.json --export tiktok --width 540 --height 960 --duration 2 --encoder ffmpeg -o exports/viral-x-loop-tiktok-ffmpeg.mp4 --no-loop-check 2>&1 | tee -a exports/log.txt
-          $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 2>&1 | tee -a exports/log.txt
+          $bin render examples/viral-x-loop.json --export x_square --width 540 --height 540 -o exports/viral-x-loop.mp4 --require-seamless > exports/log-1.txt 2>&1 & p1=$!
+          $bin render examples/viral-x-loop.json --export gif --width 320 --height 320 -o exports/viral-x-loop.gif --require-seamless > exports/log-2.txt 2>&1 & p2=$!
+          $bin render examples/viral-x-loop.json --export tiktok --width 540 --height 960 --duration 2 --encoder ffmpeg -o exports/viral-x-loop-tiktok-ffmpeg.mp4 --no-loop-check > exports/log-3.txt 2>&1 & p3=$!
+          $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 > exports/log-4.txt 2>&1 & p4=$!
+          # MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
+          (npm run build -w @motion-sdk/mcp && npm test -w @motion-sdk/mcp) > exports/mcp-log.txt 2>&1 & p5=$!
+          status=0
+          for p in $p1 $p2 $p3 $p4 $p5; do wait $p || status=1; done
+          cat exports/log-1.txt exports/log-2.txt exports/log-3.txt exports/log-4.txt | tee exports/log.txt
+          cat exports/mcp-log.txt
+          rm exports/log-[1-4].txt
+          exit $status
       - name: Check the files with ffprobe
         run: |
           for f in exports/*.mp4 exports/*.gif; do
@@ -130,15 +206,6 @@ jobs:
           grep -q nb_read_frames=180 exports/viral-x-loop.mp4.probe.txt
           grep -q nb_read_frames=90 exports/viral-x-loop.gif.probe.txt
           grep -q codec_name=h264 exports/viral-x-loop.mp4.probe.txt
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - name: MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
-        env:
-          MOTION_SDK_BIN: ${{ github.workspace }}/target/release/motion-sdk
-        run: npm run build -w @motion-sdk/mcp && npm test -w @motion-sdk/mcp
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -146,50 +213,89 @@ jobs:
           path: exports/
           if-no-files-found: ignore
 
-  # Browser checks: one job builds the wasm bundles and apps (with the size
-  # budget, typecheck and unit tests), then the Playwright smoke tests run as
-  # parallel shards on the built apps (scripts/e2e-shards.sh).
-  web-build:
-    name: web build (wasm, sizes, unit)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+  # The nine browser bundles, one runner each (each is a single-threaded fat-LTO
+  # link, so building them side by side is ~9x faster than in a row). A bundle
+  # is cached by the hash of everything that goes into it (crates, Cargo.lock,
+  # toolchain, build scripts, files the crates include from outside crates/),
+  # so a push that doesn't touch the Rust reuses it and docs-only PRs reuse
+  # main's. Runs for docs-only PRs too: the docs site embeds the bundles.
+  wasm:
+    name: wasm (${{ matrix.bundle }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics]
     env:
       # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
       MOTION_TOOLS: ${{ github.workspace }}/.web-tools
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        id: rust
         with:
           toolchain: stable
           targets: wasm32-unknown-unknown
-          components: clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Bundle cache key
+        id: key
+        run: echo "key=wasm-bundle-v1-${{ matrix.bundle }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'README.md', 'examples/**', 'scripts/build-wasm.sh', 'scripts/shorten-wasm-names.mjs') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: bundle
         with:
-          shared-key: wasm
+          path: packages/core/wasm/${{ matrix.bundle }}
+          key: ${{ steps.key.outputs.key }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: steps.bundle.outputs.cache-hit != 'true'
+        with:
+          shared-key: wasm-${{ matrix.bundle }}
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: steps.bundle.outputs.cache-hit != 'true'
         with:
           path: .web-tools
           key: web-tools-${{ runner.os }}-${{ hashFiles('scripts/build-wasm.sh') }}
+      - name: Build the bundle (cargo wasm-release, wasm-bindgen, wasm-opt)
+        if: steps.bundle.outputs.cache-hit != 'true'
+        run: scripts/build-wasm.sh ${{ matrix.bundle }}
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: steps.bundle.outputs.cache-hit != 'true'
+        with:
+          path: packages/core/wasm/${{ matrix.bundle }}
+          key: ${{ steps.key.outputs.key }}
+      # Stage under wasm/<bundle> so every bundle's artifact unpacks into one tree.
+      - run: mkdir -p "$RUNNER_TEMP/out/wasm" && cp -r packages/core/wasm/${{ matrix.bundle }} "$RUNNER_TEMP/out/wasm/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wasm-${{ matrix.bundle }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 3
+
+  # Checks on the built bundles: size caps, typecheck, Node-side tests and the
+  # e2e shard coverage. Runs beside the e2e shards, not before them.
+  web-build:
+    name: web build (sizes, typecheck, unit)
+    needs: [changes, wasm]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: wasm-*
+          merge-multiple: true
+          path: packages/core
+      - name: Bundle sizes vs size-budget.json
+        run: npm run size -- --json size-report.json
       - name: Check the e2e shards cover every Playwright test
         run: scripts/e2e-shards.sh check
-      - name: Clippy (wasm32, every bundle)
+      - name: The CI e2e matrix lists every shard
         run: |
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,xr --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,xr --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,physics --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics --locked -- -D warnings
-      - name: Build wasm bundles (wasm-bindgen + wasm-opt)
-        run: scripts/build-wasm.sh
+          diff <(scripts/e2e-shards.sh list | sort) <(sed -n '/# e2e shards: begin/,/# e2e shards: end/p' .github/workflows/ci.yml | sed -nE 's/^ *- ([a-z0-9-]+)$/\1/p' | sort)
       - run: npm run typecheck
       - name: Validate from Node with the authoring wasm (@motion-sdk/core/validate)
         run: npm run test:validate -w @motion-sdk/core
@@ -207,18 +313,7 @@ jobs:
         run: npm run test:gaze -w @motion-sdk/core
       - name: City game unit tests (Vitest)
         run: npm run test:unit
-      - name: Bundle sizes vs size-budget.json
-        run: npm run size -- --json size-report.json
       - run: npm run build
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: web-build
-          path: |
-            packages/core/wasm/
-            apps/playground/dist/
-            apps/city-game/dist/
-          if-no-files-found: error
-          retention-days: 3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -226,23 +321,37 @@ jobs:
           path: size-report.json
           if-no-files-found: ignore
 
+  # Playwright smoke tests in parallel shards (scripts/e2e-shards.sh, balanced
+  # by measured time). Each shard builds its app from the wasm bundles (vite
+  # takes about a second), so the shards start as soon as the bundles exist.
   e2e:
     name: e2e (${{ matrix.shard }})
-    needs: web-build
+    needs: [changes, wasm]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Keep in sync with `scripts/e2e-shards.sh list` (web-build checks coverage).
+        # Keep in sync with `scripts/e2e-shards.sh list` (web-build checks it).
         shard:
+          # e2e shards: begin
           - playground-webgpu-renders
+          - playground-webgpu-film
+          - playground-webgpu-xr-morph
+          - playground-webgpu-assets
+          - playground-webgpu-svg
           - playground-webgpu-rest
           - playground-webgl2-renders
           - playground-webgl2-patches
+          - playground-webgl2-gaze
+          - playground-webgl2-film
+          - playground-webgl2-models
+          - playground-webgl2-svg
           - playground-webgl2-rest
           - city-drive
           - city-webgl2
           - city-webgpu
+          # e2e shards: end
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -250,21 +359,34 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: web-build
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      # Keyed on the Playwright version (not the whole lockfile), so PRs share
+      # one browser cache instead of each saving its own 300 MB copy.
       - name: Cache Playwright Chromium
         id: pw-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: Install headless Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - name: Install Chromium system deps (browser from cache)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: wasm-*
+          merge-multiple: true
+          path: packages/core
+      - name: Build the app under test
+        run: |
+          case "${{ matrix.shard }}" in
+            city-*) npm run build -w @motion-sdk/city-game ;;
+            *) npm run build -w @motion-sdk/playground ;;
+          esac
       - name: Playwright smoke test (${{ matrix.shard }})
         run: scripts/e2e-shards.sh ${{ matrix.shard }}
         env:
@@ -284,30 +406,21 @@ jobs:
 
   docs:
     name: docs (build)
+    needs: wasm
     runs-on: ubuntu-latest
-    env:
-      # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
-      MOTION_TOOLS: ${{ github.workspace }}/.web-tools
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          shared-key: wasm
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .web-tools
-          key: web-tools-${{ runner.os }}-${{ hashFiles('scripts/build-wasm.sh') }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Build WASM bundles for live browser demos
-        run: scripts/build-wasm.sh
+      - name: WASM bundles for live browser demos (from the wasm jobs)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: wasm-*
+          merge-multiple: true
+          path: packages/core
       - name: Check the docs cover the spec, CLI and error codes
         run: npm run check -w @motion-sdk/docs
       - name: Build the docs site (static export)
@@ -342,14 +455,15 @@ jobs:
   # or when they were skipped for a docs-only change.
   web:
     name: web (wasm, sizes, playwright)
-    needs: [changes, web-build, e2e]
+    needs: [changes, wasm, web-build, e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check the browser jobs
         run: |
-          echo "changes=${{ needs.changes.result }} web-build=${{ needs.web-build.result }} e2e=${{ needs.e2e.result }}"
+          echo "changes=${{ needs.changes.result }} wasm=${{ needs.wasm.result }} web-build=${{ needs.web-build.result }} e2e=${{ needs.e2e.result }}"
           test "${{ needs.changes.result }}" = success
+          test "${{ needs.wasm.result }}" = success
           if [ "${{ needs.changes.outputs.code }}" = true ]; then
             test "${{ needs.web-build.result }}" = success
             test "${{ needs.e2e.result }}" = success
@@ -359,7 +473,7 @@ jobs:
   # skipped for a docs-only change.
   ci-ok:
     name: ci ok
-    needs: [changes, fmt, clippy, test, export, web, docs, ts-sdk]
+    needs: [changes, fmt, clippy, clippy-wasm, test, export, web, docs, ts-sdk]
     if: always()
     runs-on: ubuntu-latest
     steps:

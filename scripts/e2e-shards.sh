@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Playwright smoke tests split into shards that CI runs on parallel runners.
 # SwiftShader renders a frame every second or two, so one runner took ~15 min
-# for everything; each shard here takes about 2-4 min (balanced by measured time).
+# for everything; each shard here runs at most ~2 min of tests (balanced by
+# measured time; the longest single tests, the gaze sweep and the film() short,
+# take ~1.5-1.8 min each and get a shard of their own).
 #
 #   scripts/e2e-shards.sh list        # shard names, one per line
 #   scripts/e2e-shards.sh <shard>     # run one shard (needs the built apps)
@@ -13,7 +15,26 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SHARDS=(playground-webgpu-renders playground-webgpu-rest playground-webgl2-renders playground-webgl2-patches playground-webgl2-rest city-drive city-webgl2 city-webgpu)
+SHARDS=(
+  playground-webgpu-renders playground-webgpu-film playground-webgpu-xr-morph playground-webgpu-assets playground-webgpu-svg playground-webgpu-rest
+  playground-webgl2-renders playground-webgl2-patches playground-webgl2-gaze playground-webgl2-film playground-webgl2-models playground-webgl2-svg playground-webgl2-rest
+  city-drive city-webgl2 city-webgpu
+)
+
+# Each project's "rest" shard runs whatever the named shards above it don't
+# (--grep-invert on the union of their patterns), so a new test always runs.
+# Playwright matches these case-insensitively against the full title.
+GPU_RENDERS="playground renders"
+GPU_FILM="film\(\) short"
+GPU_XR_MORPH="webxr|morph targets|metallic-roughness"
+GPU_ASSETS="physics|texture map|as patches|glTF model"
+GPU_SVG="SVG|stylised|pointer hover"
+GL2_RENDERS="playground renders"
+GL2_PATCHES="patches|texture"
+GL2_GAZE="mona lisa"
+GL2_FILM="film\(\) short|look_at"
+GL2_MODELS="morph targets|metallic-roughness|physics"
+GL2_SVG="SVG|stylised|pointer hover"
 
 # Prefix listed tests with the app so the two apps' titles stay distinct.
 pg() { npm exec -w @motion-sdk/playground -- playwright test "$@" </dev/null | sed -E 's/^(\s+\[)/\1playground:/'; return "${PIPESTATUS[0]}"; }
@@ -22,11 +43,19 @@ city() { npm exec -w @motion-sdk/city-game -- playwright test "$@" </dev/null | 
 shard() {
   local name="$1"; shift
   case "$name" in
-    playground-webgpu-renders) pg --project=webgpu --grep "playground renders" "$@" ;;
-    playground-webgpu-rest) pg --project=webgpu --project=device-lost --grep-invert "playground renders" "$@" ;;
-    playground-webgl2-renders) pg --project=webgl2 --grep "playground renders" "$@" ;;
-    playground-webgl2-patches) pg --project=webgl2 --grep "patches|texture" "$@" ;;
-    playground-webgl2-rest) pg --project=webgl2 --grep-invert "playground renders|patches|texture" "$@" ;;
+    playground-webgpu-renders) pg --project=webgpu --grep "$GPU_RENDERS" "$@" ;;
+    playground-webgpu-film) pg --project=webgpu --grep "$GPU_FILM" "$@" ;;
+    playground-webgpu-xr-morph) pg --project=webgpu --grep "$GPU_XR_MORPH" "$@" ;;
+    playground-webgpu-assets) pg --project=webgpu --grep "$GPU_ASSETS" "$@" ;;
+    playground-webgpu-svg) pg --project=webgpu --grep "$GPU_SVG" "$@" ;;
+    playground-webgpu-rest) pg --project=webgpu --project=device-lost --grep-invert "$GPU_RENDERS|$GPU_FILM|$GPU_XR_MORPH|$GPU_ASSETS|$GPU_SVG" "$@" ;;
+    playground-webgl2-renders) pg --project=webgl2 --grep "$GL2_RENDERS" "$@" ;;
+    playground-webgl2-patches) pg --project=webgl2 --grep "$GL2_PATCHES" "$@" ;;
+    playground-webgl2-gaze) pg --project=webgl2 --grep "$GL2_GAZE" "$@" ;;
+    playground-webgl2-film) pg --project=webgl2 --grep "$GL2_FILM" "$@" ;;
+    playground-webgl2-models) pg --project=webgl2 --grep "$GL2_MODELS" "$@" ;;
+    playground-webgl2-svg) pg --project=webgl2 --grep "$GL2_SVG" "$@" ;;
+    playground-webgl2-rest) pg --project=webgl2 --grep-invert "$GL2_RENDERS|$GL2_PATCHES|$GL2_GAZE|$GL2_FILM|$GL2_MODELS|$GL2_SVG" "$@" ;;
     city-drive) city --project=webgpu --grep "car can be entered" "$@" ;;
     city-webgl2) city --project=webgl2 "$@" ;;
     city-webgpu) city --project=webgpu --grep-invert "car can be entered" "$@" ;;
