@@ -1,6 +1,6 @@
 ---
 name: motion-sdk
-description: Write, stream and fix Motion SDK scenes - declarative 3D scenes, animations, motion graphics and interactive state machines for AI agents, as type-checked TypeScript (@motion-sdk/scene) or JSON, rendered deterministically on WebGPU, WebGL2, native and headless MP4, GIF and PNG. Use when asked to create 3D graphics, animated visuals, product renders, data visualisations, slides, hero sections, social video loops or interactive 3D with Motion SDK, or for an agent-friendly, deterministic alternative to three.js. Start here, then load a focused motion-sdk-* skill.
+description: Write, stream and fix Motion SDK scenes - declarative 3D scenes, animations, motion graphics and interactive state machines for AI agents, as type-checked TypeScript (@motion-sdk/scene) or JSON, rendered deterministically on WebGPU, WebGL2, native and headless MP4, GIF and PNG. Use when asked to create 3D graphics, animated visuals, product renders, data visualisations, slides, hero sections, social video loops or interactive 3D with Motion SDK, or for an agent-friendly, deterministic alternative to three.js, or to port Remotion and HyperFrames compositions to 3D. Start here, then load a focused motion-sdk-* skill.
 ---
 
 # Motion SDK
@@ -213,6 +213,8 @@ By task:
 - `motion-sdk-splats-worlds`: terrain, sky, water, scatter and Gaussian splats.
 - `motion-sdk-web-embed`: the browser player in a page, React or Next.js, with interaction.
 - `motion-sdk-threejs-migration`: port three.js or React Three Fiber code.
+- `motion-sdk-remotion-migration`: convert a Remotion composition, add 3D to a Remotion video, or render Motion clips into one.
+- `motion-sdk-hyperframes-migration`: convert a HyperFrames composition and its GSAP timeline, or render Motion clips into one.
 
 By craft:
 

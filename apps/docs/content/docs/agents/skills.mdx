@@ -1,6 +1,6 @@
 ---
 title: Skills
-description: Agent Skills that teach an agent to build 3D product shots, charts, slides, physics, worlds and web embeds with Motion SDK, and to write, light, animate, export and debug any scene. Install with npx skills add brainfish-ai/motion.
+description: Agent Skills that teach an agent to build 3D product shots, charts, slides, physics, worlds and web embeds with Motion SDK, to migrate from three.js, Remotion or HyperFrames, and to write, light, animate, export and debug any scene. Install with npx skills add brainfish-ai/motion.
 ---
 
 The [`skills/`](https://github.com/brainfish-ai/motion/tree/main/skills) folder holds [Agent Skills](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills). Each one is a `SKILL.md` with a `name` and a `description`. The agent reads the description to decide when to load it. Each skill is short and links to the docs pages it relies on, so the agent reads more only when it needs to.
@@ -28,6 +28,8 @@ Start with `motion-sdk`: the scene shape, the fix loop and a map of the others.
 | `motion-sdk-splats-worlds` | Build terrain, sky, water and scatter worlds, and Gaussian splat scenes. |
 | `motion-sdk-web-embed` | Put a WebGPU scene in a page, React or Next.js, with hover, click and scroll. |
 | `motion-sdk-threejs-migration` | Port three.js or React Three Fiber code to a typed scene. |
+| `motion-sdk-remotion-migration` | Convert Remotion compositions (interpolate, spring, Sequence) to Motion SDK, or render Motion 3D clips into a Remotion video. |
+| `motion-sdk-hyperframes-migration` | Convert HyperFrames compositions and GSAP timelines to Motion SDK, or render Motion 3D clips into a HyperFrames video. |
 
 ### By craft
 

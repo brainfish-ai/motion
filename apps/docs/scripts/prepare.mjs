@@ -163,7 +163,7 @@ const intro = [
   "",
   "Write scenes in TypeScript with `@motion-sdk/scene` (types generated from the spec, typed helpers, path-checked patches; see the TypeScript SDK page) and check them with `tsc` and `validate()` from `@motion-sdk/core/validate`.",
   "",
-  "Agent Skills: `npx skills add brainfish-ai/motion` installs the Motion SDK skills (overview, product showcase, data viz, slides, physics, splats and worlds, web embed, three.js migration, camera, look-dev, motion, export, debugging) for Claude Code, Cursor, Codex and other agents. See https://motionsdk.dev/docs/agents/skills.md.",
+  "Agent Skills: `npx skills add brainfish-ai/motion` installs the Motion SDK skills (overview, product showcase, data viz, slides, physics, splats and worlds, web embed, three.js, Remotion and HyperFrames migration, camera, look-dev, motion, export, debugging) for Claude Code, Cursor, Codex and other agents. See https://motionsdk.dev/docs/agents/skills.md.",
   "",
   "Start with https://motionsdk.dev/llms.txt to discover pages. Read a page as Markdown by adding `.md` to its URL (`/docs` is `/docs/index.md`). `/llms-full.txt` has every page in one file. `/prompts.md` has copy-paste prompts for building scenes.",
   "",

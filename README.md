@@ -192,6 +192,8 @@ By task:
 - [`motion-sdk-splats-worlds`](skills/motion-sdk-splats-worlds/SKILL.md): terrain, sky, water, scatter and Gaussian splats.
 - [`motion-sdk-web-embed`](skills/motion-sdk-web-embed/SKILL.md): a WebGPU hero in a page, React or Next.js, with hover, click and scroll.
 - [`motion-sdk-threejs-migration`](skills/motion-sdk-threejs-migration/SKILL.md): port three.js or React Three Fiber code to a typed scene.
+- [`motion-sdk-remotion-migration`](skills/motion-sdk-remotion-migration/SKILL.md): convert Remotion compositions to Motion SDK, or render Motion 3D clips into a Remotion video.
+- [`motion-sdk-hyperframes-migration`](skills/motion-sdk-hyperframes-migration/SKILL.md): convert HyperFrames compositions and GSAP timelines, or render Motion 3D clips into a HyperFrames video.
 
 By craft:
 
