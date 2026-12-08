@@ -180,60 +180,89 @@ jobs:
       - name: Test the spec as the lean player sees it (no authoring)
         run: cargo test -p motion-sdk-spec --no-default-features --locked
 
+  # The CLI exports, split over two runners (each builds the release CLI,
+  # ~50 s warm): the seamless-loop MP4 alone (~40 s of rendering), and the GIF,
+  # the ffmpeg and slide exports and the MCP tests on the CLI.
   export:
-    name: export (viral loop mp4 + gif)
+    name: export (${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [viral loop mp4, gif + ffmpeg + slide + mcp]
     env:
       WGPU_BACKEND: vulkan
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # ffmpeg is a large install: start it while the toolchain and cache
-      # restore, and wait for it right before the build (nasm assembles OpenH264).
-      - name: Install software Vulkan, nasm (OpenH264 assembly) and ffmpeg (ffprobe checks) in the background
+      # apt runs in the background while the toolchain and caches restore:
+      # nasm (OpenH264 assembly, needed by the build) first, then lavapipe and
+      # ffmpeg (needed only by the renders and ffprobe).
+      - name: Install nasm, software Vulkan and ffmpeg in the background
         run: |
-          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers nasm ffmpeg; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (sudo apt-get update -qq \
+            && sudo apt-get install -y -qq --no-install-recommends nasm && touch "$RUNNER_TEMP/nasm.done" \
+            && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: export
+          save-if: ${{ matrix.part == 'viral loop mp4' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: matrix.part != 'viral loop mp4'
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - name: Wait for the apt packages
+      - if: matrix.part != 'viral loop mp4'
+        run: npm ci
+      - name: Wait for nasm
+        run: while [ ! -f "$RUNNER_TEMP/nasm.done" ]; do sleep 1; done
+      - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
+      - name: Wait for lavapipe and ffmpeg
         run: |
           while [ ! -f "$RUNNER_TEMP/apt.done" ]; do sleep 1; done
           tail -n 20 "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
-      - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
-      - name: Export the viral loop (MP4 via OpenH264, GIF), failing on a loop seam
+      - name: Export the viral loop as MP4 (OpenH264), failing on a loop seam
+        if: matrix.part == 'viral loop mp4'
+        run: |
+          mkdir -p exports
+          target/release/motion-sdk render examples/viral-x-loop.json --export x_square --width 540 --height 540 -o exports/viral-x-loop.mp4 --require-seamless 2>&1 | tee exports/log.txt
+      - name: Export the viral loop as GIF (failing on a loop seam), with ffmpeg, and a slide
+        if: matrix.part != 'viral loop mp4'
         run: |
           mkdir -p exports
           bin=target/release/motion-sdk
-          $bin render examples/viral-x-loop.json --export x_square --width 540 --height 540 -o exports/viral-x-loop.mp4 --require-seamless 2>&1 | tee exports/log.txt
-          $bin render examples/viral-x-loop.json --export gif --width 320 --height 320 -o exports/viral-x-loop.gif --require-seamless 2>&1 | tee -a exports/log.txt
+          $bin render examples/viral-x-loop.json --export gif --width 320 --height 320 -o exports/viral-x-loop.gif --require-seamless 2>&1 | tee exports/log.txt
           $bin render examples/viral-x-loop.json --export tiktok --width 540 --height 960 --duration 2 --encoder ffmpeg -o exports/viral-x-loop-tiktok-ffmpeg.mp4 --no-loop-check 2>&1 | tee -a exports/log.txt
           $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 2>&1 | tee -a exports/log.txt
       - name: Check the files with ffprobe
         run: |
           for f in exports/*.mp4 exports/*.gif; do
+            [ -e "$f" ] || continue
             ffprobe -v error -select_streams v:0 -count_frames \
               -show_entries stream=codec_name,profile,width,height,pix_fmt,nb_read_frames,r_frame_rate:format=duration \
               -of default=nw=1 "$f" | tee "$f.probe.txt"
           done
-          grep -q nb_read_frames=180 exports/viral-x-loop.mp4.probe.txt
-          grep -q nb_read_frames=90 exports/viral-x-loop.gif.probe.txt
-          grep -q codec_name=h264 exports/viral-x-loop.mp4.probe.txt
+          if [ "${{ matrix.part }}" = "viral loop mp4" ]; then
+            grep -q nb_read_frames=180 exports/viral-x-loop.mp4.probe.txt
+            grep -q codec_name=h264 exports/viral-x-loop.mp4.probe.txt
+          else
+            grep -q nb_read_frames=90 exports/viral-x-loop.gif.probe.txt
+            test -s exports/viral-x-loop-tiktok-ffmpeg.mp4.probe.txt
+            test -s exports/slide-hero.mp4.probe.txt
+          fi
       - name: MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
+        if: matrix.part != 'viral loop mp4'
         env:
           MOTION_SDK_BIN: ${{ github.workspace }}/target/release/motion-sdk
         run: npm run build -w @motion-sdk/mcp && npm test -w @motion-sdk/mcp
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: export-artifacts
+          name: export-artifacts-${{ strategy.job-index }}
           path: exports/
           if-no-files-found: ignore
 
