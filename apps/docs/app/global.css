@@ -21,6 +21,8 @@ a { text-underline-offset:4px; }
 .desktop-nav a { color:var(--subtle); }
 .desktop-nav a:hover,.desktop-nav [aria-current] { color:var(--foreground); }
 .header-tools { display:flex; margin-left:auto; align-items:center; gap:20px; font-size:13px; }
+.social-link { display:inline-flex; align-items:center; color:var(--subtle); }
+.social-link:hover { color:var(--foreground); }
 .search-trigger { display:flex; align-items:center; gap:24px; color:var(--subtle); }
 kbd { font:inherit; border:1px solid var(--border); padding:2px 5px; border-radius:4px; font-size:11px; }
 .mobile-nav { display:none; }
