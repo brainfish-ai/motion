@@ -15,7 +15,7 @@ A product shot is one hero object, a stage, a light rig and one camera move. Mot
 4. **Light.** `lighting.rig`: `studio_soft` (clean packshot), `three_point` (crisp), `dramatic_noir` (moody), `neon_rim` (tech launch), `high_key` (white e-commerce). Add one coloured `spot` behind the object for a rim.
 5. **Camera.** A long lens (`fov` 28 to 36) and one move: `orbit` for a turntable, `dolly_in` for a reveal, `arc` for a launch. Use `"easing": "linear"` on an orbit so the loop has no speed bump.
 6. **Motion.** One hero move (a 360 spin, a rise, a lid lift) plus one secondary move (a bob, a pulse). For a loop, every track ends where it starts.
-7. **Finish.** `post`: `tone_mapping: "agx"`, `bloom` 0.2 to 0.8, `vignette` 0.2 to 0.35. Then validate, render a still, look at it, and export.
+7. **Finish.** `post`: keep `tone_mapping: "neutral"` (the default; AgX only for neon and fire), `bloom` 0.2 to 0.8, `vignette` 0.2 to 0.35. Then validate, render a still, look at it, and export.
 
 ## Worked example: gold turntable loop
 
@@ -25,7 +25,7 @@ A product shot is one hero object, a stage, a light rig and one camera move. Mot
   "camera": { "position": [0, 1.6, 7], "target": [0, 1, 0], "fov": 34, "move": { "preset": "orbit", "easing": "linear" } },
   "lighting": { "rig": "studio_soft" },
   "environment": { "background": { "radial_gradient": { "inner": "#222a3b", "outer": "#07090f" } } },
-  "post": { "bloom": 0.25, "vignette": 0.3, "tone_mapping": "agx" },
+  "post": { "bloom": 0.25, "vignette": 0.3, "tone_mapping": "neutral" },
   "materials": {
     "stage": { "preset": "matte_clay", "color": "#20242e" },
     "plinth": { "preset": "ceramic", "color": "#e9e4da" }

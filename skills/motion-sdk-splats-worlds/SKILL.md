@@ -28,7 +28,7 @@ Both are deterministic: terrain, scatter and splat sampling are seeded, so the s
   "camera": { "position": [0, 16, 34], "target": [0, 1.5, 0], "fov": 40, "move": { "preset": "orbit", "easing": "linear" } },
   "lighting": { "rig": "golden_hour" },
   "environment": { "background": { "sky": { "clouds": { "coverage": 0.4 } } }, "fog": { "density": 0.006 } },
-  "post": { "tone_mapping": "agx", "bloom": 0.35, "vignette": 0.2 },
+  "post": { "tone_mapping": "neutral", "bloom": 0.35, "vignette": 0.2 },
   "materials": {
     "sea": { "color": "#14506b", "roughness": 0.2, "water": { "waves": 0.18, "scale": 3, "speed": 0.8, "reflect": 1 } },
     "land": { "preset": "gravel", "color": "#b69a62" },

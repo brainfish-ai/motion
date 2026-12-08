@@ -33,7 +33,7 @@ Slides sit 20 units apart. Each shot frames one, and the cut into slide 2 is a w
   "canvas": { "width": 1920, "height": 1080, "fps": 30 },
   "lighting": { "rig": "studio_soft" },
   "environment": { "background": { "linear_gradient": { "from": "#101936", "to": "#05060e", "angle": 135 } } },
-  "post": { "tone_mapping": "agx", "bloom": 0.3, "vignette": 0.2 },
+  "post": { "tone_mapping": "neutral", "bloom": 0.3, "vignette": 0.2 },
   "materials": {
     "white": { "color": "#ffffff", "unlit": true },
     "dim": { "color": "#8b95b8", "unlit": true },

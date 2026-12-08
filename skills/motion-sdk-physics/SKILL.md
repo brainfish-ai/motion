@@ -31,7 +31,7 @@ Physics in Motion SDK is part of the scene document, not a loop you write. Add `
   "camera": { "position": [4, 4, 12], "target": [0, 1.8, 0], "fov": 40 },
   "lighting": { "rig": "golden_hour" },
   "environment": { "background": { "sky": {} } },
-  "post": { "tone_mapping": "agx", "vignette": 0.25 },
+  "post": { "tone_mapping": "neutral", "vignette": 0.25 },
   "physics": { "gravity": [0, -9.81, 0], "ground": 0, "ground_friction": 0.8 },
   "materials": { "floor": { "preset": "gravel", "color": "#8c7a66" }, "wood": { "preset": "matte_clay", "color": "#c9944f" } },
   "nodes": {

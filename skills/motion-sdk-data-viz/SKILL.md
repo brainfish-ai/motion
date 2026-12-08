@@ -45,7 +45,7 @@ export default defineScene({
   camera: { position: [0, 4.2, 15], target: [0, 3.1, 0], fov: 38 },
   lighting: { rig: "studio_soft" },
   environment: { background: { radial_gradient: { inner: "#1c2540", outer: "#070a14" } } },
-  post: { tone_mapping: "agx", vignette: 0.25 },
+  post: { tone_mapping: "neutral", vignette: 0.25 },
   materials: {
     floor: { preset: "matte_clay", color: "#161b2b" },
     bar: { preset: "glossy_plastic", color: "#4c8dff" },
@@ -68,7 +68,7 @@ What the loop above emits, cut down to two bars. Every block like this in the sk
   "camera": { "position": [0, 3.2, 11], "target": [0, 2.2, 0], "fov": 38 },
   "lighting": { "rig": "studio_soft" },
   "environment": { "background": { "radial_gradient": { "inner": "#1c2540", "outer": "#070a14" } } },
-  "post": { "tone_mapping": "agx", "vignette": 0.25 },
+  "post": { "tone_mapping": "neutral", "vignette": 0.25 },
   "materials": {
     "floor": { "preset": "matte_clay", "color": "#161b2b" },
     "bar": { "preset": "glossy_plastic", "color": "#4c8dff" },
