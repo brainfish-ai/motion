@@ -37,6 +37,7 @@ export function trackingDeclined(): boolean {
 export function pageArea(path: string): string {
   if (path === "/") return "home"
   if (path.startsWith("/demos")) return "demos"
+  if (path.startsWith("/prompts")) return "prompts"
   if (path.startsWith("/docs/agents/mcp")) return "mcp"
   if (path.startsWith("/docs")) return "docs"
   return "other"
