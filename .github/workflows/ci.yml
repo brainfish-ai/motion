@@ -100,18 +100,18 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,physics --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics --locked -- -D warnings
 
-  # The workspace tests split in two by nextest's hash partition: each half
-  # builds every test binary (~1.5 min warm) and runs its half of the tests in
-  # parallel. Doctests run in the first half.
+  # The workspace tests split in three by nextest's hash partition: each part
+  # builds every test binary (~1.5 min warm) and runs its third of the tests in
+  # parallel. Doctests run in the first part.
   test:
-    name: test (lavapipe, ${{ matrix.partition }}/2)
+    name: test (lavapipe, ${{ matrix.partition }}/3)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2]
+        partition: [1, 2, 3]
     env:
       # Render tests must not silently skip in CI.
       MOTION_SDK_REQUIRE_GPU: "1"
@@ -154,7 +154,7 @@ jobs:
           cat "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
       # nextest runs every test binary's tests in parallel (cargo test runs the
       # binaries one after another).
-      - run: cargo nextest run --workspace --locked --no-fail-fast --partition hash:${{ matrix.partition }}/2
+      - run: cargo nextest run --workspace --locked --no-fail-fast --partition hash:${{ matrix.partition }}/3
       # nextest does not run doctests.
       - if: matrix.partition == 1
         run: cargo test --workspace --locked --doc
@@ -396,9 +396,14 @@ jobs:
           - playground-webgpu-rest
           - playground-webgl2-renders
           - playground-webgl2-patches
-          - playground-webgl2-gaze
-          - playground-webgl2-models
+          - playground-webgl2-gaze-lr
+          - playground-webgl2-gaze-ud
+          - playground-webgl2-gaze-tl-tr
+          - playground-webgl2-gaze-bl-br
+          - playground-webgl2-morph
+          - playground-webgl2-physics
           - playground-webgl2-svg
+          - playground-webgl2-stylised
           - playground-webgl2-rest
           - city-drive
           - city-webgl2

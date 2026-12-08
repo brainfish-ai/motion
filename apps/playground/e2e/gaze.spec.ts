@@ -95,7 +95,21 @@ async function settle(page: Page, frames: number, ms: number) {
   if (left > 0) await page.waitForTimeout(left);
 }
 
-test("mona lisa: the rendered irises follow the pointer in all 8 directions, also from outside the canvas", async ({ page }, info) => {
+// Pointer just past each canvas edge (still on the page, clamped to the
+// viewport): gaze follows the pointer anywhere on the page.
+const dirs: Record<string, [number, number]> = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1], TL: [-1, -1], TR: [1, -1], BL: [-1, 1], BR: [1, 1] };
+
+// All 8 directions, checked in four tests of two so CI can run them on
+// parallel runners (one sweep of all 8 took 1.6-3.2 min on SwiftShader).
+// Each test loads the scene, takes its own centred reference frame and then
+// sweeps its two directions in order, with the same checks as before.
+const groups = [["L", "R"], ["U", "D"], ["TL", "TR"], ["BL", "BR"]];
+test("mona lisa: the directions cover all 8", () => {
+  expect(groups.flat().sort()).toEqual(Object.keys(dirs).sort());
+});
+
+for (const group of groups)
+test(`mona lisa (${group.join(" ")}): the rendered irises follow the pointer, also from outside the canvas`, async ({ page }, info) => {
   test.skip(info.project.metadata.backend !== "webgl2", "one backend is enough: the gaze logic is the same");
   test.setTimeout(480_000);
   const errors: string[] = [];
@@ -143,16 +157,14 @@ test("mona lisa: the rendered irises follow the pointer in all 8 directions, als
   await page.mouse.move(cx, cy);
   await settle(page, 8, 4000);
   // Reference frame: the darker-eyed of two, so it is not mid-blink.
-  const a = await shot("centre");
+  const a = await shot(`centre-${group.join("")}`);
   await settle(page, 1, 400);
   const b = await shot();
   const centre = socketLuma(a) <= socketLuma(b) ? a : b;
   const rest = { l: irisCentroid(centre, outline.l), r: irisCentroid(centre, outline.r) };
 
-  // Pointer just past each canvas edge (still on the page, clamped to the
-  // viewport): gaze follows the pointer anywhere on the page.
-  const dirs: Record<string, [number, number]> = { L: [-1, 0], R: [1, 0], U: [0, -1], D: [0, 1], TL: [-1, -1], TR: [1, -1], BL: [-1, 1], BR: [1, 1] };
-  for (const [name, [sx, sy]] of Object.entries(dirs)) {
+  for (const name of group) {
+    const [sx, sy] = dirs[name];
     const px = Math.min(vp.width - 2, Math.max(2, cx + sx * (box.width / 2 + 40)));
     const py = Math.min(vp.height - 2, Math.max(2, cy + sy * (box.height / 2 + 40)));
     await page.mouse.move(px, py, { steps: 8 });
