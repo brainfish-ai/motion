@@ -19,7 +19,7 @@ SHARDS=(
   playground-webgpu-renders playground-webgpu-film playground-webgpu-xr-morph playground-webgpu-assets playground-webgpu-svg playground-webgpu-rest
   playground-webgl2-renders playground-webgl2-patches playground-webgl2-gaze-lr playground-webgl2-gaze-ud playground-webgl2-gaze-tl-tr playground-webgl2-gaze-bl-br
   playground-webgl2-morph playground-webgl2-physics playground-webgl2-svg playground-webgl2-stylised playground-webgl2-rest
-  city-drive city-webgl2 city-webgpu
+  city-drive city-phone city-webgl2 city-webgpu
 )
 
 # Each project's "rest" shard runs whatever the named shards above it don't
@@ -74,7 +74,8 @@ shard() {
     playground-webgl2-rest) pg --project=webgl2 --grep-invert "$GL2_RENDERS|$GL2_PATCHES|$GL2_GAZE|$GL2_SKIP|$GL2_MORPH|$GL2_PHYSICS|$GL2_SVG|$GL2_STYLISED" "$@" ;;
     city-drive) city --project=webgpu --grep "car can be entered" "$@" ;;
     city-webgl2) city --project=webgl2 "$@" ;;
-    city-webgpu) city --project=webgpu --grep-invert "car can be entered" "$@" ;;
+    city-phone) city --project=webgpu --grep "phone booth" "$@" ;;
+    city-webgpu) city --project=webgpu --grep-invert "car can be entered|phone booth" "$@" ;;
     *) echo "unknown shard $name (try: scripts/e2e-shards.sh list)" >&2; return 2 ;;
   esac
 }
