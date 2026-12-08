@@ -3,13 +3,20 @@ title: Lighting
 description: Seven tuned light rigs, custom lights, lights that ride on nodes, and soft shadows.
 ---
 
-Start from a rig and add lights only where you need them. Up to 8 lights in total, including the rig's.
+Use a rig, your own lights, or a rig plus a few extra lights on purpose. Up to 8 lights in total, including the rig's.
 
 <Example name="lighting" caption="dramatic_noir dimmed, with a warm shadowed spot and a blue rim light." />
 
 ## Rigs
 
-`studio_soft` (default), `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key` and `moonlight`. `rig_intensity` scales the whole rig.
+`studio_soft`, `three_point`, `dramatic_noir`, `golden_hour`, `neon_rim`, `high_key` and `moonlight`. `rig_intensity` scales the whole rig.
+
+The default rig is `auto`: `studio_soft` while the scene has no `lights` of its own, and no rig at all once it does, so a key and rim you set up yourself are not washed out by the rig's extra lights and shadows. Naming a rig is an opt-in and always adds it, even next to your own lights. `rig: null` turns rigs off.
+
+```ts
+lighting: { lights: { key: { directional: { direction: [0.6, -1, -0.5], cast_shadows: true } } } }  // only the key
+lighting: { rig: "studio_soft", lights: { accent: { point: { position: [1, 1, 2] } } } }      // rig + accent
+```
 
 ## Custom Lights
 

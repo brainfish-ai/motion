@@ -2327,6 +2327,20 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
         0.0,
         1.0,
     );
+    cx.range(
+        format!("{base}/exposure"),
+        "exposure",
+        sp.exposure as f64,
+        -4.0,
+        4.0,
+    );
+    cx.range(
+        format!("{base}/saturation"),
+        "saturation",
+        sp.saturation as f64,
+        0.0,
+        2.0,
+    );
     if sp.shapes.is_empty() && sp.meshes.is_empty() && sp.src.is_none() {
         cx.report.error(
             "out_of_range",
@@ -3929,7 +3943,7 @@ mod tests {
     #[test]
     fn splat_ranges_and_content() {
         let bad = json!({"nodes": {"s": {"splats": {
-            "spacing": 0, "falloff": 2, "scale": 0, "opacity": 3,
+            "spacing": 0, "falloff": 2, "scale": 0, "opacity": 3, "exposure": 9, "saturation": -1,
             "shapes": [{"shape": {"sphere": {"radius": 0}}, "noise": 2, "blend": -1}],
             "light": {"sun_intensity": 99, "lamps": [{"position": [0, 1, 0], "radius": 0}]}}}}});
         let found = issues(bad, Mode::Final);
@@ -3938,6 +3952,8 @@ mod tests {
             "/nodes/s/splats/falloff",
             "/nodes/s/splats/scale",
             "/nodes/s/splats/opacity",
+            "/nodes/s/splats/exposure",
+            "/nodes/s/splats/saturation",
             "/nodes/s/splats/shapes/0/noise",
             "/nodes/s/splats/shapes/0/blend",
             "/nodes/s/splats/shapes/0/shape/sphere/radius",
