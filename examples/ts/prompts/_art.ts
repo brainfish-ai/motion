@@ -41,6 +41,24 @@ export const surfaces: Record<string, Material> = {
   s_metal: { preset: "brushed_metal", color: "#d9d4ca" },
 };
 
+/**
+ * Real-world materials for physical subjects. The brand palette above is for
+ * type, UI and data graphics; objects that exist in the world take plausible
+ * albedo instead. sRGB hexes chosen from measured reflectance: paper 0.7 to
+ * 0.85 (never pure white), black plastic and foam 0.02 to 0.06 (never pure
+ * black), kraft 0.2 to 0.3, dry sand 0.3 to 0.45, grass 0.1 to 0.2, concrete
+ * 0.25 to 0.4, asphalt 0.05 to 0.1. Metals use the F0 colour with metalness 1.
+ */
+export const real = {
+  sweep: "#b7b1a6" as const,
+  paperSweep: { color: "#8a867d", roughness: 0.92, specular: 0.15 } as Material,
+  paperboard: { color: "#e6e2d8", roughness: 0.8, specular: 0.3 } as Material,
+  foam: { color: "#38383a", roughness: 0.97, specular: 0.1 } as Material,
+  aluminium: { color: "#dcdee0", metalness: 1, roughness: 0.38 } as Material,
+  blackGlass: { color: "#0d0e10", roughness: 0.08, specular: 1 } as Material,
+  ribbon: { color: "#c0361f", roughness: 0.7, specular: 0.3 } as Material,
+};
+
 /** Warm key, cool rim, low fill, soft shadows. Custom lights replace the default studio rig (`rig` defaults to `auto`). */
 export function light(intensity = 1): Lighting {
   return {

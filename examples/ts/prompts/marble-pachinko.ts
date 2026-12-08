@@ -1,10 +1,10 @@
 /** Prompt: game / marble-pachinko. Ink marbles rain through ink pegs on a bone board into bins, one vermilion marble among them; the physics is baked, so it scrubs. */
 import { defineScene, mesh } from "@motion-sdk/scene";
 import type { Node } from "@motion-sdk/scene";
-import { accent, bone, label, light, post, surfaces, textMaterials, used } from "./_art.ts";
+import { real, label, light, post, surfaces, textMaterials, used } from "./_art.ts";
 
 const nodes: Record<string, Node> = {
-  floor: { mesh: mesh({ plane: { size: [30, 12] } }, { material: "s_cyc" }), transform: { rotation: [-90, 0, 0] }, body: { type: "static" } },
+  floor: { mesh: mesh({ plane: { size: [30, 12] } }, { material: "sweep" }), transform: { rotation: [-90, 0, 0] }, body: { type: "static" } },
   back: { transform: { position: [0, 5, -0.6] }, mesh: mesh({ box: { size: [9, 10, 0.2] } }, { material: "board" }), body: { type: "static" } },
   wallL: { transform: { position: [-4.6, 5, 0] }, mesh: mesh({ box: { size: [0.2, 10, 1.2] } }, { material: "wood" }), body: { type: "static" } },
   wallR: { transform: { position: [4.6, 5, 0] }, mesh: mesh({ box: { size: [0.2, 10, 1.2] } }, { material: "wood" }), body: { type: "static" } },
@@ -33,17 +33,17 @@ const scene = defineScene(used({
   canvas: { width: 1080, height: 1350, fps: 30 },
   camera: { position: [0, 5.4, 24], target: [0, 5.1, 0], fov: 32 },
   lighting: light(1.35),
-  environment: { background: { solid: bone }, fog: { color: bone, density: 0.02, scatter: 0 }, reflections: "studio" },
+  environment: { background: { solid: real.sweep }, fog: { color: real.sweep, density: 0.01, scatter: 0 }, reflections: "studio" },
   post: post(),
   physics: { gravity: [0, -9.81, 0], ground: 0 },
   materials: {
     ...textMaterials,
-    ...surfaces,
-    wood: { color: "#1b1a17", roughness: 0.8 },
-    board: { color: "#e4ded2", roughness: 0.9, specular: 0.15 },
-    peg: { color: "#1b1a17", roughness: 0.4 },
-    marble: { color: "#1b1a17", roughness: 0.2 },
-    prize: { color: accent, roughness: 0.25 },
+    sweep: real.paperSweep,
+        wood: { color: "#4a3323", roughness: 0.65, specular: 0.4 },
+    board: { color: "#e6cc9c", roughness: 0.75, specular: 0.3 },
+    peg: { color: "#e0c070", metalness: 1, roughness: 0.3 },
+    marble: { color: "#c9ccce", metalness: 1, roughness: 0.15 },
+    prize: { color: "#b3261e", roughness: 0.12 },
   },
   nodes,
   timeline: { duration: 10, loop: "once" },

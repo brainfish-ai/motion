@@ -7,6 +7,7 @@ const bullets = ["Revenue up 12 percent", "Two new regions live", "Hiring three 
 const nodes: Record<string, Node> = {
   floor: { transform: { position: [0, -2.27, 0], rotation: [-90, 0, 0] }, mesh: mesh({ plane: { size: [80, 80] } }, { material: "s_floor" }) },
   slide: { mesh: mesh({ rounded_box: { size: [8, 4.5, 0.06], radius: 0.02 } }, { material: "paper" }) },
+  face: { parent: "slide", transform: { position: [0, 0, 0.032] }, mesh: mesh({ plane: { size: [7.96, 4.46] } }, { material: "paperFace" }) },
   index: { parent: "slide", transform: { position: [-3.55, 1.85, 0.04] }, text: { content: "03 / QUARTERLY", font: "jetbrains_mono", size: 0.13, align: "left", letter_spacing: 0.14, material: "t_stone" } },
   title: { parent: "slide", transform: { position: [-3.6, 1.05, 0.04] }, text: { content: "Q3 update", font: "inter_bold", size: 0.5, align: "left", letter_spacing: -0.02, material: "t_ink" } },
   dot: { parent: "slide", transform: { position: [3.45, 1.9, 0.04] }, mesh: mesh({ sphere: { radius: 0.06 } }, { material: "t_accent" }) },
@@ -33,9 +34,11 @@ const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [0, 0, 12], target: [0, 0, 0], fov: 20 },
   lighting: light(),
-  environment: { background: { solid: ink }, fog: { color: ink, density: 0.05, scatter: 0 }, reflections: "none" },
+  environment: { background: { solid: ink }, fog: { color: ink, density: 0.01, scatter: 0 }, reflections: "none" },
   post: post(),
-  materials: { ...textMaterials, ...surfaces, paper: { color: "#f1ede5", roughness: 0.92, emissive: "#f1ede5", emissive_intensity: 0.28 }, t_accent: { color: accent, unlit: true } },
+  materials: { ...textMaterials, ...surfaces, paper: { color: "#e6e2d8", roughness: 0.92 },
+    // The printed face is unlit so a slide reads as white paper, not as a grey card in a dark room.
+    paperFace: { color: "#f3efe7", unlit: true }, t_accent: { color: accent, unlit: true } },
   nodes,
   timeline: { duration: 8, loop: "once", tracks },
   exports: { x: { preset: "x_16x9", seamless_loop: false } },

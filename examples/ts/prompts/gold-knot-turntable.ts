@@ -6,7 +6,7 @@ const scene = defineScene(used({
   canvas: { width: 1080, height: 1080, fps: 30 },
   camera: { position: [0, 2.3, 9], target: [0, 1.25, 0], fov: 30 },
   lighting: light(1),
-  environment: { background: { solid: bone }, fog: { color: bone, density: 0.035, scatter: 0 }, reflections: "studio" },
+  environment: { background: { solid: bone }, fog: { color: bone, density: 0.01, scatter: 0 }, reflections: "studio" },
   post: post({ dof: { focus: "hero", aperture: 2.8 } }),
   materials: { ...textMaterials, ...surfaces, gold: { preset: "gold", roughness: 0.22 } },
   nodes: {

@@ -1,14 +1,14 @@
-/** Prompt: generative / particle-aurora. A restrained aurora: curtains of thin additive bone lines hanging over a black ridge, one low vermilion band, sparse stars, a slow drift. */
+/** Prompt: generative / particle-aurora. An aurora drawn in hairlines: green curtains with a rose fringe above a dark ridge under a deep blue night sky, sparse stars, a slow drift. */
 import { defineScene, key, track } from "@motion-sdk/scene";
 import type { Node, Track } from "@motion-sdk/scene";
-import { ink, post, surfaces, textMaterials, used } from "./_art.ts";
+import { post, used } from "./_art.ts";
 
 // Each curtain is a row of thin vertical lines along a gentle S-curve. A line's
 // length breathes on a sine so a slow wave runs along the curtain; 10 s loop.
 const curtains = [
-  { id: "a", n: 150, x0: -26, x1: 22, z: -30, y: 13, len: 6, amp: 4, mat: "lineBone" },
-  { id: "b", n: 120, x0: -14, x1: 30, z: -40, y: 15, len: 5, amp: 5, mat: "lineStone" },
-  { id: "c", n: 60, x0: -18, x1: 2, z: -26, y: 8.5, len: 1.6, amp: 2, mat: "lineAccent" },
+  { id: "a", n: 150, x0: -26, x1: 22, z: -30, y: 13, len: 6, amp: 4, mat: "lineGreen" },
+  { id: "b", n: 120, x0: -14, x1: 30, z: -40, y: 15, len: 5, amp: 5, mat: "lineTeal" },
+  { id: "c", n: 90, x0: -22, x1: 14, z: -28, y: 15.5, len: 1.8, amp: 3, mat: "lineRose" },
 ] as const;
 const nodes: Record<string, Node> = {
   ridge: { transform: { position: [0, -2, -24] }, mesh: { geometry: { terrain: { size: [140, 40], height: 6, scale: 24, ridged: true } }, material: "ridge" } },
@@ -31,16 +31,14 @@ for (const c of curtains) {
 const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [0, 1.5, 12], target: [0, 5.5, -10], fov: 34 },
-  lighting: { lights: { moon: { directional: { direction: [0.3, -0.4, -0.85], color: "#d6e0ff", intensity: 0.5 } }, fill: { ambient: { color: "#e9e4da", intensity: 0.05 } } } },
-  environment: { background: { solid: ink }, fog: { color: ink, density: 0.012, scatter: 0 } },
+  lighting: { lights: { moon: { directional: { direction: [0.3, -0.4, -0.85], color: "#9fb6ec", intensity: 0.8 } }, fill: { ambient: { color: "#6d86c0", intensity: 0.12 } } } },
+  environment: { background: { linear_gradient: { from: "#0a1a33", to: "#02060f", angle: 0 } }, fog: { color: "#050c1a", density: 0.008, scatter: 0 } },
   post: post({ bloom: 0.3, bloom_threshold: 0.9, vignette: 0.25 }),
   materials: {
-    ...textMaterials,
-    ...surfaces,
-    ridge: { color: "#0a0a09", roughness: 1, specular: 0 },
-    lineBone: { color: "#ece7dd", unlit: true, blend: "add", opacity: 0.32 },
-    lineStone: { color: "#8c877e", unlit: true, blend: "add", opacity: 0.3 },
-    lineAccent: { color: "#ff4a1c", unlit: true, blend: "add", opacity: 0.55 },
+    ridge: { color: "#1a2233", roughness: 1, specular: 0 },
+    lineGreen: { color: "#5dffa6", unlit: true, blend: "add", opacity: 0.55 },
+    lineTeal: { color: "#2fc9b0", unlit: true, blend: "add", opacity: 0.3 },
+    lineRose: { color: "#e0509f", unlit: true, blend: "add", opacity: 0.55 },
   },
   nodes,
   timeline: { duration: 10, loop: "loop", tracks: { ...tracks, drift: track("$camera", "position", [key(0, [-0.6, 1.5, 12], "ease_in_out_sine"), key(5, [0.6, 1.6, 12], "ease_in_out_sine"), key(10, [-0.6, 1.5, 12])]) } },

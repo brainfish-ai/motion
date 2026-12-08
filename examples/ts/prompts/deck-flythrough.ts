@@ -9,11 +9,16 @@ const C: Vec3 = [21, 0, 0];
 const floorY = -2.27;
 const panel = (at: Vec3, ry: number): Node => ({ transform: { position: at, rotation: [0, ry, 0] }, mesh: mesh({ rounded_box: { size: [8, 4.5, 0.08], radius: 0.02 } }, { material: "paper" }) });
 const mono = (parent: string, content: string, x: number, y: number, material = "t_stone", align: "left" | "right" = "left"): Node => ({ parent, transform: { position: [x, y, 0.05] }, text: { content, font: "jetbrains_mono", size: 0.12, align, letter_spacing: 0.14, material } });
+// The printed face is unlit so a slide reads as white paper, not as a grey card in a dark room.
+const face = (parent: string): Node => ({ parent, transform: { position: [0, 0, 0.042] }, mesh: mesh({ plane: { size: [7.96, 4.46] } }, { material: "paperFace" }) });
 const nodes: Record<string, Node> = {
   floor: { transform: { position: [0, floorY, 0], rotation: [-90, 0, 0] }, mesh: mesh({ plane: { size: [120, 120] } }, { material: "s_floor" }) },
   slideA: panel(A, 0),
   slideB: panel(B, -10),
   slideC: panel(C, 0),
+  faceA: face("slideA"),
+  faceB: face("slideB"),
+  faceC: face("slideC"),
   aIdx: mono("slideA", "01 / PLAN", -3.6, 1.85),
   aTitle: { parent: "slideA", transform: { position: [-3.62, 0.2, 0.05] }, text: { content: "The plan", font: "display_black", size: 1.1, align: "left", letter_spacing: -0.035, material: "t_ink", animate_in: { preset: "fade_up", start: 0.3 } } },
   aSub: { parent: "slideA", transform: { position: [-3.6, -1.6, 0.05] }, text: { content: "Three slides, one camera.", font: "inter", size: 0.24, align: "left", material: "t_ink" } },
@@ -41,9 +46,9 @@ const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: front(A, 10.4), target: A, fov: 30 },
   lighting: light(),
-  environment: { background: { solid: ink }, fog: { color: ink, density: 0.03, scatter: 0 }, reflections: "none" },
+  environment: { background: { solid: ink }, fog: { color: ink, density: 0.01, scatter: 0 }, reflections: "none" },
   post: post(),
-  materials: { ...textMaterials, ...surfaces, paper: { color: "#f1ede5", roughness: 0.92, emissive: "#f1ede5", emissive_intensity: 0.25 } },
+  materials: { ...textMaterials, ...surfaces, paper: { color: "#e6e2d8", roughness: 0.92 }, paperFace: { color: "#f3efe7", unlit: true } },
   nodes,
   shots: [
     { name: "plan", duration: 3, camera: { position: front(A, 10.6), target: A, fov: 30 }, to: { position: front(A, 10.0), target: A, fov: 30 }, easing: "ease_in_out_quart" },

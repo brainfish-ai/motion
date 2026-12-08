@@ -6,7 +6,7 @@ const scene = defineScene(used({
   canvas: { width: 1920, height: 1080, fps: 30 },
   camera: { position: [0.8, 3.2, 15], target: [0, 1.5, 0], fov: 28 },
   lighting: light(1.5),
-  environment: { background: { solid: bone }, fog: { color: bone, density: 0.02, scatter: 0 }, reflections: "none" },
+  environment: { background: { solid: bone }, fog: { color: bone, density: 0.01, scatter: 0 }, reflections: "none" },
   post: post({ vignette: 0.12 }),
   materials: { ...textMaterials, ...surfaces, cyc: { color: bone, roughness: 0.92, specular: 0.15, emissive: bone, emissive_intensity: 0.5 }, cycWall: { color: "#f7f3eb", unlit: true }, type: { color: "#141311", roughness: 0.55 } },
   nodes: {

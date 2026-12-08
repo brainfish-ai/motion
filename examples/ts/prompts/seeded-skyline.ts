@@ -1,13 +1,14 @@
-/** Prompt: generative / seeded-skyline. A 14x14 seeded city of matte bone towers on a bone ground under a low warm sun, one vermilion tower; edit SEED for a new city. One slow eased arc. */
+/** Prompt: generative / seeded-skyline. A 14x14 seeded city of concrete, stone and glass towers on dark asphalt under a low warm sun and a hazy evening sky, one taller glass tower; edit SEED for a new city. One slow eased arc. */
 import { defineScene, mesh } from "@motion-sdk/scene";
 import type { Node } from "@motion-sdk/scene";
-import { bone, post, surfaces, textMaterials, used } from "./_art.ts";
+import { post, used } from "./_art.ts";
 
 const SEED = 7;
 const rand = (() => { let s = SEED * 2654435761 >>> 0; return () => ((s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296); })();
-const tints = ["#e4ded2", "#d9d3c7", "#cfc9bd", "#ece7dd"] as const;
+// Concrete 0.25 to 0.4 albedo, pale stone, and two glass curtain-wall blues.
+const tints = ["#8f8e89", "#a3a19a", "#b5b0a4", "#7d8083", "#6d8090", "#56697a"] as const;
 const nodes: Record<string, Node> = {
-  ground: { mesh: mesh({ plane: { size: [500, 500] } }, { material: "s_cyc" }), transform: { rotation: [-90, 0, 0] } },
+  ground: { mesh: mesh({ plane: { size: [500, 500] } }, { material: "asphalt" }), transform: { rotation: [-90, 0, 0] } },
 };
 const G = 14;
 let tallest = { id: "", h: 0 };
@@ -25,7 +26,7 @@ for (let ix = 0; ix < G; ix++) for (let iz = 0; iz < G; iz++) {
   };
 }
 const top = nodes[tallest.id];
-if (top?.mesh) top.mesh = { ...top.mesh, material: "s_accent" };
+if (top?.mesh) top.mesh = { ...top.mesh, material: "glass" };
 if (top) delete top.color;
 
 const scene = defineScene(used({
@@ -33,15 +34,19 @@ const scene = defineScene(used({
   camera: { position: [21, 10, 21], target: [0, 3.4, 0], fov: 30 },
   lighting: {
     lights: {
-      fill: { ambient: { color: "#e9e4da", intensity: 0.35 } },
-      sun: { directional: { direction: [-0.75, -0.42, -0.5], color: "#ffe6cc", intensity: 2.4, cast_shadows: true } },
-      sky: { directional: { direction: [0.4, -0.6, 0.6], color: "#d6e0ff", intensity: 0.5 } },
+      fill: { ambient: { color: "#b4c4de", intensity: 0.9 } },
+      sun: { directional: { direction: [0.7, -0.45, -0.5], color: "#ffcf9e", intensity: 2.4, cast_shadows: true } },
+      sky: { directional: { direction: [-0.4, -0.6, 0.6], color: "#9fb4d6", intensity: 0.4 } },
     },
     shadows: { softness: 0.5 },
   },
-  environment: { background: { solid: bone }, fog: { color: bone, density: 0.018, scatter: 0 }, reflections: "none" },
+  environment: { background: { sky: { zenith: "#4d74a8", horizon: "#f1cfa8", ground: "#34353a", sun: null, clouds: null, haze: 0.5 } }, fog: { color: "#e4c8a8", density: 0.012, scatter: 0 }, reflections: "sky" },
   post: post(),
-  materials: { ...textMaterials, ...surfaces, tower: { color: "#ffffff", roughness: 0.9, specular: 0.15 } },
+  materials: {
+    tower: { color: "#ffffff", roughness: 0.85, specular: 0.2 },
+    asphalt: { color: "#8d8c88", roughness: 1, specular: 0 },
+    glass: { color: "#7f9fb8", metalness: 0.6, roughness: 0.12 },
+  },
   nodes,
   shots: [
     { name: "arc", duration: 10, camera: { position: [21, 10, 21], target: [0, 3.4, 0], fov: 30 }, to: { position: [10, 9.5, 27], target: [0, 3.4, 0], fov: 30 }, easing: "ease_in_out_quart" },

@@ -93,7 +93,7 @@ More reference scenes, each with a copy-paste prompt on [motionsdk.dev/prompts](
 
 - [`glass-bottle-spotlight.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/prompts/glass-bottle-spotlight.ts): glass and liquid, a blue rim spot, sparkles, slow dolly in.
 - [`smart-speaker-launch.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/prompts/smart-speaker-launch.ts): fabric, a pulsing neon ring, a two-line headline.
-- [`unboxing-lid-reveal.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/prompts/unboxing-lid-reveal.ts): a lid lifts, an object rises out with sparkles.
+- [`unboxing-lid-reveal.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/prompts/unboxing-lid-reveal.ts): a paperboard lid lifts and an aluminium hub rises out of a foam tray, in real-world materials.
 - [`examples/slide-hero.json`](https://github.com/brainfish-ai/motion/blob/main/examples/slide-hero.json): a keynote-style title slide with a product push-in.
 
 ## Your own model
