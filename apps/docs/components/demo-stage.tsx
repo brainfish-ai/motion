@@ -8,6 +8,7 @@ import { CodeEditor } from "./code-editor"
 import { FilmStrip, type FilmTimelineData } from "./film-strip"
 import { morphTweener, pointerFollow, runAction, type ActionsConfig, type PointerConfig } from "@/lib/live"
 import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
+import { track } from "@/lib/analytics"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
@@ -256,6 +257,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
     clearInterval(attractTimer.current); attractTimer.current = 0
     const a = actionCfg?.list[i]
     if (!a || !player.current || !tween.current) return
+    track("demo_action", { demo: shown?.id, action: a.label })
     runAction(player.current, tween.current, a, actionCfg?.ease)
     setActionAt(i)
   }
@@ -336,6 +338,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
       if (demo.pointer || demo.actions) void attachLive(demo)
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
       if (!reduced) { instance.play(); setPlaying(true) }
+      track("demo_loaded", { demo: demo.id, backend: instance.backend, autoplay: !reduced })
       setStatus(`${demo.title} · live on ${instance.backend === "webgpu" ? "WebGPU" : "WebGL2"}.${reduced ? " Reduced motion is on, so press Play to start." : ""}`)
     } catch (e) {
       console.error(`${demo.title} could not start:`, e)
@@ -346,6 +349,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   function toggle() {
     if (!player.current) return
     if (playing) player.current.pause(); else player.current.play()
+    if (!playing) track("demo_played", { demo: shown?.id, from: "play" })
     setPlaying(!playing)
   }
   function seek(value: number) {
@@ -361,6 +365,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
     if (was) { player.current?.play(); setPlaying(true) }
   }
   function replay() {
+    track("demo_played", { demo: shown?.id, from: "replay" })
     seek(0)
     player.current?.play()
     setPlaying(true)
@@ -406,6 +411,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   // Choose a demo from the picker or the cards: update the URL and bring the
   // stage into view if it is off screen.
   function choose(demo: DemoCard) {
+    track("demo_opened", { demo: demo.id, category: demo.category, from: "picker" })
     void open(demo)
     history.replaceState(null, "", `#${demo.id}`)
     const el = stage.current
@@ -485,7 +491,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
           <div className="demo-pill demo-top-actions">
             <a className="demo-link" href={shown?.href}>Docs</a>
             <a className="demo-link" href={shown ? `/demos?theater=1#${shown.id}` : "/demos"} target="_blank" rel="noreferrer" aria-label={shown ? `Open ${shown.title} expanded in a new tab` : "Open expanded in a new tab"}>New tab ↗</a>
-            <button type="button" className="demo-expand" aria-pressed={fs.expanded} aria-label={fs.expanded ? "Exit full screen (Esc)" : "Full screen (F)"} title={fs.expanded ? "Exit full screen (Esc)" : "Full screen (F)"} onClick={() => fs.toggle()}>
+            <button type="button" className="demo-expand" aria-pressed={fs.expanded} aria-label={fs.expanded ? "Exit full screen (Esc)" : "Full screen (F)"} title={fs.expanded ? "Exit full screen (Esc)" : "Full screen (F)"} onClick={() => { if (!fs.expanded) track("demo_fullscreen", { demo: shown?.id }); fs.toggle() }}>
               <ExpandIcon exit={fs.expanded} /><span className="demo-expand-label">{fs.expanded ? "Exit" : "Full screen"}</span>
             </button>
           </div>

@@ -6,6 +6,8 @@
     "api/mcp.mjs": { "maxDuration": 30, "memory": 1024 }
   },
   "rewrites": [
+    { "source": "/ingest/static/:path*", "destination": "https://us-assets.i.posthog.com/static/:path*" },
+    { "source": "/ingest/:path*", "destination": "https://us.i.posthog.com/:path*" },
     { "source": "/mcp", "destination": "/api/mcp" },
     { "source": "/mcp/:path*", "destination": "/api/mcp" },
     { "source": "/.well-known/oauth-protected-resource", "destination": "/api/mcp" },

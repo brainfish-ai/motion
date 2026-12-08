@@ -5,6 +5,7 @@ import type { Player } from "@motion-sdk/core"
 import scene from "@/examples/timeline.json"
 import { CodeEditor } from "./code-editor"
 import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
+import { track } from "@/lib/analytics"
 
 const sceneJson = JSON.stringify(scene, null, 2)
 export function HomeDemo({ tsSource, tsHighlighted }: { tsSource: string; tsHighlighted?: ReactNode }) {
@@ -29,6 +30,7 @@ export function HomeDemo({ tsSource, tsHighlighted }: { tsSource: string; tsHigh
     return () => { document.removeEventListener("visibilitychange", hide); reduced.removeEventListener("change", pause) }
   }, [])
   async function start() {
+    if (!playing) track("demo_played", { demo: "home-timeline", from: player.current ? "play" : "first_play" })
     if (player.current) {
       if (playing) player.current.pause(); else player.current.play()
       setPlaying(!playing)

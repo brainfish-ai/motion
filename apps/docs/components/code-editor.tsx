@@ -63,7 +63,7 @@ export function CodeEditor({
           )}
           {title && <span>{title}</span>}
         </span>
-        <CopyButton text={code} label={copyLabel} />
+        <CopyButton text={code} label={copyLabel} event="code_copied" props={{ lang: normalizedLang, title, block: "example" }} />
       </div>
       {children ? (
         <div className="demos-code-body" style={bodyStyle} tabIndex={0} aria-label={ariaLabel}>
@@ -117,7 +117,7 @@ export function MdxPre({
           )}
           {title && <span>{title}</span>}
         </span>
-        <CopyButton text={text} label="Copy" />
+        <CopyButton text={text} label="Copy" event={/^(npx|npm|pnpm|yarn|bun|cargo|claude mcp)\b/.test(text.trim()) ? "install_command_copied" : "code_copied"} props={{ lang: normalizedLang, title: typeof title === "string" ? title : undefined, block: "docs" }} />
       </div>
       <div className="demos-code-body">
         <pre ref={preRef} className={className} {...props} />

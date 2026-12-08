@@ -39,3 +39,12 @@ This requires Rust/Cargo and network access for dependencies and pinned tooling.
 4. Verify the home page, a deep docs link, live demo, `/llms.txt`, `/docs/index.md`, `/search-index.json`, `/sitemap.xml`, and `/robots.txt` on the deployed origin.
 
 Do not use `next start` for this static export. Hosting setup, DNS records, TLS, and domain attachment are deployment-operator responsibilities: these instructions and build scripts do not change DNS or provision/deploy hosting.
+
+## Web analytics
+
+The site sends page views and interaction events to PostHog when `NEXT_PUBLIC_POSTHOG_KEY` is set at build time (`NEXT_PUBLIC_POSTHOG_HOST` defaults to `https://us.i.posthog.com`). Without the key, nothing loads and nothing is sent, so local builds and forks are silent. The deploy workflow reads both values from the Vercel project's env (production for `main`, preview otherwise).
+
+- `components/analytics.tsx` loads the client after the page is idle, from a tree-shaken bundle `scripts/prepare.mjs` builds from `lib/posthog-entry.mjs`. It never loads in the SDK packages.
+- Visitors with Do Not Track or Global Privacy Control on are not tracked. Session replay, surveys, feature flags and remote scripts are off, and autocapture never records input values.
+- On the deployed site, requests go through the same-origin `/ingest` rewrite in `vercel.json`.
+- Named events come from `track()` in `lib/analytics.ts`: `prompt_copied`, `install_command_copied`, `code_copied`, `mcp_setup_copied`, `quickstart_opened`, `docs_search_opened`, `docs_search`, `docs_search_result_clicked`, `demo_opened`, `demo_loaded`, `demo_played`, `demo_action`, `demo_fullscreen`, `live_example_started` and `outbound_link_clicked`. PostHog autocapture records `$pageview` (including client-side route changes), `$pageleave` and `$autocapture` clicks.

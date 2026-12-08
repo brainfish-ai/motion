@@ -14,3 +14,4 @@ public/demos/
 public/fonts/
 public/models/
 public/live/
+lib/posthog.bundle.mjs
