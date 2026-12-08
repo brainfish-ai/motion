@@ -344,7 +344,6 @@ jobs:
           - playground-webgl2-renders
           - playground-webgl2-patches
           - playground-webgl2-gaze
-          - playground-webgl2-film
           - playground-webgl2-models
           - playground-webgl2-svg
           - playground-webgl2-rest
