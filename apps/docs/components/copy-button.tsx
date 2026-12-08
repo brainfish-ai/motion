@@ -18,7 +18,7 @@ export function CopyButton({ text, label = "Copy prompt", event = "prompt_copied
       const detail = { ...props, label, area, path: location.pathname, chars: text.length }
       track(event, detail)
       if (area === "mcp") track("mcp_setup_copied", detail)
-    } catch { setStatus("Copy unavailable — select the text instead") }
+    } catch { setStatus("Copy unavailable. Select the text instead") }
     timer.current = setTimeout(() => setStatus(""), 4000)
   }
   return <span className="copy-control"><button type="button" className="button" onClick={copy}>{label}<span aria-hidden="true"> ⧉</span></button><span role="status" className="copy-status">{status}</span></span>
