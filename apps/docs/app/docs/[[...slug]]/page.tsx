@@ -1,4 +1,6 @@
 import type * as PageTree from "fumadocs-core/page-tree"
+import { readFileSync } from "node:fs"
+import path from "node:path"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -7,6 +9,20 @@ import { Sidebar } from "@/components/sidebar"
 import { Toc } from "@/components/toc"
 import { sectionOf } from "@/lib/sections"
 import { source } from "@/lib/source"
+import { learnJsonLd } from "@/lib/learn.mjs"
+import { frontmatter } from "@/lib/markdown.mjs"
+import { docsRoot } from "@/lib/schema.mjs"
+
+const site = "https://motionsdk.dev"
+
+// Learn articles (/docs/learn/*) carry dates and a kind in their frontmatter,
+// a per-article Open Graph image in public/og/learn/, and JSON-LD.
+function learnInfo(slugs: string[], file: string) {
+  if (slugs[0] !== "learn") return undefined
+  const { data, body } = frontmatter(readFileSync(path.join(docsRoot, "content/docs", file), "utf8"))
+  const image = `/og/learn/${slugs[1] ?? "index"}.png`
+  return { fm: data as Record<string, string>, body, image }
+}
 
 export const dynamicParams = false
 
@@ -59,6 +75,8 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
   const nodes = sidebarFor(slug)
   const { previous, next } = neighbours(nodes, page.url)
   const markdown = `${page.url === "/docs" ? "/docs/index" : page.url}.md`
+  const learn = learnInfo(slug, page.path)
+  const jsonLd = learn && learnJsonLd({ url: page.url, fm: learn.fm, body: learn.body, site, image: learn.image })
 
   return (
     <div className="container flex flex-1 max-lg:px-0">
@@ -79,7 +97,14 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
                 {page.data.description}
               </p>
             )}
+            {learn?.fm.updated && (
+              <p className="mt-3 text-[13px] text-subtle">
+                Updated <time dateTime={learn.fm.updated}>{new Date(`${learn.fm.updated}T00:00:00Z`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time>
+                {learn.fm.time ? ` · ${learn.fm.time.replace(/^PT(\d+)M$/, "$1 minutes")}` : ""}
+              </p>
+            )}
           </header>
+          {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
           <MDX components={getMDXComponents()} />
           <nav className="mt-16 flex justify-between gap-4 border-t border-border pt-6 text-sm">
             {previous ? (
@@ -111,5 +136,17 @@ export async function generateMetadata(props: {
   const { slug = [] } = await props.params
   const page = source.getPage(slug)
   if (!page) notFound()
+  const learn = learnInfo(slug, page.path)
+  if (learn) {
+    const images = [{ url: learn.image, width: 1200, height: 630, alt: page.data.title }]
+    return {
+      title: learn.fm.seo_title ? { absolute: learn.fm.seo_title } : page.data.title,
+      description: page.data.description,
+      keywords: learn.fm.keywords,
+      alternates: { canonical: page.url },
+      openGraph: { type: "article", title: page.data.title, description: page.data.description, url: page.url, images, publishedTime: learn.fm.published, modifiedTime: learn.fm.updated ?? learn.fm.published },
+      twitter: { card: "summary_large_image", title: page.data.title, description: page.data.description, images: [learn.image] },
+    }
+  }
   return { title: page.data.title, description: page.data.description, alternates: { canonical: page.url }, openGraph: { title: page.data.title, description: page.data.description, url: page.url } }
 }
