@@ -27,7 +27,7 @@ const cell = (s = "") => String(s).replace(/\n(?!\n)/g, " ").replace(/\|/g, "\\|
 function fieldsTable(fields) {
   const rows = fields.map(
     (f) =>
-      `| \`${f.name}\`${f.required ? " (required)" : ""} | \`${cell(f.type)}\` | ${f.default !== undefined ? `\`${cell(f.default)}\`` : "—"} | ${cell(f.description)} |`
+      `| \`${f.name}\`${f.required ? " (required)" : ""} | \`${cell(f.type)}\` | ${f.default !== undefined ? `\`${cell(f.default)}\`` : "-"} | ${cell(f.description)} |`
   )
   return ["| Property | Type | Default | Description |", "| --- | --- | --- | --- |", ...rows].join("\n")
 }

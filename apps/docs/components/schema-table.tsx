@@ -89,7 +89,7 @@ function Fields({ fields }: { fields: Field[] }) {
                 <TypeLinks type={f.type} />
               </td>
               <td className={`${td} font-mono text-[13px]`}>
-                {f.default ?? (f.required ? "required" : "—")}
+                {f.default ?? (f.required ? "required" : "-")}
               </td>
               <td className={td}>
                 <Prose text={f.description} />
