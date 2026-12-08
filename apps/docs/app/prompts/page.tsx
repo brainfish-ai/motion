@@ -4,7 +4,7 @@ import { categories, promptText, prompts, shareText, siteUrl } from "@/lib/promp
 
 export const metadata: Metadata = {
   title: "Prompts",
-  description: "Copy-paste prompts that make an AI agent build a 3D scene with Motion SDK: product shots, charts, games, generative art, physics, worlds and motion graphics. Each one has a verified reference scene you can play.",
+  description: "Copy-paste prompts that make an AI agent build a 3D scene with Motion SDK: product shots, charts, games, generative art, physics, worlds, motion graphics and slides. Each one has a verified reference scene you can play.",
   alternates: { canonical: "/prompts" },
   openGraph: { url: "/prompts" },
 }

@@ -23,6 +23,7 @@ export const categories = [
   { id: "physics", title: "Physics", blurb: "Shatter, collapse, cloth and water. Simulated once, then scrubbable." },
   { id: "worlds", title: "Worlds and splats", blurb: "Terrain, sky, water, fog and Gaussian-splat scenes." },
   { id: "motion", title: "Motion graphics and explainers", blurb: "Kinetic type, diagrams, slides and seamless social loops." },
+  { id: "slides", title: "Slides and presentations", blurb: "Slides that mix 2D layout (titles, copy, charts, diagrams) with 3D scenes, cuts and camera moves." },
 ]
 
 /** @type {Prompt[]} */
@@ -406,6 +407,85 @@ export const prompts = [
     },
     result: "A looping sting you can put on a profile, a post or the end of a video.",
     features: ["Seamless loop export", "Chrome preset", "Sparkles", "Bloom"], aspect: 1, still: 2,
+  },
+  // Slides and presentations
+  {
+    id: "slide-wakes-up", category: "slides", title: "The slide that wakes up",
+    summary: "A plain bullet slide that turns out to be a card floating in a 3D world.",
+    brief: {
+      scene: "A plain off-white 16:9 slide card (8 x 4.5 units, thin rounded box) with the title \"Q3 update\" and three bullet points in dark text, laid out on the card as children of it. Behind it, a glowing blue orb and a field of faint sparkles.",
+      look: "Soft studio light rig, a dark navy radial-gradient background, light bloom and vignette, AgX tone mapping. Give the card a little emissive so it reads as a white slide.",
+      camera: "16:9, 8 seconds. Start with a narrow 20 degree lens straight on so the card fills the frame like a normal slide. Animate the camera with $camera tracks (position, fov, look_at).",
+      motion: "At 2 seconds the bullets drop and fade one after another. From 2.4 to 5.6 seconds the camera pulls back and up to a 36 degree lens while the card tilts away, the orb rises from below and grows, then the extruded chrome headline \"Not another slide.\" drops in above everything with drop_in.",
+      details: "Keep the first two seconds a believable, boring slide. Put the headline high enough that it never overlaps the card. Export for X as 16:9, not a loop.",
+    },
+    result: "An 8 second clip that starts as a dull slide and ends as a 3D scene. Good as a talk opener.",
+    features: ["Camera tracks", "Parent groups", "Extruded text", "drop_in", "Sparkles"], aspect: 16 / 9, still: 6.5,
+  },
+  {
+    id: "title-slide-3d-type", category: "slides", title: "3D title slide",
+    summary: "An opening slide with extruded metal type, a drawn-on accent line and a slow push in.",
+    brief: {
+      scene: "A title slide: the words \"Build in 3D\" as extruded 3D text (display_black, depth about 0.3) centred above a thin pink accent line, a subtitle \"Typed scenes your agent can write\" under it, and a small monospace speaker line \"YOUR NAME · DECEMBER 2026\" in the bottom-left corner. A dark matte floor just below the title.",
+      look: "Three-point light rig, brushed-metal type, a deep purple radial-gradient background, light bloom and vignette, AgX tone mapping.",
+      camera: "16:9, 6 seconds, 30 degree lens, a slow push in with a $camera position track.",
+      motion: "The title letters drop in one by one with drop_in. The accent line is a stroked line shape that draws on with a trim_end track from 1 to 1.9 seconds. The subtitle and speaker line fade up after it.",
+      details: "Size the title so it sits inside the frame with margin at the start of the push. Use the slide_16x9 export preset.",
+    },
+    result: "A 6 second title slide to open a deck or a talk recording.",
+    features: ["Extruded text", "Text entrances", "Stroke draw-on", "Camera tracks"], aspect: 16 / 9, still: 4,
+  },
+  {
+    id: "product-spec-slide", category: "slides", title: "3D product slide",
+    summary: "Copy and counting specs on the left, a turning 3D phone on the right.",
+    brief: {
+      scene: "A two-column product slide. Left column, left-aligned: a small cyan monospace eyebrow \"INTRODUCING\", the name \"Halo One\", a one-line pitch, and three spec rows (38 h battery, 182 g weight, 4 colours) where each number counts up with a text counter and a dimmer label sits beside it. Right column: a phone built from a brushed-metal rounded box, a slightly emissive dark-blue screen and a glass camera lens, floating above a low ceramic disc.",
+      look: "Soft studio light rig, a dark blue-grey linear-gradient background, unlit text so it reads like slide copy, light bloom and vignette, AgX tone mapping.",
+      camera: "16:9, 6 seconds, 32 degree lens, fixed. Keep every line of copy inside the frame with a margin.",
+      motion: "The name and pitch fade up, the spec counters start one after another, and the phone settles into place with ease_out_back and makes one full turn in 6 seconds.",
+      details: "Group the phone parts under one parent so they turn together. Use the slide_16x9 export preset.",
+    },
+    result: "A product slide for a launch deck, with the product actually in 3D.",
+    features: ["Dynamic text counters", "Parent groups", "Material presets", "Unlit text"], aspect: 16 / 9, still: 5.8,
+  },
+  {
+    id: "data-slide-3d-bars", category: "slides", title: "3D data slide",
+    summary: "A headline and a counting takeaway in 2D, with 3D bars and a drawn callout.",
+    brief: {
+      scene: "A data slide. Left: the headline \"Usage grew every quarter\", a big \"+64%\" that counts up from 0, and a small label \"year on year, weekly active teams\". Right: four glossy 3D bars for Q1 to Q4 (values 1.3, 1.9, 2.6, 3.8) on a dark base slab, with quarter labels under them. The Q4 bar is gold, the rest blue. A thin gold callout line with the label \"record quarter\" points at the top of the Q4 bar.",
+      look: "Soft studio light rig, a dark navy linear-gradient background, unlit text, light bloom and vignette, AgX tone mapping.",
+      camera: "16:9, 6 seconds, 32 degree lens, slightly above the bars, fixed.",
+      motion: "Generate the bars and their tracks in a loop from the data. Each bar grows from the base with ease_out_back (scale y with a matching position track so the bottom stays put), staggered by 0.35 seconds. The callout line draws on with trim_end after the last bar lands, and its label fades up.",
+      details: "Keep the callout clear of the big number. Use the slide_16x9 export preset.",
+    },
+    result: "A data slide where the chart is 3D and the copy stays crisp and flat.",
+    features: ["Derived tracks", "Dynamic text counters", "Stroke draw-on", "Material presets"], aspect: 16 / 9, still: 5,
+  },
+  {
+    id: "deck-flythrough", category: "slides", title: "Deck fly-through with transitions",
+    summary: "Three slides in 3D space, joined by a whip pan, a wipe and a final pull back.",
+    brief: {
+      scene: "Three slide cards (8 x 4.5 rounded boxes) placed in 3D space in a loose row: a dark title slide \"The plan\", a light slide \"How it works\" with a three-step diagram (Prompt, Scene, Frame as coloured circles linked by lines), and a yellow slide with a big \"3x\" and \"faster reviews\". Every slide's text and diagram are children of its card. A sparse starfield behind them.",
+      look: "Soft studio light rig, a dark radial-gradient background, light bloom and vignette, AgX tone mapping.",
+      camera: "16:9, 12 seconds, as a shots list: title (3 s, slow push), diagram (3 s, whip pan transition into it), number (2.5 s, a yellow wipe transition into it), then a 3.5 s pull back to a wide shot that shows the whole deck. Keep each slide inside the frame with a margin.",
+      motion: "During the diagram shot the circles pop in one by one and the links between them draw on with trim_end. During the number shot the 3x counts up from 1x.",
+      details: "Shot durations must add up to the timeline duration and land on whole frames. Export for X as 16:9, not a loop.",
+    },
+    result: "A 12 second deck trailer that moves between slides like a camera, not a slideshow.",
+    features: ["Shots", "Whip and wipe transitions", "Stroke draw-on", "Parent groups"], aspect: 16 / 9, still: 11,
+  },
+  {
+    id: "keynote-reveal", category: "slides", title: "Keynote reveal",
+    summary: "\"One more thing.\" on black, a white flash cut, and a product rising into a spotlight.",
+    brief: {
+      scene: "Shot one: the words \"One more thing.\" on pure black. Shot two: a dark stage with a low plinth, a holographic orb with a thin neon band around it rising from below the plinth, the name \"Orb\" in extruded chrome type behind it, the tagline \"Sees the room. Hears the room.\" in front, and a few sparkles.",
+      look: "Dramatic noir light rig plus one white spot light from above on the plinth, a black background, a dark matte floor, bloom and vignette, AgX tone mapping.",
+      camera: "16:9, 8 seconds, as a shots list: a 2.5 s static shot of the words (put them somewhere else in the world, away from the stage), then a 5.5 s shot that pushes in on the plinth with a white flash transition into it.",
+      motion: "The words fade up. After the cut the orb rises with ease_out_back and turns slowly, the name flips in with flip_in, and the tagline fades up last.",
+      details: "Nothing from the stage should be visible in shot one. Export for X as 16:9, not a loop.",
+    },
+    result: "An 8 second keynote-style reveal for a launch post or the end of a talk.",
+    features: ["Shots", "Flash transition", "Spot lights", "Extruded text", "flip_in"], aspect: 16 / 9, still: 6.5,
   },
 ]
 
