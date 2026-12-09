@@ -78,6 +78,8 @@ mod specialize_tests {
 }
 
 mod bloom;
+#[cfg(feature = "path-trace")]
+pub mod bvh;
 mod clip;
 mod dof;
 #[cfg(any(feature = "text3d", feature = "motion-graphics"))]
@@ -89,6 +91,8 @@ mod mesh_pass;
 #[cfg(feature = "models")]
 pub mod model;
 pub mod particles;
+#[cfg(feature = "path-trace")]
+pub mod path_trace;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
 pub mod shape2d;

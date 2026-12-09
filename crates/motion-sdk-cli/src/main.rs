@@ -150,6 +150,15 @@ struct RenderArgs {
     /// Shutter as a fraction of the frame interval (with --motion-blur).
     #[arg(long, default_value_t = 0.5)]
     shutter: f64,
+    /// Enable progressive path tracing for physically accurate rendering.
+    #[arg(long)]
+    path_trace: bool,
+    /// Path trace samples per pixel (with --path-trace).
+    #[arg(long, value_name = "SAMPLES", default_value_t = 256)]
+    pt_samples: u32,
+    /// Path trace max light bounces (with --path-trace).
+    #[arg(long, value_name = "BOUNCES", default_value_t = 8)]
+    pt_bounces: u32,
     /// MP4 encoder: auto (built-in OpenH264), openh264, ffmpeg (libx264 on PATH).
     #[arg(long, default_value = "auto")]
     encoder: VideoEncoder,
@@ -503,6 +512,13 @@ fn target(scene: &Scene, args: &RenderArgs) -> Result<(ExportTarget, String), Bo
         t.motion_blur = Some(MotionBlur {
             samples,
             shutter: args.shutter.clamp(0.0, 1.0),
+        });
+    }
+    if args.path_trace {
+        t.path_trace = Some(motion_sdk_spec::PathTrace {
+            samples: args.pt_samples.clamp(1, 8192),
+            max_bounces: args.pt_bounces.clamp(1, 32),
+            denoise: false,
         });
     }
     Ok((t, name))
