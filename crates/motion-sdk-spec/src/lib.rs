@@ -29,6 +29,8 @@ pub mod node;
 pub mod noise;
 pub mod patch;
 pub mod path;
+#[cfg(feature = "path-trace")]
+pub mod path_trace;
 #[cfg(feature = "authoring")]
 pub mod pattern;
 pub mod physics;
@@ -74,6 +76,8 @@ pub use node::*;
 pub use noise::{FlatArea, Terrain};
 pub use patch::*;
 pub use path::*;
+#[cfg(feature = "path-trace")]
+pub use path_trace::*;
 #[cfg(feature = "authoring")]
 pub use pattern::Pattern;
 pub use physics::*;
