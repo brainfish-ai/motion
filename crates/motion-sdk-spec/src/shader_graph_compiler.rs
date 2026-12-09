@@ -672,7 +672,11 @@ mod tests {
                 },
             }),
         );
-        let graph = ShaderGraph { nodes };
+        let graph = ShaderGraph {
+            nodes,
+            _wgsl: None,
+            _glsl: None,
+        };
         let mut report = Report::default();
         validate_shader_graph(&graph, "/materials/test", &mut report);
         // Type mismatch: UV is vec2, base_color expects vec3/vec4

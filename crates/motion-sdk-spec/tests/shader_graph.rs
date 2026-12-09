@@ -24,7 +24,11 @@ fn graph_without_output_is_invalid() {
             input: InputKind::Time,
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
     let mut report = Report::default();
     validate_shader_graph(&graph, "/materials/test", &mut report);
     assert!(report.errors().any(|e| e.code == "shader_graph_no_output"));
@@ -48,7 +52,11 @@ fn simple_valid_graph() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
     let mut report = Report::default();
     validate_shader_graph(&graph, "/materials/test", &mut report);
     assert_eq!(report.errors().count(), 0);
@@ -66,7 +74,11 @@ fn dangling_reference_detected() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
     let mut report = Report::default();
     validate_shader_graph(&graph, "/materials/test", &mut report);
     assert!(report
@@ -104,7 +116,11 @@ fn cycle_detected() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
     let mut report = Report::default();
     validate_shader_graph(&graph, "/materials/test", &mut report);
     assert!(report.errors().any(|e| e.code == "shader_graph_cycle"));
@@ -138,7 +154,11 @@ fn type_mismatch_detected() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
     let mut report = Report::default();
     validate_shader_graph(&graph, "/materials/test", &mut report);
     assert!(report
@@ -175,7 +195,11 @@ fn wgsl_compilation() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
 
     let wgsl = compile_wgsl(&graph).expect("compilation failed");
     assert!(wgsl.contains("fbm_3d"));
@@ -210,7 +234,11 @@ fn glsl_compilation() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
 
     let glsl = compile_glsl(&graph).expect("compilation failed");
     assert!(glsl.contains("float n_time"));
@@ -249,7 +277,11 @@ fn color_ramp_compiles() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
 
     let wgsl = compile_wgsl(&graph).expect("compilation failed");
     assert!(wgsl.contains("vec3<f32>"));
@@ -289,7 +321,11 @@ fn fresnel_compiles() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
 
     let wgsl = compile_wgsl(&graph).expect("compilation failed");
     assert!(wgsl.contains("pow"));
@@ -332,7 +368,11 @@ fn math_ops_compile() {
             },
         }),
     );
-    let graph = ShaderGraph { nodes };
+    let graph = ShaderGraph {
+        nodes,
+        _wgsl: None,
+        _glsl: None,
+    };
 
     let wgsl = compile_wgsl(&graph).expect("compilation failed");
     assert!(wgsl.contains("clamp"));

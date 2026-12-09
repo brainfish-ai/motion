@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn splice_inserts_at_correct_location() {
-        let src = "let irid = clamp(mat.extra.y, 0.0, 1.0);\nlet next_line = 1;";
+        let src = "\n    let irid = clamp(mat.extra.y, 0.0, 1.0);\n    let next_line = 1;";
         let mut graphs = BTreeMap::new();
         graphs.insert(0, ("let n_out = 1.0;".to_string(), String::new()));
 
