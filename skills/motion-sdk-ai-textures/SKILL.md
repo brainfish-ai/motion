@@ -22,18 +22,13 @@ Via **Vercel AI Gateway** (default, recommended) or **OpenRouter** (fallback). T
 
 ```bash
 export AI_GATEWAY_API_KEY="..."  # or run: npx vercel env pull
-python gen_texture.py output.png "seamless brick texture, red clay, weathered"
+python gen_texture.py output.jpg "seamless brick texture, red clay, weathered"
 ```
 
 Endpoint: `https://ai-gateway.vercel.sh/v1/chat/completions`  
 Model: `google/gemini-nano-banana-3`  
 Auth: `AI_GATEWAY_API_KEY` or `VERCEL_OIDC_TOKEN` from `vercel env pull`  
-Response: PNG images in `choices[0].message.images[]` as base64 data URIs
-
-**Image sizes:**
-- `1024x1024` (default, 1K textures)
-- `2048x2048` (2K, hero assets)
-- `512x512` (mobile tier)
+Response: Images in `choices[0].message.images[]` as base64 data URIs (typically JPEG)
 
 ### OpenRouter (fallback)
 
@@ -43,8 +38,23 @@ python gen_texture.py output.jpg "seamless brick texture" --provider openrouter
 ```
 
 Endpoint: `https://openrouter.ai/api/v1/chat/completions`  
-Response: JPEG bytes in data URIs (convert to PNG for alpha)  
-Supports `--aspect` ratio (e.g. `1:1`, `16:9`, `2:1`)
+Response: Images as base64 data URIs (typically JPEG)
+
+### Common Options (Both Providers)
+
+Both providers use the same OpenAI-compatible request shape:
+
+**Image sizes:**
+- `1K` (default, ~1024×1024)
+- `2K` (~2048×2048, though native output may be ~1K; upscale if needed)
+
+**Aspect ratios:**
+- `1:1` (square, default)
+- `16:9` (landscape)
+- `2:1` (panorama/equirect)
+- `4:3`, `3:2`, etc.
+
+**Note:** The API occasionally returns a different aspect ratio than requested (e.g., 16:9 for a 1:1 request). The script validates dimensions and retries up to 2 times.
 
 **Never print or commit API keys.** Read from environment variables only.
 
@@ -64,19 +74,19 @@ no logos, tileable edges
 
 ```bash
 # Red brick wall
-python gen_texture.py brick_albedo.png \
+python gen_texture.py brick_albedo.jpg \
   "Seamless tileable red brick texture, weathered clay, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 
 # Polished wood floor
-python gen_texture.py wood_albedo.png \
+python gen_texture.py wood_albedo.jpg \
   "Seamless tileable oak wood floor, medium brown, clean grain, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 
 # Concrete
-python gen_texture.py concrete_albedo.png \
+python gen_texture.py concrete_albedo.jpg \
   "Seamless tileable concrete texture, light gray, subtle variation, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 1024x1024
+  --size 1K --aspect 1:1
 ```
 
 ### Verify Tiling
@@ -158,9 +168,9 @@ normal_map.save("brick_normal.png")  # save as PNG for lossless
 **Or prompt directly** for a normal map style:
 
 ```bash
-python gen_texture.py brick_normal.png \
+python gen_texture.py brick_normal.jpg \
   "Tangent-space normal map of red brick, blue-purple tones, embossed grooves, tileable" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 ```
 
 ### Roughness Map (Grayscale)
@@ -168,9 +178,9 @@ python gen_texture.py brick_normal.png \
 White = rough (1.0), black = smooth (0.0). Prompt or derive from albedo variance:
 
 ```bash
-python gen_texture.py brick_roughness.png \
+python gen_texture.py brick_roughness.jpg \
   "Roughness map for weathered brick, grayscale, white=rough grout, gray=smooth clay, tileable" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 ```
 
 Or derive programmatically: high-frequency detail in albedo → rougher.
@@ -180,9 +190,9 @@ Or derive programmatically: high-frequency detail in albedo → rougher.
 White = exposed, black = occluded. Prompt for it:
 
 ```bash
-python gen_texture.py brick_ao.png \
+python gen_texture.py brick_ao.jpg \
   "Ambient occlusion map for brick wall, grayscale, dark crevices between bricks, light faces, tileable" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 ```
 
 ### Height Map (Displacement)
@@ -190,27 +200,27 @@ python gen_texture.py brick_ao.png \
 Already derived above (grayscale luminance from albedo). Can also prompt:
 
 ```bash
-python gen_texture.py brick_height.png \
+python gen_texture.py brick_height.jpg \
   "Height map for brick wall, grayscale, raised bricks white, recessed grout black, tileable" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 ```
 
 ## Recipe 3: Skybox / Equirectangular Panorama
 
-360° backgrounds for environments. With OpenRouter, use `--aspect 2:1` for equirect:
+360° backgrounds for environments. Use `--aspect 2:1` for equirect:
 
 ```bash
-python gen_texture.py skybox.png \
+python gen_texture.py skybox.jpg \
   "Equirectangular panorama, golden hour sky, wispy clouds, warm horizon, no ground" \
-  --provider openrouter --aspect 2:1 --size 2048x2048
+  --aspect 2:1 --size 2K
 ```
 
 Or distant backdrops (mountain range, city skyline) on a plane:
 
 ```bash
-python gen_texture.py mountains.png \
+python gen_texture.py mountains.jpg \
   "Distant mountain range panorama, snow peaks, blue haze, wide landscape" \
-  --size 2048x2048
+  --aspect 16:9 --size 2K
 ```
 
 ### 360° Equirectangular Panoramas for VR
@@ -221,13 +231,13 @@ For immersive VR experiences, generate high-resolution 2:1 equirect panoramas wi
 - **2:1 aspect ratio** (width = 2× height): full 360° horizontal, 180° vertical
 - **Horizon centered** vertically (at height/2) for proper head-level view
 - **Seamless wrap**: left and right edges must match (verify with offset check)
-- **Largest size**: Generate at `2048x2048` or higher for VR headset resolution
+- **Size**: Request `2K` (note: native output may be ~1K; upscale to 2048×1024 or higher for VR headsets)
 
 ```bash
 # Generate VR panorama
-python gen_texture.py vr_skybox.png \
+python gen_texture.py vr_skybox.jpg \
   "Equirectangular 360 panorama, tropical beach at sunset, palm trees, ocean, seamless wrap, horizon centered" \
-  --provider openrouter --aspect 2:1 --size 2048x2048
+  --aspect 2:1 --size 2K
 ```
 
 **Stereo depth with monocular depth estimation:**
@@ -265,20 +275,20 @@ Decals layer onto surfaces: soot, cracks, signs, graffiti. Need alpha channel.
 1. **Generate with transparent background** (white bg for now, we'll mask):
 
 ```bash
-python gen_texture.py soot_color.png \
+python gen_texture.py soot_color.jpg \
   "Black soot mark, irregular organic shape, isolated on white background" \
-  --size 1024x1024
+  --size 1K --aspect 1:1
 ```
 
-2. **Create alpha mask:** Threshold the background to white, invert.
+2. **Create alpha mask:** Threshold the background to white, invert, save as PNG.
 
 ```python
 from PIL import Image
-img = Image.open("soot_color.png").convert("RGB")
+img = Image.open("soot_color.jpg").convert("RGB")
 # Threshold: white background -> transparent
 alpha = img.convert("L").point(lambda x: 0 if x > 240 else 255)
 img.putalpha(alpha)
-img.save("soot.png")
+img.save("soot.png")  # Save as PNG for alpha channel
 ```
 
 3. **Use in material:**
@@ -305,9 +315,9 @@ img.save("soot.png")
 Not for final geometry, but to align the look: mood boards, lighting ref, palette.
 
 ```bash
-python gen_texture.py concept_cyberpunk.png \
+python gen_texture.py concept_cyberpunk.jpg \
   "Cyberpunk city alley at night, neon signs, wet pavement, moody lighting, high detail" \
-  --size 2048x2048
+  --aspect 16:9 --size 2K
 ```
 
 Show to stakeholders, extract palette, match lighting and materials to it.
@@ -318,13 +328,13 @@ Generate multiple textures that share a look by passing a reference image.
 
 ```bash
 # First texture (brick wall)
-python gen_texture.py brick_wall.png \
-  "Seamless tileable red brick, weathered, tileable edges" --size 2048x2048
+python gen_texture.py brick_wall.jpg \
+  "Seamless tileable red brick, weathered, tileable edges" --size 2K --aspect 1:1
 
 # Second texture (matching pavement), use brick as reference
-python gen_texture.py pavement.png \
+python gen_texture.py pavement.jpg \
   "Seamless tileable concrete pavement, same weathered red-brown tone, tileable edges" \
-  --ref brick_wall.png --size 2048x2048
+  --ref brick_wall.jpg --size 2K --aspect 1:1
 ```
 
 The model matches palette and weathering from the reference.
@@ -333,16 +343,21 @@ The model matches palette and weathering from the reference.
 
 Before using in Motion SDK:
 
-1. **Resize to power-of-two:** 512, 1024, 2048. Use 1K for most surfaces, 2K for hero close-ups, 512 for mobile.
+1. **Upscale if needed:** Native output may be ~1K even when requesting `2K`. Upscale to power-of-two sizes (512, 1024, 2048) using ImageMagick or similar. Use 1K for most surfaces, 2K for hero close-ups, 512 for mobile.
 
 ```bash
-# ImageMagick
-convert texture.jpg -resize 1024x1024 texture_1k.jpg
+# ImageMagick: upscale to 2K
+convert texture.jpg -resize 2048x2048 texture_2k.jpg
 ```
 
 2. **Compression format:**
-   - **JPEG** for albedo/color maps (lossy OK, smaller).
-   - **PNG** for normal, roughness, AO, alpha (lossless, avoid JPEG artifacts).
+   - Generated images are typically **JPEG**. Keep JPEG for albedo/color maps (smaller).
+   - Convert to **PNG** for normal, roughness, AO, alpha maps (lossless, avoid JPEG artifacts).
+
+```bash
+# Convert JPEG to PNG for normal maps
+convert brick_normal.jpg brick_normal.png
+```
 
 3. **Size budget:** A 2K texture is ~2-5 MB JPEG, ~8-12 MB PNG. Mobile scenes: keep total texture memory under 50 MB.
 
@@ -351,9 +366,9 @@ convert texture.jpg -resize 1024x1024 texture_1k.jpg
 ```jsonc
 {
   "textures": {
-    "brick_albedo": {"src": "brick_albedo_1k.jpg", "size": 1024},
-    "brick_normal": {"src": "brick_normal_1k.png", "size": 1024},
-    "brick_roughness": {"src": "brick_roughness_1k.jpg", "size": 1024}
+    "brick_albedo": {"src": "brick_albedo.jpg", "size": 1024},
+    "brick_normal": {"src": "brick_normal.png", "size": 1024},
+    "brick_roughness": {"src": "brick_roughness.png", "size": 1024}
   },
   "materials": {
     "brick_wall": {
@@ -422,7 +437,7 @@ Store `_meta` in a sidecar JSON or in the scene file itself (validation ignores 
 
 6. **Wrong normal-map convention:** Motion SDK uses OpenGL +Y (green channel points up). DirectX is -Y. Flip green if you source maps elsewhere.
 
-7. **JPEG artifacts on normal maps:** Always save normal, roughness, AO as PNG. JPEG compression creates visible artifacts.
+7. **JPEG artifacts on normal maps:** Generated images are typically JPEG. Convert normal, roughness, AO maps to PNG before use. JPEG compression creates visible artifacts in these grayscale/normal maps.
 
 ## Worked Example: Sci-Fi Panel Wall
 
@@ -430,24 +445,24 @@ Generate a metallic panel texture set, wire it into a scene, verify tiling.
 
 ```bash
 # 1. Albedo
-python gen_texture.py panel_albedo.png \
+python gen_texture.py panel_albedo.jpg \
   "Seamless tileable sci-fi metal panel, dark gray, panel lines, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 
 # 2. Normal map (derive or generate)
-python gen_texture.py panel_normal.png \
+python gen_texture.py panel_normal.jpg \
   "Tangent-space normal map, sci-fi panel embossed grooves, blue-purple, tileable" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 
 # 3. Roughness (matte panels, shiny trim)
-python gen_texture.py panel_roughness.png \
+python gen_texture.py panel_roughness.jpg \
   "Roughness map, sci-fi panel, gray matte body, white shiny panel lines, tileable" \
-  --size 2048x2048
+  --size 2K --aspect 1:1
 
-# Resize to 1K if needed
-convert panel_albedo.png -resize 1024x1024 panel_albedo_1k.png
-convert panel_normal.png -resize 1024x1024 panel_normal_1k.png
-convert panel_roughness.png -resize 1024x1024 panel_roughness_1k.png
+# Upscale to full 2K and convert maps to PNG
+convert panel_albedo.jpg -resize 2048x2048 panel_albedo_2k.jpg
+convert panel_normal.jpg -resize 2048x2048 panel_normal_2k.png
+convert panel_roughness.jpg -resize 2048x2048 panel_roughness_2k.png
 ```
 
 **Scene:**
@@ -455,9 +470,9 @@ convert panel_roughness.png -resize 1024x1024 panel_roughness_1k.png
 ```json
 {
   "textures": {
-    "panel_albedo": {"src": "panel_albedo_1k.jpg", "size": 1024},
-    "panel_normal": {"src": "panel_normal_1k.png", "size": 1024},
-    "panel_roughness": {"src": "panel_roughness_1k.png", "size": 1024}
+    "panel_albedo": {"src": "panel_albedo_2k.jpg", "size": 2048},
+    "panel_normal": {"src": "panel_normal_2k.png", "size": 2048},
+    "panel_roughness": {"src": "panel_roughness_2k.png", "size": 2048}
   },
   "materials": {
     "scifi_panel": {
