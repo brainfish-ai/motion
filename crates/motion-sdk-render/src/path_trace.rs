@@ -77,11 +77,12 @@ impl PathTracer {
         width: u32,
         height: u32,
         max_bounces: u32,
-        triangles: &[Triangle],
+        triangles: Vec<Triangle>,
+        materials: &[crate::path_trace_scene::PathTraceMaterial],
     ) -> Self {
         let device = &gpu.device;
 
-        let (bvh_nodes, reordered_tris) = bvh::build_bvh(triangles.to_vec());
+        let (bvh_nodes, reordered_tris) = bvh::build_bvh(triangles);
 
         let bvh_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("path trace bvh"),
@@ -115,12 +116,15 @@ impl PathTracer {
             usage: wgpu::BufferUsages::STORAGE,
         });
 
-        let materials_gpu: Vec<MaterialGpu> = vec![MaterialGpu {
-            base: [0.8, 0.8, 0.8, 1.0],
-            pbr: [0.0, 0.5, 0.0, 0.0],
-            emissive: [0.0, 0.0, 0.0, 1.0],
-            _padding: [[0.0; 4]; 5],
-        }];
+        let materials_gpu: Vec<MaterialGpu> = materials
+            .iter()
+            .map(|m| MaterialGpu {
+                base: [m.base_color[0], m.base_color[1], m.base_color[2], 1.0],
+                pbr: [m.metallic, m.roughness, m.transmission, m.ior],
+                emissive: [m.emissive[0], m.emissive[1], m.emissive[2], 1.0],
+                _padding: [[0.0; 4]; 5],
+            })
+            .collect();
 
         let material_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("path trace materials"),

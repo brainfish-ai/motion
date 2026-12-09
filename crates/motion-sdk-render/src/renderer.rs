@@ -1830,4 +1830,135 @@ impl Renderer {
         self.encode();
         self.read_back()
     }
+
+    /// Render one frame using path tracing (headless only).
+    #[cfg(feature = "path-trace")]
+    pub fn render_path_traced(
+        &mut self,
+        t: f64,
+        opts: RenderOptions,
+        samples: u32,
+        max_bounces: u32,
+    ) -> Result<Image, RenderError> {
+        use crate::path_trace::PathTracer;
+        use crate::path_trace_scene;
+
+        // Evaluate scene at time t
+        let state = self.evaluator.evaluate(t);
+
+        // Extract geometry and materials
+        let triangles = path_trace_scene::extract_triangles(&self.evaluator, &state, &self.settings);
+        let materials = path_trace_scene::extract_materials(&self.settings);
+
+        if triangles.is_empty() {
+            return Err(RenderError::Encode(
+                "no geometry for path tracing".into(),
+            ));
+        }
+
+        // Build path tracer
+        let mut tracer = PathTracer::new(
+            &self.gpu,
+            opts.width,
+            opts.height,
+            max_bounces,
+            triangles,
+            &materials,
+        );
+
+        // Get camera view
+        let (view, proj) = self.camera_matrices(opts.width, opts.height, opts.framing);
+        let view_proj = proj * view;
+        let camera_pos = self.camera_world_pos(&state);
+
+        // Trace samples
+        tracer.trace_samples(&self.gpu, view_proj.inverse(), camera_pos, samples);
+
+        // Read back the result
+        self.read_texture(tracer.get_output(), opts.width, opts.height)
+    }
+
+    #[cfg(feature = "path-trace")]
+    fn read_texture(
+        &self,
+        texture: &wgpu::Texture,
+        width: u32,
+        height: u32,
+    ) -> Result<Image, RenderError> {
+        let device = &self.gpu.device;
+        let queue = &self.gpu.queue;
+
+        let bytes_per_row = width * 4;
+        let padded_bytes_per_row = (bytes_per_row + 255) & !255;
+
+        let buffer_size = (padded_bytes_per_row * height) as u64;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("path trace readback"),
+            size: buffer_size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("path trace copy"),
+        });
+
+        encoder.copy_texture_to_buffer(
+            wgpu::ImageCopyTexture {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::ImageCopyBuffer {
+                buffer: &buffer,
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_bytes_per_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+
+        queue.submit(Some(encoder.finish()));
+
+        let slice = buffer.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            tx.send(result).ok();
+        });
+        device.poll(wgpu::Maintain::Wait);
+        rx.recv()
+            .map_err(|_| RenderError::Encode("readback channel closed".into()))?
+            .map_err(|e| RenderError::Encode(format!("readback map failed: {e:?}")))?;
+
+        let mapped = slice.get_mapped_range();
+        let mut data = vec![0u8; (width * height * 4) as usize];
+
+        for y in 0..height {
+            let src_offset = (y * padded_bytes_per_row) as usize;
+            let dst_offset = (y * bytes_per_row) as usize;
+            let row_bytes = bytes_per_row as usize;
+            data[dst_offset..dst_offset + row_bytes]
+                .copy_from_slice(&mapped[src_offset..src_offset + row_bytes]);
+        }
+
+        drop(mapped);
+        buffer.unmap();
+
+        Ok(Image { width, height, data })
+    }
+
+    fn camera_world_pos(&self, state: &motion_sdk_core::FrameState) -> glam::Vec3 {
+        if let Some(cam_idx) = self.camera {
+            state.world_matrix(cam_idx).w_axis.truncate()
+        } else {
+            self.evaluator.state().camera.position
+        }
+    }
 }

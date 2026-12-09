@@ -93,6 +93,8 @@ pub mod model;
 pub mod particles;
 #[cfg(feature = "path-trace")]
 pub mod path_trace;
+#[cfg(feature = "path-trace")]
+mod path_trace_scene;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
 pub mod shape2d;
