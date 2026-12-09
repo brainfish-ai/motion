@@ -1,7 +1,7 @@
 /**
  * Rainforest Canyon VR Panorama
  * 
- * Explore a lush tropical gorge with depth displacement.
+ * Explore a lush tropical gorge in a 360° panorama.
  */
 
 import { defineScene, mesh } from "@motion-sdk/scene";
@@ -25,7 +25,7 @@ export const scene = defineScene({
   
   nodes: {
     scene3: {
-      mesh: mesh({ model: { src: "/panoramas/panorama_mesh_03.glb" } }, { material: "scene3" }),
+      mesh: mesh({ sphere: { radius: 10, segments: 64 } }, { material: "scene3" }),
     },
   },
 });

@@ -1,7 +1,7 @@
 /**
  * King's Chamber VR Panorama
  * 
- * Step inside an ancient Egyptian tomb with depth-displaced 360° panorama.
+ * Step inside an ancient Egyptian tomb in a 360° panorama.
  */
 
 import { defineScene, mesh } from "@motion-sdk/scene";
@@ -23,7 +23,7 @@ export const scene = defineScene({
   
   nodes: {
     scene1: {
-      mesh: mesh({ model: { src: "/panoramas/panorama_mesh_01.glb" } }, { material: "scene1" }),
+      mesh: mesh({ sphere: { radius: 10, segments: 64 } }, { material: "scene1" }),
     },
   },
 });
