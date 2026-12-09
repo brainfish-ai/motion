@@ -59,65 +59,60 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
 function setupMaterials(scene: Scene, quality: "high" | "low"): void {
   const textureSize = quality === "high" ? 2048 : 1024;
   
-  // Weathered limestone: warm tan with erosion
+  // TODO: Add CC0 PBR textures once sourced
+  // For now, use procedural materials with surface detail
   scene.textures = {
     ...scene.textures,
-    limestone_albedo: { src: `${ASSETS}/limestone_albedo.jpg`, size: textureSize },
-    limestone_normal: { src: `${ASSETS}/limestone_normal.jpg`, size: textureSize },
-    limestone_roughness: { src: `${ASSETS}/limestone_roughness.jpg`, size: textureSize },
-    limestone_ao: { src: `${ASSETS}/limestone_ao.jpg`, size: textureSize },
-    
-    // Rough-dressed granite: darker, coarser
-    granite_albedo: { src: `${ASSETS}/granite_albedo.jpg`, size: textureSize },
-    granite_normal: { src: `${ASSETS}/granite_normal.jpg`, size: textureSize },
-    granite_roughness: { src: `${ASSETS}/granite_roughness.jpg`, size: textureSize },
-    granite_ao: { src: `${ASSETS}/granite_ao.jpg`, size: textureSize },
-    
-    // Sandy floor
-    sand_albedo: { src: `${ASSETS}/sand_albedo.jpg`, size: textureSize },
-    sand_normal: { src: `${ASSETS}/sand_normal.jpg`, size: textureSize },
-    sand_roughness: { src: `${ASSETS}/sand_roughness.jpg`, size: textureSize },
-    
-    // Torch flame sprite (animated)
-    torch_flame: { src: `${ASSETS}/flame.jpg`, size: 512 },
+    // Torch flame sprite (TODO: create animated flipbook)
+    // torch_flame: { src: `${ASSETS}/flame.jpg`, size: 512 },
   };
   
   scene.materials = {
     ...scene.materials,
     
-    // Weathered limestone blocks (UVs from geometry)
+    // Weathered limestone blocks (procedural for now)
     limestone: {
       color: "#c8b89a",
-      map: { texture: "limestone_albedo" },
-      normal_map: { texture: "limestone_normal" },
-      normal_scale: 0.8,
       roughness: 0.85,
-      metallic_roughness_map: { texture: "limestone_roughness" },
-      occlusion_map: { texture: "limestone_ao" },
       metalness: 0,
+      surface: {
+        pattern: "noise",
+        color: "#b5a890",
+        scale: 8,
+        contrast: 0.3,
+        bump: 0.4,
+        roughness_variation: 0.15,
+      },
     },
     
     // Rough granite (King's Chamber)
     granite: {
       color: "#6b5248",
-      map: { texture: "granite_albedo" },
-      normal_map: { texture: "granite_normal" },
-      normal_scale: 1.0,
       roughness: 0.7,
-      metallic_roughness_map: { texture: "granite_roughness" },
-      occlusion_map: { texture: "granite_ao" },
       metalness: 0,
+      surface: {
+        pattern: "noise",
+        color: "#5a4238",
+        scale: 12,
+        contrast: 0.4,
+        bump: 0.5,
+        roughness_variation: 0.2,
+      },
     },
     
     // Sandy floor
     sand: {
       color: "#d4a874",
-      map: { texture: "sand_albedo" },
-      normal_map: { texture: "sand_normal" },
-      normal_scale: 0.5,
       roughness: 0.9,
-      metallic_roughness_map: { texture: "sand_roughness" },
       metalness: 0,
+      surface: {
+        pattern: "noise",
+        color: "#c59860",
+        scale: 15,
+        contrast: 0.25,
+        bump: 0.3,
+        roughness_variation: 0.1,
+      },
     },
     
     // Torch materials
@@ -139,12 +134,13 @@ function setupMaterials(scene: Scene, quality: "high" | "low"): void {
       color: "#000000",
       roughness: 1,
       metalness: 0,
-      emissive: "#ffffff",
+      emissive: "#ffaa55",
       emissive_intensity: 4.0,
-      emissive_map: {
-        texture: "torch_flame",
-        flipbook: { columns: 2, rows: 2, fps: 8 },
-      },
+      // TODO: Add flame sprite flipbook
+      // emissive_map: {
+      //   texture: "torch_flame",
+      //   flipbook: { columns: 2, rows: 2, fps: 8 },
+      // },
       blend: "add",
       double_sided: true,
     },
