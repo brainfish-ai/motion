@@ -2,6 +2,15 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: Nano Banana 3 wave 2 examples on /demos
+
+Hand-authored examples whose source images were generated with Nano Banana 3, each with a still poster on `/demos` and its images in `apps/docs/public/showcase/<id>/` with a `LICENSE.md` that lists the prompts. No engine changes.
+
+- **Relit room** (`examples/ts/relit-room.ts`): one generated workshop photo on a single flat plane, with the normal map and roughness map Nano Banana 3 drew from it (`normal_map`, `metallic_roughness_map`). A warm point light sweeps across it and the camera pushes in and back out in a 10 s loop. `examples/gen/gen_relit_room_maps.py` packs the maps.
+- **Depth lane** (`examples/ts/depth-lane.ts`): a generated hillside lane and the depth map drawn from it, which `examples/gen/gen_depth_lane_mesh.py` turns into a displaced 192 x 108 glTF grid. The camera drifts and pushes in under a sweeping spot light in a 12 s loop. It is one depth layer, so the camera stays close to the capture view.
+
 ## 0.1.4 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.4 on npm. This release adds collision triggers to the state machine, fixes collisions in the City Game and the `marble-pachinko` prompt, adds two examples built from Nano Banana 3 images, and makes the CLI render billboards. Existing scenes render as in 0.1.3; the one behaviour change is that audio-synced scenes load their audio sync code on demand (see below).
