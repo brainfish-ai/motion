@@ -33688,55 +33688,43 @@
           "cast_shadows": true
         }
       },
-      "chamber_torch_left_front": {
+      "chamber_light_1": {
         "point": {
           "position": [
-            -4,
+            0,
             20,
-            -65
+            -66.5
           ],
-          "color": "#ffaa66",
-          "intensity": 12,
-          "range": 6
+          "color": "#ffffff",
+          "intensity": 50,
+          "range": 10
         }
       },
-      "chamber_torch_left_back": {
+      "chamber_light_2": {
         "point": {
           "position": [
-            -4,
+            -3,
             20,
-            -68
+            -66.5
           ],
           "color": "#ffaa66",
-          "intensity": 12,
-          "range": 6
+          "intensity": 40,
+          "range": 10
         }
       },
-      "chamber_torch_right_front": {
+      "chamber_light_3": {
         "point": {
           "position": [
-            4,
+            3,
             20,
-            -65
+            -66.5
           ],
           "color": "#ffaa66",
-          "intensity": 12,
-          "range": 6
+          "intensity": 40,
+          "range": 10
         }
       },
-      "chamber_torch_right_back": {
-        "point": {
-          "position": [
-            4,
-            20,
-            -68
-          ],
-          "color": "#ffaa66",
-          "intensity": 12,
-          "range": 6
-        }
-      },
-      "chamber_torch_ceiling": {
+      "chamber_light_4": {
         "point": {
           "position": [
             0,
@@ -33744,14 +33732,26 @@
             -66.5
           ],
           "color": "#ffd499",
-          "intensity": 10,
-          "range": 7
+          "intensity": 35,
+          "range": 8
+        }
+      },
+      "chamber_light_5": {
+        "point": {
+          "position": [
+            0,
+            18,
+            -66.5
+          ],
+          "color": "#ffaa66",
+          "intensity": 35,
+          "range": 8
         }
       },
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.12
+          "intensity": 0.2
         }
       }
     },
@@ -33780,9 +33780,9 @@
     "vignette": 0.58,
     "grain": 0.06,
     "msaa": 4,
-    "exposure": 1.25,
+    "exposure": 1.5,
     "grade": {
-      "contrast": 1.9,
+      "contrast": 1.65,
       "saturation": 0.68,
       "temperature": 0.88,
       "tint": 0,

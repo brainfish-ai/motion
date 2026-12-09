@@ -291,53 +291,53 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         cast_shadows: true,
       },
     },
-    // King's Chamber: Multiple small torches for even dim illumination
-    // Chamber is at y:17-23, z:-69 to -64, x:-5 to 5
-    chamber_torch_left_front: {
+    // King's Chamber: BRIGHT test lights to diagnose why t80 is black
+    // Chamber is at y:17-23, z:-69 to -64, x:-5 to 5, camera at [0, 20.2, -66.5]
+    chamber_light_1: {
       point: {
-        position: [-4, 20, -65] as Vec3, // Left wall, front
-        color: "#ffaa66" as Color,
-        intensity: 12.0,
-        range: 6.0,
+        position: [0, 20, -66.5] as Vec3, // AT camera height and z
+        color: "#ffffff" as Color,
+        intensity: 50.0,
+        range: 10.0,
       },
     },
-    chamber_torch_left_back: {
+    chamber_light_2: {
       point: {
-        position: [-4, 20, -68] as Vec3, // Left wall, back
+        position: [-3, 20, -66.5] as Vec3, // 3m left of camera
         color: "#ffaa66" as Color,
-        intensity: 12.0,
-        range: 6.0,
+        intensity: 40.0,
+        range: 10.0,
       },
     },
-    chamber_torch_right_front: {
+    chamber_light_3: {
       point: {
-        position: [4, 20, -65] as Vec3, // Right wall, front
+        position: [3, 20, -66.5] as Vec3, // 3m right of camera
         color: "#ffaa66" as Color,
-        intensity: 12.0,
-        range: 6.0,
+        intensity: 40.0,
+        range: 10.0,
       },
     },
-    chamber_torch_right_back: {
+    chamber_light_4: {
       point: {
-        position: [4, 20, -68] as Vec3, // Right wall, back
-        color: "#ffaa66" as Color,
-        intensity: 12.0,
-        range: 6.0,
-      },
-    },
-    chamber_torch_ceiling: {
-      point: {
-        position: [0, 22, -66.5] as Vec3, // Ceiling center
+        position: [0, 22, -66.5] as Vec3, // 2m above camera
         color: "#ffd499" as Color,
-        intensity: 10.0,
-        range: 7.0,
+        intensity: 35.0,
+        range: 8.0,
       },
     },
-    // Low ambient inside for darkness, but not crushing blacks
+    chamber_light_5: {
+      point: {
+        position: [0, 18, -66.5] as Vec3, // 2m below camera  
+        color: "#ffaa66" as Color,
+        intensity: 35.0,
+        range: 8.0,
+      },
+    },
+    // Higher ambient for testing t80 visibility
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.12, // Low but prevents p5=0 (contrast=0)
+        intensity: 0.20, // Higher to test if ambient can illuminate t80
       },
     },
   };
@@ -483,9 +483,9 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     vignette: 0.58, // Strong darkening at edges for torchlit feel
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.25, // Lower exposure for dark torchlit night
+    exposure: 1.50, // Higher exposure to test t80 visibility
     grade: {
-      contrast: 1.90, // Very high contrast for torch pools vs darkness
+      contrast: 1.65, // Lower contrast to test if crushing blacks
       saturation: 0.68, // Strong desaturation for aged stone
       temperature: 0.88, // Cooler to avoid flat orange
       tint: 0,
