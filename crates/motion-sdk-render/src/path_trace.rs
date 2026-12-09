@@ -149,7 +149,7 @@ impl PathTracer {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba32Float,
+            format: wgpu::TextureFormat::Rgba32Uint, // Use uint for read-write storage, convert in shader
             usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
@@ -214,22 +214,13 @@ impl PathTracer {
                     },
                     count: None,
                 },
+                // Accumulation buffer removed - render all samples in one pass
                 wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::StorageTexture {
-                        access: wgpu::StorageTextureAccess::ReadWrite,
-                        format: wgpu::TextureFormat::Rgba32Float,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 5,
+                    binding: 4, // Renumbered from 5
                     visibility: wgpu::ShaderStages::COMPUTE,
                     ty: wgpu::BindingType::StorageTexture {
                         access: wgpu::StorageTextureAccess::WriteOnly,
-                        format: OUTPUT_FORMAT,
+                        format: wgpu::TextureFormat::Rgba8Unorm, // Storage textures can't be sRGB
                         view_dimension: wgpu::TextureViewDimension::D2,
                     },
                     count: None,
@@ -264,7 +255,7 @@ impl PathTracer {
                     ),
                 },
                 wgpu::BindGroupEntry {
-                    binding: 5,
+                    binding: 4, // Renumbered from 5
                     resource: wgpu::BindingResource::TextureView(
                         &output_texture.create_view(&wgpu::TextureViewDescriptor::default()),
                     ),

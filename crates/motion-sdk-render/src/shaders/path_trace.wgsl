@@ -65,8 +65,7 @@ struct HitInfo {
 @group(0) @binding(1) var<storage, read> bvh_nodes: array<BvhNode>;
 @group(0) @binding(2) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(3) var<storage, read> materials: array<Material>;
-@group(0) @binding(4) var accumulation: texture_storage_2d<rgba32float, read_write>;
-@group(0) @binding(5) var output: texture_storage_2d<rgba8unorm, write_only>;
+@group(0) @binding(4) var output: texture_storage_2d<rgba8unorm, write_only>;
 
 const PI: f32 = 3.14159265359;
 const INV_PI: f32 = 0.31830988618;
@@ -358,14 +357,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     ray.origin = uniforms.camera_pos;
     ray.direction = normalize(world_pos - ray.origin);
 
-    let sample_color = trace_path(ray);
+    // Render multiple samples per pixel and average
+    var accum = vec3f(0.0);
+    for (var s = 0u; s < uniforms.samples_per_pixel; s++) {
+        // Update RNG seed for this sample
+        rng_state = pcg_hash(rng_state + s * 1000000u);
+        
+        // Jitter the ray slightly for antialiasing
+        let jitter = vec2f(rng_next_float() - 0.5, rng_next_float() - 0.5);
+        let jittered_uv = uv + jitter / vec2f(f32(uniforms.width), f32(uniforms.height));
+        
+        let ndc = vec4f(jittered_uv * 2.0 - 1.0, 0.0, 1.0);
+        let world = uniforms.inv_view_proj * ndc;
+        let world_pos = world.xyz / world.w;
+        
+        ray.origin = uniforms.camera_pos;
+        ray.direction = normalize(world_pos - ray.origin);
+        
+        accum += trace_path(ray);
+    }
+    accum /= f32(uniforms.samples_per_pixel);
 
-    let prev = textureLoad(accumulation, pixel);
-    let n = f32(uniforms.sample_offset + 1u);
-    let accum = prev.rgb + (sample_color - prev.rgb) / n;
-
-    textureStore(accumulation, pixel, vec4(accum, 1.0));
-
+    // Simple Reinhard tone mapping + gamma
     let tone_mapped = accum / (accum + 1.0);
     let gamma = pow(tone_mapped, vec3(1.0 / 2.2));
 
