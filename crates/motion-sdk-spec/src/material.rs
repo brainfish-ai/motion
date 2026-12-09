@@ -811,6 +811,8 @@ impl Material {
 #[serde(deny_unknown_fields, default)]
 pub struct ShaderGraph {
     /// Nodes keyed by id. At least `"out"` with an `output` node is required.
+    /// Player builds skip deserializing this and only use the precompiled cache.
+    #[cfg_attr(not(feature = "authoring"), serde(skip_deserializing, default))]
     pub nodes: BTreeMap<String, ShaderNode>,
 
     /// Compiled WGSL code (populated at authoring/export time, used by player).
