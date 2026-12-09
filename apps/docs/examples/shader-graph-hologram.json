@@ -1,20 +1,8 @@
 {
-  "camera": {
-    "position": [0, 1.2, 3.5],
-    "target": [0, 0.8, 0],
-    "fov": 45
-  },
-  "lighting": {
-    "rig": "moonlight"
-  },
-  "environment": {
-    "background": {"solid": "#050510"},
-    "reflections": "none"
-  },
-  "post": {
-    "bloom": 0.8,
-    "bloom_radius": 0.7
-  },
+  "camera": { "position": [0, 1.2, 3.5], "target": [0, 0.8, 0], "fov": 45 },
+  "lighting": { "rig": "moonlight" },
+  "environment": { "background": { "solid": "#050510" }, "reflections": "none" },
+  "post": { "bloom": 0.8, "bloom_radius": 0.7 },
   "materials": {
     "hologram": {
       "preset": "glass",
@@ -24,126 +12,60 @@
       "opacity": 0.4,
       "shader_graph": {
         "nodes": {
-          "normal": {
-            "input": "normal"
-          },
-          "view_dir": {
-            "input": "view_dir"
-          },
-          "pos": {
-            "input": "position"
-          },
-          "time": {
-            "input": "time"
-          },
+          "normal": { "input": "normal" },
+          "view_dir": { "input": "view_dir" },
+          "pos": { "input": "position" },
+          "time": { "input": "time" },
           "fresnel": {
             "fresnel": {
               "normal": "normal",
               "view_dir": "view_dir",
-              "power": 3.0
+              "power": 3
             }
           },
           "scan_offset": {
-            "math": {
-              "mul": {
-                "a": "time",
-                "b": "scan_speed"
-              }
-            }
+            "math": { "mul": { "a": "time", "b": "scan_speed" } }
           },
-          "scan_speed": {
-            "math": {
-              "add": {
-                "a": "time",
-                "b": "time"
-              }
-            }
-          },
+          "scan_speed": { "math": { "add": { "a": "time", "b": "time" } } },
           "scan_pos": {
-            "math": {
-              "add": {
-                "a": "pos_y",
-                "b": "scan_offset"
-              }
-            }
+            "math": { "add": { "a": "pos_y", "b": "scan_offset" } }
           },
           "pos_y": {
-            "noise": {
-              "value": {
-                "coord": "pos",
-                "scale": 10.0,
-                "seed": 42
-              }
-            }
+            "noise": { "value": { "coord": "pos", "scale": 10, "seed": 42 } }
           },
-          "scan_wave": {
-            "math": {
-              "sin": {
-                "value": "scan_pos"
-              }
-            }
-          },
+          "scan_wave": { "math": { "sin": { "value": "scan_pos" } } },
           "scan_clamped": {
-            "math": {
-              "clamp": {
-                "value": "scan_wave",
-                "min": 0.0,
-                "max": 1.0
-              }
-            }
+            "math": { "clamp": { "value": "scan_wave", "min": 0, "max": 1 } }
           },
           "scan_mixed": {
             "math": {
-              "mix": {
-                "a": "fresnel",
-                "b": "scan_clamped",
-                "t": "half"
-              }
+              "mix": { "a": "fresnel", "b": "scan_clamped", "t": "half" }
             }
           },
           "half": {
-            "noise": {
-              "value": {
-                "coord": "pos",
-                "scale": 1.0,
-                "seed": 0
-              }
-            }
+            "noise": { "value": { "coord": "pos", "scale": 1, "seed": 0 } }
           },
           "color_cyan": {
             "color": {
-              "hsv": {
-                "h": "hue",
-                "s": "saturation",
-                "v": "scan_mixed"
-              }
+              "hsv": { "h": "hue", "s": "saturation", "v": "scan_mixed" }
             }
           },
           "hue": {
             "math": {
               "remap": {
                 "value": "time",
-                "from_min": 0.0,
-                "from_max": 4.0,
+                "from_min": 0,
+                "from_max": 4,
                 "to_min": 0.5,
                 "to_max": 0.6
               }
             }
           },
           "saturation": {
-            "noise": {
-              "value": {
-                "coord": "pos",
-                "scale": 1.0,
-                "seed": 1
-              }
-            }
+            "noise": { "value": { "coord": "pos", "scale": 1, "seed": 1 } }
           },
           "out": {
-            "output": {
-              "emissive": "color_cyan",
-              "alpha": "scan_mixed"
-            }
+            "output": { "emissive": "color_cyan", "alpha": "scan_mixed" }
           }
         }
       }
@@ -152,11 +74,7 @@
   "nodes": {
     "model": {
       "mesh": {
-        "geometry": {
-          "box": {
-            "size": [1, 1.5, 0.3]
-          }
-        },
+        "geometry": { "box": { "size": [1, 1.5, 0.3] } },
         "material": "hologram"
       }
     }
@@ -169,8 +87,8 @@
         "target": "model",
         "property": "rotation",
         "keyframes": [
-          {"t": 0, "value": [0, 0, 0]},
-          {"t": 4, "value": [0, 360, 0]}
+          { "t": 0, "value": [0, 0, 0] },
+          { "t": 4, "value": [0, 360, 0] }
         ]
       }
     }

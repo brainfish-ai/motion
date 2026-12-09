@@ -1,20 +1,8 @@
 {
-  "camera": {
-    "position": [0, 1.5, 4],
-    "target": [0, 0.5, 0],
-    "fov": 50
-  },
-  "lighting": {
-    "rig": "studio_soft"
-  },
-  "environment": {
-    "background": {"solid": "#0a0a0a"},
-    "reflections": "none"
-  },
-  "post": {
-    "bloom": 1.2,
-    "bloom_radius": 0.9
-  },
+  "camera": { "position": [0, 1.5, 4], "target": [0, 0.5, 0], "fov": 50 },
+  "lighting": { "rig": "studio_soft" },
+  "environment": { "background": { "solid": "#0a0a0a" }, "reflections": "none" },
+  "post": { "bloom": 1.2, "bloom_radius": 0.9 },
   "materials": {
     "lava": {
       "preset": "matte_clay",
@@ -23,53 +11,23 @@
       "emissive_intensity": 3,
       "shader_graph": {
         "nodes": {
-          "time": {
-            "input": "time"
-          },
-          "pos": {
-            "input": "position"
-          },
+          "time": { "input": "time" },
+          "pos": { "input": "position" },
           "noise1": {
             "noise": {
-              "fbm": {
-                "coord": "pos",
-                "scale": 2.0,
-                "octaves": 4,
-                "seed": 1
-              }
+              "fbm": { "coord": "pos", "scale": 2, "octaves": 4, "seed": 1 }
             }
           },
           "time_scaled": {
-            "math": {
-              "mul": {
-                "a": "time",
-                "b": "time_const"
-              }
-            }
+            "math": { "mul": { "a": "time", "b": "time_const" } }
           },
-          "time_const": {
-            "math": {
-              "add": {
-                "a": "time",
-                "b": "time"
-              }
-            }
-          },
+          "time_const": { "math": { "add": { "a": "time", "b": "time" } } },
           "noise_animated": {
-            "math": {
-              "add": {
-                "a": "noise1",
-                "b": "time_scaled"
-              }
-            }
+            "math": { "add": { "a": "noise1", "b": "time_scaled" } }
           },
           "noise_clamped": {
             "math": {
-              "clamp": {
-                "value": "noise_animated",
-                "min": 0.0,
-                "max": 1.0
-              }
+              "clamp": { "value": "noise_animated", "min": 0, "max": 1 }
             }
           },
           "emissive_color": {
@@ -90,10 +48,10 @@
             "math": {
               "remap": {
                 "value": "noise_clamped",
-                "from_min": 0.0,
-                "from_max": 1.0,
+                "from_min": 0,
+                "from_max": 1,
                 "to_min": 0.5,
-                "to_max": 2.0
+                "to_max": 2
               }
             }
           },
@@ -110,17 +68,10 @@
   "nodes": {
     "sphere": {
       "mesh": {
-        "geometry": {
-          "sphere": {
-            "radius": 1.2
-          }
-        },
+        "geometry": { "sphere": { "radius": 1.2 } },
         "material": "lava"
       }
     }
   },
-  "timeline": {
-    "duration": 4,
-    "loop": "loop"
-  }
+  "timeline": { "duration": 4, "loop": "loop" }
 }
