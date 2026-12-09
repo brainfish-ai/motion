@@ -646,7 +646,7 @@ fn luminance(c: vec3<f32>) -> f32 {
 }
 
 // Matte shading: `flat` (one normal per face) or `toon` (banded light).
-fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: vec3<f32>, shading: f32) -> vec4<f32> {
+fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: vec3<f32>, shading: f32) -> FsOut {
     let n = n_in;
     let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
     let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
