@@ -62,7 +62,7 @@ struct HitInfo {
 @group(0) @binding(2) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(3) var<storage, read> materials: array<Material>;
 @group(0) @binding(4) var output: texture_storage_2d<rgba8unorm, write>;
-@group(0) @binding(5) var hit_mask: texture_storage_2d<r8unorm, write>;
+@group(0) @binding(5) var hit_mask: texture_storage_2d<r32uint, write>;
 
 const PI: f32 = 3.14159265359;
 const INV_PI: f32 = 0.31830988618;
@@ -383,7 +383,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
     
     // Write hit mask (1 if hit, 0 if miss)
-    textureStore(hit_mask, pixel, vec4f(select(0.0, 1.0, first_hit)));
+    textureStore(hit_mask, pixel, vec4u(select(0u, 1u, first_hit)));
     accum /= f32(uniforms.params0.z);
     
     // Guard against NaN/inf/negative from bad samples
