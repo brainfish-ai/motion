@@ -732,12 +732,12 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
     return matte(in, n, base, opacity, emissive, max(shading, 1.0));
 }
 
-@fragment
 struct FsOut {
     @location(0) color: vec4<f32>,
     @location(1) velocity: vec2<f32>,
 }
 
+@fragment
 fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
