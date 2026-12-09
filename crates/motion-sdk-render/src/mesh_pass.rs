@@ -263,11 +263,11 @@ pub(crate) struct InstanceRaw {
 }
 
 impl InstanceRaw {
-    const ATTRS: [wgpu::VertexAttribute; 14] = wgpu::vertex_attr_array![
+    const ATTRS: [wgpu::VertexAttribute; 12] = wgpu::vertex_attr_array![
         3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
         7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4,
         11 => Float32x4, 12 => Float32x4,
-        13 => Float32x4, 14 => Float32x4, 15 => Float32x4, 16 => Float32x4
+        13 => Float32x4, 14 => Float32x4
     ];
 }
 
@@ -4549,7 +4549,7 @@ fn mesh_pipeline(
     matte: bool,
     two_sided: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 15 => Float32x2, 16 => Float32x4];
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(match (blend, outline, matte) {
