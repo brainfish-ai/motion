@@ -52,7 +52,7 @@ import {
   type V3,
 } from "@motion-sdk/scene/model";
 
-const smooth = { crease: 180, uv: false as const };
+const smooth = { crease: 180, uv: "box" as const };
 /** Fur UVs: a flat projection from the front, one tile of the fur normal map every 8 cm (strands run down the body). */
 const FUR_TILE = 0.08;
 const withUv = (m: Mesh): Mesh => {

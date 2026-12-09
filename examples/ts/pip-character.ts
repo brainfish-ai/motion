@@ -47,7 +47,7 @@ import {
   type V3,
 } from "@motion-sdk/scene/model";
 
-const smooth = { crease: 180, uv: false as const };
+const smooth = { crease: 180, uv: "box" as const };
 const mesh = (p: Poly): Mesh => toMesh(p, smooth);
 /** A shape key: `base` moved vertex by vertex. */
 const shape = (base: Poly, name: string, fn: (v: V3) => V3) => {
