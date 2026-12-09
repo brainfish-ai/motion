@@ -344,8 +344,8 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     // Very dim ambient so deep shadows stay dark (concept frames show deep blacks)
     ambient: {
       ambient: {
-        color: "#0a0806" as Color, // Darker ambient
-        intensity: 0.03, // Much lower to preserve deep shadows
+        color: "#6b5d4f" as Color, // Warmer ambient for visible limestone
+        intensity: 0.25, // Higher to see stone in torchlight
       },
     },
   };

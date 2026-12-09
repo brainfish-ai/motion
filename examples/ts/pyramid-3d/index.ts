@@ -171,8 +171,8 @@ Object.entries(batches).forEach(([batchName, instances]) => {
   const batchedMesh = batchInstances(sharedBlockMesh, instances);
   const material = batchName.includes("limestone") ? "limestone" 
     : batchName.includes("granite") ? "granite"
-    : batchName.includes("floor") ? "floor"
-    : "ceiling";
+    : batchName.includes("floor") ? "sand"
+    : "limestone";
   
   nodes[batchName] = {
     mesh: modelMesh(batchedMesh, {
