@@ -3363,6 +3363,10 @@ export interface PostFx {
    */
   mist?: number;
   /**
+   * Real-time motion blur in the live view from camera and object motion.
+   */
+  motion_blur?: RealTimeMotionBlur | null;
+  /**
    * Multisample anti-aliasing sample count (1, 2, 4 or 8).
    *
    * Range: min 0, max 255.
@@ -3531,6 +3535,30 @@ export interface Rays {
    * @default 0.7
    */
   threshold?: number;
+}
+
+/**
+ * Real-time motion blur in the live view, reconstructed from per-pixel
+ * velocity (camera and animated nodes). Exported frames use subframe
+ * averaging instead ([`crate::MotionBlur`]).
+ */
+export interface RealTimeMotionBlur {
+  /**
+   * Quality: how many samples the blur gathers per pixel (5..40).
+   *
+   * Range: min 5, max 40.
+   * Integer.
+   * @default 16
+   */
+  samples?: number;
+  /**
+   * How many times the frame interval a fully-smeared pixel has moved
+   * (1 = blur a moving pixel across its full distance; 0.5 = 180° shutter).
+   *
+   * Range: min 0, max 2.
+   * @default 0.5
+   */
+  shutter?: number;
 }
 
 /**

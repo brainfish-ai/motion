@@ -1163,6 +1163,22 @@ fn check_post(cx: &mut Ctx) {
             }
         }
     }
+    if let Some(mb) = &p.motion_blur {
+        cx.range(
+            "/post/motion_blur/shutter".into(),
+            "motion blur shutter",
+            mb.shutter as f64,
+            0.0,
+            2.0,
+        );
+        cx.range(
+            "/post/motion_blur/samples".into(),
+            "motion blur samples",
+            mb.samples as f64,
+            5.0,
+            40.0,
+        );
+    }
     #[cfg(feature = "stylise")]
     if let Some(px) = &p.pixel_art {
         let base = "/post/pixel_art";
@@ -4317,6 +4333,22 @@ mod tests {
 
         let ok = json!({"nodes": {"hero": {}}, "post": {"mist": 0.3, "exposure": -1,
             "grade": {"contrast": 1.1, "shadows": "#203040"}, "dof": {"focus": "hero"}}});
+        assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[test]
+    fn motion_blur_ranges() {
+        let v = json!({"post": {"motion_blur": {"shutter": 2.5, "samples": 50}}});
+        let found = issues(v, Mode::Final);
+        let at = |p: &str| found.iter().find(|i| i.path == p);
+        for p in ["/post/motion_blur/shutter", "/post/motion_blur/samples"] {
+            assert_eq!(
+                at(p).map(|i| i.code.as_str()),
+                Some("out_of_range"),
+                "{p}: {found:?}"
+            );
+        }
+        let ok = json!({"post": {"motion_blur": {"shutter": 0.5, "samples": 16}}});
         assert!(issues(ok, Mode::Final).is_empty());
     }
 

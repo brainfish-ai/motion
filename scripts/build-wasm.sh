@@ -65,27 +65,28 @@ fi
 for bundle in "${bundles[@]}"; do
   case "$bundle" in
     webgpu) features=webgpu ;;
-    # Authoring and the WebGL2 fallback include SVG drawings and the stylise
-    # pass. HTML and physics are opt-in features and are left out so these
-    # bundles stay under size-limit.json (authoring 475 kB, WebGL2 950 kB).
-    webgpu-authoring) features=webgpu,authoring,svg,stylise ;;
-    webgl) features=webgl,authoring,svg,stylise ;;
+    # Authoring and the WebGL2 fallback include SVG drawings, the stylise
+    # pass, and motion blur. HTML and physics are opt-in features and are
+    # left out so these bundles stay under size-limit.json (authoring 475 kB,
+    # WebGL2 950 kB).
+    webgpu-authoring) features=webgpu,authoring,svg,stylise,motion-blur ;;
+    webgl) features=webgl,authoring,svg,stylise,motion-blur ;;
     # WebXR (opt-in, loaded only by @motion-sdk/core/xr): the lean WebGPU
     # player and the WebGL2 build, each plus per-eye views. Same feature
     # sets as the non-XR bundles so the XR pair stays under the same caps.
     webgpu-xr) features=webgpu,xr ;;
-    webgl-xr) features=webgl,authoring,svg,stylise,xr ;;
+    webgl-xr) features=webgl,authoring,svg,stylise,motion-blur,xr ;;
     # Gaussian splats (opt-in, picked by the loader for scenes with `splats`):
     # the authoring and WebGL2 feature sets plus the splat module. Separate
     # bundles so the default ones stay under their size caps.
-    webgpu-splat) features=webgpu,authoring,svg,stylise,splat ;;
-    webgl-splat) features=webgl,authoring,svg,stylise,splat ;;
+    webgpu-splat) features=webgpu,authoring,svg,stylise,motion-blur,splat ;;
+    webgl-splat) features=webgl,authoring,svg,stylise,motion-blur,splat ;;
     # Physics (opt-in, picked by the loader for scenes with rigid bodies,
     # shatter, cloth, flood water or joints): the authoring and WebGL2
     # feature sets plus the physics simulation. Separate bundles so the
     # default ones stay physics-free and under their size caps.
-    webgpu-physics) features=webgpu,authoring,svg,stylise,physics ;;
-    webgl-physics) features=webgl,authoring,svg,stylise,physics ;;
+    webgpu-physics) features=webgpu,authoring,svg,stylise,motion-blur,physics ;;
+    webgl-physics) features=webgl,authoring,svg,stylise,motion-blur,physics ;;
     *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2

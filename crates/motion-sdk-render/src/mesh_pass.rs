@@ -250,21 +250,80 @@ pub(crate) fn surface_source() -> String {
     src
 }
 
-/// Per-instance vertex data (128 bytes).
+/// Per-instance vertex data (160 bytes with motion-blur, 128 bytes without).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub(crate) struct InstanceRaw {
     model: [[f32; 4]; 4],
+    #[cfg(feature = "motion-blur")]
+    prev_model: [[f32; 4]; 4],
     tint: [f32; 4],
     params: [f32; 4],
-    /// 2D clip region (see clip.rs), zero when unclipped.
-    clip: [[f32; 4]; 2],
 }
 
 impl InstanceRaw {
-    const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
-        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4,
-        9 => Float32x4, 10 => Float32x4
+    #[cfg(feature = "motion-blur")]
+    const ATTRS: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
+        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
+        7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4,
+        11 => Float32x4, 12 => Float32x4
+    ];
+
+    #[cfg(not(feature = "motion-blur"))]
+    const ATTRS: [wgpu::VertexAttribute; 10] = [
+        // model (locations 3-6, offset 0)
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 0,
+            shader_location: 3,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 16,
+            shader_location: 4,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 32,
+            shader_location: 5,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 48,
+            shader_location: 6,
+        },
+        // prev_model (locations 7-10, offset 0 - aliases model!)
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 0,
+            shader_location: 7,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 16,
+            shader_location: 8,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 32,
+            shader_location: 9,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 48,
+            shader_location: 10,
+        },
+        // tint, params (locations 11-12, offset 64)
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 64,
+            shader_location: 11,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 80,
+            shader_location: 12,
+        },
     ];
 }
 
@@ -601,8 +660,6 @@ struct Item {
     interactive: bool,
     /// Drawn with a water material (sets the reflection plane).
     water: bool,
-    /// 2D clip region from this node or an ancestor.
-    clip: crate::clip::ClipSpec,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -780,6 +837,9 @@ pub(crate) struct MeshPass {
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
+    /// Previous frame's model matrices for motion blur, indexed by node.
+    #[cfg(feature = "motion-blur")]
+    prev_models: Vec<Mat4>,
     draws: Vec<Draw>,
     opaque_draws: usize,
     /// Draws from here on are overlays (drawn after the stylise pass).
@@ -1193,6 +1253,8 @@ impl MeshPass {
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
+            #[cfg(feature = "motion-blur")]
+            prev_models: Vec::new(),
             #[cfg(feature = "motion-graphics")]
             batches: Vec::new(),
             #[cfg(feature = "motion-graphics")]
@@ -2759,7 +2821,6 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
-                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -2889,7 +2950,6 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
-                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -3017,7 +3077,6 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
-                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -3115,7 +3174,6 @@ impl MeshPass {
                     shadow_flags: if mat.transparent { 2.0 } else { 3.0 },
                     interactive: false,
                     water: false,
-                    clip: crate::clip::find(scene, graph, i),
                     #[cfg(feature = "stylise")]
                     overlay: overlay_of(scene, graph, i),
                     instances,
@@ -3346,7 +3404,6 @@ impl MeshPass {
                 shadow_flags,
                 interactive: node.interactive,
                 water: mat.water,
-                clip: crate::clip::find(scene, graph, i),
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 instances,
@@ -3480,7 +3537,6 @@ impl MeshPass {
                 || it.water
                 || overlay
                 || it.shadow_flags as u32 & 9 != 0
-                || it.clip.is_some()
                 || it.instances.len() != 1
                 || it.instances[0].0 != Mat4::IDENTITY
                 || m.owned
@@ -3891,7 +3947,6 @@ impl MeshPass {
             #[cfg(not(feature = "stylise"))]
             let overlay = false;
             let transparent = item.transparent || opacity < 1.0 || overlay;
-            let clip = crate::clip::raw(&item.clip, frame);
             // Path instances move every frame; others keep their layout.
             let moving = frame.path_instances(item.node);
             for (k, (local, tint)) in item.instances.iter().enumerate() {
@@ -3943,8 +3998,16 @@ impl MeshPass {
                     culled += 1;
                     continue;
                 }
+                #[cfg(feature = "motion-blur")]
+                let prev_model = self
+                    .prev_models
+                    .get(item.node as usize)
+                    .copied()
+                    .unwrap_or(model);
                 let raw = InstanceRaw {
                     model: model.to_cols_array_2d(),
+                    #[cfg(feature = "motion-blur")]
+                    prev_model: prev_model.to_cols_array_2d(),
                     tint: [
                         override_color[0] * tint[0],
                         override_color[1] * tint[1],
@@ -3957,7 +4020,6 @@ impl MeshPass {
                         if replace { 1.0 } else { 0.0 },
                         item.shadow_flags,
                     ],
-                    clip,
                 };
                 if transparent {
                     // Orthographic (2D) views sort by depth along the view,
@@ -4003,6 +4065,11 @@ impl MeshPass {
                     continue;
                 }
             }
+            #[cfg(feature = "motion-blur")]
+            let prev_model = b
+                .root
+                .and_then(|r| self.prev_models.get(r as usize).copied())
+                .unwrap_or(model);
             push_draw(
                 &mut self.draws,
                 b.mesh,
@@ -4011,6 +4078,8 @@ impl MeshPass {
             );
             self.instance_data.push(InstanceRaw {
                 model: model.to_cols_array_2d(),
+                #[cfg(feature = "motion-blur")]
+                prev_model: prev_model.to_cols_array_2d(),
                 tint: [1.0; 4],
                 params: [
                     b.material as f32,
@@ -4018,7 +4087,6 @@ impl MeshPass {
                     if b.packed { 2.0 } else { 0.0 },
                     b.flags,
                 ],
-                clip: [[0.0; 4]; 2],
             });
         }
         self.opaque_draws = self.draws.len();
@@ -4075,6 +4143,21 @@ impl MeshPass {
             }
         }
         self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
+        // Store current frame's model matrices for next frame's velocity.
+        #[cfg(feature = "motion-blur")]
+        {
+            self.prev_models.clear();
+            self.prev_models.resize(frame.world.len(), Mat4::IDENTITY);
+            for item in &self.items {
+                self.prev_models[item.node as usize] = frame.world[item.node as usize];
+            }
+            #[cfg(feature = "motion-graphics")]
+            for b in &self.batches {
+                if let Some(r) = b.root {
+                    self.prev_models[r as usize] = frame.world[r as usize];
+                }
+            }
+        }
         (
             self.draws.len() as u32,
             self.instance_data.len() as u32,
@@ -4447,8 +4530,11 @@ fn build_pipelines(
     wgpu::RenderPipeline,
     wgpu::RenderPipeline,
 ) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     let pipeline = |blend: bool, outline: bool| {
-        mesh_pipeline(device, module, pl, samples, blend, outline, false, false)
+        mesh_pipeline(
+            device, module, pl, samples, blend, outline, false, false, false,
+        )
     };
     (
         pipeline(false, false),
@@ -4464,9 +4550,12 @@ fn build_matte_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(device, module, pl, samples, false, false, true, false),
-        mesh_pipeline(device, module, pl, samples, true, false, true, false),
+        mesh_pipeline(
+            device, module, pl, samples, false, false, true, false, false,
+        ),
+        mesh_pipeline(device, module, pl, samples, true, false, true, false, false),
     )
 }
 
@@ -4478,9 +4567,14 @@ fn build_surface_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(device, module, pl, samples, false, false, false, false),
-        mesh_pipeline(device, module, pl, samples, true, false, false, false),
+        mesh_pipeline(
+            device, module, pl, samples, false, false, false, false, false,
+        ),
+        mesh_pipeline(
+            device, module, pl, samples, true, false, false, false, false,
+        ),
     )
 }
 
@@ -4492,8 +4586,11 @@ fn build_cutout_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(device, module, pl, samples, false, false, false, true),
+        mesh_pipeline(
+            device, module, pl, samples, false, false, false, true, false,
+        ),
         build_shadow_pipeline(device, module, pl, true),
     )
 }
@@ -4508,8 +4605,30 @@ fn mesh_pipeline(
     outline: bool,
     matte: bool,
     two_sided: bool,
+    _motion_blur_mrt: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 13 => Float32x2, 14 => Float32x4];
+
+    // Create target arrays as bindings to avoid temporary borrow errors
+    let outline_targets = [Some(wgpu::ColorTargetState {
+        format: HDR_FORMAT,
+        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        write_mask: wgpu::ColorWrites::ALL,
+    })];
+
+    let mrt_targets = [
+        Some(wgpu::ColorTargetState {
+            format: HDR_FORMAT,
+            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            write_mask: wgpu::ColorWrites::ALL,
+        }),
+        Some(wgpu::ColorTargetState {
+            format: wgpu::TextureFormat::Rg16Float,
+            blend: None,
+            write_mask: wgpu::ColorWrites::empty(),
+        }),
+    ];
+
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(match (blend, outline, matte) {
@@ -4564,11 +4683,14 @@ fn mesh_pipeline(
                     _ => "fs_mesh",
                 }),
                 compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
-                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                targets: if outline {
+                    // Outline shader returns a single vec4<f32>, not FsOut
+                    &outline_targets
+                } else {
+                    // Always provide 2 targets to match render pass with velocity_att
+                    // When motion blur is disabled, second target writes nothing
+                    &mrt_targets
+                },
             }),
             multiview_mask: None,
             cache: None,
@@ -4582,7 +4704,7 @@ fn build_shadow_pipeline(
     pl: &wgpu::PipelineLayout,
     mask: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 13 => Float32x2, 14 => Float32x4];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("shadow"),
         layout: Some(pl),

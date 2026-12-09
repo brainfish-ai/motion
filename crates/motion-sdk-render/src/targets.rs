@@ -12,6 +12,9 @@ pub struct Targets {
     /// Single-sample HDR color the scene resolves into.
     pub hdr: wgpu::TextureView,
     pub depth: wgpu::TextureView,
+    /// Per-object velocity (Rg16Float) for motion blur. Multisampled and resolve.
+    #[cfg(feature = "motion-blur")]
+    pub velocity: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
     /// Overlay nodes' color (multisampled view, resolve view), when the
     /// scene has any.
     #[cfg(feature = "stylise")]
@@ -70,6 +73,8 @@ pub struct TargetSpec {
     pub headless: bool,
     pub depth_sampled: bool,
     pub light: bool,
+    #[cfg(feature = "motion-blur")]
+    pub motion_blur: bool,
     #[cfg(feature = "stylise")]
     pub overlay: bool,
     /// Pixel-art composite target: art grid size and output format.
@@ -86,6 +91,8 @@ impl Targets {
             headless,
             depth_sampled,
             light,
+            #[cfg(feature = "motion-blur")]
+            motion_blur,
             #[cfg(feature = "stylise")]
             overlay,
             #[cfg(feature = "stylise")]
@@ -152,6 +159,30 @@ impl Targets {
             (ms, one)
         };
         let light = light.then(|| pair("light"));
+        #[cfg(feature = "motion-blur")]
+        let velocity = motion_blur.then(|| {
+            let ms = (samples > 1).then(|| {
+                view(tex(
+                    device,
+                    "velocity-msaa",
+                    sw,
+                    sh,
+                    samples,
+                    wgpu::TextureFormat::Rg16Float,
+                    U::RENDER_ATTACHMENT,
+                ))
+            });
+            let one = view(tex(
+                device,
+                "velocity",
+                sw,
+                sh,
+                1,
+                wgpu::TextureFormat::Rg16Float,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ));
+            (ms, one)
+        });
         #[cfg(feature = "stylise")]
         let overlay = overlay.then(|| pair("overlay"));
         let output = headless.then(|| {
@@ -199,6 +230,8 @@ impl Targets {
             msaa,
             hdr,
             depth,
+            #[cfg(feature = "motion-blur")]
+            velocity,
             light,
             #[cfg(feature = "stylise")]
             overlay,

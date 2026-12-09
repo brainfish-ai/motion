@@ -1,0 +1,68 @@
+{
+  "camera": {
+    "position": [0, 2, 6],
+    "target": [0, 0, 0],
+    "fov": 40
+  },
+  "lighting": { "rig": "studio_soft" },
+  "environment": { "background": { "solid": "#0a0c14" } },
+  "post": {
+    "bloom": 0.6,
+    "exposure": 0.2,
+    "tone_mapping": "neutral",
+    "motion_blur": { "shutter": 0.5, "samples": 16 }
+  },
+  "materials": {
+    "red": { "preset": "glossy_plastic", "color": "#ff3366", "emissive_intensity": 0.3 },
+    "cyan": { "preset": "glossy_plastic", "color": "#00ddff", "emissive_intensity": 0.3 },
+    "yellow": { "preset": "glossy_plastic", "color": "#ffcc00", "emissive_intensity": 0.2 },
+    "ground": { "preset": "matte_clay", "color": "#1a1c24" }
+  },
+  "nodes": {
+    "spinner": {
+      "transform": { "position": [-2, 0.5, 0] }
+    },
+    "box1": {
+      "parent": "spinner",
+      "mesh": {
+        "geometry": { "box": { "size": [1, 1, 1] } },
+        "material": "red"
+      }
+    },
+    "sphere1": {
+      "transform": { "position": [0, 0.6, 0] },
+      "mesh": {
+        "geometry": { "sphere": { "radius": 0.6 } },
+        "material": "cyan"
+      }
+    },
+    "torus1": {
+      "transform": { "position": [2, 0.5, 0] },
+      "mesh": {
+        "geometry": { "torus": { "radius": 0.5, "tube": 0.15 } },
+        "material": "yellow"
+      }
+    },
+    "ground": {
+      "transform": { "position": [0, -0.5, 0] },
+      "mesh": {
+        "geometry": { "plane": { "size": [12, 12] } },
+        "material": "ground"
+      }
+    }
+  },
+  "timeline": {
+    "duration": 2,
+    "loop": "loop",
+    "tracks": {
+      "spinner": {
+        "target": "spinner",
+        "property": "rotation",
+        "keyframes": [
+          {"t": 0, "value": [0, 0, 0], "easing": "linear"},
+          {"t": 2, "value": [0, 360, 0]}
+        ]
+      }
+    }
+  }
+}
