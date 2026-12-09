@@ -109,15 +109,6 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
     // Sandy floor (compacted dust and grit)
     sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
     
-    // DEBUG: Bright emissive material for t80 test cube
-    debug_emissive: {
-      color: "#ff00ff",
-      emissive: "#ff00ff",
-      unlit: true,
-      roughness: 1.0,
-      metalness: 0,
-    },
-    
     // Decal materials (alpha-masked overlays)
     ...(scene.textures && scene.textures.decal_soot ? {
       decal_soot: {
@@ -211,12 +202,6 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
   
   scene.nodes = {
     ...scene.nodes,
-    
-    // DEBUG: Emissive cube at camera t80 position to test if rendering works
-    debug_t80_cube: {
-      transform: { position: [0, 20.2, -66.53], scale: [0.5, 0.5, 0.5] },
-      mesh: { geometry: { box: {} }, material: "debug_emissive" },
-    },
     
     torch_holder: {
       parent: playerNode,
@@ -348,31 +333,6 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         color: "#ffcc88" as Color,
         intensity: 38.0,
         range: 15,
-      },
-    },
-    // Additional lights VERY close to camera at t80 [0, 20.2, -66.53]
-    chamber_near_1: {
-      point: {
-        position: [-1, 20.2, -66] as Vec3, // 1m left and slight ahead of camera
-        color: "#ffcc88" as Color,
-        intensity: 50.0,
-        range: 12,
-      },
-    },
-    chamber_near_2: {
-      point: {
-        position: [1, 20.2, -66] as Vec3, // 1m right and slight ahead of camera
-        color: "#ffcc88" as Color,
-        intensity: 50.0,
-        range: 12,
-      },
-    },
-    chamber_near_3: {
-      point: {
-        position: [0, 21, -67] as Vec3, // Above and slightly behind camera
-        color: "#ffd499" as Color,
-        intensity: 45.0,
-        range: 10,
       },
     },
     // Minimal ambient for night - torch does the work
@@ -507,12 +467,12 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
     // reflections: "night" causes per-face red/green tint (renderer bug)
     // Using "none" to avoid the tint
     reflections: "none",
-    // NO FOG - testing if fog is blocking King's Chamber lights
-    // fog: {
-    //   color: "#1a1410" as Color, // Dark warm fog
-    //   density: quality === "high" ? 0.05 : 0.07, // Minimal fog for King's Chamber
-    //   scatter: quality === "high" ? 0.85 : 0.6, // Strong torch glow through fog
-    // },
+    // Atmospheric fog - balanced for passages and chamber
+    fog: {
+      color: "#1a1410" as Color, // Dark warm fog
+      density: quality === "high" ? 0.08 : 0.10, // Balanced fog density
+      scatter: quality === "high" ? 0.85 : 0.6, // Strong torch glow through fog
+    },
   };
   
   // TODO: Add floating dust motes in torch light (need to place in world space,

@@ -23,7 +23,12 @@
         "haze": 0.15
       }
     },
-    "reflections": "none"
+    "reflections": "none",
+    "fog": {
+      "color": "#1a1410",
+      "density": 0.08,
+      "scatter": 0.85
+    }
   },
   "materials": {
     "limestone": {
@@ -91,13 +96,6 @@
       "metallic_roughness_map": {
         "texture": "sand_roughness"
       },
-      "metalness": 0
-    },
-    "debug_emissive": {
-      "color": "#ff00ff",
-      "emissive": "#ff00ff",
-      "unlit": true,
-      "roughness": 1,
       "metalness": 0
     },
     "torch_wood": {
@@ -33540,26 +33538,6 @@
         ]
       }
     },
-    "debug_t80_cube": {
-      "transform": {
-        "position": [
-          0,
-          20.2,
-          -66.53
-        ],
-        "scale": [
-          0.5,
-          0.5,
-          0.5
-        ]
-      },
-      "mesh": {
-        "geometry": {
-          "box": {}
-        },
-        "material": "debug_emissive"
-      }
-    },
     "torch_holder": {
       "parent": "player",
       "transform": {
@@ -33778,42 +33756,6 @@
           "color": "#ffcc88",
           "intensity": 38,
           "range": 15
-        }
-      },
-      "chamber_near_1": {
-        "point": {
-          "position": [
-            -1,
-            20.2,
-            -66
-          ],
-          "color": "#ffcc88",
-          "intensity": 50,
-          "range": 12
-        }
-      },
-      "chamber_near_2": {
-        "point": {
-          "position": [
-            1,
-            20.2,
-            -66
-          ],
-          "color": "#ffcc88",
-          "intensity": 50,
-          "range": 12
-        }
-      },
-      "chamber_near_3": {
-        "point": {
-          "position": [
-            0,
-            21,
-            -67
-          ],
-          "color": "#ffd499",
-          "intensity": 45,
-          "range": 10
         }
       },
       "ambient": {
