@@ -1,9 +1,9 @@
 {
   "camera": {
-    "position": [0, 2, 8],
+    "position": [0, 2, 6],
     "target": [0, 0, 0],
-    "fov": 35,
-    "move": { "preset": "orbit", "duration": 4, "easing": "linear" }
+    "fov": 40,
+    "move": { "preset": "orbit", "duration": 3, "easing": "linear" }
   },
   "lighting": { "rig": "studio_soft" },
   "environment": { "background": { "solid": "#0a0c14" } },
@@ -14,66 +14,38 @@
     "motion_blur": { "shutter": 0.5, "samples": 16 }
   },
   "materials": {
-    "red": { "preset": "plastic", "color": "#ff3366", "emissive_intensity": 0.3 },
-    "cyan": { "preset": "plastic", "color": "#00ddff", "emissive_intensity": 0.3 },
-    "yellow": { "preset": "plastic", "color": "#ffcc00", "emissive_intensity": 0.2 }
+    "red": { "preset": "glossy_plastic", "color": "#ff3366", "emissive_intensity": 0.3 },
+    "cyan": { "preset": "glossy_plastic", "color": "#00ddff", "emissive_intensity": 0.3 },
+    "yellow": { "preset": "glossy_plastic", "color": "#ffcc00", "emissive_intensity": 0.2 },
+    "ground": { "preset": "matte_clay", "color": "#1a1c24" }
   },
   "nodes": {
-    "spinner": {
-      "transform": { "position": [-2, 0, 0] },
+    "box1": {
+      "transform": { "position": [-2, 0.5, 0] },
       "mesh": {
-        "geometry": { "box": { "width": 2, "height": 0.3, "depth": 0.3 } },
+        "geometry": { "box": { "size": [1, 1, 1] } },
         "material": "red"
       }
     },
-    "bouncer": {
+    "sphere1": {
+      "transform": { "position": [0, 0.6, 0] },
       "mesh": {
         "geometry": { "sphere": { "radius": 0.6 } },
         "material": "cyan"
       }
     },
-    "orbiter": {
-      "transform": { "position": [2.5, 0, 0] },
+    "torus1": {
+      "transform": { "position": [2, 0.5, 0] },
       "mesh": {
         "geometry": { "torus": { "radius": 0.5, "tube": 0.15 } },
         "material": "yellow"
       }
     },
     "ground": {
-      "transform": { "position": [0, -1.5, 0] },
+      "transform": { "position": [0, -0.5, 0] },
       "mesh": {
-        "geometry": { "plane": { "width": 12, "height": 12 } },
-        "material": { "preset": "matte", "color": "#1a1c24" }
-      }
-    }
-  },
-  "timeline": {
-    "duration": 4,
-    "tracks": {
-      "spinner": {
-        "rotation": {
-          "keys": [
-            { "time": 0, "value": [0, 0, 0] },
-            { "time": 4, "value": [0, 720, 0], "easing": "linear" }
-          ]
-        }
-      },
-      "bouncer": {
-        "position": {
-          "keys": [
-            { "time": 0, "value": [0, 0, 0], "easing": "ease_in_out_sine" },
-            { "time": 2, "value": [0, 3, 0], "easing": "ease_in_out_sine" },
-            { "time": 4, "value": [0, 0, 0] }
-          ]
-        }
-      },
-      "orbiter": {
-        "rotation": {
-          "keys": [
-            { "time": 0, "value": [0, 0, 0] },
-            { "time": 4, "value": [0, 0, 360], "easing": "linear" }
-          ]
-        }
+        "geometry": { "plane": { "size": [12, 12] } },
+        "material": "ground"
       }
     }
   }
