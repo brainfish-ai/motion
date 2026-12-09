@@ -196,6 +196,21 @@
         ]
       }
     },
+    "hat": {
+      "color": "#144d55",
+      "roughness": 0.98,
+      "sheen": 0.4,
+      "sheen_color": "#88ccdd",
+      "sheen_roughness": 0.65,
+      "normal_map": {
+        "texture": "knit_teal_normal",
+        "repeat": [
+          8,
+          8
+        ]
+      },
+      "normal_scale": 0.6
+    },
     "pom": {
       "color": "#f8ead0",
       "roughness": 1,
@@ -640,7 +655,7 @@
             "mesh": "hat"
           }
         },
-        "material": "knit",
+        "material": "hat",
         "cast_shadows": false
       }
     },

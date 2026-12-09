@@ -431,8 +431,8 @@ const short = film({
     stucco_cream_ao: { src: "/showcase/pip-nb3/tex/512/stucco_cream_ao.jpg" },
     roof_dome_albedo: { src: "/showcase/pip-nb3/tex/512/roof_dome_albedo.jpg" },
     roof_dome_normal: { src: "/showcase/pip-nb3/tex/1k/roof_dome_normal.png" },
-    wood_door_painted_albedo: { src: "/showcase/pip-nb3/tex/512/wood_door_painted_albedo.jpg" },
-    wood_door_painted_normal: { src: "/showcase/pip-nb3/tex/1k/wood_door_painted_normal.png" },
+    wood_door_painted_albedo: { src: "/showcase/pip-nb3/tex/512/wood_fence_albedo.jpg" },
+    wood_door_painted_normal: { src: "/showcase/pip-nb3/tex/1k/wood_fence_normal.png" },
   };
 
 // The title card floats in front of the end-card camera, drawn over the look.
