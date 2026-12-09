@@ -107,6 +107,8 @@ export interface DemoCard {
   hint?: string
   /** A film made with film(): show its shot and beat strip (the example's `timeline` export). */
   film?: boolean
+  /** Music played in step with the scene clock; off until the reader turns sound on. */
+  music?: string
   credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
 }
 
@@ -181,6 +183,17 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   const [filmData, setFilmData] = useState<FilmTimelineData | null>(null)
   // The scrub readout follows playback, not only seeks.
   usePlayhead(player, playing && ready, () => sceneRef.current.timeline, setTime, duration)
+  // Music (demos with `music`): an <audio> element kept in step with the
+  // scene clock. Browsers only start sound after a click, so it starts off.
+  const music = useRef<HTMLAudioElement>(null)
+  const [soundOn, setSoundOn] = useState(false)
+  useEffect(() => {
+    const a = music.current
+    if (!a) return
+    if (!soundOn || !playing || !ready) { a.pause(); return }
+    if (Math.abs(a.currentTime - time) > 0.3) a.currentTime = time
+    if (a.paused && !(a.duration <= time)) void a.play().catch(() => setSoundOn(false))
+  }, [soundOn, playing, ready, time, shown?.music])
 
   const follow = useRef<(() => void) | null>(null)
   const tween = useRef<ReturnType<typeof morphTweener> | null>(null)
@@ -499,7 +512,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         </div>
       </div>
       <div className="demo-bar demo-hud">
-        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button><label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
+        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
         {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
           {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
@@ -513,6 +526,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
           <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>
         </div>}
       </div>
+      {shown?.music && <audio ref={music} src={shown.music} preload="none" />}
       {shown?.film && filmData && <FilmStrip film={filmData} time={time} disabled={!ready} onSeek={jump} />}
       {shown?.orbit && <p className="px-5 pt-3 muted demo-hint demo-hint-line">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset · F for full screen</p>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>

@@ -2,6 +2,13 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: Pyramid torch walk demo
+
+- `/demos/pyramid-torch-walk`: a first-person, torch-lit walk into the Great Pyramid of Giza as it stood newly finished (about 2560 BCE), on the real route at the published sizes, from the north face at night to the coffer in the King's Chamber. Stone, sky and flame images from Nano Banana 3 and an original Eleven Music score; prompts in `apps/docs/public/showcase/pyramid-torch-walk/LICENSE.md`. No engine changes.
+- The demo stage plays a demo's `music` (a new optional field in `apps/docs/lib/demos.mjs`) in step with the scene, behind a Sound button that starts off.
+
 ## 0.1.6 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.6 on npm. This release is a website fix: every demo now has its own page, and links to the site show a preview image. No engine, spec or API changes: existing scenes render as in 0.1.5.
