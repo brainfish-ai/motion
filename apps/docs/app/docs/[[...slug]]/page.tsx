@@ -12,6 +12,7 @@ import { source } from "@/lib/source"
 import { learnJsonLd } from "@/lib/learn.mjs"
 import { frontmatter } from "@/lib/markdown.mjs"
 import { docsRoot } from "@/lib/schema.mjs"
+import { openGraphFor, twitterFor } from "@/lib/og"
 
 const site = "https://motionsdk.dev"
 
@@ -145,8 +146,8 @@ export async function generateMetadata(props: {
       keywords: learn.fm.keywords,
       alternates: { canonical: page.url },
       openGraph: { type: "article", title: page.data.title, description: page.data.description, url: page.url, images, publishedTime: learn.fm.published, modifiedTime: learn.fm.updated ?? learn.fm.published },
-      twitter: { card: "summary_large_image", title: page.data.title, description: page.data.description, images: [learn.image] },
+      twitter: { card: "summary_large_image", site: "@usemotionsdk", title: page.data.title, description: page.data.description, images: [learn.image] },
     }
   }
-  return { title: page.data.title, description: page.data.description, alternates: { canonical: page.url }, openGraph: { title: page.data.title, description: page.data.description, url: page.url } }
+  return { title: page.data.title, description: page.data.description, alternates: { canonical: page.url }, openGraph: openGraphFor({ title: page.data.title, description: page.data.description, url: page.url }), twitter: twitterFor({ title: page.data.title, description: page.data.description }) }
 }

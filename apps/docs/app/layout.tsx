@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
 import { Analytics } from "@/components/analytics"
+import { openGraphFor, twitterFor } from "@/lib/og"
 import "./global.css"
 
 const DESCRIPTION =
@@ -23,8 +24,8 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
-  openGraph: { title: "Motion SDK", description: DESCRIPTION, siteName: "Motion SDK", type: "website" },
-  twitter: { card: "summary", site: "@usemotionsdk", title: "Motion SDK", description: DESCRIPTION },
+  openGraph: openGraphFor({ title: "Motion SDK", description: DESCRIPTION }),
+  twitter: twitterFor({ title: "Motion SDK", description: DESCRIPTION }),
 }
 
 export default function Layout({ children }: { children: ReactNode }) {

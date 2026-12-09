@@ -2,13 +2,15 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Metadata } from "next"
 import { PromptLibrary, type PromptItem } from "@/components/prompt-library"
+import { openGraphFor, twitterFor } from "@/lib/og"
 import { artDirection, categories, promptText, prompts, shareText, siteUrl } from "@/lib/prompts.mjs"
 
 export const metadata: Metadata = {
   title: "Prompts",
   description: "Copy-paste prompts that make an AI agent build a 3D scene with Motion SDK: product shots, charts, games, generative art, physics, worlds, motion graphics and slides. Every prompt shares one art direction and has a verified reference scene you can play.",
   alternates: { canonical: "/prompts" },
-  openGraph: { url: "/prompts" },
+  openGraph: openGraphFor({ url: "/prompts", title: "Prompts · Motion SDK" }),
+  twitter: twitterFor({ title: "Prompts · Motion SDK" }),
 }
 
 const github = "https://github.com/brainfish-ai/motion/blob/main/examples/ts/prompts"
