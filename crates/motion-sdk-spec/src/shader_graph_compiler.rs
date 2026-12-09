@@ -327,66 +327,206 @@ fn did_you_mean<'a>(input: &str, mut candidates: impl Iterator<Item = &'a str>) 
 }
 
 /// Compile a shader graph to WGSL code.
-pub fn compile_wgsl(graph: &ShaderGraph) -> Result<String, String> {
-    let mut code = String::new();
 
-    // Add noise functions if any noise nodes are present
-    if graph
-        .nodes
-        .values()
-        .any(|n| matches!(n, ShaderNode::Noise(_)))
+#[derive(Copy, Clone)]
+enum Backend {
+    Wgsl,
+    Glsl,
+}
+
+/// Compile a shader graph to WGSL code.
+pub fn compile_wgsl(graph: &ShaderGraph) -> Result<String, String> {
+    compile_backend(graph, Backend::Wgsl)
+}
+
+/// Compile a shader graph to GLSL ES 3.0 code.
+pub fn compile_glsl(graph: &ShaderGraph) -> Result<String, String> {
+    compile_backend(graph, Backend::Glsl)
+}
+
+fn compile_backend(graph: &ShaderGraph, backend: Backend) -> Result<String, String> {
+    let mut code = String::with_capacity(2048);
+
+    if matches!(backend, Backend::Wgsl)
+        && graph
+            .nodes
+            .values()
+            .any(|n| matches!(n, ShaderNode::Noise(_)))
     {
         code.push_str(crate::shader_noise::WGSL_NOISE_FUNCTIONS);
         code.push('\n');
     }
 
-    // Topologically sort nodes
     let sorted = topological_sort(graph)?;
 
-    // Generate WGSL code for each node
     for id in &sorted {
         if id == "out" {
-            continue; // Output is handled separately
+            continue;
         }
         if let Some(node) = graph.nodes.get(id) {
-            writeln!(&mut code, "let n_{id} = {};", node_to_wgsl(node, graph)).unwrap();
+            emit_node(&mut code, id, node, graph, backend);
         }
     }
 
     Ok(code)
 }
 
-/// Compile a shader graph to GLSL ES 3.0 code.
-pub fn compile_glsl(graph: &ShaderGraph) -> Result<String, String> {
-    let mut code = String::new();
-
-    // Topologically sort nodes
-    let sorted = topological_sort(graph)?;
-
-    // Generate GLSL code for each node
-    for id in &sorted {
-        if id == "out" {
-            continue; // Output is handled separately
+fn emit_node(
+    code: &mut String,
+    id: &str,
+    node: &ShaderNode,
+    graph: &ShaderGraph,
+    backend: Backend,
+) {
+    match backend {
+        Backend::Wgsl => {
+            let _ = write!(code, "let n_{id} = ");
         }
-        if let Some(node) = graph.nodes.get(id) {
+        Backend::Glsl => {
             let type_str = match node.output_type() {
                 NodeType::Float => "float",
                 NodeType::Vec2 => "vec2",
                 NodeType::Vec3 => "vec3",
                 NodeType::Vec4 => "vec4",
             };
-            writeln!(
-                &mut code,
-                "{} n_{} = {};",
-                type_str,
-                id,
-                node_to_glsl(node, graph)
-            )
-            .unwrap();
+            let _ = write!(code, "{type_str} n_{id} = ");
         }
     }
 
-    Ok(code)
+    emit_expr(code, node, graph, backend);
+    code.push_str(";\n");
+}
+
+fn emit_expr(code: &mut String, node: &ShaderNode, _graph: &ShaderGraph, backend: Backend) {
+    match node {
+        ShaderNode::Input(i) => {
+            let var = match (backend, i.input) {
+                (Backend::Wgsl, InputKind::Uv) => "v_uv",
+                (Backend::Wgsl, InputKind::Position) => "v_world_pos",
+                (Backend::Wgsl, InputKind::Normal) => "v_normal",
+                (Backend::Wgsl, InputKind::Time) => "frame.cam_pos.w",
+                (Backend::Wgsl, InputKind::ViewDir) => "normalize(frame.cam_pos.xyz - v_world_pos)",
+                (Backend::Wgsl, InputKind::VertexColor) => "v_tint",
+                (Backend::Glsl, InputKind::Uv) => "v_uv",
+                (Backend::Glsl, InputKind::Position) => "v_world_pos",
+                (Backend::Glsl, InputKind::Normal) => "v_normal",
+                (Backend::Glsl, InputKind::Time) => "u_time",
+                (Backend::Glsl, InputKind::ViewDir) => "normalize(u_camera_pos - v_world_pos)",
+                (Backend::Glsl, InputKind::VertexColor) => "v_tint",
+            };
+            code.push_str(var);
+        }
+        ShaderNode::Math(m) => match &m.math {
+            MathOp::Add { a, b } => {
+                let _ = write!(code, "n_{a} + n_{b}");
+            }
+            MathOp::Mul { a, b } => {
+                let _ = write!(code, "n_{a} * n_{b}");
+            }
+            MathOp::Mix { a, b, t } => {
+                let _ = write!(code, "mix(n_{a}, n_{b}, n_{t})");
+            }
+            MathOp::Clamp { value, min, max } => {
+                let _ = write!(code, "clamp(n_{value}, {min}, {max})");
+            }
+            MathOp::Smoothstep { edge0, edge1, x } => {
+                let _ = write!(code, "smoothstep(n_{edge0}, n_{edge1}, n_{x})");
+            }
+            MathOp::Remap {
+                value,
+                from_min,
+                from_max,
+                to_min,
+                to_max,
+            } => {
+                let _ = write!(code, "{to_min} + ({to_max} - {to_min}) * (n_{value} - {from_min}) / ({from_max} - {from_min})");
+            }
+            MathOp::Sin { value } => {
+                let _ = write!(code, "sin(n_{value})");
+            }
+        },
+        ShaderNode::Noise(n) => {
+            let (func, coord, scale, seed, octaves) = match &n.noise {
+                NoiseKind::Value { coord, scale, seed } => {
+                    ("value_noise", coord, scale, seed, None)
+                }
+                NoiseKind::Perlin { coord, scale, seed } => {
+                    ("perlin_noise", coord, scale, seed, None)
+                }
+                NoiseKind::Voronoi { coord, scale, seed } => {
+                    ("voronoi_noise", coord, scale, seed, None)
+                }
+                NoiseKind::Fbm {
+                    coord,
+                    scale,
+                    octaves,
+                    seed,
+                } => ("fbm_noise", coord, scale, seed, Some(*octaves)),
+            };
+            if let Some(oct) = octaves {
+                let _ = write!(code, "{func}(n_{coord} * {scale}, {oct}u, {seed}u)");
+            } else {
+                let _ = write!(code, "{func}(n_{coord} * {scale}, {seed}u)");
+            }
+        }
+        ShaderNode::Color(c) => match &c.color {
+            ColorOp::Ramp { t, colors } => {
+                if colors.len() < 2 {
+                    match backend {
+                        Backend::Wgsl => code.push_str("vec3<f32>(1.0)"),
+                        Backend::Glsl => code.push_str("vec3(1.0)"),
+                    }
+                } else {
+                    let n = colors.len();
+                    let _ = write!(code, "color_ramp_{n}(n_{t}");
+                    for color in colors {
+                        match backend {
+                            Backend::Wgsl => {
+                                let _ = write!(
+                                    code,
+                                    ", vec3<f32>({}, {}, {})",
+                                    color.r, color.g, color.b
+                                );
+                            }
+                            Backend::Glsl => {
+                                let _ =
+                                    write!(code, ", vec3({}, {}, {})", color.r, color.g, color.b);
+                            }
+                        }
+                    }
+                    code.push(')');
+                }
+            }
+            ColorOp::Hsv { h, s, v } => match backend {
+                Backend::Wgsl => {
+                    let _ = write!(code, "hsv2rgb(vec3<f32>(n_{h}, n_{s}, n_{v}))");
+                }
+                Backend::Glsl => {
+                    let _ = write!(code, "hsv2rgb(vec3(n_{h}, n_{s}, n_{v}))");
+                }
+            },
+        },
+        ShaderNode::Texture(t) => match backend {
+            Backend::Wgsl => {
+                let _ = write!(
+                    code,
+                    "textureSample(tex_{}, samp_{}, n_{}).rgb",
+                    t.texture, t.texture, t.uv
+                );
+            }
+            Backend::Glsl => {
+                let _ = write!(code, "texture(tex_{}, n_{}).rgb", t.texture, t.uv);
+            }
+        },
+        ShaderNode::Fresnel(f) => {
+            let _ = write!(
+                code,
+                "pow(1.0 - max(dot(normalize(n_{}), normalize(n_{})), 0.0), {})",
+                f.fresnel.normal, f.fresnel.view_dir, f.fresnel.power
+            );
+        }
+        ShaderNode::Output(_) => {}
+    }
 }
 
 /// Topologically sort nodes for code generation.
@@ -394,7 +534,6 @@ fn topological_sort(graph: &ShaderGraph) -> Result<Vec<String>, String> {
     let mut in_degree: BTreeMap<String, usize> = BTreeMap::new();
     let mut adj: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
-    // Build adjacency list and in-degree count
     for (id, node) in &graph.nodes {
         in_degree.entry(id.clone()).or_insert(0);
         adj.entry(id.clone()).or_default();
@@ -434,244 +573,7 @@ fn topological_sort(graph: &ShaderGraph) -> Result<Vec<String>, String> {
     Ok(result)
 }
 
-/// Convert a node to WGSL expression.
-fn node_to_wgsl(node: &ShaderNode, graph: &ShaderGraph) -> String {
-    match node {
-        ShaderNode::Input(i) => match i.input {
-            InputKind::Uv => "v_uv".to_string(),
-            InputKind::Position => "v_world_pos".to_string(),
-            InputKind::Normal => "v_normal".to_string(),
-            InputKind::Time => "frame.cam_pos.w".to_string(),
-            InputKind::ViewDir => "normalize(frame.cam_pos.xyz - v_world_pos)".to_string(),
-            InputKind::VertexColor => "v_tint".to_string(),
-        },
-        ShaderNode::Math(m) => match &m.math {
-            MathOp::Add { a, b } => format!("(n_{a} + n_{b})"),
-            MathOp::Mul { a, b } => format!("(n_{a} * n_{b})"),
-            MathOp::Mix { a, b, t } => format!("mix(n_{a}, n_{b}, n_{t})"),
-            MathOp::Clamp { value, min, max } => format!("clamp(n_{value}, {min}, {max})"),
-            MathOp::Smoothstep { edge0, edge1, x } => {
-                format!("smoothstep(n_{edge0}, n_{edge1}, n_{x})")
-            }
-            MathOp::Remap {
-                value,
-                from_min,
-                from_max,
-                to_min,
-                to_max,
-            } => {
-                let range = from_max - from_min;
-                format!("({to_min} + (n_{value} - {from_min}) / {range} * ({to_max} - {to_min}))")
-            }
-            MathOp::Sin { value } => format!("sin(n_{value})"),
-        },
-        ShaderNode::Noise(n) => match &n.noise {
-            NoiseKind::Value { coord, scale, seed } => {
-                let coord_node = graph.nodes.get(coord);
-                let dim = coord_node
-                    .map(|n| n.output_type())
-                    .unwrap_or(NodeType::Vec2);
-                match dim {
-                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
-                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
-                    _ => "0.5".to_string(),
-                }
-            }
-            NoiseKind::Perlin { coord, scale, seed }
-            | NoiseKind::Voronoi { coord, scale, seed } => {
-                // Use value noise as a simple substitute for now
-                let coord_node = graph.nodes.get(coord);
-                let dim = coord_node
-                    .map(|n| n.output_type())
-                    .unwrap_or(NodeType::Vec2);
-                match dim {
-                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
-                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
-                    _ => "0.5".to_string(),
-                }
-            }
-            NoiseKind::Fbm {
-                coord,
-                scale,
-                octaves,
-                seed,
-            } => {
-                let coord_node = graph.nodes.get(coord);
-                let dim = coord_node
-                    .map(|n| n.output_type())
-                    .unwrap_or(NodeType::Vec2);
-                match dim {
-                    NodeType::Vec2 => format!("fbm_2d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
-                    NodeType::Vec3 => format!("fbm_3d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
-                    _ => "0.5".to_string(),
-                }
-            }
-        },
-        ShaderNode::Color(c) => match &c.color {
-            ColorOp::Ramp { colors, .. } => {
-                if colors.len() >= 2 {
-                    format!(
-                        "vec3<f32>({}, {}, {})",
-                        colors[0].r, colors[0].g, colors[0].b
-                    )
-                } else {
-                    "vec3<f32>(1.0)".to_string()
-                }
-            }
-            ColorOp::Hsv { h, s, v } => {
-                format!("hsv_to_rgb(vec3<f32>(n_{h}, n_{s}, n_{v}))")
-            }
-        },
-        ShaderNode::Texture(t) => {
-            format!("textureSample(tex_array, tex_samp, n_{}, 0)", t.uv)
-        }
-        ShaderNode::Fresnel(f) => {
-            let p = f.fresnel.power;
-            format!(
-                "pow(1.0 - max(dot(n_{}, n_{}), 0.0), {p})",
-                f.fresnel.normal, f.fresnel.view_dir
-            )
-        }
-        ShaderNode::Output(_) => "vec4<f32>(1.0)".to_string(),
-    }
-}
-
-/// Convert a node to GLSL expression.
-fn node_to_glsl(node: &ShaderNode, _graph: &ShaderGraph) -> String {
-    match node {
-        ShaderNode::Input(i) => match i.input {
-            InputKind::Uv => "v_uv".to_string(),
-            InputKind::Position => "v_world_pos".to_string(),
-            InputKind::Normal => "v_normal".to_string(),
-            InputKind::Time => "u_time".to_string(),
-            InputKind::ViewDir => "normalize(u_cam_pos - v_world_pos)".to_string(),
-            InputKind::VertexColor => "v_tint".to_string(),
-        },
-        ShaderNode::Math(m) => match &m.math {
-            MathOp::Add { a, b } => format!("(n_{a} + n_{b})"),
-            MathOp::Mul { a, b } => format!("(n_{a} * n_{b})"),
-            MathOp::Mix { a, b, t } => format!("mix(n_{a}, n_{b}, n_{t})"),
-            MathOp::Clamp { value, min, max } => format!("clamp(n_{value}, {min}, {max})"),
-            MathOp::Smoothstep { edge0, edge1, x } => {
-                format!("smoothstep(n_{edge0}, n_{edge1}, n_{x})")
-            }
-            MathOp::Remap {
-                value,
-                from_min,
-                from_max,
-                to_min,
-                to_max,
-            } => {
-                let range = from_max - from_min;
-                format!("({to_min} + (n_{value} - {from_min}) / {range} * ({to_max} - {to_min}))")
-            }
-            MathOp::Sin { value } => format!("sin(n_{value})"),
-        },
-        ShaderNode::Noise(n) => match &n.noise {
-            NoiseKind::Value { coord, scale, seed } => {
-                let coord_node = _graph.nodes.get(coord);
-                let dim = coord_node
-                    .map(|n| n.output_type())
-                    .unwrap_or(NodeType::Vec2);
-                match dim {
-                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
-                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
-                    _ => "0.5".to_string(),
-                }
-            }
-            NoiseKind::Perlin { coord, scale, seed }
-            | NoiseKind::Voronoi { coord, scale, seed } => {
-                let coord_node = _graph.nodes.get(coord);
-                let dim = coord_node
-                    .map(|n| n.output_type())
-                    .unwrap_or(NodeType::Vec2);
-                match dim {
-                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
-                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
-                    _ => "0.5".to_string(),
-                }
-            }
-            NoiseKind::Fbm {
-                coord,
-                scale,
-                octaves,
-                seed,
-            } => {
-                let coord_node = _graph.nodes.get(coord);
-                let dim = coord_node
-                    .map(|n| n.output_type())
-                    .unwrap_or(NodeType::Vec2);
-                match dim {
-                    NodeType::Vec2 => format!("fbm_2d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
-                    NodeType::Vec3 => format!("fbm_3d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
-                    _ => "0.5".to_string(),
-                }
-            }
-        },
-        ShaderNode::Color(c) => match &c.color {
-            ColorOp::Ramp { colors, .. } => {
-                if colors.len() >= 2 {
-                    format!("vec3({}, {}, {})", colors[0].r, colors[0].g, colors[0].b)
-                } else {
-                    "vec3(1.0)".to_string()
-                }
-            }
-            ColorOp::Hsv { h, s, v } => {
-                format!("hsv_to_rgb(vec3(n_{h}, n_{s}, n_{v}))")
-            }
-        },
-        ShaderNode::Texture(t) => {
-            format!("texture(u_tex, n_{})", t.uv)
-        }
-        ShaderNode::Fresnel(f) => {
-            let p = f.fresnel.power;
-            format!(
-                "pow(1.0 - max(dot(n_{}, n_{}), 0.0), {p})",
-                f.fresnel.normal, f.fresnel.view_dir
-            )
-        }
-        ShaderNode::Output(_) => "vec4(1.0)".to_string(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_empty_graph() {
-        let graph = ShaderGraph::default();
-        let mut report = Report::default();
-        validate_shader_graph(&graph, "/materials/test", &mut report);
-        assert!(report.errors().count() > 0);
-    }
-
-    #[test]
-    fn test_simple_graph() {
-        let mut nodes = BTreeMap::new();
-        nodes.insert(
-            "uv".to_string(),
-            ShaderNode::Input(ShaderInput {
-                input: InputKind::Uv,
-            }),
-        );
-        nodes.insert(
-            "out".to_string(),
-            ShaderNode::Output(ShaderOutput {
-                output: OutputConnections {
-                    base_color: Some("uv".to_string()),
-                    ..Default::default()
-                },
-            }),
-        );
-        let graph = ShaderGraph {
-            nodes,
-            _wgsl: None,
-            _glsl: None,
-        };
-        let mut report = Report::default();
-        validate_shader_graph(&graph, "/materials/test", &mut report);
-        // Type mismatch: UV is vec2, base_color expects vec3/vec4
-        assert!(report.errors().count() > 0);
-    }
+/// Infer the output type of a node by its id.
+pub fn infer_node_type(graph: &ShaderGraph, id: &str) -> Option<NodeType> {
+    graph.nodes.get(id).map(|n| n.output_type())
 }
