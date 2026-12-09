@@ -282,11 +282,13 @@ fn box_box(c1: Vec3, a1: &[Vec3; 3], h1: Vec3, c2: Vec3, a2: &[Vec3; 3], h2: Vec
         let r2 = h2.x * a2[0].dot(l).abs() + h2.y * a2[1].dot(l).abs() + h2.z * a2[2].dot(l).abs();
         best = best.max(d.dot(l).abs() - r1 - r2);
     };
-    for i in 0..3 {
-        test(a1[i]);
-        test(a2[i]);
-        for j in 0..3 {
-            test(a1[i].cross(a2[j]));
+    for (x, y) in a1.iter().zip(a2.iter()) {
+        test(*x);
+        test(*y);
+    }
+    for x in a1 {
+        for y in a2 {
+            test(x.cross(*y));
         }
     }
     best
