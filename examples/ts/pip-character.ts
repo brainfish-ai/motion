@@ -312,19 +312,19 @@ export function pipEyes(): Uint8Array {
 /** Where the docs site serves the files (apps/docs/public/showcase/pip). */
 export const PIP = "/showcase/pip";
 
-/** Pip's materials: enhanced sheen on knit/fuzz/denim, clearcoat on eyes/vinyl, subsurface for skin. */
+/** Pip's materials with NB3 textures: knit, denim, vinyl from the asset pack. */
 export const pipMaterials: Record<string, Material> = {
-  skin: { color: "#f2b894", roughness: 0.52, sheen: 0.42, sheen_color: "#ffdcc8", sheen_roughness: 0.58, metalness: 0.02, map: { repeat: [1, 1] } },
+  skin: { color: "#f2b894", roughness: 0.52, sheen: 0.42, sheen_color: "#ffdcc8", sheen_roughness: 0.58, metalness: 0.02 },
   nose: { color: "#ed9f80", roughness: 0.48, sheen: 0.38, sheen_color: "#ffdcc8", metalness: 0.02 },
   blush: { color: "#fa9b90", roughness: 0.72, sheen: 0.25, sheen_color: "#ffc4b8" },
   mouth: { color: "#52182a", roughness: 0.42, clearcoat: 0.3, clearcoat_roughness: 0.35 },
   brows: { color: "#52302a", roughness: 0.82, sheen: 0.15, sheen_color: "#8a6a5a" },
-  eyes: { color: "#1a141f", roughness: 0.14, clearcoat: 1, clearcoat_roughness: 0.03, metalness: 0.05 },
-  knit: { color: "#207768", roughness: 0.98, sheen: 1, sheen_color: "#a8f8de", sheen_roughness: 0.42, map: { repeat: [8, 8] } },
+  eyes: { color: "#4a3228", roughness: 0.16, clearcoat: 1, clearcoat_roughness: 0.04, metalness: 0.02 },
+  knit: { color: "#ffffff", roughness: 0.98, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.42, map: { texture: "knit_teal", repeat: [8, 8] }, normal_map: { texture: "knit_teal", repeat: [8, 8], scale: 0.6 }, ao_map: { texture: "knit_teal", repeat: [8, 8] } },
   pom: { color: "#f8ead0", roughness: 1, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.32 },
-  sweater: { color: "#e8653c", roughness: 0.94, sheen: 0.88, sheen_color: "#ffcaa8", sheen_roughness: 0.48, map: { repeat: [6, 6] } },
-  denim: { color: "#2f3e6a", roughness: 0.88, sheen: 0.42, sheen_color: "#a0b8ff", sheen_roughness: 0.65, map: { repeat: [5, 5] } },
-  vinyl: { color: "#f4b848", roughness: 0.32, clearcoat: 1, clearcoat_roughness: 0.09, metalness: 0.08 },
+  sweater: { color: "#ffffff", roughness: 0.94, sheen: 0.88, sheen_color: "#ffffff", sheen_roughness: 0.48, map: { texture: "knit_orange", repeat: [6, 6] }, normal_map: { texture: "knit_orange", repeat: [6, 6], scale: 0.7 }, ao_map: { texture: "knit_orange", repeat: [6, 6] } },
+  denim: { color: "#ffffff", roughness: 0.88, sheen: 0.42, sheen_color: "#ffffff", sheen_roughness: 0.65, map: { texture: "denim_blue", repeat: [5, 5] }, normal_map: { texture: "denim_blue", repeat: [5, 5], scale: 0.5 }, ao_map: { texture: "denim_blue", repeat: [5, 5] } },
+  vinyl: { color: "#ffffff", roughness: 0.32, clearcoat: 1, clearcoat_roughness: 0.09, metalness: 0.08, map: { texture: "shoe_yellow", repeat: [4, 4] }, roughness_map: { texture: "shoe_yellow", repeat: [4, 4] } },
 };
 
 /** Body parts and the material each one wears. */

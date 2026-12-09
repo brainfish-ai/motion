@@ -163,7 +163,7 @@ const short = film({
   seed: 7,
   canvas: { width: 1920, height: 1080, fps: 30 },
   environment: {
-    background: { sky: { zenith: "#4a98ea", horizon: "#ffe8c8", ground: "#82b068", sun: { azimuth: 138, elevation: 32, size: 1.2, intensity: 3.6, glow: 0.65, color: "#fff4d4" }, clouds: { coverage: 0.48, speed: 0.014, underlight: "#ffe4c0", shade: "#adbde2" }, haze: 0.28 } },
+    background: { image: "/showcase/pip-nb3/backdrops/garden_sky_hills_16x9.jpg" },
     reflections: "sky",
     fog: { density: 0.0055, color: "#e8f0f8" },
   },
@@ -413,8 +413,19 @@ const short = film({
   exports: { master: { preset: "x_16x9", seamless_loop: false } },
 });
 
-// The fox's fur normal map and iris gradient.
-short.scene.textures = { ...short.scene.textures, ...foxTextures };
+// The fox's fur textures and NB3 environment textures.
+short.scene.textures = {
+  ...short.scene.textures,
+  ...foxTextures,
+  grass_ground: { src: "/showcase/pip-nb3/tex/512/grass_ground_albedo.jpg" },
+  path_stone: { src: "/showcase/pip-nb3/tex/512/path_stone_albedo.jpg" },
+  wood_fence: { src: "/showcase/pip-nb3/tex/512/wood_fence_albedo.jpg" },
+  stucco_cream: { src: "/showcase/pip-nb3/tex/512/stucco_cream_albedo.jpg" },
+  bark_oak: { src: "/showcase/pip-nb3/tex/512/bark_oak_albedo.jpg" },
+  roof_dome: { src: "/showcase/pip-nb3/tex/512/roof_dome_albedo.jpg" },
+  wood_door_painted: { src: "/showcase/pip-nb3/tex/512/wood_door_painted_albedo.jpg" },
+  canvas_backpack: { src: "/showcase/pip-nb3/tex/512/canvas_backpack_albedo.jpg" },
+};
 
 // The title card floats in front of the end-card camera, drawn over the look.
 short.scene.nodes!.title = {
