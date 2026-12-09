@@ -203,3 +203,72 @@ fn camera_reaches_kings_chamber() {
         dist_50_65, dist_65_80
     );
 }
+
+#[test]
+fn camera_inside_kings_chamber_at_t80() {
+    let scene = load_pyramid_3d();
+    let timeline = &scene.timeline;
+    let eye_track = timeline
+        .tracks
+        .get("eye")
+        .expect("Timeline missing 'eye' track for camera position");
+
+    // Find camera position closest to t=80
+    let find_keyframe_at = |target_t: f64| -> [f32; 3] {
+        use motion_sdk_spec::timeline::AnimValue;
+        eye_track
+            .keyframes
+            .iter()
+            .min_by_key(|k| ((k.t - target_t).abs() * 1000.0) as i64)
+            .map(|k| match k.value {
+                AnimValue::Vec3(v) => v,
+                _ => panic!("Expected Vec3 for camera position"),
+            })
+            .expect("No keyframe found near target time")
+    };
+
+    let t80_pos = find_keyframe_at(80.0);
+
+    // King's Chamber bounds (from WORLD_LAYOUT):
+    // center: [0, ~20.2, ~-66.5], width: 10.5, height: 5.8, depth: 5.2
+    // AABB: x: [-5.25, 5.25], y: [17.3, 23.1], z: [-69.1, -64.0]
+    let chamber_min = [-5.25, 17.3, -69.1];
+    let chamber_max = [5.25, 23.1, -64.0];
+
+    eprintln!(
+        "Camera at t=80: [{:.2}, {:.2}, {:.2}]",
+        t80_pos[0], t80_pos[1], t80_pos[2]
+    );
+    eprintln!(
+        "King's Chamber AABB: x=[{:.2}, {:.2}], y=[{:.2}, {:.2}], z=[{:.2}, {:.2}]",
+        chamber_min[0],
+        chamber_max[0],
+        chamber_min[1],
+        chamber_max[1],
+        chamber_min[2],
+        chamber_max[2]
+    );
+
+    // Camera should be inside chamber with at least 0.5m clearance from walls
+    let clearance = 0.5;
+    assert!(
+        t80_pos[0] > chamber_min[0] + clearance && t80_pos[0] < chamber_max[0] - clearance,
+        "Camera x={:.2} outside King's Chamber x bounds [{:.2}, {:.2}] with {:.2}m clearance. Camera may be outside chamber or past path end.",
+        t80_pos[0], chamber_min[0] + clearance, chamber_max[0] - clearance, clearance
+    );
+    assert!(
+        t80_pos[1] > chamber_min[1] + clearance && t80_pos[1] < chamber_max[1] - clearance,
+        "Camera y={:.2} outside King's Chamber y bounds [{:.2}, {:.2}] with {:.2}m clearance. Camera may be outside chamber or past path end.",
+        t80_pos[1], chamber_min[1] + clearance, chamber_max[1] - clearance, clearance
+    );
+    assert!(
+        t80_pos[2] > chamber_min[2] + clearance && t80_pos[2] < chamber_max[2] - clearance,
+        "Camera z={:.2} outside King's Chamber z bounds [{:.2}, {:.2}] with {:.2}m clearance. Camera may be outside chamber or past path end.",
+        t80_pos[2], chamber_min[2] + clearance, chamber_max[2] - clearance, clearance
+    );
+
+    eprintln!(
+        "✓ Camera at t=80 is inside King's Chamber with {:.2}m clearance",
+        clearance
+    );
+}

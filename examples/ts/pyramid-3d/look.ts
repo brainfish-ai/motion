@@ -100,11 +100,17 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   scene.materials = {
     ...scene.materials,
     
-    // Tura limestone blocks (main wall material, boost normal strength and contrast)
-    limestone: createMaterial("limestone", "#c8b89a" as Color, 2.0, 0.85),
+    // Tura limestone blocks (main wall material, boost normal strength and contrast) - double-sided for interior viewing
+    limestone: {
+      ...createMaterial("limestone", "#c8b89a" as Color, 2.0, 0.85),
+      double_sided: true,
+    },
     
-    // Aswan granite (King's Chamber, polished)
-    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
+    // Aswan granite (King's Chamber, polished) - double-sided for interior viewing
+    granite: {
+      ...createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
+      double_sided: true,
+    },
     
     // Sandy floor (compacted dust and grit)
     sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
@@ -272,74 +278,42 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
   scene.lighting.rig = null; // No default rig - torchlit night with real falloff
   scene.lighting.lights = {
     ...scene.lighting.lights,
-    // Main torch - does the heavy lifting, creates pool of light near camera
+    // Main torch - short range with strong falloff for real darkness between lit areas
     torch: {
       spot: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 13.0, // Lower torch for darker passages
-        angle: 89,
-        penumbra: 0.72, // High falloff for dark torchlit feel
+        intensity: 10.0, // Moderate intensity
+        angle: 75, // Narrower cone
+        penumbra: 0.80, // Very strong falloff
         cast_shadows: true,
       },
     },
-    // NO fills in passages or antechamber - torch and minimal ambient only
-    // King's Chamber - lights at CORRECT y coordinates (chamber is at y:17-23 after gallery climb!)
-    chamber_center: {
+    // NO fills anywhere - only player torch and wall-mounted torches
+    // King's Chamber: Small wall-mounted torches (not giant fills)
+    chamber_torch_1: {
       point: {
-        position: [0, 23, -66.5] as Vec3, // Ceiling level (y:23)
-        color: "#ffcc88" as Color,
-        intensity: 50.0,
-        range: 20,
+        position: [-4, 20, -66.5] as Vec3, // Left wall
+        color: "#ffaa66" as Color,
+        intensity: 8.0,
+        range: 5.0,
       },
     },
-    chamber_floor: {
+    chamber_torch_2: {
       point: {
-        position: [0, 17.5, -66.5] as Vec3, // Floor level (y:17.3)
-        color: "#ffd499" as Color,
-        intensity: 45.0,
-        range: 18,
+        position: [4, 20, -66.5] as Vec3, // Right wall
+        color: "#ffaa66" as Color,
+        intensity: 8.0,
+        range: 5.0,
       },
     },
-    chamber_wall_left: {
-      point: {
-        position: [-4, 20, -66.5] as Vec3, // Left wall at camera height
-        color: "#ffcc88" as Color,
-        intensity: 40.0,
-        range: 16,
-      },
-    },
-    chamber_wall_right: {
-      point: {
-        position: [4, 20, -66.5] as Vec3, // Right wall at camera height
-        color: "#ffcc88" as Color,
-        intensity: 40.0,
-        range: 16,
-      },
-    },
-    chamber_front: {
-      point: {
-        position: [0, 20, -64.5] as Vec3, // Front area at camera height
-        color: "#ffcc88" as Color,
-        intensity: 38.0,
-        range: 15,
-      },
-    },
-    chamber_back: {
-      point: {
-        position: [0, 20, -68.5] as Vec3, // Back area at camera height
-        color: "#ffcc88" as Color,
-        intensity: 38.0,
-        range: 15,
-      },
-    },
-    // Minimal ambient for night - torch does the work
+    // Near-zero ambient inside for real darkness between torches
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.14, // Very low for dark torchlit night, high contrast
+        intensity: 0.08, // Near zero for true torch-only lighting
       },
     },
   };
@@ -467,11 +441,11 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
     // reflections: "night" causes per-face red/green tint (renderer bug)
     // Using "none" to avoid the tint
     reflections: "none",
-    // Atmospheric fog - balanced for passages and chamber
+    // Light fog for torch scatter, doesn't block darkness
     fog: {
       color: "#1a1410" as Color, // Dark warm fog
-      density: quality === "high" ? 0.08 : 0.10, // Balanced fog density
-      scatter: quality === "high" ? 0.85 : 0.6, // Strong torch glow through fog
+      density: quality === "high" ? 0.10 : 0.12, // Moderate for torch glow
+      scatter: quality === "high" ? 0.90 : 0.75, // Very strong torch scatter
     },
   };
   
@@ -481,15 +455,15 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.16 : 0.10, // Very low bloom to avoid washout
-    vignette: 0.54, // Strong darkening at edges for torchlit feel
+    bloom: quality === "high" ? 0.14 : 0.08, // Minimal bloom for torch highlights
+    vignette: 0.58, // Strong darkening at edges for torchlit feel
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.50, // Lower exposure for dark passages, chamber now has correct lights
+    exposure: 1.35, // Lower exposure for dark torchlit night
     grade: {
-      contrast: 1.78, // High contrast for torch pools vs darkness
-      saturation: 0.74, // Strong desaturation for aged stone
-      temperature: 0.92, // Cooler to avoid flat orange
+      contrast: 1.85, // Very high contrast for torch pools vs darkness
+      saturation: 0.70, // Strong desaturation for aged stone
+      temperature: 0.90, // Cooler to avoid flat orange
       tint: 0,
       split: 0,
     },

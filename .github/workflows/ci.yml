@@ -629,13 +629,23 @@ jobs:
           echo "=== Luminance measurements ===" | tee frames/measurements.txt
           failed=0
           for stage in 2.5 5 14 32 50 65 80; do
-            result=$(python3 measure_luminance.py frames/t${stage}.png)
-            echo "t${stage}: $result" | tee -a frames/measurements.txt
-            if ! python3 measure_luminance.py frames/t${stage}.png 2>/dev/null; then
-              echo "  FAIL: Outside target range (mean: 0.04-0.11, contrast: >=4.0)" | tee -a frames/measurements.txt
-              failed=1
+            if [ -f "frames/t${stage}.png" ]; then
+              # Run once, capture both output and exit code
+              set +e
+              result=$(python3 measure_luminance.py frames/t${stage}.png 2>&1)
+              exit_code=$?
+              set -e
+              
+              echo "t${stage}: $result" | tee -a frames/measurements.txt
+              if [ $exit_code -eq 0 ]; then
+                echo "  PASS" | tee -a frames/measurements.txt
+              else
+                echo "  FAIL: Outside target range (mean: 0.04-0.11, contrast: >=4.0)" | tee -a frames/measurements.txt
+                failed=1
+              fi
             else
-              echo "  PASS" | tee -a frames/measurements.txt
+              echo "t${stage}: ERROR - Frame not rendered" | tee -a frames/measurements.txt
+              failed=1
             fi
           done
           
