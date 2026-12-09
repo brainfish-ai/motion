@@ -186,7 +186,7 @@ Object.entries(batches).forEach(([batchName, instances]) => {
       material,
       cast_shadows: true,
       receive_shadows: true,
-      quantize: true, // Compress the mesh
+      quantize: true,
     }),
   };
   

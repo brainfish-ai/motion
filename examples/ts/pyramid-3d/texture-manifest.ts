@@ -163,7 +163,7 @@ export const NANO_BANANA_MANIFEST: PyramidTextureManifest = {
 /**
  * Active manifest (switch between DEFAULT and NANO_BANANA).
  */
-export const ACTIVE_MANIFEST = NANO_BANANA_MANIFEST;
+export const ACTIVE_MANIFEST = DEFAULT_MANIFEST; // TEST: Use CC0 assets
 
 /**
  * Resolve texture path with tier substitution.
