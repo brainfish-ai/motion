@@ -19,6 +19,7 @@ import {
 } from "./geometry-instanced.ts";
 import { batchInstances } from "./geometry-batched.ts";
 import { createCorridorSegmentMesh, createCorbelledGallerySegmentMesh } from "./geometry-corridor.ts";
+import { instancesToBoxNodes } from "./geometry-boxes.ts";
 import { WORLD_LAYOUT, getCollisionBoxes } from "./world-layout.ts";
 import { applyPyramidLook, type PyramidLookContext } from "./look.ts";
 import {
@@ -176,26 +177,21 @@ const nodes: Record<string, Node> = {};
 Object.entries(batches).forEach(([batchName, instances]) => {
   if (instances.length === 0) return;
   
-  const batchedMesh = batchInstances(sharedBlockMesh, instances);
   const material = batchName.includes("limestone") ? "limestone" 
     : batchName.includes("granite") ? "granite"
     : batchName.includes("floor") ? "sand"
     : "limestone";
   
-  nodes[batchName] = {
-    mesh: modelMesh(batchedMesh, {
-      material,
-      cast_shadows: true,
-      receive_shadows: true,
-      quantize: true,
-    }),
-  };
+  // Use built-in box primitives instead of batched GLB (textures work correctly)
+  const boxNodes = instancesToBoxNodes(instances, material, batchName);
+  Object.assign(nodes, boxNodes);
   
-  // Track for surface groups
-  if (material === "limestone") surfaceGroups.limestone.push(batchName);
-  else if (material === "granite") surfaceGroups.granite.push(batchName);
-  else if (material === "sand") surfaceGroups.floor.push(batchName);
-  else surfaceGroups.ceiling.push(batchName);
+  // Track for surface groups (add all individual box node IDs)
+  const boxNodeIds = Object.keys(boxNodes);
+  if (material === "limestone") surfaceGroups.limestone.push(...boxNodeIds);
+  else if (material === "granite") surfaceGroups.granite.push(...boxNodeIds);
+  else if (material === "sand") surfaceGroups.floor.push(...boxNodeIds);
+  else surfaceGroups.ceiling.push(...boxNodeIds);
 });
 
 // Ground plane
