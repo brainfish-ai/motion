@@ -1,89 +1,78 @@
 /**
- * VR panorama demo: depth-displaced 360° equirectangular panoramas for
- * immersive VR with true stereo and head-motion parallax. Works in WebXR
- * headsets, phone gyro + cardboard mode, and desktop drag-to-look.
- *
- *   node examples/ts/vr-panoramas.ts > examples/vr-panoramas.json
- *
- * Play with `createPlayer` or `createXRPlayer` from `@motion-sdk/core`.
+ * VR Panorama Morph: Starting from viral-x-loop, morphing toward panoramas
  */
-import { defineScene, mesh, track, key, type Node } from "@motion-sdk/scene";
+import { defineScene, key, mesh, text, track } from "@motion-sdk/scene";
 
-// Real 4K equirectangular panoramas with AI-generated depth maps
-// Generated with Nano Banana 3, depth from Depth Anything V2 Small (Apache-2.0)
-// See apps/playground/public/panoramas/PROVENANCE.md for full details
-const panoramas = [
-  { id: "scene1", name: "King's Chamber", color: "/panoramas/panorama_color_01.jpg", depth: "/panoramas/panorama_depth_01.png" },
-  { id: "scene2", name: "Giza at Night", color: "/panoramas/panorama_color_02.jpg", depth: "/panoramas/panorama_depth_02.png" },
-  { id: "scene3", name: "Rainforest Canyon", color: "/panoramas/panorama_color_03.jpg", depth: "/panoramas/panorama_depth_03.png" },
-  { id: "scene4", name: "Orbital Deck", color: "/panoramas/panorama_color_04.jpg", depth: "/panoramas/panorama_depth_04.png" },
-];
-
-// Create panorama sphere nodes
-// Note: For true depth displacement, vertices would be displaced based on depth map sampling
-// This demo uses textured spheres; depth displacement requires custom geometry or shader-based approach
-const nodes: Record<string, Node> = {};
-
-panoramas.forEach((pano, i) => {
-  // Create inverted sphere (view from inside)
-  // Radius of 40m clamps sky/space depth (which is pure white in depth maps)
-  nodes[pano.id] = {
-    // Start with only the first panorama visible
-    visible: i === 0,
-    mesh: mesh(
-      {
-        // High segment count for smooth panorama viewing
-        sphere: { radius: 40, segments: 96 },
-      },
-      {
-        material: pano.id,
-      }
-    ),
-  };
-});
-
-// Materials for each panorama
-const materials: Record<string, any> = {};
-panoramas.forEach((pano) => {
-  materials[pano.id] = {
-    color: "#ffffff",
-    map: { texture: pano.color },
-    // For real depth displacement, would use displacement_map
-    // For now, using regular texture mapping
-    roughness: 0.9,
-    unlit: true, // Panoramas are pre-lit photos
-    double_sided: true, // Required to see inside of sphere
-  };
-});
-
-// Particles removed to simplify the scene
-
-// Interactive scene switcher via state machine
-const scene = defineScene({
-  canvas: { width: 1920, height: 1080, fps: 60 },
+export const scene = defineScene({
+  version: "0.1",
+  meta: {
+    title: "VR Pano Morph",
+    description: "Morphing from viral-x-loop toward VR panoramas",
+  },
+  seed: 7,
+  canvas: { width: 1080, height: 1080, fps: 30 },
   camera: {
-    position: [0, 1.6, 0], // Standing height
-    target: [0, 1.6, -1],
-    fov: 75,
+    position: [0, 0, 0],
+    target: [0, 0, -1],
+    fov: 90,
   },
-  lighting: {
-    // Minimal lighting since panoramas are unlit
-    rig: null,
-  },
+  lighting: { rig: "neon_rim", rig_intensity: 1.1 },
   environment: {
-    background: { solid: "#000000" },
+    background: { radial_gradient: { inner: "#1a0b2e", outer: "#05030a" } },
+    reflections: "night",
   },
-  materials,
-  nodes,
-  timeline: {
-    duration: 20,
-    loop: "loop",
-    tracks: {
-      // Gentle rotation for auto-preview mode (disabled in VR)
-      camera_orbit: track("camera", "rotation", [
-        key(0, [0, 0, 0], "linear"),
-        key(20, [0, 360, 0]),
-      ]),
+  post: {
+    bloom: 1.2,
+    vignette: 0.35,
+    grain: 0.08,
+    chromatic_aberration: 0.15,
+    tone_mapping: "agx",
+    msaa: 4,
+  },
+  textures: {
+    pano_01: { src: "/panoramas/panorama_color_01.jpg", size: 4096 },
+    pano_02: { src: "/panoramas/panorama_color_02.jpg", size: 4096 },
+    pano_03: { src: "/panoramas/panorama_color_03.jpg", size: 4096 },
+    pano_04: { src: "/panoramas/panorama_color_04.jpg", size: 4096 },
+  },
+  materials: {
+    scene1: {
+      color: "#ffffff",
+      map: { texture: "pano_01" },
+      unlit: true,
+      double_sided: true,
+    },
+    scene2: {
+      color: "#ffffff",
+      map: { texture: "pano_02" },
+      unlit: true,
+      double_sided: true,
+    },
+    scene3: {
+      color: "#ffffff",
+      map: { texture: "pano_03" },
+      unlit: true,
+      double_sided: true,
+    },
+    scene4: {
+      color: "#ffffff",
+      map: { texture: "pano_04" },
+      unlit: true,
+      double_sided: true,
+    },
+  },
+  nodes: {
+    scene1: {
+      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene1" }),
+    },
+    scene2: {
+      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene2" }),
+    },
+    scene3: {
+      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene3" }),
+    },
+    scene4: {
+      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene4" }),
     },
   },
   state_machines: {
@@ -92,34 +81,34 @@ const scene = defineScene({
       states: {
         scene1: {
           set: [
-            { target: "scene1", property: "opacity" as const, value: 1 },
-            { target: "scene2", property: "opacity" as const, value: 0 },
-            { target: "scene3", property: "opacity" as const, value: 0 },
-            { target: "scene4", property: "opacity" as const, value: 0 },
+            { target: "scene1", property: "opacity", value: 1 },
+            { target: "scene2", property: "opacity", value: 0 },
+            { target: "scene3", property: "opacity", value: 0 },
+            { target: "scene4", property: "opacity", value: 0 },
           ],
         },
         scene2: {
           set: [
-            { target: "scene1", property: "opacity" as const, value: 0 },
-            { target: "scene2", property: "opacity" as const, value: 1 },
-            { target: "scene3", property: "opacity" as const, value: 0 },
-            { target: "scene4", property: "opacity" as const, value: 0 },
+            { target: "scene1", property: "opacity", value: 0 },
+            { target: "scene2", property: "opacity", value: 1 },
+            { target: "scene3", property: "opacity", value: 0 },
+            { target: "scene4", property: "opacity", value: 0 },
           ],
         },
         scene3: {
           set: [
-            { target: "scene1", property: "opacity" as const, value: 0 },
-            { target: "scene2", property: "opacity" as const, value: 0 },
-            { target: "scene3", property: "opacity" as const, value: 1 },
-            { target: "scene4", property: "opacity" as const, value: 0 },
+            { target: "scene1", property: "opacity", value: 0 },
+            { target: "scene2", property: "opacity", value: 0 },
+            { target: "scene3", property: "opacity", value: 1 },
+            { target: "scene4", property: "opacity", value: 0 },
           ],
         },
         scene4: {
           set: [
-            { target: "scene1", property: "opacity" as const, value: 0 },
-            { target: "scene2", property: "opacity" as const, value: 0 },
-            { target: "scene3", property: "opacity" as const, value: 0 },
-            { target: "scene4", property: "opacity" as const, value: 1 },
+            { target: "scene1", property: "opacity", value: 0 },
+            { target: "scene2", property: "opacity", value: 0 },
+            { target: "scene3", property: "opacity", value: 0 },
+            { target: "scene4", property: "opacity", value: 1 },
           ],
         },
       },
@@ -135,8 +124,19 @@ const scene = defineScene({
       ],
     },
   },
+  exports: {
+    x_square: {
+      preset: "x_1x1",
+      captions: [
+        { start: 0, end: 2.5, text: "One prompt.", style: "bold_pop" },
+        { start: 2.5, end: 6, text: "One TypeScript scene. Every format.", style: "bold_pop" },
+      ],
+    },
+    x_portrait: { preset: "x_9x16", framing: "contain" },
+    x_landscape: { preset: "x_16x9", framing: "cover" },
+    gif: { preset: "x_gif", quality: "standard" },
+    poster: { preset: "x_image", frame_time: 1.5 },
+  },
 });
 
 export default scene;
-
-if (import.meta.main) console.log(JSON.stringify(scene, null, 2));
