@@ -1,0 +1,683 @@
+{
+  "canvas": {
+    "width": 1600,
+    "height": 1000,
+    "fps": 60
+  },
+  "camera": {
+    "position": [
+      0,
+      1,
+      3.9
+    ],
+    "target": [
+      0,
+      0.8,
+      0
+    ],
+    "fov": 30
+  },
+  "environment": {
+    "background": {
+      "radial_gradient": {
+        "inner": "#e8d8c8",
+        "outer": "#b8d8f0"
+      }
+    },
+    "reflections": "studio"
+  },
+  "textures": {
+    "knit_teal_albedo": {
+      "src": "/showcase/pip-nb3/tex/512/knit_teal_albedo.jpg"
+    },
+    "knit_teal_normal": {
+      "src": "/showcase/pip-nb3/tex/1k/knit_teal_normal.png"
+    },
+    "knit_teal_ao": {
+      "src": "/showcase/pip-nb3/tex/512/knit_teal_ao.jpg"
+    },
+    "knit_orange_albedo": {
+      "src": "/showcase/pip-nb3/tex/512/knit_orange_albedo.jpg"
+    },
+    "knit_orange_normal": {
+      "src": "/showcase/pip-nb3/tex/1k/knit_orange_normal.png"
+    },
+    "knit_orange_ao": {
+      "src": "/showcase/pip-nb3/tex/512/knit_orange_ao.jpg"
+    },
+    "denim_blue_albedo": {
+      "src": "/showcase/pip-nb3/tex/512/denim_blue_albedo.jpg"
+    },
+    "denim_blue_normal": {
+      "src": "/showcase/pip-nb3/tex/1k/denim_blue_normal.png"
+    },
+    "denim_blue_ao": {
+      "src": "/showcase/pip-nb3/tex/512/denim_blue_ao.jpg"
+    },
+    "shoe_yellow_albedo": {
+      "src": "/showcase/pip-nb3/tex/512/shoe_yellow_albedo.jpg"
+    },
+    "shoe_yellow_roughness": {
+      "src": "/showcase/pip-nb3/tex/512/shoe_yellow_roughness.jpg"
+    },
+    "pedestal_clay_albedo": {
+      "src": "/showcase/pip-nb3/tex/512/pedestal_clay_albedo.jpg"
+    },
+    "pedestal_clay_normal": {
+      "src": "/showcase/pip-nb3/tex/1k/pedestal_clay_normal.png"
+    },
+    "pedestal_clay_ao": {
+      "src": "/showcase/pip-nb3/tex/512/pedestal_clay_ao.jpg"
+    }
+  },
+  "lighting": {
+    "rig": "studio_soft",
+    "rig_intensity": 0.65,
+    "shadows": {
+      "softness": 2.8,
+      "strength": 0.72,
+      "cascades": 2
+    },
+    "lights": {
+      "key": {
+        "directional": {
+          "direction": [
+            -0.6,
+            -1,
+            -0.5
+          ],
+          "intensity": 2.4,
+          "color": "#fff4e0",
+          "cast_shadows": true
+        }
+      },
+      "fill": {
+        "directional": {
+          "direction": [
+            0.7,
+            -0.2,
+            -0.4
+          ],
+          "intensity": 0.95,
+          "color": "#c2d5ff"
+        }
+      },
+      "rim": {
+        "directional": {
+          "direction": [
+            0.4,
+            -0.3,
+            1
+          ],
+          "intensity": 1.5,
+          "color": "#ffdeb8"
+        }
+      },
+      "bounce": {
+        "directional": {
+          "direction": [
+            0,
+            1,
+            0.3
+          ],
+          "intensity": 0.4,
+          "color": "#f5e6d3"
+        }
+      }
+    }
+  },
+  "materials": {
+    "skin": {
+      "color": "#f2b894",
+      "roughness": 0.52,
+      "sheen": 0.42,
+      "sheen_color": "#ffdcc8",
+      "sheen_roughness": 0.58,
+      "metalness": 0.02
+    },
+    "nose": {
+      "color": "#ed9f80",
+      "roughness": 0.48,
+      "sheen": 0.38,
+      "sheen_color": "#ffdcc8",
+      "metalness": 0.02
+    },
+    "blush": {
+      "color": "#fa9b90",
+      "roughness": 0.72,
+      "sheen": 0.25,
+      "sheen_color": "#ffc4b8"
+    },
+    "mouth": {
+      "color": "#52182a",
+      "roughness": 0.42,
+      "clearcoat": 0.3,
+      "clearcoat_roughness": 0.35
+    },
+    "brows": {
+      "color": "#52302a",
+      "roughness": 0.82,
+      "sheen": 0.15,
+      "sheen_color": "#8a6a5a"
+    },
+    "eyes": {
+      "color": "#4a3228",
+      "roughness": 0.16,
+      "clearcoat": 1,
+      "clearcoat_roughness": 0.04,
+      "metalness": 0.02
+    },
+    "knit": {
+      "color": "#6eb5b8",
+      "roughness": 0.98,
+      "sheen": 1,
+      "sheen_color": "#ffffff",
+      "sheen_roughness": 0.42,
+      "map": {
+        "texture": "knit_teal_albedo",
+        "repeat": [
+          8,
+          8
+        ]
+      },
+      "normal_map": {
+        "texture": "knit_teal_normal",
+        "repeat": [
+          8,
+          8
+        ]
+      },
+      "normal_scale": 0.6,
+      "occlusion_map": {
+        "texture": "knit_teal_ao",
+        "repeat": [
+          8,
+          8
+        ]
+      }
+    },
+    "pom": {
+      "color": "#f8ead0",
+      "roughness": 1,
+      "sheen": 1,
+      "sheen_color": "#ffffff",
+      "sheen_roughness": 0.32
+    },
+    "sweater": {
+      "color": "#ffffff",
+      "roughness": 0.94,
+      "sheen": 0.88,
+      "sheen_color": "#ffffff",
+      "sheen_roughness": 0.48,
+      "map": {
+        "texture": "knit_orange_albedo",
+        "repeat": [
+          6,
+          6
+        ]
+      },
+      "normal_map": {
+        "texture": "knit_orange_normal",
+        "repeat": [
+          6,
+          6
+        ]
+      },
+      "normal_scale": 0.7,
+      "occlusion_map": {
+        "texture": "knit_orange_ao",
+        "repeat": [
+          6,
+          6
+        ]
+      }
+    },
+    "denim": {
+      "color": "#ffffff",
+      "roughness": 0.88,
+      "sheen": 0.42,
+      "sheen_color": "#ffffff",
+      "sheen_roughness": 0.65,
+      "map": {
+        "texture": "denim_blue_albedo",
+        "repeat": [
+          5,
+          5
+        ]
+      },
+      "normal_map": {
+        "texture": "denim_blue_normal",
+        "repeat": [
+          5,
+          5
+        ]
+      },
+      "normal_scale": 0.5,
+      "occlusion_map": {
+        "texture": "denim_blue_ao",
+        "repeat": [
+          5,
+          5
+        ]
+      }
+    },
+    "vinyl": {
+      "color": "#ffffff",
+      "roughness": 0.32,
+      "clearcoat": 1,
+      "clearcoat_roughness": 0.09,
+      "metalness": 0.08,
+      "map": {
+        "texture": "shoe_yellow_albedo",
+        "repeat": [
+          4,
+          4
+        ]
+      },
+      "metallic_roughness_map": {
+        "texture": "shoe_yellow_roughness",
+        "repeat": [
+          4,
+          4
+        ]
+      }
+    },
+    "plinth": {
+      "color": "#ffffff",
+      "roughness": 0.75,
+      "metalness": 0.05,
+      "map": {
+        "texture": "pedestal_clay_albedo",
+        "repeat": [
+          4,
+          4
+        ]
+      },
+      "normal_map": {
+        "texture": "pedestal_clay_normal",
+        "repeat": [
+          4,
+          4
+        ]
+      },
+      "normal_scale": 0.6,
+      "occlusion_map": {
+        "texture": "pedestal_clay_ao",
+        "repeat": [
+          4,
+          4
+        ]
+      }
+    },
+    "halo": {
+      "color": "#a8d8f2",
+      "emissive": "#b5e0f8",
+      "emissive_intensity": 0.9,
+      "unlit": true
+    },
+    "glow": {
+      "color": "#ffecd2",
+      "emissive": "#ffecd2",
+      "emissive_intensity": 1.6,
+      "unlit": true
+    }
+  },
+  "nodes": {
+    "halo": {
+      "transform": {
+        "position": [
+          0,
+          1.05,
+          -1.65
+        ],
+        "rotation": [
+          90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 1.3,
+            "height": 0.01,
+            "segments": 64
+          }
+        },
+        "material": "halo",
+        "cast_shadows": false,
+        "receive_shadows": false
+      }
+    },
+    "glow": {
+      "transform": {
+        "position": [
+          0.15,
+          0.95,
+          -1.68
+        ],
+        "rotation": [
+          90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.65,
+            "height": 0.01,
+            "segments": 64
+          }
+        },
+        "material": "glow",
+        "cast_shadows": false,
+        "receive_shadows": false
+      }
+    },
+    "plinth": {
+      "transform": {
+        "position": [
+          0,
+          -0.045,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.68,
+            "height": 0.12,
+            "segments": 64
+          }
+        },
+        "material": "plinth",
+        "cast_shadows": false
+      }
+    },
+    "look_target": {
+      "transform": {
+        "position": [
+          0,
+          1.25,
+          1.6
+        ]
+      }
+    },
+    "body_target": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          1.6
+        ]
+      }
+    },
+    "pip": {
+      "constrain": [
+        {
+          "look_at": {
+            "at": "body_target",
+            "influence": 0.28
+          }
+        }
+      ]
+    },
+    "head": {
+      "parent": "pip",
+      "transform": {
+        "position": [
+          0,
+          0.93,
+          0
+        ]
+      },
+      "constrain": [
+        {
+          "look_at": {
+            "at": "look_target",
+            "influence": 0.8
+          }
+        }
+      ]
+    },
+    "eyes": {
+      "parent": "head",
+      "transform": {
+        "position": [
+          0,
+          0.27,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/eyes.glb",
+            "animation": {
+              "clip": "blink"
+            }
+          }
+        },
+        "material": "eyes"
+      },
+      "constrain": [
+        {
+          "look_at": {
+            "at": "look_target",
+            "influence": 0.3
+          }
+        }
+      ]
+    },
+    "body_torso": {
+      "parent": "pip",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/body.glb",
+            "mesh": "torso",
+            "animation": {
+              "clip": "idle",
+              "fade": 0.45
+            }
+          }
+        },
+        "material": "sweater"
+      }
+    },
+    "body_neck": {
+      "parent": "pip",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/body.glb",
+            "mesh": "neck",
+            "animation": {
+              "clip": "idle",
+              "fade": 0.45
+            }
+          }
+        },
+        "material": "skin"
+      }
+    },
+    "body_sleeves": {
+      "parent": "pip",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/body.glb",
+            "mesh": "sleeves",
+            "animation": {
+              "clip": "idle",
+              "fade": 0.45
+            }
+          }
+        },
+        "material": "sweater"
+      }
+    },
+    "body_hands": {
+      "parent": "pip",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/body.glb",
+            "mesh": "hands",
+            "animation": {
+              "clip": "idle",
+              "fade": 0.45
+            }
+          }
+        },
+        "material": "skin"
+      }
+    },
+    "body_legs": {
+      "parent": "pip",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/body.glb",
+            "mesh": "legs",
+            "animation": {
+              "clip": "idle",
+              "fade": 0.45
+            }
+          }
+        },
+        "material": "denim"
+      }
+    },
+    "body_shoes": {
+      "parent": "pip",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/body.glb",
+            "mesh": "shoes",
+            "animation": {
+              "clip": "idle",
+              "fade": 0.45
+            }
+          }
+        },
+        "material": "vinyl"
+      }
+    },
+    "head_head": {
+      "parent": "head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/head.glb",
+            "mesh": "head"
+          }
+        },
+        "material": "skin",
+        "cast_shadows": false
+      }
+    },
+    "head_nose": {
+      "parent": "head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/head.glb",
+            "mesh": "nose"
+          }
+        },
+        "material": "nose",
+        "cast_shadows": false
+      }
+    },
+    "head_cheeks": {
+      "parent": "head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/head.glb",
+            "mesh": "cheeks"
+          }
+        },
+        "material": "blush",
+        "cast_shadows": false
+      }
+    },
+    "head_mouth": {
+      "parent": "head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/head.glb",
+            "mesh": "mouth"
+          }
+        },
+        "material": "mouth",
+        "cast_shadows": false
+      }
+    },
+    "head_brows": {
+      "parent": "head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/head.glb",
+            "mesh": "brows"
+          }
+        },
+        "material": "brows",
+        "cast_shadows": false
+      }
+    },
+    "head_hat": {
+      "parent": "head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/head.glb",
+            "mesh": "hat"
+          }
+        },
+        "material": "knit",
+        "cast_shadows": false
+      }
+    },
+    "head_pom": {
+      "parent": "head",
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "/showcase/pip/head.glb",
+            "mesh": "pom"
+          }
+        },
+        "material": "pom",
+        "cast_shadows": false
+      }
+    }
+  },
+  "timeline": {
+    "duration": 600
+  },
+  "post": {
+    "tone_mapping": "agx",
+    "exposure": 0.08,
+    "msaa": 4,
+    "bloom": 0.22,
+    "bloom_threshold": 1.3,
+    "bloom_radius": 0.65,
+    "vignette": 0.14,
+    "mist": 0.05,
+    "grade": {
+      "contrast": 1.12,
+      "saturation": 1.28,
+      "temperature": 0.04,
+      "shadows": "#4a5878",
+      "highlights": "#fff0d8",
+      "split": 0.3
+    },
+    "grain": 0.015
+  }
+}
