@@ -1,9 +1,9 @@
 ---
 title: VR Panoramas
-description: Turn 360° equirectangular panoramas with depth maps into immersive VR experiences with true stereo and head-motion parallax
+description: Turn 360° equirectangular panoramas with depth maps into immersive VR experiences with head-motion parallax
 ---
 
-Create immersive VR experiences from 360° panoramas enhanced with depth maps. Motion SDK renders them as depth-displaced geometry for true stereo vision and head-motion parallax, delivering a more realistic sense of presence than flat skybox panoramas.
+Create immersive VR experiences from 360° panoramas enhanced with depth maps. Motion SDK renders them as depth-displaced geometry for head-motion parallax, delivering a more realistic sense of presence than flat skybox panoramas.
 
 ## Overview
 
@@ -12,8 +12,8 @@ The VR panorama system takes two inputs:
 - **Depth map**: Matching equirectangular depth (grayscale PNG, white=far, black=near)
 
 It generates a depth-displaced sphere mesh where each vertex is pushed inward or outward based on the depth map, creating 3D geometry that provides:
-- **True stereo**: Each eye sees slightly different parallax
-- **Head-motion parallax**: Small head movements reveal depth
+- **Head-motion parallax**: Small head movements reveal depth through the displaced geometry
+- **WebXR support**: Works with Quest, Vision Pro and other WebXR headsets
 - **Spatial audio hooks**: Position sound sources in 3D space
 
 ## Viewer Modes
