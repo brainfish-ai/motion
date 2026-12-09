@@ -202,7 +202,7 @@ fn wgsl_compilation() {
     };
 
     let wgsl = compile_wgsl(&graph).expect("compilation failed");
-    assert!(wgsl.contains("fbm_3d"));
+    assert!(wgsl.contains("fbm_noise"));
     assert!(wgsl.contains("n_pos"));
     assert!(wgsl.contains("n_noise"));
 }
@@ -243,7 +243,7 @@ fn glsl_compilation() {
     let glsl = compile_glsl(&graph).expect("compilation failed");
     assert!(glsl.contains("float n_time"));
     assert!(glsl.contains("float n_doubled"));
-    assert!(glsl.contains("n_time * n_time"));
+    assert!(glsl.contains("n_doubled=n_time*n_time"));
 }
 
 #[test]
