@@ -3,7 +3,7 @@
 #
 # Produces one tarball + SHA256 per architecture, uploaded as workflow artifacts:
 #   motion-sdk-render-macos-arm64   (Apple Silicon, built natively on macos-14)
-#   motion-sdk-render-macos-x86_64  (Intel, cross-compiled on macos-14; macos-13 runners are retired)
+#   motion-sdk-render-macos-x86_64  (Intel, cross-compiled on the arm64 runner)
 # On a published GitHub Release the same files are also attached to the release.
 #
 # The binary is the `motion-sdk` bin of the `motion-sdk-cli` crate. It uses the default
@@ -35,7 +35,7 @@ env:
 jobs:
   build:
     name: build (${{ matrix.arch }})
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     permissions:
       contents: write # attach the tarballs to a published release
