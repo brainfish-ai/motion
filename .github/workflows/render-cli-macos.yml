@@ -2,7 +2,7 @@
 # rendered on a Mac's GPU (Metal, through wgpu) without cloning the repo or installing Rust.
 #
 # Produces one tarball + SHA256 per architecture, uploaded as workflow artifacts:
-#   motion-sdk-render-macos-arm64   (Apple Silicon, built natively on macos-14)
+#   motion-sdk-render-macos-arm64   (Apple Silicon, built natively on macos-15)
 #   motion-sdk-render-macos-x86_64  (Intel, cross-compiled on the arm64 runner)
 # On a published GitHub Release the same files are also attached to the release.
 #
