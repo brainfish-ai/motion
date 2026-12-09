@@ -23,7 +23,7 @@
       "transform": { "position": [-2, 0.5, 0] }
     },
     "box1": {
-      "transform": { "parent": "spinner" },
+      "parent": "spinner",
       "mesh": {
         "geometry": { "box": { "size": [1, 1, 1] } },
         "material": "red"
