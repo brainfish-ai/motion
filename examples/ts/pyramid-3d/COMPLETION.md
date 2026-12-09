@@ -118,6 +118,8 @@ const scene = applyPyramidLook({
 3. `a0707ff` - Fix: use spot lights for torch shadows
 4. `b68b4c1` - Add comprehensive visual test report
 5. `b425039` - Update integration guide with real assets
+6. `04eacf3` - Add completion summary
+7. `fded41e` - Refactor: data-driven texture loading for NB3 assets
 
 **All commits**: Signed off as Ajain Vivek, conventional format
 
@@ -135,13 +137,26 @@ const scene = applyPyramidLook({
 - [x] No bundle size increase
 - [x] Early and frequent pushes (5 commits)
 
+## Data-Driven Asset System
+
+✅ **Texture manifest system** (`texture-manifest.ts`)  
+✅ **Drop-in ready** for Nano Banana 3 generated assets  
+✅ **CC0 stand-ins** currently active (ambientCG)  
+✅ **Switch manifests** via `ACTIVE_MANIFEST` toggle  
+
+**Current**: DEFAULT_MANIFEST (CC0 from ambientCG)  
+**Next**: NANO_BANANA_MANIFEST (when NB3 assets arrive)
+
+See `NANO_BANANA_ASSETS.md` for complete drop-in guide.
+
 ## Ready for STREAM A
 
 ✅ **API stable and documented**  
-✅ **Assets complete and licensed**  
+✅ **Assets complete and licensed** (CC0 stand-ins)  
 ✅ **Look system fully implemented**  
 ✅ **Testbed scene available**  
 ✅ **Integration guide written**  
+✅ **NB3 drop-in prepared** (manifest system ready)  
 
 STREAM A can now:
 1. Pull `cursor/pyramid-3d-look-0acd` branch
@@ -150,8 +165,16 @@ STREAM A can now:
 4. Test with real instanced masonry blocks
 5. Merge branches when geometry is ready
 
-## Next Steps (STREAM A or Post-Integration)
+## Next Steps
 
+### Immediate (Awaiting NB3 Assets)
+1. **Drop in Nano Banana 3 generated assets** when they arrive (~1 hour)
+2. **Switch manifest** to `NANO_BANANA_MANIFEST` in `texture-manifest.ts`
+3. **Review concept frames** (descending passage, Grand Gallery, King's Chamber)
+4. **Iterate on look** to match art direction from concept frames
+5. **Adjust lighting/materials** based on visual comparison
+
+### Integration (With STREAM A)
 1. Test with STREAM A's real geometry (instanced blocks, corbels, chambers)
 2. Verify material appearance on proper masonry (not just test boxes)
 3. Performance test on mid-range Android device
