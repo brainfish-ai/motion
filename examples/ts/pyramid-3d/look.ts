@@ -336,7 +336,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         target: [0, -0.3, -1] as Vec3, // Aimed slightly down and forward
         color: "#ff8833" as Color, // Warmer, more orange (concept frames)
         intensity: 2.4, // Higher intensity for stronger contrast
-        angle: 100, // Wide cone (almost omnidirectional)
+        angle: 85, // Wide cone (almost omnidirectional)
         penumbra: 0.6, // Soft edges
         cast_shadows: true,
       },
@@ -416,7 +416,7 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     grade: {
       contrast: 1.45, // Much higher contrast (deep blacks, bright highlights in concept frames)
       saturation: 0.85, // More desaturation for aged stone
-      temperature: 15, // Warmer (deep orange torch light)
+      temperature: 1.0, // Warmer (deep orange torch light)
       tint: 0,
       split: 0,
     },
