@@ -279,16 +279,16 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 4.5, // Increased for visibility
-        angle: 90,
+        intensity: 2.8, // Balanced to avoid blow-out in tight passages
+        angle: 89,
         penumbra: 0.5,
         cast_shadows: true,
       },
     },
     ambient: {
       ambient: {
-        color: "#a08870" as Color,
-        intensity: 0.8, // Much brighter ambient for readability
+        color: "#b89860" as Color,
+        intensity: 1.2, // Higher ambient to lift chambers to target luminance
       },
     },
   };
@@ -297,13 +297,13 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     strength: 0.95, // Stronger, darker shadows (concept frames show deep blacks)
   };
   
-  // Torch flicker animation (position jitter + flame scale pulse)
+  // Torch flicker animation (position jitter + flame scale pulse + intensity variation)
   const flickerTrack = track(
     "torch_light_node",
     "position",
     [key(0, [0, 0, 0] as Vec3)],
     {
-      wiggle: wiggle([0.03, 0.04, 0.03], { frequency: 8, seed: 11 }),
+      wiggle: wiggle([0.06, 0.08, 0.06], { frequency: 10, seed: 11 }), // Stronger, faster flicker
     }
   );
   
@@ -312,7 +312,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     "scale",
     [key(0, [1, 1, 1] as Vec3)],
     {
-      wiggle: wiggle([0.1, 0.15, 0.1], { frequency: 6, seed: 13 }),
+      wiggle: wiggle([0.25, 0.35, 0.25], { frequency: 8, seed: 13 }), // Much more visible scale variation
     }
   );
   
@@ -325,24 +325,24 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
 }
 
 function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
-  // Dark starry night sky for exterior
+  // Bright desert daytime for exterior visibility
   scene.environment = {
     background: {
       sky: {
-        zenith: "#050a15" as Color,
-        horizon: "#0d0f18" as Color,
-        ground: "#000000" as Color,
-        sun: null, // Night
-        clouds: null,
-        haze: 0.1,
+        zenith: "#87CEEB" as Color, // Bright blue sky
+        horizon: "#E0C090" as Color, // Sandy horizon
+        ground: "#c8a060" as Color, // Desert sand color
+        sun: { elevation: 60, azimuth: 220 }, // Afternoon sun
+        clouds: "sparse",
+        haze: 0.3,
       },
     },
-    reflections: "night",
-    // Dense atmospheric fog with strong light scatter (concept frames)
+    reflections: "day",
+    // Moderate fog for atmosphere without killing visibility
     fog: {
-      color: "#0a0604" as Color, // Darker, warmer fog
-      density: quality === "high" ? 0.15 : 0.18, // Much denser (concept frames show thick atmosphere)
-      scatter: quality === "high" ? 0.85 : 0.5, // Strong torch glow through fog
+      color: "#c8b89a" as Color, // Warm sandy fog matching interior
+      density: quality === "high" ? 0.08 : 0.10, // Lighter fog
+      scatter: quality === "high" ? 0.6 : 0.4, // Moderate scatter
     },
   };
   

@@ -226,9 +226,9 @@ beetleInstances.forEach((beetle, i) => {
       scale: beetle.scale,
     },
     mesh: {
-      geometry: { box: { size: [0.012, 0.004, 0.008] } }, // Small beetle box
+      geometry: { box: { size: [0.05, 0.015, 0.03] } }, // 5cm x 1.5cm x 3cm beetle
       material: "beetle",
-      cast_shadows: false,
+      cast_shadows: true,
       receive_shadows: true,
     },
   };
@@ -418,7 +418,7 @@ export const walk = {
   fov: 70,
   speed: 1.2, // Default walking speed
   yaw: 40, // Max yaw deviation from route
-  pitch: 25, // Max pitch deviation
+  pitch: 35, // Max pitch deviation from passage slope (absolute pitch stays reasonable)
   stages: [
     // Exterior approach
     {
