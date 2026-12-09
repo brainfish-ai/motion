@@ -233,13 +233,13 @@ beetleInstances.forEach((beetle, i) => {
     },
   };
   
-  // Scuttle animation: small random movement
+  // Scuttle animation: fast running movement along floor
   beetleTracks[`${beetleId}_scuttle`] = track(
     beetleId,
     "position",
     [key(0, beetle.position)],
     {
-      wiggle: wiggle([0.3, 0.02, 0.3], { frequency: 2 + (i % 3), seed: 100 + i }),
+      wiggle: wiggle([0.6, 0.03, 0.6], { frequency: 6 + (i % 4) * 2, seed: 100 + i }), // Faster, more visible movement
     }
   );
 });

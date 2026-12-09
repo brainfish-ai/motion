@@ -143,7 +143,9 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
     const right = norm([-ax[2], 0, ax[0]])
     // A little head bob while walking.
     const bob = fwd ? 0.018 * Math.sin(walked * 5.6) : 0
-    const eye: Vec3 = [0, 1, 2].map((i) => cur.origin[i] + ax[i] * s + right[i] * side + (i === 1 ? bob : 0)) as Vec3
+    // Eye height offset (1.65m for adult eye level, adjusted to keep floor ≤50% of frame)
+    const eyeHeight = 1.65
+    const eye: Vec3 = [0, 1, 2].map((i) => cur.origin[i] + ax[i] * s + right[i] * side + (i === 1 ? bob + eyeHeight : 0)) as Vec3
     // View direction: the stretch's direction turned by yaw (about up) and pitch.
     const baseYaw = Math.atan2(-ax[0], -ax[2]) / D
     const basePitch = Math.asin(Math.max(-1, Math.min(1, ax[1]))) / D

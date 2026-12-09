@@ -279,7 +279,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 1.4, // Reduced to compensate for reflections: none brightness jump
+        intensity: 3.5, // Increased for target luminance 40-110
         angle: 89,
         penumbra: 0.5,
         cast_shadows: true,
@@ -291,30 +291,47 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       point: {
         position: [0, 5, -45] as Vec3, // Middle of Grand Gallery (z: -31 to -58)
         color: "#ff9944" as Color,
-        intensity: 0.8, // Reduced for target luminance
-        range: 20,
+        intensity: 2.2, // Increased for target luminance
+        range: 25,
       },
     },
     fill_antechamber: {
       point: {
         position: [0, 2.5, -60] as Vec3, // Antechamber (z: -58 to -61)
-        color: "#ff9944" as Color,
-        intensity: 0.9,
-        range: 8,
+        color: "#ffa855" as Color,
+        intensity: 2.5, // Increased for visibility
+        range: 10,
       },
     },
     fill_chamber: {
       point: {
         position: [0, 4, -66] as Vec3, // King's Chamber center (z: -66)
-        color: "#ff9944" as Color,
-        intensity: 1.0,
-        range: 12,
+        color: "#ffaa66" as Color,
+        intensity: 3.0, // Increased for King's Chamber visibility
+        range: 15,
+      },
+    },
+    // Additional lights for King's Chamber (granite walls, sarcophagus)
+    chamber_accent_1: {
+      point: {
+        position: [-3, 3, -66] as Vec3,
+        color: "#ffaa66" as Color,
+        intensity: 1.5,
+        range: 8,
+      },
+    },
+    chamber_accent_2: {
+      point: {
+        position: [3, 3, -66] as Vec3,
+        color: "#ffaa66" as Color,
+        intensity: 1.5,
+        range: 8,
       },
     },
     ambient: {
       ambient: {
         color: "#6a4a2a" as Color,
-        intensity: 0.15, // Much lower to prevent blow-out
+        intensity: 0.35, // Increased from 0.15 for base visibility
       },
     },
   };
@@ -341,6 +358,9 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       wiggle: wiggle([0.25, 0.35, 0.25], { frequency: 8, seed: 13 }), // Much more visible scale variation
     }
   );
+  
+  // Note: Light intensity animation not supported by schema (tracks can only animate node/material properties)
+  // Increased base torch intensity (3.5) and emissive_intensity (6.0) to compensate
   
   if (!scene.timeline) scene.timeline = { duration: 10, tracks: {} };
   scene.timeline.tracks = {
@@ -384,7 +404,7 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     vignette: 0.4, // Stronger darkening at edges (concept frames)
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 0.6, // Reduced to compensate for reflections: none brightness jump (target 40-110 luminance)
+    exposure: 1.2, // Retuned for target luminance 40-110 at all stages
     grade: {
       contrast: 1.35, // High contrast (deep blacks, bright highlights)
       saturation: 0.85, // More desaturation for aged stone
