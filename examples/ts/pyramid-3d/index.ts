@@ -20,6 +20,13 @@ import {
 import { batchInstances } from "./geometry-batched.ts";
 import { WORLD_LAYOUT, getCollisionBoxes } from "./world-layout.ts";
 import { applyPyramidLook, type PyramidLookContext } from "./look.ts";
+import {
+  createScarabMesh,
+  generateBeetlePositions,
+  createBeetleMaterial,
+  batchBeetles,
+  type BeetleInstance,
+} from "./beetles.ts";
 
 const D2R = Math.PI / 180;
 
@@ -301,6 +308,7 @@ let scene: Scene = defineScene({
     floor: { color: "#d4a874", roughness: 0.9, metalness: 0 },
     ceiling: { color: "#c8b89a", roughness: 0.85, metalness: 0 },
     exterior: { color: "#1a1612", roughness: 1, metalness: 0 },
+    beetle: createBeetleMaterial(),
   },
   nodes,
   lighting: {
