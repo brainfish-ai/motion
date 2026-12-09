@@ -220,17 +220,39 @@ nodes.ground = {
 };
 
 // Scarab beetles - large, visible, moving in torch pools at t15 (z≈-5 to -15) and t32 (z≈-25 to -35)
+// Seeded RNG for deterministic placement (from beetles.ts)
+function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+}
+
 const beetleInstances: Array<{ position: Vec3; rotation: Vec3; scale: Vec3 }> = [];
+const rng = seededRandom(42);
+
+// Helper to calculate floor height along sloped descending passage
+const descendSlope = (passages[0].end.y - passages[0].start.y) / (passages[0].end.z - passages[0].start.z);
+const floorAtZ = (z: number): number => {
+  if (z >= passages[0].start.z) return 0; // Exterior floor
+  if (z >= passages[0].end.z) {
+    // Descending passage slope
+    return passages[0].start.y + (z - passages[0].start.z) * descendSlope + 0.015; // Beetle height offset
+  }
+  // Deeper in pyramid
+  return passages[0].end.y + 0.015;
+};
 
 // Beetles at entrance/early descending (t15, visible in walk view)
 // Place near z=-5 to -15 (entrance torch pools)
 for (let i = 0; i < 15; i++) {
   const z = -5 - (i / 15) * 10; // Spread from -5 to -15
   const x = (Math.sin(i * 2.1) * 0.4); // Lateral spread within passage
-  const baseY = 0.01; // Floor level
+  const y = floorAtZ(z); // Sample floor height along slope
   beetleInstances.push({
-    position: [x, baseY, z],
-    rotation: [0, Math.random() * 360, 0],
+    position: [x, y, z],
+    rotation: [0, rng() * 360, 0],
     scale: [1, 1, 1],
   });
 }
@@ -240,10 +262,10 @@ for (let i = 0; i < 15; i++) {
 for (let i = 0; i < 15; i++) {
   const z = -25 - (i / 15) * 10; // Spread from -25 to -35
   const x = (Math.sin(i * 1.7 + 1.0) * 0.4);
-  const baseY = passages[0].start.y + 0.01;
+  const y = floorAtZ(z); // Sample floor height along slope
   beetleInstances.push({
-    position: [x, baseY, z],
-    rotation: [0, Math.random() * 360, 0],
+    position: [x, y, z],
+    rotation: [0, rng() * 360, 0],
     scale: [1, 1, 1],
   });
 }
@@ -256,23 +278,26 @@ beetleInstances.forEach((beetle, i) => {
     transform: {
       position: beetle.position,
       rotation: beetle.rotation,
-      scale: beetle.scale,
+      scale: [15, 15, 15] as Vec3, // Scale up beetle mesh (original is ~1.2cm, scale to ~18cm)
     },
-    mesh: {
-      geometry: { box: { size: [0.20, 0.04, 0.12] } }, // 20cm × 4cm × 12cm - much larger and visible
+    mesh: modelMesh(createScarabMesh(), {
       material: "beetle",
       cast_shadows: true,
       receive_shadows: true,
-    },
+    }),
   };
   
   // Large keyframed scuttle paths for visible movement (show 2 frames 300ms apart with clear motion)
   const loopDuration = 0.8 + (i % 4) * 0.1; // Fast loops: 0.8-1.1s
-  const moveDistance = 0.8 + (i % 3) * 0.2; // Large movement: 0.8-1.2m
+  const moveDistance = 0.5 + (i % 3) * 0.15; // Movement: 0.5-0.8m (keep on floor)
   const angle = i * 0.618; // Golden angle
   const moveDir: Vec3 = [Math.sin(angle) * moveDistance, 0, Math.cos(angle) * moveDistance];
   
-  // 4-point path for more visible scuttling
+  // Calculate floor heights for movement path
+  const y1 = floorAtZ(beetle.position[2] + moveDir[2] * 0.5);
+  const y2 = floorAtZ(beetle.position[2] + moveDir[2]);
+  
+  // 4-point path for more visible scuttling (stays on floor)
   beetleTracks[`${beetleId}_scuttle`] = track(
     beetleId,
     "position",
@@ -280,12 +305,12 @@ beetleInstances.forEach((beetle, i) => {
       key(0, beetle.position, "linear"),
       key(loopDuration * 0.33, [
         beetle.position[0] + moveDir[0] * 0.5,
-        beetle.position[1],
+        y1,
         beetle.position[2] + moveDir[2] * 0.5,
       ] as Vec3, "linear"),
       key(loopDuration * 0.67, [
         beetle.position[0] + moveDir[0],
-        beetle.position[1],
+        y2,
         beetle.position[2] + moveDir[2],
       ] as Vec3, "linear"),
       key(loopDuration, beetle.position, "linear"),

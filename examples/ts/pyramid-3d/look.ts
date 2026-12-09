@@ -269,187 +269,103 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
   // Wide angle (100°) makes it behave like a point light but with shadow support
   if (!scene.lighting) scene.lighting = { rig: null, rig_intensity: 1.0, lights: {}, shadows: { softness: 1.0, strength: 1.0 } };
   
-  scene.lighting.rig = null; // No default rig
+  scene.lighting.rig = null; // No default rig - torchlit night with real falloff
   scene.lighting.lights = {
     ...scene.lighting.lights,
+    // Main torch - does the heavy lifting, creates pool of light near camera
     torch: {
       spot: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 20.0, // Massively increased for target luminance 40-110
+        intensity: 12.0, // Strong but with falloff for torch pool effect
         angle: 89,
-        penumbra: 0.5,
+        penumbra: 0.6, // Softer falloff
         cast_shadows: true,
       },
     },
-    // Entrance/exterior lights (t2.5 was 19, need 40+)
-    entrance_1: {
+    // NO exterior fills - torch and minimal ambient only in approach
+    // Grand Gallery chamber fills only (not passages)
+    gallery_fill_1: {
       point: {
-        position: [0, 4, -2] as Vec3,
-        color: "#ffc877" as Color,
-        intensity: 25.0,
-        range: 20,
+        position: [-1.5, 4, -45] as Vec3,
+        color: "#ff8833" as Color,
+        intensity: 8.0,
+        range: 12,
       },
     },
-    entrance_2: {
+    gallery_fill_2: {
       point: {
-        position: [0, 4, -6] as Vec3,
-        color: "#ffc877" as Color,
-        intensity: 25.0,
-        range: 20,
+        position: [1.5, 4, -45] as Vec3,
+        color: "#ff8833" as Color,
+        intensity: 8.0,
+        range: 12,
       },
     },
-    entrance_3: {
+    gallery_fill_3: {
       point: {
-        position: [0, 4, -10] as Vec3,
-        color: "#ffc877" as Color,
+        position: [0, 6, -50] as Vec3,
+        color: "#ff8833" as Color,
+        intensity: 10.0,
+        range: 15,
+      },
+    },
+    // Antechamber chamber fills only
+    antechamber_fill_1: {
+      point: {
+        position: [-0.6, 3, -60] as Vec3,
+        color: "#ffa044" as Color,
+        intensity: 12.0,
+        range: 8,
+      },
+    },
+    antechamber_fill_2: {
+      point: {
+        position: [0.6, 3, -60] as Vec3,
+        color: "#ffa044" as Color,
+        intensity: 12.0,
+        range: 8,
+      },
+    },
+    // King's Chamber - warm golden fills, distinct from antechamber
+    chamber_center: {
+      point: {
+        position: [0, 5, -66] as Vec3,
+        color: "#ffcc88" as Color, // Warmer golden tone
         intensity: 20.0,
         range: 18,
       },
     },
-    entrance_fill: {
-      ambient: {
-        color: "#a08870" as Color,
-        intensity: 1.5,
-      },
-    },
-    // Grand Gallery lights (t50 was 13.6, need 40+) - many bright torches
-    gallery_1: {
-      point: {
-        position: [-1.5, 5, -32] as Vec3,
-        color: "#ff9944" as Color,
-        intensity: 30.0,
-        range: 20,
-      },
-    },
-    gallery_2: {
-      point: {
-        position: [1.5, 5, -37] as Vec3,
-        color: "#ff9944" as Color,
-        intensity: 30.0,
-        range: 20,
-      },
-    },
-    gallery_3: {
-      point: {
-        position: [-1.5, 5, -42] as Vec3,
-        color: "#ff9944" as Color,
-        intensity: 30.0,
-        range: 20,
-      },
-    },
-    gallery_4: {
-      point: {
-        position: [1.5, 5, -47] as Vec3,
-        color: "#ff9944" as Color,
-        intensity: 30.0,
-        range: 20,
-      },
-    },
-    gallery_5: {
-      point: {
-        position: [-1.5, 5, -52] as Vec3,
-        color: "#ff9944" as Color,
-        intensity: 30.0,
-        range: 20,
-      },
-    },
-    gallery_6: {
-      point: {
-        position: [1.5, 5, -57] as Vec3,
-        color: "#ff9944" as Color,
-        intensity: 30.0,
-        range: 20,
-      },
-    },
-    // Antechamber lights (t65 was 15.6, need 40+)
-    antechamber_1: {
-      point: {
-        position: [-1, 3.5, -59] as Vec3,
-        color: "#ffa855" as Color,
-        intensity: 35.0,
-        range: 10,
-      },
-    },
-    antechamber_2: {
-      point: {
-        position: [1, 3.5, -59] as Vec3,
-        color: "#ffa855" as Color,
-        intensity: 35.0,
-        range: 10,
-      },
-    },
-    antechamber_3: {
-      point: {
-        position: [0, 3.8, -60] as Vec3,
-        color: "#ffa855" as Color,
-        intensity: 35.0,
-        range: 10,
-      },
-    },
-    antechamber_4: {
-      point: {
-        position: [0, 3.5, -61] as Vec3,
-        color: "#ffa855" as Color,
-        intensity: 35.0,
-        range: 10,
-      },
-    },
-    // King's Chamber lights (t80 was 15.6, need 40+) - very warm distinct golden accent
-    chamber_center: {
-      point: {
-        position: [0, 5.5, -66] as Vec3,
-        color: "#ffd9aa" as Color, // Very warm golden accent, distinct from antechamber
-        intensity: 50.0, // Much higher for visibility
-        range: 25,
-      },
-    },
     chamber_sarcophagus: {
       point: {
-        position: [-2, 2.5, -66] as Vec3, // Light on sarcophagus
-        color: "#ffe0bb" as Color, // Very warm, highly distinct accent
-        intensity: 45.0,
-        range: 12,
+        position: [-2, 2.5, -66] as Vec3,
+        color: "#ffd499" as Color, // Very warm, distinct
+        intensity: 15.0,
+        range: 10,
       },
     },
     chamber_wall_1: {
       point: {
-        position: [-4.5, 4.5, -63] as Vec3,
-        color: "#ffd9aa" as Color,
-        intensity: 30.0,
-        range: 15,
+        position: [-4, 4, -64] as Vec3,
+        color: "#ffcc88" as Color,
+        intensity: 12.0,
+        range: 12,
       },
     },
     chamber_wall_2: {
       point: {
-        position: [4.5, 4.5, -63] as Vec3,
-        color: "#ffd9aa" as Color,
-        intensity: 30.0,
-        range: 15,
+        position: [4, 4, -64] as Vec3,
+        color: "#ffcc88" as Color,
+        intensity: 12.0,
+        range: 12,
       },
     },
-    chamber_wall_3: {
-      point: {
-        position: [-4.5, 4.5, -69] as Vec3,
-        color: "#ffd9aa" as Color,
-        intensity: 30.0,
-        range: 15,
-      },
-    },
-    chamber_wall_4: {
-      point: {
-        position: [4.5, 4.5, -69] as Vec3,
-        color: "#ffd9aa" as Color,
-        intensity: 30.0,
-        range: 15,
-      },
-    },
+    // Minimal ambient for night - torch does the work
     ambient: {
       ambient: {
-        color: "#6a4a2a" as Color,
-        intensity: 2.0, // Much higher for base visibility everywhere
+        color: "#2a1a10" as Color,
+        intensity: 0.25, // Very low - torchlit night with real falloff
       },
     },
   };
@@ -528,12 +444,36 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     flameIntensityKeys.map(([t, intensity]) => key(t, intensity))
   );
   
-  if (!scene.timeline) scene.timeline = { duration: 10, tracks: {} };
+  // Torch wrap (glow around flame) emissive intensity flicker
+  const torchWrapIntensityKeys: Array<[number, number]> = [
+    [0.0, 0.5],
+    [0.07, 0.7],
+    [0.15, 0.4],
+    [0.23, 0.6],
+    [0.31, 0.45],
+    [0.39, 0.7],
+    [0.47, 0.55],
+    [0.55, 0.4],
+    [0.63, 0.65],
+    [0.71, 0.5],
+    [0.79, 0.7],
+    [0.87, 0.45],
+    [0.95, 0.6],
+  ];
+  
+  const torchWrapIntensityTrack = track(
+    "torch_head",
+    "emissive_intensity",
+    torchWrapIntensityKeys.map(([t, intensity]) => key(t, intensity))
+  );
+  
+  if (!scene.timeline) scene.timeline = { duration: 100, tracks: {}, loop: "loop" };
   scene.timeline.tracks = {
     ...scene.timeline.tracks,
     torch_flicker: flickerTrack,
     flame_scale: flameScaleTrack,
     flame_intensity: flameIntensityTrack,
+    torch_wrap_intensity: torchWrapIntensityTrack,
   };
 }
 
@@ -571,11 +511,11 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     vignette: 0.4, // Stronger darkening at edges (concept frames)
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.2, // Retuned for target luminance 40-110 at all stages
+    exposure: 2.0, // Higher exposure for torchlit night to reach 40-110 luminance
     grade: {
-      contrast: 1.35, // High contrast (deep blacks, bright highlights)
+      contrast: 1.5, // Higher contrast for torchlit pools vs darkness
       saturation: 0.85, // More desaturation for aged stone
-      temperature: 1.0, // Warmer (deep orange torch light)
+      temperature: 1.0, // Slightly warmer for torch light (clamped to valid range)
       tint: 0,
       split: 0,
     },
@@ -649,7 +589,7 @@ export function addBrazier(scene: Scene, id: string, position: Vec3, quality: "h
     }
   );
   
-  if (!scene.timeline) scene.timeline = { duration: 10, tracks: {} };
+  if (!scene.timeline) scene.timeline = { duration: 100, tracks: {}, loop: "loop" };
   scene.timeline.tracks = {
     ...scene.timeline.tracks,
     [`${id}_flicker`]: flickerTrack,
