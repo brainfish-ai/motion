@@ -354,7 +354,9 @@ fn emit_node(
 ) {
     match backend {
         Backend::Wgsl => {
-            let _ = write!(code, "let n_{id} = ");
+            code.push_str("let n_");
+            code.push_str(id);
+            code.push_str(" = ");
         }
         Backend::Glsl => {
             let type_str = match node.output_type() {
@@ -363,7 +365,10 @@ fn emit_node(
                 NodeType::Vec3 => "vec3",
                 NodeType::Vec4 => "vec4",
             };
-            let _ = write!(code, "{type_str} n_{id} = ");
+            code.push_str(type_str);
+            code.push_str(" n_");
+            code.push_str(id);
+            code.push_str(" = ");
         }
     }
 
@@ -392,19 +397,41 @@ fn emit_expr(code: &mut String, node: &ShaderNode, _graph: &ShaderGraph, backend
         }
         ShaderNode::Math(m) => match &m.math {
             MathOp::Add { a, b } => {
-                let _ = write!(code, "n_{a} + n_{b}");
+                code.push_str("n_");
+                code.push_str(a);
+                code.push_str(" + n_");
+                code.push_str(b);
             }
             MathOp::Mul { a, b } => {
-                let _ = write!(code, "n_{a} * n_{b}");
+                code.push_str("n_");
+                code.push_str(a);
+                code.push_str(" * n_");
+                code.push_str(b);
             }
             MathOp::Mix { a, b, t } => {
-                let _ = write!(code, "mix(n_{a}, n_{b}, n_{t})");
+                code.push_str("mix(n_");
+                code.push_str(a);
+                code.push_str(", n_");
+                code.push_str(b);
+                code.push_str(", n_");
+                code.push_str(t);
+                code.push(')');
             }
             MathOp::Clamp { value, min, max } => {
-                let _ = write!(code, "clamp(n_{value}, {min}, {max})");
+                code.push_str("clamp(n_");
+                code.push_str(value);
+                code.push_str(", ");
+                let _ = write!(code, "{min}, {max}");
+                code.push(')');
             }
             MathOp::Smoothstep { edge0, edge1, x } => {
-                let _ = write!(code, "smoothstep(n_{edge0}, n_{edge1}, n_{x})");
+                code.push_str("smoothstep(n_");
+                code.push_str(edge0);
+                code.push_str(", n_");
+                code.push_str(edge1);
+                code.push_str(", n_");
+                code.push_str(x);
+                code.push(')');
             }
             MathOp::Remap {
                 value,
@@ -413,10 +440,14 @@ fn emit_expr(code: &mut String, node: &ShaderNode, _graph: &ShaderGraph, backend
                 to_min,
                 to_max,
             } => {
-                let _ = write!(code, "{to_min} + ({to_max} - {to_min}) * (n_{value} - {from_min}) / ({from_max} - {from_min})");
+                let _ = write!(code, "{to_min} + ({to_max} - {to_min}) * (n_");
+                code.push_str(value);
+                let _ = write!(code, " - {from_min}) / ({from_max} - {from_min})");
             }
             MathOp::Sin { value } => {
-                let _ = write!(code, "sin(n_{value})");
+                code.push_str("sin(n_");
+                code.push_str(value);
+                code.push(')');
             }
         },
         ShaderNode::Noise(n) => {
@@ -437,11 +468,16 @@ fn emit_expr(code: &mut String, node: &ShaderNode, _graph: &ShaderGraph, backend
                     seed,
                 } => ("fbm_noise", coord, scale, seed, Some(*octaves)),
             };
+            code.push_str(func);
+            code.push_str("(n_");
+            code.push_str(coord);
+            code.push_str(" * ");
+            let _ = write!(code, "{scale}");
+            code.push_str(", ");
             if let Some(oct) = octaves {
-                let _ = write!(code, "{func}(n_{coord} * {scale}, {oct}u, {seed}u)");
-            } else {
-                let _ = write!(code, "{func}(n_{coord} * {scale}, {seed}u)");
+                let _ = write!(code, "{oct}u, ");
             }
+            let _ = write!(code, "{seed}u)");
         }
         ShaderNode::Color(c) => match &c.color {
             ColorOp::Ramp { t, colors } => {
@@ -451,53 +487,66 @@ fn emit_expr(code: &mut String, node: &ShaderNode, _graph: &ShaderGraph, backend
                         Backend::Glsl => code.push_str("vec3(1.0)"),
                     }
                 } else {
-                    let n = colors.len();
-                    let _ = write!(code, "color_ramp_{n}(n_{t}");
+                    code.push_str("color_ramp_");
+                    let _ = write!(code, "{}(n_", colors.len());
+                    code.push_str(t);
                     for color in colors {
                         match backend {
                             Backend::Wgsl => {
-                                let _ = write!(
-                                    code,
-                                    ", vec3<f32>({}, {}, {})",
-                                    color.r, color.g, color.b
-                                );
+                                code.push_str(", vec3<f32>(");
+                                let _ = write!(code, "{}, {}, {}", color.r, color.g, color.b);
+                                code.push(')');
                             }
                             Backend::Glsl => {
-                                let _ =
-                                    write!(code, ", vec3({}, {}, {})", color.r, color.g, color.b);
+                                code.push_str(", vec3(");
+                                let _ = write!(code, "{}, {}, {}", color.r, color.g, color.b);
+                                code.push(')');
                             }
                         }
                     }
                     code.push(')');
                 }
             }
-            ColorOp::Hsv { h, s, v } => match backend {
-                Backend::Wgsl => {
-                    let _ = write!(code, "hsv2rgb(vec3<f32>(n_{h}, n_{s}, n_{v}))");
+            ColorOp::Hsv { h, s, v } => {
+                code.push_str("hsv2rgb(vec3");
+                if matches!(backend, Backend::Wgsl) {
+                    code.push_str("<f32>");
                 }
-                Backend::Glsl => {
-                    let _ = write!(code, "hsv2rgb(vec3(n_{h}, n_{s}, n_{v}))");
-                }
-            },
+                code.push_str("(n_");
+                code.push_str(h);
+                code.push_str(", n_");
+                code.push_str(s);
+                code.push_str(", n_");
+                code.push_str(v);
+                code.push_str("))");
+            }
         },
         ShaderNode::Texture(t) => match backend {
             Backend::Wgsl => {
-                let _ = write!(
-                    code,
-                    "textureSample(tex_{}, samp_{}, n_{}).rgb",
-                    t.texture, t.texture, t.uv
-                );
+                code.push_str("textureSample(tex_");
+                code.push_str(&t.texture);
+                code.push_str(", samp_");
+                code.push_str(&t.texture);
+                code.push_str(", n_");
+                code.push_str(&t.uv);
+                code.push_str(").rgb");
             }
             Backend::Glsl => {
-                let _ = write!(code, "texture(tex_{}, n_{}).rgb", t.texture, t.uv);
+                code.push_str("texture(tex_");
+                code.push_str(&t.texture);
+                code.push_str(", n_");
+                code.push_str(&t.uv);
+                code.push_str(").rgb");
             }
         },
         ShaderNode::Fresnel(f) => {
-            let _ = write!(
-                code,
-                "pow(1.0 - max(dot(normalize(n_{}), normalize(n_{})), 0.0), {})",
-                f.fresnel.normal, f.fresnel.view_dir, f.fresnel.power
-            );
+            code.push_str("pow(1.0 - max(dot(normalize(n_");
+            code.push_str(&f.fresnel.normal);
+            code.push_str("), normalize(n_");
+            code.push_str(&f.fresnel.view_dir);
+            code.push_str(")), 0.0), ");
+            let _ = write!(code, "{}", f.fresnel.power);
+            code.push(')');
         }
         ShaderNode::Output(_) => {}
     }
