@@ -5073,6 +5073,17 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "motion_blur": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RealTimeMotionBlur"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Real-time motion blur in the live view from camera and object motion."
+        },
         "msaa": {
           "default": 4,
           "description": "Multisample anti-aliasing sample count (1, 2, 4 or 8).",
@@ -5352,6 +5363,29 @@
           "description": "Luminance above which pixels cast shafts.",
           "format": "float",
           "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "RealTimeMotionBlur": {
+      "additionalProperties": false,
+      "description": "Real-time motion blur in the live view, reconstructed from per-pixel\nvelocity (camera and animated nodes). Exported frames use subframe\naveraging instead ([`crate::MotionBlur`]).",
+      "properties": {
+        "samples": {
+          "default": 16,
+          "description": "Quality: how many samples the blur gathers per pixel (5..40).",
+          "format": "uint32",
+          "maximum": 40,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "shutter": {
+          "default": 0.5,
+          "description": "How many times the frame interval a fully-smeared pixel has moved\n(1 = blur a moving pixel across its full distance; 0.5 = 180° shutter).",
+          "format": "float",
+          "maximum": 2.0,
           "minimum": 0.0,
           "type": "number"
         }
