@@ -28,19 +28,33 @@
   "materials": {
     "scene1": {
       "color": "#ffffff",
-      "map": "/panoramas/scene1_color.jpg",
+      "map": {
+        "texture": "/panoramas/panorama_color_01.jpg"
+      },
       "roughness": 0.9,
       "unlit": true
     },
     "scene2": {
       "color": "#ffffff",
-      "map": "/panoramas/scene2_color.jpg",
+      "map": {
+        "texture": "/panoramas/panorama_color_02.jpg"
+      },
       "roughness": 0.9,
       "unlit": true
     },
     "scene3": {
       "color": "#ffffff",
-      "map": "/panoramas/scene3_color.jpg",
+      "map": {
+        "texture": "/panoramas/panorama_color_03.jpg"
+      },
+      "roughness": 0.9,
+      "unlit": true
+    },
+    "scene4": {
+      "color": "#ffffff",
+      "map": {
+        "texture": "/panoramas/panorama_color_04.jpg"
+      },
       "roughness": 0.9,
       "unlit": true
     }
@@ -51,8 +65,8 @@
       "mesh": {
         "geometry": {
           "sphere": {
-            "radius": 10,
-            "segments": 64
+            "radius": 40,
+            "segments": 96
           }
         },
         "material": "scene1"
@@ -63,8 +77,8 @@
       "mesh": {
         "geometry": {
           "sphere": {
-            "radius": 10,
-            "segments": 64
+            "radius": 40,
+            "segments": 96
           }
         },
         "material": "scene2"
@@ -75,41 +89,23 @@
       "mesh": {
         "geometry": {
           "sphere": {
-            "radius": 10,
-            "segments": 64
+            "radius": 40,
+            "segments": 96
           }
         },
         "material": "scene3"
       }
     },
-    "particles": {
-      "particles": {
-        "count": 100,
-        "lifetime": [
-          15,
-          20
-        ],
-        "velocity": {
-          "drift": [
-            0.02,
-            0.05,
-            0.02
-          ]
-        },
-        "size": [
-          0.01,
-          0.03
-        ],
-        "color": "#ffffff",
-        "opacity": [
-          0.3,
-          0.6
-        ],
-        "spawn": {
+    "scene4": {
+      "visible": false,
+      "mesh": {
+        "geometry": {
           "sphere": {
-            "radius": 8
+            "radius": 40,
+            "segments": 96
           }
-        }
+        },
+        "material": "scene4"
       }
     }
   },
@@ -180,17 +176,22 @@
           "set": [
             {
               "target": "scene1",
-              "property": "visible",
+              "property": "opacity",
               "value": 1
             },
             {
               "target": "scene2",
-              "property": "visible",
+              "property": "opacity",
               "value": 0
             },
             {
               "target": "scene3",
-              "property": "visible",
+              "property": "opacity",
+              "value": 0
+            },
+            {
+              "target": "scene4",
+              "property": "opacity",
               "value": 0
             }
           ]
@@ -199,17 +200,22 @@
           "set": [
             {
               "target": "scene1",
-              "property": "visible",
+              "property": "opacity",
               "value": 0
             },
             {
               "target": "scene2",
-              "property": "visible",
+              "property": "opacity",
               "value": 1
             },
             {
               "target": "scene3",
-              "property": "visible",
+              "property": "opacity",
+              "value": 0
+            },
+            {
+              "target": "scene4",
+              "property": "opacity",
               "value": 0
             }
           ]
@@ -218,17 +224,46 @@
           "set": [
             {
               "target": "scene1",
-              "property": "visible",
+              "property": "opacity",
               "value": 0
             },
             {
               "target": "scene2",
-              "property": "visible",
+              "property": "opacity",
               "value": 0
             },
             {
               "target": "scene3",
-              "property": "visible",
+              "property": "opacity",
+              "value": 1
+            },
+            {
+              "target": "scene4",
+              "property": "opacity",
+              "value": 0
+            }
+          ]
+        },
+        "scene4": {
+          "set": [
+            {
+              "target": "scene1",
+              "property": "opacity",
+              "value": 0
+            },
+            {
+              "target": "scene2",
+              "property": "opacity",
+              "value": 0
+            },
+            {
+              "target": "scene3",
+              "property": "opacity",
+              "value": 0
+            },
+            {
+              "target": "scene4",
+              "property": "opacity",
               "value": 1
             }
           ]
@@ -257,6 +292,16 @@
         },
         {
           "from": "scene3",
+          "to": "scene4",
+          "trigger": {
+            "event": {
+              "name": "next"
+            }
+          },
+          "duration": 0.5
+        },
+        {
+          "from": "scene4",
           "to": "scene1",
           "trigger": {
             "event": {
@@ -267,7 +312,7 @@
         },
         {
           "from": "scene1",
-          "to": "scene3",
+          "to": "scene4",
           "trigger": {
             "event": {
               "name": "prev"
@@ -288,6 +333,16 @@
         {
           "from": "scene3",
           "to": "scene2",
+          "trigger": {
+            "event": {
+              "name": "prev"
+            }
+          },
+          "duration": 0.5
+        },
+        {
+          "from": "scene4",
+          "to": "scene3",
           "trigger": {
             "event": {
               "name": "prev"

@@ -10,25 +10,30 @@
 import { defineScene, mesh, track, key, type Node } from "@motion-sdk/scene";
 
 // Real 4K equirectangular panoramas with AI-generated depth maps
-// Generated procedurally and depth-estimated with Depth Anything V2 Small (Apache-2.0)
+// Generated with Nano Banana 3, depth from Depth Anything V2 Small (Apache-2.0)
+// See apps/playground/public/panoramas/PROVENANCE.md for full details
 const panoramas = [
-  { id: "scene1", name: "Sky Vista", color: "/panoramas/scene1_color.jpg", depth: "/panoramas/scene1_depth.png" },
-  { id: "scene2", name: "Indoor Room", color: "/panoramas/scene2_color.jpg", depth: "/panoramas/scene2_depth.png" },
-  { id: "scene3", name: "Urban Street", color: "/panoramas/scene3_color.jpg", depth: "/panoramas/scene3_depth.png" },
+  { id: "scene1", name: "King's Chamber", color: "/panoramas/panorama_color_01.jpg", depth: "/panoramas/panorama_depth_01.png" },
+  { id: "scene2", name: "Giza at Night", color: "/panoramas/panorama_color_02.jpg", depth: "/panoramas/panorama_depth_02.png" },
+  { id: "scene3", name: "Rainforest Canyon", color: "/panoramas/panorama_color_03.jpg", depth: "/panoramas/panorama_depth_03.png" },
+  { id: "scene4", name: "Orbital Deck", color: "/panoramas/panorama_color_04.jpg", depth: "/panoramas/panorama_depth_04.png" },
 ];
 
 // Create panorama sphere nodes
+// Note: For true depth displacement, vertices would be displaced based on depth map sampling
+// This demo uses textured spheres; depth displacement requires custom geometry or shader-based approach
 const nodes: Record<string, Node> = {};
 
 panoramas.forEach((pano, i) => {
-  // Create inverted sphere (view from inside) with depth-displaced geometry
+  // Create inverted sphere (view from inside)
+  // Radius of 40m clamps sky/space depth (which is pure white in depth maps)
   nodes[pano.id] = {
     // Start with only the first panorama visible
     visible: i === 0,
     mesh: mesh(
       {
-        // Use icosphere subdivision 5 for good detail without too many triangles
-        sphere: { radius: 10, segments: 64 },
+        // High segment count for smooth panorama viewing
+        sphere: { radius: 40, segments: 96 },
       },
       {
         material: pano.id,
@@ -42,7 +47,7 @@ const materials: Record<string, any> = {};
 panoramas.forEach((pano) => {
   materials[pano.id] = {
     color: "#ffffff",
-    map: pano.color,
+    map: { texture: pano.color },
     // For real depth displacement, would use displacement_map
     // For now, using regular texture mapping
     roughness: 0.9,
@@ -50,18 +55,7 @@ panoramas.forEach((pano) => {
   };
 });
 
-// Add gentle ambient particles for depth cues
-nodes.particles = {
-  particles: {
-    count: 100,
-    lifetime: [15, 20],
-    velocity: { drift: [0.02, 0.05, 0.02] },
-    size: [0.01, 0.03],
-    color: "#ffffff",
-    opacity: [0.3, 0.6],
-    spawn: { sphere: { radius: 8 } },
-  },
-};
+// Particles removed to simplify the scene
 
 // Interactive scene switcher via state machine
 const scene = defineScene({
@@ -103,33 +97,46 @@ const scene = defineScene({
       states: {
         scene1: {
           set: [
-            { target: "scene1", property: "visible" as const, value: 1 },
-            { target: "scene2", property: "visible" as const, value: 0 },
-            { target: "scene3", property: "visible" as const, value: 0 },
+            { target: "scene1", property: "opacity" as const, value: 1 },
+            { target: "scene2", property: "opacity" as const, value: 0 },
+            { target: "scene3", property: "opacity" as const, value: 0 },
+            { target: "scene4", property: "opacity" as const, value: 0 },
           ],
         },
         scene2: {
           set: [
-            { target: "scene1", property: "visible" as const, value: 0 },
-            { target: "scene2", property: "visible" as const, value: 1 },
-            { target: "scene3", property: "visible" as const, value: 0 },
+            { target: "scene1", property: "opacity" as const, value: 0 },
+            { target: "scene2", property: "opacity" as const, value: 1 },
+            { target: "scene3", property: "opacity" as const, value: 0 },
+            { target: "scene4", property: "opacity" as const, value: 0 },
           ],
         },
         scene3: {
           set: [
-            { target: "scene1", property: "visible" as const, value: 0 },
-            { target: "scene2", property: "visible" as const, value: 0 },
-            { target: "scene3", property: "visible" as const, value: 1 },
+            { target: "scene1", property: "opacity" as const, value: 0 },
+            { target: "scene2", property: "opacity" as const, value: 0 },
+            { target: "scene3", property: "opacity" as const, value: 1 },
+            { target: "scene4", property: "opacity" as const, value: 0 },
+          ],
+        },
+        scene4: {
+          set: [
+            { target: "scene1", property: "opacity" as const, value: 0 },
+            { target: "scene2", property: "opacity" as const, value: 0 },
+            { target: "scene3", property: "opacity" as const, value: 0 },
+            { target: "scene4", property: "opacity" as const, value: 1 },
           ],
         },
       },
       transitions: [
         { from: "scene1", to: "scene2", trigger: { event: { name: "next" } }, duration: 0.5 },
         { from: "scene2", to: "scene3", trigger: { event: { name: "next" } }, duration: 0.5 },
-        { from: "scene3", to: "scene1", trigger: { event: { name: "next" } }, duration: 0.5 },
-        { from: "scene1", to: "scene3", trigger: { event: { name: "prev" } }, duration: 0.5 },
+        { from: "scene3", to: "scene4", trigger: { event: { name: "next" } }, duration: 0.5 },
+        { from: "scene4", to: "scene1", trigger: { event: { name: "next" } }, duration: 0.5 },
+        { from: "scene1", to: "scene4", trigger: { event: { name: "prev" } }, duration: 0.5 },
         { from: "scene2", to: "scene1", trigger: { event: { name: "prev" } }, duration: 0.5 },
         { from: "scene3", to: "scene2", trigger: { event: { name: "prev" } }, duration: 0.5 },
+        { from: "scene4", to: "scene3", trigger: { event: { name: "prev" } }, duration: 0.5 },
       ],
     },
   },

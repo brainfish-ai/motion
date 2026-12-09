@@ -14,7 +14,7 @@ const params = new URLSearchParams(location.search);
 
 let player: Player | Awaited<ReturnType<typeof createXRPlayer>>;
 let currentScene = 0;
-const sceneNames = ["Mountain Vista", "Urban Street", "Forest Path"];
+const sceneNames = ["King's Chamber", "Giza at Night", "Rainforest Canyon", "Orbital Deck"];
 
 // Interaction state
 let isDragging = false;
@@ -23,14 +23,14 @@ let lastY = 0;
 let cameraYaw = 0;
 let cameraPitch = 0;
 let cameraFov = 75;
-let cameraOffset = [0, 1.6, 0]; // Camera position with head-bob parallax
+let cameraOffset = [0, 1.6, 0] as [number, number, number]; // Standing height
 let gyroEnabled = false;
 let cardboardMode = false;
 
-// Parallax settings
-const PARALLAX_AMOUNT = 0.15; // meters of head movement simulation
-const HEAD_BOB_SPEED = 0.5; // Hz
-let parallaxPhase = 0;
+// Mouse-based parallax offset (subtle, not automatic head-bob)
+let mouseParallaxX = 0;
+let mouseParallaxY = 0;
+const MOUSE_PARALLAX_SCALE = 0.0001; // Very subtle
 
 // Detect device capabilities
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -81,13 +81,13 @@ async function main() {
 function setupUI() {
   $("prev").addEventListener("click", () => {
     player.event("prev");
-    currentScene = (currentScene + 2) % 3;
+    currentScene = (currentScene + 3) % 4;
     updateSceneInfo();
   });
 
   $("next").addEventListener("click", () => {
     player.event("next");
-    currentScene = (currentScene + 1) % 3;
+    currentScene = (currentScene + 1) % 4;
     updateSceneInfo();
   });
 
@@ -99,7 +99,7 @@ function setupUI() {
 }
 
 function updateSceneInfo() {
-  $("scene-info").textContent = `${currentScene + 1}/3: ${sceneNames[currentScene]}`;
+  $("scene-info").textContent = `${currentScene + 1}/4: ${sceneNames[currentScene]}`;
 }
 
 function setupInteraction() {
@@ -118,6 +118,11 @@ function setupInteraction() {
     lastY = e.clientY;
     cameraYaw -= dx * 0.3;
     cameraPitch = Math.max(-85, Math.min(85, cameraPitch - dy * 0.3));
+    
+    // Add subtle parallax from mouse movement (simulates head translation)
+    mouseParallaxX = (e.clientX / canvas.clientWidth - 0.5) * MOUSE_PARALLAX_SCALE;
+    mouseParallaxY = -(e.clientY / canvas.clientHeight - 0.5) * MOUSE_PARALLAX_SCALE;
+    
     updateCamera();
   });
 
@@ -172,26 +177,18 @@ function updateCamera() {
   const y = Math.sin(pitchRad);
   const z = -Math.cos(pitchRad) * Math.cos(yawRad);
 
-  // Add subtle head-bob parallax for depth perception
-  parallaxPhase += 0.016 * HEAD_BOB_SPEED; // ~60fps
-  const bobX = Math.sin(parallaxPhase) * PARALLAX_AMOUNT;
-  const bobZ = Math.cos(parallaxPhase * 0.7) * PARALLAX_AMOUNT;
-
-  // Camera with parallax offset
-  const camPos = [
-    cameraOffset[0] + bobX,
-    cameraOffset[1],
-    cameraOffset[2] + bobZ
+  // Camera position (no automatic head-bob - causes VR sickness)
+  // Parallax comes only from real head movement (WebXR 6DoF) or mouse offset on desktop
+  const camPos: [number, number, number] = [
+    cameraOffset[0] + mouseParallaxX,
+    cameraOffset[1] + mouseParallaxY,
+    cameraOffset[2]
   ];
-  const target = [camPos[0] + x, camPos[1] + y, camPos[2] + z];
+  const target: [number, number, number] = [camPos[0] + x, camPos[1] + y, camPos[2] + z];
 
   if (cardboardMode) {
-    // Cardboard mode: render side-by-side stereo
-    // This is a simplified approach - true stereo needs dual render passes
-    // For now, we'll adjust the canvas and use CSS to simulate
     updateCardboardStereo(camPos, target);
   } else {
-    // Normal mode
     player.patch([
       { op: "replace", path: "/camera/position", value: camPos },
       { op: "replace", path: "/camera/target", value: target },
