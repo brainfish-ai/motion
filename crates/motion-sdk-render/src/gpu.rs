@@ -12,6 +12,7 @@ pub enum RenderError {
     Font(String),
     Texture(String),
     Model(String),
+    PathTrace(String),
     #[cfg(feature = "splat")]
     Splat(String),
     Io(std::io::Error),

@@ -4,8 +4,8 @@
 //! for the path tracer.
 
 use glam::{Mat4, Vec3};
-use motion_sdk_core::{Evaluator, FrameState, SceneGraph};
-use motion_sdk_spec::{Geometry, Material, MaterialPreset, Scene};
+use motion_sdk_core::{Evaluator, FrameState};
+use motion_sdk_spec::Scene;
 
 use crate::bvh::Triangle;
 use crate::geometry;
@@ -19,7 +19,11 @@ pub fn extract_triangles(
     let mut triangles = Vec::new();
     let graph = eval.graph();
 
-    for (node_idx, node_id) in graph.node_indices() {
+    for node_idx in 0..state.world.len() {
+        let Some(node_id) = graph.node_id(node_idx as u32) else {
+            continue;
+        };
+
         let Some(node_spec) = scene.nodes.get(node_id) else {
             continue;
         };
@@ -28,7 +32,7 @@ pub fn extract_triangles(
             continue;
         };
 
-        let world = state.world_matrix(node_idx);
+        let world = state.world[node_idx];
         let mat_idx = 0; // TODO: map material names to indices
 
         extract_geometry_triangles(
@@ -43,53 +47,22 @@ pub fn extract_triangles(
 }
 
 fn extract_geometry_triangles(
-    geom: &Geometry,
+    geom: &motion_sdk_spec::Geometry,
     world: Mat4,
     material_idx: u32,
     out: &mut Vec<Triangle>,
 ) {
-    let local_vertices = match geom {
-        Geometry::Plane { size } => geometry::plane(*size),
-        Geometry::Box { size } => geometry::box_mesh(*size),
-        Geometry::Sphere { radius, segments } => {
-            let segs = segments.unwrap_or(32).max(8);
-            geometry::sphere(*radius, segs)
-        }
-        Geometry::Cylinder {
-            radius,
-            height,
-            segments,
-        } => {
-            let segs = segments.unwrap_or(32).max(8);
-            geometry::cylinder(*radius, *height, segs)
-        }
-        Geometry::Torus { radius, tube } => geometry::torus(*radius, *tube, 48, 24),
-        Geometry::RoundedBox { size, radius } => geometry::rounded_box(*size, *radius, 8),
-        _ => return, // Skip complex geometries for now
-    };
-
+    let mesh_data = geometry::build(geom);
     let prim_base = out.len() as u32;
 
-    for i in (0..local_vertices.len()).step_by(3) {
-        if i + 2 >= local_vertices.len() {
-            break;
+    for tri_idx in mesh_data.indices.chunks(3) {
+        if tri_idx.len() < 3 {
+            continue;
         }
 
-        let v0_local = Vec3::new(
-            local_vertices[i].position[0],
-            local_vertices[i].position[1],
-            local_vertices[i].position[2],
-        );
-        let v1_local = Vec3::new(
-            local_vertices[i + 1].position[0],
-            local_vertices[i + 1].position[1],
-            local_vertices[i + 1].position[2],
-        );
-        let v2_local = Vec3::new(
-            local_vertices[i + 2].position[0],
-            local_vertices[i + 2].position[1],
-            local_vertices[i + 2].position[2],
-        );
+        let v0_local = Vec3::from(mesh_data.vertices[tri_idx[0] as usize].position);
+        let v1_local = Vec3::from(mesh_data.vertices[tri_idx[1] as usize].position);
+        let v2_local = Vec3::from(mesh_data.vertices[tri_idx[2] as usize].position);
 
         let v0 = world.transform_point3(v0_local);
         let v1 = world.transform_point3(v1_local);
@@ -100,7 +73,7 @@ fn extract_geometry_triangles(
             v1,
             v2,
             material_index: material_idx,
-            prim_index: prim_base + (i as u32 / 3),
+            prim_index: prim_base + ((out.len() - prim_base as usize) as u32),
         });
     }
 }
@@ -144,7 +117,7 @@ pub fn extract_materials(scene: &Scene) -> Vec<PathTraceMaterial> {
             mat.base_color = [c.r, c.g, c.b];
         }
 
-        if let Some(m) = mat_spec.metallic {
+        if let Some(m) = mat_spec.metalness {
             mat.metallic = m;
         }
 

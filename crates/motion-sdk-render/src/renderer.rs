@@ -1851,7 +1851,7 @@ impl Renderer {
         let materials = path_trace_scene::extract_materials(&self.settings);
 
         if triangles.is_empty() {
-            return Err(RenderError::Encode(
+            return Err(RenderError::PathTrace(
                 "no geometry for path tracing".into(),
             ));
         }
@@ -1867,9 +1867,28 @@ impl Renderer {
         );
 
         // Get camera view
-        let (view, proj) = self.camera_matrices(opts.width, opts.height, opts.framing);
+        let camera_pos = if let Some(cam) = state.camera {
+            cam.position
+        } else {
+            glam::Vec3::new(0.0, 0.0, 5.0)
+        };
+        
+        let target = if let Some(cam) = state.camera {
+            cam.target
+        } else {
+            glam::Vec3::ZERO
+        };
+        
+        let fov = if let Some(cam) = state.camera {
+            cam.fov.to_radians()
+        } else {
+            45f32.to_radians()
+        };
+        
+        let aspect = opts.width as f32 / opts.height as f32;
+        let view = glam::Mat4::look_at_rh(camera_pos, target, glam::Vec3::Y);
+        let proj = glam::Mat4::perspective_rh(fov, aspect, 0.1, 1000.0);
         let view_proj = proj * view;
-        let camera_pos = self.camera_world_pos(&state);
 
         // Trace samples
         tracer.trace_samples(&self.gpu, view_proj.inverse(), camera_pos, samples);
@@ -1904,12 +1923,7 @@ impl Renderer {
         });
 
         encoder.copy_texture_to_buffer(
-            wgpu::ImageCopyTexture {
-                texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
+            texture.as_image_copy(),
             wgpu::ImageCopyBuffer {
                 buffer: &buffer,
                 layout: wgpu::ImageDataLayout {
@@ -1932,10 +1946,10 @@ impl Renderer {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).ok();
         });
-        device.poll(wgpu::Maintain::Wait);
+        device.poll(wgpu::MaintainBase::Wait);
         rx.recv()
-            .map_err(|_| RenderError::Encode("readback channel closed".into()))?
-            .map_err(|e| RenderError::Encode(format!("readback map failed: {e:?}")))?;
+            .map_err(|_| RenderError::PathTrace("readback channel closed".into()))?
+            .map_err(|e| RenderError::PathTrace(format!("readback map failed: {e:?}")))?;
 
         let mapped = slice.get_mapped_range();
         let mut data = vec![0u8; (width * height * 4) as usize];
@@ -1954,11 +1968,4 @@ impl Renderer {
         Ok(Image { width, height, data })
     }
 
-    fn camera_world_pos(&self, state: &motion_sdk_core::FrameState) -> glam::Vec3 {
-        if let Some(cam_idx) = self.camera {
-            state.world_matrix(cam_idx).w_axis.truncate()
-        } else {
-            self.evaluator.state().camera.position
-        }
-    }
 }
