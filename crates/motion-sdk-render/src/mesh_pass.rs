@@ -1552,9 +1552,25 @@ impl MeshPass {
         }
         let changed = features != self.features;
         if changed {
+            // Get base mesh source and specialize it for features
+            let base_src = mesh_source();
+            let specialized_src = specialized(&base_src, features);
+
+            // Splice in shader graphs if any materials have them
+            let final_src = if !self.shader_graph_materials.is_empty() {
+                let refs: Vec<(usize, &motion_sdk_spec::Material)> = self
+                    .shader_graph_materials
+                    .iter()
+                    .map(|(idx, mat)| (*idx, mat))
+                    .collect();
+                splice_shader_graphs_into(&specialized_src, &refs)
+            } else {
+                specialized_src
+            };
+
             self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("mesh"),
-                source: wgpu::ShaderSource::Wgsl(specialized(&mesh_source(), features).into()),
+                source: wgpu::ShaderSource::Wgsl(final_src.into()),
             });
         }
         self.features = features;
@@ -1818,7 +1834,12 @@ impl MeshPass {
             );
         }
         for (id, m) in &scene.materials {
+            let mat_index = self.materials.len();
             push(id.clone(), m, &mut self.materials);
+            // Store materials with shader graphs for later splicing
+            if m.shader_graph.is_some() {
+                self.shader_graph_materials.push((mat_index, m.clone()));
+            }
         }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
         queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
