@@ -52,7 +52,7 @@ pub struct ExportTarget {
     pub motion_blur: Option<MotionBlur>,
     /// Progressive path tracing for physically accurate global illumination
     /// (native/CLI only; slower but realistic reflections, refractions, DOF).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(feature = "path-trace")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path_trace: Option<PathTrace>,
 }
@@ -250,6 +250,7 @@ impl Default for MotionBlur {
 /// Progressive path tracing for high-quality offline rendering with physically
 /// accurate global illumination. Renders with a compute path tracer that
 /// traces light rays through the scene, accumulating samples for realism.
+#[cfg(feature = "path-trace")]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PathTrace {
@@ -266,6 +267,7 @@ pub struct PathTrace {
     pub denoise: bool,
 }
 
+#[cfg(feature = "path-trace")]
 impl PathTrace {
     fn default_samples() -> u32 {
         256
@@ -278,6 +280,7 @@ impl PathTrace {
     }
 }
 
+#[cfg(feature = "path-trace")]
 impl Default for PathTrace {
     fn default() -> Self {
         Self {
