@@ -65,89 +65,38 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
 }
 
 function setupMaterials(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
-  const tier = quality === "high" ? "1k" : "512";
-  
   // Initialize textures if not present
   if (!scene.textures) scene.textures = {};
   
-  // Helper to load a texture set
-  const loadTextureSet = (name: string, set: typeof manifest.materials.limestone) => {
-    if (!scene.textures) scene.textures = {};
-    scene.textures[`${name}_albedo`] = { src: resolveTexturePath(manifest, set.albedo, tier) };
-    scene.textures[`${name}_normal`] = { src: resolveTexturePath(manifest, set.normal, tier) };
-    scene.textures[`${name}_roughness`] = { src: resolveTexturePath(manifest, set.roughness, tier) };
-    if (set.ao) {
-      scene.textures[`${name}_ao`] = { src: resolveTexturePath(manifest, set.ao, tier) };
-    }
-  };
-  
-  // Load all material texture sets
-  loadTextureSet("limestone", manifest.materials.limestone);
-  loadTextureSet("granite", manifest.materials.granite);
-  loadTextureSet("sand", manifest.materials.sand);
-  
-  // Optional materials
-  if (manifest.materials.corelimestone) {
-    loadTextureSet("corelimestone", manifest.materials.corelimestone);
-  }
-  if (manifest.materials.soot) {
-    loadTextureSet("soot", manifest.materials.soot);
-  }
-  
-  // Flame sprite
+  // FIX: Skip texture loading - assets don't exist yet, causes red/green debug colors
+  // Only load the flame sprite for torch
   scene.textures.torch_flame = { src: `${manifest.basePath}/${manifest.flame.sprite}` };
   
-  // Environment panorama (if provided)
-  if (manifest.environment?.nightSky) {
-    scene.textures.night_sky = { src: `${manifest.basePath}/${manifest.environment.nightSky}` };
-  }
-  
-  // Decals (if provided)
-  if (manifest.decals) {
-    if (manifest.decals.soot) {
-      scene.textures.decal_soot = { src: `${manifest.basePath}/${manifest.decals.soot}` };
-    }
-    if (manifest.decals.crack) {
-      scene.textures.decal_crack = { src: `${manifest.basePath}/${manifest.decals.crack}` };
-    }
-    if (manifest.decals.chisel) {
-      scene.textures.decal_chisel = { src: `${manifest.basePath}/${manifest.decals.chisel}` };
-    }
-  }
-  
-  // Create materials from loaded textures
-  const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number): Material => ({
-    color: baseColor,
-    map: { texture: `${name}_albedo` },
-    normal_map: { texture: `${name}_normal` },
-    normal_scale: normalScale,
-    roughness,
-    metallic_roughness_map: { texture: `${name}_roughness` },
-    occlusion_map: (scene.textures && scene.textures[`${name}_ao`]) ? { texture: `${name}_ao` } : undefined,
-    metalness: 0,
-  });
-  
+  // FIX: Use solid colors only - texture assets don't exist yet
+  // When textures are missing, WebGL2 shows debug colors (red/green per face)
   scene.materials = {
     ...scene.materials,
     
-    // Tura limestone blocks (main wall material, boost normal strength)
-    limestone: createMaterial("limestone", "#c8b89a" as Color, 1.2, 0.85),
+    // Tura limestone blocks (main wall material)
+    limestone: {
+      color: "#c8b89a" as Color,
+      roughness: 0.85,
+      metalness: 0,
+    },
     
     // Aswan granite (King's Chamber, polished)
-    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
+    granite: {
+      color: "#6b5248" as Color,
+      roughness: 0.65,
+      metalness: 0,
+    },
     
     // Sandy floor (compacted dust and grit)
-    sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
-    
-    // Core limestone (rougher, darker variant)
-    ...(scene.textures && scene.textures.corelimestone_albedo ? {
-      corelimestone: createMaterial("corelimestone", "#a39581" as Color, 1.3, 0.88),
-    } : {}),
-    
-    // Soot limestone (use sparingly, blotches repeat)
-    ...(scene.textures && scene.textures.soot_albedo ? {
-      soot: createMaterial("soot", "#2a2420" as Color, 0.9, 0.95),
-    } : {}),
+    sand: {
+      color: "#d4a874" as Color,
+      roughness: 0.9,
+      metalness: 0,
+    },
     
     // Decal materials (alpha-masked overlays)
     ...(scene.textures && scene.textures.decal_soot ? {

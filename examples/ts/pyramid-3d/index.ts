@@ -396,6 +396,87 @@ export const controllerConfig = {
   fov: 70,
 };
 
+// Export walk configuration for docs site (/demos stage)
+// Based on pyramid-torch-walk pattern
+const normalize = (v: Vec3): Vec3 => {
+  const len = Math.hypot(...v);
+  return len > 0 ? v.map(x => x / len) as Vec3 : v;
+};
+
+const computeAxis = (start: Vec3, end: Vec3): Vec3 => {
+  return normalize([end[0] - start[0], end[1] - start[1], end[2] - start[2]]);
+};
+
+const computeLength = (start: Vec3, end: Vec3): number => {
+  return Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]);
+};
+
+export const walk = {
+  hand: "player",
+  veil: null, // No veil/dip card in this scene
+  hide: [], // No nodes to hide
+  fov: 70,
+  speed: 1.2, // Default walking speed
+  yaw: 40, // Max yaw deviation from route
+  pitch: 25, // Max pitch deviation
+  stages: [
+    // Exterior approach
+    {
+      origin: exteriorStart,
+      axis: [0, 0, -1] as Vec3,
+      length: Math.abs(entrance[2] - exteriorStart[2]),
+      side: 3.0, // Wide open area
+      time: [0, 10] as [number, number],
+      label: "Exterior approach"
+    },
+    // Descending Passage
+    {
+      origin: v3(passages[0].start),
+      axis: computeAxis(v3(passages[0].start), v3(passages[0].end)),
+      length: computeLength(v3(passages[0].start), v3(passages[0].end)),
+      side: passages[0].width / 2 - 0.1, // Stay within passage
+      time: [10, 25] as [number, number],
+      label: "Descending Passage"
+    },
+    // Ascending Passage
+    {
+      origin: v3(passages[1].start),
+      axis: computeAxis(v3(passages[1].start), v3(passages[1].end)),
+      length: computeLength(v3(passages[1].start), v3(passages[1].end)),
+      side: passages[1].width / 2 - 0.1,
+      time: [25, 40] as [number, number],
+      label: "Ascending Passage"
+    },
+    // Grand Gallery
+    {
+      origin: v3(passages[2].start),
+      axis: computeAxis(v3(passages[2].start), v3(passages[2].end)),
+      length: computeLength(v3(passages[2].start), v3(passages[2].end)),
+      side: 0.8, // Wider gallery
+      time: [40, 60] as [number, number],
+      label: "Grand Gallery"
+    },
+    // Antechamber
+    {
+      origin: v3(passages[3].start),
+      axis: computeAxis(v3(passages[3].start), v3(passages[3].end)),
+      length: computeLength(v3(passages[3].start), v3(passages[3].end)),
+      side: passages[3].width / 2 - 0.1,
+      time: [60, 70] as [number, number],
+      label: "Antechamber"
+    },
+    // King's Chamber
+    {
+      origin: v3(kingsRoom.center),
+      axis: [0, 0, -1] as Vec3,
+      length: kingsRoom.depth,
+      side: kingsRoom.width / 2 - 0.5,
+      time: [70, 90] as [number, number],
+      label: "King's Chamber"
+    }
+  ]
+};
+
 if (import.meta.main) console.log(JSON.stringify(scene, null, 2));
 
 export default scene;
