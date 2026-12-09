@@ -278,7 +278,7 @@ fn emit(code: &mut String, id: &str, node: &ShaderNode, wgsl: bool) {
         code.push_str("n_");
     }
     code.push_str(id);
-    code.push_str("=");
+    code.push('=');
     emit_expr(code, node, wgsl);
     code.push_str(";\n");
 }
