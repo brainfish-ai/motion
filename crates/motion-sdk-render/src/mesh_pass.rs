@@ -157,6 +157,7 @@ enum Variant {
 /// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
 /// the `fog-scatter` feature is on and the 2D clip test when
 /// `motion-graphics` is (both kept out of the lean player).
+/// Shader graphs can be spliced in later via `splice_shader_graphs_into`.
 pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     let src = std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"));
     #[cfg(feature = "motion-graphics")]
@@ -170,6 +171,40 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
         std::borrow::Cow::Owned(src.replacen(from, to, 1) + crate::shader!("scatter.wgsl"))
     };
     src
+}
+
+/// Splice shader graph code into mesh source for materials that have compiled graphs.
+pub(crate) fn splice_shader_graphs_into(
+    src: &str,
+    materials: &[(usize, &motion_sdk_spec::Material)],
+) -> String {
+    use std::collections::BTreeMap;
+
+    // Extract compiled shader graphs from materials
+    let mut graphs = BTreeMap::new();
+    for (idx, mat) in materials.iter() {
+        if let Some(ref graph) = mat.shader_graph {
+            if let (Some(ref wgsl), Some(ref glsl)) = (&graph._wgsl, &graph._glsl) {
+                graphs.insert(*idx as u32, (wgsl.clone(), glsl.clone()));
+            } else if graph._wgsl.is_some() || graph._glsl.is_some() {
+                eprintln!(
+                    "Warning: material {} has incomplete shader graph cache (missing {} backend)",
+                    idx,
+                    if graph._wgsl.is_none() {
+                        "WGSL"
+                    } else {
+                        "GLSL"
+                    }
+                );
+            }
+        }
+    }
+
+    if graphs.is_empty() {
+        src.to_string()
+    } else {
+        crate::shader_splice::splice_shader_graphs(src, &graphs)
+    }
 }
 
 /// A model's previous clip, fading out over `anim.fade` seconds of scene
@@ -777,6 +812,8 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "motion-graphics")]
     batch_ok: Vec<bool>,
     materials: Vec<MaterialRaw>,
+    /// Cached materials for shader graph splicing (index -> material).
+    shader_graph_materials: Vec<(usize, motion_sdk_spec::Material)>,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
@@ -1192,6 +1229,7 @@ impl MeshPass {
             clip_was: Vec::new(),
             items: Vec::new(),
             materials: Vec::new(),
+            shader_graph_materials: Vec::new(),
             instance_data: Vec::new(),
             #[cfg(feature = "motion-graphics")]
             batches: Vec::new(),
@@ -1566,6 +1604,7 @@ impl MeshPass {
     ) -> BTreeMap<String, ResolvedMat> {
         let mut map = BTreeMap::new();
         self.materials.clear();
+        self.shader_graph_materials.clear();
         self.surfaces.clear();
         self.slots.clear();
         self.wanted.clear();
