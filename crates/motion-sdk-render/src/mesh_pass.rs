@@ -784,7 +784,8 @@ pub(crate) struct MeshPass {
     instance_data: Vec<InstanceRaw>,
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
     /// Previous frame's model matrices for motion blur, indexed by node.
-    prev_models: std::collections::HashMap<u32, Mat4>,
+    #[cfg(feature = "motion-blur")]
+    prev_models: Vec<Mat4>,
     draws: Vec<Draw>,
     opaque_draws: usize,
     /// Draws from here on are overlays (drawn after the stylise pass).
@@ -1198,7 +1199,8 @@ impl MeshPass {
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
-            prev_models: std::collections::HashMap::new(),
+            #[cfg(feature = "motion-blur")]
+            prev_models: Vec::new(),
             #[cfg(feature = "motion-graphics")]
             batches: Vec::new(),
             #[cfg(feature = "motion-graphics")]
@@ -3949,7 +3951,14 @@ impl MeshPass {
                     culled += 1;
                     continue;
                 }
-                let prev_model = self.prev_models.get(&item.node).copied().unwrap_or(model);
+                #[cfg(feature = "motion-blur")]
+                let prev_model = self
+                    .prev_models
+                    .get(item.node as usize)
+                    .copied()
+                    .unwrap_or(model);
+                #[cfg(not(feature = "motion-blur"))]
+                let prev_model = model;
                 let raw = InstanceRaw {
                     model: model.to_cols_array_2d(),
                     prev_model: prev_model.to_cols_array_2d(),
@@ -4011,10 +4020,13 @@ impl MeshPass {
                     continue;
                 }
             }
+            #[cfg(feature = "motion-blur")]
             let prev_model = b
                 .root
-                .and_then(|r| self.prev_models.get(&r).copied())
+                .and_then(|r| self.prev_models.get(r as usize).copied())
                 .unwrap_or(model);
+            #[cfg(not(feature = "motion-blur"))]
+            let prev_model = model;
             push_draw(
                 &mut self.draws,
                 b.mesh,
@@ -4089,15 +4101,18 @@ impl MeshPass {
         }
         self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
         // Store current frame's model matrices for next frame's velocity.
-        self.prev_models.clear();
-        for item in &self.items {
-            self.prev_models
-                .insert(item.node, frame.world[item.node as usize]);
-        }
-        #[cfg(feature = "motion-graphics")]
-        for b in &self.batches {
-            if let Some(r) = b.root {
-                self.prev_models.insert(r, frame.world[r as usize]);
+        #[cfg(feature = "motion-blur")]
+        {
+            self.prev_models.clear();
+            self.prev_models.resize(frame.world.len(), Mat4::IDENTITY);
+            for item in &self.items {
+                self.prev_models[item.node as usize] = frame.world[item.node as usize];
+            }
+            #[cfg(feature = "motion-graphics")]
+            for b in &self.batches {
+                if let Some(r) = b.root {
+                    self.prev_models[r as usize] = frame.world[r as usize];
+                }
             }
         }
         (

@@ -88,6 +88,7 @@ pub mod image;
 mod mesh_pass;
 #[cfg(feature = "models")]
 pub mod model;
+#[cfg(feature = "motion-blur")]
 mod motion_blur;
 pub mod particles;
 mod renderer;

@@ -583,6 +583,7 @@ struct SizedState {
     blit_group: Option<wgpu::BindGroup>,
     bloom: Option<BloomTargets>,
     dof: Option<DofTargets>,
+    #[cfg(feature = "motion-blur")]
     motion_blur: Option<crate::motion_blur::MotionBlurTargets>,
     composite_group: wgpu::BindGroup,
 }
@@ -627,9 +628,12 @@ pub struct Renderer {
     /// The node `post.dof.focus` names, if it exists.
     dof_focus: Option<motion_sdk_core::graph::NodeIndex>,
     /// Built when a scene first asks for real-time motion blur.
+    #[cfg(feature = "motion-blur")]
     motion_blur: Option<crate::motion_blur::MotionBlurPass>,
+    #[cfg(feature = "motion-blur")]
     motion_blur_params: crate::motion_blur::MotionBlurParams,
     /// Previous frame's view-projection for motion blur velocity.
+    #[cfg(feature = "motion-blur")]
     prev_view_proj: Mat4,
     /// View and projection set by an XR host for the next frames.
     #[cfg(feature = "xr")]
@@ -698,8 +702,11 @@ impl Renderer {
             dof: None,
             dof_params: DofParams::default(),
             dof_focus: None,
+            #[cfg(feature = "motion-blur")]
             motion_blur: None,
+            #[cfg(feature = "motion-blur")]
             motion_blur_params: crate::motion_blur::MotionBlurParams::default(),
+            #[cfg(feature = "motion-blur")]
             prev_view_proj: Mat4::IDENTITY,
             #[cfg(feature = "xr")]
             xr_view: None,
@@ -1139,7 +1146,10 @@ impl Renderer {
             if grid.is_some() && self.composite.blit.is_none() {
                 self.composite.blit = Some(BlitPass::new(&self.gpu.device, self.composite.format));
             }
+            #[cfg(feature = "motion-blur")]
             let mb_enabled = self.settings.post.motion_blur.is_some();
+            #[cfg(not(feature = "motion-blur"))]
+            let _mb_enabled = false;
             let targets = Targets::new(
                 &self.gpu.device,
                 TargetSpec {
@@ -1149,6 +1159,7 @@ impl Renderer {
                     headless: self.output == Output::Headless,
                     depth_sampled: dof_on,
                     light,
+                    #[cfg(feature = "motion-blur")]
                     motion_blur: mb_enabled,
                     #[cfg(feature = "stylise")]
                     overlay,
@@ -1173,7 +1184,9 @@ impl Renderer {
                     sh,
                 )
             });
+            #[cfg(feature = "motion-blur")]
             let mb_on = p.motion_blur.is_some();
+            #[cfg(feature = "motion-blur")]
             let motion_blur = mb_on.then(|| {
                 if self.motion_blur.is_none() {
                     self.motion_blur = Some(crate::motion_blur::MotionBlurPass::new(
@@ -1185,13 +1198,21 @@ impl Renderer {
                     &self.gpu.device,
                     &targets.hdr,
                     &targets.depth,
+                    #[cfg(feature = "motion-blur")]
                     targets.velocity.as_ref().map(|(_, one)| one),
+                    #[cfg(not(feature = "motion-blur"))]
+                    None,
                     sw,
                     sh,
                 )
             });
+            #[cfg(not(feature = "motion-blur"))]
+            let _motion_blur: Option<()> = None;
             // Use motion-blurred HDR if available, otherwise the raw scene HDR.
+            #[cfg(feature = "motion-blur")]
             let hdr_view = motion_blur.as_ref().map_or(&targets.hdr, |mb| &mb.blurred);
+            #[cfg(not(feature = "motion-blur"))]
+            let hdr_view = &targets.hdr;
             let composite_group = self.composite.bind_group(
                 &self.gpu.device,
                 hdr_view,
@@ -1214,6 +1235,7 @@ impl Renderer {
                 blit_group,
                 bloom,
                 dof,
+                #[cfg(feature = "motion-blur")]
                 motion_blur,
                 composite_group,
             });
@@ -1373,6 +1395,7 @@ impl Renderer {
                 b: [focus, (d.max_blur * h).max(0.0), d.range.max(0.0), 0.0],
             };
         }
+        #[cfg(feature = "motion-blur")]
         if let Some(mb) = &self.settings.post.motion_blur {
             let (w, h) = self.scene_size(opts.width, opts.height);
             // Transform: current NDC -> world -> previous NDC.
@@ -1459,6 +1482,7 @@ impl Renderer {
         if let Some(dof) = &self.dof {
             q.write_buffer(&dof.params, 0, bytemuck::bytes_of(&self.dof_params));
         }
+        #[cfg(feature = "motion-blur")]
         if let Some(mb) = &self.motion_blur {
             q.write_buffer(&mb.params, 0, bytemuck::bytes_of(&self.motion_blur_params));
         }
@@ -1646,6 +1670,7 @@ impl Renderer {
                 None => (&t.hdr, None),
             };
             // Velocity attachment (MRT) for motion blur if enabled.
+            #[cfg(feature = "motion-blur")]
             let velocity_att = t.velocity.as_ref().map(|(ms, one)| {
                 let (view, resolve) = match ms {
                     Some(ms) => (ms, Some(one)),
@@ -1665,6 +1690,8 @@ impl Renderer {
                     },
                 }
             });
+            #[cfg(not(feature = "motion-blur"))]
+            let velocity_att: Option<wgpu::RenderPassColorAttachment> = None;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene"),
                 color_attachments: &[
@@ -1766,6 +1793,7 @@ impl Renderer {
         if let (Some(dof), Some(pass)) = (&sized.dof, &self.dof) {
             pass.encode(enc, dof);
         }
+        #[cfg(feature = "motion-blur")]
         if let (Some(mb), Some(pass)) = (&sized.motion_blur, &self.motion_blur) {
             let (tw, th) = crate::motion_blur::tile_count(t.width, t.height);
             pass.encode(enc, mb, tw, th);

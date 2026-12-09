@@ -53,6 +53,9 @@ stylise = ["authoring", "motion-sdk-render/stylise"]
 # XR bundles (`webgpu-xr`, `webgl-xr`) that `@motion-sdk/core/xr` loads, so
 # the player, authoring and WebGL2 bundles do not grow.
 xr = ["motion-sdk-render/xr"]
+# Real-time motion blur with per-object velocity buffer. In the authoring
+# and WebGL2 bundles, not the lean player.
+motion-blur = ["motion-sdk-render/motion-blur"]
 # Gaussian splats (`splats` nodes, .ply/.splat files). Only in the opt-in
 # splat bundles (`webgpu-splat`, `webgl-splat`) that the loader picks when a
 # scene uses `splats`, so the player, authoring and WebGL2 bundles do not
