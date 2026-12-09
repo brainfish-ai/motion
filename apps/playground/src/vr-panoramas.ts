@@ -27,10 +27,10 @@ let cameraOffset = [0, 1.6, 0] as [number, number, number]; // Standing height
 let gyroEnabled = false;
 let cardboardMode = false;
 
-// Mouse-based parallax offset (subtle, not automatic head-bob)
-let mouseParallaxX = 0;
-let mouseParallaxY = 0;
-const MOUSE_PARALLAX_SCALE = 0.0001; // Very subtle
+// Head translation for parallax (WASD or arrow keys move ±20cm)
+let headTranslation = [0, 0, 0] as [number, number, number];
+const HEAD_MOVE_SPEED = 0.02; // 2cm per key press
+const HEAD_MOVE_LIMIT = 0.2; // ±20cm maximum
 
 // Detect device capabilities
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -140,16 +140,51 @@ function setupInteraction() {
     lastY = e.clientY;
     cameraYaw -= dx * 0.3;
     cameraPitch = Math.max(-85, Math.min(85, cameraPitch - dy * 0.3));
-    
-    // Add subtle parallax from mouse movement (simulates head translation)
-    mouseParallaxX = (e.clientX / canvas.clientWidth - 0.5) * MOUSE_PARALLAX_SCALE;
-    mouseParallaxY = -(e.clientY / canvas.clientHeight - 0.5) * MOUSE_PARALLAX_SCALE;
-    
     updateCamera();
   });
 
   canvas.addEventListener("mouseup", () => {
     isDragging = false;
+  });
+
+  // WASD / Arrow keys for head translation (±20cm for visible parallax)
+  window.addEventListener("keydown", (e) => {
+    let moved = false;
+    
+    if (e.key === "w" || e.key === "ArrowUp") {
+      headTranslation[2] = Math.max(-HEAD_MOVE_LIMIT, headTranslation[2] - HEAD_MOVE_SPEED);
+      moved = true;
+    }
+    if (e.key === "s" || e.key === "ArrowDown") {
+      headTranslation[2] = Math.min(HEAD_MOVE_LIMIT, headTranslation[2] + HEAD_MOVE_SPEED);
+      moved = true;
+    }
+    if (e.key === "a" || e.key === "ArrowLeft") {
+      headTranslation[0] = Math.max(-HEAD_MOVE_LIMIT, headTranslation[0] - HEAD_MOVE_SPEED);
+      moved = true;
+    }
+    if (e.key === "d" || e.key === "ArrowRight") {
+      headTranslation[0] = Math.min(HEAD_MOVE_LIMIT, headTranslation[0] + HEAD_MOVE_SPEED);
+      moved = true;
+    }
+    if (e.key === "q") {
+      headTranslation[1] = Math.max(-HEAD_MOVE_LIMIT, headTranslation[1] - HEAD_MOVE_SPEED);
+      moved = true;
+    }
+    if (e.key === "e") {
+      headTranslation[1] = Math.min(HEAD_MOVE_LIMIT, headTranslation[1] + HEAD_MOVE_SPEED);
+      moved = true;
+    }
+    if (e.key === "r") {
+      // Reset head position
+      headTranslation = [0, 0, 0];
+      moved = true;
+    }
+    
+    if (moved) {
+      updateCamera();
+      $("status").textContent = `Head: [${headTranslation.map(v => v.toFixed(2)).join(", ")}]m`;
+    }
   });
 
   // Touch events
