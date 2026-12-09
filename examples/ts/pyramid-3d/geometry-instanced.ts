@@ -70,16 +70,10 @@ export function createBlockMesh(): Mesh {
   });
   
   // Add white vertex colors to prevent renderer from using normals as colors
-  const colors: number[] = [];
-  for (let i = 0; i < positions.length / 3; i++) {
-    colors.push(1, 1, 1, 1); // White RGBA
-  }
-  
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
     uvs: new Float32Array(uvs),
-    colors: new Float32Array(colors),
     indices: new Uint32Array(indices),
   };
 }

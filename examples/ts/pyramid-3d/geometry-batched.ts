@@ -21,7 +21,6 @@ export function batchInstances(
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
-  const colors: number[] = [];
   const indices: number[] = [];
   
   instances.forEach(inst => {
@@ -92,13 +91,6 @@ export function batchInstances(
       uvs.push(baseMesh.uvs[i]);
     }
     
-    // Copy vertex colors if present
-    if (baseMesh.colors) {
-      for (let i = 0; i < baseMesh.colors.length; i++) {
-        colors.push(baseMesh.colors[i]);
-      }
-    }
-    
     // Add indices with offset
     for (let i = 0; i < baseMesh.indices.length; i++) {
       indices.push(baseMesh.indices[i] + baseIndexOffset);
@@ -109,7 +101,6 @@ export function batchInstances(
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
     uvs: new Float32Array(uvs),
-    ...(colors.length > 0 ? { colors: new Float32Array(colors) } : {}),
     indices: new Uint32Array(indices),
   };
 }
