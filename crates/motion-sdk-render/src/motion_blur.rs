@@ -22,9 +22,11 @@ pub(crate) struct MotionBlurPass {
     blur_layout: wgpu::BindGroupLayout,
     pub params: wgpu::Buffer,
     velocity: wgpu::RenderPipeline,
-    tile_max: wgpu::ComputePipeline,
+    tile_max_compute: Option<wgpu::ComputePipeline>,
+    tile_max_fragment: Option<wgpu::RenderPipeline>,
     blur: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
+    use_compute: bool,
 }
 
 pub(crate) struct MotionBlurTargets {
@@ -37,7 +39,7 @@ pub(crate) struct MotionBlurTargets {
 }
 
 impl MotionBlurPass {
-    pub fn new(device: &wgpu::Device) -> Self {
+    pub fn new(device: &wgpu::Device, backend: wgpu::Backend) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("motion-blur"),
             source: wgpu::ShaderSource::Wgsl(crate::shader!("motion_blur.wgsl").into()),
@@ -52,6 +54,8 @@ impl MotionBlurPass {
             ..Default::default()
         });
 
+        // WebGL2 has no compute shaders; use fragment shader for tile-max.
+        let use_compute = backend != wgpu::Backend::Gl;
         let frag = wgpu::ShaderStages::FRAGMENT;
         let comp = wgpu::ShaderStages::COMPUTE;
 
@@ -82,32 +86,48 @@ impl MotionBlurPass {
             ],
         });
 
-        // Tile max layout
-        let tile_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("motion-blur-tile"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
+        // Tile max layout (compute or fragment)
+        let tile_layout = if use_compute {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("motion-blur-tile"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: comp,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: comp,
+                        ty: wgpu::BindingType::StorageTexture {
+                            access: wgpu::StorageTextureAccess::WriteOnly,
+                            format: VELOCITY_FORMAT,
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                        },
+                        count: None,
+                    },
+                ],
+            })
+        } else {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("motion-blur-tile"),
+                entries: &[wgpu::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: comp,
+                    visibility: frag,
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Float { filterable: false },
                         view_dimension: wgpu::TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: comp,
-                    ty: wgpu::BindingType::StorageTexture {
-                        access: wgpu::StorageTextureAccess::WriteOnly,
-                        format: VELOCITY_FORMAT,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                    },
-                    count: None,
-                },
-            ],
-        });
+                }],
+            })
+        };
 
         // Blur pass layout
         let blur_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -190,20 +210,46 @@ impl MotionBlurPass {
             cache: None,
         });
 
-        // Tile max pipeline
+        // Tile max pipeline (compute or fragment)
         let tile_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("motion-blur-tile"),
             bind_group_layouts: &[Some(&tile_layout)],
             immediate_size: 0,
         });
-        let tile_max = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("motion-blur-tile"),
-            layout: Some(&tile_pl),
-            module: &module,
-            entry_point: Some("cs_tile_max"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let (tile_max_compute, tile_max_fragment) = if use_compute {
+            let pipe = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("motion-blur-tile"),
+                layout: Some(&tile_pl),
+                module: &module,
+                entry_point: Some("cs_tile_max"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+            (Some(pipe), None)
+        } else {
+            let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("motion-blur-tile"),
+                layout: Some(&tile_pl),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_fullscreen"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("fs_tile_max"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(VELOCITY_FORMAT.into())],
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
+            (None, Some(pipe))
+        };
 
         // Blur pipeline
         let blur_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -246,9 +292,11 @@ impl MotionBlurPass {
             blur_layout,
             params,
             velocity,
-            tile_max,
+            tile_max_compute,
+            tile_max_fragment,
             blur,
             sampler,
+            use_compute,
         }
     }
 
@@ -325,20 +373,31 @@ impl MotionBlurPass {
             ],
         });
 
-        let tile_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("motion-blur-tile"),
-            layout: &self.tile_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
+        let tile_group = if self.use_compute {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("motion-blur-tile"),
+                layout: &self.tile_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&velocity),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&tile),
+                    },
+                ],
+            })
+        } else {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("motion-blur-tile"),
+                layout: &self.tile_layout,
+                entries: &[wgpu::BindGroupEntry {
                     binding: 0,
                     resource: wgpu::BindingResource::TextureView(&velocity),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&tile),
-                },
-            ],
-        });
+                }],
+            })
+        };
 
         let blur_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("motion-blur-blur"),
@@ -406,15 +465,36 @@ impl MotionBlurPass {
         pass.draw(0..3, 0..1);
         drop(pass);
 
-        // Tile max pass
-        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
-            label: Some("motion-blur-tile"),
-            timestamp_writes: None,
-        });
-        pass.set_pipeline(&self.tile_max);
-        pass.set_bind_group(0, &t.tile_group, &[]);
-        pass.dispatch_workgroups(tile_w.div_ceil(8), tile_h.div_ceil(8), 1);
-        drop(pass);
+        // Tile max pass (compute or fragment)
+        if let Some(compute) = &self.tile_max_compute {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("motion-blur-tile"),
+                timestamp_writes: None,
+            });
+            pass.set_pipeline(compute);
+            pass.set_bind_group(0, &t.tile_group, &[]);
+            pass.dispatch_workgroups(tile_w.div_ceil(8), tile_h.div_ceil(8), 1);
+        } else if let Some(fragment) = &self.tile_max_fragment {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("motion-blur-tile"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &t.tile,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(fragment);
+            pass.set_bind_group(0, &t.tile_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
 
         // Blur pass
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {

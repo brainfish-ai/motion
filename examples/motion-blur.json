@@ -1,5 +1,10 @@
 {
-  "camera": { "position": [0, 2, 8], "target": [0, 0, 0], "fov": 35 },
+  "camera": {
+    "position": [0, 2, 8],
+    "target": [0, 0, 0],
+    "fov": 35,
+    "move": { "preset": "orbit", "duration": 4, "easing": "linear" }
+  },
   "lighting": { "rig": "studio_soft" },
   "environment": { "background": { "solid": "#0a0c14" } },
   "post": {

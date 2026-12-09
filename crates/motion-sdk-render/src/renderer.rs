@@ -1174,8 +1174,10 @@ impl Renderer {
             let mb_on = p.motion_blur.is_some();
             let motion_blur = mb_on.then(|| {
                 if self.motion_blur.is_none() {
-                    self.motion_blur =
-                        Some(crate::motion_blur::MotionBlurPass::new(&self.gpu.device));
+                    self.motion_blur = Some(crate::motion_blur::MotionBlurPass::new(
+                        &self.gpu.device,
+                        self.gpu.adapter.get_info().backend,
+                    ));
                 }
                 self.motion_blur.as_ref().unwrap().targets(
                     &self.gpu.device,

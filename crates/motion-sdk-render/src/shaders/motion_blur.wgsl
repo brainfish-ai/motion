@@ -45,6 +45,7 @@ fn fs_velocity(in: VsOut) -> @location(0) vec2<f32> {
 @group(0) @binding(0) var velocity_tex: texture_2d<f32>;
 @group(0) @binding(1) var tile_out: texture_storage_2d<rg16float, write>;
 
+// Compute shader version (WebGPU/native)
 @compute @workgroup_size(8, 8)
 fn cs_tile_max(@builtin(global_invocation_id) id: vec3<u32>) {
     let tile = vec2<i32>(id.xy);
@@ -66,6 +67,30 @@ fn cs_tile_max(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     textureStore(tile_out, tile, vec4<f32>(max_vel, 0.0, 0.0));
+}
+
+// Fragment shader version (WebGL2 fallback, no compute shaders)
+@fragment
+fn fs_tile_max(in: VsOut) -> @location(0) vec2<f32> {
+    let dims = textureDimensions(velocity_tex);
+    let tile_pos = vec2<i32>(in.pos.xy);
+    let base = tile_pos * 20;
+    var max_vel = vec2<f32>(0.0);
+    var max_len = 0.0;
+    for (var y = 0; y < 20; y = y + 1) {
+        for (var x = 0; x < 20; x = x + 1) {
+            let p = base + vec2<i32>(x, y);
+            if (p.x < dims.x && p.y < dims.y) {
+                let v = textureLoad(velocity_tex, p, 0).xy;
+                let len = dot(v, v);
+                if (len > max_len) {
+                    max_vel = v;
+                    max_len = len;
+                }
+            }
+        }
+    }
+    return max_vel;
 }
 
 // Blur pass: reconstruct motion blur from HDR + velocity + tile velocities.
