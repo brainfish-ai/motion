@@ -17,6 +17,7 @@ import {
   buildGrandGallery,
   buildKingsChamber,
 } from "./geometry";
+import { applyPyramidLook } from "./look";
 
 const D = Math.PI / 180;
 
@@ -35,9 +36,21 @@ const STAGES: Stage[] = [
 const SPACING = 50; // space between stages
 const DURATION = 60;
 
-// Build geometry for all stages
+// Build geometry for all stages, tracking surface groups
 const nodes: Record<string, Node> = {};
+const surfaceGroups = {
+  limestone: [] as string[],
+  granite: [] as string[],
+  floor: [] as string[],
+  ceiling: [] as string[],
+  exterior: [] as string[],
+};
 let nodeId = 0;
+
+function addNode(id: string, node: Node, group: keyof typeof surfaceGroups): void {
+  nodes[id] = node;
+  surfaceGroups[group].push(id);
+}
 
 STAGES.forEach((stage, i) => {
   const baseZ = i * SPACING;
@@ -46,7 +59,9 @@ STAGES.forEach((stage, i) => {
   switch (stage.id) {
     case "exterior":
       buildExterior("limestone").forEach((node) => {
-        nodes[`${stage.id}_${nodeId++}`] = {
+        const id = `${stage.id}_${nodeId++}`;
+        const group = node.mesh?.material === "exterior" ? "exterior" : "limestone";
+        addNode(id, {
           ...node,
           transform: {
             ...node.transform,
@@ -56,13 +71,15 @@ STAGES.forEach((stage, i) => {
               node.transform!.position![2] + baseZ,
             ],
           },
-        };
+        }, group);
       });
       break;
       
     case "descend":
       buildPassage(15, 1.05, 1.2, -26.5, "limestone", 0.5, 1000 + i).forEach((node) => {
-        nodes[`${stage.id}_${nodeId++}`] = {
+        const id = `${stage.id}_${nodeId++}`;
+        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "limestone";
+        addNode(id, {
           ...node,
           transform: {
             ...node.transform,
@@ -72,13 +89,15 @@ STAGES.forEach((stage, i) => {
               node.transform!.position![2] + baseZ,
             ],
           },
-        };
+        }, group);
       });
       break;
       
     case "ascend":
       buildPassage(18, 1.05, 1.2, 26.1, "limestone", 0.5, 2000 + i).forEach((node) => {
-        nodes[`${stage.id}_${nodeId++}`] = {
+        const id = `${stage.id}_${nodeId++}`;
+        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "limestone";
+        addNode(id, {
           ...node,
           transform: {
             ...node.transform,
@@ -88,13 +107,15 @@ STAGES.forEach((stage, i) => {
               node.transform!.position![2] + baseZ,
             ],
           },
-        };
+        }, group);
       });
       break;
       
     case "gallery":
       buildGrandGallery(25, "limestone", 3000 + i).forEach((node) => {
-        nodes[`${stage.id}_${nodeId++}`] = {
+        const id = `${stage.id}_${nodeId++}`;
+        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "limestone";
+        addNode(id, {
           ...node,
           transform: {
             ...node.transform,
@@ -104,13 +125,15 @@ STAGES.forEach((stage, i) => {
               node.transform!.position![2] + baseZ,
             ],
           },
-        };
+        }, group);
       });
       break;
       
     case "ante":
       buildPassage(6, 1.65, 3.8, 0, "granite", 0.6, 4000 + i).forEach((node) => {
-        nodes[`${stage.id}_${nodeId++}`] = {
+        const id = `${stage.id}_${nodeId++}`;
+        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "granite";
+        addNode(id, {
           ...node,
           transform: {
             ...node.transform,
@@ -120,13 +143,15 @@ STAGES.forEach((stage, i) => {
               node.transform!.position![2] + baseZ,
             ],
           },
-        };
+        }, group);
       });
       break;
       
     case "king":
       buildKingsChamber(10.5, 5.8, 10, "granite", 5000 + i).forEach((node) => {
-        nodes[`${stage.id}_${nodeId++}`] = {
+        const id = `${stage.id}_${nodeId++}`;
+        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "granite";
+        addNode(id, {
           ...node,
           transform: {
             ...node.transform,
@@ -136,7 +161,7 @@ STAGES.forEach((stage, i) => {
               node.transform!.position![2] + baseZ,
             ],
           },
-        };
+        }, group);
       });
       break;
   }
@@ -181,8 +206,8 @@ STAGES.forEach((st, i) => {
   }
 });
 
-// Scene definition
-const scene = defineScene({
+// Base scene definition (before look is applied)
+let scene = defineScene({
   seed: 42,
   meta: {
     title: "Pyramid 3D Walk",
@@ -241,6 +266,14 @@ const scene = defineScene({
       hand: track("hand", "position", handKeys),
     },
   },
+});
+
+// Apply STREAM B's look system
+scene = applyPyramidLook({
+  scene,
+  surfaceGroups,
+  playerNode: "hand",
+  quality: "high",
 });
 
 // Export walk config for lib/walk.ts
