@@ -438,6 +438,15 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/a/show_when/states\",\"value\":[\"go\"]}"
   },
+  "no_collider": {
+    "description": "An `overlap` or `contact` trigger names a node that has nothing to collide with (no mesh or `body.shape` on it or its children, or path copies without `instances.path.collider`).",
+    "message": "`group` and its children have nothing to collide with, so this trigger never fires",
+    "mode": "final",
+    "path": "/state_machines/game/transitions/0/trigger/overlap/b",
+    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}, \"group\": {}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"group\"}}}]}}}",
+    "severity": "warning",
+    "suggested_fix": "give it a mesh or a body.shape; path copies need instances.path.collider (other instance layouts do not collide)"
+  },
   "no_lights": {
     "description": "Nothing lights the scene, so lit materials render black.",
     "message": "the scene has no lights; lit materials will render black",
@@ -518,6 +527,15 @@
     "scene": "{\"nodes\": {\"arm\": {}, \"hand\": {\"parent\": \"arm\", \"ik\": {\"target\": \"arm\", \"chain\": 1}}}}",
     "severity": "error",
     "suggested_fix": "use a separate goal node that is not a child of the chain (a root-level empty node keyed on the timeline)"
+  },
+  "self_collision": {
+    "description": "An `overlap` or `contact` trigger tests a node against itself, so it fires on every frame.",
+    "message": "`player` is tested against itself, so this trigger fires on every frame",
+    "mode": "final",
+    "path": "/state_machines/game/transitions/0/trigger/overlap",
+    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"player\"}}}]}}}",
+    "severity": "warning",
+    "suggested_fix": "name two different nodes"
   },
   "shots_length": {
     "description": "The shots' total differs from the timeline's duration.",

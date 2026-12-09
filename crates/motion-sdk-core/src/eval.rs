@@ -391,8 +391,18 @@ impl Evaluator {
             self.machines = scene
                 .state_machines
                 .iter()
-                .filter_map(|(name, sm)| MachineRuntime::new(name, sm, &self.graph))
+                .filter_map(|(name, sm)| MachineRuntime::new(name, sm, &self.graph, scene))
                 .collect();
+        }
+        // Collision triggers read mesh shapes: refresh them on geometry edits
+        // without resetting the machines' states.
+        #[cfg(feature = "contact")]
+        if d.contains(Dirty::GEOMETRY) {
+            for m in &mut self.machines {
+                if let Some(sm) = scene.state_machines.get(&m.name) {
+                    m.recompile_probes(sm, &self.graph, scene);
+                }
+            }
         }
         if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::GEOMETRY) {
             self.traffic = Traffic::compile(scene, &self.graph);
@@ -554,6 +564,10 @@ impl Evaluator {
         }
         if !now {
             return;
+        }
+        #[cfg(feature = "contact")]
+        for m in &mut self.machines {
+            m.collide(t, out);
         }
         #[cfg(feature = "physics")]
         {

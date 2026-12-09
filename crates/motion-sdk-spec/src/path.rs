@@ -406,6 +406,12 @@ pub struct PathInstances {
     pub brake: f32,
     #[serde(default = "gap")]
     pub gap: f32,
+    /// Collision shape of each copy, in the copy's local units, for
+    /// `overlap` / `contact` triggers. Copies without one are never tested.
+    /// Authoring builds only.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collider: Option<crate::BodyShape>,
 }
 
 impl PathInstances {

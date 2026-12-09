@@ -33,6 +33,7 @@ authoring = [
     "motion-sdk-render/text3d",
     "motion-sdk-render/rig",
     "motion-sdk-render/billboard",
+    "motion-sdk-render/contact",
 ]
 # Rigid bodies, shatter, cloth, flood water, joints and soft tissue. Not in
 # the authoring or WebGL2 bundles (see `authoring` above); only in the
