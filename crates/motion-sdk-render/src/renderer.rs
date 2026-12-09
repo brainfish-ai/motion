@@ -1629,10 +1629,14 @@ impl Renderer {
                         load: wgpu::LoadOp::Clear(1.0),
                         // Depth of field and the light pass read it afterwards.
                         // path-trace also needs depth for testing.
-                        store: if sized.dof.is_some()
-                            || t.light.is_some()
-                            || cfg!(all(not(target_arch = "wasm32"), feature = "path-trace"))
-                        {
+                        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+                        store: if sized.dof.is_some() || t.light.is_some() || true {
+                            wgpu::StoreOp::Store
+                        } else {
+                            wgpu::StoreOp::Discard
+                        },
+                        #[cfg(not(all(not(target_arch = "wasm32"), feature = "path-trace")))]
+                        store: if sized.dof.is_some() || t.light.is_some() {
                             wgpu::StoreOp::Store
                         } else {
                             wgpu::StoreOp::Discard
