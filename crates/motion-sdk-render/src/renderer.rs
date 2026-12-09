@@ -1851,9 +1851,15 @@ impl Renderer {
         self.evaluator.evaluate_into(t, &mut self.frame);
 
         // Extract geometry and materials
+        // Build minimal scene for extraction (renderer only stores Settings, not full Scene)
+        let fake_scene = motion_sdk_spec::Scene {
+            nodes: std::collections::BTreeMap::new(),
+            materials: self.materials_scene.clone(),
+            ..Default::default()
+        };
         let triangles =
-            path_trace_scene::extract_triangles(&self.evaluator, &self.frame, &self.settings);
-        let materials = path_trace_scene::extract_materials(&self.settings);
+            path_trace_scene::extract_triangles(&self.evaluator, &self.frame, &fake_scene);
+        let materials = path_trace_scene::extract_materials(&self.materials_scene);
 
         if triangles.is_empty() {
             return Err(RenderError::PathTrace(
