@@ -33680,9 +33680,9 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 16,
+          "intensity": 15,
           "angle": 89,
-          "penumbra": 0.65,
+          "penumbra": 0.7,
           "cast_shadows": true
         }
       },
@@ -33691,7 +33691,7 @@
           "position": [
             0,
             5,
-            -60
+            -66.5
           ],
           "color": "#ffcc88",
           "intensity": 60,
@@ -33703,7 +33703,7 @@
           "position": [
             0,
             1.5,
-            -60
+            -66.5
           ],
           "color": "#ffd499",
           "intensity": 50,
@@ -33715,7 +33715,7 @@
           "position": [
             -4,
             3,
-            -60
+            -66.5
           ],
           "color": "#ffcc88",
           "intensity": 45,
@@ -33727,7 +33727,7 @@
           "position": [
             4,
             3,
-            -60
+            -66.5
           ],
           "color": "#ffcc88",
           "intensity": 45,
@@ -33739,7 +33739,7 @@
           "position": [
             0,
             3,
-            -58
+            -64.5
           ],
           "color": "#ffcc88",
           "intensity": 40,
@@ -33751,7 +33751,7 @@
           "position": [
             0,
             3,
-            -62
+            -68.5
           ],
           "color": "#ffcc88",
           "intensity": 40,
@@ -33786,15 +33786,15 @@
     "far": 150
   },
   "post": {
-    "bloom": 0.18,
-    "vignette": 0.52,
+    "bloom": 0.16,
+    "vignette": 0.54,
     "grain": 0.06,
     "msaa": 4,
-    "exposure": 1.6,
+    "exposure": 1.5,
     "grade": {
-      "contrast": 1.75,
-      "saturation": 0.76,
-      "temperature": 0.94,
+      "contrast": 1.78,
+      "saturation": 0.74,
+      "temperature": 0.92,
       "tint": 0,
       "split": 0
     }
