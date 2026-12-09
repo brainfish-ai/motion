@@ -2165,6 +2165,27 @@
         }
       ]
     },
+    "FresnelParams": {
+      "additionalProperties": false,
+      "properties": {
+        "normal": {
+          "type": "string"
+        },
+        "power": {
+          "default": 5.0,
+          "format": "float",
+          "type": "number"
+        },
+        "view_dir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "normal",
+        "view_dir"
+      ],
+      "type": "object"
+    },
     "Geometry": {
       "description": "Built-in procedural geometry. Written as `{\"sphere\": {\"radius\": 1}}`.",
       "oneOf": [
@@ -2745,6 +2766,40 @@
         "target"
       ],
       "type": "object"
+    },
+    "InputKind": {
+      "oneOf": [
+        {
+          "const": "uv",
+          "description": "UV coordinates (vec2).",
+          "type": "string"
+        },
+        {
+          "const": "position",
+          "description": "World position (vec3).",
+          "type": "string"
+        },
+        {
+          "const": "normal",
+          "description": "Surface normal in world space (vec3).",
+          "type": "string"
+        },
+        {
+          "const": "time",
+          "description": "Time in seconds (float).",
+          "type": "string"
+        },
+        {
+          "const": "view_dir",
+          "description": "Normalized view direction (vec3).",
+          "type": "string"
+        },
+        {
+          "const": "vertex_color",
+          "description": "Vertex color from geometry (vec4: rgba).",
+          "type": "string"
+        }
+      ]
     },
     "Instance": {
       "additionalProperties": false,
@@ -3888,6 +3943,17 @@
             "null"
           ]
         },
+        "shader_graph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShaderGraph"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Procedural shader node graph that generates material properties\nat runtime. Compiles to WGSL and GLSL ES 3.0. Overrides color,\nroughness, metalness, emissive, normal, and alpha when connected."
+        },
         "shading": {
           "anyOf": [
             {
@@ -4527,6 +4593,48 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "OutputConnections": {
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "emissive": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "metalness": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "normal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "roughness": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -5506,6 +5614,503 @@
           "type": "string"
         }
       ]
+    },
+    "ShaderColor": {
+      "description": "Color operations.",
+      "oneOf": [
+        {
+          "properties": {
+            "ramp": {
+              "additionalProperties": false,
+              "properties": {
+                "colors": {
+                  "items": {
+                    "$ref": "#/$defs/Color"
+                  },
+                  "type": "array"
+                },
+                "t": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "t",
+                "colors"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ramp"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "hsv": {
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "string"
+                },
+                "s": {
+                  "type": "string"
+                },
+                "v": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "h",
+                "s",
+                "v"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hsv"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "ShaderFresnel": {
+      "additionalProperties": false,
+      "description": "Fresnel effect (view-dependent rim).",
+      "properties": {
+        "fresnel": {
+          "$ref": "#/$defs/FresnelParams"
+        }
+      },
+      "required": [
+        "fresnel"
+      ],
+      "type": "object"
+    },
+    "ShaderGraph": {
+      "additionalProperties": false,
+      "description": "A procedural shader node graph that generates material properties.\nNodes are id-keyed: a minimal graph is `{\"nodes\": {\"out\": {\"output\": {\"base_color\": \"in\"}}}}`,\nwhere `\"in\"` refers to a node id.",
+      "properties": {
+        "nodes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ShaderNode"
+          },
+          "default": {},
+          "description": "Nodes keyed by id. At least `\"out\"` with an `output` node is required.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ShaderInput": {
+      "additionalProperties": false,
+      "description": "Built-in inputs available to shaders.",
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/InputKind"
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "type": "object"
+    },
+    "ShaderMath": {
+      "description": "Math operations.",
+      "oneOf": [
+        {
+          "properties": {
+            "add": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "add"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "mul": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mul"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "mix": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                },
+                "t": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b",
+                "t"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mix"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "clamp": {
+              "additionalProperties": false,
+              "properties": {
+                "max": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "min": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "clamp"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "smoothstep": {
+              "additionalProperties": false,
+              "properties": {
+                "edge0": {
+                  "type": "string"
+                },
+                "edge1": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "edge0",
+                "edge1",
+                "x"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "smoothstep"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "remap": {
+              "additionalProperties": false,
+              "properties": {
+                "from_max": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "from_min": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "to_max": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "to_min": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "remap"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "sin": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sin"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "ShaderNode": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShaderInput"
+        },
+        {
+          "$ref": "#/$defs/ShaderMath"
+        },
+        {
+          "$ref": "#/$defs/ShaderNoise"
+        },
+        {
+          "$ref": "#/$defs/ShaderColor"
+        },
+        {
+          "$ref": "#/$defs/ShaderTexture"
+        },
+        {
+          "$ref": "#/$defs/ShaderFresnel"
+        },
+        {
+          "$ref": "#/$defs/ShaderOutput"
+        }
+      ],
+      "description": "A single node in the shader graph."
+    },
+    "ShaderNoise": {
+      "description": "Noise functions.",
+      "oneOf": [
+        {
+          "properties": {
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "perlin": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "perlin"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "voronoi": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "voronoi"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "fbm": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "octaves": {
+                  "default": 4,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "fbm"
+          ],
+          "type": "object"
+        }
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "ShaderOutput": {
+      "additionalProperties": false,
+      "description": "Output connections: what the graph produces.",
+      "properties": {
+        "output": {
+          "$ref": "#/$defs/OutputConnections"
+        }
+      },
+      "required": [
+        "output"
+      ],
+      "type": "object"
+    },
+    "ShaderTexture": {
+      "additionalProperties": false,
+      "description": "Sample a texture.",
+      "properties": {
+        "texture": {
+          "type": "string"
+        },
+        "uv": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "texture",
+        "uv"
+      ],
+      "type": "object"
     },
     "Shading": {
       "description": "How a material responds to light.",

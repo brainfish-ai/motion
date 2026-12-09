@@ -1419,6 +1419,15 @@ export type Font = "inter" | "inter_bold" | "space_grotesk" | "jetbrains_mono" |
  */
 export type Framing = "contain" | "cover";
 
+export interface FresnelParams {
+  normal: string;
+  /**
+   * @default 5
+   */
+  power?: number;
+  view_dir: string;
+}
+
 /**
  * Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
  */
@@ -1932,6 +1941,16 @@ export interface Ik {
    */
   target: string;
 }
+
+/**
+ * - `"uv"`: UV coordinates (vec2).
+ * - `"position"`: World position (vec3).
+ * - `"normal"`: Surface normal in world space (vec3).
+ * - `"time"`: Time in seconds (float).
+ * - `"view_dir"`: Normalized view direction (vec3).
+ * - `"vertex_color"`: Vertex color from geometry (vec4: rgba).
+ */
+export type InputKind = "uv" | "position" | "normal" | "time" | "view_dir" | "vertex_color";
 
 /**
  * One instance's transform (and optional tint).
@@ -2599,6 +2618,12 @@ export interface Material {
    */
   roughness?: number | null;
   /**
+   * Procedural shader node graph that generates material properties
+   * at runtime. Compiles to WGSL and GLSL ES 3.0. Overrides color,
+   * roughness, metalness, emissive, normal, and alpha when connected.
+   */
+  shader_graph?: ShaderGraph | null;
+  /**
    * Lighting model: `pbr` (default), `flat` (faceted matte, like
    * three.js flatShading) or `toon` (banded matte).
    */
@@ -2991,6 +3016,15 @@ export interface Outline {
    * @default 0.03
    */
   width?: number;
+}
+
+export interface OutputConnections {
+  alpha?: string | null;
+  base_color?: string | null;
+  emissive?: string | null;
+  metalness?: string | null;
+  normal?: string | null;
+  roughness?: string | null;
 }
 
 /**
@@ -3625,6 +3659,255 @@ export interface Scramble {
  * - `"pointer_y"`: Vertical pointer position over the canvas.
  */
 export type ScrubSource = "scroll" | "pointer_x" | "pointer_y";
+
+/**
+ * Color operations.
+ */
+export type ShaderColor = {
+  ramp: {
+    colors: Color[];
+    t: string;
+  };
+  hsv?: never;
+} | {
+  hsv: {
+    h: string;
+    s: string;
+    v: string;
+  };
+  ramp?: never;
+};
+
+/**
+ * Fresnel effect (view-dependent rim).
+ */
+export interface ShaderFresnel {
+  fresnel: FresnelParams;
+}
+
+/**
+ * A procedural shader node graph that generates material properties.
+ * Nodes are id-keyed: a minimal graph is `{"nodes": {"out": {"output": {"base_color": "in"}}}}`,
+ * where `"in"` refers to a node id.
+ */
+export interface ShaderGraph {
+  /**
+   * Nodes keyed by id. At least `"out"` with an `output` node is required.
+   * @default {}
+   */
+  nodes?: { [id: string]: ShaderNode };
+}
+
+/**
+ * Built-in inputs available to shaders.
+ */
+export interface ShaderInput {
+  input: InputKind;
+}
+
+/**
+ * Math operations.
+ */
+export type ShaderMath = {
+  add: {
+    a: string;
+    b: string;
+  };
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  mul: {
+    a: string;
+    b: string;
+  };
+  add?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  mix: {
+    a: string;
+    b: string;
+    t: string;
+  };
+  add?: never;
+  mul?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  clamp: {
+    /**
+     * @default 1
+     */
+    max?: number;
+    /**
+     * @default 0
+     */
+    min?: number;
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  smoothstep: {
+    edge0: string;
+    edge1: string;
+    x: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  remap: {
+    /**
+     * @default 1
+     */
+    from_max?: number;
+    /**
+     * @default 0
+     */
+    from_min?: number;
+    /**
+     * @default 1
+     */
+    to_max?: number;
+    /**
+     * @default 0
+     */
+    to_min?: number;
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  sin?: never;
+} | {
+  sin: {
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+};
+
+/**
+ * A single node in the shader graph.
+ */
+export type ShaderNode = ShaderInput | ShaderMath | ShaderNoise | ShaderColor | ShaderTexture | ShaderFresnel | ShaderOutput;
+
+/**
+ * Noise functions.
+ */
+export type ShaderNoise = {
+  value: {
+    coord: string;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  perlin?: never;
+  voronoi?: never;
+  fbm?: never;
+} | {
+  perlin: {
+    coord: string;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  voronoi?: never;
+  fbm?: never;
+} | {
+  voronoi: {
+    coord: string;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  perlin?: never;
+  fbm?: never;
+} | {
+  fbm: {
+    coord: string;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 4
+     */
+    octaves?: number;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  perlin?: never;
+  voronoi?: never;
+};
+
+/**
+ * Output connections: what the graph produces.
+ */
+export interface ShaderOutput {
+  output: OutputConnections;
+}
+
+/**
+ * Sample a texture.
+ */
+export interface ShaderTexture {
+  texture: string;
+  uv: string;
+}
 
 /**
  * How a material responds to light.
