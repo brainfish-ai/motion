@@ -135,36 +135,6 @@
             ]
           }
         ]
-      },
-      "particles_drift": {
-        "target": "particles",
-        "property": "position",
-        "keyframes": [
-          {
-            "t": 0,
-            "value": [
-              0,
-              0,
-              0
-            ]
-          },
-          {
-            "t": 10,
-            "value": [
-              0.1,
-              0.05,
-              0.1
-            ]
-          },
-          {
-            "t": 20,
-            "value": [
-              0,
-              0,
-              0
-            ]
-          }
-        ]
       }
     }
   },

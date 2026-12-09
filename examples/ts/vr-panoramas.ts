@@ -83,12 +83,6 @@ const scene = defineScene({
         key(0, [0, 0, 0], "linear"),
         key(20, [0, 360, 0]),
       ]),
-      // Particle drift
-      particles_drift: track("particles", "position" as const, [
-        key(0, [0, 0, 0] as [number, number, number]),
-        key(10, [0.1, 0.05, 0.1] as [number, number, number]),
-        key(20, [0, 0, 0] as [number, number, number]),
-      ]),
     },
   },
   state_machines: {
