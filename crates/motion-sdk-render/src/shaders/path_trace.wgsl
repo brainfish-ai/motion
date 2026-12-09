@@ -13,9 +13,12 @@ struct Uniforms {
     max_bounces: u32,
     num_triangles: u32,
     num_lights: u32,
+    _padding0: vec2<u32>,
     ambient: vec4<f32>,
     env_intensity: f32,
-    _padding: vec3<f32>,
+    _padding1: vec3<f32>,
+    _padding2: vec4<f32>,
+    _padding3: vec4<f32>,
 }
 
 struct BvhNode {

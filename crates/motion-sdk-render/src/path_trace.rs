@@ -47,6 +47,8 @@ struct PathTraceUniforms {
     ambient: [f32; 4],   // 16 bytes
     env_intensity: f32,
     _padding1: [f32; 3], // 16 bytes total
+    _padding2: [f32; 4], // 16 bytes trailing padding
+    _padding3: [f32; 4], // 16 more for WGSL (176 bytes total)
 }
 
 #[repr(C)]
@@ -322,6 +324,8 @@ impl PathTracer {
                 env_intensity: 1.0,
                 _padding0: [0, 0],
                 _padding1: [0.0; 3],
+                _padding2: [0.0; 4],
+                _padding3: [0.0; 4],
             };
 
             queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
