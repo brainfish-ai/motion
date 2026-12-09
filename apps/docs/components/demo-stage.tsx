@@ -134,7 +134,7 @@ function shotView(scene: { shots?: Shot[]; timeline?: { duration?: number } }, t
 
 // One shared stage for every demo: a single GPU context is live at a time.
 // Switching demos destroys the old player before the next one loads.
-export function DemoStage({ demos }: { demos: DemoCard[] }) {
+export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
@@ -151,9 +151,10 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   const [duration, setDuration] = useState(0)
   const [aspect, setAspect] = useState(16 / 9)
   const [sceneBg, setSceneBg] = useState<string | undefined>(undefined)
-  // The stage always shows a demo: the first one (or the one in the URL hash).
+  // The stage always shows a demo: the one in the page path (/demos/<id>), the
+  // one in the URL hash (/demos#<id>), or the first one.
   // Its poster is shown until the engine has loaded.
-  const [linked, setLinked] = useState<DemoCard | null>(null)
+  const [linked, setLinked] = useState<DemoCard | null>(() => demos.find((d) => d.id === initialId) ?? null)
   const [theaterLinked, setTheaterLinked] = useState(false)
   const shown = active ?? linked ?? demos[0]
   // The poster is shown at the demo's own aspect until its scene (which carries the canvas size) loads.
@@ -309,7 +310,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
         fetch(`/demos/${demo.id}.json`).then((r) => { if (!r.ok) throw new Error(`scene ${r.status}`); return r.text() }),
         fetch(`/demos/${demo.id}.ts.txt`).then((r) => (r.ok ? r.text() : "")),
         // Shiki HTML generated at build time by scripts/prepare.mjs from our own examples.
-        fetch(`/demos/${demo.id}.html`).then((r) => (r.ok ? r.text() : "")),
+        fetch(`/demos/${demo.id}.code.html`).then((r) => (r.ok ? r.text() : "")),
       ])
       if (current !== generation.current) return
       if (demo.film) void fetch(`/demos/${demo.id}.film.json`).then((r) => (r.ok ? r.json() : null)).then((f: FilmTimelineData | null) => { if (current === generation.current) setFilmData(f) })
@@ -413,7 +414,7 @@ export function DemoStage({ demos }: { demos: DemoCard[] }) {
   function choose(demo: DemoCard) {
     track("demo_opened", { demo: demo.id, category: demo.category, from: "picker" })
     void open(demo)
-    history.replaceState(null, "", `#${demo.id}`)
+    history.replaceState(null, "", initialId ? `/demos/${demo.id}` : `#${demo.id}`)
     const el = stage.current
     if (el) {
       const r = el.getBoundingClientRect()
