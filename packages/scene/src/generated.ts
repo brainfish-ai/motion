@@ -3357,12 +3357,33 @@ export interface Outline {
   width?: number;
 }
 
+/**
+ * Material property connections for shader graph output node.
+ */
 export interface OutputConnections {
+  /**
+   * Opacity, 0..1 (float node id).
+   */
   alpha?: string | null;
+  /**
+   * Base color / albedo (vec3 or vec4 node id).
+   */
   base_color?: string | null;
+  /**
+   * Emissive glow color (vec3 or vec4 node id).
+   */
   emissive?: string | null;
+  /**
+   * Metalness, 0..1 (float node id).
+   */
   metalness?: string | null;
+  /**
+   * Perturbed surface normal (vec3 node id, not yet implemented).
+   */
   normal?: string | null;
+  /**
+   * Surface roughness, 0..1 (float node id).
+   */
   roughness?: string | null;
 }
 
@@ -4003,6 +4024,9 @@ export type ScrubSource = "scroll" | "pointer_x" | "pointer_y";
  * Color operations.
  */
 export interface ShaderColor {
+  /**
+   * Color operation (ramp or hsv).
+   */
   color: ColorOp;
 }
 
@@ -4010,6 +4034,9 @@ export interface ShaderColor {
  * Fresnel effect (view-dependent rim).
  */
 export interface ShaderFresnel {
+  /**
+   * Fresnel parameters (normal, view_dir, power).
+   */
   fresnel: FresnelParams;
 }
 
@@ -4031,6 +4058,9 @@ export interface ShaderGraph {
  * Built-in inputs available to shaders.
  */
 export interface ShaderInput {
+  /**
+   * Built-in input source (uv, position, normal, time, view_dir, vertex_color).
+   */
   input: InputKind;
 }
 
@@ -4038,6 +4068,9 @@ export interface ShaderInput {
  * Math operations.
  */
 export interface ShaderMath {
+  /**
+   * Math operation (add, mul, mix, sin, etc.).
+   */
   math: MathOp;
 }
 

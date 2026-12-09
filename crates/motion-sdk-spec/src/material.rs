@@ -845,6 +845,7 @@ pub enum ShaderNode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderInput {
+    /// Built-in input source (uv, position, normal, time, view_dir, vertex_color).
     pub input: InputKind,
 }
 
@@ -870,6 +871,7 @@ pub enum InputKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderMath {
+    /// Math operation (add, mul, mix, sin, etc.).
     pub math: MathOp,
 }
 
@@ -1021,6 +1023,7 @@ fn fbm_octaves() -> u32 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderColor {
+    /// Color operation (ramp or hsv).
     pub color: ColorOp,
 }
 
@@ -1060,6 +1063,7 @@ pub struct ShaderTexture {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShaderFresnel {
+    /// Fresnel parameters (normal, view_dir, power).
     pub fresnel: FresnelParams,
 }
 
@@ -1088,19 +1092,26 @@ pub struct ShaderOutput {
     pub output: OutputConnections,
 }
 
+/// Material property connections for shader graph output node.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OutputConnections {
+    /// Base color / albedo (vec3 or vec4 node id).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_color: Option<String>,
+    /// Surface roughness, 0..1 (float node id).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roughness: Option<String>,
+    /// Metalness, 0..1 (float node id).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub metalness: Option<String>,
+    /// Emissive glow color (vec3 or vec4 node id).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub emissive: Option<String>,
+    /// Perturbed surface normal (vec3 node id, not yet implemented).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub normal: Option<String>,
+    /// Opacity, 0..1 (float node id).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alpha: Option<String>,
 }
