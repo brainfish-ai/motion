@@ -197,11 +197,10 @@
       }
     },
     "hat": {
-      "color": "#144d55",
-      "roughness": 0.98,
-      "sheen": 0.4,
-      "sheen_color": "#88ccdd",
-      "sheen_roughness": 0.65,
+      "color": "#0d2d38",
+      "roughness": 0.99,
+      "metalness": 0,
+      "sheen": 0,
       "normal_map": {
         "texture": "knit_teal_normal",
         "repeat": [
