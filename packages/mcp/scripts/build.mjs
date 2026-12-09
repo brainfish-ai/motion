@@ -169,7 +169,7 @@ if (existsSync(path.join(wasmSrc, "motion_sdk_bg.wasm"))) {
 if (args.has("--content-only")) process.exit(0)
 
 const esbuild = await import("esbuild")
-const external = ["@modelcontextprotocol/sdk", "zod", "typescript", "esbuild", "express", "cors"]
+const external = ["@modelcontextprotocol/sdk", "zod", "typescript", "esbuild", "express", "express-rate-limit", "cors"]
 await esbuild.build({
   entryPoints: [path.join(pkgDir, "src/cli.ts")],
   outfile: path.join(dist, "cli.js"),

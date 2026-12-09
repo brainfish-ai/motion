@@ -23,7 +23,30 @@ export function frontmatter(text) {
   return { data, body: m ? text.slice(m[0].length) : text }
 }
 
-const cell = (s = "") => String(s).replace(/\n(?!\n)/g, " ").replace(/\|/g, "\\|")
+// Text for a GFM table cell: newlines become spaces and pipes are escaped. Backslashes right
+// before a pipe are doubled so they can't cancel its escape (`a\|b` -> `a\\\|b`); other
+// backslashes stay as they are, since GFM keeps them literal in code spans, where most of
+// these values sit. One pass, no regex over the backslash runs.
+function cell(s = "") {
+  let out = ""
+  let run = 0
+  for (const c of String(s).replace(/\n(?!\n)/g, " ")) {
+    if (c === "|") out += "\\".repeat(run) + "\\|"
+    else out += c
+    run = c === "\\" ? run + 1 : 0
+  }
+  return out
+}
+
+/** Text with its HTML tags removed, repeated until none are left (so `<scr<b>ipt>` can't reassemble). */
+function stripTags(s) {
+  let prev
+  do {
+    prev = s
+    s = s.replace(/<[^>]+>/g, "")
+  } while (s !== prev)
+  return s
+}
 
 function fieldsTable(fields) {
   const rows = fields.map(
@@ -114,7 +137,7 @@ export function toMarkdown(body, { site = "" } = {}) {
         .replace(/<BenchChart\s+([\s\S]*?)\/>/g, (_, a) => benchMarkdown(attr(a, "metric"), attr(a, "backend")))
         .replace(/<BarChart[\s\S]*?\/>/g, () => bundleMarkdown())
         .replace(/<figure className="my-0">\s*<img src="([^"]+)" alt="([^"]*)"[^>]*\/>\s*<figcaption[^>]*>([\s\S]*?)<\/figcaption>\s*<\/figure>/g,
-          (_, src, alt, cap) => `![${alt}](${src})\n\n${cap.replace(/<[^>]+>/g, "").trim()}`)
+          (_, src, alt, cap) => `![${alt}](${src})\n\n${stripTags(cap).trim()}`)
         .replace(/(?:<div className="not-prose my-6 grid gap-6 sm:grid-cols-2">|<\/div>)\n?/g, "")
         .replace(/!\[([^\]]*)\]\((\/(?:renders|benchmarks)\/[^)]+)\)/g, (_, alt, src) => `![${alt}](${site}${src})`)
         .replace(/<Card\s+([\s\S]*?)\/>/g, (_, a) => {

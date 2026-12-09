@@ -25,6 +25,7 @@ import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { InvalidGrantError, InvalidTokenError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import type { OAuthClientInformationFull, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { consentCsp, consentPage } from "./consent.ts";
+import { trimTrailingSlashes } from "./text.ts";
 import type { SignInEvent } from "./tracking.ts";
 
 export interface GitHubAuthOptions {
@@ -75,7 +76,7 @@ export function parseAllowlist(value: string | undefined): string[] {
 
 /** The public origin: always the configured URL. Request headers (Host, X-Forwarded-*) are never trusted. */
 export function originOf(_req: IncomingMessage, publicUrl: string): string {
-  return publicUrl.replace(/\/+$/, "");
+  return trimTrailingSlashes(publicUrl);
 }
 
 const isLoopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
@@ -184,8 +185,8 @@ export class GitHubOAuthProvider implements OAuthServerProvider {
     this.o = { ...o, publicUrl: checkPublicUrl(o.publicUrl.trim()) };
     this.sealer = new Sealer(o.secret);
     this.allowlist = (o.allowlist ?? []).map((s) => s.toLowerCase());
-    this.github = (o.githubUrl ?? "https://github.com").replace(/\/+$/, "");
-    this.api = (o.githubApiUrl ?? "https://api.github.com").replace(/\/+$/, "");
+    this.github = trimTrailingSlashes(o.githubUrl ?? "https://github.com");
+    this.api = trimTrailingSlashes(o.githubApiUrl ?? "https://api.github.com");
     this.accessTtl = o.accessTtl ?? 3600;
     this.refreshTtl = o.refreshTtl ?? 7 * 24 * 3600;
   }

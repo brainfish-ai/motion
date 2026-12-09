@@ -14,7 +14,7 @@ import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotoc
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { checkPublicUrl, GitHubOAuthProvider, githubAuthFromEnv, parseAllowlist, type GitHubAuthOptions } from "../src/auth.ts";
 import { loadContent, loadValidator } from "../src/node.ts";
-import { createRemoteHandler } from "../src/remote.ts";
+import { createRemoteHandler, type RemoteOptions } from "../src/remote.ts";
 import { createMotionServer } from "../src/server.ts";
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "../dist");
@@ -80,14 +80,14 @@ const SEAL = "test-sealing-secret-0123456789abcdef";
 
 const servers: Server[] = [github];
 after(() => servers.forEach((s) => s.close()));
-async function start(extra: Partial<GitHubAuthOptions> = {}, rateLimit = 0) {
+async function start(extra: Partial<GitHubAuthOptions> = {}, rateLimit = 0, remote: Partial<RemoteOptions> = {}) {
   // The public URL must be the server's own origin, so listen first and build the handler after.
   let handler: (req: IncomingMessage, res: ServerResponse) => void = () => undefined;
   const server = createServer((req, res) => handler(req, res));
   servers.push(server);
   const origin = await listen(server);
   const opts: GitHubAuthOptions = { clientId: gh.clientId, clientSecret: gh.clientSecret, githubUrl: ghUrl, githubApiUrl: ghUrl, secret: SEAL, publicUrl: origin, ...extra };
-  handler = createRemoteHandler({ server: () => createMotionServer({ mode: "remote", content, validator }), github: opts, rateLimit, trustProxy: false, oauthRateLimit: false });
+  handler = createRemoteHandler({ server: () => createMotionServer({ mode: "remote", content, validator }), github: opts, rateLimit, trustProxy: false, oauthRateLimit: false, ...remote });
   return { origin, mcp: `${origin}/mcp`, provider: new GitHubOAuthProvider(opts) };
 }
 
@@ -261,6 +261,27 @@ test("rate limit is per GitHub user", async () => {
   for (let i = 0; i < 4; i++) a.push((await ping("octocat", 1)).status);
   assert.deepEqual(a, [200, 200, 200, 429]);
   assert.equal((await ping("hubot", 3)).status, 200, "another user has their own budget");
+});
+
+test("MCP requests are rate limited per IP before the token is checked", async () => {
+  const { mcp } = await start({}, 0, { ipRateLimit: 2 });
+  const guess = () => fetch(mcp, { method: "POST", headers: { authorization: "Bearer guess", "content-type": "application/json" }, body: "{}" });
+  const a = [];
+  for (let i = 0; i < 3; i++) a.push((await guess()).status);
+  assert.deepEqual(a, [401, 401, 429]);
+  const r = await guess();
+  assert.equal(r.headers.get("access-control-allow-origin"), "*");
+  assert.equal(((await r.json()) as { error: { code: number } }).error.code, -32029);
+  assert.equal((await fetch(mcp, { method: "OPTIONS" })).status, 204, "CORS preflights are not counted");
+});
+
+test("the consent and callback routes are rate limited per IP", async () => {
+  const { origin } = await start({}, 0, { oauthRateLimit: true });
+  const statuses = [];
+  for (let i = 0; i < 101; i++) statuses.push((await fetch(`${origin}/mcp/oauth/callback`, { redirect: "manual" })).status);
+  assert.ok(statuses.slice(0, 100).every((s) => s !== 429));
+  assert.equal(statuses[100], 429);
+  assert.equal((await fetch(`${origin}/mcp/consent`, { method: "POST", redirect: "manual" })).status, 429, "one budget for both");
 });
 
 test("without GitHub credentials the remote server fails closed", async () => {

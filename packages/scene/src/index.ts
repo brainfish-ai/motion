@@ -489,9 +489,44 @@ export function html<const S extends string, Id extends string = SvgIds<S>>(
 
 /** The `id` attributes in HTML markup, in document order. */
 export function htmlIds(markup: string): string[] {
-  return [...markup.matchAll(/<([A-Za-z][\w:-]*)\s[^>]*?\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(
-    (m) => m[2] ?? m[3] ?? "",
-  );
+  return idAttributes(markup).map(([, id]) => id);
+}
+
+/**
+ * `[tag, id]` for each start tag with an `id` attribute, in document order.
+ * A single linear scan (each tag is read once, quoted values are skipped), so
+ * long or malformed markup can't make it backtrack the way a regex over the
+ * whole document does.
+ */
+function idAttributes(markup: string): [string, string][] {
+  const out: [string, string][] = [];
+  const open = /<([A-Za-z][\w:-]*)\s/g;
+  const attr = /\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/y;
+  for (let m = open.exec(markup); m; m = open.exec(markup)) {
+    let i = open.lastIndex;
+    let quote = "";
+    let id: string | undefined;
+    for (; i < markup.length; i++) {
+      const c = markup[i]!;
+      if (quote) {
+        if (c === quote) quote = "";
+      } else if (c === ">") {
+        break;
+      } else if (id === undefined && c === "i") {
+        attr.lastIndex = i;
+        const a = attr.exec(markup);
+        if (a) {
+          id = a[1] ?? a[2] ?? "";
+          i = attr.lastIndex - 1;
+        }
+      } else if (c === '"' || c === "'") {
+        quote = c;
+      }
+    }
+    if (id !== undefined) out.push([m[1]!, id]);
+    open.lastIndex = i;
+  }
+  return out;
 }
 
 /**
@@ -507,7 +542,7 @@ export function parts<N extends string, const S extends string = string, Id exte
 
 /** The ids in SVG markup, in document order. */
 export function svgIds(markup: string): string[] {
-  return [...markup.matchAll(/<([A-Za-z][\w:-]*)\s[^>]*?\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].filter((m) => !DEFS.has(m[1]!)).map((m) => m[2] ?? m[3] ?? "");
+  return idAttributes(markup).filter(([tag]) => !DEFS.has(tag)).map(([, id]) => id);
 }
 
 // Ids on these aren't drawn parts.
