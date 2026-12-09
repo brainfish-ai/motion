@@ -100,8 +100,8 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   scene.materials = {
     ...scene.materials,
     
-    // Tura limestone blocks (main wall material, boost normal strength)
-    limestone: createMaterial("limestone", "#c8b89a" as Color, 1.2, 0.85),
+    // Tura limestone blocks (main wall material, boost normal strength and contrast)
+    limestone: createMaterial("limestone", "#c8b89a" as Color, 2.0, 0.85),
     
     // Aswan granite (King's Chamber, polished)
     granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
@@ -155,7 +155,7 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
       roughness: 1.0,
       metalness: 0,
       emissive: "#ff6a20",
-      emissive_intensity: 0.3,
+      emissive_intensity: 0.6, // Increased for more visible torch glow
     },
     
     torch_flame: {
@@ -163,10 +163,10 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
       roughness: 1,
       metalness: 0,
       emissive: "#ffffff",
-      emissive_intensity: 4.0,
+      emissive_intensity: 6.0, // Increased for more visible flame brightness
       emissive_map: {
         texture: "torch_flame",
-        flipbook: { columns: 2, rows: 2, fps: 8 },
+        flipbook: { columns: 2, rows: 2, fps: 12 }, // Faster flicker animation
       },
       blend: "add",
       double_sided: true,
@@ -279,41 +279,42 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 3.2, // Main torch light
+        intensity: 1.4, // Reduced to compensate for reflections: none brightness jump
         angle: 89,
         penumbra: 0.5,
         cast_shadows: true,
       },
     },
-    // Warm fill lights along passages to hit brightness target
-    fill_descending: {
-      point: {
-        position: [0, 1, -5] as Vec3,
-        color: "#ff9944" as Color,
-        intensity: 1.8,
-        range: 12,
-      },
-    },
+    // Warm fill lights along passages to hit brightness target (40-110 luminance)
+    // Positioned at actual passage coordinates from world-layout.ts
     fill_gallery: {
       point: {
-        position: [0, 3, 5] as Vec3,
+        position: [0, 5, -45] as Vec3, // Middle of Grand Gallery (z: -31 to -58)
         color: "#ff9944" as Color,
-        intensity: 2.2,
-        range: 15,
+        intensity: 0.8, // Reduced for target luminance
+        range: 20,
+      },
+    },
+    fill_antechamber: {
+      point: {
+        position: [0, 2.5, -60] as Vec3, // Antechamber (z: -58 to -61)
+        color: "#ff9944" as Color,
+        intensity: 0.9,
+        range: 8,
       },
     },
     fill_chamber: {
       point: {
-        position: [0, 2.5, 20] as Vec3,
+        position: [0, 4, -66] as Vec3, // King's Chamber center (z: -66)
         color: "#ff9944" as Color,
-        intensity: 2.0,
-        range: 10,
+        intensity: 1.0,
+        range: 12,
       },
     },
     ambient: {
       ambient: {
         color: "#6a4a2a" as Color,
-        intensity: 0.4, // Lower ambient, let fill lights provide warmth
+        intensity: 0.15, // Much lower to prevent blow-out
       },
     },
   };
@@ -362,7 +363,9 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
         haze: 0.15,
       },
     },
-    reflections: "night",
+    // reflections: "night" causes per-face red/green tint (renderer bug)
+    // Using "none" to avoid the tint
+    reflections: "none",
     // Dense atmospheric fog with strong torch light scatter
     fog: {
       color: "#1a1410" as Color, // Dark warm fog
@@ -381,7 +384,7 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     vignette: 0.4, // Stronger darkening at edges (concept frames)
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.4, // Increase exposure so limestone is visible
+    exposure: 0.6, // Reduced to compensate for reflections: none brightness jump (target 40-110 luminance)
     grade: {
       contrast: 1.35, // High contrast (deep blacks, bright highlights)
       saturation: 0.85, // More desaturation for aged stone

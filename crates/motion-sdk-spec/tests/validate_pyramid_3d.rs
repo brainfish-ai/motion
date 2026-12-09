@@ -102,5 +102,14 @@ fn pyramid_3d_validates_clean() {
         );
     }
 
+    // Check that reflections is not "night" (causes per-face red/green tint - renderer bug)
+    use motion_sdk_spec::light::EnvironmentMap;
+    if scene.environment.reflections == EnvironmentMap::Night {
+        panic!(
+            "environment.reflections must not be 'night' (causes per-face color tint renderer bug)"
+        );
+    }
+
     eprintln!("✓ All materials reference declared textures with size set");
+    eprintln!("✓ environment.reflections is not 'night'");
 }

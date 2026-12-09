@@ -23,7 +23,7 @@
         "haze": 0.15
       }
     },
-    "reflections": "night",
+    "reflections": "none",
     "fog": {
       "color": "#1a1410",
       "density": 0.12,
@@ -39,7 +39,7 @@
       "normal_map": {
         "texture": "limestone_normal"
       },
-      "normal_scale": 1.2,
+      "normal_scale": 2,
       "roughness": 0.85,
       "metallic_roughness_map": {
         "texture": "limestone_roughness"
@@ -108,20 +108,20 @@
       "roughness": 1,
       "metalness": 0,
       "emissive": "#ff6a20",
-      "emissive_intensity": 0.3
+      "emissive_intensity": 0.6
     },
     "torch_flame": {
       "color": "#000000",
       "roughness": 1,
       "metalness": 0,
       "emissive": "#ffffff",
-      "emissive_intensity": 4,
+      "emissive_intensity": 6,
       "emissive_map": {
         "texture": "torch_flame",
         "flipbook": {
           "columns": 2,
           "rows": 2,
-          "fps": 8
+          "fps": 12
         }
       },
       "blend": "add",
@@ -39411,52 +39411,52 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 3.2,
+          "intensity": 1.4,
           "angle": 89,
           "penumbra": 0.5,
           "cast_shadows": true
-        }
-      },
-      "fill_descending": {
-        "point": {
-          "position": [
-            0,
-            1,
-            -5
-          ],
-          "color": "#ff9944",
-          "intensity": 1.8,
-          "range": 12
         }
       },
       "fill_gallery": {
         "point": {
           "position": [
             0,
-            3,
-            5
+            5,
+            -45
           ],
           "color": "#ff9944",
-          "intensity": 2.2,
-          "range": 15
+          "intensity": 0.8,
+          "range": 20
+        }
+      },
+      "fill_antechamber": {
+        "point": {
+          "position": [
+            0,
+            2.5,
+            -60
+          ],
+          "color": "#ff9944",
+          "intensity": 0.9,
+          "range": 8
         }
       },
       "fill_chamber": {
         "point": {
           "position": [
             0,
-            2.5,
-            20
+            4,
+            -66
           ],
           "color": "#ff9944",
-          "intensity": 2,
-          "range": 10
+          "intensity": 1,
+          "range": 12
         }
       },
       "ambient": {
         "ambient": {
           "color": "#6a4a2a",
-          "intensity": 0.4
+          "intensity": 0.15
         }
       }
     },
@@ -39485,7 +39485,7 @@
     "vignette": 0.4,
     "grain": 0.06,
     "msaa": 4,
-    "exposure": 1.4,
+    "exposure": 0.6,
     "grade": {
       "contrast": 1.35,
       "saturation": 0.85,

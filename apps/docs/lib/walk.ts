@@ -81,6 +81,7 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
     at = Math.max(0, config.stages.findIndex((x) => t >= x.time[0] && t < x.time[1]))
     const st = config.stages[at]
     s = Math.min(st.length, Math.max(0, ((t - st.time[0]) / (st.time[1] - st.time[0])) * st.length))
+    pitch = 0 // Reset pitch to level (0° relative to passage slope) when taking control
     onTake()
   }
 

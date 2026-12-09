@@ -456,20 +456,20 @@ export const walk = {
       time: [40, 60] as [number, number],
       label: "Grand Gallery"
     },
-    // Antechamber
+    // Antechamber (portcullis slabs visible)
     {
-      origin: v3(passages[3].start),
-      axis: computeAxis(v3(passages[3].start), v3(passages[3].end)),
+      origin: [0, v3(passages[3].start).y + 0.3, v3(passages[3].start).z + 1.0] as Vec3, // Positioned to view portcullis
+      axis: [0, 0, -1] as Vec3,
       length: computeLength(v3(passages[3].start), v3(passages[3].end)),
       side: passages[3].width / 2 - 0.1,
       time: [60, 70] as [number, number],
       label: "Antechamber"
     },
-    // King's Chamber
+    // King's Chamber (granite chamber and sarcophagus visible)
     {
-      origin: v3(kingsRoom.center),
+      origin: [0, v3(kingsRoom.center).y + 0.5, v3(kingsRoom.center).z + 3] as Vec3, // Offset to view coffer
       axis: [0, 0, -1] as Vec3,
-      length: kingsRoom.depth,
+      length: kingsRoom.depth - 2,
       side: kingsRoom.width / 2 - 0.5,
       time: [70, 90] as [number, number],
       label: "King's Chamber"
