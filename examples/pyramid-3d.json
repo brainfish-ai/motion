@@ -93,6 +93,13 @@
       },
       "metalness": 0
     },
+    "debug_emissive": {
+      "color": "#ff00ff",
+      "emissive": "#ff00ff",
+      "unlit": true,
+      "roughness": 1,
+      "metalness": 0
+    },
     "torch_wood": {
       "color": "#2a1810",
       "roughness": 0.95,
@@ -33531,6 +33538,26 @@
           1.7,
           20
         ]
+      }
+    },
+    "debug_t80_cube": {
+      "transform": {
+        "position": [
+          0,
+          20.2,
+          -66.53
+        ],
+        "scale": [
+          0.5,
+          0.5,
+          0.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {}
+        },
+        "material": "debug_emissive"
       }
     },
     "torch_holder": {

@@ -109,6 +109,15 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
     // Sandy floor (compacted dust and grit)
     sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
     
+    // DEBUG: Bright emissive material for t80 test cube
+    debug_emissive: {
+      color: "#ff00ff",
+      emissive: "#ff00ff",
+      unlit: true,
+      roughness: 1.0,
+      metalness: 0,
+    },
+    
     // Decal materials (alpha-masked overlays)
     ...(scene.textures && scene.textures.decal_soot ? {
       decal_soot: {
@@ -202,6 +211,12 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
   
   scene.nodes = {
     ...scene.nodes,
+    
+    // DEBUG: Emissive cube at camera t80 position to test if rendering works
+    debug_t80_cube: {
+      transform: { position: [0, 20.2, -66.53], scale: [0.5, 0.5, 0.5] },
+      mesh: { geometry: { box: {} }, material: "debug_emissive" },
+    },
     
     torch_holder: {
       parent: playerNode,
