@@ -156,7 +156,7 @@ describe("collisions", () => {
 
   it("separates overlapping cars, police are heavier, hard hits hurt both", () => {
     const a = place(makeCar(0, "car0", false), 200, 200, 0, 15);
-    const cop = place(makeCar(1, "cop0", true), 200, 201.5, 0, 0);
+    const cop = place(makeCar(1, "cop0", true), 200, 200 + 2 * CAR.halfL - 0.4, 0, 0);
     const before = { a: a.z, cop: cop.z };
     const rel = collideCars(a, cop);
     expect(rel).toBeGreaterThan(7);

@@ -6,7 +6,7 @@
  */
 import { WALK, type Block } from "./city";
 import type { Game } from "./game";
-import { CAR, DT, pushOut, speed } from "./physics";
+import { DT, pushOut, pushOutOfCar, speed } from "./physics";
 import { POOLS } from "./scene";
 
 export type PedState = "walk" | "flee" | "return" | "dead" | "gone";
@@ -149,6 +149,13 @@ export class Peds {
     let tz: number;
     let run = p.pace;
     if (p.state === "walk" && p.block) {
+      // A car parked on the sidewalk is in the way: turn round instead of walking through it.
+      const [ax, az] = ringPoint(p.block, p.s + p.dir * 1.2);
+      if (this.carAt(ax, az)) {
+        p.dir = p.dir === 1 ? -1 : 1;
+        p.vx = p.vz = 0;
+        return;
+      }
       p.s += p.dir * p.pace * DT;
       [tx, tz] = ringPoint(p.block, p.s + p.dir * 1.5);
     } else if (p.state === "flee") {
@@ -206,34 +213,36 @@ export class Peds {
     p.phase += speed(p) * DT * 2.4;
   }
 
+  /** Whether an active car's body covers (x, z). */
+  private carAt(x: number, z: number): boolean {
+    for (const c of this.game.cars) {
+      if (!c.active || Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4) continue;
+      if (pushOutOfCar(c, x, z, RADIUS * 0.5)) return true;
+    }
+    return false;
+  }
+
   private hitByCars(p: Ped) {
     const g = this.game;
     for (const c of g.cars) {
       if (!c.active) continue;
       if (Math.abs(c.x - p.x) > 4 || Math.abs(c.z - p.z) > 4) continue;
-      for (const side of [1, -1]) {
-        const px = c.x + Math.sin(c.h) * CAR.axle * side;
-        const pz = c.z + Math.cos(c.h) * CAR.axle * side;
-        const dx = p.x - px;
-        const dz = p.z - pz;
-        const d = Math.hypot(dx, dz);
-        const min = CAR.radius + RADIUS;
-        if (d >= min || d === 0) continue;
-        const v = speed(c);
-        if (v > 4.5) {
-          p.state = "dead";
-          p.timer = 9;
-          p.vx = c.vx * 0.8 + (dx / d) * 3;
-          p.vz = c.vz * 0.8 + (dz / d) * 3;
-          p.splat = g.tick;
-          this.hits++;
-          g.events.push({ type: "splat", x: p.x, z: p.z, by: c === g.hero.car ? "player" : c.police ? "police" : "traffic" });
-          this.scare(p.x, p.z, 14, 4);
-          return;
-        }
-        p.x += (dx / d) * (min - d);
-        p.z += (dz / d) * (min - d);
+      const hit = pushOutOfCar(c, p.x, p.z, RADIUS);
+      if (!hit) continue;
+      const v = speed(c);
+      if (v > 4.5) {
+        p.state = "dead";
+        p.timer = 9;
+        p.vx = c.vx * 0.8 + hit.nx * 3;
+        p.vz = c.vz * 0.8 + hit.nz * 3;
+        p.splat = g.tick;
+        this.hits++;
+        g.events.push({ type: "splat", x: p.x, z: p.z, by: c === g.hero.car ? "player" : c.police ? "police" : "traffic" });
+        this.scare(p.x, p.z, 14, 4);
+        return;
       }
+      p.x += hit.nx * hit.d;
+      p.z += hit.nz * hit.d;
     }
   }
 

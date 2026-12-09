@@ -11,6 +11,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { formatIssues, validate } from "@motion-sdk/core/validate"
 import { categories, promptText, prompts, shareText } from "../lib/prompts.mjs"
+import { startingOverlaps } from "../lib/body-overlap.mjs"
 import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { repoRoot } from "../lib/schema.mjs"
 
@@ -40,6 +41,7 @@ for (const p of prompts) {
   const scene = mod.default
   if (!scene || typeof scene !== "object") { fail(`${p.id}: examples/ts/prompts/${p.id}.ts has no default export`); continue }
   try { assertSceneBudget(p.id, scene) } catch (e) { fail(e.message) }
+  for (const o of startingOverlaps(scene).slice(0, 3)) fail(`${p.id}: ${o.a} starts ${o.depth.toFixed(2)} m inside ${o.b}; baked bodies that overlap at t = 0 are thrown apart`)
   const { width, height } = scene.canvas ?? {}
   if (!(width > 0 && height > 0)) fail(`${p.id}: set canvas width and height`)
   else if (Math.abs(width / height - p.aspect) > 0.01) fail(`${p.id}: canvas is ${width}x${height} but the prompt says aspect ${p.aspect.toFixed(3)}`)
