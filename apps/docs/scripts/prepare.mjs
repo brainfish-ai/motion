@@ -101,7 +101,7 @@ for (const demo of demos) {
     write(`demos/${demo.id}.film.json`, JSON.stringify(mod.timeline))
   }
   // Highlighted like the docs' code blocks (same themes as lib/source.ts).
-  write(`demos/${demo.id}.html`, await codeToHtml(code, {
+  write(`demos/${demo.id}.code.html`, await codeToHtml(code, {
     lang: "ts", themes: { light: "github-light-default", dark: "github-dark-default" }, defaultColor: false,
   }))
 }
@@ -154,6 +154,7 @@ const app = (rel) => path.join(docsRoot, rel)
 const entries = [
   { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
   { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
+  ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), path.join(repoRoot, "examples/ts", `${demo.id}.ts`)) })),
   { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
   { url: "/start", lastmod: lastModified(app("app/start"), app("lib/start.mjs"), path.join(repoRoot, "examples/ts/learn/start.ts")) },
   ...ordered.map((page) => ({ url: page.url, lastmod: lastModified(page.file) })),
