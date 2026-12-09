@@ -1,0 +1,68 @@
+{
+  version: '0.1',
+  meta: {
+    title: 'VR Pano Morph',
+    description: 'Morphing from viral-x-loop toward VR panoramas'
+  },
+  seed: 7,
+  canvas: { width: 1080, height: 1080, fps: 30 },
+  camera: { position: [ 0, 0, 0 ], target: [ 0, 0, -1 ], fov: 90 },
+  lighting: { rig: 'neon_rim', rig_intensity: 1.1 },
+  environment: { background: { radial_gradient: [Object] }, reflections: 'night' },
+  post: {
+    bloom: 1.2,
+    vignette: 0.35,
+    grain: 0.08,
+    chromatic_aberration: 0.15,
+    tone_mapping: 'agx',
+    msaa: 4
+  },
+  textures: {
+    pano_01: { src: '/panoramas/panorama_color_01.jpg', size: 4096 },
+    pano_02: { src: '/panoramas/panorama_color_02.jpg', size: 4096 },
+    pano_03: { src: '/panoramas/panorama_color_03.jpg', size: 4096 },
+    pano_04: { src: '/panoramas/panorama_color_04.jpg', size: 4096 }
+  },
+  materials: {
+    scene1: {
+      color: '#ffffff',
+      map: [Object],
+      unlit: true,
+      double_sided: true
+    },
+    scene2: {
+      color: '#ffffff',
+      map: [Object],
+      unlit: true,
+      double_sided: true
+    },
+    scene3: {
+      color: '#ffffff',
+      map: [Object],
+      unlit: true,
+      double_sided: true
+    },
+    scene4: {
+      color: '#ffffff',
+      map: [Object],
+      unlit: true,
+      double_sided: true
+    }
+  },
+  nodes: {
+    scene1: { mesh: [Object] },
+    scene2: { mesh: [Object] },
+    scene3: { mesh: [Object] },
+    scene4: { mesh: [Object] }
+  },
+  state_machines: {
+    panorama_switcher: { initial: 'scene1', states: [Object], transitions: [Array] }
+  },
+  exports: {
+    x_square: { preset: 'x_1x1', captions: [Array] },
+    x_portrait: { preset: 'x_9x16', framing: 'contain' },
+    x_landscape: { preset: 'x_16x9', framing: 'cover' },
+    gif: { preset: 'x_gif', quality: 'standard' },
+    poster: { preset: 'x_image', frame_time: 1.5 }
+  }
+}
