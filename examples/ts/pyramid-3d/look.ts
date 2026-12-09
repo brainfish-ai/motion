@@ -15,6 +15,7 @@
  */
 import type { Scene, Material, Node, Vec3, Color } from "@motion-sdk/scene";
 import { key, track, wiggle } from "@motion-sdk/scene";
+import { ACTIVE_MANIFEST, resolveTexturePath, type PyramidTextureManifest } from "./texture-manifest.ts";
 
 export interface PyramidLookContext {
   scene: Scene;
@@ -24,36 +25,38 @@ export interface PyramidLookContext {
     floor: string[];
     ceiling: string[];
     exterior: string[];
+    /** Optional: core limestone areas */
+    corelimestone?: string[];
+    /** Optional: soot-darkened areas */
+    soot?: string[];
   };
   playerNode: string;
   quality: "high" | "low";
+  /** Optional: custom texture manifest (defaults to ACTIVE_MANIFEST) */
+  textureManifest?: PyramidTextureManifest;
 }
 
-// Asset paths - textures should be served from public/examples/pyramid-3d/assets/
-// or the docs app's equivalent. STREAM A should ensure these paths are accessible.
-const ASSETS = "/examples/pyramid-3d/assets";
-
-// NOTE: The texture files referenced below are PLACEHOLDERS and must be replaced
-// with actual CC0 PBR texture sets. See assets/README.md for requirements.
-// The scene will work with solid colors if textures are missing, but won't look cinematic.
+// Texture loading is now data-driven via texture-manifest.ts
+// Swap ACTIVE_MANIFEST to switch between CC0 stand-ins and Nano Banana 3 assets
 
 /**
  * Apply cinematic torch-lit look to the pyramid scene.
  */
 export function applyPyramidLook(ctx: PyramidLookContext): Scene {
-  const { scene, surfaceGroups, playerNode, quality } = ctx;
+  const { scene, surfaceGroups, playerNode, quality, textureManifest } = ctx;
+  const manifest = textureManifest || ACTIVE_MANIFEST;
   
   // Setup materials
-  setupMaterials(scene, quality);
+  setupMaterials(scene, quality, manifest);
   
   // Apply materials to surface groups
   applySurfaceMaterials(scene, surfaceGroups);
   
   // Add torch (model, light, particles)
-  addTorch(scene, playerNode, quality);
+  addTorch(scene, playerNode, quality, manifest);
   
   // Setup atmosphere (fog, dust, sky)
-  setupAtmosphere(scene, quality);
+  setupAtmosphere(scene, quality, manifest);
   
   // Post effects (bloom, tonemapping, vignette, grain)
   setupPostEffects(scene, quality);
@@ -61,64 +64,90 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
   return scene;
 }
 
-function setupMaterials(scene: Scene, quality: "high" | "low"): void {
-  const textureSize = quality === "high" ? 2048 : 1024;
+function setupMaterials(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
+  const tier = quality === "high" ? "1k" : "512";
   
-  // TODO: Add CC0 PBR textures once sourced
-  // For now, use procedural materials with surface detail
-  scene.textures = {
-    ...scene.textures,
-    // Torch flame sprite (TODO: create animated flipbook)
-    // torch_flame: { src: `${ASSETS}/flame.jpg`, size: 512 },
+  // Initialize textures if not present
+  if (!scene.textures) scene.textures = {};
+  
+  // Helper to load a texture set
+  const loadTextureSet = (name: string, set: typeof manifest.materials.limestone) => {
+    if (!scene.textures) scene.textures = {};
+    scene.textures[`${name}_albedo`] = { src: resolveTexturePath(manifest, set.albedo, tier) };
+    scene.textures[`${name}_normal`] = { src: resolveTexturePath(manifest, set.normal, tier) };
+    scene.textures[`${name}_roughness`] = { src: resolveTexturePath(manifest, set.roughness, tier) };
+    if (set.ao) {
+      scene.textures[`${name}_ao`] = { src: resolveTexturePath(manifest, set.ao, tier) };
+    }
   };
+  
+  // Load all material texture sets
+  loadTextureSet("limestone", manifest.materials.limestone);
+  loadTextureSet("granite", manifest.materials.granite);
+  loadTextureSet("sand", manifest.materials.sand);
+  
+  // Optional materials
+  if (manifest.materials.corelimestone) {
+    loadTextureSet("corelimestone", manifest.materials.corelimestone);
+  }
+  if (manifest.materials.soot) {
+    loadTextureSet("soot", manifest.materials.soot);
+  }
+  
+  // Flame sprite
+  scene.textures.torch_flame = { src: `${manifest.basePath}/${manifest.flame.sprite}` };
+  
+  // Environment panorama (if provided)
+  if (manifest.environment?.nightSky) {
+    scene.textures.night_sky = { src: `${manifest.basePath}/${manifest.environment.nightSky}` };
+  }
+  
+  // Decals (if provided)
+  if (manifest.decals) {
+    if (manifest.decals.soot) {
+      scene.textures.decal_soot = { src: `${manifest.basePath}/${manifest.decals.soot}` };
+    }
+    if (manifest.decals.crack) {
+      scene.textures.decal_crack = { src: `${manifest.basePath}/${manifest.decals.crack}` };
+    }
+    if (manifest.decals.chisel) {
+      scene.textures.decal_chisel = { src: `${manifest.basePath}/${manifest.decals.chisel}` };
+    }
+  }
+  
+  // Create materials from loaded textures
+  const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number): Material => ({
+    color: baseColor,
+    map: { texture: `${name}_albedo` },
+    normal_map: { texture: `${name}_normal` },
+    normal_scale: normalScale,
+    roughness,
+    metallic_roughness_map: { texture: `${name}_roughness` },
+    occlusion_map: (scene.textures && scene.textures[`${name}_ao`]) ? { texture: `${name}_ao` } : undefined,
+    metalness: 0,
+  });
   
   scene.materials = {
     ...scene.materials,
     
-    // Weathered limestone blocks (procedural for now)
-    limestone: {
-      color: "#c8b89a",
-      roughness: 0.85,
-      metalness: 0,
-      surface: {
-        pattern: "noise",
-        color: "#b5a890",
-        scale: 8,
-        contrast: 0.3,
-        bump: 0.4,
-        roughness_variation: 0.15,
-      },
-    },
+    // Weathered limestone blocks
+    limestone: createMaterial("limestone", "#c8b89a" as Color, 0.8, 0.85),
     
     // Rough granite (King's Chamber)
-    granite: {
-      color: "#6b5248",
-      roughness: 0.7,
-      metalness: 0,
-      surface: {
-        pattern: "noise",
-        color: "#5a4238",
-        scale: 12,
-        contrast: 0.4,
-        bump: 0.5,
-        roughness_variation: 0.2,
-      },
-    },
+    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.7),
     
     // Sandy floor
-    sand: {
-      color: "#d4a874",
-      roughness: 0.9,
-      metalness: 0,
-      surface: {
-        pattern: "noise",
-        color: "#c59860",
-        scale: 15,
-        contrast: 0.25,
-        bump: 0.3,
-        roughness_variation: 0.1,
-      },
-    },
+    sand: createMaterial("sand", "#d4a874" as Color, 0.5, 0.9),
+    
+    // Optional: core limestone (if manifest provides it)
+    ...(scene.textures && scene.textures.corelimestone_albedo ? {
+      corelimestone: createMaterial("corelimestone", "#b5a68d" as Color, 0.8, 0.82),
+    } : {}),
+    
+    // Optional: soot (if manifest provides it)
+    ...(scene.textures && scene.textures.soot_albedo ? {
+      soot: createMaterial("soot", "#1a1612" as Color, 0.6, 0.95),
+    } : {}),
     
     // Torch materials
     torch_wood: {
@@ -139,13 +168,12 @@ function setupMaterials(scene: Scene, quality: "high" | "low"): void {
       color: "#000000",
       roughness: 1,
       metalness: 0,
-      emissive: "#ffaa55",
+      emissive: "#ffffff",
       emissive_intensity: 4.0,
-      // TODO: Add flame sprite flipbook
-      // emissive_map: {
-      //   texture: "torch_flame",
-      //   flipbook: { columns: 2, rows: 2, fps: 8 },
-      // },
+      emissive_map: {
+        texture: "torch_flame",
+        flipbook: { columns: 2, rows: 2, fps: 8 },
+      },
       blend: "add",
       double_sided: true,
     },
@@ -155,31 +183,26 @@ function setupMaterials(scene: Scene, quality: "high" | "low"): void {
 function applySurfaceMaterials(scene: Scene, groups: PyramidLookContext["surfaceGroups"]): void {
   if (!scene.nodes) return;
   
-  // Apply materials to tagged groups
-  for (const nodeId of groups.limestone) {
-    const node = scene.nodes[nodeId];
-    if (node?.mesh) {
-      node.mesh.material = "limestone";
+  // Helper to apply material to group
+  const applyToGroup = (nodeIds: string[] | undefined, materialName: string) => {
+    if (!nodeIds) return;
+    for (const nodeId of nodeIds) {
+      const node = scene.nodes![nodeId];
+      if (node?.mesh) {
+        node.mesh.material = materialName;
+      }
     }
-  }
+  };
   
-  for (const nodeId of groups.granite) {
-    const node = scene.nodes[nodeId];
-    if (node?.mesh) {
-      node.mesh.material = "granite";
-    }
-  }
-  
-  for (const nodeId of groups.floor) {
-    const node = scene.nodes[nodeId];
-    if (node?.mesh) {
-      // Floors use sand material
-      node.mesh.material = "sand";
-    }
-  }
+  // Apply materials to all groups
+  applyToGroup(groups.limestone, "limestone");
+  applyToGroup(groups.granite, "granite");
+  applyToGroup(groups.floor, "sand");
+  applyToGroup(groups.corelimestone, "corelimestone");
+  applyToGroup(groups.soot, "soot");
 }
 
-function addTorch(scene: Scene, playerNode: string, quality: "high" | "low"): void {
+function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", manifest: PyramidTextureManifest): void {
   // Torch holder node (attached to player/camera)
   const torchPos: Vec3 = [0.3, -0.2, -0.4]; // Right-hand position in view
   
@@ -249,32 +272,36 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low"): vo
     },
   };
   
-  // Warm flickering point light
+  // Torch light: Use spot light (not point) so it can cast shadows
+  // Wide angle (100°) makes it behave like a point light but with shadow support
   if (!scene.lighting) scene.lighting = { rig: null, rig_intensity: 1.0, lights: {}, shadows: { softness: 1.0, strength: 1.0 } };
   
   scene.lighting.rig = null; // No default rig
   scene.lighting.lights = {
     ...scene.lighting.lights,
     torch: {
-      point: {
+      spot: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
+        target: [0, -0.3, -1] as Vec3, // Aimed slightly down and forward
         color: "#ffb366" as Color,
-        intensity: 1.5,
-        range: quality === "high" ? 8 : 6,
+        intensity: 1.8, // Slightly higher to compensate for directionality
+        angle: 100, // Wide cone (almost omnidirectional)
+        penumbra: 0.6, // Soft edges
+        cast_shadows: true,
       },
     },
     // Very dim ambient so deep corners aren't pure black
     ambient: {
       ambient: {
         color: "#1a1410" as Color,
-        intensity: 0.05,
+        intensity: 0.08, // Slightly brighter to fill shadows
       },
     },
   };
   scene.lighting.shadows = {
-    softness: quality === "high" ? 1.5 : 0.8,
-    strength: 0.9,
+    softness: quality === "high" ? 2.0 : 1.0, // Softer shadows for torch
+    strength: 0.85, // Slightly lighter shadows (torch is diffuse)
   };
   
   // Torch flicker animation (position jitter + flame scale pulse)
@@ -304,7 +331,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low"): vo
   };
 }
 
-function setupAtmosphere(scene: Scene, quality: "high" | "low"): void {
+function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
   // Dark starry night sky for exterior
   scene.environment = {
     background: {
@@ -388,16 +415,19 @@ export function addBrazier(scene: Scene, id: string, position: Vec3, quality: "h
     },
   };
   
-  // Add light to lighting
+  // Add brazier light (spot light for shadows)
   if (!scene.lighting) scene.lighting = { rig: null, rig_intensity: 1.0, lights: {}, shadows: { softness: 1.0, strength: 1.0 } };
   if (!scene.lighting.lights) scene.lighting.lights = {};
   scene.lighting.lights[id] = {
-    point: {
+    spot: {
       parent: `${id}_light`,
       position: [0, 0, 0] as Vec3,
+      target: [0, -1, 0] as Vec3, // Aimed downward
       color: "#ffaa66" as Color,
-      intensity: 1.0,
-      range: quality === "high" ? 6 : 4,
+      intensity: 1.2,
+      angle: 110, // Wide cone
+      penumbra: 0.7,
+      cast_shadows: false, // Don't cast shadows (main torch does)
     },
   };
   

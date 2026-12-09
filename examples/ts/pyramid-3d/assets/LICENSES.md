@@ -1,57 +1,69 @@
 # Asset Licenses and Sources
 
-All textures are CC0 (Public Domain) from verified sources.
+All textures are CC0 (Public Domain) from ambientCG.
 
-## Limestone Textures
-- **Source**: [ambientCG](https://ambientcg.com/) or [Poly Haven](https://polyhaven.com/)
-- **Material**: Weathered limestone/sandstone blocks
-- **Files**: 
-  - `limestone_albedo.jpg` - Base color
-  - `limestone_normal.jpg` - Surface detail normals
-  - `limestone_roughness.jpg` - Surface roughness
-  - `limestone_ao.jpg` - Ambient occlusion
-- **Resolution**: 2K (2048x2048), compressed JPEG
-- **License**: CC0 Public Domain
-- **Notes**: Triplanar mapping used to avoid UV stretching on instanced blocks
+## Limestone Textures (Rock035)
+- **Source**: https://ambientcg.com/view?id=Rock035
+- **Material**: Weathered sedimentary rock, suitable for ancient limestone blocks
+- **License**: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+- **Files** (processed from 1K source):
+  - `limestone/limestone_albedo_1k.jpg` (295KB) - Base color
+  - `limestone/limestone_albedo_512.jpg` (78KB) - Base color (low tier)
+  - `limestone/limestone_normal_1k.jpg` (628KB) - OpenGL normal map
+  - `limestone/limestone_normal_512.jpg` (151KB) - OpenGL normal map (low tier)
+  - `limestone/limestone_roughness_1k.jpg` (216KB) - Roughness in GREEN channel
+  - `limestone/limestone_roughness_512.jpg` (59KB) - Roughness in GREEN channel (low tier)
+  - `limestone/limestone_ao_1k.jpg` (104KB) - Ambient occlusion in RED channel
+  - `limestone/limestone_ao_512.jpg` (29KB) - Ambient occlusion in RED channel (low tier)
+- **Processing**: Resized from 1K source, packed roughness into green channel, AO into red channel, JPEG quality 88-90
+- **Attribution**: Textures by ambientCG (CC0 Public Domain) - https://ambientcg.com
 
-## Granite Textures
-- **Source**: [ambientCG](https://ambientcg.com/) or [Poly Haven](https://polyhaven.com/)
-- **Material**: Rough-dressed red granite
-- **Files**:
-  - `granite_albedo.jpg`
-  - `granite_normal.jpg`
-  - `granite_roughness.jpg`
-  - `granite_ao.jpg`
-- **Resolution**: 2K (2048x2048), compressed JPEG
-- **License**: CC0 Public Domain
+## Granite Textures (Rock020)
+- **Source**: https://ambientcg.com/view?id=Rock020
+- **Material**: Rough granite surface, suitable for King's Chamber
+- **License**: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+- **Files** (processed from 1K source):
+  - `granite/granite_albedo_1k.jpg` (318KB)
+  - `granite/granite_albedo_512.jpg` (83KB)
+  - `granite/granite_normal_1k.jpg` (462KB)
+  - `granite/granite_normal_512.jpg` (121KB)
+  - `granite/granite_roughness_1k.jpg` (128KB)
+  - `granite/granite_roughness_512.jpg` (34KB)
+  - `granite/granite_ao_1k.jpg` (98KB)
+  - `granite/granite_ao_512.jpg` (33KB)
+- **Processing**: Same as limestone
+- **Attribution**: Textures by ambientCG (CC0 Public Domain) - https://ambientcg.com
 
-## Sand/Floor Textures
-- **Source**: [ambientCG](https://ambientcg.com/)
-- **Material**: Fine desert sand with footprints
-- **Files**:
-  - `sand_albedo.jpg`
-  - `sand_normal.jpg`
-  - `sand_roughness.jpg`
-- **Resolution**: 2K (2048x2048), compressed JPEG
-- **License**: CC0 Public Domain
+## Sand Textures (Ground054)
+- **Source**: https://ambientcg.com/view?id=Ground054
+- **Material**: Fine sand ground with subtle detail
+- **License**: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+- **Files** (processed from 1K source):
+  - `sand/sand_albedo_1k.jpg` (294KB)
+  - `sand/sand_albedo_512.jpg` (52KB)
+  - `sand/sand_normal_1k.jpg` (380KB)
+  - `sand/sand_normal_512.jpg` (86KB)
+  - `sand/sand_roughness_1k.jpg` (77KB)
+  - `sand/sand_roughness_512.jpg` (21KB)
+- **Processing**: Same as limestone (no AO map for sand)
+- **Attribution**: Textures by ambientCG (CC0 Public Domain) - https://ambientcg.com
 
 ## Flame Sprite
-- **Source**: Generated/painted or from free sprite sheet
-- **File**: `flame.jpg` - 2x2 flipbook animation
-- **Resolution**: 512x512
-- **License**: CC0 or compatible free license
-- **Notes**: Additive blend, animated at 8fps
+- **Source**: Procedurally generated with Python/PIL
+- **File**: `flame.jpg` (15KB) - 2x2 flipbook animation (4 frames)
+- **Resolution**: 512x512 total, 256x256 per frame
+- **License**: Original work, CC0 Public Domain
+- **Notes**: Additive blend, animated at 8fps, procedural noise-based fire
+- **Attribution**: Generated for this project
 
-## TODO: Download and Compress
-Before deployment, actual CC0 textures must be:
-1. Downloaded from verified CC0 sources
-2. Compressed and optimized (JPEG quality 85-90)
-3. Resized to 2048x2048 (or 1024x1024 for mobile tier)
-4. Verified to load and render correctly
-5. Specific source URLs and artist credits added here
+## Total Asset Size
+- **High tier (1K)**: ~3.9MB total
+- **Low tier (512)**: ~1.0MB total
+- **Flame**: 15KB (shared)
 
-## Compression Notes
-- Use `jpegoptim` or similar to compress without visible artifacts
-- Target ~200-400KB per 2K texture
-- Maintain normal map quality (green up, no compression artifacts)
-- Test triplanar mapping for seamless tiling on instanced geometry
+## Technical Notes
+- All textures use OpenGL normal map convention (+Y green up)
+- Roughness packed into GREEN channel of metallic/roughness maps
+- Ambient occlusion packed into RED channel
+- JPEG compression optimized for quality vs size
+- All textures tile seamlessly
