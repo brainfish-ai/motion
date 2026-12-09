@@ -33690,84 +33690,72 @@
         "point": {
           "position": [
             0,
-            5,
+            23,
             -66.5
           ],
           "color": "#ffcc88",
-          "intensity": 120,
-          "range": 32
+          "intensity": 50,
+          "range": 20
         }
       },
       "chamber_floor": {
         "point": {
           "position": [
             0,
-            1.5,
+            17.5,
             -66.5
           ],
           "color": "#ffd499",
-          "intensity": 100,
-          "range": 28
+          "intensity": 45,
+          "range": 18
         }
       },
       "chamber_wall_left": {
         "point": {
           "position": [
             -4,
-            3,
+            20,
             -66.5
           ],
           "color": "#ffcc88",
-          "intensity": 90,
-          "range": 26
+          "intensity": 40,
+          "range": 16
         }
       },
       "chamber_wall_right": {
         "point": {
           "position": [
             4,
-            3,
+            20,
             -66.5
           ],
           "color": "#ffcc88",
-          "intensity": 90,
-          "range": 26
+          "intensity": 40,
+          "range": 16
         }
       },
       "chamber_front": {
         "point": {
           "position": [
             0,
-            3,
+            20,
             -64.5
           ],
           "color": "#ffcc88",
-          "intensity": 80,
-          "range": 24
+          "intensity": 38,
+          "range": 15
         }
       },
       "chamber_back": {
         "point": {
           "position": [
             0,
-            3,
+            20,
             -68.5
           ],
           "color": "#ffcc88",
-          "intensity": 80,
-          "range": 24
-        }
-      },
-      "chamber_debug_camera": {
-        "point": {
-          "position": [
-            0,
-            20.2,
-            -66.53
-          ],
-          "color": "#ffffff",
-          "intensity": 200,
-          "range": 40
+          "intensity": 38,
+          "range": 15
         }
       },
       "ambient": {

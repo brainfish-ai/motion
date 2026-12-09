@@ -286,63 +286,53 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       },
     },
     // NO fills in passages or antechamber - torch and minimal ambient only
-    // King's Chamber - VERY strong lights positioned around z:-66.5 (camera at t80)
-    // Needs extreme intensity to overcome fog absorption over chamber distances
+    // King's Chamber - lights at CORRECT y coordinates (chamber is at y:17-23 after gallery climb!)
     chamber_center: {
       point: {
-        position: [0, 5, -66.5] as Vec3, // Central overhead at camera location
+        position: [0, 23, -66.5] as Vec3, // Ceiling level (y:23)
         color: "#ffcc88" as Color,
-        intensity: 120.0, // Extreme intensity to reach through fog
-        range: 32,
+        intensity: 50.0,
+        range: 20,
       },
     },
     chamber_floor: {
       point: {
-        position: [0, 1.5, -66.5] as Vec3, // Floor level at camera
+        position: [0, 17.5, -66.5] as Vec3, // Floor level (y:17.3)
         color: "#ffd499" as Color,
-        intensity: 100.0, // Extreme upward light
-        range: 28,
+        intensity: 45.0,
+        range: 18,
       },
     },
     chamber_wall_left: {
       point: {
-        position: [-4, 3, -66.5] as Vec3, // Left wall at camera level
+        position: [-4, 20, -66.5] as Vec3, // Left wall at camera height
         color: "#ffcc88" as Color,
-        intensity: 90.0, // Extreme side light
-        range: 26,
+        intensity: 40.0,
+        range: 16,
       },
     },
     chamber_wall_right: {
       point: {
-        position: [4, 3, -66.5] as Vec3, // Right wall at camera level
+        position: [4, 20, -66.5] as Vec3, // Right wall at camera height
         color: "#ffcc88" as Color,
-        intensity: 90.0, // Extreme side light
-        range: 26,
+        intensity: 40.0,
+        range: 16,
       },
     },
     chamber_front: {
       point: {
-        position: [0, 3, -64.5] as Vec3, // Front area (2m ahead of camera)
+        position: [0, 20, -64.5] as Vec3, // Front area at camera height
         color: "#ffcc88" as Color,
-        intensity: 80.0,
-        range: 24,
+        intensity: 38.0,
+        range: 15,
       },
     },
     chamber_back: {
       point: {
-        position: [0, 3, -68.5] as Vec3, // Back area (2m behind camera)
+        position: [0, 20, -68.5] as Vec3, // Back area at camera height
         color: "#ffcc88" as Color,
-        intensity: 80.0,
-        range: 24,
-      },
-    },
-    // DEBUG: Light at EXACT camera position at t80 (from logging: 0.00, 20.20, -66.53)
-    chamber_debug_camera: {
-      point: {
-        position: [0, 20.2, -66.53] as Vec3, // Exact camera eye position at t80
-        color: "#ffffff" as Color, // Bright white
-        intensity: 200.0, // Extreme intensity
-        range: 40,
+        intensity: 38.0,
+        range: 15,
       },
     },
     // Minimal ambient for night - torch does the work
