@@ -2,6 +2,18 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.1.6 (2026-12-09)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.1.6 on npm. This release is a website fix: every demo now has its own page, and links to the site show a preview image. No engine, spec or API changes: existing scenes render as in 0.1.5.
+
+### Fixed: demo links (#179)
+
+- `/demos/<id>` (for example `/demos/layered-puppet`) showed the example's highlighted source instead of the running demo, because that URL was only the code fragment the demo stage fetches. The fragment now lives at `/demos/<id>.code.html`, and `/demos/<id>` is a real page that opens the stage on that demo, with its own title and description. Demos are listed in the sitemap, and `/demos#<id>` links keep working.
+
+### Added: social preview images (#180)
+
+- Pages had no `og:image` or `twitter:image`, so shared links showed an empty placeholder. The home page, `/demos`, each `/demos/<id>`, `/prompts` and the docs pages now set absolute 1200x630 images and `twitter:card` `summary_large_image`. There is a site default and one image per demo, made from the demos' own renders by `apps/docs/scripts/og-site.mjs`.
+
 ## 0.1.5 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.5 on npm. This release adds five Nano Banana 3 wave 2 examples to /demos and fixes every open CodeQL security alert. No engine, spec or API changes: existing scenes render as in 0.1.4.
