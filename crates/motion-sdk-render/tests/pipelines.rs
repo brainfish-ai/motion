@@ -14,7 +14,7 @@ fn all_pipelines_build_on_lavapipe() {
     // Total: 15 attributes (locations 0-14), which is within the 16-attribute limit
     const VERTEX_ATTRS: usize = 5; // position, normal, uv, uv1, tangent
     const INSTANCE_ATTRS: usize = 10; // model(4), prev_model(4), tint, params
-    
+
     // Verify total attributes stay within WebGPU/WebGL2 limit
     #[allow(clippy::assertions_on_constants)]
     {
