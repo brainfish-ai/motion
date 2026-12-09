@@ -2,12 +2,15 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
-## Unreleased
+## 0.1.7 (2026-12-09)
 
-### Added: Pyramid torch walk demo
+`@motion-sdk/scene` and `@motion-sdk/core` 0.1.7 on npm. This release adds the Pyramid torch walk demo to /demos. No engine, spec or API changes: existing scenes render as in 0.1.6.
 
-- `/demos/pyramid-torch-walk`: a first-person, torch-lit walk into the Great Pyramid of Giza as it stood newly finished (about 2560 BCE, before the burial), on the real route from the north face at night to the coffer in the King's Chamber. Each stage is a photographic Nano Banana 3 plate turned into a depth mesh plus a tangent-space normal map by `examples/gen/gen_pyramid_plates.py`, relit by the flickering torch the viewer carries. The demo page autoplays the scripted 58 s walk with an original Eleven Music score; drag or any arrow / WASD key takes over (`apps/docs/lib/walk.ts`, driven by the new `walk` export written to `demos/<id>.walk.json`). Prompts in `apps/docs/public/showcase/pyramid-torch-walk/LICENSE.md`. No engine changes.
-- The demo stage plays a demo's `music` (a new optional field in `apps/docs/lib/demos.mjs`) in step with the scene, behind a Sound button that starts off.
+### Added: Pyramid torch walk demo (#182)
+
+- `/demos/pyramid-torch-walk`: a first-person, torch-lit walk into the Great Pyramid of Giza as it might have looked newly finished (about 2560 BCE, before the burial): the north face at night, the Descending Passage, the open Ascending Passage, the Grand Gallery, the Antechamber and the King's Chamber with the granite coffer. Each stage is a photoreal Nano Banana 3 plate turned into a depth mesh with a normal map (`examples/gen/gen_pyramid_plates.py`) and relit live by the flickering torch the viewer carries, in the Relit room style. The plates are generated, not surveyed, so the scene is an illustration of the route and not a reconstruction. Prompts are in `apps/docs/public/showcase/pyramid-torch-walk/LICENSE.md`.
+- Drag to look and arrow keys or WASD to walk, held to the route so you can't leave the passage (`apps/docs/lib/walk.ts`, driven by the example's new `walk` export). A Guided walk button returns to the scripted 58 s walk.
+- The demo stage plays a demo's `music` (a new optional field in `apps/docs/lib/demos.mjs`) in step with the scene, behind a Sound button that starts off. The pyramid demo's score is original, made with ElevenLabs Music. Docs app only, with no engine changes.
 
 ## 0.1.6 (2026-12-09)
 
