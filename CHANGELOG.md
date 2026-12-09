@@ -2,9 +2,18 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
-## Unreleased
+## 0.1.5 (2026-12-09)
 
-### Added: Nano Banana 3 wave 2 examples on /demos
+`@motion-sdk/scene` and `@motion-sdk/core` 0.1.5 on npm. This release adds five Nano Banana 3 wave 2 examples to /demos and fixes every open CodeQL security alert. No engine, spec or API changes: existing scenes render as in 0.1.4.
+
+### Security (#176)
+
+- **Playground XSS:** the playground HUD builds its stats rows with `textContent` instead of `innerHTML`, so scene names can't inject HTML.
+- **Slow regexes (ReDoS):** trailing-slash, underscore-trim and id-attribute regexes in the MCP server (auth, tracking, server) and in `@motion-sdk/scene` (`htmlIds`/`svgIds` and the glTF slug) are replaced with linear scans, with tests.
+- **Rate limiting on the remote MCP server:** per-IP limits with `express-rate-limit`, 300 requests a minute on `/mcp` (checked before the token) and 100 per 15 minutes on the consent and callback routes.
+- **Sanitization:** the docs markdown helper escapes table pipes so a preceding backslash can't cancel the escape and strips tags until none are left; `scripts/shorten-wasm-names.mjs` escapes every regex metacharacter; the MCP tracking test compares parsed URL origins instead of string prefixes.
+
+### Added: Nano Banana 3 wave 2 examples on /demos (#177)
 
 Hand-authored examples whose source images were generated with Nano Banana 3, each with a still poster on `/demos` and its images in `apps/docs/public/showcase/<id>/` with a `LICENSE.md` that lists the prompts. No engine changes.
 
