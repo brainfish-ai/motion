@@ -609,6 +609,8 @@ pub struct Renderer {
     /// Scratch for past samples of trail particles' emitters.
     trail_frame: FrameState,
     settings: Settings,
+    #[cfg(feature = "path-trace")]
+    materials_scene: std::collections::BTreeMap<String, motion_sdk_spec::Material>,
     composite: CompositePass,
     meshes: MeshPass,
     bloom: BloomPass,
@@ -685,6 +687,8 @@ impl Renderer {
                 shots: scene.shots.clone(),
             },
             composite,
+            #[cfg(feature = "path-trace")]
+            materials_scene: scene.materials.clone(),
             sized: None,
             stats: FrameStats::default(),
             view_proj: Mat4::IDENTITY,

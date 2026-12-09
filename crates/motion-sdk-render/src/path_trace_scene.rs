@@ -89,11 +89,11 @@ impl Default for PathTraceMaterial {
     }
 }
 
-/// Extract material parameters from scene materials.
-pub fn extract_materials(scene: &Scene) -> Vec<PathTraceMaterial> {
+/// Extract material parameters from material map.
+pub fn extract_materials(materials_map: &std::collections::BTreeMap<String, motion_sdk_spec::Material>) -> Vec<PathTraceMaterial> {
     let mut materials = Vec::new();
 
-    for (_name, mat_spec) in &scene.materials {
+    for (_name, mat_spec) in materials_map {
         let mut mat = PathTraceMaterial::default();
 
         if let Some(preset) = mat_spec.preset {
