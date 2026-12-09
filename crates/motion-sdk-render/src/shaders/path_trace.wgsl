@@ -417,8 +417,12 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         tone_mapped = mix(c, vec3<f32>(new_peak), g);
     }
     
-    // Output is sRGB8 (gamma applied by texture format)
-    let srgb = clamp(tone_mapped, vec3(0.0), vec3(1.0));
+    // Output to Rgba8Unorm requires manual sRGB encoding to match raster Rgba8UnormSrgb
+    // sRGB has a linear segment near zero, then gamma 2.4
+    let linear = clamp(tone_mapped, vec3(0.0), vec3(1.0));
+    let lo = linear * 12.92;
+    let hi = 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055;
+    let srgb = select(hi, lo, linear <= vec3(0.0031308));
 
     textureStore(output, pixel, vec4(srgb, 1.0));
 }

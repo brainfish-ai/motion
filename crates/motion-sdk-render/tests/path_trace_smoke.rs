@@ -97,8 +97,9 @@ fn path_trace_smoke() {
         cube_center + Vec3::new(half_size, half_size, half_size),
     ];
 
-    // Test pixel-center unprojection: for several pixel centers, verify CPU and GPU
-    // unproject to the same ray (this is what the shader actually does)
+    // Test pixel-center unprojection geometric accuracy:
+    // Cast PT ray from each test pixel, intersect with floor plane (y=-0.5),
+    // project that world point back with raster view_proj, verify it lands on the same pixel.
     let test_pixels = [
         (0.5, 0.5),                       // top-left corner pixel center
         (w as f32 - 0.5, 0.5),            // top-right
@@ -107,7 +108,10 @@ fn path_trace_smoke() {
         (w as f32 / 2.0, h as f32 / 2.0), // center
     ];
 
-    let mut max_error = 0.0f32;
+    let floor_y = -0.5; // Floor plane at y=-0.5
+    let mut max_px_error = 0.0f32;
+    let mut max_norm_error = 0.0f32;
+
     for (i, &(px_x, px_y)) in test_pixels.iter().enumerate() {
         // CPU unprojection (matches shader)
         let ndc_x = 2.0 * px_x / w as f32 - 1.0;
@@ -121,34 +125,57 @@ fn path_trace_smoke() {
 
         let w_near = near_world_h.w.abs().max(1e-8);
         let w_mid = mid_world_h.w.abs().max(1e-8);
-        let ray_origin_cpu = near_world_h.truncate() / w_near;
-        let ray_target_cpu = mid_world_h.truncate() / w_mid;
-        let ray_dir_cpu = (ray_target_cpu - ray_origin_cpu).normalize();
+        let ray_origin = near_world_h.truncate() / w_near;
+        let ray_target = mid_world_h.truncate() / w_mid;
+        let ray_dir = (ray_target - ray_origin).normalize();
 
-        // Validate ray is normalized (this is what the shader produces)
-        let dir_len = ray_dir_cpu.length();
-        let dir_error = (dir_len - 1.0).abs();
-
-        if dir_error > max_error {
-            max_error = dir_error;
+        // Check ray normalization
+        let dir_len = ray_dir.length();
+        let norm_error = (dir_len - 1.0).abs();
+        if norm_error > max_norm_error {
+            max_norm_error = norm_error;
         }
 
-        if i == 0 || dir_error > 1e-6 {
-            eprintln!(
-                "  Pixel ({:.1}, {:.1}): ndc=({:.3}, {:.3})",
-                px_x, px_y, ndc_x, ndc_y
-            );
-            eprintln!("    origin={:.3?}, dir={:.3?}", ray_origin_cpu, ray_dir_cpu);
-            eprintln!("    dir_len={:.9}, error={:.9}", dir_len, dir_error);
+        // Intersect ray with floor plane (y = floor_y)
+        let t = (floor_y - ray_origin.y) / ray_dir.y;
+        if t > 0.0 {
+            let hit_point = ray_origin + ray_dir * t;
+
+            // Project hit point back to screen with raster view_proj
+            let clip = view_proj * Vec4::new(hit_point.x, hit_point.y, hit_point.z, 1.0);
+            let ndc_back = clip.truncate() / clip.w;
+            let px_back_x = (ndc_back.x + 1.0) * w as f32 * 0.5;
+            let px_back_y = (1.0 - ndc_back.y) * h as f32 * 0.5;
+
+            // Check round-trip error
+            let px_error = ((px_back_x - px_x).powi(2) + (px_back_y - px_y).powi(2)).sqrt();
+            if px_error > max_px_error {
+                max_px_error = px_error;
+            }
+
+            if i < 2 || px_error > 0.1 {
+                eprintln!(
+                    "  Pixel ({:.1}, {:.1}) -> floor hit ({:.3}, {:.3}, {:.3}) -> pixel ({:.1}, {:.1}), error={:.6} px",
+                    px_x, px_y, hit_point.x, hit_point.y, hit_point.z, px_back_x, px_back_y, px_error
+                );
+            }
         }
     }
 
-    eprintln!("Max pixel-center ray normalization error: {:.9}", max_error);
-    if max_error < 1e-6 {
-        eprintln!("✓ Pixel-center unprojection produces normalized rays\n");
-    } else {
-        panic!("Ray normalization error {:.9} > 1e-6", max_error);
-    }
+    eprintln!("Max ray normalization error: {:.9}", max_norm_error);
+    eprintln!("Max pixel round-trip error: {:.6} px", max_px_error);
+
+    assert!(
+        max_norm_error < 1e-6,
+        "Ray normalization error {:.9} > 1e-6",
+        max_norm_error
+    );
+    assert!(
+        max_px_error < 0.5,
+        "Pixel round-trip error {:.6} px > 0.5 px",
+        max_px_error
+    );
+    eprintln!("✓ Pixel-center unprojection geometric test passed\n");
 
     // RENDER RASTER BASELINE
     eprintln!("=== Rendering ===");
