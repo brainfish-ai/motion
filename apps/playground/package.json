@@ -8,8 +8,8 @@
     "preview": "vite preview --port 4173 --strictPort"
   },
   "dependencies": {
-    "@motion-sdk/core": "0.1.6",
-    "@motion-sdk/scene": "0.1.6"
+    "@motion-sdk/core": "0.1.7",
+    "@motion-sdk/scene": "0.1.7"
   },
   "devDependencies": {
     "iwer": "^2.9.2"
