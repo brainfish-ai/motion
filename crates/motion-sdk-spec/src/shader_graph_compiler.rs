@@ -11,9 +11,9 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
     if graph.nodes.is_empty() {
         report.error(
             "shader_graph_empty",
-            format!("{path}/nodes"),
-            "shader graph must have at least an output node",
-            format!("add an output node: {{\"op\":\"add\",\"path\":\"{path}/nodes/out\",\"value\":{{\"output\":{{}}}}}}"),
+            path.to_string() + "/nodes",
+            "needs output node".to_string(),
+            "add output node".to_string(),
         );
         return;
     }
@@ -22,9 +22,9 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
     if !graph.nodes.contains_key("out") {
         report.error(
             "shader_graph_no_output",
-            format!("{path}/nodes"),
-            "shader graph must have a node with id 'out' that is an output node",
-            format!("add an output node: {{\"op\":\"add\",\"path\":\"{path}/nodes/out\",\"value\":{{\"output\":{{}}}}}}"),
+            path.to_string() + "/nodes",
+            "needs 'out' node".to_string(),
+            "add output node".to_string(),
         );
         return;
     }
@@ -33,9 +33,9 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
     if !matches!(graph.nodes.get("out"), Some(ShaderNode::Output(_))) {
         report.error(
             "shader_graph_out_not_output",
-            format!("{path}/nodes/out"),
-            "node 'out' must be an output node",
-            format!("change to output node: {{\"op\":\"replace\",\"path\":\"{path}/nodes/out\",\"value\":{{\"output\":{{}}}}}}"),
+            path.to_string() + "/nodes/out",
+            "'out' must be output".to_string(),
+            "change to output".to_string(),
         );
     }
 
@@ -46,9 +46,9 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
             if !graph.nodes.contains_key(&input_ref) {
                 report.error(
                     "shader_graph_dangling_ref",
-                    format!("{path}/nodes/{id}"),
-                    format!("node '{id}' references non-existent node '{input_ref}'"),
-                    format!("add node '{input_ref}' or fix reference"),
+                    path.to_string() + "/nodes/" + id,
+                    "dangling reference".to_string(),
+                    "add missing node".to_string(),
                 );
             }
         }
@@ -148,9 +148,9 @@ fn type_check_node(
                     if input_type != NodeType::Vec2 && input_type != NodeType::Vec3 {
                         report.error(
                             "shader_graph_type_mismatch",
-                            format!("{path}/nodes/{id}"),
-                            "noise coord must be vec2 or vec3".to_string(),
-                            "connect vec2 or vec3 node".to_string(),
+                            path.to_string() + "/nodes/" + id,
+                            "wrong type".to_string(),
+                            "fix type".to_string(),
                         );
                     }
                 }
@@ -181,9 +181,9 @@ fn type_check_node(
                     if input_type != NodeType::Vec3 && input_type != NodeType::Vec4 {
                         report.error(
                             "shader_graph_type_mismatch",
-                            format!("{path}/nodes/out"),
-                            "base_color must be vec3 or vec4".to_string(),
-                            "connect vec3 or vec4 node".to_string(),
+                            path.to_string() + "/nodes/out",
+                            "wrong type".to_string(),
+                            "fix type".to_string(),
                         );
                     }
                 }
@@ -201,9 +201,9 @@ fn type_check_node(
                     if input_type != NodeType::Vec3 && input_type != NodeType::Vec4 {
                         report.error(
                             "shader_graph_type_mismatch",
-                            format!("{path}/nodes/out"),
-                            "emissive must be vec3 or vec4".to_string(),
-                            "connect vec3 or vec4 node".to_string(),
+                            path.to_string() + "/nodes/out",
+                            "wrong type".to_string(),
+                            "fix type".to_string(),
                         );
                     }
                 }
@@ -232,9 +232,9 @@ fn check_type(
         if actual != expected {
             report.error(
                 "shader_graph_type_mismatch",
-                format!("{path}/nodes/{node_id}"),
-                "type mismatch".to_string(),
-                "connect correct type".to_string(),
+                path.to_string() + "/nodes/" + node_id,
+                "wrong type".to_string(),
+                "fix type".to_string(),
             );
         }
     }
