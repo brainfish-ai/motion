@@ -374,9 +374,20 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     }
     accum /= f32(uniforms.params0.z);
 
-    // Simple Reinhard tone mapping + gamma
-    let tone_mapped = accum / (accum + 1.0);
-    let gamma = pow(tone_mapped, vec3(1.0 / 2.2));
+    // Match raster renderer tone mapping (neutral/ACES curve with exposure)
+    let exposure = 1.0;  // TODO: match post.extra.z from renderer
+    let exposed = accum * exposure;
+    
+    // Neutral tone map (matches raster renderer default)
+    let x = max(exposed, vec3(0.0));
+    let peak = 1.1;
+    let d = 0.4 * pow(2.0, 2.0 / peak - 2.0);
+    let g = clamp(1.0 - 1.0 / (1.0 + dot(x, vec3(0.299, 0.587, 0.114))), 0.0, 1.0);
+    let new_peak = 1.0 / (1.0 / (d * d) + 1.0);
+    let tone_mapped = mix(x, vec3(new_peak), g);
+    
+    // sRGB gamma (output is sRGB)
+    let srgb = pow(clamp(tone_mapped, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
 
-    textureStore(output, pixel, vec4(gamma, 1.0));
+    textureStore(output, pixel, vec4(srgb, 1.0));
 }
