@@ -66,7 +66,7 @@ fn path_trace_smoke() {
     // CPU CORNER ROUND-TRIP TEST
     // Project cube's 8 corners with raster view_proj, unproject with path tracer ray gen
     eprintln!("\n=== CPU Corner Round-Trip Test ===");
-    use glam::{Mat4, Vec3, Vec4};
+    use glam::{Vec3, Vec4};
 
     // Get camera state (same as renderer uses)
     let aspect = w as f32 / h as f32;
@@ -192,11 +192,11 @@ fn path_trace_smoke() {
     // COMPUTE MASKS FROM HIT BUFFERS
     eprintln!("=== Computing Masks ===");
 
-    // Raster mask: depth < 1.0 (geometry present)
+    // Raster mask: depth mask (already converted: 255 if depth < 1.0, 0 otherwise)
     let mut raster_mask = vec![false; (w * h) as usize];
     let mut raster_coverage = 0;
     for i in 0..(w * h) as usize {
-        raster_mask[i] = depth_data[i] < 1.0;
+        raster_mask[i] = depth_mask[i] > 0;
         if raster_mask[i] {
             raster_coverage += 1;
         }
