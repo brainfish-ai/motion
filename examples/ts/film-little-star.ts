@@ -165,7 +165,7 @@ const short = film({
   environment: {
     background: { linear_gradient: { from: "#e8f0f8", to: "#c8e0ff", angle: 0 } },
     reflections: "sky",
-    fog: { density: 0.0055, color: "#e8f0f8" },
+    fog: { density: 0.0025, color: "#e8f0f8" },
   },
   lighting: {
     rig: "studio_soft",
@@ -223,8 +223,8 @@ const short = film({
             shot("hill", {
               name: "establish", duration: 6, focus: PIP_HEAD,
               note: "Wide, slow push over the meadow to Pip alone on the hilltop above his school.",
-              camera: { position: [-4.2, 0.7, 9.5], target: [0, 1.2, 0], focal_length: 28 },
-              to: { position: [-1.6, 1.05, 5.4], target: [0, 1.15, 0], focal_length: 32 },
+              camera: { position: [-3.2, 0.9, 7.8], target: [0, 1.2, 0], focal_length: 32 },
+              to: { position: [-1.6, 1.05, 5.4], target: [0, 1.15, 0], focal_length: 35 },
               easing: "ease_in_out_sine",
               cast: [act(pip, { clip: "idle", face: "worry", look: 12 }, at(0, 0, 0, -12))],
               beats: [{ name: "alone", at: 1.5, caption: "Every evening, Pip waited for the first star." }],

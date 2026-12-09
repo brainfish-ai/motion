@@ -197,18 +197,18 @@
       }
     },
     "hat": {
-      "color": "#0d2d38",
+      "color": "#1d5c5e",
       "roughness": 0.99,
       "metalness": 0,
       "sheen": 0,
       "normal_map": {
         "texture": "knit_teal_normal",
         "repeat": [
-          8,
-          8
+          4,
+          4
         ]
       },
-      "normal_scale": 0.6
+      "normal_scale": 1.2
     },
     "pom": {
       "color": "#f8ead0",
