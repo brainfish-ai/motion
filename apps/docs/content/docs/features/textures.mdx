@@ -125,7 +125,9 @@ nodes: {
 - `spherical` points the mesh's +z at the camera, keeping its +y as close to the node's up as it can. `cylindrical` turns it only about its own +y (trees, flames, standing sprites).
 - An `angle` flipbook on a billboard still picks its frame from the node's own facing, so the plane always faces you and shows the view from where you stand.
 - It applies to the mesh's drawing, its outline and its shadow (shadows face the camera too, not the light). Picking and culling use bounding spheres, so they work unchanged.
-- Authoring builds (the loader picks them for scenes that use it).
+- Authoring builds (the loader picks them for scenes that use it). The `motion-sdk` CLI renders them too.
+
+See it live: [Clay robot turnaround](/demos#clay-robot-turnaround) puts eight angle-flipbook billboards cut from one generated turnaround sheet on a ring, so an orbiting camera sees front, side and back views at once.
 
 ## API Reference
 

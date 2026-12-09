@@ -57,6 +57,18 @@ const PREFABS: &str = r##"{
   "nodes": { "row": { "use": "post", "repeat": { "count": 3, "step": [2, 0, 0] } } }
 }"##;
 
+/// A white unlit plane turned 90 degrees, so it is edge-on to the camera
+/// unless `billboard` turns it back to face it. `{billboard}` is replaced.
+const EDGE_ON: &str = r##"{
+  "version": "0.1",
+  "canvas": { "width": 64, "height": 36, "fps": 10 },
+  "environment": { "background": { "solid": "#000000" } },
+  "camera": { "position": [0, 0, 4], "target": [0, 0, 0], "fov": 45 },
+  "materials": { "white": { "color": "#ffffff", "unlit": true, "double_sided": true } },
+  "nodes": { "card": { "transform": { "rotation": [0, 90, 0] },
+                       "mesh": { "geometry": { "plane": { "size": [2, 2] } }, "material": "white" {billboard} } } }
+}"##;
+
 /// A fresh scratch directory per test.
 fn scratch(name: &str) -> PathBuf {
     static N: AtomicU32 = AtomicU32::new(0);
@@ -127,6 +139,21 @@ fn png_size(p: &Path) -> (u32, u32) {
     );
     let be = |i: usize| u32::from_be_bytes(b[i..i + 4].try_into().unwrap());
     (be(16), be(20))
+}
+
+/// How many pixels of an RGB(A) PNG are brighter than mid grey.
+fn bright_pixels(p: &Path) -> usize {
+    let bytes = std::fs::read(p).unwrap();
+    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = dec.read_info().unwrap();
+    let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut buf).unwrap();
+    let channels = info.color_type.samples();
+    buf[..info.buffer_size()]
+        .chunks(channels)
+        .filter(|px| px[..3].iter().map(|&c| c as u32).sum::<u32>() > 3 * 128)
+        .count()
 }
 
 /// Width and height from a GIF's logical screen descriptor.
@@ -529,6 +556,32 @@ fn render_one_frame_with_t_and_o() {
     );
     assert_eq!(code(&o), 0);
     assert!(dir.join("f2.png").exists());
+}
+
+#[test]
+fn render_turns_billboards_to_face_the_camera() {
+    if !gpu() {
+        return;
+    }
+    // The CLI is built with the renderer's `billboard` feature: without it a
+    // billboard plane renders as authored, edge-on, and draws almost nothing.
+    let dir = scratch("billboard");
+    let plain = EDGE_ON.replace("{billboard}", "");
+    let turned = EDGE_ON.replace("{billboard}", r#", "billboard": "cylindrical""#);
+    write(&dir, "plain.json", &plain);
+    write(&dir, "turned.json", &turned);
+    for (scene, png) in [("plain.json", "plain.png"), ("turned.json", "turned.png")] {
+        let o = cli(&dir, &["render", scene, "-t", "0", "-o", png]);
+        assert_eq!(code(&o), 0, "{}", stderr(&o));
+    }
+    let plain = bright_pixels(&dir.join("plain.png"));
+    let turned = bright_pixels(&dir.join("turned.png"));
+    // Facing the camera, the 2 x 2 plane fills about 22 x 22 of the 64 x 36 frame.
+    assert!(plain < 60, "edge-on plane drew {plain} bright pixels");
+    assert!(
+        turned > 300,
+        "billboard drew only {turned} bright pixels (edge-on is {plain})"
+    );
 }
 
 #[test]
