@@ -19,6 +19,10 @@ async function main() {
   
   const page = await context.newPage();
   
+  // Capture console messages
+  page.on('console', msg => console.log('[BROWSER]', msg.type(), msg.text()));
+  page.on('pageerror', error => console.log('[PAGE ERROR]', error.message));
+  
   console.log('Loading...');
   await page.goto('http://localhost:5400/demos/pyramid-3d', { waitUntil: 'domcontentloaded', timeout: 30000 });
   

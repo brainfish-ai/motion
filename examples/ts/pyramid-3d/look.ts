@@ -215,29 +215,11 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
 }
 
 function applySurfaceMaterials(scene: Scene, groups: PyramidLookContext["surfaceGroups"]): void {
+  // DISABLED: Materials are already set at node creation time in index.ts
+  // This second application was causing issues - nodes already have correct materials
   if (!scene.nodes) return;
   
-  // Helper to apply material to group
-  const applyToGroup = (nodeIds: string[] | undefined, materialName: string) => {
-    if (!nodeIds) return;
-    for (const nodeId of nodeIds) {
-      const node = scene.nodes![nodeId];
-      if (node?.mesh) {
-        node.mesh.material = materialName;
-      }
-    }
-  };
-  
-  // Apply materials to all groups
-  applyToGroup(groups.limestone, "limestone");
-  applyToGroup(groups.granite, "granite");
-  applyToGroup(groups.floor, "sand");
-  applyToGroup(groups.ceiling, "limestone"); // Ceilings use limestone too
-  applyToGroup(groups.exterior, "exterior"); // Exterior surfaces
-  applyToGroup(groups.corelimestone, "corelimestone");
-  applyToGroup(groups.soot, "soot");
-  
-  // Apply decal materials (by node tag)
+  // Only apply decal materials (by node tag) - these aren't set at creation time
   if (!scene.materials) return;
   for (const [nodeId, node] of Object.entries(scene.nodes)) {
     if (!node.mesh) continue;
