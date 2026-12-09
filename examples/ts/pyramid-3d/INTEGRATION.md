@@ -118,18 +118,25 @@ The torch is automatically:
 
 ## Texture Assets
 
-### Current Status
-Texture paths are **placeholders**. See `assets/README.md` for requirements.
+### Status: ✅ Real CC0 Textures Integrated
+All textures are real, compressed, and committed to `examples/ts/pyramid-3d/assets/`.
 
-### Required CC0 Textures
-You must provide or source:
-- Limestone: albedo, normal, roughness (green channel), AO (red channel)
-- Granite: albedo, normal, roughness (green channel), AO (red channel)
-- Sand: albedo, normal, roughness (green channel)
-- Flame sprite: 512x512, 2x2 flipbook animation
+### Included Assets
+- **Limestone** (Rock035 from ambientCG): albedo, normal, roughness, AO - 1K and 512px tiers
+- **Granite** (Rock020 from ambientCG): albedo, normal, roughness, AO - 1K and 512px tiers
+- **Sand** (Ground054 from ambientCG): albedo, normal, roughness - 1K and 512px tiers
+- **Flame**: Procedural 2x2 flipbook animation (512x512, 15KB)
+
+**Total size**: 3.9MB (high tier), 1MB (low tier)
 
 ### Serving
-Textures must be accessible at `/examples/pyramid-3d/assets/*.jpg`. Update `ASSETS` path in `look.ts` if serving from a different location (e.g., `/showcase/pyramid-3d/assets/`).
+Textures must be accessible at `/examples/pyramid-3d/assets/`. The look system references:
+- `${ASSETS}/limestone/limestone_albedo_{tier}.jpg`
+- `${ASSETS}/granite/granite_albedo_{tier}.jpg`
+- `${ASSETS}/sand/sand_albedo_{tier}.jpg`
+- `${ASSETS}/flame.jpg`
+
+Update `ASSETS` constant in `look.ts` if serving from a different path.
 
 ## Geometry Requirements
 
@@ -171,28 +178,51 @@ Test on mid-range Android (Pixel 6a or similar):
 - Use "low" quality tier
 - Monitor particle count and light range
 
+## Lighting & Shadows
+
+### Shadow Casting
+The torch uses a **wide-angle spot light** (100°) instead of a point light to enable shadow casting. Motion SDK's point lights cannot cast shadows (only directional and spot lights can).
+
+This provides:
+- Real shadows cast by the torch on stone blocks
+- Omnidirectional feel from wide cone angle
+- Soft shadow edges (penumbra 0.6)
+
+### Light Configuration
+- Main torch: Spot light, 100° cone, casts shadows
+- Braziers: Spot lights, 110° cone, no shadows (performance)
+- Ambient: Very dim fill (0.08 intensity)
+
 ## Common Issues
 
 ### Textures Not Loading
 - Check asset paths match your serving location
 - Verify CORS headers if served from different domain
-- Confirm files exist and are valid JPEG
+- Confirm files exist (should be in `examples/ts/pyramid-3d/assets/`)
+- Use browser dev tools to check network requests
 
 ### Torch Not Visible
 - Check `playerNode` ID is correct
 - Verify parent hierarchy doesn't hide it
-- Look for the flame sprite and particles
+- Look for the flame sprite (should be bright and animated)
+- Check if particles are visible (rising embers)
+
+### Shadows Not Visible
+- Confirm geometry has `cast_shadows: true` on mesh (default)
+- Check shadow softness isn't too high (blurs into nothing)
+- Verify ambient isn't too bright (washes out shadows)
 
 ### Dark/Bright
-- Adjust `lighting.lights.ambient.intensity` (default 0.05)
-- Tune torch light intensity/range
-- Check post.grade.contrast (default 1.25)
+- Adjust `lighting.lights.ambient.intensity` (current: 0.08)
+- Tune torch light intensity (current: 1.8)
+- Check post.grade.contrast (current: 1.25)
+- Fog density affects perceived brightness
 
 ### Performance Issues
-- Switch to "low" quality tier
-- Reduce particle counts
-- Smaller texture sizes
-- Disable bloom on low-end devices
+- Switch to "low" quality tier (auto-detected recommended)
+- Reduce particle counts (look.ts already has tiers)
+- Disable bloom if needed (post.bloom)
+- Check shadow softness (expensive at high values)
 
 ## Merge Strategy
 
