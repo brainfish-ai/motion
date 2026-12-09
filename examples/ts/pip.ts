@@ -33,9 +33,9 @@ const FADE = 0.45;
 
 const nodes: Record<string, Node> = {
   // Backdrop: soft volumetric halo behind Pip, secondary glow, and elevated textured plinth
-  halo: { transform: { position: [0, 1.05, -1.65], rotation: [90, 0, 0] }, mesh: { geometry: { cylinder: { radius: 1.3, height: 0.01, segments: 96 } }, material: "halo", cast_shadows: false, receive_shadows: false } },
+  halo: { transform: { position: [0, 1.05, -1.65], rotation: [90, 0, 0] }, mesh: { geometry: { cylinder: { radius: 1.3, height: 0.01, segments: 64 } }, material: "halo", cast_shadows: false, receive_shadows: false } },
   glow: { transform: { position: [0.15, 0.95, -1.68], rotation: [90, 0, 0] }, mesh: { geometry: { cylinder: { radius: 0.65, height: 0.01, segments: 64 } }, material: "glow", cast_shadows: false, receive_shadows: false } },
-  plinth: { transform: { position: [0, -0.045, 0] }, mesh: { geometry: { cylinder: { radius: 0.68, height: 0.12, segments: 72 } }, material: "plinth", cast_shadows: false } },
+  plinth: { transform: { position: [0, -0.045, 0] }, mesh: { geometry: { cylinder: { radius: 0.68, height: 0.12, segments: 64 } }, material: "plinth", cast_shadows: false } },
 
   // What the pointer moves (see `pointer`): empties in front of Pip.
   look_target: { transform: { position: [0, 1.25, 1.6] } },
