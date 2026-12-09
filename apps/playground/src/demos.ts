@@ -99,7 +99,6 @@ export const DEMO_CATEGORIES: readonly DemoCategory[] = [
 ];
 
 export const DEMOS: readonly DemoEntry[] = [
-  demo("vr-pano-morph", "VR Pano Morph", "Interactive", "examples/ts/vr-pano-morph.ts", vrPanoMorphScene, vrPanoMorphCode),
   // Same order as the website's /demos page (apps/docs/lib/demos.mjs).
   { ...demo("mona-lisa-eyes", "Mona Lisa", "Showcase", "examples/ts/mona-lisa-eyes.ts", monaLisaScene, monaLisaCode), gaze: monaLisaGaze },
   demo("launch-promo", "Launch promo: Off Register", "Motion & UI", "examples/ts/launch-promo.ts", launchPromoScene, launchPromoCode),
