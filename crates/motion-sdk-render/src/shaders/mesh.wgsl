@@ -645,8 +645,13 @@ fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
+struct FsOut {
+    @location(0) color: vec4<f32>,
+    @location(1) velocity: vec2<f32>,
+}
+
 // Matte shading: `flat` (one normal per face) or `toon` (banded light).
-fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: vec3<f32>, shading: f32) -> vec4<f32> {
+fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: vec3<f32>, shading: f32) -> FsOut {
     let n = n_in;
     let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
     let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
@@ -681,13 +686,19 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     }
     let irradiance = sky * frame.env.x * 0.6 + frame.ambient.rgb;
     let color = direct + base * irradiance + emissive * EMISSIVE_SCALE;
-    return vec4<f32>(apply_fog(color * opacity, opacity, in.world_pos), opacity);
+    let ndc = in.clip.xy / in.clip.w;
+    let prev_ndc = in.prev_clip.xy / in.prev_clip.w;
+    let velocity = (ndc - prev_ndc) * 0.5;
+    var out: FsOut;
+    out.color = vec4<f32>(apply_fog(color * opacity, opacity, in.world_pos), opacity);
+    out.velocity = velocity;
+    return out;
 }
 
 // Flat/toon materials get their own entry point (and pipelines), so the
 // PBR path in fs_mesh pays nothing for them.
 @fragment
-fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
     // Face normal from screen-space derivatives (must run in uniform
     // control flow, so before any branching).
     let face = cross(dpdx(in.world_pos), dpdy(in.world_pos));
@@ -726,7 +737,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
 }
 
 @fragment
-fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
     let duv1_dx = dpdx(in.uv1);
@@ -760,7 +771,13 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     if (mat.extra.z > 0.5) {
         let c = base + emissive * EMISSIVE_SCALE;
-        return vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
+        let ndc = in.clip.xy / in.clip.w;
+        let prev_ndc = in.prev_clip.xy / in.prev_clip.w;
+        let velocity = (ndc - prev_ndc) * 0.5;
+        var out: FsOut;
+        out.color = vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
+        out.velocity = velocity;
+        return out;
     }
 
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
@@ -975,5 +992,11 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#endif*/
 
     premul = apply_fog(premul, alpha, in.world_pos);
-    return vec4<f32>(premul, alpha * coverage(mat.tex.z));
+    let ndc = in.clip.xy / in.clip.w;
+    let prev_ndc = in.prev_clip.xy / in.prev_clip.w;
+    let velocity = (ndc - prev_ndc) * 0.5;
+    var out: FsOut;
+    out.color = vec4<f32>(premul, alpha * coverage(mat.tex.z));
+    out.velocity = velocity;
+    return out;
 }

@@ -4669,8 +4669,9 @@ fn mesh_pipeline(
                         blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                         write_mask: wgpu::ColorWrites::ALL,
                     })]
-                } else if motion_blur_mrt {
-                    // fs_matte and fs_mesh return FsOut with color + velocity
+                } else {
+                    // Always provide 2 targets to match render pass with velocity_att
+                    // When motion blur is disabled, second target writes nothing
                     &[
                         Some(wgpu::ColorTargetState {
                             format: HDR_FORMAT,
@@ -4680,16 +4681,9 @@ fn mesh_pipeline(
                         Some(wgpu::ColorTargetState {
                             format: wgpu::TextureFormat::Rg16Float,
                             blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
+                            write_mask: wgpu::ColorWrites::empty(),
                         }),
                     ]
-                } else {
-                    // Motion blur disabled: only color output
-                    &[Some(wgpu::ColorTargetState {
-                        format: HDR_FORMAT,
-                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })]
                 },
             }),
             multiview_mask: None,
