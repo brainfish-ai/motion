@@ -1,6 +1,6 @@
 //! Shader graph compiler: validates graphs and compiles them to WGSL and GLSL ES 3.0.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Write as FmtWrite;
 
 use crate::material::*;
