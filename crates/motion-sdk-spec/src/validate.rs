@@ -3938,6 +3938,97 @@ mod tests {
         validate_value(&v, mode).report.issues
     }
 
+    fn trigger_scene(trigger: Value, crates: Value) -> Value {
+        json!({
+            "paths": {"lane": {"polyline": {"points": [[0, 0, -10], [0, 0, 10]]}}},
+            "nodes": {
+                "player": {"mesh": {"geometry": {"box": {}}}},
+                "crates": crates,
+                "empty": {}
+            },
+            "state_machines": {"game": {"initial": "run", "states": {"run": {}, "hit": {}},
+                "transitions": [{"from": "run", "to": "hit", "trigger": trigger}]}}
+        })
+    }
+
+    #[test]
+    fn collision_triggers_validate() {
+        let crates = json!({"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "lane", "count": 3, "collider": {"box": {"size": [1, 1, 1]}}}}}});
+        let clean = trigger_scene(
+            json!({"overlap": {"a": "player", "b": "crates"}}),
+            crates.clone(),
+        );
+        assert!(issues(clean, Mode::Final).is_empty());
+        let contact = trigger_scene(
+            json!({"contact": {"a": "player", "b": "crates", "distance": 0.1}}),
+            crates.clone(),
+        );
+        assert!(issues(contact, Mode::Final).is_empty());
+
+        let missing = issues(
+            trigger_scene(
+                json!({"overlap": {"a": "player", "b": "crate"}}),
+                crates.clone(),
+            ),
+            Mode::Final,
+        );
+        assert!(
+            missing.iter().any(|i| i.code == "dangling_ref"
+                && i.path == "/state_machines/game/transitions/0/trigger/overlap/b"),
+            "{missing:?}"
+        );
+
+        let nothing = issues(
+            trigger_scene(
+                json!({"overlap": {"a": "empty", "b": "crates"}}),
+                crates.clone(),
+            ),
+            Mode::Final,
+        );
+        assert!(
+            nothing
+                .iter()
+                .any(|i| i.code == "no_collider" && i.path.ends_with("/overlap/a")),
+            "{nothing:?}"
+        );
+
+        // Path copies without a collider are never tested.
+        let bare = json!({"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "lane", "count": 3}}}});
+        let no_collider = issues(
+            trigger_scene(json!({"overlap": {"a": "player", "b": "crates"}}), bare),
+            Mode::Final,
+        );
+        assert!(
+            no_collider
+                .iter()
+                .any(|i| i.code == "no_collider" && i.path.ends_with("/overlap/b")),
+            "{no_collider:?}"
+        );
+
+        let selfie = issues(
+            trigger_scene(
+                json!({"overlap": {"a": "player", "b": "player"}}),
+                crates.clone(),
+            ),
+            Mode::Final,
+        );
+        assert!(
+            selfie.iter().any(|i| i.code == "self_collision"),
+            "{selfie:?}"
+        );
+
+        let bad = json!({"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "lane", "count": 3, "collider": {"sphere": {"radius": 0}}}}}});
+        let bad = issues(
+            trigger_scene(json!({"overlap": {"a": "player", "b": "crates"}}), bad),
+            Mode::Final,
+        );
+        assert!(
+            bad.iter()
+                .any(|i| i.path.ends_with("/instances/path/collider/sphere/radius")),
+            "{bad:?}"
+        );
+    }
+
     #[test]
     fn empty_scene_is_clean() {
         let v = validate_str("{}", Mode::Final);

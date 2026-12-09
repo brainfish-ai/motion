@@ -3142,6 +3142,12 @@ export interface PathInstances {
    */
   brake?: number;
   /**
+   * Collision shape of each copy, in the copy's local units, for
+   * `overlap` / `contact` triggers. Copies without one are never tested.
+   * Authoring builds only.
+   */
+  collider?: BodyShape | null;
+  /**
    * Per-copy colors, cycled.
    */
   colors?: Color[];
@@ -5431,6 +5437,8 @@ export type Trigger = {
   after?: never;
   key?: never;
   event?: never;
+  overlap?: never;
+  contact?: never;
 } | {
   /**
    * Pointer stops hovering a node.
@@ -5444,6 +5452,8 @@ export type Trigger = {
   after?: never;
   key?: never;
   event?: never;
+  overlap?: never;
+  contact?: never;
 } | {
   /**
    * Node is clicked/tapped.
@@ -5457,6 +5467,8 @@ export type Trigger = {
   after?: never;
   key?: never;
   event?: never;
+  overlap?: never;
+  contact?: never;
 } | {
   /**
    * Scroll progress (0..1) enters `[min, max]`.
@@ -5477,6 +5489,8 @@ export type Trigger = {
   after?: never;
   key?: never;
   event?: never;
+  overlap?: never;
+  contact?: never;
 } | "in_view" | {
   /**
    * Time spent in the current state reaches `seconds`.
@@ -5490,6 +5504,8 @@ export type Trigger = {
   scroll?: never;
   key?: never;
   event?: never;
+  overlap?: never;
+  contact?: never;
 } | "clip_end" | {
   /**
    * Keyboard key (KeyboardEvent.key) pressed while focused.
@@ -5503,6 +5519,8 @@ export type Trigger = {
   scroll?: never;
   after?: never;
   event?: never;
+  overlap?: never;
+  contact?: never;
 } | {
   /**
    * Custom event sent from the host app via the SDK.
@@ -5516,6 +5534,55 @@ export type Trigger = {
   scroll?: never;
   after?: never;
   key?: never;
+  overlap?: never;
+  contact?: never;
+} | {
+  /**
+   * The colliders of `a` and `b` intersect. Each side is a node plus its
+   * descendants; a collider is the node's `body.shape`, else its mesh's
+   * shape, and path-instanced nodes test every copy against
+   * `instances.path.collider`. Checked on every evaluated frame against
+   * the frame's poses (keyframes, state sets, path copies, baked physics),
+   * so it fires the same way for the same frame times; no simulation.
+   * Authoring builds only (the browser loads the authoring bundle for it).
+   */
+  overlap: {
+    a: string;
+    b: string;
+  };
+  hover_enter?: never;
+  hover_leave?: never;
+  click?: never;
+  scroll?: never;
+  after?: never;
+  key?: never;
+  event?: never;
+  contact?: never;
+} | {
+  /**
+   * Like `overlap`, but also fires when the colliders are within
+   * `distance` of touching. Use it for baked rigid bodies, which the solver
+   * keeps from interpenetrating (they rest touching, not overlapping).
+   */
+  contact: {
+    a: string;
+    b: string;
+    /**
+     * Gap in scene units that still counts as touching.
+     *
+     * Range: min 0.
+     * @default 0.02
+     */
+    distance?: number;
+  };
+  hover_enter?: never;
+  hover_leave?: never;
+  click?: never;
+  scroll?: never;
+  after?: never;
+  key?: never;
+  event?: never;
+  overlap?: never;
 };
 
 /**

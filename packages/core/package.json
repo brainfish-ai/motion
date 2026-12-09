@@ -40,6 +40,7 @@
     "test:validate": "node --test test/validate.test.ts",
     "test:xr": "node --test test/xr.test.ts",
     "test:controls": "node --test test/controls.test.ts",
-    "test:gaze": "node --test test/gaze.test.ts"
+    "test:gaze": "node --test test/gaze.test.ts",
+    "test:bundles": "node --test test/needs-authoring.test.ts"
   }
 }

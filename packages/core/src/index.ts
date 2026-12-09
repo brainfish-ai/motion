@@ -18,6 +18,7 @@
 import type { PatchOp, Scene } from "@motion-sdk/scene";
 import type { Engine } from "../wasm/webgpu/motion_sdk.js";
 import { AudioSync } from "./audio";
+import { needsAuthoring } from "./needs-authoring";
 
 export type { PatchOp, Scene };
 
@@ -140,10 +141,7 @@ async function decodeImage(url: string, n: number) {
   return { width: n, height: n, data: new Uint8Array(ctx.getImageData(0, 0, n, n).data.buffer) };
 }
 
-/** Whether a scene uses prefabs, repeats, glTF models, rigid bodies, 2D motion graphics, SVG drawings, billboards, extruded text, 3D text entrances, the stylise or pixel-art look or rigging (IK, constraints, planted goals) (cheap, may over-report). */
-export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|cloth|physics|shape|dynamic|layer|transition|svg|billboard)"\s*:|"(clip|stroke|ground)"\s*:\s*\{|"(ik|constrain|plant)"\s*:|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"(beats|pulse|in_beats|stylise|pixel_art|rays|overlay|wiggle)"\s*:|"audio"\s*:\s*\[/.test(json);
-}
+export { needsAuthoring } from "./needs-authoring";
 
 /** Whether a scene has Gaussian splats (cheap, may over-report). */
 export function needsSplats(json: string): boolean {

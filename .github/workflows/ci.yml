@@ -364,6 +364,8 @@ jobs:
         run: npm run test:controls -w @motion-sdk/core
       - name: Pointer gaze (@motion-sdk/core/gaze)
         run: npm run test:gaze -w @motion-sdk/core
+      - name: Bundle choice (needsAuthoring)
+        run: npm run test:bundles -w @motion-sdk/core
       - name: City game unit tests (Vitest)
         run: npm run test:unit
       - run: npm run build

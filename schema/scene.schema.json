@@ -4805,6 +4805,17 @@
           "format": "float",
           "type": "number"
         },
+        "collider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BodyShape"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Collision shape of each copy, in the copy's local units, for\n`overlap` / `contact` triggers. Copies without one are never tested.\nAuthoring builds only."
+        },
         "colors": {
           "description": "Per-copy colors, cycled.",
           "items": {
@@ -8397,6 +8408,65 @@
           },
           "required": [
             "event"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The colliders of `a` and `b` intersect. Each side is a node plus its\ndescendants; a collider is the node's `body.shape`, else its mesh's\nshape, and path-instanced nodes test every copy against\n`instances.path.collider`. Checked on every evaluated frame against\nthe frame's poses (keyframes, state sets, path copies, baked physics),\nso it fires the same way for the same frame times; no simulation.\nAuthoring builds only (the browser loads the authoring bundle for it).",
+          "properties": {
+            "overlap": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "overlap"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Like `overlap`, but also fires when the colliders are within\n`distance` of touching. Use it for baked rigid bodies, which the solver\nkeeps from interpenetrating (they rest touching, not overlapping).",
+          "properties": {
+            "contact": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                },
+                "distance": {
+                  "default": 0.019999999552965164,
+                  "description": "Gap in scene units that still counts as touching.",
+                  "format": "float",
+                  "minimum": 0.0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "contact"
           ],
           "type": "object"
         }
