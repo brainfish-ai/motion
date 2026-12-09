@@ -182,6 +182,7 @@ pub(crate) fn splice_shader_graphs_into(
 
     // Extract compiled shader graphs from materials
     let mut graphs = BTreeMap::new();
+    #[cfg(feature = "shader-graph")]
     for (idx, mat) in materials.iter() {
         if let Some(ref graph) = mat.shader_graph {
             if let (Some(ref wgsl), Some(ref glsl)) = (&graph._wgsl, &graph._glsl) {
@@ -813,6 +814,7 @@ pub(crate) struct MeshPass {
     batch_ok: Vec<bool>,
     materials: Vec<MaterialRaw>,
     /// Cached materials for shader graph splicing (index -> material).
+    #[cfg(feature = "shader-graph")]
     shader_graph_materials: Vec<(usize, motion_sdk_spec::Material)>,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
@@ -1229,6 +1231,7 @@ impl MeshPass {
             clip_was: Vec::new(),
             items: Vec::new(),
             materials: Vec::new(),
+            #[cfg(feature = "shader-graph")]
             shader_graph_materials: Vec::new(),
             instance_data: Vec::new(),
             #[cfg(feature = "motion-graphics")]
@@ -1557,6 +1560,7 @@ impl MeshPass {
             let specialized_src = specialized(&base_src, features);
 
             // Splice in shader graphs if any materials have them
+            #[cfg(feature = "shader-graph")]
             let final_src = if !self.shader_graph_materials.is_empty() {
                 let refs: Vec<(usize, &motion_sdk_spec::Material)> = self
                     .shader_graph_materials
@@ -1567,6 +1571,8 @@ impl MeshPass {
             } else {
                 specialized_src
             };
+            #[cfg(not(feature = "shader-graph"))]
+            let final_src = specialized_src;
 
             self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("mesh"),
@@ -1620,6 +1626,7 @@ impl MeshPass {
     ) -> BTreeMap<String, ResolvedMat> {
         let mut map = BTreeMap::new();
         self.materials.clear();
+        #[cfg(feature = "shader-graph")]
         self.shader_graph_materials.clear();
         self.surfaces.clear();
         self.slots.clear();
@@ -1837,6 +1844,7 @@ impl MeshPass {
             let mat_index = self.materials.len();
             push(id.clone(), m, &mut self.materials);
             // Store materials with shader graphs for later splicing
+            #[cfg(feature = "shader-graph")]
             if m.shader_graph.is_some() {
                 self.shader_graph_materials.push((mat_index, m.clone()));
             }

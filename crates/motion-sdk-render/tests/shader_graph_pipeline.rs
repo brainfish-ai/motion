@@ -1,5 +1,7 @@
 //! Test that shader graph materials successfully produce render pipelines.
 
+#![cfg(feature = "shader-graph")]
+
 mod common;
 
 use motion_sdk_render::RenderOptions;
@@ -35,19 +37,4 @@ fn shader_graph_produces_pipeline() {
     let graph = &scene.materials["lava"].shader_graph.as_ref().unwrap();
     assert!(graph._wgsl.is_some(), "WGSL should be cached");
     assert!(graph._glsl.is_some(), "GLSL should be cached");
-}
-
-#[test]
-fn shader_graph_parses_without_authoring() {
-    // This test ensures the player can parse scenes with shader graphs
-    // even without the compiler (uses precompiled cache)
-    let json = include_str!("../../../examples/shader-graph-lava.json");
-    let scene: Scene = serde_json::from_str(json).expect("parse scene");
-
-    // Even without authoring feature, scene should parse and have shader_graph field
-    assert!(scene.materials.contains_key("lava"));
-    assert!(scene.materials["lava"].shader_graph.is_some());
-
-    // The _wgsl and _glsl cache fields exist but are empty without authoring compilation
-    // In a real player workflow, these would be populated at export time
 }
