@@ -318,14 +318,12 @@ fn check_type(
 }
 
 /// Simple did-you-mean for suggestions.
-fn did_you_mean<'a>(input: &str, candidates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+fn did_you_mean<'a>(input: &str, mut candidates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let input_lower = input.to_lowercase();
-    candidates
-        .filter(|c| {
-            c.to_lowercase()
-                .starts_with(&input_lower[..input_lower.len().min(3)])
-        })
-        .next()
+    candidates.find(|c| {
+        c.to_lowercase()
+            .starts_with(&input_lower[..input_lower.len().min(3)])
+    })
 }
 
 /// Compile a shader graph to WGSL code.
@@ -343,10 +341,7 @@ pub fn compile_wgsl(graph: &ShaderGraph) -> Result<String, String> {
     }
 
     // Topologically sort nodes
-    let sorted = match topological_sort(graph) {
-        Ok(s) => s,
-        Err(e) => return Err(e),
-    };
+    let sorted = topological_sort(graph)?;
 
     // Generate WGSL code for each node
     for id in &sorted {
@@ -366,10 +361,7 @@ pub fn compile_glsl(graph: &ShaderGraph) -> Result<String, String> {
     let mut code = String::new();
 
     // Topologically sort nodes
-    let sorted = match topological_sort(graph) {
-        Ok(s) => s,
-        Err(e) => return Err(e),
-    };
+    let sorted = topological_sort(graph)?;
 
     // Generate GLSL code for each node
     for id in &sorted {
@@ -405,11 +397,11 @@ fn topological_sort(graph: &ShaderGraph) -> Result<Vec<String>, String> {
     // Build adjacency list and in-degree count
     for (id, node) in &graph.nodes {
         in_degree.entry(id.clone()).or_insert(0);
-        adj.entry(id.clone()).or_insert_with(Vec::new);
+        adj.entry(id.clone()).or_default();
 
         for dep in get_node_inputs(node) {
             *in_degree.entry(dep.clone()).or_insert(0) += 1;
-            adj.entry(id.clone()).or_insert_with(Vec::new).push(dep);
+            adj.entry(id.clone()).or_default().push(dep);
         }
     }
 

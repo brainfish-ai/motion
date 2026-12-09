@@ -3875,6 +3875,7 @@ export interface ShaderFresnel {
 export interface ShaderGraph {
   /**
    * Nodes keyed by id. At least `"out"` with an `output` node is required.
+   * Player builds skip deserializing this and only use the precompiled cache.
    * @default {}
    */
   nodes?: { [id: string]: ShaderNode };
