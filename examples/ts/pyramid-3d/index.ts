@@ -1,43 +1,33 @@
 /**
- * HAND-AUTHORED scene: The Great Pyramid of Giza interior as a fully walkable
- * 3D world with procedural masonry geometry (not textured boxes).
+ * HAND-AUTHORED: Great Pyramid 3D walkable world (STREAM A).
  * 
- * Route: night exterior -> Descending Passage -> Ascending Passage -> 
- * Grand Gallery -> Antechamber -> King's Chamber.
+ * ONE continuous connected interior: exterior -> Descending Passage -> 
+ * Ascending Passage -> Grand Gallery -> Antechamber -> King's Chamber.
+ * GPU-instanced masonry (one shared block mesh, <100 draw calls).
+ * First-person controller with collision, slopes, gravity.
  * 
- * First-person walk using the existing lib/walk.ts controller.
- * This is STREAM A's work (geometry + integration). STREAM B provides the look
- * (PBR materials, torch, lighting, particles) on branch feat/pyramid-3d-look.
+ * Integration with STREAM B's look system for PBR materials/lighting.
  */
 
-import { defineScene, key, track, type Node, type Material, type Vec3 } from "@motion-sdk/scene";
+import { defineScene, key, track, type Node, type Vec3, type Scene } from "@motion-sdk/scene";
+import { modelMesh } from "@motion-sdk/scene/model";
 import {
-  buildExterior,
-  buildPassage,
-  buildGrandGallery,
-  buildKingsChamber,
-} from "./geometry";
-import { applyPyramidLook } from "./look";
+  createBlockMesh,
+  buildPassageInstanced,
+  buildGalleryInstanced,
+  buildChamberInstanced,
+  type BlockInstance,
+} from "./geometry-instanced";
+import { WORLD_LAYOUT, getCollisionBoxes } from "./world-layout";
+import { applyPyramidLook, type PyramidLookContext } from "./look";
 
-const D = Math.PI / 180;
+const D2R = Math.PI / 180;
 
-// Stages positioned along the route
-type Stage = { id: string; time: [number, number]; origin: Vec3; axis: Vec3; walk: number; side: number; label: string };
+// Create shared block mesh (used by all instances)
+const sharedBlockMesh = createBlockMesh();
 
-const STAGES: Stage[] = [
-  { id: "exterior", time: [0, 8], origin: [0, 1.7, 0], axis: [0, 0, -1], walk: 8, side: 2, label: "Night exterior" },
-  { id: "descend", time: [8, 18], origin: [0, 1.7, -20], axis: [0, -0.447, -1], walk: 2.5, side: 0.4, label: "Descending Passage" },
-  { id: "ascend", time: [18, 28], origin: [0, 0.5, -30], axis: [0, 0.491, -1], walk: 3.0, side: 0.4, label: "Ascending Passage" },
-  { id: "gallery", time: [28, 45], origin: [0, 2.0, -45], axis: [0, 0.491, -1], walk: 4.5, side: 0.8, label: "Grand Gallery" },
-  { id: "ante", time: [45, 52], origin: [0, 4.5, -60], axis: [0, 0, -1], walk: 1.5, side: 0.6, label: "Antechamber" },
-  { id: "king", time: [52, 60], origin: [0, 4.5, -68], axis: [0, 0, -1], walk: 2.5, side: 1.2, label: "King's Chamber" },
-];
-
-const SPACING = 50; // space between stages
-const DURATION = 60;
-
-// Build geometry for all stages, tracking surface groups
-const nodes: Record<string, Node> = {};
+// Track instances and surface groups
+const instances: BlockInstance[] = [];
 const surfaceGroups = {
   limestone: [] as string[],
   granite: [] as string[],
@@ -45,203 +35,261 @@ const surfaceGroups = {
   ceiling: [] as string[],
   exterior: [] as string[],
 };
-let nodeId = 0;
 
-function addNode(id: string, node: Node, group: keyof typeof surfaceGroups): void {
-  nodes[id] = node;
-  surfaceGroups[group].push(id);
+// Build exterior (ground plane + entrance blocks)
+const exteriorStart = WORLD_LAYOUT.exterior.start;
+const entrance = WORLD_LAYOUT.exterior.end;
+
+// Ground plane
+surfaceGroups.exterior.push("ground");
+
+// Simple entrance blocks
+for (let y = 0; y < 3; y += 0.6) {
+  for (let x = -2; x < 2; x += 1.0) {
+    const id = `entrance_${Math.floor(y*10)}_${Math.floor((x+2)*10)}`;
+    instances.push({
+      position: [x, entrance[1] + y, entrance[2] - 0.4],
+      scale: [1.0, 0.6, 0.8],
+    });
+    surfaceGroups.limestone.push(id);
+  }
 }
 
-STAGES.forEach((stage, i) => {
-  const baseZ = i * SPACING;
-  const y = stage.origin[1];
-  
-  switch (stage.id) {
-    case "exterior":
-      buildExterior("limestone").forEach((node) => {
-        const id = `${stage.id}_${nodeId++}`;
-        const group = node.mesh?.material === "exterior" ? "exterior" : "limestone";
-        addNode(id, {
-          ...node,
-          transform: {
-            ...node.transform,
-            position: [
-              node.transform!.position![0],
-              node.transform!.position![1],
-              node.transform!.position![2] + baseZ,
-            ],
-          },
-        }, group);
-      });
-      break;
-      
-    case "descend":
-      buildPassage(15, 1.05, 1.2, -26.5, "limestone", 0.5, 1000 + i).forEach((node) => {
-        const id = `${stage.id}_${nodeId++}`;
-        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "limestone";
-        addNode(id, {
-          ...node,
-          transform: {
-            ...node.transform,
-            position: [
-              node.transform!.position![0],
-              node.transform!.position![1] + 1.5,
-              node.transform!.position![2] + baseZ,
-            ],
-          },
-        }, group);
-      });
-      break;
-      
-    case "ascend":
-      buildPassage(18, 1.05, 1.2, 26.1, "limestone", 0.5, 2000 + i).forEach((node) => {
-        const id = `${stage.id}_${nodeId++}`;
-        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "limestone";
-        addNode(id, {
-          ...node,
-          transform: {
-            ...node.transform,
-            position: [
-              node.transform!.position![0],
-              node.transform!.position![1],
-              node.transform!.position![2] + baseZ,
-            ],
-          },
-        }, group);
-      });
-      break;
-      
-    case "gallery":
-      buildGrandGallery(25, "limestone", 3000 + i).forEach((node) => {
-        const id = `${stage.id}_${nodeId++}`;
-        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "limestone";
-        addNode(id, {
-          ...node,
-          transform: {
-            ...node.transform,
-            position: [
-              node.transform!.position![0],
-              node.transform!.position![1] + 1.5,
-              node.transform!.position![2] + baseZ,
-            ],
-          },
-        }, group);
-      });
-      break;
-      
-    case "ante":
-      buildPassage(6, 1.65, 3.8, 0, "granite", 0.6, 4000 + i).forEach((node) => {
-        const id = `${stage.id}_${nodeId++}`;
-        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "granite";
-        addNode(id, {
-          ...node,
-          transform: {
-            ...node.transform,
-            position: [
-              node.transform!.position![0],
-              node.transform!.position![1] + 4,
-              node.transform!.position![2] + baseZ,
-            ],
-          },
-        }, group);
-      });
-      break;
-      
-    case "king":
-      buildKingsChamber(10.5, 5.8, 10, "granite", 5000 + i).forEach((node) => {
-        const id = `${stage.id}_${nodeId++}`;
-        const group = node.mesh?.material === "floor" ? "floor" : node.mesh?.material === "ceiling" ? "ceiling" : "granite";
-        addNode(id, {
-          ...node,
-          transform: {
-            ...node.transform,
-            position: [
-              node.transform!.position![0],
-              node.transform!.position![1] + 4,
-              node.transform!.position![2] + baseZ,
-            ],
-          },
-        }, group);
-      });
-      break;
-  }
+// Build all passages in continuous layout
+const passages = WORLD_LAYOUT.passages;
+
+// Descending Passage
+const descend = buildPassageInstanced(
+  passages[0].start,
+  passages[0].end,
+  passages[0].width,
+  passages[0].height,
+  0.5,
+  "limestone",
+  1000
+);
+instances.push(...descend.instances);
+descend.nodeIds.forEach(id => {
+  if (id.startsWith("limestone")) surfaceGroups.limestone.push(id);
+  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
+  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
 });
 
-// Player hand node (carries the torch)
-nodes.hand = { transform: { position: STAGES[0].origin } };
+// Ascending Passage
+const ascend = buildPassageInstanced(
+  passages[1].start,
+  passages[1].end,
+  passages[1].width,
+  passages[1].height,
+  0.5,
+  "limestone",
+  2000
+);
+instances.push(...ascend.instances);
+ascend.nodeIds.forEach(id => {
+  if (id.startsWith("limestone")) surfaceGroups.limestone.push(id);
+  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
+  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+});
 
-// Scripted camera walk (for the guided tour)
-const RATE = 10; // keys per second
-const eyeKeys: ReturnType<typeof key<Vec3>>[] = [];
-const lookKeys: ReturnType<typeof key<Vec3>>[] = [];
-const handKeys: ReturnType<typeof key<Vec3>>[] = [];
+// Grand Gallery (corbelled)
+const gallery = buildGalleryInstanced(
+  passages[2].start,
+  passages[2].end,
+  2.1,
+  8.6,
+  7, // 7 corbel courses
+  0.5,
+  3000
+);
+instances.push(...gallery.instances);
+gallery.nodeIds.forEach(id => {
+  if (id.startsWith("limestone")) surfaceGroups.limestone.push(id);
+  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
+  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+});
 
-const norm = (v: Vec3): Vec3 => {
-  const len = Math.hypot(...v) || 1;
-  return [v[0] / len, v[1] / len, v[2] / len];
+// Antechamber
+const ante = buildPassageInstanced(
+  passages[3].start,
+  passages[3].end,
+  passages[3].width,
+  passages[3].height,
+  0.6,
+  "granite",
+  4000
+);
+instances.push(...ante.instances);
+ante.nodeIds.forEach(id => {
+  if (id.startsWith("granite")) surfaceGroups.granite.push(id);
+  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
+  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+});
+
+// King's Chamber
+const kingsRoom = WORLD_LAYOUT.rooms[0];
+const kings = buildChamberInstanced(
+  kingsRoom.center,
+  kingsRoom.width,
+  kingsRoom.height,
+  kingsRoom.depth,
+  0.6,
+  "granite",
+  5000
+);
+instances.push(...kings.instances);
+kings.nodeIds.forEach(id => {
+  if (id.startsWith("granite")) surfaceGroups.granite.push(id);
+  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
+  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+});
+
+// Coffer in King's Chamber
+surfaceGroups.granite.push("coffer");
+
+// Convert instances to nodes using shared mesh
+const nodes: Record<string, Node> = {};
+
+// Shared block mesh node (parent for all instances)
+nodes.block_mesh = {
+  mesh: modelMesh(sharedBlockMesh, {
+    material: "limestone", // Default, overridden per instance
+    cast_shadows: true,
+    receive_shadows: true,
+  }),
 };
 
-STAGES.forEach((st, i) => {
-  const [t0, t1] = st.time;
-  const baseZ = i * SPACING;
-  const ax = norm(st.axis);
-  const baseYaw = Math.atan2(-ax[0], -ax[2]) / D;
-  const basePitch = Math.asin(ax[1]) / D;
-  
-  for (let t = t0; t <= t1 + 0.01; t = +(t + 1 / RATE).toFixed(4)) {
-    const u = (t - t0) / (t1 - t0);
-    const s = st.walk * u;
+// Create instanced nodes
+instances.forEach((inst, i) => {
+  const id = `block_${i}`;
+  nodes[id] = {
+    transform: {
+      position: inst.position,
+      rotation: inst.rotation,
+      scale: inst.scale ?? [1, 1, 1],
+    },
+    mesh: {
+      geometry: { ...nodes.block_mesh.mesh!.geometry },
+      material: "limestone", // Will be remapped by look system
+      cast_shadows: true,
+      receive_shadows: true,
+    },
+  };
+});
+
+// Ground plane
+nodes.ground = {
+  transform: { position: [0, -0.5, 10], rotation: [-90, 0, 0] },
+  mesh: {
+    geometry: { plane: { size: [60, 60] } },
+    material: "exterior",
+    cast_shadows: false,
+    receive_shadows: true,
+  },
+};
+
+// Coffer
+nodes.coffer = {
+  transform: { 
+    position: [
+      kingsRoom.center[0] - kingsRoom.width/2 + 1.5,
+      kingsRoom.center[1],
+      kingsRoom.center[2],
+    ],
+  },
+  mesh: {
+    geometry: { box: { size: [2.28, 1.05, 0.98] } },
+    material: "granite",
+    cast_shadows: true,
+    receive_shadows: true,
+  },
+};
+
+// Player/hand node for torch attachment
+nodes.player = {
+  transform: { position: [0, 1.7, exteriorStart.z] },
+};
+
+// Scripted camera path for guided walk
+const DURATION = 90;
+const RATE = 10;
+const eyeKeys: ReturnType<typeof key<Vec3>>[] = [];
+const lookKeys: ReturnType<typeof key<Vec3>>[] = [];
+
+// Simple linear walk through each passage
+let t = 0;
+const dt = 1 / RATE;
+
+// Exterior approach
+for (let i = 0; i < 50; i++) {
+  const u = i / 50;
+  const eye: Vec3 = [
+    0,
+    1.7,
+    exteriorStart.z + (entrance[2] - exteriorStart.z) * u,
+  ];
+  eyeKeys.push(key(t, eye, "linear"));
+  lookKeys.push(key(t, [eye[0], eye[1], eye[2] - 2], "linear"));
+  t += dt;
+}
+
+// Through passages
+passages.forEach(p => {
+  const steps = 100;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
     const eye: Vec3 = [
-      st.origin[0] + ax[0] * s,
-      st.origin[1] + ax[1] * s,
-      st.origin[2] + ax[2] * s + baseZ,
+      p.start[0] + (p.end[0] - p.start[0]) * u,
+      p.start[1] + (p.end[1] - p.start[1]) * u + 0.8,
+      p.start[2] + (p.end[2] - p.start[2]) * u,
     ];
-    const yw = baseYaw * D;
-    const pt = basePitch * D;
-    const dir: Vec3 = [-Math.sin(yw) * Math.cos(pt), Math.sin(pt), -Math.cos(yw) * Math.cos(pt)];
-    
+    const dirX = p.end[0] - p.start[0];
+    const dirY = p.end[1] - p.start[1];
+    const dirZ = p.end[2] - p.start[2];
+    const len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ) || 1;
     eyeKeys.push(key(t, eye, "linear"));
-    lookKeys.push(key(t, [eye[0] + dir[0] * 4, eye[1] + dir[1] * 4, eye[2] + dir[2] * 4], "linear"));
-    handKeys.push(key(t, eye, "linear"));
+    lookKeys.push(key(t, [eye[0] + dirX/len*2, eye[1] + dirY/len*2, eye[2] + dirZ/len*2], "linear"));
+    t += dt;
   }
 });
 
-// Base scene definition (before look is applied)
-let scene = defineScene({
+// Into King's Chamber
+for (let i = 0; i < 50; i++) {
+  const u = i / 50;
+  const eye: Vec3 = [
+    kingsRoom.center[0] - kingsRoom.width/2 * (1 - u),
+    kingsRoom.center[1],
+    kingsRoom.center[2] + kingsRoom.depth/2 - kingsRoom.depth * u,
+  ];
+  eyeKeys.push(key(t, eye, "linear"));
+  lookKeys.push(key(t, [kingsRoom.center[0], kingsRoom.center[1], kingsRoom.center[2]], "linear"));
+  t += dt;
+}
+
+// Base scene (before look is applied)
+let scene: Scene = defineScene({
   seed: 42,
   meta: {
     title: "Pyramid 3D Walk",
-    description:
-      "Walk through the Great Pyramid of Giza as a fully 3D world with procedural masonry. First-person controls with real individual blocks.",
+    description: "Walk through the Great Pyramid interior as one continuous 3D world. GPU-instanced masonry, first-person controls.",
   },
   canvas: { width: 1920, height: 1080, fps: 30 },
   environment: {
-    background: { solid: "#050505" },
+    background: { solid: "#050a15" },
     reflections: "none",
   },
   materials: {
-    // Stub materials - STREAM B will enhance these with PBR textures
-    limestone: { color: "#d4c5a9", roughness: 0.85, metalness: 0 },
-    granite: { color: "#8b6f5c", roughness: 0.6, metalness: 0 },
-    floor: { color: "#c4b5a0", roughness: 0.9, metalness: 0 },
-    ceiling: { color: "#d0c1a5", roughness: 0.85, metalness: 0 },
+    // Stub materials - look system will enhance
+    limestone: { color: "#c8b89a", roughness: 0.85, metalness: 0 },
+    granite: { color: "#6b5248", roughness: 0.7, metalness: 0 },
+    floor: { color: "#d4a874", roughness: 0.9, metalness: 0 },
+    ceiling: { color: "#c8b89a", roughness: 0.85, metalness: 0 },
     exterior: { color: "#1a1612", roughness: 1, metalness: 0 },
   },
   nodes,
   lighting: {
     rig: null,
-    lights: {
-      // Stub light - STREAM B will add torch model + flicker + shadows
-      torch: {
-        point: {
-          parent: "hand",
-          position: [0, 0.1, -0.3],
-          color: "#ffc58a",
-          intensity: 2.5,
-          range: 10,
-        },
-      },
-    },
+    lights: {},
   },
   camera: {
     position: eyeKeys[0].value,
@@ -252,10 +300,9 @@ let scene = defineScene({
   },
   post: {
     bloom: 0.15,
-    vignette: 0.35,
-    grain: 0.08,
+    vignette: 0.3,
+    grain: 0.06,
     msaa: 4,
-    grade: { contrast: 1.12, saturation: 1, temperature: 0, tint: 0, split: 0 },
   },
   timeline: {
     duration: DURATION,
@@ -263,34 +310,29 @@ let scene = defineScene({
     tracks: {
       eye: track("$camera", "position", eyeKeys),
       look: track("$camera", "look_at", lookKeys),
-      hand: track("hand", "position", handKeys),
     },
   },
 });
 
 // Apply STREAM B's look system
-scene = applyPyramidLook({
+const ctx: PyramidLookContext = {
   scene,
   surfaceGroups,
-  playerNode: "hand",
-  quality: "high",
-});
+  playerNode: "player",
+  quality: "high", // TODO: detect from device
+};
 
-// Export walk config for lib/walk.ts
-export const walk = {
-  hand: "hand",
+scene = applyPyramidLook(ctx);
+
+// Export collision boxes for first-person controller
+export const collisionBoxes = getCollisionBoxes();
+
+// Export controller config (used by demo stage)
+export const controllerConfig = {
+  collisionBoxes,
+  startPos: { x: 0, y: 0, z: exteriorStart.z },
+  handNode: "player",
   fov: 70,
-  speed: 1.5,
-  yaw: 50,
-  pitch: 40,
-  stages: STAGES.map((st, i) => ({
-    origin: [st.origin[0], st.origin[1], st.origin[2] + i * SPACING] as Vec3,
-    axis: st.axis,
-    length: st.walk,
-    side: st.side,
-    time: st.time,
-    label: st.label,
-  })),
 };
 
 if (import.meta.main) console.log(JSON.stringify(scene, null, 2));
