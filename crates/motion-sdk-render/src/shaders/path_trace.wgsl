@@ -62,6 +62,7 @@ struct HitInfo {
 @group(0) @binding(2) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(3) var<storage, read> materials: array<Material>;
 @group(0) @binding(4) var output: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(5) var hit_mask: texture_storage_2d<r8unorm, write>;
 
 const PI: f32 = 3.14159265359;
 const INV_PI: f32 = 0.31830988618;
@@ -343,6 +344,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Render multiple samples per pixel and average
     var accum = vec3f(0.0);
+    var first_hit = false;
+    
     for (var s = 0u; s < uniforms.params0.z; s++) {
         // Initialize RNG for this sample
         init_rng(pixel, s);
@@ -352,6 +355,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let px = vec2<f32>(pixel) + 0.5 + jitter;
         
         // NDC: image row 0 is top, following wgpu/DirectX convention
+        // Use pixel centers: ndc.x = 2*(px+0.5)/W - 1
         let ndc_x = 2.0 * px.x / f32(dims.x) - 1.0;
         let ndc_y = 1.0 - 2.0 * px.y / f32(dims.y);
         
@@ -369,8 +373,17 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         ray.origin = near_world;
         ray.direction = normalize(far_world - near_world);
         
+        // Store hit mask for first sample only
+        if (s == 0u) {
+            let primary_hit = intersect_scene(ray);
+            first_hit = primary_hit.hit;
+        }
+        
         accum += trace_path(ray);
     }
+    
+    // Write hit mask (1 if hit, 0 if miss)
+    textureStore(hit_mask, pixel, vec4f(select(0.0, 1.0, first_hit)));
     accum /= f32(uniforms.params0.z);
     
     // Guard against NaN/inf/negative from bad samples

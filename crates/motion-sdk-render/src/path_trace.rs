@@ -20,6 +20,7 @@ pub struct PathTracer {
 
     accumulation_buffer: wgpu::Texture,
     output_texture: wgpu::Texture,
+    hit_mask_texture: wgpu::Texture,
 
     bvh_buffer: wgpu::Buffer,
     triangle_buffer: wgpu::Buffer,
@@ -170,6 +171,21 @@ impl PathTracer {
             view_formats: &[],
         });
 
+        let hit_mask_texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("path trace hit mask"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+
         let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("path trace bind group layout"),
             entries: &[
@@ -224,6 +240,16 @@ impl PathTracer {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::StorageTexture {
+                        access: wgpu::StorageTextureAccess::WriteOnly,
+                        format: wgpu::TextureFormat::R8Unorm,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                    },
+                    count: None,
+                },
             ],
         });
 
@@ -252,6 +278,12 @@ impl PathTracer {
                     binding: 4,
                     resource: wgpu::BindingResource::TextureView(
                         &output_texture.create_view(&wgpu::TextureViewDescriptor::default()),
+                    ),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(
+                        &hit_mask_texture.create_view(&wgpu::TextureViewDescriptor::default()),
                     ),
                 },
             ],
@@ -283,6 +315,7 @@ impl PathTracer {
             bind_group_layout,
             accumulation_buffer,
             output_texture,
+            hit_mask_texture,
             bvh_buffer,
             triangle_buffer,
             material_buffer,
@@ -337,5 +370,9 @@ impl PathTracer {
 
     pub fn get_output(&self) -> &wgpu::Texture {
         &self.output_texture
+    }
+
+    pub fn get_hit_mask(&self) -> &wgpu::Texture {
+        &self.hit_mask_texture
     }
 }

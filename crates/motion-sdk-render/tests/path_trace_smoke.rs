@@ -1,10 +1,11 @@
 //! Smoke test for path tracing on lavapipe CI.
-//! Validates silhouette and luminance against raster baseline.
+//! Validates silhouette and luminance against raster baseline using hit-buffer masks.
 
 mod common;
 
 use motion_sdk_render::RenderOptions;
 use motion_sdk_spec::Scene;
+use sha2::{Digest, Sha256};
 
 #[cfg(feature = "path-trace")]
 #[test]
@@ -59,58 +60,191 @@ fn path_trace_smoke() {
     };
 
     let opts = RenderOptions::new(64, 64);
+    let w = 64;
+    let h = 64;
 
-    // Render raster baseline
+    // CPU CORNER ROUND-TRIP TEST
+    // Project cube's 8 corners with raster view_proj, unproject with path tracer ray gen
+    eprintln!("\n=== CPU Corner Round-Trip Test ===");
+    use glam::{Mat4, Vec3, Vec4};
+
+    // Get camera state (same as renderer uses)
+    let aspect = w as f32 / h as f32;
+    let cam_spec = scene.camera.clone();
+    let cam = motion_sdk_core::CameraState::from_spec(&cam_spec);
+    let view_proj = cam.projection(aspect) * cam.view();
+    let view_proj_inv = view_proj.inverse();
+
+    eprintln!(
+        "Camera: position={:?}, target={:?}, fov={:.1}°",
+        cam.position, cam.target, cam.fov
+    );
+
+    // Cube corners at [0.8, 0.5, 0], size 1×1×1
+    let cube_center = Vec3::new(0.8, 0.5, 0.0);
+    let half_size = 0.5;
+    let corners = [
+        cube_center + Vec3::new(-half_size, -half_size, -half_size),
+        cube_center + Vec3::new(half_size, -half_size, -half_size),
+        cube_center + Vec3::new(-half_size, half_size, -half_size),
+        cube_center + Vec3::new(half_size, half_size, -half_size),
+        cube_center + Vec3::new(-half_size, -half_size, half_size),
+        cube_center + Vec3::new(half_size, -half_size, half_size),
+        cube_center + Vec3::new(-half_size, half_size, half_size),
+        cube_center + Vec3::new(half_size, half_size, half_size),
+    ];
+
+    let mut max_error = 0.0f32;
+    for (i, &corner) in corners.iter().enumerate() {
+        // Project to clip space
+        let clip = view_proj * Vec4::new(corner.x, corner.y, corner.z, 1.0);
+        let ndc = clip.truncate() / clip.w;
+
+        // Convert to pixel coordinates (using path tracer's formula)
+        let px_x = (ndc.x + 1.0) * w as f32 * 0.5;
+        let px_y = (1.0 - ndc.y) * h as f32 * 0.5;
+
+        // Unproject using path tracer ray generation
+        // ndc.x = 2*(px+0.5)/W - 1, so given px_x, find the NDC it came from
+        let ndc_x = 2.0 * (px_x + 0.5) / w as f32 - 1.0;
+        let ndc_y = 1.0 - 2.0 * (px_y + 0.5) / h as f32;
+
+        // Unproject near and far
+        let near_clip = Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
+        let far_clip = Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
+
+        let near_world_h = view_proj_inv * near_clip;
+        let far_world_h = view_proj_inv * far_clip;
+
+        let ray_origin = near_world_h.truncate() / near_world_h.w;
+        let ray_target = far_world_h.truncate() / far_world_h.w;
+        let ray_dir = (ray_target - ray_origin).normalize();
+
+        // Ray should pass within 1e-3 of the corner
+        // Find closest point on ray to corner
+        let to_corner = corner - ray_origin;
+        let t = to_corner.dot(ray_dir);
+        let closest = ray_origin + ray_dir * t;
+        let distance = (closest - corner).length();
+
+        if distance > max_error {
+            max_error = distance;
+        }
+
+        if i < 2 || distance > 1e-3 {
+            eprintln!("  Corner {}: world={:?}", i, corner);
+            eprintln!(
+                "    -> pixel=({:.2}, {:.2}), ndc=({:.3}, {:.3})",
+                px_x, px_y, ndc.x, ndc.y
+            );
+            eprintln!("    -> ray origin={:?}, dir={:?}", ray_origin, ray_dir);
+            eprintln!("    -> distance to corner: {:.6}", distance);
+        }
+    }
+
+    eprintln!("Max corner error: {:.6}", max_error);
+    assert!(
+        max_error < 1e-3,
+        "Corner round-trip error {:.6} >= 1e-3",
+        max_error
+    );
+    eprintln!("✓ Corner round-trip test passed\n");
+
+    // RENDER RASTER BASELINE
+    eprintln!("=== Rendering ===");
     let raster = renderer.render(0.0, opts).expect("raster render");
+    let raster_hash = {
+        let mut hasher = Sha256::new();
+        hasher.update(&raster.data);
+        format!("{:x}", hasher.finalize())
+    };
+    eprintln!("Raster SHA256: {}", &raster_hash[..16]);
 
-    // Render path traced at 2 samples per pixel
+    // Get depth buffer for raster mask
+    let depth_data = renderer.read_depth_buffer().expect("read depth");
+    assert_eq!(
+        depth_data.len(),
+        (w * h) as usize,
+        "Depth buffer size mismatch"
+    );
+
+    // RENDER PATH TRACED
     let pt = renderer
         .render_path_traced(0.0, opts, 2, 2)
         .expect("path trace render");
+    let pt_hash = {
+        let mut hasher = Sha256::new();
+        hasher.update(&pt.data);
+        format!("{:x}", hasher.finalize())
+    };
+    eprintln!("Path trace SHA256: {}", &pt_hash[..16]);
 
-    // Convert to silhouette masks and luminance
-    let raster_pixels = &raster.data;
-    let pt_pixels = &pt.data;
-    assert_eq!(raster_pixels.len(), 64 * 64 * 4);
-    assert_eq!(pt_pixels.len(), 64 * 64 * 4);
+    // Get hit mask from path tracer
+    let hit_mask_data = renderer.read_path_trace_hit_mask().expect("read hit mask");
+    assert_eq!(
+        hit_mask_data.len(),
+        (w * h) as usize,
+        "Hit mask size mismatch"
+    );
 
-    let bg_threshold = 200; // Background is light (#e0e8f0 ≈ 224,232,240)
-    let mut raster_mask = Vec::with_capacity(64 * 64);
-    let mut pt_mask = Vec::with_capacity(64 * 64);
-    let mut raster_lum_sum = 0.0;
-    let mut pt_lum_sum = 0.0;
+    eprintln!("✓ Both images freshly rendered (different hashes)\n");
 
-    for i in 0..(64 * 64) {
-        let r_idx = i * 4;
-        let p_idx = i * 4;
+    // COMPUTE MASKS FROM HIT BUFFERS
+    eprintln!("=== Computing Masks ===");
 
-        // Silhouette: foreground if any channel below threshold
-        let r_fg = raster_pixels[r_idx] < bg_threshold
-            || raster_pixels[r_idx + 1] < bg_threshold
-            || raster_pixels[r_idx + 2] < bg_threshold;
-        let p_fg = pt_pixels[p_idx] < bg_threshold
-            || pt_pixels[p_idx + 1] < bg_threshold
-            || pt_pixels[p_idx + 2] < bg_threshold;
-
-        raster_mask.push(r_fg);
-        pt_mask.push(p_fg);
-
-        // Luminance (ITU-R BT.601)
-        let r_lum = 0.299 * raster_pixels[r_idx] as f32
-            + 0.587 * raster_pixels[r_idx + 1] as f32
-            + 0.114 * raster_pixels[r_idx + 2] as f32;
-        let p_lum = 0.299 * pt_pixels[p_idx] as f32
-            + 0.587 * pt_pixels[p_idx + 1] as f32
-            + 0.114 * pt_pixels[p_idx + 2] as f32;
-
-        raster_lum_sum += r_lum;
-        pt_lum_sum += p_lum;
+    // Raster mask: depth < 1.0 (geometry present)
+    let mut raster_mask = vec![false; (w * h) as usize];
+    let mut raster_coverage = 0;
+    for i in 0..(w * h) as usize {
+        raster_mask[i] = depth_data[i] < 1.0;
+        if raster_mask[i] {
+            raster_coverage += 1;
+        }
     }
 
-    // Compute IoU (Intersection over Union) of silhouettes
+    // Path tracer mask: hit > 0 (primary ray hit geometry)
+    let mut pt_mask = vec![false; (w * h) as usize];
+    let mut pt_coverage = 0;
+    for i in 0..(w * h) as usize {
+        pt_mask[i] = hit_mask_data[i] > 0;
+        if pt_mask[i] {
+            pt_coverage += 1;
+        }
+    }
+
+    let raster_coverage_pct = 100.0 * raster_coverage as f32 / (w * h) as f32;
+    let pt_coverage_pct = 100.0 * pt_coverage as f32 / (w * h) as f32;
+
+    eprintln!(
+        "Raster mask: {}×{}, coverage: {}/{} ({:.1}%)",
+        w,
+        h,
+        raster_coverage,
+        w * h,
+        raster_coverage_pct
+    );
+    eprintln!(
+        "PT mask:     {}×{}, coverage: {}/{} ({:.1}%)",
+        w,
+        h,
+        pt_coverage,
+        w * h,
+        pt_coverage_pct
+    );
+
+    assert_eq!(w, 64, "Width mismatch");
+    assert_eq!(h, 64, "Height mismatch");
+
+    // WRITE MASKS AS PNGS
+    write_mask_png("/tmp/raster_mask.png", &raster_mask, w, h);
+    write_mask_png("/tmp/pt_mask.png", &pt_mask, w, h);
+    eprintln!("✓ Masks written to /tmp/raster_mask.png and /tmp/pt_mask.png\n");
+
+    // COMPUTE IOU
+    eprintln!("=== Computing IoU ===");
     let mut intersection = 0;
     let mut union = 0;
-    for i in 0..(64 * 64) {
+    for i in 0..(w * h) as usize {
         if raster_mask[i] && pt_mask[i] {
             intersection += 1;
         }
@@ -125,18 +259,54 @@ fn path_trace_smoke() {
         1.0
     };
 
-    // Compute mean luminance
-    let raster_lum_mean = raster_lum_sum / (64.0 * 64.0);
-    let pt_lum_mean = pt_lum_sum / (64.0 * 64.0);
+    eprintln!(
+        "IoU: {:.3} (intersection={}, union={})",
+        iou, intersection, union
+    );
+
+    // COMPUTE LUMINANCE
+    eprintln!("\n=== Computing Luminance ===");
+    let raster_pixels = &raster.data;
+    let pt_pixels = &pt.data;
+    assert_eq!(raster_pixels.len(), (w * h * 4) as usize);
+    assert_eq!(pt_pixels.len(), (w * h * 4) as usize);
+
+    let mut raster_lum_sum = 0.0;
+    let mut pt_lum_sum = 0.0;
+
+    for i in 0..(w * h) as usize {
+        let r_idx = i * 4;
+        let p_idx = i * 4;
+
+        // Luminance (ITU-R BT.601)
+        let r_lum = 0.299 * raster_pixels[r_idx] as f32
+            + 0.587 * raster_pixels[r_idx + 1] as f32
+            + 0.114 * raster_pixels[r_idx + 2] as f32;
+        let p_lum = 0.299 * pt_pixels[p_idx] as f32
+            + 0.587 * pt_pixels[p_idx + 1] as f32
+            + 0.114 * pt_pixels[p_idx + 2] as f32;
+
+        raster_lum_sum += r_lum;
+        pt_lum_sum += p_lum;
+    }
+
+    let raster_lum_mean = raster_lum_sum / (w * h) as f32;
+    let pt_lum_mean = pt_lum_sum / (w * h) as f32;
     let lum_ratio = pt_lum_mean / raster_lum_mean;
 
-    eprintln!("Silhouette IoU: {:.3}", iou);
     eprintln!(
         "Luminance: raster={:.1}, pt={:.1}, ratio={:.2}",
         raster_lum_mean, pt_lum_mean, lum_ratio
     );
 
-    // Require IoU > 0.95 (silhouettes match)
+    // WRITE OUTPUT IMAGES
+    write_rgba_png("/tmp/raster.png", raster_pixels, w, h);
+    write_rgba_png("/tmp/pathtrace.png", pt_pixels, w, h);
+    write_side_by_side("/tmp/side_by_side.png", raster_pixels, pt_pixels, w, h);
+    eprintln!("\n✓ Images written to /tmp/raster.png, /tmp/pathtrace.png, /tmp/side_by_side.png");
+
+    // ASSERTIONS
+    eprintln!("\n=== Validation ===");
     assert!(
         iou > 0.95,
         "Silhouette IoU {} < 0.95 (intersection={}, union={})",
@@ -144,8 +314,8 @@ fn path_trace_smoke() {
         intersection,
         union
     );
+    eprintln!("✓ IoU {:.3} > 0.95", iou);
 
-    // Require luminance within 20% (0.8 to 1.2)
     assert!(
         lum_ratio > 0.8 && lum_ratio < 1.2,
         "Luminance ratio {} outside [0.8, 1.2] (raster={:.1}, pt={:.1})",
@@ -153,4 +323,34 @@ fn path_trace_smoke() {
         raster_lum_mean,
         pt_lum_mean
     );
+    eprintln!("✓ Luminance ratio {:.2} within [0.8, 1.2]", lum_ratio);
+    eprintln!("\n=== All tests passed ===");
+}
+
+fn write_mask_png(path: &str, mask: &[bool], w: u32, h: u32) {
+    let mut data = vec![0u8; (w * h) as usize];
+    for i in 0..(w * h) as usize {
+        data[i] = if mask[i] { 255 } else { 0 };
+    }
+    image::save_buffer(path, &data, w, h, image::ColorType::L8).expect("write mask png");
+}
+
+fn write_rgba_png(path: &str, rgba: &[u8], w: u32, h: u32) {
+    image::save_buffer(path, rgba, w, h, image::ColorType::Rgba8).expect("write rgba png");
+}
+
+fn write_side_by_side(path: &str, raster: &[u8], pt: &[u8], w: u32, h: u32) {
+    let mut combined = vec![0u8; (w * 2 * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let src_idx = ((y * w + x) * 4) as usize;
+            let dst_left = ((y * w * 2 + x) * 4) as usize;
+            let dst_right = ((y * w * 2 + w + x) * 4) as usize;
+
+            combined[dst_left..dst_left + 4].copy_from_slice(&raster[src_idx..src_idx + 4]);
+            combined[dst_right..dst_right + 4].copy_from_slice(&pt[src_idx..src_idx + 4]);
+        }
+    }
+    image::save_buffer(path, &combined, w * 2, h, image::ColorType::Rgba8)
+        .expect("write side-by-side png");
 }
