@@ -29,8 +29,13 @@ export interface PyramidLookContext {
   quality: "high" | "low";
 }
 
-// Asset paths (placeholder - will be actual CC0 textures)
+// Asset paths - textures should be served from public/examples/pyramid-3d/assets/
+// or the docs app's equivalent. STREAM A should ensure these paths are accessible.
 const ASSETS = "/examples/pyramid-3d/assets";
+
+// NOTE: The texture files referenced below are PLACEHOLDERS and must be replaced
+// with actual CC0 PBR texture sets. See assets/README.md for requirements.
+// The scene will work with solid colors if textures are missing, but won't look cinematic.
 
 /**
  * Apply cinematic torch-lit look to the pyramid scene.
