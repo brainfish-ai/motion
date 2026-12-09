@@ -333,11 +333,11 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
         horizon: "#E0C090" as Color, // Sandy horizon
         ground: "#c8a060" as Color, // Desert sand color
         sun: { elevation: 60, azimuth: 220 }, // Afternoon sun
-        clouds: "sparse",
+        clouds: null, // Clear sky for maximum brightness
         haze: 0.3,
       },
     },
-    reflections: "day",
+    reflections: "sky",
     // Moderate fog for atmosphere without killing visibility
     fog: {
       color: "#c8b89a" as Color, // Warm sandy fog matching interior
