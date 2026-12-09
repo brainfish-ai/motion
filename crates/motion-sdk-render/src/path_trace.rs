@@ -1,3 +1,5 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+
 //! Progressive path tracer for offline high-quality rendering.
 //!
 //! A compute-based unidirectional path tracer with importance sampling, MIS,

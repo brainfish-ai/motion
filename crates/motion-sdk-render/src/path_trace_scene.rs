@@ -1,3 +1,5 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+
 //! Scene data extraction for path tracing.
 //!
 //! Converts the evaluated scene graph into triangle soup with materials

@@ -1,3 +1,5 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+
 //! Bounding Volume Hierarchy for ray-scene intersection acceleration.
 //!
 //! A binary BVH built with surface area heuristic (SAH) partitioning over
