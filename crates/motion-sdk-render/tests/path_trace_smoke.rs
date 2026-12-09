@@ -6,9 +6,8 @@
 
 mod common;
 
-use motion_sdk_render::RenderOptions;
+use motion_sdk_render::{Image, RenderOptions};
 use motion_sdk_spec::Scene;
-use sha2::{Digest, Sha256};
 
 #[cfg(feature = "path-trace")]
 #[test]
@@ -180,12 +179,6 @@ fn path_trace_smoke() {
     // RENDER RASTER BASELINE
     eprintln!("=== Rendering ===");
     let raster = renderer.render(0.0, opts).expect("raster render");
-    let raster_hash = {
-        let mut hasher = Sha256::new();
-        hasher.update(&raster.data);
-        format!("{:x}", hasher.finalize())
-    };
-    eprintln!("Raster SHA256: {}", &raster_hash[..16]);
 
     // Get depth buffer for raster mask
     let depth_mask = renderer.debug_read_depth_mask().expect("read depth mask");
@@ -199,12 +192,6 @@ fn path_trace_smoke() {
     let pt = renderer
         .render_path_traced(0.0, opts, 2, 2)
         .expect("path trace render");
-    let pt_hash = {
-        let mut hasher = Sha256::new();
-        hasher.update(&pt.data);
-        format!("{:x}", hasher.finalize())
-    };
-    eprintln!("Path trace SHA256: {}", &pt_hash[..16]);
 
     // Get hit mask from path tracer
     let hit_mask_data = renderer.debug_read_hit_mask().expect("read hit mask");
@@ -355,15 +342,30 @@ fn path_trace_smoke() {
 }
 
 fn write_mask_png(path: &str, mask: &[bool], w: u32, h: u32) {
-    let mut data = vec![0u8; (w * h) as usize];
+    // Convert mask to RGBA (white for true, black for false)
+    let mut data = vec![0u8; (w * h * 4) as usize];
     for i in 0..(w * h) as usize {
-        data[i] = if mask[i] { 255 } else { 0 };
+        let val = if mask[i] { 255 } else { 0 };
+        data[i * 4] = val;
+        data[i * 4 + 1] = val;
+        data[i * 4 + 2] = val;
+        data[i * 4 + 3] = 255;
     }
-    image::save_buffer(path, &data, w, h, image::ColorType::L8).expect("write mask png");
+    let img = Image {
+        data,
+        width: w,
+        height: h,
+    };
+    img.save_png(path).expect("write mask png");
 }
 
 fn write_rgba_png(path: &str, rgba: &[u8], w: u32, h: u32) {
-    image::save_buffer(path, rgba, w, h, image::ColorType::Rgba8).expect("write rgba png");
+    let img = Image {
+        data: rgba.to_vec(),
+        width: w,
+        height: h,
+    };
+    img.save_png(path).expect("write rgba png");
 }
 
 fn write_side_by_side(path: &str, raster: &[u8], pt: &[u8], w: u32, h: u32) {
@@ -378,6 +380,10 @@ fn write_side_by_side(path: &str, raster: &[u8], pt: &[u8], w: u32, h: u32) {
             combined[dst_right..dst_right + 4].copy_from_slice(&pt[src_idx..src_idx + 4]);
         }
     }
-    image::save_buffer(path, &combined, w * 2, h, image::ColorType::Rgba8)
-        .expect("write side-by-side png");
+    let img = Image {
+        data: combined,
+        width: w * 2,
+        height: h,
+    };
+    img.save_png(path).expect("write side-by-side png");
 }
