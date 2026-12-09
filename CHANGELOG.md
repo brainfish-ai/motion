@@ -2,6 +2,32 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.1.4 (2026-12-09)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.1.4 on npm. This release adds collision triggers to the state machine and fixes collisions in the City Game and the `marble-pachinko` prompt. Existing scenes render as in 0.1.3; the one behaviour change is that audio-synced scenes load their audio sync code on demand (see below).
+
+### Added: overlap and contact triggers (#173)
+
+- **Two new state-machine triggers.** `{"overlap": {"a": "player", "b": "crates"}}` fires when the two colliders intersect, and `{"contact": {"a": "marble", "b": "bin", "distance": 0.02}}` fires within `distance` of touching (default 0.02, for baked rigid bodies that never interpenetrate). Both are authoring-only, like `scrub`, and route the scene to the authoring bundle.
+- **Path copies can collide.** The new `instances.path.collider` (a `BodyShape`) gives each path copy its own collider.
+- **What collides:** each side is a node plus its descendants, using its `body.shape`, else its mesh shape. Sphere, oriented box and capsule tests are exact; cylinders, cones, planes and tori use their bounding box; models, terrain, text and hidden nodes don't collide.
+- **Deterministic and scrubbable.** Hits are checked once per evaluated frame against that frame's poses (keyframes, `set`s, path copies and baked physics). At most one transition fires per frame and the new state shows from the next frame. Hits are frame-sampled with no continuous collision detection, so a hit shorter than one frame can be missed.
+- **Validation:** `dangling_ref` for an unknown node, plus `no_collider` and `self_collision` warnings.
+- Compiled only into builds with the new `contact` feature (authoring, WebGL, physics, CLI, export, verify). The lean WebGPU player is unchanged. There is still no runtime physics: nothing is simulated while a user plays.
+- **The `lane-runner` prompt now registers hits:** crates have a box collider, the player has three lives with a GAME OVER state, and Enter restarts.
+
+### Fixed: collisions in the City Game and prompts (#172)
+
+- **City Game cars collide as their drawn 2.0 × 4.4 m body** instead of two circles, sub-stepped so nothing tunnels. In the scripted audit, cars no longer sink into buildings or each other (0 overlap ticks over 5 cm against buildings, and over 10 cm between cars, across 3 random-driving seeds, down from hundreds to thousands), keep their speed when scraping a wall, and people no longer end up inside cars. Street lamps are solid and tree trunk colliders match the drawn trunk.
+- **`marble-pachinko` no longer starts with marbles overlapping** (37 pairs did). It has a new spawn layout, a front pane and capsule peg colliders: no marbles leave the board (was 2 of 24) and 20 of 24 reach a bin within the 10 s timeline (was 12).
+- **The docs check fails any prompt that starts with overlapping baked bodies.**
+
+### Changed
+
+- **Smaller core JS** (8f3e709, in #173): audio sync now loads as its own chunk, only for scenes with audio clips, bringing core JS to 10,699 bytes gzip against its 11,000-byte cap. On those scenes, sound can start a moment after the first frame while the chunk loads.
+- **Faster CI** (#169): the Mona Lisa gaze test is split over four runners, the longest WebGL2 shards are split, and Rust tests run in three partitions. Same assertions and size caps.
+- **Dependency updates:** docs and tooling npm packages (#148: Next.js 16.5.0, React 19.3.1, fumadocs, Vite 8.4.1, Playwright 1.65.2) and GitHub Actions (#168).
+
 ## 0.1.3 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.3 on npm. No engine, spec or API changes: scenes render exactly as in 0.1.2. This release ships the prompt library colour fixes to motionsdk.dev, plus faster CI and README badges.
