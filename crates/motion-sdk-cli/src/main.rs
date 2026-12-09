@@ -519,7 +519,7 @@ fn target(scene: &Scene, args: &RenderArgs) -> Result<(ExportTarget, String), Bo
     }
     #[cfg(feature = "path-trace")]
     if args.path_trace {
-        t.path_trace = Some(motion_sdk_spec::PathTrace {
+        t.native.path_trace = Some(motion_sdk_spec::PathTrace {
             samples: args.pt_samples.clamp(1, 8192),
             max_bounces: args.pt_bounces.clamp(1, 32),
             denoise: false,

@@ -50,11 +50,32 @@ pub struct ExportTarget {
     /// Average subframes for motion blur (off by default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion_blur: Option<MotionBlur>,
+    /// Native-only export extensions (path tracing, etc.)
+    #[serde(flatten, default, skip_serializing_if = "NativeExportExt::is_empty")]
+    pub native: NativeExportExt,
+}
+
+/// Native-only export features (completely absent from wasm builds).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct NativeExportExt {
     /// Progressive path tracing for physically accurate global illumination
     /// (native/CLI only; slower but realistic reflections, refractions, DOF).
     #[cfg(feature = "path-trace")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path_trace: Option<PathTrace>,
+}
+
+impl NativeExportExt {
+    fn is_empty(&self) -> bool {
+        #[cfg(feature = "path-trace")]
+        {
+            self.path_trace.is_none()
+        }
+        #[cfg(not(feature = "path-trace"))]
+        {
+            true
+        }
+    }
 }
 
 /// Tuned output presets. Each fixes size, fps, format, loop default, the
@@ -449,8 +470,7 @@ pub struct ResolvedExport {
     pub quality: Quality,
     pub safe_area: SafeArea,
     pub motion_blur: Option<MotionBlur>,
-    #[cfg(feature = "path-trace")]
-    pub path_trace: Option<PathTrace>,
+    pub native: NativeExportExt,
 }
 
 impl ResolvedExport {
@@ -512,8 +532,7 @@ impl ExportTarget {
                 .or(preset.map(|p| p.safe_area))
                 .unwrap_or_default(),
             motion_blur: self.motion_blur,
-            #[cfg(feature = "path-trace")]
-            path_trace: self.path_trace.clone(),
+            native: self.native.clone(),
         }
     }
 }

@@ -84,7 +84,7 @@ impl<'a> FrameRenderer<'a> {
 
         // Path tracing: single-frame only (no motion blur yet)
         #[cfg(feature = "path-trace")]
-        if let Some(pt) = &self.export.path_trace {
+        if let Some(pt) = &self.export.native.path_trace {
             if let [t] = times {
                 return Ok(self.renderer.render_path_traced(
                     *t,
