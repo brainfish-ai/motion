@@ -5,6 +5,31 @@
 
 A 3D engine for agents, written in Rust on WebGPU. An alternative to Three.js.
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://motionsdk.dev/demos/pyramid-torch-walk"><img src="./assets/demos/pyramid-torch-walk.gif" width="420" alt="First-person walk into the Great Pyramid by torchlight, with on-screen arrow keys and mouse showing it is playable"></a><br>
+      <sub><b><a href="https://motionsdk.dev/demos/pyramid-torch-walk">Pyramid torch walk</a></b> · a playable walk lit by the torch you carry</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://motionsdk.dev/demos/relit-room"><img src="./assets/demos/relit-room.gif" width="420" alt="A warm point light sweeping across a clockmaker's bench, picking out jars, gears and brick"></a><br>
+      <sub><b><a href="https://motionsdk.dev/demos/relit-room">Relit room</a></b> · one generated photo, relit by a real point light</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://motionsdk.dev/demos/paper-valley"><img src="./assets/demos/paper-valley.gif" width="420" alt="Camera pushing into a cut-paper night valley with a moon and a glowing cabin"></a><br>
+      <sub><b><a href="https://motionsdk.dev/demos/paper-valley">Paper valley</a></b> · four flat layers, one camera move, real parallax</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://motionsdk.dev/demos/asset-sheet-level"><img src="./assets/demos/asset-sheet-level.gif" width="420" alt="A small robot drives into a stack of crates and knocks them over with rigid-body physics"></a><br>
+      <sub><b><a href="https://motionsdk.dev/demos/asset-sheet-level">Asset sheet level</a></b> · rigid-body crates knocked over by a robot</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>Every demo runs live in your browser: click one to play it, or see <a href="https://motionsdk.dev/demos">all demos</a>.</sub></p>
+
 Agents write a scene as typed TypeScript with `@motion-sdk/scene`, not a renderer program. The types catch mistakes in `tsc`, the validator returns errors with ready-made fixes, and one wgpu renderer draws the same pixels every time: live in the browser on WebGPU (WebGL2 fallback), natively, or headless to MP4, GIF and PNG.
 
 <picture>
