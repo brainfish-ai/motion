@@ -67,7 +67,7 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
             "shader_graph_cycle",
             format!("{path}/nodes"),
             format!("shader graph contains a cycle: {cycle_str}"),
-            format!("remove one of the connections in the cycle"),
+            "remove one of the connections in the cycle".to_string(),
         );
     }
 
@@ -218,7 +218,7 @@ fn type_check_node(
                                 "noise node expects vec2 or vec3 input, got {:?} from '{coord}'",
                                 input_type
                             ),
-                            format!("connect a vec2 or vec3 node to the coord input"),
+                            "connect a vec2 or vec3 node to the coord input".to_string(),
                         );
                     }
                 }
@@ -254,7 +254,7 @@ fn type_check_node(
                                 "base_color expects vec3 or vec4, got {:?} from '{r}'",
                                 input_type
                             ),
-                            format!("connect a vec3 or vec4 node to base_color"),
+                            "connect a vec3 or vec4 node to base_color".to_string(),
                         );
                     }
                 }
@@ -277,7 +277,7 @@ fn type_check_node(
                                 "emissive expects vec3 or vec4, got {:?} from '{r}'",
                                 input_type
                             ),
-                            format!("connect a vec3 or vec4 node to emissive"),
+                            "connect a vec3 or vec4 node to emissive".to_string(),
                         );
                     }
                 }

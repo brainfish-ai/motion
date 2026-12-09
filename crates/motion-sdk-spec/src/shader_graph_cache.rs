@@ -9,7 +9,7 @@ use crate::shader_graph_compiler::{compile_glsl, compile_wgsl};
 /// This runs at authoring/export time to prepare scenes for the player.
 #[cfg(feature = "authoring")]
 pub fn compile_shader_graphs(scene: &mut Scene) {
-    for (_name, material) in scene.materials.iter_mut() {
+    for material in scene.materials.values_mut() {
         compile_material_shader_graph(material);
     }
 }

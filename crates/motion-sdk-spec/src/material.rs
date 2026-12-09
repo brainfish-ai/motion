@@ -807,7 +807,7 @@ impl Material {
 /// A procedural shader node graph that generates material properties.
 /// Nodes are id-keyed: a minimal graph is `{"nodes": {"out": {"output": {"base_color": "in"}}}}`,
 /// where `"in"` refers to a node id.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields, default)]
 pub struct ShaderGraph {
     /// Nodes keyed by id. At least `"out"` with an `output` node is required.
@@ -825,16 +825,6 @@ pub struct ShaderGraph {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     #[schemars(skip)]
     pub _glsl: Option<String>,
-}
-
-impl Default for ShaderGraph {
-    fn default() -> Self {
-        Self {
-            nodes: BTreeMap::new(),
-            _wgsl: None,
-            _glsl: None,
-        }
-    }
 }
 
 /// A single node in the shader graph.
