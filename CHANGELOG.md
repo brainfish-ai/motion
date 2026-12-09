@@ -2,6 +2,18 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: Nano Banana 3 wave 2 examples on /demos
+
+Hand-authored examples whose source images were generated with Nano Banana 3, each with a still poster on `/demos` and its images in `apps/docs/public/showcase/<id>/` with a `LICENSE.md` that lists the prompts. No engine changes.
+
+- **Relit room** (`examples/ts/relit-room.ts`): one generated workshop photo on a single flat plane, with the normal map and roughness map Nano Banana 3 drew from it (`normal_map`, `metallic_roughness_map`). A warm point light sweeps across it and the camera pushes in and back out in a 10 s loop. `examples/gen/gen_relit_room_maps.py` packs the maps.
+- **Depth lane** (`examples/ts/depth-lane.ts`): a generated hillside lane and the depth map drawn from it, which `examples/gen/gen_depth_lane_mesh.py` turns into a displaced 192 x 108 glTF grid. The camera drifts and pushes in under a sweeping spot light in a 12 s loop. It is one depth layer, so the camera stays close to the capture view.
+- **Layered puppet** (`examples/ts/layered-puppet.ts`): one generated character drawn as five separate parts (one Nano Banana 3 edit per part, not its native layer output) on planes at different depths, parented to a five-bone node rig (hips, chest, head, two shoulders). She breathes and tilts her head while the camera arcs 50 degrees, and the layers slide apart in depth mid-loop. `examples/gen/gen_layered_puppet_parts.py` keys and crops the parts.
+- **Asset sheet level** (`examples/ts/asset-sheet-level.ts`): one generated 3 x 2 asset sheet sliced by `examples/gen/gen_asset_sheet_level.py` into billboards (robot, trees, boulders), crate faces and a tiling grass texture. A pyramid of textured box bodies gets knocked over by the robot, a billboard riding a heavy box body that drives in on keyframes and is then released into the stack. Physics does not rewind, so this one plays once (9 s).
+- **Three materials, one light** (`examples/ts/three-materials.ts`): for hammered copper, worn leather and painted crate wood, Nano Banana 3 drew a colour texture and then its normal and roughness maps; `examples/gen/gen_three_materials_maps.py` packs them. They go on a sphere, a torus knot and a box, lit only by one circling point light and a dim ambient fill, in a 12 s loop.
+
 ## 0.1.4 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.4 on npm. This release adds collision triggers to the state machine, fixes collisions in the City Game and the `marble-pachinko` prompt, adds two examples built from Nano Banana 3 images, and makes the CLI render billboards. Existing scenes render as in 0.1.3; the one behaviour change is that audio-synced scenes load their audio sync code on demand (see below).
