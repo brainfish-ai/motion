@@ -3,8 +3,46 @@
  * Target: ~10-15 total meshes instead of 500+ nodes.
  */
 
-import { merge, transform, type Mesh, type Poly } from "@motion-sdk/scene/model";
+import { merge, type Mesh, type Poly } from "@motion-sdk/scene/model";
 import type { BlockInstance } from "./geometry-instanced.ts";
+
+// Simple 4x4 matrix transform for poly
+function transformPoly(p: Poly, pos: [number, number, number], rot: [number, number, number], scl: [number, number, number]): Poly {
+  const D2R = Math.PI / 180;
+  const [rx, ry, rz] = [rot[0] * D2R, rot[1] * D2R, rot[2] * D2R];
+  
+  // Rotation matrices
+  const cosX = Math.cos(rx), sinX = Math.sin(rx);
+  const cosY = Math.cos(ry), sinY = Math.sin(ry);
+  const cosZ = Math.cos(rz), sinZ = Math.sin(rz);
+  
+  const verts: [number, number, number][] = p.verts.map(v => {
+    // Scale
+    let x = v[0] * scl[0];
+    let y = v[1] * scl[1];
+    let z = v[2] * scl[2];
+    
+    // Rotate Z
+    let tx = x * cosZ - y * sinZ;
+    let ty = x * sinZ + y * cosZ;
+    x = tx; y = ty;
+    
+    // Rotate Y
+    tx = x * cosY + z * sinY;
+    let tz = -x * sinY + z * cosY;
+    x = tx; z = tz;
+    
+    // Rotate X
+    ty = y * cosX - z * sinX;
+    tz = y * sinX + z * cosX;
+    y = ty; z = tz;
+    
+    // Translate
+    return [x + pos[0], y + pos[1], z + pos[2]];
+  });
+  
+  return { ...p, verts };
+}
 
 /** Convert a Mesh to Poly for transformation */
 function meshToPoly(m: Mesh): Poly {
@@ -34,22 +72,11 @@ export function batchInstances(
   const polys: Poly[] = [];
   
   instances.forEach(inst => {
-    // Transform matrix from position/rotation/scale
     const pos = inst.position;
     const rot = inst.rotation ?? [0, 0, 0];
     const scl = inst.scale ?? [1, 1, 1];
     
-    // Apply transforms (rotation in degrees, converted to radians)
-    const D2R = Math.PI / 180;
-    const transformed = transform(
-      basePoly,
-      {
-        translation: [pos[0], pos[1], pos[2]],
-        rotation: [rot[0] * D2R, rot[1] * D2R, rot[2] * D2R],
-        scale: [scl[0], scl[1], scl[2]],
-      }
-    );
-    
+    const transformed = transformPoly(basePoly, pos, rot, scl);
     polys.push(transformed);
   });
   

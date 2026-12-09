@@ -16,18 +16,36 @@ import {
   buildPassageInstanced,
   buildGalleryInstanced,
   buildChamberInstanced,
-  type BlockInstance,
 } from "./geometry-instanced.ts";
+import { batchInstances } from "./geometry-batched.ts";
 import { WORLD_LAYOUT, getCollisionBoxes } from "./world-layout.ts";
 import { applyPyramidLook, type PyramidLookContext } from "./look.ts";
 
 const D2R = Math.PI / 180;
 
-// Create shared block mesh (used by all instances)
+// Create shared block mesh (used for batching)
 const sharedBlockMesh = createBlockMesh();
 
-// Track instances and surface groups
-const instances: BlockInstance[] = [];
+// Track instances by material/section for batching
+const batches: Record<string, any[]> = {
+  limestone_descend: [],
+  floor_descend: [],
+  ceiling_descend: [],
+  limestone_ascend: [],
+  floor_ascend: [],
+  ceiling_ascend: [],
+  limestone_gallery: [],
+  floor_gallery: [],
+  ceiling_gallery: [],
+  granite_ante: [],
+  floor_ante: [],
+  ceiling_ante: [],
+  granite_kings: [],
+  floor_kings: [],
+  ceiling_kings: [],
+  limestone_entrance: [],
+};
+
 const surfaceGroups = {
   limestone: [] as string[],
   granite: [] as string[],
@@ -40,96 +58,94 @@ const surfaceGroups = {
 const exteriorStart = WORLD_LAYOUT.exterior.start;
 const entrance = WORLD_LAYOUT.exterior.end;
 
-// Ground plane
-surfaceGroups.exterior.push("ground");
-
 // Simple entrance blocks
 for (let y = 0; y < 3; y += 0.6) {
   for (let x = -2; x < 2; x += 1.0) {
-    const id = `entrance_${Math.floor(y*10)}_${Math.floor((x+2)*10)}`;
-    instances.push({
+    batches.limestone_entrance.push({
       position: [x, entrance[1] + y, entrance[2] - 0.4],
       scale: [1.0, 0.6, 0.8],
     });
-    surfaceGroups.limestone.push(id);
   }
 }
 
-// Build all passages in continuous layout
+// Build all passages in continuous layout  
 const passages = WORLD_LAYOUT.passages;
+
+// Helper to convert object Vec3 to array
+const v3 = (v: { x: number; y: number; z: number }): Vec3 => [v.x, v.y, v.z];
 
 // Descending Passage
 const descend = buildPassageInstanced(
-  passages[0].start,
-  passages[0].end,
+  v3(passages[0].start),
+  v3(passages[0].end),
   passages[0].width,
   passages[0].height,
   0.5,
   "limestone",
   1000
 );
-instances.push(...descend.instances);
-descend.nodeIds.forEach(id => {
-  if (id.startsWith("limestone")) surfaceGroups.limestone.push(id);
-  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
-  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+descend.instances.forEach((inst, i) => {
+  const id = descend.nodeIds[i];
+  if (id.startsWith("limestone")) batches.limestone_descend.push(inst);
+  else if (id.startsWith("floor")) batches.floor_descend.push(inst);
+  else if (id.startsWith("ceiling")) batches.ceiling_descend.push(inst);
 });
 
 // Ascending Passage
 const ascend = buildPassageInstanced(
-  passages[1].start,
-  passages[1].end,
+  v3(passages[1].start),
+  v3(passages[1].end),
   passages[1].width,
   passages[1].height,
   0.5,
   "limestone",
   2000
 );
-instances.push(...ascend.instances);
-ascend.nodeIds.forEach(id => {
-  if (id.startsWith("limestone")) surfaceGroups.limestone.push(id);
-  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
-  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+ascend.instances.forEach((inst, i) => {
+  const id = ascend.nodeIds[i];
+  if (id.startsWith("limestone")) batches.limestone_ascend.push(inst);
+  else if (id.startsWith("floor")) batches.floor_ascend.push(inst);
+  else if (id.startsWith("ceiling")) batches.ceiling_ascend.push(inst);
 });
 
 // Grand Gallery (corbelled)
 const gallery = buildGalleryInstanced(
-  passages[2].start,
-  passages[2].end,
+  v3(passages[2].start),
+  v3(passages[2].end),
   2.1,
   8.6,
   7, // 7 corbel courses
   0.5,
   3000
 );
-instances.push(...gallery.instances);
-gallery.nodeIds.forEach(id => {
-  if (id.startsWith("limestone")) surfaceGroups.limestone.push(id);
-  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
-  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+gallery.instances.forEach((inst, i) => {
+  const id = gallery.nodeIds[i];
+  if (id.startsWith("limestone")) batches.limestone_gallery.push(inst);
+  else if (id.startsWith("floor")) batches.floor_gallery.push(inst);
+  else if (id.startsWith("ceiling")) batches.ceiling_gallery.push(inst);
 });
 
 // Antechamber
 const ante = buildPassageInstanced(
-  passages[3].start,
-  passages[3].end,
+  v3(passages[3].start),
+  v3(passages[3].end),
   passages[3].width,
   passages[3].height,
   0.6,
   "granite",
   4000
 );
-instances.push(...ante.instances);
-ante.nodeIds.forEach(id => {
-  if (id.startsWith("granite")) surfaceGroups.granite.push(id);
-  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
-  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+ante.instances.forEach((inst, i) => {
+  const id = ante.nodeIds[i];
+  if (id.startsWith("granite")) batches.granite_ante.push(inst);
+  else if (id.startsWith("floor")) batches.floor_ante.push(inst);
+  else if (id.startsWith("ceiling")) batches.ceiling_ante.push(inst);
 });
 
 // King's Chamber
 const kingsRoom = WORLD_LAYOUT.rooms[0];
 const kings = buildChamberInstanced(
-  kingsRoom.center,
+  v3(kingsRoom.center),
   kingsRoom.width,
   kingsRoom.height,
   kingsRoom.depth,
@@ -137,44 +153,40 @@ const kings = buildChamberInstanced(
   "granite",
   5000
 );
-instances.push(...kings.instances);
-kings.nodeIds.forEach(id => {
-  if (id.startsWith("granite")) surfaceGroups.granite.push(id);
-  else if (id.startsWith("floor")) surfaceGroups.floor.push(id);
-  else if (id.startsWith("ceiling")) surfaceGroups.ceiling.push(id);
+kings.instances.forEach((inst, i) => {
+  const id = kings.nodeIds[i];
+  if (id.startsWith("granite")) batches.granite_kings.push(inst);
+  else if (id.startsWith("floor")) batches.floor_kings.push(inst);
+  else if (id.startsWith("ceiling")) batches.ceiling_kings.push(inst);
 });
 
-// Coffer in King's Chamber
-surfaceGroups.granite.push("coffer");
-
-// Convert instances to nodes using shared mesh
+// Batch all instances into merged meshes
 const nodes: Record<string, Node> = {};
 
-// Shared block mesh node (parent for all instances)
-nodes.block_mesh = {
-  mesh: modelMesh(sharedBlockMesh, {
-    material: "limestone", // Default, overridden per instance
-    cast_shadows: true,
-    receive_shadows: true,
-  }),
-};
-
-// Create instanced nodes
-instances.forEach((inst, i) => {
-  const id = `block_${i}`;
-  nodes[id] = {
-    transform: {
-      position: inst.position,
-      rotation: inst.rotation,
-      scale: inst.scale ?? [1, 1, 1],
-    },
-    mesh: {
-      geometry: { ...nodes.block_mesh.mesh!.geometry },
-      material: "limestone", // Will be remapped by look system
+// Batch each section
+Object.entries(batches).forEach(([batchName, instances]) => {
+  if (instances.length === 0) return;
+  
+  const batchedMesh = batchInstances(sharedBlockMesh, instances);
+  const material = batchName.includes("limestone") ? "limestone" 
+    : batchName.includes("granite") ? "granite"
+    : batchName.includes("floor") ? "floor"
+    : "ceiling";
+  
+  nodes[batchName] = {
+    mesh: modelMesh(batchedMesh, {
+      material,
       cast_shadows: true,
       receive_shadows: true,
-    },
+      quantize: true, // Compress the mesh
+    }),
   };
+  
+  // Track for surface groups
+  if (material === "limestone") surfaceGroups.limestone.push(batchName);
+  else if (material === "granite") surfaceGroups.granite.push(batchName);
+  else if (material === "floor") surfaceGroups.floor.push(batchName);
+  else surfaceGroups.ceiling.push(batchName);
 });
 
 // Ground plane
