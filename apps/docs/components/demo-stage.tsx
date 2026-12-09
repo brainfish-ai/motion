@@ -9,6 +9,7 @@ import { FilmStrip, type FilmTimelineData } from "./film-strip"
 import { morphTweener, pointerFollow, runAction, type ActionsConfig, type PointerConfig } from "@/lib/live"
 import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
 import { track } from "@/lib/analytics"
+import { walkControls, type WalkConfig, type WalkControls } from "@/lib/walk"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
@@ -107,6 +108,10 @@ export interface DemoCard {
   hint?: string
   /** A film made with film(): show its shot and beat strip (the example's `timeline` export). */
   film?: boolean
+  /** First-person walk on a route (the example's `walk` export, lib/walk.ts): drag to look, arrows or WASD to walk. */
+  walk?: boolean
+  /** Music played in step with the scene clock; off until the reader turns sound on. */
+  music?: string
   credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
 }
 
@@ -181,6 +186,37 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   const [filmData, setFilmData] = useState<FilmTimelineData | null>(null)
   // The scrub readout follows playback, not only seeks.
   usePlayhead(player, playing && ready, () => sceneRef.current.timeline, setTime, duration)
+  // Music (demos with `music`): an <audio> element kept in step with the
+  // scene clock. Browsers only start sound after a click, so it starts off.
+  const music = useRef<HTMLAudioElement>(null)
+  const [soundOn, setSoundOn] = useState(false)
+  // Walk mode (demos with `walk`): the first drag or key hands the camera over.
+  const walk = useRef<WalkControls | null>(null)
+  const [walking, setWalking] = useState(false)
+  async function attachWalk(demo: DemoCard) {
+    const current = generation.current
+    const cfg: WalkConfig | null = await fetch(`/demos/${demo.id}.walk.json`).then((r) => (r.ok ? r.json() : null))
+    if (current !== generation.current || !player.current || !canvas.current || !cfg) return
+    walk.current?.dispose()
+    walk.current = walkControls(player.current, canvas.current, cfg, () => player.current?.time ?? 0, () => {
+      setWalking(true)
+      track("demo_walk", { demo: demo.id })
+      // The scene keeps playing under the walk (the torch flickers), so make sure it runs.
+      if (player.current) { player.current.play(); setPlaying(true) }
+    })
+  }
+  function guided() {
+    walk.current?.dispose(); walk.current = null
+    setWalking(false)
+    if (shown?.walk) void attachWalk(shown)
+  }
+  useEffect(() => {
+    const a = music.current
+    if (!a) return
+    if (!soundOn || !playing || !ready) { a.pause(); return }
+    if (Math.abs(a.currentTime - time) > 0.3) a.currentTime = time
+    if (a.paused && !(a.duration <= time)) void a.play().catch(() => setSoundOn(false))
+  }, [soundOn, playing, ready, time, shown?.music])
 
   const follow = useRef<(() => void) | null>(null)
   const tween = useRef<ReturnType<typeof morphTweener> | null>(null)
@@ -198,7 +234,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     gaze.current?.dispose(); gaze.current = null
     if (grab.current) { canvas.current?.removeEventListener("pointerdown", grab.current); canvas.current?.removeEventListener("wheel", grab.current); grab.current = null }
   }
-  const stop = () => { generation.current++; releaseControls(); releaseLive(); player.current?.destroy(); player.current = null; setReady(false); setPlaying(false); setDirecting(false); setTiltOn(false); setTiltAvailable(false) }
+  const stop = () => { generation.current++; walk.current?.dispose(); walk.current = null; setWalking(false); releaseControls(); releaseLive(); player.current?.destroy(); player.current = null; setReady(false); setPlaying(false); setDirecting(false); setTiltOn(false); setTiltAvailable(false) }
   // Hand the camera to the reader (orbit/zoom/pan), starting from `from`.
   async function attachControls(demo: DemoCard, from?: View | null) {
     const current = generation.current
@@ -337,6 +373,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       else if (demo.orbit) void attachControls(demo)
       if (demo.gaze) void attachGaze(demo)
       if (demo.pointer || demo.actions) void attachLive(demo)
+      if (demo.walk) void attachWalk(demo)
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
       if (!reduced) { instance.play(); setPlaying(true) }
       track("demo_loaded", { demo: demo.id, backend: instance.backend, autoplay: !reduced })
@@ -499,7 +536,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         </div>
       </div>
       <div className="demo-bar demo-hud">
-        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button><label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
+        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
         {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
           {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
@@ -507,12 +544,18 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         {actionCfg && <div className="demo-views" role="group" aria-label="Mood">
           {actionCfg.list.map((a, i) => <button key={a.label} type="button" className="button" aria-pressed={actionAt === i} aria-keyshortcuts={a.key} title={a.key ? `${a.label} (${a.key})` : a.label} disabled={!ready} onClick={() => pickAction(i)}>{a.label}</button>)}
         </div>}
+        {shown?.walk && <div className="demo-views" role="group" aria-label="Walk">
+          <button type="button" className="button" disabled={!ready} onPointerDown={() => walk.current?.push(-1)} onPointerUp={() => walk.current?.push(0)} onPointerLeave={() => walk.current?.push(0)}>Back</button>
+          <button type="button" className="button" disabled={!ready} onPointerDown={() => walk.current?.push(1)} onPointerUp={() => walk.current?.push(0)} onPointerLeave={() => walk.current?.push(0)}>Walk</button>
+          {walking && <button type="button" className="button" onClick={guided}>Guided walk</button>}
+        </div>}
         {shown?.hint && <span className="muted demo-hint demo-views">{shown.hint}</span>}
         {shown?.gaze && <div className="demo-views" role="group" aria-label="Eyes">
           {tiltAvailable && <button type="button" className="button" aria-pressed={tiltOn} disabled={!ready} onClick={() => void toggleTilt()}>{tiltOn ? "Tilt on" : "Use phone tilt"}</button>}
           <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>
         </div>}
       </div>
+      {shown?.music && <audio ref={music} src={shown.music} preload="none" loop />}
       {shown?.film && filmData && <FilmStrip film={filmData} time={time} disabled={!ready} onSeek={jump} />}
       {shown?.orbit && <p className="px-5 pt-3 muted demo-hint demo-hint-line">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset · F for full screen</p>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
