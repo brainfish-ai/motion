@@ -12,6 +12,7 @@ pub enum RenderError {
     Font(String),
     Texture(String),
     Model(String),
+    #[cfg(feature = "path-trace")]
     PathTrace(String),
     #[cfg(feature = "splat")]
     Splat(String),
@@ -30,10 +31,10 @@ impl fmt::Display for RenderError {
             RenderError::Font(e) => write!(f, "invalid font: {e}"),
             RenderError::Texture(e) => write!(f, "texture: {e}"),
             RenderError::Model(e) => write!(f, "model: {e}"),
-            #[cfg(feature = "path-trace")]
-            RenderError::PathTrace(e) => write!(f, "path trace: {e}"),
             #[cfg(feature = "splat")]
             RenderError::Splat(e) => write!(f, "splats: {e}"),
+            #[cfg(feature = "path-trace")]
+            RenderError::PathTrace(e) => write!(f, "path trace: {e}"),
             RenderError::Io(e) => write!(f, "{e}"),
         }
     }
