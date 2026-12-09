@@ -4,7 +4,7 @@ Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a ch
 
 ## 0.1.4 (2026-12-09)
 
-`@motion-sdk/scene` and `@motion-sdk/core` 0.1.4 on npm. This release adds collision triggers to the state machine and fixes collisions in the City Game and the `marble-pachinko` prompt. Existing scenes render as in 0.1.3; the one behaviour change is that audio-synced scenes load their audio sync code on demand (see below).
+`@motion-sdk/scene` and `@motion-sdk/core` 0.1.4 on npm. This release adds collision triggers to the state machine, fixes collisions in the City Game and the `marble-pachinko` prompt, adds two examples built from Nano Banana 3 images, and makes the CLI render billboards. Existing scenes render as in 0.1.3; the one behaviour change is that audio-synced scenes load their audio sync code on demand (see below).
 
 ### Added: overlap and contact triggers (#173)
 
@@ -21,6 +21,16 @@ Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a ch
 - **City Game cars collide as their drawn 2.0 × 4.4 m body** instead of two circles, sub-stepped so nothing tunnels. In the scripted audit, cars no longer sink into buildings or each other (0 overlap ticks over 5 cm against buildings, and over 10 cm between cars, across 3 random-driving seeds, down from hundreds to thousands), keep their speed when scraping a wall, and people no longer end up inside cars. Street lamps are solid and tree trunk colliders match the drawn trunk.
 - **`marble-pachinko` no longer starts with marbles overlapping** (37 pairs did). It has a new spawn layout, a front pane and capsule peg colliders: no marbles leave the board (was 2 of 24) and 20 of 24 reach a bin within the 10 s timeline (was 12).
 - **The docs check fails any prompt that starts with overlapping baked bodies.**
+
+### Added: Nano Banana 3 examples on /demos (#174)
+
+- **Clay robot turnaround** (`examples/ts/clay-robot-turnaround.ts`): one Nano Banana 3 turnaround sheet used as a 4 × 2 `flipbook(..., { by: "angle" })` on `cylindrical` billboards. Eight robots face out on a ring, so the orbiting camera sees front, side and back views at once, and the hero robot on the pedestal spins twice in 12 s.
+- **Paper valley** (`examples/ts/paper-valley.ts`): four Nano Banana 3 cut-paper layers at different depths, filmed in three shots (push in, a long-lens close-up on the cabin, pull back) for parallax, with a flickering window glow and drifting mist.
+- Both are on `/demos` as new "Characters & Worlds" cards. Their images are in `apps/docs/public/showcase/<id>/`, each folder with a `LICENSE.md` that credits Nano Banana 3 and lists the generation prompts, and `examples/gen/` has the scripts that key, slice and compress the raw generations.
+
+### Fixed: billboards in CLI renders (#174)
+
+- **`motion-sdk-cli` now renders billboards facing the camera.** The CLI built the renderer without the `billboard` feature, so billboard meshes rendered as authored (edge-on). A new regression test, `render_turns_billboards_to_face_the_camera`, covers it.
 
 ### Changed
 
