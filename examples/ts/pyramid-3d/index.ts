@@ -186,7 +186,7 @@ Object.entries(batches).forEach(([batchName, instances]) => {
   // Track for surface groups
   if (material === "limestone") surfaceGroups.limestone.push(batchName);
   else if (material === "granite") surfaceGroups.granite.push(batchName);
-  else if (material === "floor") surfaceGroups.floor.push(batchName);
+  else if (material === "sand") surfaceGroups.floor.push(batchName);
   else surfaceGroups.ceiling.push(batchName);
 });
 
