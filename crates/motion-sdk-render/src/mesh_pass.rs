@@ -250,21 +250,80 @@ pub(crate) fn surface_source() -> String {
     src
 }
 
-/// Per-instance vertex data (160 bytes: model, prev_model, tint, params).
+/// Per-instance vertex data (160 bytes with motion-blur, 128 bytes without).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub(crate) struct InstanceRaw {
     model: [[f32; 4]; 4],
+    #[cfg(feature = "motion-blur")]
     prev_model: [[f32; 4]; 4],
     tint: [f32; 4],
     params: [f32; 4],
 }
 
 impl InstanceRaw {
+    #[cfg(feature = "motion-blur")]
     const ATTRS: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
         3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
         7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4,
         11 => Float32x4, 12 => Float32x4
+    ];
+
+    #[cfg(not(feature = "motion-blur"))]
+    const ATTRS: [wgpu::VertexAttribute; 10] = [
+        // model (locations 3-6, offset 0)
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 0,
+            shader_location: 3,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 16,
+            shader_location: 4,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 32,
+            shader_location: 5,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 48,
+            shader_location: 6,
+        },
+        // prev_model (locations 7-10, offset 0 - aliases model!)
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 0,
+            shader_location: 7,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 16,
+            shader_location: 8,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 32,
+            shader_location: 9,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 48,
+            shader_location: 10,
+        },
+        // tint, params (locations 11-12, offset 64)
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 64,
+            shader_location: 11,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 80,
+            shader_location: 12,
+        },
     ];
 }
 
@@ -3945,10 +4004,9 @@ impl MeshPass {
                     .get(item.node as usize)
                     .copied()
                     .unwrap_or(model);
-                #[cfg(not(feature = "motion-blur"))]
-                let prev_model = model;
                 let raw = InstanceRaw {
                     model: model.to_cols_array_2d(),
+                    #[cfg(feature = "motion-blur")]
                     prev_model: prev_model.to_cols_array_2d(),
                     tint: [
                         override_color[0] * tint[0],
@@ -4012,8 +4070,6 @@ impl MeshPass {
                 .root
                 .and_then(|r| self.prev_models.get(r as usize).copied())
                 .unwrap_or(model);
-            #[cfg(not(feature = "motion-blur"))]
-            let prev_model = model;
             push_draw(
                 &mut self.draws,
                 b.mesh,
@@ -4022,6 +4078,7 @@ impl MeshPass {
             );
             self.instance_data.push(InstanceRaw {
                 model: model.to_cols_array_2d(),
+                #[cfg(feature = "motion-blur")]
                 prev_model: prev_model.to_cols_array_2d(),
                 tint: [1.0; 4],
                 params: [
