@@ -74,18 +74,18 @@ for bundle in "${bundles[@]}"; do
     # player and the WebGL2 build, each plus per-eye views. Same feature
     # sets as the non-XR bundles so the XR pair stays under the same caps.
     webgpu-xr) features=webgpu,xr ;;
-    webgl-xr) features=webgl,authoring,svg,stylise,xr ;;
+    webgl-xr) features=webgl,authoring,svg,stylise,xr,shader-graph ;;
     # Gaussian splats (opt-in, picked by the loader for scenes with `splats`):
     # the authoring and WebGL2 feature sets plus the splat module. Separate
     # bundles so the default ones stay under their size caps.
-    webgpu-splat) features=webgpu,authoring,svg,stylise,splat ;;
-    webgl-splat) features=webgl,authoring,svg,stylise,splat ;;
+    webgpu-splat) features=webgpu,authoring,svg,stylise,splat,shader-graph ;;
+    webgl-splat) features=webgl,authoring,svg,stylise,splat,shader-graph ;;
     # Physics (opt-in, picked by the loader for scenes with rigid bodies,
     # shatter, cloth, flood water or joints): the authoring and WebGL2
     # feature sets plus the physics simulation. Separate bundles so the
     # default ones stay physics-free and under their size caps.
-    webgpu-physics) features=webgpu,authoring,svg,stylise,physics ;;
-    webgl-physics) features=webgl,authoring,svg,stylise,physics ;;
+    webgpu-physics) features=webgpu,authoring,svg,stylise,physics,shader-graph ;;
+    webgl-physics) features=webgl,authoring,svg,stylise,physics,shader-graph ;;
     *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
