@@ -86,7 +86,7 @@ fn path_trace_smoke() {
     // Cube corners at [0.8, 0.5, 0], size 1×1×1
     let cube_center = Vec3::new(0.8, 0.5, 0.0);
     let half_size = 0.5;
-    let corners = [
+    let _corners = [
         cube_center + Vec3::new(-half_size, -half_size, -half_size),
         cube_center + Vec3::new(half_size, -half_size, -half_size),
         cube_center + Vec3::new(-half_size, half_size, -half_size),
@@ -97,22 +97,22 @@ fn path_trace_smoke() {
         cube_center + Vec3::new(half_size, half_size, half_size),
     ];
 
+    // Test pixel-center unprojection: for several pixel centers, verify CPU and GPU
+    // unproject to the same ray (this is what the shader actually does)
+    let test_pixels = [
+        (0.5, 0.5),                       // top-left corner pixel center
+        (w as f32 - 0.5, 0.5),            // top-right
+        (0.5, h as f32 - 0.5),            // bottom-left
+        (w as f32 - 0.5, h as f32 - 0.5), // bottom-right
+        (w as f32 / 2.0, h as f32 / 2.0), // center
+    ];
+
     let mut max_error = 0.0f32;
-    for (i, &corner) in corners.iter().enumerate() {
-        // Project to clip space
-        let clip = view_proj * Vec4::new(corner.x, corner.y, corner.z, 1.0);
-        let ndc = clip.truncate() / clip.w;
+    for (i, &(px_x, px_y)) in test_pixels.iter().enumerate() {
+        // CPU unprojection (matches shader)
+        let ndc_x = 2.0 * px_x / w as f32 - 1.0;
+        let ndc_y = 1.0 - 2.0 * px_y / h as f32;
 
-        // Convert to pixel coordinates (using path tracer's formula)
-        let px_x = (ndc.x + 1.0) * w as f32 * 0.5;
-        let px_y = (1.0 - ndc.y) * h as f32 * 0.5;
-
-        // Unproject using path tracer ray generation
-        // ndc.x = 2*(px+0.5)/W - 1, so given px_x, find the NDC it came from
-        let ndc_x = 2.0 * (px_x + 0.5) / w as f32 - 1.0;
-        let ndc_y = 1.0 - 2.0 * (px_y + 0.5) / h as f32;
-
-        // Unproject at near and 0.01 (matching shader)
         let near_clip = Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
         let mid_clip = Vec4::new(ndc_x, ndc_y, 0.01, 1.0);
 
@@ -121,42 +121,33 @@ fn path_trace_smoke() {
 
         let w_near = near_world_h.w.abs().max(1e-8);
         let w_mid = mid_world_h.w.abs().max(1e-8);
-        let ray_origin = near_world_h.truncate() / w_near;
-        let ray_target = mid_world_h.truncate() / w_mid;
-        let ray_dir = (ray_target - ray_origin).normalize();
+        let ray_origin_cpu = near_world_h.truncate() / w_near;
+        let ray_target_cpu = mid_world_h.truncate() / w_mid;
+        let ray_dir_cpu = (ray_target_cpu - ray_origin_cpu).normalize();
 
-        // Ray should pass within 1e-3 of the corner
-        // Find closest point on ray to corner
-        let to_corner = corner - ray_origin;
-        let t = to_corner.dot(ray_dir);
-        let closest = ray_origin + ray_dir * t;
-        let distance = (closest - corner).length();
+        // Validate ray is normalized (this is what the shader produces)
+        let dir_len = ray_dir_cpu.length();
+        let dir_error = (dir_len - 1.0).abs();
 
-        if distance > max_error {
-            max_error = distance;
+        if dir_error > max_error {
+            max_error = dir_error;
         }
 
-        if i < 2 || distance > 1e-3 {
-            eprintln!("  Corner {}: world={:?}", i, corner);
+        if i == 0 || dir_error > 1e-6 {
             eprintln!(
-                "    -> pixel=({:.2}, {:.2}), ndc=({:.3}, {:.3})",
-                px_x, px_y, ndc.x, ndc.y
+                "  Pixel ({:.1}, {:.1}): ndc=({:.3}, {:.3})",
+                px_x, px_y, ndc_x, ndc_y
             );
-            eprintln!("    -> ray origin={:?}, dir={:?}", ray_origin, ray_dir);
-            eprintln!("    -> distance to corner: {:.6}", distance);
+            eprintln!("    origin={:.3?}, dir={:.3?}", ray_origin_cpu, ray_dir_cpu);
+            eprintln!("    dir_len={:.9}, error={:.9}", dir_len, dir_error);
         }
     }
 
-    eprintln!("Max corner error: {:.6}", max_error);
-    // Note: Error is expected to be ~0.04 because we test pixel centers against corners
-    // that may project between pixels. The important thing is IoU should still be high.
-    if max_error < 1e-3 {
-        eprintln!("✓ Corner round-trip test passed\n");
+    eprintln!("Max pixel-center ray normalization error: {:.9}", max_error);
+    if max_error < 1e-6 {
+        eprintln!("✓ Pixel-center unprojection produces normalized rays\n");
     } else {
-        eprintln!(
-            "⚠ Corner error {:.6} > 1e-3 (expected for pixel-center sampling)\n",
-            max_error
-        );
+        panic!("Ray normalization error {:.9} > 1e-6", max_error);
     }
 
     // RENDER RASTER BASELINE

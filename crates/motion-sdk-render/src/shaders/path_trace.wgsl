@@ -397,20 +397,28 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     accum = select(accum, vec3(0.0), accum != accum);
     accum = min(accum, vec3(100.0));
 
-    // Match raster renderer tone mapping (neutral/ACES curve with exposure)
-    let exposure = 1.0;  // TODO: match post.extra.z from renderer
-    let exposed = accum * exposure;
+    // Match raster renderer: exposure (default 1.0) + tm_neutral tonemap
+    let exposure = 1.0;  // exp2(0.0) default from post.exposure
+    let scene = accum * exposure;
     
-    // Neutral tone map (matches raster renderer default)
-    let x = max(exposed, vec3(0.0));
-    let peak = 1.1;
-    let d = 0.4 * pow(2.0, 2.0 / peak - 2.0);
-    let g = clamp(1.0 - 1.0 / (1.0 + dot(x, vec3(0.299, 0.587, 0.114))), 0.0, 1.0);
-    let new_peak = 1.0 / (1.0 / (d * d) + 1.0);
-    let tone_mapped = mix(x, vec3(new_peak), g);
+    // tm_neutral (exact copy from composite.wgsl)
+    let start = 0.8 - 0.04;
+    let desat = 0.15;
+    let x = min(scene.r, min(scene.g, scene.b));
+    let offset = select(0.04, x - 6.25 * x * x, x < 0.08);
+    var c = scene - offset;
+    let peak = max(c.r, max(c.g, c.b));
+    var tone_mapped = c;
+    if (peak >= start) {
+        let d = 1.0 - start;
+        let new_peak = 1.0 - d * d / (peak + d - start);
+        c = c * (new_peak / peak);
+        let g = 1.0 - 1.0 / (desat * (peak - new_peak) + 1.0);
+        tone_mapped = mix(c, vec3<f32>(new_peak), g);
+    }
     
-    // sRGB gamma (output is sRGB)
-    let srgb = pow(clamp(tone_mapped, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
+    // Output is sRGB8 (gamma applied by texture format)
+    let srgb = clamp(tone_mapped, vec3(0.0), vec3(1.0));
 
     textureStore(output, pixel, vec4(srgb, 1.0));
 }
