@@ -26,7 +26,7 @@
     "reflections": "none",
     "fog": {
       "color": "#1a1410",
-      "density": 0.08,
+      "density": 0.05,
       "scatter": 0.85
     }
   },
@@ -33680,9 +33680,9 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 15,
+          "intensity": 13,
           "angle": 89,
-          "penumbra": 0.7,
+          "penumbra": 0.72,
           "cast_shadows": true
         }
       },
@@ -33694,8 +33694,8 @@
             -66.5
           ],
           "color": "#ffcc88",
-          "intensity": 60,
-          "range": 28
+          "intensity": 120,
+          "range": 32
         }
       },
       "chamber_floor": {
@@ -33706,8 +33706,8 @@
             -66.5
           ],
           "color": "#ffd499",
-          "intensity": 50,
-          "range": 24
+          "intensity": 100,
+          "range": 28
         }
       },
       "chamber_wall_left": {
@@ -33718,8 +33718,8 @@
             -66.5
           ],
           "color": "#ffcc88",
-          "intensity": 45,
-          "range": 22
+          "intensity": 90,
+          "range": 26
         }
       },
       "chamber_wall_right": {
@@ -33730,8 +33730,8 @@
             -66.5
           ],
           "color": "#ffcc88",
-          "intensity": 45,
-          "range": 22
+          "intensity": 90,
+          "range": 26
         }
       },
       "chamber_front": {
@@ -33742,8 +33742,8 @@
             -64.5
           ],
           "color": "#ffcc88",
-          "intensity": 40,
-          "range": 20
+          "intensity": 80,
+          "range": 24
         }
       },
       "chamber_back": {
@@ -33754,14 +33754,14 @@
             -68.5
           ],
           "color": "#ffcc88",
-          "intensity": 40,
-          "range": 20
+          "intensity": 80,
+          "range": 24
         }
       },
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.18
+          "intensity": 0.14
         }
       }
     },

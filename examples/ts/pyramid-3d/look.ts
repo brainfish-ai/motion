@@ -279,67 +279,68 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 15.0, // Moderate torch for passages (torch alone with minimal ambient)
+        intensity: 13.0, // Lower torch for darker passages
         angle: 89,
-        penumbra: 0.70, // Higher falloff for darker passages
+        penumbra: 0.72, // High falloff for dark torchlit feel
         cast_shadows: true,
       },
     },
     // NO fills in passages or antechamber - torch and minimal ambient only
-    // King's Chamber - multiple strong lights positioned around z:-66.53 (camera at t80)
+    // King's Chamber - VERY strong lights positioned around z:-66.5 (camera at t80)
+    // Needs extreme intensity to overcome fog absorption over chamber distances
     chamber_center: {
       point: {
         position: [0, 5, -66.5] as Vec3, // Central overhead at camera location
         color: "#ffcc88" as Color,
-        intensity: 60.0, // Very strong for t80 interior
-        range: 28,
+        intensity: 120.0, // Extreme intensity to reach through fog
+        range: 32,
       },
     },
     chamber_floor: {
       point: {
         position: [0, 1.5, -66.5] as Vec3, // Floor level at camera
         color: "#ffd499" as Color,
-        intensity: 50.0, // Strong upward light
-        range: 24,
+        intensity: 100.0, // Extreme upward light
+        range: 28,
       },
     },
     chamber_wall_left: {
       point: {
         position: [-4, 3, -66.5] as Vec3, // Left wall at camera level
         color: "#ffcc88" as Color,
-        intensity: 45.0, // Strong side light
-        range: 22,
+        intensity: 90.0, // Extreme side light
+        range: 26,
       },
     },
     chamber_wall_right: {
       point: {
         position: [4, 3, -66.5] as Vec3, // Right wall at camera level
         color: "#ffcc88" as Color,
-        intensity: 45.0, // Strong side light
-        range: 22,
+        intensity: 90.0, // Extreme side light
+        range: 26,
       },
     },
     chamber_front: {
       point: {
         position: [0, 3, -64.5] as Vec3, // Front area (2m ahead of camera)
         color: "#ffcc88" as Color,
-        intensity: 40.0,
-        range: 20,
+        intensity: 80.0,
+        range: 24,
       },
     },
     chamber_back: {
       point: {
         position: [0, 3, -68.5] as Vec3, // Back area (2m behind camera)
         color: "#ffcc88" as Color,
-        intensity: 40.0,
-        range: 20,
+        intensity: 80.0,
+        range: 24,
       },
     },
     // Minimal ambient for night - torch does the work
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.18, // Low for torchlit night, high contrast
+        intensity: 0.14, // Very low for dark torchlit night, high contrast
       },
     },
   };
@@ -467,10 +468,10 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
     // reflections: "night" causes per-face red/green tint (renderer bug)
     // Using "none" to avoid the tint
     reflections: "none",
-    // Atmospheric fog - reduced density to avoid blocking King's Chamber lights
+    // Atmospheric fog - minimal density to allow King's Chamber lights through
     fog: {
       color: "#1a1410" as Color, // Dark warm fog
-      density: quality === "high" ? 0.08 : 0.10, // Reduced from 0.12/0.15
+      density: quality === "high" ? 0.05 : 0.07, // Minimal fog for King's Chamber
       scatter: quality === "high" ? 0.85 : 0.6, // Strong torch glow through fog
     },
   };
