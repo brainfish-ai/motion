@@ -32,9 +32,10 @@ import { BODY_PARTS, NECK, pipBodyNodes, pipEyesNode, pipHeadNodes, pipMaterials
 const FADE = 0.45;
 
 const nodes: Record<string, Node> = {
-  // Backdrop: a warm disc behind Pip and a soft round plinth.
-  sun: { transform: { position: [0.08, 1.02, -1.6], rotation: [90, 0, 0] }, mesh: { geometry: { cylinder: { radius: 1.05, height: 0.01, segments: 64 } }, material: "sun", cast_shadows: false, receive_shadows: false } },
-  plinth: { transform: { position: [0, -0.05, 0] }, mesh: { geometry: { cylinder: { radius: 0.62, height: 0.1, segments: 64 } }, material: "plinth", cast_shadows: false } },
+  // Backdrop: soft volumetric halo behind Pip, secondary glow, and elevated textured plinth
+  halo: { transform: { position: [0, 1.05, -1.65], rotation: [90, 0, 0] }, mesh: { geometry: { cylinder: { radius: 1.3, height: 0.01, segments: 96 } }, material: "halo", cast_shadows: false, receive_shadows: false } },
+  glow: { transform: { position: [0.15, 0.95, -1.68], rotation: [90, 0, 0] }, mesh: { geometry: { cylinder: { radius: 0.65, height: 0.01, segments: 64 } }, material: "glow", cast_shadows: false, receive_shadows: false } },
+  plinth: { transform: { position: [0, -0.045, 0] }, mesh: { geometry: { cylinder: { radius: 0.68, height: 0.12, segments: 72 } }, material: "plinth", cast_shadows: false } },
 
   // What the pointer moves (see `pointer`): empties in front of Pip.
   look_target: { transform: { position: [0, 1.25, 1.6] } },
@@ -52,24 +53,31 @@ const nodes: Record<string, Node> = {
 
 const materials: Record<string, Material> = {
   ...pipMaterials,
-  plinth: { color: "#e2c4b2", roughness: 0.8 },
-  sun: { color: "#9fd0e6", unlit: true },
+  plinth: { color: "#d4b8a4", roughness: 0.75, metalness: 0.05, map: { repeat: [4, 4] } },
+  halo: { color: "#a8d8f2", emissive: "#b5e0f8", emissive_intensity: 0.9, unlit: true },
+  glow: { color: "#ffecd2", emissive: "#ffecd2", emissive_intensity: 1.6, unlit: true },
 };
 
 export const scene = defineScene({
   canvas: { width: 1600, height: 1000, fps: 60 },
   camera: { position: [0, 1.0, 3.9], target: [0, 0.8, 0], fov: 30 },
   environment: {
-    background: { radial_gradient: { inner: "#fbeee2", outer: "#e6cbb9" } },
+    background: { radial_gradient: { inner: "#fff5e6", outer: "#e8d4bd" } },
     reflections: "studio",
   },
   lighting: {
     rig: "studio_soft",
-    rig_intensity: 0.85,
-    shadows: { softness: 2.2, strength: 0.55 },
+    rig_intensity: 0.65,
+    shadows: { softness: 2.8, strength: 0.72, cascades: 2 },
     lights: {
-      key: { directional: { direction: [-0.5, -1, -0.7], intensity: 1.25, color: "#fff1e2", cast_shadows: true } },
-      rim: { directional: { direction: [0.8, -0.3, 1], intensity: 0.9, color: "#d9c8ff" } },
+      // Warm key from upper left with strong shadows for depth
+      key: { directional: { direction: [-0.6, -1, -0.5], intensity: 2.4, color: "#fff4e0", cast_shadows: true } },
+      // Cool fill from the right for dimension
+      fill: { directional: { direction: [0.7, -0.2, -0.4], intensity: 0.95, color: "#c2d5ff" } },
+      // Stronger rim from behind for silhouette definition
+      rim: { directional: { direction: [0.4, -0.3, 1], intensity: 1.5, color: "#ffdeb8" } },
+      // Subtle accent from below to lift shadows
+      bounce: { directional: { direction: [0, 1, 0.3], intensity: 0.4, color: "#f5e6d3" } },
     },
   },
   materials,
@@ -79,10 +87,15 @@ export const scene = defineScene({
   timeline: { duration: 600 },
   post: {
     tone_mapping: "agx",
-    exposure: 0,
+    exposure: 0.08,
     msaa: 4,
-    vignette: 0.18,
-    grade: { contrast: 1.08, saturation: 1.18 },
+    bloom: 0.22,
+    bloom_threshold: 1.3,
+    bloom_radius: 0.65,
+    vignette: 0.14,
+    mist: 0.05,
+    grade: { contrast: 1.12, saturation: 1.28, temperature: 0.04, shadows: "#4a5878", highlights: "#fff0d8", split: 0.3 },
+    grain: 0.015,
   },
 });
 

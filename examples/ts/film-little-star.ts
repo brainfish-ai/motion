@@ -163,46 +163,52 @@ const short = film({
   seed: 7,
   canvas: { width: 1920, height: 1080, fps: 30 },
   environment: {
-    background: { sky: { zenith: "#4b95e6", horizon: "#ffe2c2", ground: "#7aa860", sun: { azimuth: 140, elevation: 30, size: 1.1, intensity: 3, glow: 0.5, color: "#fff0d0" }, clouds: { coverage: 0.42, speed: 0.012, underlight: "#ffe0bc", shade: "#a9b9da" }, haze: 0.2 } },
+    background: { sky: { zenith: "#4a98ea", horizon: "#ffe8c8", ground: "#82b068", sun: { azimuth: 138, elevation: 32, size: 1.2, intensity: 3.6, glow: 0.65, color: "#fff4d4" }, clouds: { coverage: 0.48, speed: 0.014, underlight: "#ffe4c0", shade: "#adbde2" }, haze: 0.28 } },
     reflections: "sky",
-    fog: { density: 0.004, color: "#e4ecf6" },
+    fog: { density: 0.0055, color: "#e8f0f8" },
   },
   lighting: {
     rig: "studio_soft",
-    rig_intensity: 0.45,
-    shadows: { softness: 3, strength: 0.62, cascades: 2, distance: 40 },
+    rig_intensity: 0.38,
+    shadows: { softness: 3.5, strength: 0.75, cascades: 3, distance: 50 },
     lights: {
-      // Warm sun from the top left of frame, a gentle warm rim from behind, a sky-blue fill.
-      sun: { directional: { direction: [0.55, -0.72, -0.42], intensity: 2.7, color: "#fff0d2", cast_shadows: true } },
-      rim: { directional: { direction: [-0.35, -0.35, 0.87], intensity: 1.0, color: "#ffdcae" } },
-      fill: { ambient: { intensity: 0.55, color: "#c2daff" } },
+      // Golden-hour sun from upper left with strong shadows for depth
+      sun: { directional: { direction: [0.58, -0.75, -0.4], intensity: 3.2, color: "#fff6d6", cast_shadows: true } },
+      // Warmer rim from behind for silhouette glow
+      rim: { directional: { direction: [-0.32, -0.4, 0.88], intensity: 1.4, color: "#ffe0b4" } },
+      // Sky-blue fill with more intensity for depth
+      fill: { ambient: { intensity: 0.68, color: "#b8d6ff" } },
+      // Soft bounce from ground for lift
+      bounce: { directional: { direction: [0.2, 0.9, 0.3], intensity: 0.5, color: "#c8e8a8" } },
     },
   },
   materials: {
     ...foxMaterials,
     ...storybookMaterials,
-    star_eye: { color: "#2a1a10", roughness: 0.2, clearcoat: 1 },
-    ...Object.fromEntries([25, 30, 40, 80, 160].map((g) => [`star_${g}`, { color: "#ffe9a8", emissive: "#ffcf5c", emissive_intensity: g / 10, roughness: 0.4 } satisfies Material])),
-    hills: { color: "#9fcf86", roughness: 1 },
+    star_eye: { color: "#2d1c12", roughness: 0.16, clearcoat: 1, clearcoat_roughness: 0.04 },
+    ...Object.fromEntries([25, 30, 40, 80, 160].map((g) => [`star_${g}`, { color: "#ffeeb0", emissive: "#ffd458", emissive_intensity: (g / 10) * 1.2, roughness: 0.35, metalness: 0.05 } satisfies Material])),
+    hills: { color: "#a2d58e", roughness: 0.98, sheen: 0.15, sheen_color: "#c8f0b8" },
   },
-  // In every shot: soft far hills, drifting pollen and the focus empty.
+  // In every shot: layered far hills with atmospheric perspective, enhanced pollen particles and the focus empty.
   nodes: {
-    far_hills0: { transform: { position: [-40, -14, -90], scale: [1.6, 0.6, 1] }, mesh: { geometry: { sphere: { radius: 30, segments: 48 } }, material: "hills", cast_shadows: false } },
-    far_hills1: { transform: { position: [35, -18, -100], scale: [1.8, 0.65, 1] }, mesh: { geometry: { sphere: { radius: 32, segments: 48 } }, material: "hills", cast_shadows: false } },
-    pollen: { transform: { position: [0, 1.0, 0] }, particles: { preset: "embers", emitter: { box: { size: [9, 1.6, 7] } }, count: 50, size: 0.02, lifetime: 5, speed: 0.08, gravity: [0, 0.01, 0], colors: ["#fff8dc", "#fff0b0"], glow: 1.5 } },
+    far_hills0: { transform: { position: [-40, -14, -90], scale: [1.6, 0.6, 1] }, mesh: { geometry: { sphere: { radius: 30, segments: 48 } }, material: "hills", cast_shadows: false }, opacity: 0.85 },
+    far_hills1: { transform: { position: [35, -18, -100], scale: [1.8, 0.65, 1] }, mesh: { geometry: { sphere: { radius: 32, segments: 48 } }, material: "hills", cast_shadows: false }, opacity: 0.78 },
+    far_hills2: { transform: { position: [10, -20, -120], scale: [2.0, 0.7, 1.2] }, mesh: { geometry: { sphere: { radius: 35, segments: 48 } }, material: "hills", cast_shadows: false }, opacity: 0.62 },
+    pollen: { transform: { position: [0, 1.0, 0] }, particles: { preset: "embers", emitter: { box: { size: [12, 2.0, 9] } }, count: 72, size: 0.025, lifetime: 6, speed: 0.09, gravity: [0, 0.015, 0], colors: ["#fff8dc", "#fff4b8", "#ffe098"], glow: 1.8 } },
+    fireflies: { transform: { position: [0, 0.8, 0] }, particles: { preset: "sparkles", emitter: { box: { size: [10, 1.5, 8] } }, count: 28, size: 0.018, lifetime: 4, speed: 0.05, colors: ["#f8e8b8", "#f0d890"], glow: 2.4 } },
     focus: { transform: { position: PIP_HEAD } },
   },
   post: {
     tone_mapping: "agx",
-    exposure: 0.15,
-    bloom: 0.35,
-    bloom_threshold: 1.1,
-    bloom_radius: 0.6,
-    mist: 0.1,
-    grade: { contrast: 1.07, saturation: 1.2, temperature: 0.06, shadows: "#5a6aa8", highlights: "#ffe2b8", split: 0.25 },
-    dof: { focus: "focus", aperture: 2.2, max_blur: 0.014 },
-    vignette: 0.16,
-    grain: 0.02,
+    exposure: 0.18,
+    bloom: 0.42,
+    bloom_threshold: 1.05,
+    bloom_radius: 0.7,
+    mist: 0.14,
+    grade: { contrast: 1.11, saturation: 1.32, temperature: 0.08, shadows: "#5468a0", highlights: "#ffe8c0", split: 0.28 },
+    dof: { focus: "focus", aperture: 2.0, max_blur: 0.016 },
+    vignette: 0.18,
+    grain: 0.025,
     msaa: 4,
   },
   sequences: [
