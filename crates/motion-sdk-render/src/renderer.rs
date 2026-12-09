@@ -1861,15 +1861,6 @@ impl Renderer {
         let w = depth_texture.width();
         let h = depth_texture.height();
 
-        eprintln!(
-            "Reading depth: {}x{}, format={:?}, usage={:?}, samples={}",
-            w,
-            h,
-            depth_texture.format(),
-            depth_texture.usage(),
-            depth_texture.sample_count()
-        );
-
         const ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let bpp = 4; // f32 = 4 bytes
         let padded_bytes_per_row = ((w * bpp + ALIGN - 1) / ALIGN) * ALIGN;
