@@ -33680,9 +33680,9 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 15,
+          "intensity": 18,
           "angle": 89,
-          "penumbra": 0.7,
+          "penumbra": 0.65,
           "cast_shadows": true
         }
       },
@@ -33754,8 +33754,8 @@
             -72
           ],
           "color": "#ffcc88",
-          "intensity": 25,
-          "range": 20
+          "intensity": 35,
+          "range": 22
         }
       },
       "chamber_sarcophagus": {
@@ -33766,8 +33766,8 @@
             -72
           ],
           "color": "#ffd499",
-          "intensity": 20,
-          "range": 12
+          "intensity": 28,
+          "range": 14
         }
       },
       "chamber_wall_1": {
@@ -33778,8 +33778,8 @@
             -70
           ],
           "color": "#ffcc88",
-          "intensity": 15,
-          "range": 14
+          "intensity": 20,
+          "range": 16
         }
       },
       "chamber_wall_2": {
@@ -33790,14 +33790,14 @@
             -70
           ],
           "color": "#ffcc88",
-          "intensity": 15,
-          "range": 14
+          "intensity": 20,
+          "range": 16
         }
       },
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.15
+          "intensity": 0.22
         }
       }
     },
@@ -33822,15 +33822,15 @@
     "far": 150
   },
   "post": {
-    "bloom": 0.25,
-    "vignette": 0.5,
+    "bloom": 0.3,
+    "vignette": 0.45,
     "grain": 0.06,
     "msaa": 4,
-    "exposure": 1.4,
+    "exposure": 1.65,
     "grade": {
-      "contrast": 1.8,
-      "saturation": 0.8,
-      "temperature": 0.95,
+      "contrast": 1.65,
+      "saturation": 0.82,
+      "temperature": 0.98,
       "tint": 0,
       "split": 0
     }

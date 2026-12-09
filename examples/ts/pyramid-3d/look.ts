@@ -279,9 +279,9 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 15.0, // Increased for passages
+        intensity: 18.0, // Strong torch for passage illumination
         angle: 89,
-        penumbra: 0.7, // More falloff for torch pool effect
+        penumbra: 0.65, // Moderate falloff for good reach
         cast_shadows: true,
       },
     },
@@ -333,39 +333,39 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       point: {
         position: [0, 5, -72] as Vec3, // Moved deeper from -66
         color: "#ffcc88" as Color,
-        intensity: 25.0, // Increased from 20.0 for t80
-        range: 20, // Increased from 18
+        intensity: 35.0, // Increased for t80 interior
+        range: 22,
       },
     },
     chamber_sarcophagus: {
       point: {
         position: [-2, 2.5, -72] as Vec3, // Moved deeper from -66
         color: "#ffd499" as Color,
-        intensity: 20.0, // Increased from 15.0
-        range: 12, // Increased from 10
+        intensity: 28.0, // Increased for t80 interior
+        range: 14,
       },
     },
     chamber_wall_1: {
       point: {
         position: [-4, 4, -70] as Vec3, // Moved deeper from -64
         color: "#ffcc88" as Color,
-        intensity: 15.0, // Increased from 12.0
-        range: 14, // Increased from 12
+        intensity: 20.0, // Increased for t80 interior
+        range: 16,
       },
     },
     chamber_wall_2: {
       point: {
         position: [4, 4, -70] as Vec3, // Moved deeper from -64
         color: "#ffcc88" as Color,
-        intensity: 15.0, // Increased from 12.0
-        range: 14, // Increased from 12
+        intensity: 20.0, // Increased for t80 interior
+        range: 16,
       },
     },
     // Minimal ambient for night - torch does the work
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.15, // Reduced from 0.25 for higher contrast in passages
+        intensity: 0.22, // Balanced for contrast without crushing blacks (p5=0)
       },
     },
   };
@@ -507,15 +507,15 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.25 : 0.15, // Reduced bloom to avoid flat orange
-    vignette: 0.5, // Stronger darkening at edges for torchlit feel
+    bloom: quality === "high" ? 0.30 : 0.18, // Moderate bloom
+    vignette: 0.45, // Moderate darkening at edges
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.4, // Reduced from 2.0 - measurements show it's lifting shadows too much
+    exposure: 1.65, // Balanced between 1.4 (too dark) and 2.0 (too bright)
     grade: {
-      contrast: 1.8, // Increased from 1.5 for more definition between light and dark
-      saturation: 0.80, // Slightly more desaturation
-      temperature: 0.95, // Slightly cooler to avoid flat orange
+      contrast: 1.65, // Moderate contrast for definition without crushing
+      saturation: 0.82, // Moderate desaturation
+      temperature: 0.98, // Near-neutral to avoid flat orange
       tint: 0,
       split: 0,
     },
