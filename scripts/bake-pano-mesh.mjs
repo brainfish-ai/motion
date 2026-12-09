@@ -272,7 +272,7 @@ function writeGLB(geometry, outputPath) {
   const jsonStr = JSON.stringify(gltf);
   const jsonBuf = Buffer.from(jsonStr);
   const jsonLen = align(jsonBuf.length);
-  const jsonChunk = Buffer.alloc(jsonLen);
+  const jsonChunk = Buffer.alloc(jsonLen, 0x20); // Pad JSON with spaces (glTF spec requirement)
   jsonBuf.copy(jsonChunk);
   
   // Binary chunk
