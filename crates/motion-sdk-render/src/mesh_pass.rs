@@ -4530,8 +4530,11 @@ fn build_pipelines(
     wgpu::RenderPipeline,
     wgpu::RenderPipeline,
 ) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     let pipeline = |blend: bool, outline: bool| {
-        mesh_pipeline(device, module, pl, samples, blend, outline, false, false)
+        mesh_pipeline(
+            device, module, pl, samples, blend, outline, false, false, false,
+        )
     };
     (
         pipeline(false, false),
@@ -4547,9 +4550,12 @@ fn build_matte_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(device, module, pl, samples, false, false, true, false),
-        mesh_pipeline(device, module, pl, samples, true, false, true, false),
+        mesh_pipeline(
+            device, module, pl, samples, false, false, true, false, false,
+        ),
+        mesh_pipeline(device, module, pl, samples, true, false, true, false, false),
     )
 }
 
@@ -4561,9 +4567,14 @@ fn build_surface_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(device, module, pl, samples, false, false, false, false),
-        mesh_pipeline(device, module, pl, samples, true, false, false, false),
+        mesh_pipeline(
+            device, module, pl, samples, false, false, false, false, false,
+        ),
+        mesh_pipeline(
+            device, module, pl, samples, true, false, false, false, false,
+        ),
     )
 }
 
@@ -4575,8 +4586,11 @@ fn build_cutout_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(device, module, pl, samples, false, false, false, true),
+        mesh_pipeline(
+            device, module, pl, samples, false, false, false, true, false,
+        ),
         build_shadow_pipeline(device, module, pl, true),
     )
 }
@@ -4591,6 +4605,7 @@ fn mesh_pipeline(
     outline: bool,
     matte: bool,
     two_sided: bool,
+    motion_blur_mrt: bool,
 ) -> wgpu::RenderPipeline {
     let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 13 => Float32x2, 14 => Float32x4];
     {
@@ -4654,7 +4669,7 @@ fn mesh_pipeline(
                         blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                         write_mask: wgpu::ColorWrites::ALL,
                     })]
-                } else {
+                } else if motion_blur_mrt {
                     // fs_matte and fs_mesh return FsOut with color + velocity
                     &[
                         Some(wgpu::ColorTargetState {
@@ -4668,6 +4683,13 @@ fn mesh_pipeline(
                             write_mask: wgpu::ColorWrites::ALL,
                         }),
                     ]
+                } else {
+                    // Motion blur disabled: only color output
+                    &[Some(wgpu::ColorTargetState {
+                        format: HDR_FORMAT,
+                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })]
                 },
             }),
             multiview_mask: None,
