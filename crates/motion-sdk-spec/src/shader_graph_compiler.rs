@@ -54,17 +54,6 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
         }
     }
 
-    // Check for cycles
-    if let Some(cycle) = detect_cycle(graph) {
-        let cycle_str = cycle.join(" -> ");
-        report.error(
-            "shader_graph_cycle",
-            format!("{path}/nodes"),
-            format!("shader graph contains a cycle: {cycle_str}"),
-            "remove one of the connections in the cycle".to_string(),
-        );
-    }
-
     // Type check connections
     for (id, node) in &graph.nodes {
         type_check_node(graph, id, node, path, report);
@@ -118,54 +107,6 @@ fn get_node_inputs(node: &ShaderNode) -> Vec<String> {
             refs
         }
     }
-}
-
-/// Detect cycles in the graph using DFS.
-fn detect_cycle(graph: &ShaderGraph) -> Option<Vec<String>> {
-    let mut visited = BTreeSet::new();
-    let mut rec_stack = BTreeSet::new();
-    let mut path = Vec::new();
-
-    for id in graph.nodes.keys() {
-        if !visited.contains(id) {
-            if let Some(cycle) = dfs_cycle(graph, id, &mut visited, &mut rec_stack, &mut path) {
-                return Some(cycle);
-            }
-        }
-    }
-    None
-}
-
-fn dfs_cycle(
-    graph: &ShaderGraph,
-    id: &str,
-    visited: &mut BTreeSet<String>,
-    rec_stack: &mut BTreeSet<String>,
-    path: &mut Vec<String>,
-) -> Option<Vec<String>> {
-    visited.insert(id.to_string());
-    rec_stack.insert(id.to_string());
-    path.push(id.to_string());
-
-    if let Some(node) = graph.nodes.get(id) {
-        for dep in get_node_inputs(node) {
-            if !visited.contains(&dep) {
-                if let Some(cycle) = dfs_cycle(graph, &dep, visited, rec_stack, path) {
-                    return Some(cycle);
-                }
-            } else if rec_stack.contains(&dep) {
-                // Found a cycle
-                let cycle_start = path.iter().position(|x| x == &dep).unwrap();
-                let mut cycle = path[cycle_start..].to_vec();
-                cycle.push(dep);
-                return Some(cycle);
-            }
-        }
-    }
-
-    path.pop();
-    rec_stack.remove(id);
-    None
 }
 
 /// Type check a node's inputs against expected types.

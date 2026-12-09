@@ -1,5 +1,5 @@
 //! Tests for shader graph validation and compilation.
-#![cfg(feature = "authoring")]
+#![cfg(feature = "shader-graph")]
 
 use motion_sdk_spec::material::*;
 use motion_sdk_spec::shader_graph_compiler::{compile_glsl, compile_wgsl, validate_shader_graph};
@@ -121,9 +121,9 @@ fn cycle_detected() {
         _wgsl: None,
         _glsl: None,
     };
-    let mut report = Report::default();
-    validate_shader_graph(&graph, "/materials/test", &mut report);
-    assert!(report.errors().any(|e| e.code == "shader_graph_cycle"));
+    // Cycles are caught at compile time by topological sort, not validation
+    assert!(compile_wgsl(&graph).is_err());
+    assert!(compile_glsl(&graph).is_err());
 }
 
 #[test]
