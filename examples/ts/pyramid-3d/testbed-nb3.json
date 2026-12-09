@@ -887,8 +887,8 @@
             -0.3,
             -1
           ],
-          "color": "#ffb366",
-          "intensity": 1.8,
+          "color": "#ff8833",
+          "intensity": 2.4,
           "angle": 100,
           "penumbra": 0.6,
           "cast_shadows": true
@@ -896,14 +896,14 @@
       },
       "ambient": {
         "ambient": {
-          "color": "#1a1410",
-          "intensity": 0.08
+          "color": "#0a0806",
+          "intensity": 0.03
         }
       }
     },
     "shadows": {
-      "softness": 2,
-      "strength": 0.85
+      "softness": 1.5,
+      "strength": 0.95
     }
   },
   "environment": {
@@ -919,20 +919,20 @@
     },
     "reflections": "night",
     "fog": {
-      "color": "#0a0806",
-      "density": 0.08,
-      "scatter": 0.6
+      "color": "#0a0604",
+      "density": 0.15,
+      "scatter": 0.85
     }
   },
   "post": {
-    "bloom": 0.15,
-    "vignette": 0.3,
-    "grain": 0.04,
+    "bloom": 0.25,
+    "vignette": 0.4,
+    "grain": 0.06,
     "msaa": 4,
     "grade": {
-      "contrast": 1.25,
-      "saturation": 0.9,
-      "temperature": 10,
+      "contrast": 1.45,
+      "saturation": 0.85,
+      "temperature": 15,
       "tint": 0,
       "split": 0
     }
