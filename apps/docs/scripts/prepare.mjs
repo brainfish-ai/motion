@@ -95,6 +95,8 @@ for (const demo of demos) {
   // Pointer follow and mood buttons (lib/live.ts): `pointer` and `actions` exports.
   if (mod.pointer && typeof mod.pointer === "object") write(`demos/${demo.id}.pointer.json`, JSON.stringify(mod.pointer))
   if (mod.actions && typeof mod.actions === "object") write(`demos/${demo.id}.actions.json`, JSON.stringify(mod.actions))
+  // First-person walk (lib/walk.ts): the `walk` export.
+  if (mod.walk && typeof mod.walk === "object") write(`demos/${demo.id}.walk.json`, JSON.stringify(mod.walk))
   // Films (film() from @motion-sdk/scene/film): the shot and beat strip reads the `timeline` export.
   if (demo.film) {
     if (!mod.timeline || typeof mod.timeline !== "object") throw new Error(`examples/ts/${demo.id}.ts is a film demo but has no \`timeline\` export`)

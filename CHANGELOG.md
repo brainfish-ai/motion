@@ -6,7 +6,7 @@ Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a ch
 
 ### Added: Pyramid torch walk demo
 
-- `/demos/pyramid-torch-walk`: a first-person, torch-lit walk into the Great Pyramid of Giza as it stood newly finished (about 2560 BCE), on the real route at the published sizes, from the north face at night to the coffer in the King's Chamber. Stone, sky and flame images from Nano Banana 3 and an original Eleven Music score; prompts in `apps/docs/public/showcase/pyramid-torch-walk/LICENSE.md`. No engine changes.
+- `/demos/pyramid-torch-walk`: a first-person, torch-lit walk into the Great Pyramid of Giza as it stood newly finished (about 2560 BCE, before the burial), on the real route from the north face at night to the coffer in the King's Chamber. Each stage is a photographic Nano Banana 3 plate turned into a depth mesh plus a tangent-space normal map by `examples/gen/gen_pyramid_plates.py`, relit by the flickering torch the viewer carries. The demo page autoplays the scripted 58 s walk with an original Eleven Music score; drag or any arrow / WASD key takes over (`apps/docs/lib/walk.ts`, driven by the new `walk` export written to `demos/<id>.walk.json`). Prompts in `apps/docs/public/showcase/pyramid-torch-walk/LICENSE.md`. No engine changes.
 - The demo stage plays a demo's `music` (a new optional field in `apps/docs/lib/demos.mjs`) in step with the scene, behind a Sound button that starts off.
 
 ## 0.1.6 (2026-12-09)
