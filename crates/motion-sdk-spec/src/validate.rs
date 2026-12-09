@@ -1779,32 +1779,36 @@ fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
         0.0,
         10.0,
     );
-    match b.shape {
-        Some(crate::BodyShape::Sphere { radius }) => cx.positive(
-            format!("{base}/shape/sphere/radius"),
-            "radius",
-            radius as f64,
-        ),
-        Some(crate::BodyShape::Box { size }) => cx.positive(
-            format!("{base}/shape/box/size"),
+    if let Some(shape) = &b.shape {
+        check_body_shape(cx, shape, format!("{base}/shape"));
+    }
+}
+
+/// A `body.shape` or path `collider`: positive extents.
+fn check_body_shape(cx: &mut Ctx, shape: &crate::BodyShape, base: String) {
+    match *shape {
+        crate::BodyShape::Sphere { radius } => {
+            cx.positive(format!("{base}/sphere/radius"), "radius", radius as f64)
+        }
+        crate::BodyShape::Box { size } => cx.positive(
+            format!("{base}/box/size"),
             "box size",
             size.iter().copied().fold(f32::INFINITY, f32::min) as f64,
         ),
-        Some(crate::BodyShape::Capsule { radius, length }) => {
+        crate::BodyShape::Capsule { radius, length } => {
             cx.positive(
-                format!("{base}/shape/capsule/radius"),
+                format!("{base}/capsule/radius"),
                 "capsule radius",
                 radius as f64,
             );
             cx.range(
-                format!("{base}/shape/capsule/length"),
+                format!("{base}/capsule/length"),
                 "capsule length",
                 length as f64,
                 0.0,
                 1e4,
             );
         }
-        None => {}
     }
 }
 
@@ -2680,6 +2684,22 @@ fn check_nodes(cx: &mut Ctx) {
     }
 }
 
+#[cfg(feature = "authoring")]
+/// Whether `id` or one of its descendants can collide in an `overlap` /
+/// `contact` trigger: an explicit `body.shape`, a mesh, or path copies with a
+/// `collider` (path copies without one are skipped).
+fn has_collider(scene: &Scene, id: &str) -> bool {
+    scene.nodes.iter().any(|(nid, n)| {
+        (nid == id || scene.ancestors(nid).contains(&id))
+            && (n.body.as_ref().is_some_and(|b| b.shape.is_some())
+                || n.mesh.as_ref().is_some_and(|m| match &m.instances {
+                    None => true,
+                    Some(Instances::Path(p)) => p.collider.is_some(),
+                    Some(_) => false,
+                }))
+    })
+}
+
 fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
     let n = inst.count();
     if n == 0 {
@@ -2738,6 +2758,10 @@ fn check_instances(cx: &mut Ctx, inst: &Instances, base: String) {
                 0.9,
             );
             check_motion(cx, &format!("{base}/path"), p.brake, p.gap, &p.stops, len);
+            #[cfg(feature = "authoring")]
+            if let Some(c) = &p.collider {
+                check_body_shape(cx, c, format!("{base}/path/collider"));
+            }
         }
         Instances::OnTerrain(t) => {
             let b = format!("{base}/on_terrain");
@@ -3627,6 +3651,38 @@ fn check_state_machines(cx: &mut Ctx) {
                     );
                 }
             }
+            #[cfg(feature = "authoring")]
+            if let Some((a, b, _)) = tr.trigger.collision() {
+                let kind = if matches!(tr.trigger, Trigger::Overlap { .. }) {
+                    "overlap"
+                } else {
+                    "contact"
+                };
+                for (field, id) in [("a", a), ("b", b)] {
+                    let path = format!("{tb}/trigger/{kind}/{field}");
+                    if !scene.nodes.contains_key(id) {
+                        let fix = cx.suggest_node(id);
+                        cx.dangling(path, format!("trigger node `{id}` does not exist"), fix);
+                    } else if !has_collider(scene, id) {
+                        cx.report.warn(
+                            "no_collider",
+                            path,
+                            format!("`{id}` and its children have nothing to collide with, so this trigger never fires"),
+                            "give it a mesh or a body.shape; path copies need instances.path.collider (other instance layouts do not collide)",
+                        );
+                    }
+                }
+                if a == b {
+                    cx.report.warn(
+                        "self_collision",
+                        format!("{tb}/trigger/{kind}"),
+                        format!(
+                            "`{a}` is tested against itself, so this trigger fires on every frame"
+                        ),
+                        "name two different nodes",
+                    );
+                }
+            }
             match &tr.trigger {
                 Trigger::Scroll { min, max } => {
                     cx.range(
@@ -3880,6 +3936,97 @@ mod tests {
 
     fn issues(v: Value, mode: Mode) -> Vec<Issue> {
         validate_value(&v, mode).report.issues
+    }
+
+    fn trigger_scene(trigger: Value, crates: Value) -> Value {
+        json!({
+            "paths": {"lane": {"polyline": {"points": [[0, 0, -10], [0, 0, 10]]}}},
+            "nodes": {
+                "player": {"mesh": {"geometry": {"box": {}}}},
+                "crates": crates,
+                "empty": {}
+            },
+            "state_machines": {"game": {"initial": "run", "states": {"run": {}, "hit": {}},
+                "transitions": [{"from": "run", "to": "hit", "trigger": trigger}]}}
+        })
+    }
+
+    #[test]
+    fn collision_triggers_validate() {
+        let crates = json!({"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "lane", "count": 3, "collider": {"box": {"size": [1, 1, 1]}}}}}});
+        let clean = trigger_scene(
+            json!({"overlap": {"a": "player", "b": "crates"}}),
+            crates.clone(),
+        );
+        assert!(issues(clean, Mode::Final).is_empty());
+        let contact = trigger_scene(
+            json!({"contact": {"a": "player", "b": "crates", "distance": 0.1}}),
+            crates.clone(),
+        );
+        assert!(issues(contact, Mode::Final).is_empty());
+
+        let missing = issues(
+            trigger_scene(
+                json!({"overlap": {"a": "player", "b": "crate"}}),
+                crates.clone(),
+            ),
+            Mode::Final,
+        );
+        assert!(
+            missing.iter().any(|i| i.code == "dangling_ref"
+                && i.path == "/state_machines/game/transitions/0/trigger/overlap/b"),
+            "{missing:?}"
+        );
+
+        let nothing = issues(
+            trigger_scene(
+                json!({"overlap": {"a": "empty", "b": "crates"}}),
+                crates.clone(),
+            ),
+            Mode::Final,
+        );
+        assert!(
+            nothing
+                .iter()
+                .any(|i| i.code == "no_collider" && i.path.ends_with("/overlap/a")),
+            "{nothing:?}"
+        );
+
+        // Path copies without a collider are never tested.
+        let bare = json!({"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "lane", "count": 3}}}});
+        let no_collider = issues(
+            trigger_scene(json!({"overlap": {"a": "player", "b": "crates"}}), bare),
+            Mode::Final,
+        );
+        assert!(
+            no_collider
+                .iter()
+                .any(|i| i.code == "no_collider" && i.path.ends_with("/overlap/b")),
+            "{no_collider:?}"
+        );
+
+        let selfie = issues(
+            trigger_scene(
+                json!({"overlap": {"a": "player", "b": "player"}}),
+                crates.clone(),
+            ),
+            Mode::Final,
+        );
+        assert!(
+            selfie.iter().any(|i| i.code == "self_collision"),
+            "{selfie:?}"
+        );
+
+        let bad = json!({"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "lane", "count": 3, "collider": {"sphere": {"radius": 0}}}}}});
+        let bad = issues(
+            trigger_scene(json!({"overlap": {"a": "player", "b": "crates"}}), bad),
+            Mode::Final,
+        );
+        assert!(
+            bad.iter()
+                .any(|i| i.path.ends_with("/instances/path/collider/sphere/radius")),
+            "{bad:?}"
+        );
     }
 
     #[test]

@@ -136,7 +136,7 @@ In TypeScript, `walk()` keys a whole walk (side, front or three-quarter): the fo
 
 ## Interaction
 
-`state_machines` switch between states on triggers: `hover_enter`, `hover_leave`, `click`, `scroll`, `in_view`, `after`, `key`, `event` and `clip_end`. A state plays a `clip` (a named set of tracks in `clips`), applies property values with `set`, or maps scroll to a clip with `scrub`. See `examples/interactive-state-machine.json`.
+`state_machines` switch between states on triggers: `hover_enter`, `hover_leave`, `click`, `scroll`, `in_view`, `after`, `key`, `event`, `clip_end`, and the collision triggers `overlap` and `contact` (`{"overlap": {"a": "player", "b": "crates"}}`: fires when the two nodes' mesh or `body.shape` colliders meet on an evaluated frame; path copies need `instances.path.collider`; `contact` adds a `distance` and suits baked rigid bodies). No simulation, so it stays deterministic and scrubbable. A state plays a `clip` (a named set of tracks in `clips`), applies property values with `set`, or maps scroll to a clip with `scrub`. See `examples/interactive-state-machine.json`.
 
 ## Checks
 

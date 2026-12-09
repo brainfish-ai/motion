@@ -7,7 +7,7 @@
  * the whole city in a handful of instanced draw calls.
  */
 import type { Color, Geometry, Material, Mesh, Node, Scene, Vec3 } from "@motion-sdk/scene";
-import { BLOCK, LANE, N, NEON, ROAD, SIZE, WALK, type City } from "./city";
+import { BLOCK, LANE, N, NEON, ROAD, SIZE, WALK, lampPosts, type City } from "./city";
 
 type V3 = Vec3;
 
@@ -108,12 +108,7 @@ export function buildScene(city: City, seed = city.seed): Scene {
     });
     // Street lamps on the four corners.
     let q = 0;
-    for (const [lx, lz] of [
-      [o.x0 + 1, o.z0 + 1],
-      [o.x1 - 1, o.z0 + 1],
-      [o.x0 + 1, o.z1 - 1],
-      [o.x1 - 1, o.z1 - 1],
-    ]) {
+    for (const [lx, lz] of lampPosts(o)) {
       nodes[`${id}_pole${q}`] = n([lx, 2.4, lz], [0.18, 4.8, 0.18], "metal");
       nodes[`${id}_lamp${q++}`] = n([lx, 4.9, lz], [0.7, 0.25, 0.7], "lamp", { mesh: mesh("lamp", BOX, false) });
     }

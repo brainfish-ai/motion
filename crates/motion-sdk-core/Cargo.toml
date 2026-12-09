@@ -14,6 +14,9 @@ motion-sdk-spec.workspace = true
 glam.workspace = true
 
 [features]
+# `overlap` / `contact` state-machine triggers and path-copy colliders
+# (authoring spec). Left out of the lean browser player.
+contact = ["motion-sdk-spec/authoring"]
 # Rigid-body physics (`body` on nodes). The lean browser player leaves it
 # out; authoring, WebGL and native builds have it.
 physics = ["motion-sdk-spec/authoring"]

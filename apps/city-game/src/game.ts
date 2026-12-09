@@ -6,7 +6,7 @@
  */
 import { BLOCK, LANE, N, ROAD, SIZE, generateCity, type City } from "./city";
 import { BRAKE, DOWN, ENTER, HORN, LEFT, RIGHT, RUN, UP, type Sample } from "./input";
-import { CAR, DT, collideCars, forwardSpeed, makeCar, pushOut, speed, stepCar, type Car } from "./physics";
+import { DT, collideCarWorld, collideCars, forwardSpeed, makeCar, pushOut, pushOutOfCar, speed, stepCar, type Car } from "./physics";
 import { Peds } from "./peds";
 import { Missions } from "./missions";
 import { CRIME, Police } from "./police";
@@ -197,7 +197,13 @@ export class Game {
         const b = this.cars[j];
         if (!b.active) continue;
         if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6) continue;
+        const [ax0, az0, bx0, bz0] = [a.x, a.z, b.x, b.z];
         const hit = collideCars(a, b);
+        if (hit >= 0 && (a.x !== ax0 || b.x !== bx0 || a.z !== az0 || b.z !== bz0)) {
+          // A shove can push a car into a wall: settle both against the world straight away.
+          collideCarWorld(a, this.city);
+          collideCarWorld(b, this.city);
+        }
         const mine = hero.car && hero.state === "driving" && (a === hero.car || b === hero.car);
         if (mine && hit > 4 && (a.police || b.police) && this.tick - this.lastCopHit > 90) {
           // Only the rammer commits the crime: being rammed by a cop is not one.
@@ -321,16 +327,15 @@ export class Game {
     // Cars shove people out of the way (running people over comes with peds).
     for (const c of this.cars) {
       if (!c.active) continue;
-      for (const side of [1, -1]) {
-        const px = c.x + Math.sin(c.h) * CAR.axle * side;
-        const pz = c.z + Math.cos(c.h) * CAR.axle * side;
-        const dx = hero.x - px;
-        const dz = hero.z - pz;
-        const d = Math.hypot(dx, dz);
-        const min = CAR.radius + PED_RADIUS;
-        if (d < min && d > 0) {
-          hero.x += (dx / d) * (min - d);
-          hero.z += (dz / d) * (min - d);
+      const push = pushOutOfCar(c, hero.x, hero.z, PED_RADIUS);
+      if (push) {
+        hero.x += push.nx * push.d;
+        hero.z += push.nz * push.d;
+        // Not into a wall behind them, either.
+        const wall = pushOut(this.city, hero.x, hero.z, PED_RADIUS);
+        if (wall) {
+          hero.x += wall.nx * wall.d;
+          hero.z += wall.nz * wall.d;
         }
       }
     }

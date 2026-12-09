@@ -19,6 +19,29 @@ Transitions are evaluated in order and the first match wins. `from` is a state o
 
 `hover_enter`, `hover_leave` and `click` on a node (children count; mark the node `interactive`), `scroll` progress entering `[min, max]`, `in_view`, `after` a number of seconds, `clip_end`, a `key`, and a custom `event` sent by the host with `player.event(name)`.
 
+### Collisions: `overlap` and `contact`
+
+`{"overlap": {"a": "player", "b": "crates"}}` fires when the two nodes' colliders intersect; `{"contact": {"a": "marble", "b": "bin", "distance": 0.02}}` also fires when they come within `distance` (default 0.02) of touching. Each side is a node plus its children. A node's collider is its `body.shape`, else its mesh's shape (spheres, boxes and capsules are exact; cylinders, cones, planes and tori use their bounding box; models, terrain and text have none). Path-instanced copies are tested one by one against `instances.path.collider`; copies without a collider are not tested. Hidden nodes do not collide.
+
+Nothing is simulated. Every evaluated frame places the colliders at that frame's poses (keyframes, `set` values from other machines, path copies, baked physics) and tests them, so the same frame times always give the same hits, and the timeline still scrubs. A transition fires on the first frame its colliders meet while the machine is in its `from` state, and its new state shows from the next frame. A hit shorter than one frame can be missed: give fast, thin things a larger collider.
+
+Use `overlap` for keyed and path-driven motion and `contact` for baked rigid bodies, which the solver keeps from interpenetrating. Both are in the authoring and WebGL2 bundles (the loader picks the authoring bundle for them), not the lean player.
+
+```json
+{
+  "nodes": {
+    "player": {"mesh": {"geometry": {"box": {}}}},
+    "crates": {"mesh": {"geometry": {"box": {}}, "instances": {"path": {"path": "lane", "count": 3, "collider": {"box": {"size": [1, 1, 1]}}}}}}
+  },
+  "state_machines": {"game": {"initial": "run", "states": {"run": {}, "hit": {}}, "transitions": [
+    {"from": "run", "to": "hit", "trigger": {"overlap": {"a": "player", "b": "crates"}}},
+    {"from": "hit", "to": "run", "trigger": {"after": {"seconds": 1}}}
+  ]}}
+}
+```
+
+The three-lane runner on the [prompts page](/prompts#lane-runner) counts lives this way.
+
 See [`examples/interactive-state-machine.json`](https://github.com/brainfish-ai/motion/blob/main/examples/interactive-state-machine.json).
 
 ## API Reference

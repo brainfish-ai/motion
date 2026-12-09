@@ -65,6 +65,7 @@ Everything below is the same document; the JSON examples map one to one onto the
 - Rotations are Euler degrees. Colors are hex strings. Times are seconds.
 - Use a material preset directly with `"material": "preset:chrome"`.
 - Many copies of one mesh: use `mesh.instances` (`grid`, `array`, `ring`, `scatter`, `list`, `path`), not many nodes. It is one draw call.
+- Game hits: a state-machine `overlap` (or `contact`) trigger names two nodes and fires when their colliders meet. Path copies collide only with `instances.path.collider`.
 - Animate the camera with target `"$camera"` (`position`, `look_at`, `fov`).
 
 ## Big scenes: prefabs, paths, shots

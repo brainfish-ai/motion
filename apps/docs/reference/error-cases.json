@@ -136,7 +136,7 @@
     "suggested_fix": "validate with the authoring build or `motion-sdk validate` for the exact path"
   },
   "invalid_shape": {
-    "description": "A 2D shape with no kind or several, a polygon under 3 points, or a B\u00e9zier chain that is not 3k+1 points.",
+    "description": "A 2D shape with no kind or several, a polygon under 3 points, or a Bézier chain that is not 3k+1 points.",
     "mode": "final",
     "scene": "{\"nodes\": {\"s\": {\"mesh\": {\"geometry\": {\"shape\": {\"rect\": [2, 1], \"circle\": 1}}}}}}"
   },
@@ -306,6 +306,16 @@
     "description": "A state no transition leads to.",
     "mode": "final",
     "scene": "{\"state_machines\": {\"m\": {\"initial\": \"a\", \"states\": {\"a\": {}, \"b\": {}}}}}"
+  },
+  "no_collider": {
+    "description": "An `overlap` or `contact` trigger names a node that has nothing to collide with (no mesh or `body.shape` on it or its children, or path copies without `instances.path.collider`).",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}, \"group\": {}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"group\"}}}]}}}"
+  },
+  "self_collision": {
+    "description": "An `overlap` or `contact` trigger tests a node against itself, so it fires on every frame.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"player\"}}}]}}}"
   },
   "unsorted_keyframes": {
     "description": "Keyframes out of time order.",
