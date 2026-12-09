@@ -812,12 +812,25 @@ impl Material {
 pub struct ShaderGraph {
     /// Nodes keyed by id. At least `"out"` with an `output` node is required.
     pub nodes: BTreeMap<String, ShaderNode>,
+
+    /// Compiled WGSL code (populated at authoring/export time, used by player).
+    /// Not part of the public schema; skip in serialization for clean output.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[schemars(skip)]
+    pub _wgsl: Option<String>,
+
+    /// Compiled GLSL code for WebGL2 (populated at authoring/export time).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    #[schemars(skip)]
+    pub _glsl: Option<String>,
 }
 
 impl Default for ShaderGraph {
     fn default() -> Self {
         Self {
             nodes: BTreeMap::new(),
+            _wgsl: None,
+            _glsl: None,
         }
     }
 }
