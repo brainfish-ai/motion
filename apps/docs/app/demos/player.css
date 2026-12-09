@@ -159,19 +159,18 @@
 @media (max-height:480px) {
   .walk-pad { grid-template-columns:repeat(3, 44px); grid-template-rows:repeat(2, 44px); gap:5px; }
 }
-/* Expanded on a touch screen: the control bar must not cover the walk pad.
-   Landscape: the bar takes the space to the right of the pad. Portrait: it
-   moves up under the title and action pills. */
-@media (pointer:coarse) and (orientation:landscape) {
+/* Expanded on a touch screen (either orientation): the controls collapse to
+   one compact row in the top-right, under the action pills, with only the
+   buttons (no scrub, time or hint), so the walk pad has the lower-left to
+   itself. Like the rest of the HUD, the row fades when idle. */
+@media (pointer:coarse) {
   .demos-stage[data-walk]:fullscreen .demo-bar, .demos-stage[data-walk][data-expanded=theater] .demo-bar {
-    left:calc(max(12px, env(safe-area-inset-left)) + 168px); right:max(12px, env(safe-area-inset-right)); transform:none; width:auto; max-width:none;
+    left:auto; right:max(12px, env(safe-area-inset-right)); bottom:auto; top:calc(max(12px, env(safe-area-inset-top)) + 46px);
+    transform:none; width:max-content; max-width:calc(100% - 24px); flex-wrap:nowrap; gap:6px; padding:4px; min-height:0;
   }
-}
-@media (pointer:coarse) and (orientation:portrait) {
-  .demos-stage[data-walk]:fullscreen .demo-bar, .demos-stage[data-walk][data-expanded=theater] .demo-bar {
-    bottom:auto; top:calc(max(12px, env(safe-area-inset-top)) + 50px); border-radius:28px;
-  }
-}
-@media (pointer:coarse) and (orientation:landscape) {
-  .demos-stage[data-walk]:fullscreen .demo-hint, .demos-stage[data-walk][data-expanded=theater] .demo-hint { display:none; }
+  .demos-stage[data-walk]:fullscreen .demo-bar .demo-controls, .demos-stage[data-walk][data-expanded=theater] .demo-bar .demo-controls { gap:6px; }
+  .demos-stage[data-walk]:fullscreen .demo-bar label, .demos-stage[data-walk][data-expanded=theater] .demo-bar label,
+  .demos-stage[data-walk]:fullscreen .demo-bar .demo-hint, .demos-stage[data-walk][data-expanded=theater] .demo-bar .demo-hint { display:none; }
+  .demos-stage[data-walk]:fullscreen .demo-bar .demo-views, .demos-stage[data-walk][data-expanded=theater] .demo-bar .demo-views { flex:none; flex-basis:auto; padding:0; mask-image:none; overflow:visible; }
+  .demos-stage[data-walk]:fullscreen .demo-bar .button, .demos-stage[data-walk][data-expanded=theater] .demo-bar .button { min-height:44px; padding:6px 12px; font-size:13px; }
 }
