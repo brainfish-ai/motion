@@ -17,7 +17,7 @@
  */
 import type { PatchOp, Scene } from "@motion-sdk/scene";
 import type { Engine } from "../wasm/webgpu/motion_sdk.js";
-import { AudioSync } from "./audio";
+import type { AudioSync } from "./audio";
 import { needsAuthoring } from "./needs-authoring";
 
 export type { PatchOp, Scene };
@@ -126,6 +126,14 @@ const TEXTURES_MISSING = 1 << 30;
 const MODELS_MISSING = 1 << 29;
 /** Bit of `Engine.frame`'s result: splat files wait for loading (splat bundles). */
 const SPLATS_MISSING = 1 << 28;
+/** Fetch `url` as bytes; a non-OK status rejects with `${prefix}${status}`. */
+function fetchBytes(url: string, prefix = ""): Promise<ArrayBuffer> {
+  return fetch(url).then((r) => {
+    if (!r.ok) throw new Error(prefix + r.status);
+    return r.arrayBuffer();
+  });
+}
+
 /** Fetch and decode an image (PNG, JPEG, WebP, data URI or URL) to RGBA8 at `n`² (the engine's texture edge). */
 async function decodeImage(url: string, n: number) {
   const blob = await (await fetch(url)).blob();
@@ -306,6 +314,8 @@ export class Player {
   private rejectedSeen = 0;
   private readonly cleanup: (() => void)[] = [];
   private sound: AudioSync | null = null;
+  /** Bumped by every `listen` and by `destroy`, so a late audio chunk can tell it is stale. */
+  private soundGen = 0;
 
   constructor(
     started: Started,
@@ -322,12 +332,15 @@ export class Player {
     this.raf = requestAnimationFrame(this.tick);
   }
 
+  /** Audio sync lives in its own chunk, fetched only for scenes with `audio` clips. */
   private listen(json: string): void {
     this.sound?.stop();
-    this.sound =
-      (this.options.audio ?? true) && json.includes('"audio"')
-        ? new AudioSync(json, this.options.textureBase ?? document.baseURI)
-        : null;
+    this.sound = null;
+    const gen = ++this.soundGen;
+    if ((this.options.audio ?? true) && json.includes('"audio"'))
+      void import("./audio").then(({ AudioSync }) => {
+        if (gen === this.soundGen) this.sound = new AudioSync(json, this.options.textureBase ?? document.baseURI);
+      });
   }
 
   private attach(): void {
@@ -492,6 +505,7 @@ export class Player {
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    this.soundGen++;
     this.sound?.stop();
     for (const off of this.cleanup.splice(0)) off();
     if (!this.recovering) this.engine.free();
@@ -589,16 +603,17 @@ export class Player {
     if (missing & SPLATS_MISSING) this.loadSplats();
   };
 
+  /** `src` resolved against `textureBase` (default: the page). */
+  private resolve(src: string): string {
+    return new URL(src, this.options.textureBase ?? document.baseURI).href;
+  }
+
   private loadModels(): void {
     for (const src of this.engine.missing_models().split("\n")) {
       if (!src || this.loadingModels.has(src)) continue;
       this.loadingModels.add(src);
       const engine = this.engine;
-      fetch(new URL(src, this.options.textureBase ?? document.baseURI).href)
-        .then((r) => {
-          if (!r.ok) throw new Error(`${r.status}`);
-          return r.arrayBuffer();
-        })
+      fetchBytes(this.resolve(src))
         .then((buf) => {
           if (engine !== this.engine) return;
           engine.load_model(src, new Uint8Array(buf));
@@ -614,11 +629,7 @@ export class Player {
     for (const src of engine.missing_splats().split("\n")) {
       if (!src || this.loadingSplats.has(src)) continue;
       this.loadingSplats.add(src);
-      fetch(new URL(src, this.options.textureBase ?? document.baseURI).href)
-        .then((r) => {
-          if (!r.ok) throw new Error(`${r.status}`);
-          return r.arrayBuffer();
-        })
+      fetchBytes(this.resolve(src))
         .then((buf) => {
           if (engine !== this.engine) return;
           engine.load_splat(src, new Uint8Array(buf));
@@ -637,7 +648,7 @@ export class Player {
       if (this.loadingTextures.has(key)) continue;
       this.loadingTextures.add(key);
       const engine = this.engine;
-      decodeImage(new URL(src, this.options.textureBase ?? document.baseURI).href, edge)
+      decodeImage(this.resolve(src), edge)
         .then(({ width, height, data }) => {
           // Skip if the engine was replaced (device-loss recovery) or the
           // texture edge changed meanwhile (the new edge reloads it).
@@ -654,11 +665,7 @@ export class Player {
     for (let slot = 0; slot < this.bundle.Engine.font_count(); slot++) {
       if (!(mask & (1 << slot))) continue;
       this.loadingFonts |= 1 << slot;
-      fetch(base + this.bundle.Engine.font_file(slot))
-        .then((r) => {
-          if (!r.ok) throw new Error(`font ${r.status}`);
-          return r.arrayBuffer();
-        })
+      fetchBytes(base + this.bundle.Engine.font_file(slot), "font ")
         .then((buf) => this.engine.load_font(slot, new Uint8Array(buf)))
         .catch((e) => this.options.onError?.(`could not load font: ${e}`));
     }
