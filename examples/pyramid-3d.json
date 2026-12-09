@@ -26,7 +26,7 @@
     "reflections": "none",
     "fog": {
       "color": "#1a1410",
-      "density": 0.12,
+      "density": 0.08,
       "scatter": 0.85
     }
   },
@@ -33680,34 +33680,10 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 20,
+          "intensity": 16,
           "angle": 89,
-          "penumbra": 0.6,
+          "penumbra": 0.65,
           "cast_shadows": true
-        }
-      },
-      "antechamber_fill_1": {
-        "point": {
-          "position": [
-            -0.6,
-            3,
-            -59
-          ],
-          "color": "#ffa044",
-          "intensity": 4,
-          "range": 5
-        }
-      },
-      "antechamber_fill_2": {
-        "point": {
-          "position": [
-            0.6,
-            3,
-            -59
-          ],
-          "color": "#ffa044",
-          "intensity": 4,
-          "range": 5
         }
       },
       "chamber_center": {
@@ -33718,55 +33694,67 @@
             -60
           ],
           "color": "#ffcc88",
-          "intensity": 40,
+          "intensity": 60,
+          "range": 28
+        }
+      },
+      "chamber_floor": {
+        "point": {
+          "position": [
+            0,
+            1.5,
+            -60
+          ],
+          "color": "#ffd499",
+          "intensity": 50,
           "range": 24
         }
       },
-      "chamber_sarcophagus": {
-        "point": {
-          "position": [
-            -2,
-            2.5,
-            -61
-          ],
-          "color": "#ffd499",
-          "intensity": 32,
-          "range": 16
-        }
-      },
-      "chamber_wall_1": {
+      "chamber_wall_left": {
         "point": {
           "position": [
             -4,
-            4,
+            3,
             -60
           ],
           "color": "#ffcc88",
-          "intensity": 25,
-          "range": 18
+          "intensity": 45,
+          "range": 22
         }
       },
-      "chamber_wall_2": {
+      "chamber_wall_right": {
         "point": {
           "position": [
             4,
-            4,
+            3,
             -60
           ],
           "color": "#ffcc88",
-          "intensity": 25,
-          "range": 18
+          "intensity": 45,
+          "range": 22
+        }
+      },
+      "chamber_front": {
+        "point": {
+          "position": [
+            0,
+            3,
+            -58
+          ],
+          "color": "#ffcc88",
+          "intensity": 40,
+          "range": 20
         }
       },
       "chamber_back": {
         "point": {
           "position": [
             0,
-            4,
-            -63
+            3,
+            -62
           ],
           "color": "#ffcc88",
-          "intensity": 30,
+          "intensity": 40,
           "range": 20
         }
       },
@@ -33798,15 +33786,15 @@
     "far": 150
   },
   "post": {
-    "bloom": 0.2,
-    "vignette": 0.5,
+    "bloom": 0.18,
+    "vignette": 0.52,
     "grain": 0.06,
     "msaa": 4,
-    "exposure": 1.55,
+    "exposure": 1.6,
     "grade": {
-      "contrast": 1.7,
-      "saturation": 0.78,
-      "temperature": 0.96,
+      "contrast": 1.75,
+      "saturation": 0.76,
+      "temperature": 0.94,
       "tint": 0,
       "split": 0
     }

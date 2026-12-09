@@ -279,68 +279,59 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 20.0, // Strong torch for passage illumination (torch alone in passages)
+        intensity: 16.0, // Moderate torch for passages (torch alone with minimal ambient)
         angle: 89,
-        penumbra: 0.6, // Moderate falloff for good reach
+        penumbra: 0.65, // Moderate falloff for good reach
         cast_shadows: true,
       },
     },
-    // NO fills in passages - torch and minimal ambient only
-    // Antechamber fills - subtle, localized to chamber only
-    antechamber_fill_1: {
-      point: {
-        position: [-0.6, 3, -59] as Vec3,
-        color: "#ffa044" as Color,
-        intensity: 4.0, // Very subtle
-        range: 5,
-      },
-    },
-    antechamber_fill_2: {
-      point: {
-        position: [0.6, 3, -59] as Vec3,
-        color: "#ffa044" as Color,
-        intensity: 4.0, // Very subtle
-        range: 5,
-      },
-    },
-    // King's Chamber - positioned where camera actually is at t80 (around z:-60 to -62)
+    // NO fills in passages or antechamber - torch and minimal ambient only
+    // King's Chamber - multiple strong lights positioned around z:-60 (camera at t80)
     chamber_center: {
       point: {
-        position: [0, 5, -60] as Vec3, // Repositioned to camera location at t80
+        position: [0, 5, -60] as Vec3, // Central overhead at camera location
         color: "#ffcc88" as Color,
-        intensity: 40.0, // Strong for t80 interior
+        intensity: 60.0, // Very strong for t80 interior
+        range: 28,
+      },
+    },
+    chamber_floor: {
+      point: {
+        position: [0, 1.5, -60] as Vec3, // Floor level at camera
+        color: "#ffd499" as Color,
+        intensity: 50.0, // Strong upward light
         range: 24,
       },
     },
-    chamber_sarcophagus: {
+    chamber_wall_left: {
       point: {
-        position: [-2, 2.5, -61] as Vec3, // Near center
-        color: "#ffd499" as Color,
-        intensity: 32.0, // Strong for t80 interior
-        range: 16,
+        position: [-4, 3, -60] as Vec3, // Left wall at camera level
+        color: "#ffcc88" as Color,
+        intensity: 45.0, // Strong side light
+        range: 22,
       },
     },
-    chamber_wall_1: {
+    chamber_wall_right: {
       point: {
-        position: [-4, 4, -60] as Vec3, // Along walls at camera level
+        position: [4, 3, -60] as Vec3, // Right wall at camera level
         color: "#ffcc88" as Color,
-        intensity: 25.0, // Strong for t80 interior
-        range: 18,
+        intensity: 45.0, // Strong side light
+        range: 22,
       },
     },
-    chamber_wall_2: {
+    chamber_front: {
       point: {
-        position: [4, 4, -60] as Vec3, // Along walls at camera level
+        position: [0, 3, -58] as Vec3, // Front area
         color: "#ffcc88" as Color,
-        intensity: 25.0, // Strong for t80 interior
-        range: 18,
+        intensity: 40.0,
+        range: 20,
       },
     },
     chamber_back: {
       point: {
-        position: [0, 4, -63] as Vec3, // Back wall for depth
+        position: [0, 3, -62] as Vec3, // Back area
         color: "#ffcc88" as Color,
-        intensity: 30.0,
+        intensity: 40.0,
         range: 20,
       },
     },
@@ -476,10 +467,10 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
     // reflections: "night" causes per-face red/green tint (renderer bug)
     // Using "none" to avoid the tint
     reflections: "none",
-    // Dense atmospheric fog with strong torch light scatter
+    // Atmospheric fog - reduced density to avoid blocking King's Chamber lights
     fog: {
       color: "#1a1410" as Color, // Dark warm fog
-      density: quality === "high" ? 0.12 : 0.15,
+      density: quality === "high" ? 0.08 : 0.10, // Reduced from 0.12/0.15
       scatter: quality === "high" ? 0.85 : 0.6, // Strong torch glow through fog
     },
   };
@@ -490,15 +481,15 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.20 : 0.12, // Low bloom to avoid washout
-    vignette: 0.50, // Strong darkening at edges for torchlit feel
+    bloom: quality === "high" ? 0.18 : 0.10, // Very low bloom to avoid washout
+    vignette: 0.52, // Strong darkening at edges for torchlit feel
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.55, // Lower exposure for dark torchlit night
+    exposure: 1.60, // Balanced exposure for passages and chamber
     grade: {
-      contrast: 1.70, // Higher contrast for torch pools vs darkness
-      saturation: 0.78, // More desaturation for aged stone
-      temperature: 0.96, // Slightly cooler to avoid flat orange
+      contrast: 1.75, // High contrast for torch pools vs darkness
+      saturation: 0.76, // Strong desaturation for aged stone
+      temperature: 0.94, // Cooler to avoid flat orange
       tint: 0,
       split: 0,
     },
