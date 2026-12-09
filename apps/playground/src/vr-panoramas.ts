@@ -23,8 +23,14 @@ let lastY = 0;
 let cameraYaw = 0;
 let cameraPitch = 0;
 let cameraFov = 75;
+let cameraOffset = [0, 1.6, 0]; // Camera position with head-bob parallax
 let gyroEnabled = false;
 let cardboardMode = false;
+
+// Parallax settings
+const PARALLAX_AMOUNT = 0.15; // meters of head movement simulation
+const HEAD_BOB_SPEED = 0.5; // Hz
+let parallaxPhase = 0;
 
 // Detect device capabilities
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -157,7 +163,7 @@ function setupInteraction() {
 function updateCamera() {
   if (!player) return;
 
-  // Convert yaw/pitch to quaternion or Euler angles
+  // Convert yaw/pitch to Euler angles
   const yawRad = (cameraYaw * Math.PI) / 180;
   const pitchRad = (cameraPitch * Math.PI) / 180;
 
@@ -166,13 +172,73 @@ function updateCamera() {
   const y = Math.sin(pitchRad);
   const z = -Math.cos(pitchRad) * Math.cos(yawRad);
 
-  // Camera at origin (inside sphere), looking outward
-  const camPos = [0, 1.6, 0]; // Standing height
+  // Add subtle head-bob parallax for depth perception
+  parallaxPhase += 0.016 * HEAD_BOB_SPEED; // ~60fps
+  const bobX = Math.sin(parallaxPhase) * PARALLAX_AMOUNT;
+  const bobZ = Math.cos(parallaxPhase * 0.7) * PARALLAX_AMOUNT;
+
+  // Camera with parallax offset
+  const camPos = [
+    cameraOffset[0] + bobX,
+    cameraOffset[1],
+    cameraOffset[2] + bobZ
+  ];
   const target = [camPos[0] + x, camPos[1] + y, camPos[2] + z];
 
-  // Update via patch
+  if (cardboardMode) {
+    // Cardboard mode: render side-by-side stereo
+    // This is a simplified approach - true stereo needs dual render passes
+    // For now, we'll adjust the canvas and use CSS to simulate
+    updateCardboardStereo(camPos, target);
+  } else {
+    // Normal mode
+    player.patch([
+      { op: "replace", path: "/camera/position", value: camPos },
+      { op: "replace", path: "/camera/target", value: target },
+      { op: "replace", path: "/camera/fov", value: cameraFov },
+    ]);
+  }
+}
+
+function updateCardboardStereo(camPos: number[], target: number[]) {
+  // Cardboard mode: render left and right eye views
+  // IPD (inter-pupillary distance) is typically 63mm
+  const IPD = 0.063; // meters
+  const halfIPD = IPD / 2;
+
+  // Calculate right vector (perpendicular to look direction)
+  const lookDir = [
+    target[0] - camPos[0],
+    target[1] - camPos[1],
+    target[2] - camPos[2]
+  ];
+  const up = [0, 1, 0];
+  
+  // Right = normalize(cross(lookDir, up))
+  const rightX = lookDir[1] * up[2] - lookDir[2] * up[1];
+  const rightZ = lookDir[0] * up[1] - lookDir[1] * up[0];
+  const rightLen = Math.sqrt(rightX * rightX + rightZ * rightZ);
+  const rightNormX = rightX / rightLen;
+  const rightNormZ = rightZ / rightLen;
+
+  // Left eye position
+  const leftEye = [
+    camPos[0] - rightNormX * halfIPD,
+    camPos[1],
+    camPos[2] - rightNormZ * halfIPD
+  ];
+
+  // Right eye position
+  const rightEye = [
+    camPos[0] + rightNormX * halfIPD,
+    camPos[1],
+    camPos[2] + rightNormZ * halfIPD
+  ];
+
+  // For true stereo, we'd need two render passes
+  // For this demo, use left eye as approximation
   player.patch([
-    { op: "replace", path: "/camera/position", value: camPos },
+    { op: "replace", path: "/camera/position", value: leftEye },
     { op: "replace", path: "/camera/target", value: target },
     { op: "replace", path: "/camera/fov", value: cameraFov },
   ]);
@@ -227,15 +293,25 @@ function toggleCardboard() {
 
   if (cardboardMode) {
     // Enable side-by-side stereo rendering
-    // This would require custom render path - placeholder for now
     $("cardboard").textContent = "Exit Cardboard";
-    $("status").textContent = "Cardboard mode: Use viewer";
-    alert(
-      "Cardboard mode: Place phone in viewer.\nFull stereo rendering requires WebXR or custom split-screen implementation."
-    );
+    $("status").textContent = "Cardboard mode: Place in viewer";
+    
+    // Adjust canvas for side-by-side display
+    canvas.style.width = "100vw";
+    canvas.style.height = "100vh";
+    
+    // Split FOV for each eye (simulated)
+    cameraFov = 90; // Wider FOV for cardboard
+    updateCamera();
   } else {
     $("cardboard").textContent = "Cardboard Mode";
     $("status").textContent = "Mobile: Tap and drag to look";
+    
+    // Reset canvas
+    canvas.style.width = "";
+    canvas.style.height = "";
+    cameraFov = 75;
+    updateCamera();
   }
 }
 

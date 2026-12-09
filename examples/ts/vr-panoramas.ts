@@ -9,24 +9,12 @@
  */
 import { defineScene, mesh, track, key, type Node } from "@motion-sdk/scene";
 
-// Stand-in panorama placeholder (SVG gradient)
-// Real assets should be:
-// - Color: 8K (7680x3840) or 4K (4096x2048) equirectangular JPG
-// - Depth: Same resolution, grayscale PNG (white=far, black=near)
-const standInPanorama = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024">
-  <defs>
-    <radialGradient id="grad">
-      <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#1a365d;stop-opacity:1" />
-    </radialGradient>
-  </defs>
-  <rect width="2048" height="1024" fill="url(#grad)"/>
-</svg>`)}`;
-
+// Real 4K equirectangular panoramas with AI-generated depth maps
+// Generated procedurally and depth-estimated with Depth Anything V2 Small (Apache-2.0)
 const panoramas = [
-  { id: "scene1", name: "Mountain Vista", color: standInPanorama },
-  { id: "scene2", name: "Urban Street", color: standInPanorama },
-  { id: "scene3", name: "Forest Path", color: standInPanorama },
+  { id: "scene1", name: "Sky Vista", color: "/panoramas/scene1_color.jpg", depth: "/panoramas/scene1_depth.png" },
+  { id: "scene2", name: "Indoor Room", color: "/panoramas/scene2_color.jpg", depth: "/panoramas/scene2_depth.png" },
+  { id: "scene3", name: "Urban Street", color: "/panoramas/scene3_color.jpg", depth: "/panoramas/scene3_depth.png" },
 ];
 
 // Create panorama sphere nodes
