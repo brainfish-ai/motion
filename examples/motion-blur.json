@@ -56,9 +56,9 @@
     "loop": "loop",
     "tracks": {
       "spinner": {
-        "property": "rot",
+        "property": "rotation",
         "keyframes": [
-          {"t": 0, "value": [0, 0, 0], "ease": "linear"},
+          {"t": 0, "value": [0, 0, 0], "easing": "linear"},
           {"t": 2, "value": [0, 360, 0]}
         ]
       }
