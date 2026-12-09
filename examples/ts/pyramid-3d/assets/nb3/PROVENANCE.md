@@ -1,8 +1,13 @@
 # PROVENANCE
 
-- Model: `google/gemini-nano-banana-3` (Nano Banana 3)
+**Pyramid 3D Torch-Walk Demo Assets**
+
+Generated for the Motion SDK pyramid 3D example (examples/ts/pyramid-3d).
+
+- Model: `google/gemini-nano-banana-3` (Gemini Nano Banana 3)
 - Provider: Vercel AI Gateway (`https://ai-gateway.vercel.sh/v1/chat/completions`, modalities [image,text], image_config aspect_ratio/image_size). Gateway reported `is_byok: true`, cost 0 on gateway credits; upstream cost ~US$0.039 for a 1K image (probe), roughly US$0.04-0.07 per image, ~US$0.6-1.0 for the 15 generations.
 - Date: 2026-12-09 (Australia/Sydney)
+- Generated for: Motion SDK (brainfish-ai/motion) pyramid 3D example
 - Note: requested `image_size` 2K was NOT honoured; images arrive ~1K native (1024 sq, 1344x756 for 16:9, 1408x704 for the 2:1 sky). Aspect mostly honoured (one 16:9 returned for a 1:1 request, regenerated; decal_soot came back 3:4 and is cropped).
 - Total generations: 15 (1 probe at 1K [discarded] + 13 + 1 regeneration of soot_limestone, whose first result was 16:9).
 - All images original; no text, logos or hieroglyph text requested or observed.

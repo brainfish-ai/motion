@@ -1,6 +1,35 @@
 # Asset Licenses and Sources
 
-All textures are CC0 (Public Domain) from ambientCG.
+This directory contains two texture sets: Nano Banana 3 generated assets (active) and CC0 stand-ins (fallback).
+
+## Active Assets: Nano Banana 3 (nb3/)
+
+**All textures in `nb3/` were generated with Gemini Nano Banana 3 via Vercel AI Gateway for this project.**
+
+- **Model**: Gemini Nano Banana 3 (`google/gemini-nano-banana-3`)
+- **Provider**: Vercel AI Gateway
+- **Date**: 2026-12-09
+- **Generated for**: Motion SDK (brainfish-ai/motion) pyramid 3D example
+- **License**: Original generated works for this project
+- **Details**: See `nb3/PROVENANCE.md` for generation parameters, prompts, and processing
+
+**Materials**:
+- Tura limestone (main walls): seamless 1K/512px albedo, normal, roughness, AO
+- Aswan granite (King's Chamber): seamless 1K/512px albedo, normal, roughness, AO
+- Core limestone (rough variant): seamless 1K/512px albedo, normal, roughness, AO
+- Sandy floor: seamless 1K/512px albedo, normal, roughness, AO
+- Soot limestone (darkened): seamless 1K/512px albedo, normal, roughness, AO
+
+**Extras**:
+- Decals: soot plume, cracks, chisel marks (RGBA alpha-masked)
+- Sky: night panorama (1312×704) + tileable stars (1K)
+- Concept frames: 3 art direction references (1344×756)
+
+---
+
+## Fallback Assets: CC0 from ambientCG
+
+The following CC0 textures serve as fallback when `DEFAULT_MANIFEST` is active in `texture-manifest.ts`.
 
 ## Limestone Textures (Rock035)
 - **Source**: https://ambientcg.com/view?id=Rock035
