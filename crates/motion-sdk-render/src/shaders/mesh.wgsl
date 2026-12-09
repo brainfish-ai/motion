@@ -772,7 +772,14 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
 
     if (mat.extra.z > 0.5) {
         let c = base + emissive * EMISSIVE_SCALE;
-        return vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
+        // Unlit material: no motion blur velocity for now (could add if needed)
+        let ndc = in.clip.xy / in.clip.w;
+        let prev_ndc = in.prev_clip.xy / in.prev_clip.w;
+        let velocity = (ndc - prev_ndc) * 0.5;
+        var out: FsOut;
+        out.color = vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
+        out.velocity = velocity;
+        return out;
     }
 
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
