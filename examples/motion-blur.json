@@ -53,7 +53,7 @@
   },
   "timeline": {
     "duration": 2,
-    "loop": true,
+    "loop": "loop",
     "tracks": {
       "spinner": {
         "rot": [
