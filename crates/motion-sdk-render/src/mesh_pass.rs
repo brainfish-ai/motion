@@ -601,8 +601,6 @@ struct Item {
     interactive: bool,
     /// Drawn with a water material (sets the reflection plane).
     water: bool,
-    /// 2D clip region from this node or an ancestor.
-    clip: crate::clip::ClipSpec,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -2764,7 +2762,6 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
-                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -2894,7 +2891,6 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
-                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -3022,7 +3018,6 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
-                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -3120,7 +3115,6 @@ impl MeshPass {
                     shadow_flags: if mat.transparent { 2.0 } else { 3.0 },
                     interactive: false,
                     water: false,
-                    clip: crate::clip::find(scene, graph, i),
                     #[cfg(feature = "stylise")]
                     overlay: overlay_of(scene, graph, i),
                     instances,
@@ -3351,7 +3345,6 @@ impl MeshPass {
                 shadow_flags,
                 interactive: node.interactive,
                 water: mat.water,
-                clip: crate::clip::find(scene, graph, i),
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 instances,
@@ -3485,7 +3478,6 @@ impl MeshPass {
                 || it.water
                 || overlay
                 || it.shadow_flags as u32 & 9 != 0
-                || it.clip.is_some()
                 || it.instances.len() != 1
                 || it.instances[0].0 != Mat4::IDENTITY
                 || m.owned
