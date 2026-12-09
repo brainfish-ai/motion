@@ -84,7 +84,7 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   loadTextureSet("sand", manifest.materials.sand);
   
   // Flame sprite
-  scene.textures.torch_flame = { src: `${manifest.basePath}/${manifest.flame.sprite}` };
+  scene.textures.torch_flame = { src: `${manifest.basePath}/${manifest.flame.sprite}`, size: 512 };
   
   // Create materials from loaded textures
   const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number): Material => ({
@@ -279,16 +279,41 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 2.8, // Balanced to avoid blow-out in tight passages
+        intensity: 3.2, // Main torch light
         angle: 89,
         penumbra: 0.5,
         cast_shadows: true,
       },
     },
+    // Warm fill lights along passages to hit brightness target
+    fill_descending: {
+      point: {
+        position: [0, 1, -5] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 1.8,
+        range: 12,
+      },
+    },
+    fill_gallery: {
+      point: {
+        position: [0, 3, 5] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 2.2,
+        range: 15,
+      },
+    },
+    fill_chamber: {
+      point: {
+        position: [0, 2.5, 20] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 2.0,
+        range: 10,
+      },
+    },
     ambient: {
       ambient: {
-        color: "#b89860" as Color,
-        intensity: 1.2, // Higher ambient to lift chambers to target luminance
+        color: "#6a4a2a" as Color,
+        intensity: 0.4, // Lower ambient, let fill lights provide warmth
       },
     },
   };
@@ -325,24 +350,24 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
 }
 
 function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
-  // Bright desert daytime for exterior visibility
+  // Dusk sky: torchlit pyramid, not daytime
   scene.environment = {
     background: {
       sky: {
-        zenith: "#87CEEB" as Color, // Bright blue sky
-        horizon: "#E0C090" as Color, // Sandy horizon
-        ground: "#c8a060" as Color, // Desert sand color
-        sun: { elevation: 60, azimuth: 220 }, // Afternoon sun
-        clouds: null, // Clear sky for maximum brightness
-        haze: 0.3,
+        zenith: "#1a1828" as Color, // Deep dusk blue
+        horizon: "#382a24" as Color, // Warm dusk glow
+        ground: "#0a0806" as Color, // Dark desert night
+        sun: { elevation: -5, azimuth: 280 }, // Just set, faint glow on horizon
+        clouds: null,
+        haze: 0.15,
       },
     },
-    reflections: "sky",
-    // Moderate fog for atmosphere without killing visibility
+    reflections: "night",
+    // Dense atmospheric fog with strong torch light scatter
     fog: {
-      color: "#c8b89a" as Color, // Warm sandy fog matching interior
-      density: quality === "high" ? 0.08 : 0.10, // Lighter fog
-      scatter: quality === "high" ? 0.6 : 0.4, // Moderate scatter
+      color: "#1a1410" as Color, // Dark warm fog
+      density: quality === "high" ? 0.12 : 0.15,
+      scatter: quality === "high" ? 0.85 : 0.6, // Strong torch glow through fog
     },
   };
   

@@ -12,22 +12,22 @@
   "environment": {
     "background": {
       "sky": {
-        "zenith": "#87CEEB",
-        "horizon": "#E0C090",
-        "ground": "#c8a060",
+        "zenith": "#1a1828",
+        "horizon": "#382a24",
+        "ground": "#0a0806",
         "sun": {
-          "elevation": 60,
-          "azimuth": 220
+          "elevation": -5,
+          "azimuth": 280
         },
         "clouds": null,
-        "haze": 0.3
+        "haze": 0.15
       }
     },
-    "reflections": "sky",
+    "reflections": "night",
     "fog": {
-      "color": "#c8b89a",
-      "density": 0.08,
-      "scatter": 0.6
+      "color": "#1a1410",
+      "density": 0.12,
+      "scatter": 0.85
     }
   },
   "materials": {
@@ -39411,16 +39411,52 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 2.8,
+          "intensity": 3.2,
           "angle": 89,
           "penumbra": 0.5,
           "cast_shadows": true
         }
       },
+      "fill_descending": {
+        "point": {
+          "position": [
+            0,
+            1,
+            -5
+          ],
+          "color": "#ff9944",
+          "intensity": 1.8,
+          "range": 12
+        }
+      },
+      "fill_gallery": {
+        "point": {
+          "position": [
+            0,
+            3,
+            5
+          ],
+          "color": "#ff9944",
+          "intensity": 2.2,
+          "range": 15
+        }
+      },
+      "fill_chamber": {
+        "point": {
+          "position": [
+            0,
+            2.5,
+            20
+          ],
+          "color": "#ff9944",
+          "intensity": 2,
+          "range": 10
+        }
+      },
       "ambient": {
         "ambient": {
-          "color": "#b89860",
-          "intensity": 1.2
+          "color": "#6a4a2a",
+          "intensity": 0.4
         }
       }
     },
@@ -53232,7 +53268,8 @@
       "size": 1024
     },
     "torch_flame": {
-      "src": "/showcase/pyramid-3d/flame.jpg"
+      "src": "/showcase/pyramid-3d/flame.jpg",
+      "size": 512
     }
   }
 }
