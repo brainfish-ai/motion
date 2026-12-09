@@ -53,7 +53,7 @@ const nodes: Record<string, Node> = {
 
 const materials: Record<string, Material> = {
   ...pipMaterials,
-  plinth: { color: "#ffffff", roughness: 0.75, metalness: 0.05, map: { texture: "pedestal_clay_albedo", repeat: [4, 4] }, normal_map: { texture: "pedestal_clay_normal", repeat: [4, 4], scale: 0.6 }, ao_map: { texture: "pedestal_clay_ao", repeat: [4, 4] } },
+  plinth: { color: "#ffffff", roughness: 0.75, metalness: 0.05, map: { texture: "pedestal_clay_albedo", repeat: [4, 4] }, normal_map: { texture: "pedestal_clay_normal", repeat: [4, 4] }, normal_scale: 0.6, occlusion_map: { texture: "pedestal_clay_ao", repeat: [4, 4] } },
   halo: { color: "#a8d8f2", emissive: "#b5e0f8", emissive_intensity: 0.9, unlit: true },
   glow: { color: "#ffecd2", emissive: "#ffecd2", emissive_intensity: 1.6, unlit: true },
 };
@@ -62,7 +62,7 @@ export const scene = defineScene({
   canvas: { width: 1600, height: 1000, fps: 60 },
   camera: { position: [0, 1.0, 3.9], target: [0, 0.8, 0], fov: 30 },
   environment: {
-    background: { image: "/showcase/pip-nb3/backdrops/studio_peach_blue.jpg" },
+    background: { radial_gradient: { inner: "#e8d8c8", outer: "#b8d8f0" } },
     reflections: "studio",
   },
   textures: {

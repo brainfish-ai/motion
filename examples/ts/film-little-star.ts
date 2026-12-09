@@ -163,7 +163,7 @@ const short = film({
   seed: 7,
   canvas: { width: 1920, height: 1080, fps: 30 },
   environment: {
-    background: { image: "/showcase/pip-nb3/backdrops/garden_sky_hills_16x9.jpg" },
+    background: { linear_gradient: { from: "#e8f0f8", to: "#c8e0ff", angle: 0 } },
     reflections: "sky",
     fog: { density: 0.0055, color: "#e8f0f8" },
   },

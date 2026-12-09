@@ -320,11 +320,11 @@ export const pipMaterials: Record<string, Material> = {
   mouth: { color: "#52182a", roughness: 0.42, clearcoat: 0.3, clearcoat_roughness: 0.35 },
   brows: { color: "#52302a", roughness: 0.82, sheen: 0.15, sheen_color: "#8a6a5a" },
   eyes: { color: "#4a3228", roughness: 0.16, clearcoat: 1, clearcoat_roughness: 0.04, metalness: 0.02 },
-  knit: { color: "#ffffff", roughness: 0.98, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.42, map: { texture: "knit_teal_albedo", repeat: [8, 8] }, normal_map: { texture: "knit_teal_normal", repeat: [8, 8], scale: 0.6 }, ao_map: { texture: "knit_teal_ao", repeat: [8, 8] } },
+  knit: { color: "#ffffff", roughness: 0.98, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.42, map: { texture: "knit_teal_albedo", repeat: [8, 8] }, normal_map: { texture: "knit_teal_normal", repeat: [8, 8] }, normal_scale: 0.6, occlusion_map: { texture: "knit_teal_ao", repeat: [8, 8] } },
   pom: { color: "#f8ead0", roughness: 1, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.32 },
-  sweater: { color: "#ffffff", roughness: 0.94, sheen: 0.88, sheen_color: "#ffffff", sheen_roughness: 0.48, map: { texture: "knit_orange_albedo", repeat: [6, 6] }, normal_map: { texture: "knit_orange_normal", repeat: [6, 6], scale: 0.7 }, ao_map: { texture: "knit_orange_ao", repeat: [6, 6] } },
-  denim: { color: "#ffffff", roughness: 0.88, sheen: 0.42, sheen_color: "#ffffff", sheen_roughness: 0.65, map: { texture: "denim_blue_albedo", repeat: [5, 5] }, normal_map: { texture: "denim_blue_normal", repeat: [5, 5], scale: 0.5 }, ao_map: { texture: "denim_blue_ao", repeat: [5, 5] } },
-  vinyl: { color: "#ffffff", roughness: 0.32, clearcoat: 1, clearcoat_roughness: 0.09, metalness: 0.08, map: { texture: "shoe_yellow_albedo", repeat: [4, 4] }, roughness_map: { texture: "shoe_yellow_roughness", repeat: [4, 4] } },
+  sweater: { color: "#ffffff", roughness: 0.94, sheen: 0.88, sheen_color: "#ffffff", sheen_roughness: 0.48, map: { texture: "knit_orange_albedo", repeat: [6, 6] }, normal_map: { texture: "knit_orange_normal", repeat: [6, 6] }, normal_scale: 0.7, occlusion_map: { texture: "knit_orange_ao", repeat: [6, 6] } },
+  denim: { color: "#ffffff", roughness: 0.88, sheen: 0.42, sheen_color: "#ffffff", sheen_roughness: 0.65, map: { texture: "denim_blue_albedo", repeat: [5, 5] }, normal_map: { texture: "denim_blue_normal", repeat: [5, 5] }, normal_scale: 0.5, occlusion_map: { texture: "denim_blue_ao", repeat: [5, 5] } },
+  vinyl: { color: "#ffffff", roughness: 0.32, clearcoat: 1, clearcoat_roughness: 0.09, metalness: 0.08, map: { texture: "shoe_yellow_albedo", repeat: [4, 4] }, metallic_roughness_map: { texture: "shoe_yellow_roughness", repeat: [4, 4] } },
 };
 
 /** Body parts and the material each one wears. */
