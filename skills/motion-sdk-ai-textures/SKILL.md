@@ -16,20 +16,37 @@ Generate photoreal surface detail for 3D geometry with Google's Nano Banana 3 im
 
 ## Access
 
-Via **OpenRouter** (recommended) or the **Gemini API**. The helper script `gen_texture.py` calls OpenRouter.
+Via **Vercel AI Gateway** (default, recommended) or **OpenRouter** (fallback). The helper script `gen_texture.py` calls AI Gateway by default.
+
+### Vercel AI Gateway (default)
 
 ```bash
-export OPENROUTER_API_KEY="sk-or-v1-..."  # never print or commit
-python gen_texture.py output.jpg "seamless brick texture, red clay, weathered"
+export AI_GATEWAY_API_KEY="..."  # or run: npx vercel env pull
+python gen_texture.py output.png "seamless brick texture, red clay, weathered"
 ```
 
-Model: `google/gemini-nano-banana-3`, chat completions with `modalities: ["image", "text"]`. OpenRouter returns JPEG bytes; convert to PNG with PIL if needed for alpha channels.
+Endpoint: `https://ai-gateway.vercel.sh/v1/chat/completions`  
+Model: `google/gemini-nano-banana-3`  
+Auth: `AI_GATEWAY_API_KEY` or `VERCEL_OIDC_TOKEN` from `vercel env pull`  
+Response: PNG images in `choices[0].message.images[]` as base64 data URIs
 
-**Image config:**
-- `aspect_ratio`: `"1:1"` (default for textures), `"16:9"` (skybox equirect), `"4:3"`, etc.
-- `image_size`: `"1K"` (1024, default), `"2K"` (2048, for hero assets), `"512"` (mobile)
+**Image sizes:**
+- `1024x1024` (default, 1K textures)
+- `2048x2048` (2K, hero assets)
+- `512x512` (mobile tier)
 
-**Never print or commit API keys.** Read from `OPENROUTER_API_KEY` env var.
+### OpenRouter (fallback)
+
+```bash
+export OPENROUTER_API_KEY="sk-or-v1-..."
+python gen_texture.py output.jpg "seamless brick texture" --provider openrouter
+```
+
+Endpoint: `https://openrouter.ai/api/v1/chat/completions`  
+Response: JPEG bytes in data URIs (convert to PNG for alpha)  
+Supports `--aspect` ratio (e.g. `1:1`, `16:9`, `2:1`)
+
+**Never print or commit API keys.** Read from environment variables only.
 
 ## Recipe 1: Seamless Tileable Albedo
 
@@ -47,19 +64,19 @@ no logos, tileable edges
 
 ```bash
 # Red brick wall
-python gen_texture.py brick_albedo.jpg \
+python gen_texture.py brick_albedo.png \
   "Seamless tileable red brick texture, weathered clay, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 2K
+  --size 2048x2048
 
 # Polished wood floor
-python gen_texture.py wood_albedo.jpg \
+python gen_texture.py wood_albedo.png \
   "Seamless tileable oak wood floor, medium brown, clean grain, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 2K
+  --size 2048x2048
 
 # Concrete
-python gen_texture.py concrete_albedo.jpg \
+python gen_texture.py concrete_albedo.png \
   "Seamless tileable concrete texture, light gray, subtle variation, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 1K
+  --size 1024x1024
 ```
 
 ### Verify Tiling
@@ -141,9 +158,9 @@ normal_map.save("brick_normal.png")  # save as PNG for lossless
 **Or prompt directly** for a normal map style:
 
 ```bash
-python gen_texture.py brick_normal.jpg \
+python gen_texture.py brick_normal.png \
   "Tangent-space normal map of red brick, blue-purple tones, embossed grooves, tileable" \
-  --size 2K
+  --size 2048x2048
 ```
 
 ### Roughness Map (Grayscale)
@@ -151,9 +168,9 @@ python gen_texture.py brick_normal.jpg \
 White = rough (1.0), black = smooth (0.0). Prompt or derive from albedo variance:
 
 ```bash
-python gen_texture.py brick_roughness.jpg \
+python gen_texture.py brick_roughness.png \
   "Roughness map for weathered brick, grayscale, white=rough grout, gray=smooth clay, tileable" \
-  --size 2K
+  --size 2048x2048
 ```
 
 Or derive programmatically: high-frequency detail in albedo → rougher.
@@ -163,9 +180,9 @@ Or derive programmatically: high-frequency detail in albedo → rougher.
 White = exposed, black = occluded. Prompt for it:
 
 ```bash
-python gen_texture.py brick_ao.jpg \
+python gen_texture.py brick_ao.png \
   "Ambient occlusion map for brick wall, grayscale, dark crevices between bricks, light faces, tileable" \
-  --size 2K
+  --size 2048x2048
 ```
 
 ### Height Map (Displacement)
@@ -173,28 +190,73 @@ python gen_texture.py brick_ao.jpg \
 Already derived above (grayscale luminance from albedo). Can also prompt:
 
 ```bash
-python gen_texture.py brick_height.jpg \
+python gen_texture.py brick_height.png \
   "Height map for brick wall, grayscale, raised bricks white, recessed grout black, tileable" \
-  --size 2K
+  --size 2048x2048
 ```
 
 ## Recipe 3: Skybox / Equirectangular Panorama
 
-360° backgrounds. Use `aspect_ratio: "16:9"` or `"2:1"` for equirect.
+360° backgrounds for environments. With OpenRouter, use `--aspect 2:1` for equirect:
 
 ```bash
-python gen_texture.py skybox.jpg \
+python gen_texture.py skybox.png \
   "Equirectangular panorama, golden hour sky, wispy clouds, warm horizon, no ground" \
-  --aspect 2:1 --size 2K
+  --provider openrouter --aspect 2:1 --size 2048x2048
 ```
 
 Or distant backdrops (mountain range, city skyline) on a plane:
 
 ```bash
-python gen_texture.py mountains.jpg \
+python gen_texture.py mountains.png \
   "Distant mountain range panorama, snow peaks, blue haze, wide landscape" \
-  --aspect 16:9 --size 2K
+  --size 2048x2048
 ```
+
+### 360° Equirectangular Panoramas for VR
+
+For immersive VR experiences, generate high-resolution 2:1 equirect panoramas with the horizon centered and seamless horizontal wrap.
+
+**Requirements:**
+- **2:1 aspect ratio** (width = 2× height): full 360° horizontal, 180° vertical
+- **Horizon centered** vertically (at height/2) for proper head-level view
+- **Seamless wrap**: left and right edges must match (verify with offset check)
+- **Largest size**: Generate at `2048x2048` or higher for VR headset resolution
+
+```bash
+# Generate VR panorama
+python gen_texture.py vr_skybox.png \
+  "Equirectangular 360 panorama, tropical beach at sunset, palm trees, ocean, seamless wrap, horizon centered" \
+  --provider openrouter --aspect 2:1 --size 2048x2048
+```
+
+**Stereo depth with monocular depth estimation:**
+
+For stereo 3D (left/right eye parallax), generate a depth map from the panorama using a commercially licensed model like **Depth Anything V2 Small** (Apache 2.0 license):
+
+```python
+# Generate depth map with Depth Anything V2 Small
+# pip install depth-anything-v2
+from depth_anything_v2 import DepthAnythingV2
+from PIL import Image
+import torch
+
+model = DepthAnythingV2(encoder='vits')  # Small variant
+model.load_state_dict(torch.load('depth_anything_v2_vits.pth'))
+model.eval()
+
+pano = Image.open('vr_skybox.png')
+depth = model.infer_image(pano)  # returns normalized depth map
+Image.fromarray(depth).save('vr_skybox_depth.png')
+```
+
+The depth map estimates distance per pixel (white = near, black = far). Use it to generate left/right eye views with horizontal offset proportional to depth, creating stereoscopic parallax for VR headsets.
+
+**Testing VR panoramas:**
+- Load into a VR viewer or Motion SDK with an equirect background
+- Check for visible seams at 0°/360°
+- Verify horizon sits at viewer eye level when looking straight ahead
+- Confirm depth parallax feels natural (not inverted or exaggerated)
 
 ## Recipe 4: Decals with Alpha
 
@@ -203,16 +265,16 @@ Decals layer onto surfaces: soot, cracks, signs, graffiti. Need alpha channel.
 1. **Generate with transparent background** (white bg for now, we'll mask):
 
 ```bash
-python gen_texture.py soot_color.jpg \
+python gen_texture.py soot_color.png \
   "Black soot mark, irregular organic shape, isolated on white background" \
-  --size 1K
+  --size 1024x1024
 ```
 
 2. **Create alpha mask:** Threshold the background to white, invert.
 
 ```python
 from PIL import Image
-img = Image.open("soot_color.jpg").convert("RGB")
+img = Image.open("soot_color.png").convert("RGB")
 # Threshold: white background -> transparent
 alpha = img.convert("L").point(lambda x: 0 if x > 240 else 255)
 img.putalpha(alpha)
@@ -243,9 +305,9 @@ img.save("soot.png")
 Not for final geometry, but to align the look: mood boards, lighting ref, palette.
 
 ```bash
-python gen_texture.py concept_cyberpunk.jpg \
+python gen_texture.py concept_cyberpunk.png \
   "Cyberpunk city alley at night, neon signs, wet pavement, moody lighting, high detail" \
-  --aspect 16:9 --size 2K
+  --size 2048x2048
 ```
 
 Show to stakeholders, extract palette, match lighting and materials to it.
@@ -256,13 +318,13 @@ Generate multiple textures that share a look by passing a reference image.
 
 ```bash
 # First texture (brick wall)
-python gen_texture.py brick_wall.jpg \
-  "Seamless tileable red brick, weathered, tileable edges" --size 2K
+python gen_texture.py brick_wall.png \
+  "Seamless tileable red brick, weathered, tileable edges" --size 2048x2048
 
 # Second texture (matching pavement), use brick as reference
-python gen_texture.py pavement.jpg \
+python gen_texture.py pavement.png \
   "Seamless tileable concrete pavement, same weathered red-brown tone, tileable edges" \
-  --ref brick_wall.jpg --size 2K
+  --ref brick_wall.png --size 2048x2048
 ```
 
 The model matches palette and weathering from the reference.
@@ -368,24 +430,24 @@ Generate a metallic panel texture set, wire it into a scene, verify tiling.
 
 ```bash
 # 1. Albedo
-python gen_texture.py panel_albedo.jpg \
+python gen_texture.py panel_albedo.png \
   "Seamless tileable sci-fi metal panel, dark gray, panel lines, orthographic, flat lighting, no shadows, tileable edges" \
-  --size 2K
+  --size 2048x2048
 
 # 2. Normal map (derive or generate)
-python gen_texture.py panel_normal.jpg \
+python gen_texture.py panel_normal.png \
   "Tangent-space normal map, sci-fi panel embossed grooves, blue-purple, tileable" \
-  --size 2K
+  --size 2048x2048
 
 # 3. Roughness (matte panels, shiny trim)
-python gen_texture.py panel_roughness.jpg \
+python gen_texture.py panel_roughness.png \
   "Roughness map, sci-fi panel, gray matte body, white shiny panel lines, tileable" \
-  --size 2K
+  --size 2048x2048
 
-# Resize to 1K, convert normal to PNG
-convert panel_albedo.jpg -resize 1024x1024 panel_albedo_1k.jpg
-convert panel_normal.jpg -resize 1024x1024 panel_normal_1k.png
-convert panel_roughness.jpg -resize 1024x1024 panel_roughness_1k.png
+# Resize to 1K if needed
+convert panel_albedo.png -resize 1024x1024 panel_albedo_1k.png
+convert panel_normal.png -resize 1024x1024 panel_normal_1k.png
+convert panel_roughness.png -resize 1024x1024 panel_roughness_1k.png
 ```
 
 **Scene:**
