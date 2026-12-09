@@ -14,6 +14,7 @@
  * the project's public API key) and POSTHOG_HOST (default
  * https://us.i.posthog.com) for events.
  */
+import { trimTrailingSlashes } from "./text.ts";
 
 export interface SignInEvent {
   /** GitHub account id and login. */
@@ -83,8 +84,8 @@ export function createTracker(o: TrackerOptions): Tracker {
   const resendKey = o.resendApiKey?.trim();
   const audience = o.resendAudienceId?.trim();
   const phKey = o.posthogKey?.trim();
-  const phHost = (o.posthogHost?.trim() || "https://us.i.posthog.com").replace(/\/+$/, "");
-  const resendUrl = (o.resendUrl ?? "https://api.resend.com").replace(/\/+$/, "");
+  const phHost = trimTrailingSlashes(o.posthogHost?.trim() || "https://us.i.posthog.com");
+  const resendUrl = trimTrailingSlashes(o.resendUrl ?? "https://api.resend.com");
   const warn = o.onError ?? ((channel, reason) => console.warn(`mcp sign-in tracking: ${channel} failed (${reason})`));
   const keep = o.keepAlive ?? vercelWaitUntil;
   const resendOn = Boolean(resendKey && audience);

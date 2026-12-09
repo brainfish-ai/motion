@@ -118,7 +118,7 @@ In Claude Code, run `/mcp` and pick `motion-sdk` to sign in. In Claude Desktop, 
 
 The server follows the [MCP authorization spec](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization): OAuth 2.1 with PKCE, discovery from `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`, and dynamic client registration at `/mcp/register`. It sends you to GitHub to sign in, then issues its own token bound to your GitHub account. Access tokens last an hour and refresh tokens a week.
 
-Before it sends you to GitHub, the server shows a short page with an unticked checkbox, "Email me Motion SDK updates". GitHub then asks to share your email address (the `user:email` scope, read-only). The server reads your GitHub username, name, avatar and verified primary email once, at sign-in. With an org allowlist it also asks for `read:org` to check membership. GitHub's token is used once during sign-in and never stored. Any GitHub account can sign in unless the deployment sets an allowlist, and each account gets its own rate limit.
+Before it sends you to GitHub, the server shows a short page with an unticked checkbox, "Email me Motion SDK updates". GitHub then asks to share your email address (the `user:email` scope, read-only). The server reads your GitHub username, name, avatar and verified primary email once, at sign-in. With an org allowlist it also asks for `read:org` to check membership. GitHub's token is used once during sign-in and never stored. Any GitHub account can sign in unless the deployment sets an allowlist, and each account gets its own rate limit. Each IP address is also limited to 300 MCP requests a minute and 100 sign-in page loads every 15 minutes.
 
 ### What Is Recorded
 

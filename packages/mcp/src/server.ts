@@ -8,6 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Content } from "./content.ts";
 import { search } from "./search.ts";
+import { trimTrailingSlashes } from "./text.ts";
 import { createTypechecker, formatDiagnostics } from "./typecheck.ts";
 import { formatIssues, type Validator } from "./validate.ts";
 
@@ -40,15 +41,14 @@ export const fail = (t: string) => ({ content: [{ type: "text" as const, text: t
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
 function normalizeDocPath(p: string): string {
-  return p
+  return trimTrailingSlashes(p
     .trim()
     .replace(/^https?:\/\/[^/]+/, "")
     .replace(/^motion:\/\/(docs\/)?/, "")
     .replace(/^\/+/, "")
     .replace(/^docs\/?/, "")
     .replace(/\.md$/, "")
-    .replace(/#.*$/, "")
-    .replace(/\/+$/, "") || "index";
+    .replace(/#.*$/, "")) || "index";
 }
 
 export function createMotionServer(ctx: ServerContext): McpServer {

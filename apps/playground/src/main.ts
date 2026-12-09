@@ -279,26 +279,32 @@ async function main() {
 
   const hud = $("hud");
   const machines = $("machines");
-  const row = (k: string, v: string) => `<dt>${k}</dt><dd>${v}</dd>`;
+  // Text nodes, not innerHTML: machine and state names come from the loaded scene.
+  const row = (k: string, v: string) => {
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = k;
+    dd.textContent = v;
+    return [dt, dd];
+  };
   const render = () => {
     requestAnimationFrame(render);
     window.motion.frames++;
     const s = player.stats;
     if (window.motion.frames % 10 === 0) {
-      hud.innerHTML =
-        row("FPS", s.fps.toFixed(0)) +
-        row("frame", `${s.frameMs.toFixed(2)} ms`) +
-        row("wasm (CPU)", `${s.cpuMs.toFixed(2)} ms`) +
-        row("draw calls", String(s.drawCalls)) +
-        row("instances", String(s.instances)) +
-        row("culled", String(s.culled)) +
-        row("particles", String(s.particles)) +
-        row("text nodes", String(s.textNodes)) +
-        row("revision", String(s.revision)) +
-        row("backend", player.backend);
-      machines.innerHTML = Object.entries(player.machineStates())
-        .map(([k, v]) => row(k, v))
-        .join("");
+      hud.replaceChildren(
+        ...row("FPS", s.fps.toFixed(0)),
+        ...row("frame", `${s.frameMs.toFixed(2)} ms`),
+        ...row("wasm (CPU)", `${s.cpuMs.toFixed(2)} ms`),
+        ...row("draw calls", String(s.drawCalls)),
+        ...row("instances", String(s.instances)),
+        ...row("culled", String(s.culled)),
+        ...row("particles", String(s.particles)),
+        ...row("text nodes", String(s.textNodes)),
+        ...row("revision", String(s.revision)),
+        ...row("backend", player.backend),
+      );
+      machines.replaceChildren(...Object.entries(player.machineStates()).flatMap(([k, v]) => row(k, v)));
       if (player.playing) {
         const max = Number(scrub.max) || 1;
         const t = player.time % max;

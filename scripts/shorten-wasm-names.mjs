@@ -126,7 +126,8 @@ while (pos < bytes.length) {
   pos = end;
 }
 
-const esc = (s) => s.replace(/[$]/g, "\\$&");
+// Escape every regex metacharacter (backslash included), not just `$`.
+const esc = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 let missing = 0;
 for (const [key, short] of renames) {
   const [kind, name] = [key.slice(0, 1), key.slice(2)];

@@ -25,3 +25,13 @@ test("html() builds an html node and parts() targets ids", () => {
   assert.equal(p("badge"), "ui#badge");
   assert.deepEqual(track(p("cta"), "position", [key(0, [0, 0, 0]), key(1, [0, 0, 0.2])]).target, "ui#cta");
 });
+
+test("htmlIds: quoted values, odd spacing and malformed markup stay linear", () => {
+  assert.deepEqual(htmlIds(`<div title="a > b" id="x"><p\n  data-id='y'>hi</p><b id=z></b><i id="w"`), ["x", "y", "w"]);
+  assert.deepEqual(htmlIds(`<span title="id='no'" id="yes">`), ["yes"]);
+  // Inputs that made the old regex backtrack quadratically.
+  const t = performance.now();
+  htmlIds("<A ".repeat(50_000));
+  htmlIds(`<a ${"i".repeat(100_000)}`);
+  assert.ok(performance.now() - t < 1000, "linear on pathological input");
+});

@@ -22,8 +22,10 @@ function mockFetch(handler: (c: Call) => { status: number; json?: unknown } | Er
 
 const base = { resendApiKey: "re_test", resendAudienceId: "seg-1", posthogKey: "phc_test", posthogHost: "https://ph.example", resendUrl: "https://resend.example", keepAlive: () => {} };
 const ada: SignInEvent = { id: 42, login: "ada", name: "Ada Augusta Lovelace", email: "ada@example.com", avatarUrl: "https://avatars.example/42", optedIn: false, clientName: "Cursor" };
-const resendCalls = (calls: Call[]) => calls.filter((c) => c.url.startsWith("https://resend.example"));
-const phCalls = (calls: Call[]) => calls.filter((c) => c.url.startsWith("https://ph.example"));
+// Match on the parsed origin, not a string prefix ("https://resend.example.evil" would pass startsWith).
+const toOrigin = (origin: string) => (calls: Call[]) => calls.filter((c) => new URL(c.url).origin === origin);
+const resendCalls = toOrigin("https://resend.example");
+const phCalls = toOrigin("https://ph.example");
 
 test("splitName: first word and the rest", () => {
   assert.deepEqual(splitName("Ada Augusta Lovelace"), { first: "Ada", last: "Augusta Lovelace" });

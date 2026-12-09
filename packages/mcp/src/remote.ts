@@ -7,6 +7,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import express from "express";
 import cors from "cors";
+import { rateLimit } from "express-rate-limit";
 import { authorizationHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/authorize.js";
 import { tokenHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/token.js";
 import { clientRegistrationHandler } from "@modelcontextprotocol/sdk/server/auth/handlers/register.js";
@@ -34,6 +35,12 @@ export interface RemoteOptions {
   trustProxy?: boolean;
   /** Rate limits on the OAuth endpoints (default on; tests turn them off). */
   oauthRateLimit?: boolean;
+  /**
+   * MCP requests per minute per client IP, checked before the bearer token so
+   * token guessing is throttled too (default 300; 0 disables). The per-user
+   * `rateLimit` still applies after sign-in.
+   */
+  ipRateLimit?: number;
 }
 
 const SCOPES: string[] = [];
@@ -84,6 +91,29 @@ export function createRemoteHandler(o: RemoteOptions): (req: IncomingMessage, re
   const provider = new GitHubOAuthProvider(tracker ? { ...o.github, onSignIn: (e) => void tracker.signedIn(e) } : o.github);
   const origin = (req: IncomingMessage) => originOf(req, o.github!.publicUrl);
   const limit = o.oauthRateLimit === false ? { rateLimit: false as const } : {};
+  // Per-IP limits on the routes the SDK handlers don't cover. `trust proxy` is deliberate
+  // (Vercel sets x-forwarded-for), so that check is off; the default key groups IPv6 by /56.
+  const consentLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { trustProxy: false },
+    skip: () => o.oauthRateLimit === false,
+    message: { error: "too_many_requests", error_description: "Too many sign-in requests; try again later" },
+  });
+  const ipLimit = o.ipRateLimit ?? 300;
+  const mcpIpLimit = rateLimit({
+    windowMs: 60 * 1000,
+    limit: ipLimit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { trustProxy: false },
+    skip: (req) => ipLimit <= 0 || req.method === "OPTIONS",
+    handler: (_req, res) => {
+      res.status(429).set("access-control-allow-origin", "*").json({ jsonrpc: "2.0", error: { code: -32029, message: `Rate limit: ${ipLimit} requests per minute per IP` }, id: null });
+    },
+  });
 
   app.get(prmPaths, cors(), (req, res) => {
     res.set("cache-control", "public, max-age=300").json(protectedResourceMetadata(origin(req)));
@@ -91,11 +121,11 @@ export function createRemoteHandler(o: RemoteOptions): (req: IncomingMessage, re
   app.get(asmPaths, cors(), (req, res) => {
     res.set("cache-control", "public, max-age=300").json(authorizationServerMetadata(origin(req)));
   });
-  app.post(PATHS.consent, express.urlencoded({ extended: false, limit: "8kb" }), (req, res) => void provider.consent(req, res));
+  app.post(PATHS.consent, consentLimit, express.urlencoded({ extended: false, limit: "8kb" }), (req, res) => void provider.consent(req, res));
   app.use(PATHS.authorize, authorizationHandler({ provider, ...limit }));
   app.use(PATHS.token, tokenHandler({ provider, ...limit }));
   app.use(PATHS.register, clientRegistrationHandler({ clientsStore: provider.clientsStore, clientSecretExpirySeconds: 0, ...limit }));
-  app.get(PATHS.callback, (req, res) => void provider.callback(req, res));
+  app.get(PATHS.callback, consentLimit, (req, res) => void provider.callback(req, res));
 
   const mcp = createHttpHandler((req) => {
     const who = (req as IncomingMessage & { auth?: AuthInfo }).auth?.extra as { githubId?: number; login?: string } | undefined;
@@ -108,7 +138,7 @@ export function createRemoteHandler(o: RemoteOptions): (req: IncomingMessage, re
       return login ? `github:${login}` : undefined;
     },
   });
-  app.all(mcpPaths, async (req, res) => {
+  app.all(mcpPaths, mcpIpLimit, async (req, res) => {
     if (req.method === "OPTIONS") return void mcp(req, res);
     const o2 = origin(req);
     const challenge = (error: string, description: string) => {

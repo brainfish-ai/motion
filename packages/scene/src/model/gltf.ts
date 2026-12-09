@@ -113,7 +113,15 @@ const MAPPED_EXTENSIONS = new Set([
 ]);
 
 const hex = (rgb: number[]): string => "#" + rgb.slice(0, 3).map((c) => Math.round(Math.max(0, Math.min(1, srgb(c))) * 255).toString(16).padStart(2, "0")).join("");
-const slug = (s: string) => s.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "material";
+const slug = (s: string) => trimUnderscores(s.replace(/[^A-Za-z0-9_]+/g, "_")) || "material";
+// A loop rather than `/^_+|_+$/g`, which is quadratic on long runs of "_".
+function trimUnderscores(s: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && s[start] === "_") start++;
+  while (end > start && s[end - 1] === "_") end--;
+  return s.slice(start, end);
+}
 
 /**
  * Read a `.glb` (or `.gltf` with embedded buffers) and return its parts, materials and textures.
