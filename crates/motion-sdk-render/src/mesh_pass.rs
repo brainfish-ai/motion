@@ -4672,7 +4672,7 @@ fn build_shadow_pipeline(
     pl: &wgpu::PipelineLayout,
     mask: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 13 => Float32x2, 14 => Float32x4];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("shadow"),
         layout: Some(pl),
