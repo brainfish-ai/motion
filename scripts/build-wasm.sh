@@ -65,11 +65,11 @@ fi
 for bundle in "${bundles[@]}"; do
   case "$bundle" in
     webgpu) features=webgpu ;;
-    # Authoring and the WebGL2 fallback include SVG drawings and the stylise
-    # pass. HTML and physics are opt-in features and are left out so these
-    # bundles stay under size-limit.json (authoring 475 kB, WebGL2 950 kB).
-    webgpu-authoring) features=webgpu,authoring,svg,stylise ;;
-    webgl) features=webgl,authoring,svg,stylise ;;
+    # Authoring and the WebGL2 fallback include SVG drawings, shader graphs
+    # and the stylise pass. HTML and physics are opt-in features and are left
+    # out so these bundles stay under size-limit.json (authoring 475 kB, WebGL2 950 kB).
+    webgpu-authoring) features=webgpu,authoring,svg,stylise,shader-graph ;;
+    webgl) features=webgl,authoring,svg,stylise,shader-graph ;;
     # WebXR (opt-in, loaded only by @motion-sdk/core/xr): the lean WebGPU
     # player and the WebGL2 build, each plus per-eye views. Same feature
     # sets as the non-XR bundles so the XR pair stays under the same caps.

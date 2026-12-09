@@ -37,8 +37,9 @@ pub mod prefab;
 pub mod rig;
 pub mod scene;
 pub mod schema;
+#[cfg(feature = "shader-graph")]
 pub mod shader_graph_cache;
-#[cfg(feature = "authoring")]
+#[cfg(feature = "shader-graph")]
 pub mod shader_graph_compiler;
 #[cfg(feature = "authoring")]
 pub mod shader_noise;

@@ -324,8 +324,8 @@
   },
   "shader_graph_dangling_ref": {
     "description": "A shader graph node references another node that doesn't exist.",
-    "mode\": \"final\",
-    \"scene\": \"{\\\"materials\\\": {\\\"m\\\": {\\\"shader_graph\\\": {\\\"nodes\\\": {\\\"out\\\": {\\\"output\\\": {\\\"base_color\\\": \\\"nonexistent\\\"}}}}}}}"
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"output\": {\"base_color\": \"nonexistent\"}}}}}}}"
   },
   "shader_graph_empty": {
     "description": "A shader graph has an empty `nodes` map.",
