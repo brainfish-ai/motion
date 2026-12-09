@@ -6,7 +6,7 @@
  */
 import { createPlayer, type Player } from "@motion-sdk/core";
 import { createXRPlayer, VRButton, isXRSupported } from "@motion-sdk/core/xr";
-import scene from "../../../examples/vr-panoramas.json";
+import scene from "../../../examples/ts/vr-panoramas";
 
 const $ = (id: string) => document.getElementById(id)!;
 const canvas = $("view") as HTMLCanvasElement;
@@ -37,27 +37,45 @@ const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const hasGyro = "DeviceOrientationEvent" in window;
 
 async function main() {
+  console.log("Scene JSON:", JSON.stringify(scene).substring(0, 500));
+  console.log("Scene materials:", Object.keys(scene.materials));
+  console.log("Scene nodes:", Object.keys(scene.nodes));
+  
   // Check if WebXR is supported
   const xrSupported = await isXRSupported();
+  
+  // Try WebGPU first, but fall back to WebGL2 if no adapter available
+  let backend = (params.get("backend") as "auto" | "webgpu" | "webgl2") ?? "auto";
+  
+  // Auto-detect: try WebGPU, fall back to WebGL2
+  if (backend === "auto") {
+    try {
+      const adapter = await navigator.gpu?.requestAdapter();
+      backend = adapter ? "webgpu" : "webgl2";
+    } catch {
+      backend = "webgl2";
+    }
+  }
 
   // Create player (XR-capable if on a headset page, regular otherwise)
   if (params.has("xr") || xrSupported) {
     try {
       player = await createXRPlayer(canvas, scene as object, {
-        backend: (params.get("backend") as "auto" | "webgpu" | "webgl2") ?? "auto",
+        backend,
+        authoring: true,
         onFrame: updateFrame,
       });
       // Add VR button for XR-capable browsers
       if (xrSupported) {
         document.body.append(VRButton(player));
       }
-    } catch {
+    } catch (e) {
       // Fallback to regular player
-      player = await createPlayer(canvas, scene);
+      player = await createPlayer(canvas, scene, { backend, authoring: true });
       setupInteraction();
     }
   } else {
-    player = await createPlayer(canvas, scene);
+    player = await createPlayer(canvas, scene, { backend, authoring: true });
     setupInteraction();
   }
 
@@ -74,8 +92,12 @@ async function main() {
     $("status").textContent = "Mobile: Tap and drag to look";
   }
 
-  // Start paused (user controls the view)
-  player.pause();
+  // Expose player for debugging
+  (window as any).player = player;
+
+  // Explicitly start playing to ensure rendering
+  player.play();
+  console.log("Player started, backend:", player.adapter?.() || backend, "playing:", player.playing);
 }
 
 function setupUI() {

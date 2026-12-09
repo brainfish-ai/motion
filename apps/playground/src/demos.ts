@@ -51,6 +51,18 @@ import monaLisaCode from "../../../examples/ts/mona-lisa-eyes.ts?raw";
 import { scene as helloOrbScene } from "../../../examples/ts/hello-orb";
 import helloOrbCode from "../../../examples/ts/hello-orb.ts?raw";
 
+import vrPanoramasScene from "../../../examples/ts/vr-panoramas";
+import vrPanoramasCode from "../../../examples/ts/vr-panoramas.ts?raw";
+
+import vrPanoMinimalScene from "../../../examples/ts/vr-pano-minimal";
+import vrPanoMinimalCode from "../../../examples/ts/vr-pano-minimal.ts?raw";
+
+import panoTestSimpleScene from "../../../examples/ts/pano-test-simple";
+import panoTestSimpleCode from "../../../examples/ts/pano-test-simple.ts?raw";
+
+import vrPanoMorphScene from "../../../examples/ts/vr-pano-morph";
+import vrPanoMorphCode from "../../../examples/ts/vr-pano-morph.ts?raw";
+
 export type DemoCategory = "Showcase" | "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
 
 export interface DemoEntry {
@@ -96,6 +108,7 @@ export const DEMO_CATEGORIES: readonly DemoCategory[] = [
 ];
 
 export const DEMOS: readonly DemoEntry[] = [
+  demo("vr-pano-morph", "VR Pano Morph", "Interactive", "examples/ts/vr-pano-morph.ts", vrPanoMorphScene, vrPanoMorphCode),
   // Same order as the website's /demos page (apps/docs/lib/demos.mjs).
   { ...demo("mona-lisa-eyes", "Mona Lisa", "Showcase", "examples/ts/mona-lisa-eyes.ts", monaLisaScene, monaLisaCode), gaze: monaLisaGaze },
   demo("launch-promo", "Launch promo: Off Register", "Motion & UI", "examples/ts/launch-promo.ts", launchPromoScene, launchPromoCode),

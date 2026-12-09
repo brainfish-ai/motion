@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Minimal Test</title>
+  <style>
+    body { margin: 0; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  
+  <script type="module">
+    import { createPlayer } from '/@motion-sdk/core';
+    
+    const scene = {
+      "camera": {"position": [0, 0, 5], "target": [0, 0, 0]},
+      "materials": {
+        "pano": {
+          "color": "#ff0000",
+          "unlit": true,
+          "double_sided": true
+        }
+      },
+      "nodes": {
+        "sphere": {
+          "mesh": {
+            "geometry": {"sphere": {"radius": 2, "segments": 32}},
+            "material": "pano"
+          }
+        }
+      }
+    };
+    
+    console.log('Creating player with minimal scene...');
+    
+    try {
+      const player = await createPlayer(
+        document.getElementById('view'),
+        scene,
+        { backend: 'webgl2' }
+      );
+      console.log('Player created:', player.adapter());
+      player.play();
+      console.log('Playing');
+    } catch (e) {
+      console.error('Failed:', e);
+    }
+  </script>
+</body>
+</html>

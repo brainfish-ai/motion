@@ -52,6 +52,7 @@ panoramas.forEach((pano) => {
     // For now, using regular texture mapping
     roughness: 0.9,
     unlit: true, // Panoramas are pre-lit photos
+    double_sided: true, // Required to see inside of sphere
   };
 });
 
