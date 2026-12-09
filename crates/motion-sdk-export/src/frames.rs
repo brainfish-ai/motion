@@ -81,6 +81,24 @@ impl<'a> FrameRenderer<'a> {
     /// The average of the frames at `times`, blended in linear light.
     pub fn blend(&mut self, times: &[f64]) -> Result<Image, ExportError> {
         let opts = self.options();
+
+        // Path tracing: single-frame only (no motion blur yet)
+        #[cfg(feature = "path-trace")]
+        if let Some(pt) = &self.export.path_trace {
+            if let [t] = times {
+                return Ok(self.renderer.render_path_traced(
+                    *t,
+                    opts,
+                    pt.samples,
+                    pt.max_bounces,
+                )?);
+            } else {
+                return Err(ExportError::Invalid(
+                    "path tracing with motion blur not yet supported".into(),
+                ));
+            }
+        }
+
         if let [t] = times {
             return Ok(self.renderer.render(*t, opts)?);
         }

@@ -611,6 +611,8 @@ pub struct Renderer {
     settings: Settings,
     #[cfg(feature = "path-trace")]
     materials_scene: std::collections::BTreeMap<String, motion_sdk_spec::Material>,
+    #[cfg(feature = "path-trace")]
+    nodes_scene: std::collections::BTreeMap<String, motion_sdk_spec::Node>,
     composite: CompositePass,
     meshes: MeshPass,
     bloom: BloomPass,
@@ -643,6 +645,15 @@ impl Renderer {
     pub fn with_gpu(gpu: Gpu, scene: &Scene, output: Output) -> Self {
         // Everything below works on plain nodes: prefabs and repeats expanded.
         let scene = &*scene.expanded();
+        #[cfg(feature = "path-trace")]
+        let (nodes_for_pt, materials_for_pt) = {
+            eprintln!(
+                "DEBUG with_gpu: expanded scene has {} nodes, {} materials",
+                scene.nodes.len(),
+                scene.materials.len()
+            );
+            (scene.nodes.clone(), scene.materials.clone())
+        };
         let format = match output {
             Output::Headless => crate::OUTPUT_FORMAT,
             Output::View(f) => f,
@@ -688,7 +699,9 @@ impl Renderer {
             },
             composite,
             #[cfg(feature = "path-trace")]
-            materials_scene: scene.materials.clone(),
+            materials_scene: materials_for_pt,
+            #[cfg(feature = "path-trace")]
+            nodes_scene: nodes_for_pt,
             sized: None,
             stats: FrameStats::default(),
             view_proj: Mat4::IDENTITY,
@@ -1852,13 +1865,25 @@ impl Renderer {
 
         // Extract geometry and materials
         // Build minimal scene for extraction (renderer only stores Settings, not full Scene)
-        let fake_scene = motion_sdk_spec::Scene {
-            nodes: std::collections::BTreeMap::new(),
+        let scene_for_extraction = motion_sdk_spec::Scene {
+            nodes: self.nodes_scene.clone(),
             materials: self.materials_scene.clone(),
             ..Default::default()
         };
-        let triangles =
-            path_trace_scene::extract_triangles(&self.evaluator, &self.frame, &fake_scene);
+        eprintln!(
+            "DEBUG render_path_traced: scene has {} nodes, {} materials",
+            scene_for_extraction.nodes.len(),
+            scene_for_extraction.materials.len()
+        );
+        let triangles = path_trace_scene::extract_triangles(
+            &self.evaluator,
+            &self.frame,
+            &scene_for_extraction,
+        );
+        eprintln!(
+            "DEBUG render_path_traced: extracted {} triangles",
+            triangles.len()
+        );
         let materials = path_trace_scene::extract_materials(&self.materials_scene);
 
         if triangles.is_empty() {

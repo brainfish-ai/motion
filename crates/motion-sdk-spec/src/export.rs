@@ -445,6 +445,8 @@ pub struct ResolvedExport {
     pub quality: Quality,
     pub safe_area: SafeArea,
     pub motion_blur: Option<MotionBlur>,
+    #[cfg(feature = "path-trace")]
+    pub path_trace: Option<PathTrace>,
 }
 
 impl ResolvedExport {
@@ -506,6 +508,8 @@ impl ExportTarget {
                 .or(preset.map(|p| p.safe_area))
                 .unwrap_or_default(),
             motion_blur: self.motion_blur,
+            #[cfg(feature = "path-trace")]
+            path_trace: self.path_trace.clone(),
         }
     }
 }

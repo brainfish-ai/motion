@@ -19,7 +19,7 @@ serde_json.workspace = true
 
 [features]
 default = []
-path-trace = ["motion-sdk-render/path-trace"]
+path-trace = ["motion-sdk-export/path-trace", "motion-sdk-render/path-trace"]
 
 [dev-dependencies]
 png.workspace = true
