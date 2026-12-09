@@ -56,7 +56,8 @@
     "loop": "loop",
     "tracks": {
       "spinner": {
-        "rot": [
+        "property": "rot",
+        "keyframes": [
           {"t": 0, "value": [0, 0, 0], "ease": "linear"},
           {"t": 2, "value": [0, 360, 0]}
         ]
