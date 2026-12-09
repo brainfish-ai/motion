@@ -6,15 +6,16 @@
 
 struct Uniforms {
     view_proj_inv: mat4x4<f32>,
-    camera_pos: vec3<f32>,
-    _pad0: f32,
-    sample_offset: u32,
+    camera_pos: vec4<f32>,
+    width: u32,
+    height: u32,
+    samples_per_pixel: u32,
     max_bounces: u32,
     num_triangles: u32,
     num_lights: u32,
     ambient: vec4<f32>,
     env_intensity: f32,
-    _pad1: vec3<f32>,
+    _padding: vec3<f32>,
 }
 
 struct BvhNode {
@@ -65,7 +66,7 @@ struct HitInfo {
 @group(0) @binding(1) var<storage, read> bvh_nodes: array<BvhNode>;
 @group(0) @binding(2) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(3) var<storage, read> materials: array<Material>;
-@group(0) @binding(4) var output: texture_storage_2d<rgba8unorm, write_only>;
+@group(0) @binding(4) var output: texture_storage_2d<rgba8unorm, write>;
 
 const PI: f32 = 3.14159265359;
 const INV_PI: f32 = 0.31830988618;
@@ -342,7 +343,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
 
-    init_rng(pixel, uniforms.sample_offset);
+    init_rng(pixel, 0u);
 
     let jitter = vec2(rand_f32() - 0.5, rand_f32() - 0.5);
     let uv = (vec2<f32>(pixel) + 0.5 + jitter) / vec2<f32>(dims);

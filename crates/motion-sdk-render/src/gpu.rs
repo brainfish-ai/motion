@@ -117,7 +117,25 @@ impl Gpu {
                 .await
                 .map_err(|e2| RenderError::NoAdapter(format!("{e}; fallback: {e2}")))?,
         };
+        // Native path tracing needs compute-capable storage buffer/texture limits
+        #[cfg(feature = "path-trace")]
+        let limits = {
+            let adapter_limits = adapter.limits();
+            let max_storage_buffers = adapter_limits.max_storage_buffers_per_shader_stage;
+            let max_storage_size = adapter_limits.max_storage_buffer_binding_size;
+            let max_storage_textures = adapter_limits.max_storage_textures_per_shader_stage;
+            let mut base =
+                wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits);
+            // Request adapter's compute limits for path tracing
+            base.max_storage_buffers_per_shader_stage = max_storage_buffers;
+            base.max_storage_buffer_binding_size = max_storage_size;
+            base.max_storage_textures_per_shader_stage = max_storage_textures;
+            base
+        };
+
+        #[cfg(not(feature = "path-trace"))]
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("motion-sdk"),

@@ -37,7 +37,9 @@ pub struct PathTracer {
 struct PathTraceUniforms {
     view_proj_inv: [[f32; 4]; 4],
     camera_pos: [f32; 4],
-    sample_offset: u32,
+    width: u32,
+    height: u32,
+    samples_per_pixel: u32,
     max_bounces: u32,
     num_triangles: u32,
     num_lights: u32,
@@ -248,14 +250,9 @@ impl PathTracer {
                     binding: 3,
                     resource: material_buffer.as_entire_binding(),
                 },
+                // Accumulation buffer removed - rendering all samples in one pass
                 wgpu::BindGroupEntry {
                     binding: 4,
-                    resource: wgpu::BindingResource::TextureView(
-                        &accumulation_buffer.create_view(&wgpu::TextureViewDescriptor::default()),
-                    ),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4, // Renumbered from 5
                     resource: wgpu::BindingResource::TextureView(
                         &output_texture.create_view(&wgpu::TextureViewDescriptor::default()),
                     ),
@@ -314,7 +311,9 @@ impl PathTracer {
             let uniforms = PathTraceUniforms {
                 view_proj_inv: view_proj_inv.to_cols_array_2d(),
                 camera_pos: [camera_pos.x, camera_pos.y, camera_pos.z, 1.0],
-                sample_offset: self.sample_count,
+                width: self.width,
+                height: self.height,
+                samples_per_pixel: samples,
                 max_bounces: self.max_bounces,
                 num_triangles: 0,
                 num_lights: 0,
