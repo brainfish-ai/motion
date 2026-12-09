@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import "../player.css"
 import { DemoStage } from "@/components/demo-stage"
 import { demos } from "@/lib/demos.mjs"
+import { openGraphFor, twitterFor } from "@/lib/og"
 
 // One page per live demo (/demos/<id>): the same stage as /demos with that demo
 // open, so a demo can be linked and shared on its own. The highlighted source
@@ -18,13 +19,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const demo = demos.find((d) => d.id === id)
   if (!demo) return {}
   const url = `/demos/${demo.id}`
-  const image = /\.(webp|png|jpe?g)$/.test(demo.poster) ? [{ url: demo.poster }] : undefined
+  const images = [{ url: `/og/demos/${demo.id}.jpg`, width: 1200, height: 630, alt: `${demo.title}: a live Motion SDK scene` }]
+  const title = `${demo.title} · Motion SDK`
   return {
     title: demo.title,
     description: demo.description,
     alternates: { canonical: url },
-    openGraph: { title: `${demo.title} · Motion SDK`, description: demo.description, siteName: "Motion SDK", type: "website", url, images: image },
-    twitter: { card: image ? "summary_large_image" : "summary", site: "@usemotionsdk", title: `${demo.title} · Motion SDK`, description: demo.description, images: image?.map((i) => i.url) },
+    openGraph: openGraphFor({ url, title, description: demo.description, images }),
+    twitter: twitterFor({ title, description: demo.description, images }),
   }
 }
 

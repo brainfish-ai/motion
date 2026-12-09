@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     description: s.startDescription,
     images: [{ url: "/og/start.png", width: 1200, height: 630, alt: "Motion SDK: your first 3D scene in 5 minutes" }],
   },
-  twitter: { card: "summary_large_image", title: s.startTitle, description: s.startDescription, images: ["/og/start.png"] },
+  twitter: { card: "summary_large_image", site: "@usemotionsdk", title: s.startTitle, description: s.startDescription, images: ["/og/start.png"] },
 }
 
 async function Code({ code, lang, title }: { code: string; lang: string; title: string }) {

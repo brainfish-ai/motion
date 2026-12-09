@@ -8,8 +8,9 @@ import { HomeGallery } from "@/components/home-gallery"
 import { CopyButton } from "@/components/copy-button"
 import { Quickstart } from "@/components/quickstart"
 import { repoRoot } from "@/lib/schema.mjs"
+import { openGraphFor } from "@/lib/og"
 
-export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: { url: "/" } }
+export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: openGraphFor({ url: "/", title: "Motion SDK" }) }
 const prompt = "Read https://motionsdk.dev/llms.txt and use the motion-sdk skill to build a scene. Start with a small typed scene, validate it, verify the motion, and inspect rendered frames before exporting."
 const pieces = [
   ["Scenes", "Objects, transforms, and a camera. One document, with useful defaults.", "/docs/concepts/scene-document"],
