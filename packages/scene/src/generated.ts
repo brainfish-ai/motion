@@ -4050,6 +4050,9 @@ export type ShaderNode = ShaderInput | ShaderMath | ShaderNoise | ShaderColor | 
  * Noise functions.
  */
 export interface ShaderNoise {
+  /**
+   * Noise function variant (value, perlin, voronoi, or fbm).
+   */
   noise: NoiseKind;
 }
 
@@ -4057,6 +4060,9 @@ export interface ShaderNoise {
  * Output connections: what the graph produces.
  */
 export interface ShaderOutput {
+  /**
+   * Material property connections (base_color, roughness, metalness, emissive, normal, alpha).
+   */
   output: OutputConnections;
 }
 
@@ -4064,7 +4070,13 @@ export interface ShaderOutput {
  * Sample a texture.
  */
 export interface ShaderTexture {
+  /**
+   * Scene texture name to sample from.
+   */
   texture: string;
+  /**
+   * UV coordinate input node id (vec2).
+   */
   uv: string;
 }
 

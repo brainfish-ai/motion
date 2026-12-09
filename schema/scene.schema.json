@@ -6175,7 +6175,8 @@
       "description": "Noise functions.",
       "properties": {
         "noise": {
-          "$ref": "#/$defs/NoiseKind"
+          "$ref": "#/$defs/NoiseKind",
+          "description": "Noise function variant (value, perlin, voronoi, or fbm)."
         }
       },
       "required": [
@@ -6188,7 +6189,8 @@
       "description": "Output connections: what the graph produces.",
       "properties": {
         "output": {
-          "$ref": "#/$defs/OutputConnections"
+          "$ref": "#/$defs/OutputConnections",
+          "description": "Material property connections (base_color, roughness, metalness, emissive, normal, alpha)."
         }
       },
       "required": [
@@ -6201,9 +6203,11 @@
       "description": "Sample a texture.",
       "properties": {
         "texture": {
+          "description": "Scene texture name to sample from.",
           "type": "string"
         },
         "uv": {
+          "description": "UV coordinate input node id (vec2).",
           "type": "string"
         }
       },

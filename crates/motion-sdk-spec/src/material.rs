@@ -952,6 +952,7 @@ fn one() -> f32 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderNoise {
+    /// Noise function variant (value, perlin, voronoi, or fbm).
     pub noise: NoiseKind,
 }
 
@@ -1049,7 +1050,9 @@ pub enum ColorOp {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShaderTexture {
+    /// Scene texture name to sample from.
     pub texture: String,
+    /// UV coordinate input node id (vec2).
     pub uv: String,
 }
 
@@ -1081,6 +1084,7 @@ fn fresnel_power() -> f32 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShaderOutput {
+    /// Material property connections (base_color, roughness, metalness, emissive, normal, alpha).
     pub output: OutputConnections,
 }
 
