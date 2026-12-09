@@ -114,15 +114,17 @@ Turn 360° equirectangular photos with depth into immersive VR with true stereo 
 ```json
 {
   "camera": { "position": [0, 1.6, 0], "target": [0, 1.6, -1], "fov": 75 },
+  "textures": {
+    "pano_texture": { "src": "/panorama.jpg", "size": 4096 }
+  },
   "materials": {
-    "pano": { "map": "/panorama.jpg", "unlit": true, "roughness": 0.9 }
+    "pano": { "map": { "texture": "pano_texture" }, "unlit": true, "roughness": 0.9, "double_sided": true }
   },
   "nodes": {
     "sphere": {
       "mesh": {
         "geometry": { "sphere": { "radius": 10, "segments": 64 } },
-        "material": "pano",
-        "double_sided": true
+        "material": "pano"
       }
     }
   }
