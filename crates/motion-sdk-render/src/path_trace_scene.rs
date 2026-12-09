@@ -24,13 +24,12 @@ pub fn extract_triangles(eval: &Evaluator, state: &FrameState, scene: &Scene) ->
             continue;
         };
 
-        // Use node index for world matrix, not iteration index
+        // Use node index for world matrix
         let world = state.world[node];
         let mat_idx = 0; // TODO: map material names to indices
 
         extract_geometry_triangles(&mesh_spec.geometry, world, mat_idx, &mut triangles);
     }
-
     triangles
 }
 

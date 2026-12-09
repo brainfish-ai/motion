@@ -1895,8 +1895,34 @@ impl Renderer {
         let view_proj = cam.projection(aspect) * cam.view();
         let camera_pos = cam.position;
 
+        // Extract background color from environment settings
+        let bg_color = match &self.settings.environment.background {
+            motion_sdk_spec::Background::Solid(col) => {
+                // Convert sRGB to linear
+                let srgb_to_linear = |c: f32| {
+                    if c <= 0.04045 {
+                        c / 12.92
+                    } else {
+                        ((c + 0.055) / 1.055).powf(2.4)
+                    }
+                };
+                [
+                    srgb_to_linear(col.r),
+                    srgb_to_linear(col.g),
+                    srgb_to_linear(col.b),
+                ]
+            }
+            _ => [0.5, 0.6, 0.7], // Default light blue
+        };
+
         // Trace samples
-        tracer.trace_samples(&self.gpu, view_proj.inverse(), camera_pos, samples);
+        tracer.trace_samples(
+            &self.gpu,
+            view_proj.inverse(),
+            camera_pos,
+            samples,
+            bg_color,
+        );
 
         // Read back the result
         self.read_texture(tracer.get_output(), opts.width, opts.height)

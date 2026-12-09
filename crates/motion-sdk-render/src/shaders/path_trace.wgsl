@@ -288,13 +288,10 @@ fn trace_path(ray_in: Ray) -> vec3<f32> {
         let hit = intersect_scene(ray);
 
         if (!hit.hit) {
-            // Ray missed all geometry - sample sky
-            // Simple gradient sky: light blue at horizon, darker at zenith
-            let h = max(ray.direction.y, 0.0);
-            let zenith = vec3(0.4, 0.5, 0.65);  // Light blue
-            let horizon = vec3(0.7, 0.75, 0.8); // Lighter at horizon
-            let sky_color = mix(horizon, zenith, pow(h, 0.6));
-            radiance += throughput * sky_color * uniforms.env_params.x;
+            // Ray missed all geometry - sample environment
+            // Use scene's background color (from uniforms.ambient which holds bg color)
+            let bg_linear = uniforms.ambient.rgb;
+            radiance += throughput * bg_linear * uniforms.env_params.x;
             break;
         }
 
@@ -381,7 +378,8 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     accum /= f32(uniforms.params0.z);
     
     // Guard against NaN/inf/negative from bad samples
-    accum = max(accum, vec3(0.0));
+    // select() properly removes NaN (clamp doesn't)
+    accum = select(accum, vec3(0.0), accum != accum);
     accum = min(accum, vec3(100.0));
 
     // Match raster renderer tone mapping (neutral/ACES curve with exposure)

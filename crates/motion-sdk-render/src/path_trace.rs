@@ -300,6 +300,7 @@ impl PathTracer {
         view_proj_inv: Mat4,
         camera_pos: Vec3,
         samples: u32,
+        bg_color: [f32; 3],
     ) {
         let device = &gpu.device;
         let queue = &gpu.queue;
@@ -310,7 +311,7 @@ impl PathTracer {
                 camera_pos: [camera_pos.x, camera_pos.y, camera_pos.z, 1.0],
                 params0: [self.width, self.height, samples, self.max_bounces],
                 params1: [0, 0, 0, 0], // num_triangles, num_lights set during scene extract
-                ambient: [0.1, 0.1, 0.1, 1.0],
+                ambient: [bg_color[0], bg_color[1], bg_color[2], 1.0],
                 env_params: [1.0, 0.0, 0.0, 0.0],
             };
 
