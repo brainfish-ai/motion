@@ -6054,7 +6054,7 @@
             "$ref": "#/$defs/ShaderNode"
           },
           "default": {},
-          "description": "Nodes keyed by id. At least `\"out\"` with an `output` node is required.",
+          "description": "Nodes keyed by id. At least `\"out\"` with an `output` node is required.\nPlayer builds skip deserializing this and only use the precompiled cache.",
           "type": "object"
         }
       },
