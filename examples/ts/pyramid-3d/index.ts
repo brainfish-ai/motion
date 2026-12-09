@@ -35,6 +35,20 @@ const D2R = Math.PI / 180;
 // Helper to convert object Vec3 to array
 const v3 = (v: { x: number; y: number; z: number }): Vec3 => [v.x, v.y, v.z];
 
+// Vector helper functions
+const normalize = (v: Vec3): Vec3 => {
+  const len = Math.hypot(...v);
+  return len > 0 ? v.map(x => x / len) as Vec3 : v;
+};
+
+const computeAxis = (start: Vec3, end: Vec3): Vec3 => {
+  return normalize([end[0] - start[0], end[1] - start[1], end[2] - start[2]]);
+};
+
+const computeLength = (start: Vec3, end: Vec3): number => {
+  return Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]);
+};
+
 // Create shared block mesh (used for batching)
 const sharedBlockMesh = createBlockMesh();
 
@@ -206,14 +220,32 @@ nodes.ground = {
 };
 
 // Scarab beetles in Grand Gallery
+// Generate beetles for Grand Gallery (cinematic view)
 const galleryStart = v3(passages[2].start);
 const galleryEnd = v3(passages[2].end);
 const beetleInstances = generateBeetlePositions(
-  [{ start: galleryStart, end: galleryEnd }], // passages
-  [], // rooms (empty for now)
-  200, // count
-  42 // seed
+  [{ start: galleryStart, end: galleryEnd }],
+  [],
+  150, // Reduced count to make room for entrance beetles
+  42
 );
+
+// Add beetles in first 10m of descending passage (visible in walk view)
+const descendStart = v3(passages[0].start);
+const descendDir = computeAxis(v3(passages[0].start), v3(passages[0].end));
+for (let i = 0; i < 50; i++) {
+  const t = (i / 50) * 10; // Spread over first 10m
+  const lateralOffset = (Math.sin(i * 2.3) * 0.3); // Random lateral position
+  beetleInstances.push({
+    position: [
+      descendStart[0] + descendDir[0] * t + lateralOffset,
+      descendStart[1] + descendDir[1] * t + 0.01, // Floor level
+      descendStart[2] + descendDir[2] * t + (Math.cos(i * 1.7) * 0.2),
+    ],
+    rotation: [0, Math.random() * 360, 0],
+    scale: [1, 1, 1],
+  });
+}
 
 // Add beetle nodes with scuttle animation
 const beetleTracks: Record<string, any> = {};
@@ -233,14 +265,24 @@ beetleInstances.forEach((beetle, i) => {
     },
   };
   
-  // Scuttle animation: fast running movement along floor
+  // Fast looping scuttle animation with varied speeds
+  const loopDuration = 1.0 + (i % 3) * 0.5; // Vary loop duration 1.0-2.0s
+  const moveDistance = 0.4 + (i % 4) * 0.1; // Vary movement distance
+  const angle = i * 0.618; // Golden angle for distribution
+  const moveDir: Vec3 = [Math.sin(angle) * moveDistance, 0, Math.cos(angle) * moveDistance];
+  
   beetleTracks[`${beetleId}_scuttle`] = track(
     beetleId,
     "position",
-    [key(0, beetle.position)],
-    {
-      wiggle: wiggle([0.6, 0.03, 0.6], { frequency: 6 + (i % 4) * 2, seed: 100 + i }), // Faster, more visible movement
-    }
+    [
+      key(0, beetle.position),
+      key(loopDuration / 2, [
+        beetle.position[0] + moveDir[0],
+        beetle.position[1],
+        beetle.position[2] + moveDir[2],
+      ] as Vec3, "linear"),
+      key(loopDuration, beetle.position, "linear"),
+    ]
   );
 });
 
@@ -398,19 +440,6 @@ export const controllerConfig = {
 
 // Export walk configuration for docs site (/demos stage)
 // Based on pyramid-torch-walk pattern
-const normalize = (v: Vec3): Vec3 => {
-  const len = Math.hypot(...v);
-  return len > 0 ? v.map(x => x / len) as Vec3 : v;
-};
-
-const computeAxis = (start: Vec3, end: Vec3): Vec3 => {
-  return normalize([end[0] - start[0], end[1] - start[1], end[2] - start[2]]);
-};
-
-const computeLength = (start: Vec3, end: Vec3): number => {
-  return Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]);
-};
-
 export const walk = {
   hand: "player",
   veil: null, // No veil/dip card in this scene
@@ -427,7 +456,8 @@ export const walk = {
       length: Math.abs(entrance[2] - exteriorStart[2]),
       side: 3.0, // Wide open area
       time: [0, 10] as [number, number],
-      label: "Exterior approach"
+      label: "Exterior approach",
+      height: 10.0, // Open sky
     },
     // Descending Passage
     {
@@ -436,7 +466,8 @@ export const walk = {
       length: computeLength(v3(passages[0].start), v3(passages[0].end)),
       side: passages[0].width / 2 - 0.1, // Stay within passage
       time: [10, 25] as [number, number],
-      label: "Descending Passage"
+      label: "Descending Passage",
+      height: passages[0].height, // 1.2m
     },
     // Ascending Passage
     {
@@ -445,7 +476,8 @@ export const walk = {
       length: computeLength(v3(passages[1].start), v3(passages[1].end)),
       side: passages[1].width / 2 - 0.1,
       time: [25, 40] as [number, number],
-      label: "Ascending Passage"
+      label: "Ascending Passage",
+      height: passages[1].height, // 1.2m
     },
     // Grand Gallery
     {
@@ -454,25 +486,28 @@ export const walk = {
       length: computeLength(v3(passages[2].start), v3(passages[2].end)),
       side: 0.8, // Wider gallery
       time: [40, 60] as [number, number],
-      label: "Grand Gallery"
+      label: "Grand Gallery",
+      height: passages[2].height, // 8.6m
     },
     // Antechamber (portcullis slabs visible)
     {
-      origin: [0, v3(passages[3].start).y + 0.3, v3(passages[3].start).z + 1.0] as Vec3, // Positioned to view portcullis
+      origin: [0, passages[3].start.y + 0.3, passages[3].start.z + 1.0] as Vec3, // Positioned to view portcullis
       axis: [0, 0, -1] as Vec3,
       length: computeLength(v3(passages[3].start), v3(passages[3].end)),
       side: passages[3].width / 2 - 0.1,
       time: [60, 70] as [number, number],
-      label: "Antechamber"
+      label: "Antechamber",
+      height: passages[3].height, // 3.8m
     },
     // King's Chamber (granite chamber and sarcophagus visible)
     {
-      origin: [0, v3(kingsRoom.center).y + 0.5, v3(kingsRoom.center).z + 3] as Vec3, // Offset to view coffer
+      origin: [0, kingsRoom.center.y + 0.5, kingsRoom.center.z + 3] as Vec3, // Offset to view coffer
       axis: [0, 0, -1] as Vec3,
       length: kingsRoom.depth - 2,
       side: kingsRoom.width / 2 - 0.5,
       time: [70, 90] as [number, number],
-      label: "King's Chamber"
+      label: "King's Chamber",
+      height: kingsRoom.height, // 5.8m
     }
   ]
 };

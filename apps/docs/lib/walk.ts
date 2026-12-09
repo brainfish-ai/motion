@@ -21,6 +21,8 @@ export interface WalkStage {
   /** Scene seconds the scripted walk spends here: taking over mid-stretch starts from the same place. */
   time: [number, number]
   label?: string
+  /** Passage height in metres (optional, for eye height clamping). */
+  height?: number
 }
 
 export interface WalkConfig {
@@ -143,8 +145,9 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
     const right = norm([-ax[2], 0, ax[0]])
     // A little head bob while walking.
     const bob = fwd ? 0.018 * Math.sin(walked * 5.6) : 0
-    // Eye height offset (1.65m for adult eye level, adjusted to keep floor ≤50% of frame)
-    const eyeHeight = 1.65
+    // Eye height: clamp to passage height - 0.3m to avoid ceiling, default to 1.0m for safety
+    const maxEyeHeight = cur.height ? cur.height - 0.3 : 1.0
+    const eyeHeight = Math.min(1.0, maxEyeHeight)
     const eye: Vec3 = [0, 1, 2].map((i) => cur.origin[i] + ax[i] * s + right[i] * side + (i === 1 ? bob + eyeHeight : 0)) as Vec3
     // View direction: the stretch's direction turned by yaw (about up) and pitch.
     const baseYaw = Math.atan2(-ax[0], -ax[2]) / D

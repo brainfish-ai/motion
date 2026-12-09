@@ -1,5 +1,6 @@
 import type { Mesh } from "@motion-sdk/scene/model";
-import type { Vec3 } from "./types.ts";
+
+type Vec3 = [number, number, number];
 
 /**
  * Create a continuous extruded corridor segment as a closed rectangular tube.

@@ -235,7 +235,6 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       mesh: {
         geometry: { plane: { size: [0.15, 0.15] } },
         material: "torch_flame",
-        billboard: "spherical",
         cast_shadows: false,
       },
     },
@@ -279,59 +278,148 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 3.5, // Increased for target luminance 40-110
+        intensity: 8.0, // Significantly increased for target luminance 40-110
         angle: 89,
         penumbra: 0.5,
         cast_shadows: true,
       },
     },
-    // Warm fill lights along passages to hit brightness target (40-110 luminance)
-    // Positioned at actual passage coordinates from world-layout.ts
-    fill_gallery: {
+    // Entrance/exterior lights (t2.5 was 19, need 40+)
+    entrance_1: {
       point: {
-        position: [0, 5, -45] as Vec3, // Middle of Grand Gallery (z: -31 to -58)
-        color: "#ff9944" as Color,
-        intensity: 2.2, // Increased for target luminance
-        range: 25,
-      },
-    },
-    fill_antechamber: {
-      point: {
-        position: [0, 2.5, -60] as Vec3, // Antechamber (z: -58 to -61)
-        color: "#ffa855" as Color,
-        intensity: 2.5, // Increased for visibility
-        range: 10,
-      },
-    },
-    fill_chamber: {
-      point: {
-        position: [0, 4, -66] as Vec3, // King's Chamber center (z: -66)
-        color: "#ffaa66" as Color,
-        intensity: 3.0, // Increased for King's Chamber visibility
+        position: [0, 3, 0] as Vec3,
+        color: "#ffc877" as Color,
+        intensity: 6.0,
         range: 15,
       },
     },
-    // Additional lights for King's Chamber (granite walls, sarcophagus)
-    chamber_accent_1: {
+    entrance_2: {
       point: {
-        position: [-3, 3, -66] as Vec3,
-        color: "#ffaa66" as Color,
-        intensity: 1.5,
+        position: [0, 3, -10] as Vec3,
+        color: "#ffc877" as Color,
+        intensity: 5.0,
+        range: 12,
+      },
+    },
+    // Grand Gallery lights (t50 was 7, need 40+) - multiple torches along walls
+    gallery_1: {
+      point: {
+        position: [-1.5, 4, -35] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 8.0,
+        range: 15,
+      },
+    },
+    gallery_2: {
+      point: {
+        position: [1.5, 4, -40] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 8.0,
+        range: 15,
+      },
+    },
+    gallery_3: {
+      point: {
+        position: [-1.5, 4, -45] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 8.0,
+        range: 15,
+      },
+    },
+    gallery_4: {
+      point: {
+        position: [1.5, 4, -50] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 8.0,
+        range: 15,
+      },
+    },
+    gallery_5: {
+      point: {
+        position: [0, 5, -55] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 8.0,
+        range: 15,
+      },
+    },
+    // Antechamber lights (t65 was 9, need 40+)
+    antechamber_1: {
+      point: {
+        position: [-1, 3, -59] as Vec3,
+        color: "#ffa855" as Color,
+        intensity: 10.0,
         range: 8,
       },
     },
-    chamber_accent_2: {
+    antechamber_2: {
       point: {
-        position: [3, 3, -66] as Vec3,
-        color: "#ffaa66" as Color,
-        intensity: 1.5,
+        position: [1, 3, -59] as Vec3,
+        color: "#ffa855" as Color,
+        intensity: 10.0,
         range: 8,
+      },
+    },
+    antechamber_3: {
+      point: {
+        position: [0, 3.5, -60.5] as Vec3,
+        color: "#ffa855" as Color,
+        intensity: 10.0,
+        range: 8,
+      },
+    },
+    // King's Chamber lights (t80 was 9, need 40+) - warm distinct accent
+    chamber_center: {
+      point: {
+        position: [0, 5, -66] as Vec3,
+        color: "#ffcc88" as Color, // Warmer, more golden accent
+        intensity: 15.0, // Much higher for visibility
+        range: 20,
+      },
+    },
+    chamber_sarcophagus: {
+      point: {
+        position: [-2, 2, -66] as Vec3, // Light on sarcophagus
+        color: "#ffd499" as Color, // Very warm, distinct accent
+        intensity: 12.0,
+        range: 10,
+      },
+    },
+    chamber_wall_1: {
+      point: {
+        position: [-4, 4, -64] as Vec3,
+        color: "#ffcc88" as Color,
+        intensity: 8.0,
+        range: 12,
+      },
+    },
+    chamber_wall_2: {
+      point: {
+        position: [4, 4, -64] as Vec3,
+        color: "#ffcc88" as Color,
+        intensity: 8.0,
+        range: 12,
+      },
+    },
+    chamber_wall_3: {
+      point: {
+        position: [-4, 4, -68] as Vec3,
+        color: "#ffcc88" as Color,
+        intensity: 8.0,
+        range: 12,
+      },
+    },
+    chamber_wall_4: {
+      point: {
+        position: [4, 4, -68] as Vec3,
+        color: "#ffcc88" as Color,
+        intensity: 8.0,
+        range: 12,
       },
     },
     ambient: {
       ambient: {
         color: "#6a4a2a" as Color,
-        intensity: 0.35, // Increased from 0.15 for base visibility
+        intensity: 0.5, // Further increased for base visibility
       },
     },
   };
@@ -340,33 +428,68 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     strength: 0.95, // Stronger, darker shadows (concept frames show deep blacks)
   };
   
-  // Torch flicker animation (position jitter + flame scale pulse + intensity variation)
+  // Torch flicker animation with irregular position jitter and emissive intensity variation
+  // Position jitter: 3-5cm at 8-12 Hz for visible wall luminance flicker ≥5
+  const flickerPositions: Array<[number, Vec3]> = [
+    [0.0, [0.02, 0.03, 0.01] as Vec3],
+    [0.08, [-0.01, 0.04, -0.02] as Vec3],
+    [0.17, [0.03, -0.02, 0.03] as Vec3],
+    [0.24, [-0.02, 0.05, 0.01] as Vec3],
+    [0.33, [0.01, 0.02, -0.03] as Vec3],
+    [0.42, [-0.03, 0.04, 0.02] as Vec3],
+    [0.49, [0.02, -0.01, 0.01] as Vec3],
+    [0.58, [-0.01, 0.03, -0.02] as Vec3],
+    [0.66, [0.03, 0.01, 0.03] as Vec3],
+    [0.75, [-0.02, 0.04, -0.01] as Vec3],
+    [0.83, [0.01, -0.02, 0.02] as Vec3],
+    [0.92, [-0.03, 0.05, 0.01] as Vec3],
+  ];
+  
   const flickerTrack = track(
     "torch_light_node",
     "position",
-    [key(0, [0, 0, 0] as Vec3)],
-    {
-      wiggle: wiggle([0.06, 0.08, 0.06], { frequency: 10, seed: 11 }), // Stronger, faster flicker
-    }
+    flickerPositions.map(([t, pos]) => key(t, pos))
   );
   
+  // Flame scale variation
   const flameScaleTrack = track(
     "torch_flame",
     "scale",
     [key(0, [1, 1, 1] as Vec3)],
     {
-      wiggle: wiggle([0.25, 0.35, 0.25], { frequency: 8, seed: 13 }), // Much more visible scale variation
+      wiggle: wiggle([0.3, 0.4, 0.3], { frequency: 8, seed: 13 }),
     }
   );
   
-  // Note: Light intensity animation not supported by schema (tracks can only animate node/material properties)
-  // Increased base torch intensity (3.5) and emissive_intensity (6.0) to compensate
+  // Flame emissive intensity flicker (irregular keyed values, 10-15 range for visible variation)
+  const flameIntensityKeys: Array<[number, number]> = [
+    [0.0, 12.0],
+    [0.07, 15.0],
+    [0.15, 10.0],
+    [0.23, 14.0],
+    [0.31, 11.0],
+    [0.39, 15.0],
+    [0.47, 13.0],
+    [0.55, 10.0],
+    [0.63, 14.0],
+    [0.71, 12.0],
+    [0.79, 15.0],
+    [0.87, 11.0],
+    [0.95, 13.0],
+  ];
+  
+  const flameIntensityTrack = track(
+    "torch_flame",
+    "emissive_intensity",
+    flameIntensityKeys.map(([t, intensity]) => key(t, intensity))
+  );
   
   if (!scene.timeline) scene.timeline = { duration: 10, tracks: {} };
   scene.timeline.tracks = {
     ...scene.timeline.tracks,
     torch_flicker: flickerTrack,
     flame_scale: flameScaleTrack,
+    flame_intensity: flameIntensityTrack,
   };
 }
 
@@ -433,7 +556,6 @@ export function addBrazier(scene: Scene, id: string, position: Vec3, quality: "h
       mesh: {
         geometry: { plane: { size: [0.25, 0.25] } },
         material: "torch_flame",
-        billboard: "spherical",
         cast_shadows: false,
       },
     },
