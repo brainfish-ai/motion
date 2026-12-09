@@ -65,38 +65,49 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
 }
 
 function setupMaterials(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
+  const tier = quality === "high" ? "1k" : "512";
+  
   // Initialize textures if not present
   if (!scene.textures) scene.textures = {};
   
-  // FIX: Skip texture loading - assets don't exist yet, causes red/green debug colors
-  // Only load the flame sprite for torch
+  // Helper to load a texture set
+  const loadTextureSet = (name: string, set: typeof manifest.materials.limestone) => {
+    if (!scene.textures) scene.textures = {};
+    scene.textures[`${name}_albedo`] = { src: resolveTexturePath(manifest, set.albedo, tier), size: 1024 };
+    scene.textures[`${name}_normal`] = { src: resolveTexturePath(manifest, set.normal, tier), size: 1024 };
+    scene.textures[`${name}_roughness`] = { src: resolveTexturePath(manifest, set.roughness, tier), size: 1024 };
+  };
+  
+  // Load all material texture sets (textures now exist in public/demos/pyramid-3d-assets/)
+  loadTextureSet("limestone", manifest.materials.limestone);
+  loadTextureSet("granite", manifest.materials.granite);
+  loadTextureSet("sand", manifest.materials.sand);
+  
+  // Flame sprite
   scene.textures.torch_flame = { src: `${manifest.basePath}/${manifest.flame.sprite}` };
   
-  // FIX: Use solid colors only - texture assets don't exist yet
-  // When textures are missing, WebGL2 shows debug colors (red/green per face)
+  // Create materials from loaded textures
+  const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number): Material => ({
+    color: baseColor,
+    map: { texture: `${name}_albedo` },
+    normal_map: { texture: `${name}_normal` },
+    normal_scale: normalScale,
+    roughness,
+    metallic_roughness_map: { texture: `${name}_roughness` },
+    metalness: 0,
+  });
+  
   scene.materials = {
     ...scene.materials,
     
-    // Tura limestone blocks (main wall material)
-    limestone: {
-      color: "#c8b89a" as Color,
-      roughness: 0.85,
-      metalness: 0,
-    },
+    // Tura limestone blocks (main wall material, boost normal strength)
+    limestone: createMaterial("limestone", "#c8b89a" as Color, 1.2, 0.85),
     
     // Aswan granite (King's Chamber, polished)
-    granite: {
-      color: "#6b5248" as Color,
-      roughness: 0.65,
-      metalness: 0,
-    },
+    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
     
     // Sandy floor (compacted dust and grit)
-    sand: {
-      color: "#d4a874" as Color,
-      roughness: 0.9,
-      metalness: 0,
-    },
+    sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
     
     // Decal materials (alpha-masked overlays)
     ...(scene.textures && scene.textures.decal_soot ? {
@@ -267,17 +278,17 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
-        color: "#ff8833" as Color,
-        intensity: 2.4,
-        angle: 85,
-        penumbra: 0.6,
+        color: "#ffaa66" as Color,
+        intensity: 4.5, // Increased for visibility
+        angle: 90,
+        penumbra: 0.5,
         cast_shadows: true,
       },
     },
     ambient: {
       ambient: {
-        color: "#6b5d4f" as Color,
-        intensity: 0.25,
+        color: "#a08870" as Color,
+        intensity: 0.8, // Much brighter ambient for readability
       },
     },
   };

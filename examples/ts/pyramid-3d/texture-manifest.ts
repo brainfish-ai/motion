@@ -58,30 +58,28 @@ export interface PyramidTextureManifest {
  * Will be replaced with Nano Banana 3 generated assets.
  */
 export const DEFAULT_MANIFEST: PyramidTextureManifest = {
-  basePath: "/demos/pyramid-3d-assets",
+  basePath: "/showcase/pyramid-3d",
   
   materials: {
     limestone: {
       name: "limestone",
-      albedo: "limestone/limestone_albedo_{tier}.jpg",
-      normal: "limestone/limestone_normal_{tier}.jpg",
-      roughness: "limestone/limestone_roughness_{tier}.jpg",
-      ao: "limestone/limestone_ao_{tier}.jpg",
+      albedo: "limestone_albedo_{tier}.jpg",
+      normal: "limestone_normal_{tier}.jpg",
+      roughness: "limestone_roughness_{tier}.jpg",
     },
     
     granite: {
       name: "granite",
-      albedo: "granite/granite_albedo_{tier}.jpg",
-      normal: "granite/granite_normal_{tier}.jpg",
-      roughness: "granite/granite_roughness_{tier}.jpg",
-      ao: "granite/granite_ao_{tier}.jpg",
+      albedo: "granite_albedo_{tier}.jpg",
+      normal: "granite_normal_{tier}.jpg",
+      roughness: "granite_roughness_{tier}.jpg",
     },
     
     sand: {
       name: "sand",
-      albedo: "sand/sand_albedo_{tier}.jpg",
-      normal: "sand/sand_normal_{tier}.jpg",
-      roughness: "sand/sand_roughness_{tier}.jpg",
+      albedo: "sand_albedo_{tier}.jpg",
+      normal: "sand_normal_{tier}.jpg",
+      roughness: "sand_roughness_{tier}.jpg",
     },
   },
   
