@@ -4647,18 +4647,28 @@ fn mesh_pipeline(
                     _ => "fs_mesh",
                 }),
                 compilation_options: Default::default(),
-                targets: &[
-                    Some(wgpu::ColorTargetState {
+                targets: if outline {
+                    // Outline shader returns a single vec4<f32>, not FsOut
+                    &[Some(wgpu::ColorTargetState {
                         format: HDR_FORMAT,
                         blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                         write_mask: wgpu::ColorWrites::ALL,
-                    }),
-                    Some(wgpu::ColorTargetState {
-                        format: wgpu::TextureFormat::Rg16Float,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    }),
-                ],
+                    })]
+                } else {
+                    // fs_matte and fs_mesh return FsOut with color + velocity
+                    &[
+                        Some(wgpu::ColorTargetState {
+                            format: HDR_FORMAT,
+                            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        }),
+                        Some(wgpu::ColorTargetState {
+                            format: wgpu::TextureFormat::Rg16Float,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        }),
+                    ]
+                },
             }),
             multiview_mask: None,
             cache: None,
