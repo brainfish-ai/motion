@@ -23,7 +23,7 @@ export const scene = defineScene({
   
   nodes: {
     scene2: {
-      mesh: mesh({ model: { src: "/panoramas/panorama_mesh_02.glb" } }, { material: "scene2" }),
+      mesh: mesh({ sphere: { radius: 10, widthSegments: 64, heightSegments: 32 } }, { material: "scene2" }),
     },
   },
 });

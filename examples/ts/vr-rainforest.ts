@@ -18,6 +18,7 @@ export const scene = defineScene({
       map: { texture: "pano_03" },
       unlit: true,
       double_sided: true,
+      exposure: 2.5,
     },
   },
   
