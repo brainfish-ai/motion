@@ -100,29 +100,31 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,physics --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics --locked -- -D warnings
 
-  # The workspace tests split in two by nextest's hash partition: each half
-  # builds every test binary (~1.5 min warm) and runs its half of the tests in
-  # parallel. Doctests run in the first half.
+  # The workspace tests split in three by nextest's hash partition: each part
+  # builds every test binary (~1.5 min warm) and runs its third of the tests in
+  # parallel. Doctests run in the first part.
   test:
-    name: test (lavapipe, ${{ matrix.partition }}/2)
+    name: test (lavapipe, ${{ matrix.partition }}/3)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2]
+        partition: [1, 2, 3]
     env:
       # Render tests must not silently skip in CI.
       MOTION_SDK_REQUIRE_GPU: "1"
       WGPU_BACKEND: vulkan
-      # Line tables keep panics' file:line at a fraction of full debuginfo.
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # No debuginfo: less to compile and link. Panic messages keep their
+      # file:line (that comes from the panic location, not debuginfo); only
+      # backtraces lose line numbers.
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install software Vulkan (mesa lavapipe) in the background
         run: |
-          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       # Same tests, same debug assertions and overflow checks; dependencies
       # (cached) and the spec crate are built with light optimisation, so the
       # spec's patch-streaming test over every example takes ~18 s, not ~90 s.
@@ -150,11 +152,13 @@ jobs:
         run: cargo nextest run --workspace --locked --no-run
       - name: Wait for lavapipe
         run: |
-          while [ ! -f "$RUNNER_TEMP/apt.done" ]; do sleep 1; done
-          cat "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
+          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          # If the background install failed or hung, try once more in the foreground.
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; }
       # nextest runs every test binary's tests in parallel (cargo test runs the
       # binaries one after another).
-      - run: cargo nextest run --workspace --locked --no-fail-fast --partition hash:${{ matrix.partition }}/2
+      - run: cargo nextest run --workspace --locked --no-fail-fast --partition hash:${{ matrix.partition }}/3
       # nextest does not run doctests.
       - if: matrix.partition == 1
         run: cargo test --workspace --locked --doc
@@ -201,9 +205,9 @@ jobs:
       # ffmpeg (needed only by the renders and ffprobe).
       - name: Install nasm, software Vulkan and ffmpeg in the background
         run: |
-          (sudo apt-get update -qq \
-            && sudo apt-get install -y -qq --no-install-recommends nasm && touch "$RUNNER_TEMP/nasm.done" \
-            && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq \
+            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends nasm && touch "$RUNNER_TEMP/nasm.done" \
+            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -219,12 +223,16 @@ jobs:
       - if: matrix.part != 'viral loop mp4'
         run: npm ci
       - name: Wait for nasm
-        run: while [ ! -f "$RUNNER_TEMP/nasm.done" ]; do sleep 1; done
+        run: |
+          for i in $(seq 600); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
+          test -f "$RUNNER_TEMP/nasm.done" || { cat "$RUNNER_TEMP/apt.log"; exit 1; }
       - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
       - name: Wait for lavapipe and ffmpeg
         run: |
-          while [ ! -f "$RUNNER_TEMP/apt.done" ]; do sleep 1; done
-          tail -n 20 "$RUNNER_TEMP/apt.log"; test "$(cat "$RUNNER_TEMP/apt.done")" = 0
+          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          tail -n 20 "$RUNNER_TEMP/apt.log"
+          # If the background install failed or hung, try once more in the foreground.
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; }
       - name: Export the viral loop as MP4 (OpenH264), failing on a loop seam
         if: matrix.part == 'viral loop mp4'
         run: |
@@ -396,11 +404,17 @@ jobs:
           - playground-webgpu-rest
           - playground-webgl2-renders
           - playground-webgl2-patches
-          - playground-webgl2-gaze
-          - playground-webgl2-models
+          - playground-webgl2-gaze-lr
+          - playground-webgl2-gaze-ud
+          - playground-webgl2-gaze-tl-tr
+          - playground-webgl2-gaze-bl-br
+          - playground-webgl2-morph
+          - playground-webgl2-physics
           - playground-webgl2-svg
+          - playground-webgl2-stylised
           - playground-webgl2-rest
           - city-drive
+          - city-phone
           - city-webgl2
           - city-webgpu
           # e2e shards: end

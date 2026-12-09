@@ -17,8 +17,9 @@ cd "$(dirname "$0")/.."
 
 SHARDS=(
   playground-webgpu-renders playground-webgpu-film playground-webgpu-xr-morph playground-webgpu-assets playground-webgpu-svg playground-webgpu-rest
-  playground-webgl2-renders playground-webgl2-patches playground-webgl2-gaze playground-webgl2-models playground-webgl2-svg playground-webgl2-rest
-  city-drive city-webgl2 city-webgpu
+  playground-webgl2-renders playground-webgl2-patches playground-webgl2-gaze-lr playground-webgl2-gaze-ud playground-webgl2-gaze-tl-tr playground-webgl2-gaze-bl-br
+  playground-webgl2-morph playground-webgl2-physics playground-webgl2-svg playground-webgl2-stylised playground-webgl2-rest
+  city-drive city-phone city-webgl2 city-webgpu
 )
 
 # Each project's "rest" shard runs whatever the named shards above it don't
@@ -31,9 +32,17 @@ GPU_ASSETS="physics|texture map|as patches|glTF model"
 GPU_SVG="SVG|stylised|pointer hover"
 GL2_RENDERS="playground renders"
 GL2_PATCHES="patches|texture"
+# The Mona Lisa gaze sweep is four tests of two directions each (plus a check
+# that the four cover all 8); each gets a runner of its own.
 GL2_GAZE="mona lisa"
-GL2_MODELS="morph targets|metallic-roughness|physics"
-GL2_SVG="SVG|stylised|pointer hover|look_at"
+GL2_GAZE_LR="mona lisa \(L R\)|mona lisa: the directions"
+GL2_GAZE_UD="mona lisa \(U D\)"
+GL2_GAZE_TL_TR="mona lisa \(TL TR\)"
+GL2_GAZE_BL_BR="mona lisa \(BL BR\)"
+GL2_MORPH="morph targets"
+GL2_PHYSICS="metallic-roughness|physics"
+GL2_SVG="SVG|look_at"
+GL2_STYLISED="stylised|pointer hover"
 # Not run in CI: the film() short on WebGL2 (it timed out taking screenshots
 # under SwiftShader; the same test still runs on WebGPU in
 # playground-webgpu-film). `check` counts it as deliberately skipped.
@@ -54,13 +63,19 @@ shard() {
     playground-webgpu-rest) pg --project=webgpu --project=device-lost --grep-invert "$GPU_RENDERS|$GPU_FILM|$GPU_XR_MORPH|$GPU_ASSETS|$GPU_SVG" "$@" ;;
     playground-webgl2-renders) pg --project=webgl2 --grep "$GL2_RENDERS" "$@" ;;
     playground-webgl2-patches) pg --project=webgl2 --grep "$GL2_PATCHES" "$@" ;;
-    playground-webgl2-gaze) pg --project=webgl2 --grep "$GL2_GAZE" "$@" ;;
-    playground-webgl2-models) pg --project=webgl2 --grep "$GL2_MODELS" "$@" ;;
+    playground-webgl2-gaze-lr) pg --project=webgl2 --grep "$GL2_GAZE_LR" "$@" ;;
+    playground-webgl2-gaze-ud) pg --project=webgl2 --grep "$GL2_GAZE_UD" "$@" ;;
+    playground-webgl2-gaze-tl-tr) pg --project=webgl2 --grep "$GL2_GAZE_TL_TR" "$@" ;;
+    playground-webgl2-gaze-bl-br) pg --project=webgl2 --grep "$GL2_GAZE_BL_BR" "$@" ;;
+    playground-webgl2-morph) pg --project=webgl2 --grep "$GL2_MORPH" "$@" ;;
+    playground-webgl2-physics) pg --project=webgl2 --grep "$GL2_PHYSICS" "$@" ;;
     playground-webgl2-svg) pg --project=webgl2 --grep "$GL2_SVG" "$@" ;;
-    playground-webgl2-rest) pg --project=webgl2 --grep-invert "$GL2_RENDERS|$GL2_PATCHES|$GL2_GAZE|$GL2_SKIP|$GL2_MODELS|$GL2_SVG" "$@" ;;
+    playground-webgl2-stylised) pg --project=webgl2 --grep "$GL2_STYLISED" "$@" ;;
+    playground-webgl2-rest) pg --project=webgl2 --grep-invert "$GL2_RENDERS|$GL2_PATCHES|$GL2_GAZE|$GL2_SKIP|$GL2_MORPH|$GL2_PHYSICS|$GL2_SVG|$GL2_STYLISED" "$@" ;;
     city-drive) city --project=webgpu --grep "car can be entered" "$@" ;;
     city-webgl2) city --project=webgl2 "$@" ;;
-    city-webgpu) city --project=webgpu --grep-invert "car can be entered" "$@" ;;
+    city-phone) city --project=webgpu --grep "phone booth" "$@" ;;
+    city-webgpu) city --project=webgpu --grep-invert "car can be entered|phone booth" "$@" ;;
     *) echo "unknown shard $name (try: scripts/e2e-shards.sh list)" >&2; return 2 ;;
   esac
 }
