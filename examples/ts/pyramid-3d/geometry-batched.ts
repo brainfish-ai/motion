@@ -111,13 +111,28 @@ function polyToMesh(p: Poly): Mesh {
     // Triangulate face (simple fan triangulation)
     const baseIdx = positions.length / 3;
     
-    // Add all vertices
+    // Add all vertices with proper box-mapped UVs
     face.forEach((vi, i) => {
       const v = p.verts[vi];
       positions.push(v[0], v[1], v[2]);
       normals.push(nx, ny, nz);
-      // Simple planar UVs
-      uvs.push(i / face.length, 0);
+      
+      // Box-mapped UVs based on dominant normal axis
+      let u, v_coord;
+      if (Math.abs(nx) > Math.abs(ny) && Math.abs(nx) > Math.abs(nz)) {
+        // X-dominant: use YZ
+        u = v[2] * 0.5;
+        v_coord = v[1] * 0.5;
+      } else if (Math.abs(ny) > Math.abs(nz)) {
+        // Y-dominant: use XZ
+        u = v[0] * 0.5;
+        v_coord = v[2] * 0.5;
+      } else {
+        // Z-dominant: use XY
+        u = v[0] * 0.5;
+        v_coord = v[1] * 0.5;
+      }
+      uvs.push(u, v_coord);
     });
     
     // Fan triangulation
