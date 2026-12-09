@@ -580,6 +580,17 @@ jobs:
           $bin render examples/pyramid-3d.json --t 32 -o frames/t32.png
           $bin render examples/pyramid-3d.json --t 50 -o frames/t50.png
           $bin render examples/pyramid-3d.json --t 65 -o frames/t65.png
+          
+          # Bisect frames to find where blackness starts (t65 is last known good)
+          $bin render examples/pyramid-3d.json --t 66 -o frames/t66.png
+          $bin render examples/pyramid-3d.json --t 68 -o frames/t68.png
+          $bin render examples/pyramid-3d.json --t 70 -o frames/t70.png
+          $bin render examples/pyramid-3d.json --t 72 -o frames/t72.png
+          $bin render examples/pyramid-3d.json --t 74 -o frames/t74.png
+          $bin render examples/pyramid-3d.json --t 76 -o frames/t76.png
+          $bin render examples/pyramid-3d.json --t 78 -o frames/t78.png
+          $bin render examples/pyramid-3d.json --t 79 -o frames/t79.png
+          $bin render examples/pyramid-3d.json --t 79.9 -o frames/t79.9.png
           $bin render examples/pyramid-3d.json --t 80 -o frames/t80.png
           
           # Export beetle movement frames (6 frames 0.3s apart at t15 and t32)
@@ -628,9 +639,10 @@ jobs:
           
           echo "=== Luminance measurements ===" | tee frames/measurements.txt
           failed=0
+          
+          # Main stage frames (with pass/fail)
           for stage in 2.5 5 14 32 50 65 80; do
             if [ -f "frames/t${stage}.png" ]; then
-              # Run once, capture both output and exit code
               set +e
               result=$(python3 measure_luminance.py frames/t${stage}.png 2>&1)
               exit_code=$?
@@ -646,6 +658,16 @@ jobs:
             else
               echo "t${stage}: ERROR - Frame not rendered" | tee -a frames/measurements.txt
               failed=1
+            fi
+          done
+          
+          # Bisect frames (measurement only, no pass/fail)
+          echo "" | tee -a frames/measurements.txt
+          echo "=== Bisect t65-t80 to find blackness start ===" | tee -a frames/measurements.txt
+          for t in 66 68 70 72 74 76 78 79 79.9; do
+            if [ -f "frames/t${t}.png" ]; then
+              result=$(python3 measure_luminance.py frames/t${t}.png 2>&1 || true)
+              echo "t${t}: $result" | tee -a frames/measurements.txt
             fi
           done
           
