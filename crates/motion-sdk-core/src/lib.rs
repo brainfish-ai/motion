@@ -12,6 +12,8 @@
 pub mod camera;
 #[cfg(feature = "physics")]
 mod cloth;
+#[cfg(feature = "contact")]
+mod contact;
 pub mod eval;
 #[cfg(feature = "physics")]
 mod flood;

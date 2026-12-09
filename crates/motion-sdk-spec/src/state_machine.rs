@@ -114,10 +114,36 @@ pub enum Trigger {
     Key { key: String },
     /// Custom event sent from the host app via the SDK.
     Event { name: String },
+    /// The colliders of `a` and `b` intersect. Each side is a node plus its
+    /// descendants; a collider is the node's `body.shape`, else its mesh's
+    /// shape, and path-instanced nodes test every copy against
+    /// `instances.path.collider`. Checked on every evaluated frame against
+    /// the frame's poses (keyframes, state sets, path copies, baked physics),
+    /// so it fires the same way for the same frame times; no simulation.
+    /// Authoring builds only (the browser loads the authoring bundle for it).
+    #[cfg(feature = "authoring")]
+    Overlap { a: String, b: String },
+    /// Like `overlap`, but also fires when the colliders are within
+    /// `distance` of touching. Use it for baked rigid bodies, which the solver
+    /// keeps from interpenetrating (they rest touching, not overlapping).
+    #[cfg(feature = "authoring")]
+    Contact {
+        a: String,
+        b: String,
+        /// Gap in scene units that still counts as touching.
+        #[serde(default = "contact_distance")]
+        #[schemars(range(min = 0.0))]
+        distance: f32,
+    },
 }
 
 fn one() -> f32 {
     1.0
+}
+
+#[cfg(feature = "authoring")]
+fn contact_distance() -> f32 {
+    0.02
 }
 
 impl Trigger {
@@ -127,6 +153,17 @@ impl Trigger {
             Trigger::HoverEnter { node }
             | Trigger::HoverLeave { node }
             | Trigger::Click { node } => Some(node),
+            _ => None,
+        }
+    }
+
+    /// The two node ids of an `overlap` or `contact` trigger, and the gap
+    /// that still counts as touching (0 for `overlap`, which must intersect).
+    #[cfg(feature = "authoring")]
+    pub fn collision(&self) -> Option<(&str, &str, f32)> {
+        match self {
+            Trigger::Overlap { a, b } => Some((a, b, 0.0)),
+            Trigger::Contact { a, b, distance } => Some((a, b, distance.max(0.0))),
             _ => None,
         }
     }

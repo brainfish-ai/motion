@@ -66,6 +66,20 @@ struct TransitionRt {
     trigger: Trigger,
     duration: f64,
     easing: Easing,
+    /// Compiled collision test of an `overlap` / `contact` trigger.
+    #[cfg(feature = "contact")]
+    probe: Option<crate::contact::Probe>,
+}
+
+#[cfg(feature = "contact")]
+fn probe(
+    trigger: &Trigger,
+    scene: &motion_sdk_spec::Scene,
+    graph: &SceneGraph,
+) -> Option<crate::contact::Probe> {
+    let (a, b, gap) = trigger.collision()?;
+    let touching = matches!(trigger, Trigger::Contact { .. });
+    crate::contact::Probe::new(scene, graph, a, b, gap, touching)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -91,7 +105,13 @@ pub struct MachineRuntime {
 
 impl MachineRuntime {
     /// Compile a machine. Returns `None` if it has no valid initial state.
-    pub(crate) fn new(name: &str, sm: &StateMachine, graph: &SceneGraph) -> Option<Self> {
+    #[cfg_attr(not(feature = "contact"), allow(unused_variables))]
+    pub(crate) fn new(
+        name: &str,
+        sm: &StateMachine,
+        graph: &SceneGraph,
+        scene: &motion_sdk_spec::Scene,
+    ) -> Option<Self> {
         let state_names: Vec<String> = sm.states.keys().cloned().collect();
         let idx = |s: &str| state_names.iter().position(|n| n == s);
         let current = idx(&sm.initial)?;
@@ -130,6 +150,8 @@ impl MachineRuntime {
                     trigger: t.trigger.clone(),
                     duration: t.duration.max(0.0),
                     easing: t.easing,
+                    #[cfg(feature = "contact")]
+                    probe: probe(&t.trigger, scene, graph),
                 })
             })
             .collect();
@@ -215,6 +237,49 @@ impl MachineRuntime {
                 Some((at, i)) => self.enter(i, at),
                 None => break,
             }
+        }
+    }
+
+    /// Rebuild the collision tests after a geometry edit, keeping the state.
+    #[cfg(feature = "contact")]
+    pub(crate) fn recompile_probes(
+        &mut self,
+        sm: &StateMachine,
+        graph: &SceneGraph,
+        scene: &motion_sdk_spec::Scene,
+    ) {
+        let known = |s: &str| s == ANY_STATE || self.state_names.iter().any(|n| n == s);
+        let triggers: Vec<&Trigger> = sm
+            .transitions
+            .iter()
+            .filter(|t| known(&t.from) && t.to != ANY_STATE && known(&t.to))
+            .map(|t| &t.trigger)
+            .collect();
+        if triggers.len() == self.transitions.len() {
+            for (tr, trig) in self.transitions.iter_mut().zip(triggers) {
+                tr.probe = probe(trig, scene, graph);
+            }
+        }
+    }
+
+    /// Fire the first `overlap` / `contact` transition out of the current
+    /// state whose colliders meet in `frame` (evaluated at `t`). At most one
+    /// per frame; the new state shows from the next evaluated frame.
+    #[cfg(feature = "contact")]
+    pub(crate) fn collide(&mut self, t: f64, frame: &crate::eval::FrameState) -> bool {
+        let hit = self.transitions.iter().position(|tr| {
+            let from_ok = match tr.from {
+                Some(f) => f == self.current,
+                None => tr.to != self.current,
+            };
+            from_ok && tr.probe.as_ref().is_some_and(|p| p.hit(frame))
+        });
+        match hit {
+            Some(i) => {
+                self.enter(i, t);
+                true
+            }
+            None => false,
         }
     }
 
