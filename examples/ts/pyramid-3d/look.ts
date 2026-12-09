@@ -250,32 +250,36 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low"): vo
     },
   };
   
-  // Warm flickering point light
+  // Torch light: Use spot light (not point) so it can cast shadows
+  // Wide angle (100°) makes it behave like a point light but with shadow support
   if (!scene.lighting) scene.lighting = { rig: null, rig_intensity: 1.0, lights: {}, shadows: { softness: 1.0, strength: 1.0 } };
   
   scene.lighting.rig = null; // No default rig
   scene.lighting.lights = {
     ...scene.lighting.lights,
     torch: {
-      point: {
+      spot: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
+        target: [0, -0.3, -1] as Vec3, // Aimed slightly down and forward
         color: "#ffb366" as Color,
-        intensity: 1.5,
-        range: quality === "high" ? 8 : 6,
+        intensity: 1.8, // Slightly higher to compensate for directionality
+        angle: 100, // Wide cone (almost omnidirectional)
+        penumbra: 0.6, // Soft edges
+        cast_shadows: true,
       },
     },
     // Very dim ambient so deep corners aren't pure black
     ambient: {
       ambient: {
         color: "#1a1410" as Color,
-        intensity: 0.05,
+        intensity: 0.08, // Slightly brighter to fill shadows
       },
     },
   };
   scene.lighting.shadows = {
-    softness: quality === "high" ? 1.5 : 0.8,
-    strength: 0.9,
+    softness: quality === "high" ? 2.0 : 1.0, // Softer shadows for torch
+    strength: 0.85, // Slightly lighter shadows (torch is diffuse)
   };
   
   // Torch flicker animation (position jitter + flame scale pulse)
@@ -389,16 +393,19 @@ export function addBrazier(scene: Scene, id: string, position: Vec3, quality: "h
     },
   };
   
-  // Add light to lighting
+  // Add brazier light (spot light for shadows)
   if (!scene.lighting) scene.lighting = { rig: null, rig_intensity: 1.0, lights: {}, shadows: { softness: 1.0, strength: 1.0 } };
   if (!scene.lighting.lights) scene.lighting.lights = {};
   scene.lighting.lights[id] = {
-    point: {
+    spot: {
       parent: `${id}_light`,
       position: [0, 0, 0] as Vec3,
+      target: [0, -1, 0] as Vec3, // Aimed downward
       color: "#ffaa66" as Color,
-      intensity: 1.0,
-      range: quality === "high" ? 6 : 4,
+      intensity: 1.2,
+      angle: 110, // Wide cone
+      penumbra: 0.7,
+      cast_shadows: false, // Don't cast shadows (main torch does)
     },
   };
   
