@@ -50,6 +50,9 @@ pub struct ExportOptions {
     /// Directory the scene's audio `src` paths are relative to (default:
     /// the working directory).
     pub asset_dir: Option<PathBuf>,
+    /// Path tracing config (native-only, ignored without path-trace feature).
+    #[cfg(feature = "path-trace")]
+    pub path_trace: Option<motion_sdk_spec::PathTrace>,
 }
 
 /// What an export produced and how long it took.
@@ -114,6 +117,10 @@ pub fn export(
     }
     let frames = r.frame_count();
     let mut source = FrameRenderer::new(renderer, r.clone()).with_captions(&target.captions);
+    #[cfg(feature = "path-trace")]
+    if let Some(pt) = opts.path_trace {
+        source = source.with_path_trace(pt);
+    }
     let mut render_secs = 0.0;
     let (sink, encoder): (Box<dyn FrameSink>, String) = match r.format {
         ExportFormat::PngSequence => (

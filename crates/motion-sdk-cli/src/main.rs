@@ -462,7 +462,12 @@ fn parse_format(s: &str) -> Result<ExportFormat, BoxError> {
 
 /// The export target from `--export`/`--preset` plus overrides, and a name
 /// for default output files.
-fn target(scene: &Scene, args: &RenderArgs) -> Result<(ExportTarget, String), BoxError> {
+#[cfg(feature = "path-trace")]
+type TargetResult = Result<(ExportTarget, String, Option<motion_sdk_spec::PathTrace>), BoxError>;
+#[cfg(not(feature = "path-trace"))]
+type TargetResult = Result<(ExportTarget, String), BoxError>;
+
+fn target(scene: &Scene, args: &RenderArgs) -> TargetResult {
     let (mut t, name) = if let Some(name) = &args.export {
         let t = scene.exports.get(name).cloned().ok_or_else(|| {
             let names: Vec<_> = scene.exports.keys().map(String::as_str).collect();
@@ -518,14 +523,19 @@ fn target(scene: &Scene, args: &RenderArgs) -> Result<(ExportTarget, String), Bo
         });
     }
     #[cfg(feature = "path-trace")]
-    if args.path_trace {
-        t.native.path_trace = Some(motion_sdk_spec::PathTrace {
+    let path_trace_cfg = if args.path_trace {
+        Some(motion_sdk_spec::PathTrace {
             samples: args.pt_samples.clamp(1, 8192),
             max_bounces: args.pt_bounces.clamp(1, 32),
             denoise: false,
-        });
-    }
-    Ok((t, name))
+        })
+    } else {
+        None
+    };
+    #[cfg(feature = "path-trace")]
+    return Ok((t, name, path_trace_cfg));
+    #[cfg(not(feature = "path-trace"))]
+    return Ok((t, name));
 }
 
 /// `given * num / den` rounded, at least 1 (and even for MP4, which needs
@@ -567,6 +577,9 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
         }
         return Ok(ExitCode::FAILURE);
     };
+    #[cfg(feature = "path-trace")]
+    let (target, name, path_trace_cfg) = target(scene, &args)?;
+    #[cfg(not(feature = "path-trace"))]
     let (target, name) = target(scene, &args)?;
     let resolved = target.resolve(&scene.canvas, scene.timeline.duration);
     let (w, h) = (resolved.width, resolved.height);
@@ -602,9 +615,13 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
         let time = args.t.or(target.frame_time).unwrap_or(resolved.start);
         let mut r = resolved.clone();
         r.motion_blur = target.motion_blur;
-        let image = FrameRenderer::new(&mut renderer, r)
-            .with_captions(&target.captions)
-            .at(time)?;
+        let mut frame_renderer =
+            FrameRenderer::new(&mut renderer, r).with_captions(&target.captions);
+        #[cfg(feature = "path-trace")]
+        if let Some(pt) = path_trace_cfg {
+            frame_renderer = frame_renderer.with_path_trace(pt);
+        }
+        let image = frame_renderer.at(time)?;
         image.save_png(&output)?;
         let s = renderer.stats();
         eprintln!(
@@ -638,6 +655,8 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
             None
         },
         asset_dir: Some(base.to_path_buf()),
+        #[cfg(feature = "path-trace")]
+        path_trace: path_trace_cfg,
     };
     let report = motion_sdk_export::export(&mut renderer, scene, &target, &output, &opts)?;
     match &report.audio {

@@ -12,6 +12,8 @@ pub struct FrameRenderer<'a> {
     export: ResolvedExport,
     captions: Option<CaptionBurner>,
     accum: Vec<f32>,
+    #[cfg(feature = "path-trace")]
+    path_trace: Option<motion_sdk_spec::PathTrace>,
 }
 
 impl<'a> FrameRenderer<'a> {
@@ -21,7 +23,16 @@ impl<'a> FrameRenderer<'a> {
             export,
             captions: None,
             accum: Vec::new(),
+            #[cfg(feature = "path-trace")]
+            path_trace: None,
         }
+    }
+
+    /// Enable path tracing for this export (native-only feature).
+    #[cfg(feature = "path-trace")]
+    pub fn with_path_trace(mut self, pt: motion_sdk_spec::PathTrace) -> Self {
+        self.path_trace = Some(pt);
+        self
     }
 
     /// Burn `captions` into every frame (inside the export's safe area).
@@ -84,7 +95,7 @@ impl<'a> FrameRenderer<'a> {
 
         // Path tracing: single-frame only (no motion blur yet)
         #[cfg(feature = "path-trace")]
-        if let Some(pt) = &self.export.native.path_trace {
+        if let Some(pt) = &self.path_trace {
             if let [t] = times {
                 return Ok(self.renderer.render_path_traced(
                     *t,
