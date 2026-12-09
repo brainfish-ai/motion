@@ -130,23 +130,57 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   scene.materials = {
     ...scene.materials,
     
-    // Weathered limestone blocks
-    limestone: createMaterial("limestone", "#c8b89a" as Color, 0.8, 0.85),
+    // Tura limestone blocks (main wall material, boost normal strength)
+    limestone: createMaterial("limestone", "#c8b89a" as Color, 1.2, 0.85),
     
-    // Rough granite (King's Chamber)
-    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.7),
+    // Aswan granite (King's Chamber, polished)
+    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
     
-    // Sandy floor
-    sand: createMaterial("sand", "#d4a874" as Color, 0.5, 0.9),
+    // Sandy floor (compacted dust and grit)
+    sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
     
-    // Optional: core limestone (if manifest provides it)
+    // Core limestone (rougher, darker variant)
     ...(scene.textures && scene.textures.corelimestone_albedo ? {
-      corelimestone: createMaterial("corelimestone", "#b5a68d" as Color, 0.8, 0.82),
+      corelimestone: createMaterial("corelimestone", "#a39581" as Color, 1.3, 0.88),
     } : {}),
     
-    // Optional: soot (if manifest provides it)
+    // Soot limestone (use sparingly, blotches repeat)
     ...(scene.textures && scene.textures.soot_albedo ? {
-      soot: createMaterial("soot", "#1a1612" as Color, 0.6, 0.95),
+      soot: createMaterial("soot", "#2a2420" as Color, 0.9, 0.95),
+    } : {}),
+    
+    // Decal materials (alpha-masked overlays)
+    ...(scene.textures && scene.textures.decal_soot ? {
+      decal_soot: {
+        map: { texture: "decal_soot" },
+        alpha_map: { texture: "decal_soot" },
+        alpha_cutoff: 0.1,
+        unlit: false,
+        double_sided: false,
+        color: "#1a1612" as Color,
+      } as Material,
+    } : {}),
+    
+    ...(scene.textures && scene.textures.decal_crack ? {
+      decal_crack: {
+        map: { texture: "decal_crack" },
+        alpha_map: { texture: "decal_crack" },
+        alpha_cutoff: 0.1,
+        unlit: false,
+        double_sided: false,
+        color: "#2a2420" as Color,
+      } as Material,
+    } : {}),
+    
+    ...(scene.textures && scene.textures.decal_chisel ? {
+      decal_chisel: {
+        map: { texture: "decal_chisel" },
+        alpha_map: { texture: "decal_chisel" },
+        alpha_cutoff: 0.1,
+        unlit: false,
+        double_sided: false,
+        color: "#3a3430" as Color,
+      } as Material,
     } : {}),
     
     // Torch materials
@@ -200,6 +234,22 @@ function applySurfaceMaterials(scene: Scene, groups: PyramidLookContext["surface
   applyToGroup(groups.floor, "sand");
   applyToGroup(groups.corelimestone, "corelimestone");
   applyToGroup(groups.soot, "soot");
+  
+  // Apply decal materials (by node tag)
+  if (!scene.materials) return;
+  for (const [nodeId, node] of Object.entries(scene.nodes)) {
+    if (!node.mesh) continue;
+    const tags = (node as any).tags;
+    if (!tags) continue;
+    
+    if (tags.includes("decal_soot") && scene.materials.decal_soot) {
+      node.mesh.material = "decal_soot";
+    } else if (tags.includes("decal_crack") && scene.materials.decal_crack) {
+      node.mesh.material = "decal_crack";
+    } else if (tags.includes("decal_chisel") && scene.materials.decal_chisel) {
+      node.mesh.material = "decal_chisel";
+    }
+  }
 }
 
 function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", manifest: PyramidTextureManifest): void {
@@ -284,24 +334,24 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3, // Aimed slightly down and forward
-        color: "#ffb366" as Color,
-        intensity: 1.8, // Slightly higher to compensate for directionality
-        angle: 85, // Wide cone (almost omnidirectional)
+        color: "#ff8833" as Color, // Warmer, more orange (concept frames)
+        intensity: 2.4, // Higher intensity for stronger contrast
+        angle: 100, // Wide cone (almost omnidirectional)
         penumbra: 0.6, // Soft edges
         cast_shadows: true,
       },
     },
-    // Very dim ambient so deep corners aren't pure black
+    // Very dim ambient so deep shadows stay dark (concept frames show deep blacks)
     ambient: {
       ambient: {
-        color: "#1a1410" as Color,
-        intensity: 0.08, // Slightly brighter to fill shadows
+        color: "#0a0806" as Color, // Darker ambient
+        intensity: 0.03, // Much lower to preserve deep shadows
       },
     },
   };
   scene.lighting.shadows = {
-    softness: quality === "high" ? 2.0 : 1.0, // Softer shadows for torch
-    strength: 0.85, // Slightly lighter shadows (torch is diffuse)
+    softness: quality === "high" ? 1.5 : 1.0, // Slightly sharper shadows (concept frames)
+    strength: 0.95, // Stronger, darker shadows (concept frames show deep blacks)
   };
   
   // Torch flicker animation (position jitter + flame scale pulse)
@@ -345,11 +395,11 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
       },
     },
     reflections: "night",
-    // Distance fog with light scatter
+    // Dense atmospheric fog with strong light scatter (concept frames)
     fog: {
-      color: "#0a0806" as Color, // Warm dark mist
-      density: quality === "high" ? 0.08 : 0.12, // Denser on low (hides LOD)
-      scatter: quality === "high" ? 0.6 : 0.3, // Torch glow through fog
+      color: "#0a0604" as Color, // Darker, warmer fog
+      density: quality === "high" ? 0.15 : 0.18, // Much denser (concept frames show thick atmosphere)
+      scatter: quality === "high" ? 0.85 : 0.5, // Strong torch glow through fog
     },
   };
   
@@ -359,14 +409,14 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.15 : 0.08, // Torch and embers bloom
-    vignette: 0.3, // Subtle darkening at edges
-    grain: 0.04, // Film-like texture
+    bloom: quality === "high" ? 0.25 : 0.12, // Stronger bloom for torch glow (concept frames)
+    vignette: 0.4, // Stronger darkening at edges (concept frames)
+    grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
     grade: {
-      contrast: 1.25, // Deeper shadows, brighter highlights
-      saturation: 0.9, // Slightly desaturated for ancient feel
-      temperature: 1.0, // Warm (torch-lit)
+      contrast: 1.45, // Much higher contrast (deep blacks, bright highlights in concept frames)
+      saturation: 0.85, // More desaturation for aged stone
+      temperature: 15, // Warmer (deep orange torch light)
       tint: 0,
       split: 0,
     },

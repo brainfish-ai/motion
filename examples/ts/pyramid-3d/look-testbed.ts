@@ -83,6 +83,34 @@ const nodes: Record<string, any> = {
     tags: ["granite"],
   },
 
+  // Decals (alpha-masked overlays)
+  decal_soot_1: {
+    transform: { 
+      position: [0, 1.95, 2],
+      rotation: [90, 0, 0], // Face down on ceiling
+    },
+    mesh: mesh({ plane: { size: [0.6, 0.8] } }),
+    tags: ["decal_soot"],
+  },
+  
+  decal_crack_1: {
+    transform: { 
+      position: [-0.59, 0.8, -2],
+      rotation: [0, 90, 0], // Face right on left wall
+    },
+    mesh: mesh({ plane: { size: [0.4, 0.5] } }),
+    tags: ["decal_crack"],
+  },
+  
+  decal_chisel_1: {
+    transform: { 
+      position: [0.59, 1.0, 1],
+      rotation: [0, -90, 0], // Face left on right wall
+    },
+    mesh: mesh({ plane: { size: [0.3, 0.3] } }),
+    tags: ["decal_chisel"],
+  },
+
   // Player camera rig (first person)
   player: {
     transform: { position: [0, 1.5, 3] },
