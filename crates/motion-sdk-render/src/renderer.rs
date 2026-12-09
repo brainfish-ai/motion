@@ -1844,10 +1844,11 @@ impl Renderer {
         use crate::path_trace_scene;
 
         // Evaluate scene at time t
-        let state = self.evaluator.evaluate(t);
+        self.evaluator.evaluate_into(t, &mut self.frame);
 
         // Extract geometry and materials
-        let triangles = path_trace_scene::extract_triangles(&self.evaluator, &state, &self.settings);
+        let triangles =
+            path_trace_scene::extract_triangles(&self.evaluator, &self.frame, &self.settings);
         let materials = path_trace_scene::extract_materials(&self.settings);
 
         if triangles.is_empty() {
@@ -1866,29 +1867,14 @@ impl Renderer {
             &materials,
         );
 
-        // Get camera view
-        let camera_pos = if let Some(cam) = state.camera {
-            cam.position
-        } else {
-            glam::Vec3::new(0.0, 0.0, 5.0)
-        };
-        
-        let target = if let Some(cam) = state.camera {
-            cam.target
-        } else {
-            glam::Vec3::ZERO
-        };
-        
-        let fov = if let Some(cam) = state.camera {
-            cam.fov.to_radians()
-        } else {
-            45f32.to_radians()
-        };
-        
+        // Get camera from evaluated frame
         let aspect = opts.width as f32 / opts.height as f32;
-        let view = glam::Mat4::look_at_rh(camera_pos, target, glam::Vec3::Y);
-        let proj = glam::Mat4::perspective_rh(fov, aspect, 0.1, 1000.0);
-        let view_proj = proj * view;
+        let cam = self
+            .frame
+            .camera
+            .unwrap_or_else(|| motion_sdk_core::CameraState::from_spec(&self.settings.camera));
+        let view_proj = cam.projection(aspect) * cam.view();
+        let camera_pos = cam.position;
 
         // Trace samples
         tracer.trace_samples(&self.gpu, view_proj.inverse(), camera_pos, samples);
@@ -1923,10 +1909,15 @@ impl Renderer {
         });
 
         encoder.copy_texture_to_buffer(
-            texture.as_image_copy(),
-            wgpu::ImageCopyBuffer {
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
                 buffer: &buffer,
-                layout: wgpu::ImageDataLayout {
+                layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(padded_bytes_per_row),
                     rows_per_image: Some(height),
@@ -1946,26 +1937,33 @@ impl Renderer {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).ok();
         });
-        device.poll(wgpu::MaintainBase::Wait);
+        device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: None,
+            })
+            .map_err(|e| RenderError::PathTrace(e.to_string()))?;
         rx.recv()
             .map_err(|_| RenderError::PathTrace("readback channel closed".into()))?
             .map_err(|e| RenderError::PathTrace(format!("readback map failed: {e:?}")))?;
 
-        let mapped = slice.get_mapped_range();
         let mut data = vec![0u8; (width * height * 4) as usize];
-
-        for y in 0..height {
-            let src_offset = (y * padded_bytes_per_row) as usize;
-            let dst_offset = (y * bytes_per_row) as usize;
-            let row_bytes = bytes_per_row as usize;
-            data[dst_offset..dst_offset + row_bytes]
-                .copy_from_slice(&mapped[src_offset..src_offset + row_bytes]);
+        {
+            let view = slice
+                .get_mapped_range()
+                .map_err(|e| RenderError::PathTrace(format!("{e:?}")))?;
+            for row in 0..height {
+                let start = (row * padded_bytes_per_row) as usize;
+                data.extend_from_slice(&view[start..start + (width * 4) as usize]);
+            }
         }
 
-        drop(mapped);
         buffer.unmap();
 
-        Ok(Image { width, height, data })
+        Ok(Image {
+            width,
+            height,
+            data,
+        })
     }
-
 }

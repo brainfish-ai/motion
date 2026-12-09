@@ -11,20 +11,12 @@ use crate::bvh::Triangle;
 use crate::geometry;
 
 /// Extract triangle primitives from the evaluated scene for path tracing.
-pub fn extract_triangles(
-    eval: &Evaluator,
-    state: &FrameState,
-    scene: &Scene,
-) -> Vec<Triangle> {
+pub fn extract_triangles(eval: &Evaluator, state: &FrameState, scene: &Scene) -> Vec<Triangle> {
     let mut triangles = Vec::new();
     let graph = eval.graph();
 
-    for node_idx in 0..state.world.len() {
-        let Some(node_id) = graph.node_id(node_idx as u32) else {
-            continue;
-        };
-
-        let Some(node_spec) = scene.nodes.get(node_id) else {
+    for (i, id) in graph.ids.iter().enumerate() {
+        let Some(node_spec) = scene.nodes.get(id) else {
             continue;
         };
 
@@ -32,15 +24,10 @@ pub fn extract_triangles(
             continue;
         };
 
-        let world = state.world[node_idx];
+        let world = state.world[i];
         let mat_idx = 0; // TODO: map material names to indices
 
-        extract_geometry_triangles(
-            &mesh_spec.geometry,
-            world,
-            mat_idx,
-            &mut triangles,
-        );
+        extract_geometry_triangles(&mesh_spec.geometry, world, mat_idx, &mut triangles);
     }
 
     triangles
@@ -109,7 +96,7 @@ pub fn extract_materials(scene: &Scene) -> Vec<PathTraceMaterial> {
     for (_name, mat_spec) in &scene.materials {
         let mut mat = PathTraceMaterial::default();
 
-        if let Some(preset) = &mat_spec.preset {
+        if let Some(preset) = mat_spec.preset {
             apply_preset(&mut mat, preset);
         }
 
@@ -148,52 +135,53 @@ pub fn extract_materials(scene: &Scene) -> Vec<PathTraceMaterial> {
     materials
 }
 
-fn apply_preset(mat: &mut PathTraceMaterial, preset: &str) {
+fn apply_preset(mat: &mut PathTraceMaterial, preset: motion_sdk_spec::MaterialPreset) {
+    use motion_sdk_spec::MaterialPreset::*;
     match preset {
-        "matte_clay" => {
+        MatteClay => {
             mat.roughness = 1.0;
             mat.metallic = 0.0;
         }
-        "glossy_plastic" => {
+        GlossyPlastic => {
             mat.roughness = 0.2;
             mat.metallic = 0.0;
         }
-        "chrome" => {
+        Chrome => {
             mat.roughness = 0.05;
             mat.metallic = 1.0;
             mat.base_color = [0.9, 0.9, 0.9];
         }
-        "brushed_metal" => {
+        BrushedMetal => {
             mat.roughness = 0.3;
             mat.metallic = 1.0;
             mat.base_color = [0.85, 0.85, 0.85];
         }
-        "gold" => {
+        Gold => {
             mat.roughness = 0.15;
             mat.metallic = 1.0;
             mat.base_color = [1.0, 0.766, 0.336];
         }
-        "glass" => {
+        Glass => {
             mat.roughness = 0.0;
             mat.metallic = 0.0;
             mat.transmission = 1.0;
             mat.ior = 1.5;
         }
-        "frosted_glass" => {
+        FrostedGlass => {
             mat.roughness = 0.3;
             mat.metallic = 0.0;
             mat.transmission = 0.9;
             mat.ior = 1.5;
         }
-        "ceramic" => {
+        Ceramic => {
             mat.roughness = 0.4;
             mat.metallic = 0.0;
         }
-        "velvet" => {
+        Velvet => {
             mat.roughness = 0.95;
             mat.metallic = 0.0;
         }
-        "neon" => {
+        Neon => {
             mat.emissive = [5.0, 5.0, 5.0];
             mat.roughness = 0.3;
         }

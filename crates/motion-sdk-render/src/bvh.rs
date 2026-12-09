@@ -117,7 +117,8 @@ pub fn build_bvh(mut tris: Vec<Triangle>) -> (Vec<BvhNode>, Vec<Triangle>) {
         return (Vec::new(), tris);
     }
 
-    let root = build_recursive(&mut tris, 0, tris.len());
+    let len = tris.len();
+    let root = build_recursive(&mut tris, 0, len);
     let mut flat = Vec::new();
     flatten(&root, &mut flat);
 
@@ -157,8 +158,6 @@ fn find_best_split(tris: &[Triangle], start: usize, end: usize, bounds: &Aabb) -
     let mut best_axis = 0;
     let mut best_split = start;
 
-    let tri_range = &tris[start..end];
-
     for axis in 0..3 {
         let extent = bounds.max[axis] - bounds.min[axis];
         if extent < 1e-6 {
@@ -168,12 +167,12 @@ fn find_best_split(tris: &[Triangle], start: usize, end: usize, bounds: &Aabb) -
         let mut bin_bounds = [Aabb::empty(); BINS];
         let mut bin_counts = [0u32; BINS];
 
-        for tri in tri_range {
-            let c = tri.centroid()[axis];
+        for i in start..end {
+            let c = tris[i].centroid()[axis];
             let b = ((c - bounds.min[axis]) / extent * BINS as f32)
                 .floor()
                 .clamp(0.0, (BINS - 1) as f32) as usize;
-            bin_bounds[b] = bin_bounds[b].union(&tri.aabb());
+            bin_bounds[b] = bin_bounds[b].union(&tris[i].aabb());
             bin_counts[b] += 1;
         }
 
@@ -204,8 +203,8 @@ fn find_best_split(tris: &[Triangle], start: usize, end: usize, bounds: &Aabb) -
 
                 let threshold = bounds.min[axis] + extent * (split_bin as f32 / BINS as f32);
                 let mut count_below = 0;
-                for tri in tri_range {
-                    if tri.centroid()[axis] < threshold {
+                for i in start..end {
+                    if tris[i].centroid()[axis] < threshold {
                         count_below += 1;
                     }
                 }
@@ -221,7 +220,7 @@ fn partition_by_axis(tris: &mut [Triangle], start: usize, end: usize, axis: usiz
     if start >= end {
         return;
     }
-    
+
     let len = end - start;
     if len <= 1 {
         return;
