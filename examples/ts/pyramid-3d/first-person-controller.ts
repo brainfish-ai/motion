@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+
 /**
  * First-person capsule controller for continuous pyramid world.
  * Desktop: WASD/arrows + mouse drag, Mobile: touch pad + drag look.

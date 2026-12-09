@@ -3,7 +3,9 @@
  * and granite blocks with joints, bevels and slight offsets for realism.
  * Not textured boxes — real masonry.
  */
-import { merge, modelMesh, transform, translation, type Mesh, type Poly, type Vec3 } from "@motion-sdk/scene/model";
+import { merge, modelMesh, transform, translation, type Mesh, type Poly } from "@motion-sdk/scene/model";
+
+type Vec3 = [number, number, number];
 import type { Node } from "@motion-sdk/scene";
 
 const D2R = Math.PI / 180;
@@ -88,6 +90,7 @@ function block(
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
+    uvs: new Float32Array(0),
     indices: new Uint32Array(indices),
   };
 }
