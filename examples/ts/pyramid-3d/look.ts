@@ -291,62 +291,38 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         cast_shadows: true,
       },
     },
-    // King's Chamber: Lights AT WALLS that camera sees, not at camera
+    // King's Chamber: Small torches at walls (now visible with torch hidden)
     // Camera at [0, 20.2, -66.5] looks outward at walls
     // Chamber walls: x=±5.25, z=-64 to -69, y=17-23
-    chamber_wall_left: {
+    chamber_torch_left: {
       point: {
         position: [-5, 20, -66.5] as Vec3, // Left wall
         color: "#ffaa66" as Color,
-        intensity: 25.0,
-        range: 8.0,
+        intensity: 10.0,
+        range: 5.0,
       },
     },
-    chamber_wall_right: {
+    chamber_torch_right: {
       point: {
         position: [5, 20, -66.5] as Vec3, // Right wall
         color: "#ffaa66" as Color,
-        intensity: 25.0,
-        range: 8.0,
+        intensity: 10.0,
+        range: 5.0,
       },
     },
-    chamber_wall_front: {
+    chamber_torch_ceiling: {
       point: {
-        position: [0, 20, -64] as Vec3, // Front wall
-        color: "#ffaa66" as Color,
-        intensity: 25.0,
-        range: 8.0,
-      },
-    },
-    chamber_wall_back: {
-      point: {
-        position: [0, 20, -69] as Vec3, // Back wall
-        color: "#ffaa66" as Color,
-        intensity: 25.0,
-        range: 8.0,
-      },
-    },
-    chamber_ceiling: {
-      point: {
-        position: [0, 23, -66.5] as Vec3, // Ceiling
+        position: [0, 22, -66.5] as Vec3, // Ceiling center
         color: "#ffd499" as Color,
-        intensity: 20.0,
-        range: 7.0,
+        intensity: 8.0,
+        range: 6.0,
       },
     },
-    chamber_floor: {
-      point: {
-        position: [0, 17, -66.5] as Vec3, // Floor
-        color: "#ffaa66" as Color,
-        intensity: 20.0,
-        range: 7.0,
-      },
-    },
-    // Low ambient for darkness, slightly higher than before for contrast
+    // Very low ambient for dark torchlit passages
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.14, // Low but prevents p5=0
+        intensity: 0.10, // Very low for dark passages
       },
     },
   };
@@ -425,6 +401,18 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     flameIntensityKeys.map(([t, intensity]) => key(t, intensity))
   );
   
+  // Hide torch during King's Chamber (t70-90) - camera is 86m away from player/torch
+  const torchVisibilityTrack = track(
+    "torch_holder",
+    "opacity",
+    [
+      key(0, 1.0),
+      key(69.9, 1.0),
+      key(70, 0.0),  // Hide when entering King's Chamber
+      key(90, 0.0),
+    ]
+  );
+  
   // Torch wrap (glow around flame) emissive intensity flicker
   const torchWrapIntensityKeys: Array<[number, number]> = [
     [0.0, 0.5],
@@ -455,6 +443,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     flame_scale: flameScaleTrack,
     flame_intensity: flameIntensityTrack,
     torch_wrap_intensity: torchWrapIntensityTrack,
+    torch_visibility: torchVisibilityTrack,
   };
 }
 
@@ -465,7 +454,7 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
       sky: {
         zenith: "#1a1828" as Color, // Deep dusk blue
         horizon: "#382a24" as Color, // Warm dusk glow
-        ground: "#0a0806" as Color, // Dark desert night
+        ground: "#1a1410" as Color, // Slightly brighter ground to prevent p5=0
         sun: { elevation: -5, azimuth: 280 }, // Just set, faint glow on horizon
         clouds: null,
         haze: 0.15,
@@ -488,13 +477,13 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.14 : 0.08, // Minimal bloom for torch highlights
-    vignette: 0.58, // Strong darkening at edges for torchlit feel
+    bloom: quality === "high" ? 0.12 : 0.06, // Minimal bloom to avoid washout
+    vignette: 0.60, // Strong darkening at edges for torchlit feel
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.30, // Balanced exposure
+    exposure: 1.20, // Lower exposure for darker passages
     grade: {
-      contrast: 1.80, // High contrast for torch pools vs darkness
+      contrast: 1.85, // High contrast for torch pools vs darkness
       saturation: 0.68, // Strong desaturation for aged stone
       temperature: 0.88, // Cooler to avoid flat orange
       tint: 0,

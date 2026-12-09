@@ -14,7 +14,7 @@
       "sky": {
         "zenith": "#1a1828",
         "horizon": "#382a24",
-        "ground": "#0a0806",
+        "ground": "#1a1410",
         "sun": {
           "elevation": -5,
           "azimuth": 280
@@ -33688,7 +33688,7 @@
           "cast_shadows": true
         }
       },
-      "chamber_wall_left": {
+      "chamber_torch_left": {
         "point": {
           "position": [
             -5,
@@ -33696,11 +33696,11 @@
             -66.5
           ],
           "color": "#ffaa66",
-          "intensity": 25,
-          "range": 8
+          "intensity": 10,
+          "range": 5
         }
       },
-      "chamber_wall_right": {
+      "chamber_torch_right": {
         "point": {
           "position": [
             5,
@@ -33708,62 +33708,26 @@
             -66.5
           ],
           "color": "#ffaa66",
-          "intensity": 25,
-          "range": 8
+          "intensity": 10,
+          "range": 5
         }
       },
-      "chamber_wall_front": {
+      "chamber_torch_ceiling": {
         "point": {
           "position": [
             0,
-            20,
-            -64
-          ],
-          "color": "#ffaa66",
-          "intensity": 25,
-          "range": 8
-        }
-      },
-      "chamber_wall_back": {
-        "point": {
-          "position": [
-            0,
-            20,
-            -69
-          ],
-          "color": "#ffaa66",
-          "intensity": 25,
-          "range": 8
-        }
-      },
-      "chamber_ceiling": {
-        "point": {
-          "position": [
-            0,
-            23,
+            22,
             -66.5
           ],
           "color": "#ffd499",
-          "intensity": 20,
-          "range": 7
-        }
-      },
-      "chamber_floor": {
-        "point": {
-          "position": [
-            0,
-            17,
-            -66.5
-          ],
-          "color": "#ffaa66",
-          "intensity": 20,
-          "range": 7
+          "intensity": 8,
+          "range": 6
         }
       },
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.14
+          "intensity": 0.1
         }
       }
     },
@@ -33788,13 +33752,13 @@
     "far": 150
   },
   "post": {
-    "bloom": 0.14,
-    "vignette": 0.58,
+    "bloom": 0.12,
+    "vignette": 0.6,
     "grain": 0.06,
     "msaa": 4,
-    "exposure": 1.3,
+    "exposure": 1.2,
     "grade": {
-      "contrast": 1.8,
+      "contrast": 1.85,
       "saturation": 0.68,
       "temperature": 0.88,
       "tint": 0,
@@ -51664,6 +51628,28 @@
           {
             "t": 0.95,
             "value": 0.6
+          }
+        ]
+      },
+      "torch_visibility": {
+        "target": "torch_holder",
+        "property": "opacity",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": 1
+          },
+          {
+            "t": 69.9,
+            "value": 1
+          },
+          {
+            "t": 70,
+            "value": 0
+          },
+          {
+            "t": 90,
+            "value": 0
           }
         ]
       }
