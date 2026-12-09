@@ -847,6 +847,7 @@ pub struct ShaderInput {
     pub input: InputKind,
 }
 
+/// Built-in input types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InputKind {
@@ -871,46 +872,73 @@ pub struct ShaderMath {
     pub math: MathOp,
 }
 
+/// Math operation variants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub enum MathOp {
+    /// Add two values.
     Add {
+        /// First input (node id).
         a: String,
+        /// Second input (node id).
         b: String,
     },
+    /// Multiply two values.
     Mul {
+        /// First input (node id).
         a: String,
+        /// Second input (node id).
         b: String,
     },
+    /// Linear interpolation between a and b.
     Mix {
+        /// Start value (node id).
         a: String,
+        /// End value (node id).
         b: String,
+        /// Blend factor 0..1 (node id).
         t: String,
     },
+    /// Clamp a value between min and max.
     Clamp {
+        /// Input value (node id).
         value: String,
+        /// Minimum value.
         #[serde(default)]
         min: f32,
+        /// Maximum value.
         #[serde(default = "one")]
         max: f32,
     },
+    /// Smooth hermite interpolation.
     Smoothstep {
+        /// Lower edge (node id).
         edge0: String,
+        /// Upper edge (node id).
         edge1: String,
+        /// Input value (node id).
         x: String,
     },
+    /// Remap from one range to another.
     Remap {
+        /// Input value (node id).
         value: String,
+        /// Source range minimum.
         #[serde(default)]
         from_min: f32,
+        /// Source range maximum.
         #[serde(default = "one")]
         from_max: f32,
+        /// Target range minimum.
         #[serde(default)]
         to_min: f32,
+        /// Target range maximum.
         #[serde(default = "one")]
         to_max: f32,
     },
+    /// Sine function.
     Sin {
+        /// Input angle (node id).
         value: String,
     },
 }
@@ -926,36 +954,54 @@ pub struct ShaderNoise {
     pub noise: NoiseKind,
 }
 
+/// Noise function variants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub enum NoiseKind {
+    /// Fast blocky value noise.
     Value {
+        /// Coordinate input (vec2 or vec3 node id).
         coord: String,
+        /// Noise frequency multiplier.
         #[serde(default = "noise_scale")]
         scale: f32,
+        /// Random seed for variation.
         #[serde(default)]
         seed: u32,
     },
+    /// Smooth gradient Perlin noise.
     Perlin {
+        /// Coordinate input (vec2 or vec3 node id).
         coord: String,
+        /// Noise frequency multiplier.
         #[serde(default = "noise_scale")]
         scale: f32,
+        /// Random seed for variation.
         #[serde(default)]
         seed: u32,
     },
+    /// Cellular Voronoi patterns.
     Voronoi {
+        /// Coordinate input (vec2 or vec3 node id).
         coord: String,
+        /// Pattern frequency multiplier.
         #[serde(default = "noise_scale")]
         scale: f32,
+        /// Random seed for variation.
         #[serde(default)]
         seed: u32,
     },
+    /// Fractal Brownian Motion (layered detail).
     Fbm {
+        /// Coordinate input (vec2 or vec3 node id).
         coord: String,
+        /// Noise frequency multiplier.
         #[serde(default = "noise_scale")]
         scale: f32,
+        /// Number of noise layers (more = more detail).
         #[serde(default = "fbm_octaves")]
         octaves: u32,
+        /// Random seed for variation.
         #[serde(default)]
         seed: u32,
     },
@@ -976,11 +1022,26 @@ pub struct ShaderColor {
     pub color: ColorOp,
 }
 
+/// Color operation variants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub enum ColorOp {
-    Ramp { t: String, colors: Vec<Color> },
-    Hsv { h: String, s: String, v: String },
+    /// Gradient lookup: sample a color from an array.
+    Ramp {
+        /// Position in the gradient 0..1 (float node id).
+        t: String,
+        /// Color stops to interpolate between.
+        colors: Vec<Color>,
+    },
+    /// Convert HSV to RGB.
+    Hsv {
+        /// Hue 0..1 (float node id).
+        h: String,
+        /// Saturation 0..1 (float node id).
+        s: String,
+        /// Value/brightness 0..1 (float node id).
+        v: String,
+    },
 }
 
 /// Sample a texture.
@@ -998,11 +1059,15 @@ pub struct ShaderFresnel {
     pub fresnel: FresnelParams,
 }
 
+/// Fresnel effect parameters.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FresnelParams {
+    /// Surface normal (vec3 node id).
     pub normal: String,
+    /// View direction (vec3 node id).
     pub view_dir: String,
+    /// Edge sharpness (higher = sharper rim).
     #[serde(default = "fresnel_power")]
     pub power: f32,
 }

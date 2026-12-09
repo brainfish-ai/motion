@@ -819,16 +819,40 @@ export type Color = `#${string}`;
 
 export type ColorManagement = "linear" | "legacy";
 
+/**
+ * Color operation variants.
+ */
 export type ColorOp = {
+  /**
+   * Gradient lookup: sample a color from an array.
+   */
   ramp: {
+    /**
+     * Color stops to interpolate between.
+     */
     colors: Color[];
+    /**
+     * Position in the gradient 0..1 (float node id).
+     */
     t: string;
   };
   hsv?: never;
 } | {
+  /**
+   * Convert HSV to RGB.
+   */
   hsv: {
+    /**
+     * Hue 0..1 (float node id).
+     */
     h: string;
+    /**
+     * Saturation 0..1 (float node id).
+     */
     s: string;
+    /**
+     * Value/brightness 0..1 (float node id).
+     */
     v: string;
   };
   ramp?: never;
@@ -1434,12 +1458,22 @@ export type Font = "inter" | "inter_bold" | "space_grotesk" | "jetbrains_mono" |
  */
 export type Framing = "contain" | "cover";
 
+/**
+ * Fresnel effect parameters.
+ */
 export interface FresnelParams {
+  /**
+   * Surface normal (vec3 node id).
+   */
   normal: string;
   /**
+   * Edge sharpness (higher = sharper rim).
    * @default 5
    */
   power?: number;
+  /**
+   * View direction (vec3 node id).
+   */
   view_dir: string;
 }
 
@@ -1958,6 +1992,8 @@ export interface Ik {
 }
 
 /**
+ * Built-in input types.
+ *
  * - `"uv"`: UV coordinates (vec2).
  * - `"position"`: World position (vec3).
  * - `"normal"`: Surface normal in world space (vec3).
@@ -2708,9 +2744,21 @@ export interface Material {
  */
 export type MaterialPreset = "matte_clay" | "glossy_plastic" | "chrome" | "brushed_metal" | "gold" | "glass" | "frosted_glass" | "ceramic" | "velvet" | "neon" | "holographic" | "toon" | "gravel" | "rock" | "weathered_paint" | "stucco";
 
+/**
+ * Math operation variants.
+ */
 export type MathOp = {
+  /**
+   * Add two values.
+   */
   add: {
+    /**
+     * First input (node id).
+     */
     a: string;
+    /**
+     * Second input (node id).
+     */
     b: string;
   };
   mul?: never;
@@ -2720,8 +2768,17 @@ export type MathOp = {
   remap?: never;
   sin?: never;
 } | {
+  /**
+   * Multiply two values.
+   */
   mul: {
+    /**
+     * First input (node id).
+     */
     a: string;
+    /**
+     * Second input (node id).
+     */
     b: string;
   };
   add?: never;
@@ -2731,9 +2788,21 @@ export type MathOp = {
   remap?: never;
   sin?: never;
 } | {
+  /**
+   * Linear interpolation between a and b.
+   */
   mix: {
+    /**
+     * Start value (node id).
+     */
     a: string;
+    /**
+     * End value (node id).
+     */
     b: string;
+    /**
+     * Blend factor 0..1 (node id).
+     */
     t: string;
   };
   add?: never;
@@ -2743,15 +2812,23 @@ export type MathOp = {
   remap?: never;
   sin?: never;
 } | {
+  /**
+   * Clamp a value between min and max.
+   */
   clamp: {
     /**
+     * Maximum value.
      * @default 1
      */
     max?: number;
     /**
+     * Minimum value.
      * @default 0
      */
     min?: number;
+    /**
+     * Input value (node id).
+     */
     value: string;
   };
   add?: never;
@@ -2761,9 +2838,21 @@ export type MathOp = {
   remap?: never;
   sin?: never;
 } | {
+  /**
+   * Smooth hermite interpolation.
+   */
   smoothstep: {
+    /**
+     * Lower edge (node id).
+     */
     edge0: string;
+    /**
+     * Upper edge (node id).
+     */
     edge1: string;
+    /**
+     * Input value (node id).
+     */
     x: string;
   };
   add?: never;
@@ -2773,23 +2862,33 @@ export type MathOp = {
   remap?: never;
   sin?: never;
 } | {
+  /**
+   * Remap from one range to another.
+   */
   remap: {
     /**
+     * Source range maximum.
      * @default 1
      */
     from_max?: number;
     /**
+     * Source range minimum.
      * @default 0
      */
     from_min?: number;
     /**
+     * Target range maximum.
      * @default 1
      */
     to_max?: number;
     /**
+     * Target range minimum.
      * @default 0
      */
     to_min?: number;
+    /**
+     * Input value (node id).
+     */
     value: string;
   };
   add?: never;
@@ -2799,7 +2898,13 @@ export type MathOp = {
   smoothstep?: never;
   sin?: never;
 } | {
+  /**
+   * Sine function.
+   */
   sin: {
+    /**
+     * Input angle (node id).
+     */
     value: string;
   };
   add?: never;
@@ -3118,14 +3223,26 @@ export interface Node {
   with?: { [key: string]: unknown };
 }
 
+/**
+ * Noise function variants.
+ */
 export type NoiseKind = {
+  /**
+   * Fast blocky value noise.
+   */
   value: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
     coord: string;
     /**
+     * Noise frequency multiplier.
      * @default 1
      */
     scale?: number;
     /**
+     * Random seed for variation.
+     *
      * Range: min 0.
      * Integer.
      * @default 0
@@ -3136,13 +3253,22 @@ export type NoiseKind = {
   voronoi?: never;
   fbm?: never;
 } | {
+  /**
+   * Smooth gradient Perlin noise.
+   */
   perlin: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
     coord: string;
     /**
+     * Noise frequency multiplier.
      * @default 1
      */
     scale?: number;
     /**
+     * Random seed for variation.
+     *
      * Range: min 0.
      * Integer.
      * @default 0
@@ -3153,13 +3279,22 @@ export type NoiseKind = {
   voronoi?: never;
   fbm?: never;
 } | {
+  /**
+   * Cellular Voronoi patterns.
+   */
   voronoi: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
     coord: string;
     /**
+     * Pattern frequency multiplier.
      * @default 1
      */
     scale?: number;
     /**
+     * Random seed for variation.
+     *
      * Range: min 0.
      * Integer.
      * @default 0
@@ -3170,19 +3305,30 @@ export type NoiseKind = {
   perlin?: never;
   fbm?: never;
 } | {
+  /**
+   * Fractal Brownian Motion (layered detail).
+   */
   fbm: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
     coord: string;
     /**
+     * Number of noise layers (more = more detail).
+     *
      * Range: min 0.
      * Integer.
      * @default 4
      */
     octaves?: number;
     /**
+     * Noise frequency multiplier.
      * @default 1
      */
     scale?: number;
     /**
+     * Random seed for variation.
+     *
      * Range: min 0.
      * Integer.
      * @default 0

@@ -317,6 +317,36 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"player\"}}}]}}}"
   },
+  "shader_graph_cycle": {
+    "description": "A shader graph contains a dependency cycle (node A depends on B which depends on A).",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"a\": {\"math\": {\"add\": {\"a\": \"b\", \"b\": \"b\"}}}, \"b\": {\"math\": {\"mul\": {\"a\": \"a\", \"b\": \"a\"}}}, \"out\": {\"output\": {\"base_color\": \"a\"}}}}}}}"
+  },
+  "shader_graph_dangling_ref": {
+    "description": "A shader graph node references another node that doesn't exist.",
+    "mode\": \"final\",
+    \"scene\": \"{\\\"materials\\\": {\\\"m\\\": {\\\"shader_graph\\\": {\\\"nodes\\\": {\\\"out\\\": {\\\"output\\\": {\\\"base_color\\\": \\\"nonexistent\\\"}}}}}}}"
+  },
+  "shader_graph_empty": {
+    "description": "A shader graph has an empty `nodes` map.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {}}}}}"
+  },
+  "shader_graph_no_output": {
+    "description": "A shader graph is missing the required `out` node.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}}}}}}"
+  },
+  "shader_graph_out_not_output": {
+    "description": "The `out` node in a shader graph must be an `output` node type.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"input\": \"time\"}}}}}}"
+  },
+  "shader_graph_type_mismatch": {
+    "description": "A shader graph node input expects a different type than what it receives (e.g., vec3 input receiving a float).",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"pos\": {\"input\": \"position\"}, \"bad\": {\"math\": {\"sin\": {\"value\": \"pos\"}}}, \"out\": {\"output\": {\"base_color\": \"bad\"}}}}}}}"
+  },
   "unsorted_keyframes": {
     "description": "Keyframes out of time order.",
     "mode": "final",

@@ -1128,20 +1128,24 @@
       "type": "string"
     },
     "ColorOp": {
+      "description": "Color operation variants.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Gradient lookup: sample a color from an array.",
           "properties": {
             "ramp": {
               "additionalProperties": false,
               "properties": {
                 "colors": {
+                  "description": "Color stops to interpolate between.",
                   "items": {
                     "$ref": "#/$defs/Color"
                   },
                   "type": "array"
                 },
                 "t": {
+                  "description": "Position in the gradient 0..1 (float node id).",
                   "type": "string"
                 }
               },
@@ -1159,17 +1163,21 @@
         },
         {
           "additionalProperties": false,
+          "description": "Convert HSV to RGB.",
           "properties": {
             "hsv": {
               "additionalProperties": false,
               "properties": {
                 "h": {
+                  "description": "Hue 0..1 (float node id).",
                   "type": "string"
                 },
                 "s": {
+                  "description": "Saturation 0..1 (float node id).",
                   "type": "string"
                 },
                 "v": {
+                  "description": "Value/brightness 0..1 (float node id).",
                   "type": "string"
                 }
               },
@@ -2228,16 +2236,20 @@
     },
     "FresnelParams": {
       "additionalProperties": false,
+      "description": "Fresnel effect parameters.",
       "properties": {
         "normal": {
+          "description": "Surface normal (vec3 node id).",
           "type": "string"
         },
         "power": {
           "default": 5.0,
+          "description": "Edge sharpness (higher = sharper rim).",
           "format": "float",
           "type": "number"
         },
         "view_dir": {
+          "description": "View direction (vec3 node id).",
           "type": "string"
         }
       },
@@ -2829,6 +2841,7 @@
       "type": "object"
     },
     "InputKind": {
+      "description": "Built-in input types.",
       "oneOf": [
         {
           "const": "uv",
@@ -4150,17 +4163,21 @@
       "type": "string"
     },
     "MathOp": {
+      "description": "Math operation variants.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Add two values.",
           "properties": {
             "add": {
               "additionalProperties": false,
               "properties": {
                 "a": {
+                  "description": "First input (node id).",
                   "type": "string"
                 },
                 "b": {
+                  "description": "Second input (node id).",
                   "type": "string"
                 }
               },
@@ -4178,14 +4195,17 @@
         },
         {
           "additionalProperties": false,
+          "description": "Multiply two values.",
           "properties": {
             "mul": {
               "additionalProperties": false,
               "properties": {
                 "a": {
+                  "description": "First input (node id).",
                   "type": "string"
                 },
                 "b": {
+                  "description": "Second input (node id).",
                   "type": "string"
                 }
               },
@@ -4203,17 +4223,21 @@
         },
         {
           "additionalProperties": false,
+          "description": "Linear interpolation between a and b.",
           "properties": {
             "mix": {
               "additionalProperties": false,
               "properties": {
                 "a": {
+                  "description": "Start value (node id).",
                   "type": "string"
                 },
                 "b": {
+                  "description": "End value (node id).",
                   "type": "string"
                 },
                 "t": {
+                  "description": "Blend factor 0..1 (node id).",
                   "type": "string"
                 }
               },
@@ -4232,21 +4256,25 @@
         },
         {
           "additionalProperties": false,
+          "description": "Clamp a value between min and max.",
           "properties": {
             "clamp": {
               "additionalProperties": false,
               "properties": {
                 "max": {
                   "default": 1.0,
+                  "description": "Maximum value.",
                   "format": "float",
                   "type": "number"
                 },
                 "min": {
                   "default": 0.0,
+                  "description": "Minimum value.",
                   "format": "float",
                   "type": "number"
                 },
                 "value": {
+                  "description": "Input value (node id).",
                   "type": "string"
                 }
               },
@@ -4263,17 +4291,21 @@
         },
         {
           "additionalProperties": false,
+          "description": "Smooth hermite interpolation.",
           "properties": {
             "smoothstep": {
               "additionalProperties": false,
               "properties": {
                 "edge0": {
+                  "description": "Lower edge (node id).",
                   "type": "string"
                 },
                 "edge1": {
+                  "description": "Upper edge (node id).",
                   "type": "string"
                 },
                 "x": {
+                  "description": "Input value (node id).",
                   "type": "string"
                 }
               },
@@ -4292,31 +4324,37 @@
         },
         {
           "additionalProperties": false,
+          "description": "Remap from one range to another.",
           "properties": {
             "remap": {
               "additionalProperties": false,
               "properties": {
                 "from_max": {
                   "default": 1.0,
+                  "description": "Source range maximum.",
                   "format": "float",
                   "type": "number"
                 },
                 "from_min": {
                   "default": 0.0,
+                  "description": "Source range minimum.",
                   "format": "float",
                   "type": "number"
                 },
                 "to_max": {
                   "default": 1.0,
+                  "description": "Target range maximum.",
                   "format": "float",
                   "type": "number"
                 },
                 "to_min": {
                   "default": 0.0,
+                  "description": "Target range minimum.",
                   "format": "float",
                   "type": "number"
                 },
                 "value": {
+                  "description": "Input value (node id).",
                   "type": "string"
                 }
               },
@@ -4333,11 +4371,13 @@
         },
         {
           "additionalProperties": false,
+          "description": "Sine function.",
           "properties": {
             "sin": {
               "additionalProperties": false,
               "properties": {
                 "value": {
+                  "description": "Input angle (node id).",
                   "type": "string"
                 }
               },
@@ -4845,23 +4885,28 @@
       "type": "object"
     },
     "NoiseKind": {
+      "description": "Noise function variants.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Fast blocky value noise.",
           "properties": {
             "value": {
               "additionalProperties": false,
               "properties": {
                 "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
                   "type": "string"
                 },
                 "scale": {
                   "default": 1.0,
+                  "description": "Noise frequency multiplier.",
                   "format": "float",
                   "type": "number"
                 },
                 "seed": {
                   "default": 0,
+                  "description": "Random seed for variation.",
                   "format": "uint32",
                   "minimum": 0,
                   "type": "integer"
@@ -4880,20 +4925,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "Smooth gradient Perlin noise.",
           "properties": {
             "perlin": {
               "additionalProperties": false,
               "properties": {
                 "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
                   "type": "string"
                 },
                 "scale": {
                   "default": 1.0,
+                  "description": "Noise frequency multiplier.",
                   "format": "float",
                   "type": "number"
                 },
                 "seed": {
                   "default": 0,
+                  "description": "Random seed for variation.",
                   "format": "uint32",
                   "minimum": 0,
                   "type": "integer"
@@ -4912,20 +4961,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "Cellular Voronoi patterns.",
           "properties": {
             "voronoi": {
               "additionalProperties": false,
               "properties": {
                 "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
                   "type": "string"
                 },
                 "scale": {
                   "default": 1.0,
+                  "description": "Pattern frequency multiplier.",
                   "format": "float",
                   "type": "number"
                 },
                 "seed": {
                   "default": 0,
+                  "description": "Random seed for variation.",
                   "format": "uint32",
                   "minimum": 0,
                   "type": "integer"
@@ -4944,26 +4997,31 @@
         },
         {
           "additionalProperties": false,
+          "description": "Fractal Brownian Motion (layered detail).",
           "properties": {
             "fbm": {
               "additionalProperties": false,
               "properties": {
                 "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
                   "type": "string"
                 },
                 "octaves": {
                   "default": 4,
+                  "description": "Number of noise layers (more = more detail).",
                   "format": "uint32",
                   "minimum": 0,
                   "type": "integer"
                 },
                 "scale": {
                   "default": 1.0,
+                  "description": "Noise frequency multiplier.",
                   "format": "float",
                   "type": "number"
                 },
                 "seed": {
                   "default": 0,
+                  "description": "Random seed for variation.",
                   "format": "uint32",
                   "minimum": 0,
                   "type": "integer"
