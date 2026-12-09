@@ -286,7 +286,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         target: [0, -0.3, -1] as Vec3, // Aimed slightly down and forward
         color: "#ffb366" as Color,
         intensity: 1.8, // Slightly higher to compensate for directionality
-        angle: 100, // Wide cone (almost omnidirectional)
+        angle: 85, // Wide cone (almost omnidirectional)
         penumbra: 0.6, // Soft edges
         cast_shadows: true,
       },
@@ -366,7 +366,7 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     grade: {
       contrast: 1.25, // Deeper shadows, brighter highlights
       saturation: 0.9, // Slightly desaturated for ancient feel
-      temperature: 10, // Warm (torch-lit)
+      temperature: 1.0, // Warm (torch-lit)
       tint: 0,
       split: 0,
     },

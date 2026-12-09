@@ -56,7 +56,7 @@ export interface PyramidTextureManifest {
  * Will be replaced with Nano Banana 3 generated assets.
  */
 export const DEFAULT_MANIFEST: PyramidTextureManifest = {
-  basePath: "/examples/pyramid-3d/assets",
+  basePath: "/demos/pyramid-3d-assets",
   
   materials: {
     limestone: {
@@ -93,7 +93,7 @@ export const DEFAULT_MANIFEST: PyramidTextureManifest = {
  * Uncomment and customize when assets arrive.
  */
 export const NANO_BANANA_MANIFEST: PyramidTextureManifest = {
-  basePath: "/examples/pyramid-3d/assets",
+  basePath: "/demos/pyramid-3d-assets",
   
   materials: {
     limestone: {

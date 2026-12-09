@@ -23,6 +23,9 @@ import { applyPyramidLook, type PyramidLookContext } from "./look.ts";
 
 const D2R = Math.PI / 180;
 
+// Helper to convert object Vec3 to array
+const v3 = (v: { x: number; y: number; z: number }): Vec3 => [v.x, v.y, v.z];
+
 // Create shared block mesh (used for batching)
 const sharedBlockMesh = createBlockMesh();
 
@@ -55,8 +58,9 @@ const surfaceGroups = {
 };
 
 // Build exterior (ground plane + entrance blocks)
-const exteriorStart = WORLD_LAYOUT.exterior.start;
-const entrance = WORLD_LAYOUT.exterior.end;
+// Convert object Vec3 to array for walk path calculations
+const exteriorStart = v3(WORLD_LAYOUT.exterior.start);
+const entrance = v3(WORLD_LAYOUT.exterior.end);
 
 // Simple entrance blocks
 for (let y = 0; y < 3; y += 0.6) {
@@ -70,9 +74,6 @@ for (let y = 0; y < 3; y += 0.6) {
 
 // Build all passages in continuous layout  
 const passages = WORLD_LAYOUT.passages;
-
-// Helper to convert object Vec3 to array
-const v3 = (v: { x: number; y: number; z: number }): Vec3 => [v.x, v.y, v.z];
 
 // Descending Passage
 const descend = buildPassageInstanced(
@@ -201,12 +202,13 @@ nodes.ground = {
 };
 
 // Coffer
+const kingsCenter = v3(kingsRoom.center);
 nodes.coffer = {
-  transform: { 
+  transform: {
     position: [
-      kingsRoom.center[0] - kingsRoom.width/2 + 1.5,
-      kingsRoom.center[1],
-      kingsRoom.center[2],
+      kingsCenter[0] - kingsRoom.width/2 + 1.5,
+      kingsCenter[1],
+      kingsCenter[2],
     ],
   },
   mesh: {
@@ -219,7 +221,7 @@ nodes.coffer = {
 
 // Player/hand node for torch attachment
 nodes.player = {
-  transform: { position: [0, 1.7, exteriorStart.z] },
+  transform: { position: [0, 1.7, exteriorStart[2]] },
 };
 
 // Scripted camera path for guided walk
@@ -238,7 +240,7 @@ for (let i = 0; i < 50; i++) {
   const eye: Vec3 = [
     0,
     1.7,
-    exteriorStart.z + (entrance[2] - exteriorStart.z) * u,
+    exteriorStart[2] + (entrance[2] - exteriorStart[2]) * u,
   ];
   eyeKeys.push(key(t, eye, "linear"));
   lookKeys.push(key(t, [eye[0], eye[1], eye[2] - 2], "linear"));
@@ -247,17 +249,19 @@ for (let i = 0; i < 50; i++) {
 
 // Through passages
 passages.forEach(p => {
+  const start = v3(p.start);
+  const end = v3(p.end);
   const steps = 100;
   for (let i = 0; i <= steps; i++) {
     const u = i / steps;
     const eye: Vec3 = [
-      p.start[0] + (p.end[0] - p.start[0]) * u,
-      p.start[1] + (p.end[1] - p.start[1]) * u + 0.8,
-      p.start[2] + (p.end[2] - p.start[2]) * u,
+      start[0] + (end[0] - start[0]) * u,
+      start[1] + (end[1] - start[1]) * u + 0.8,
+      start[2] + (end[2] - start[2]) * u,
     ];
-    const dirX = p.end[0] - p.start[0];
-    const dirY = p.end[1] - p.start[1];
-    const dirZ = p.end[2] - p.start[2];
+    const dirX = end[0] - start[0];
+    const dirY = end[1] - start[1];
+    const dirZ = end[2] - start[2];
     const len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ) || 1;
     eyeKeys.push(key(t, eye, "linear"));
     lookKeys.push(key(t, [eye[0] + dirX/len*2, eye[1] + dirY/len*2, eye[2] + dirZ/len*2], "linear"));
@@ -269,12 +273,12 @@ passages.forEach(p => {
 for (let i = 0; i < 50; i++) {
   const u = i / 50;
   const eye: Vec3 = [
-    kingsRoom.center[0] - kingsRoom.width/2 * (1 - u),
-    kingsRoom.center[1],
-    kingsRoom.center[2] + kingsRoom.depth/2 - kingsRoom.depth * u,
+    kingsCenter[0] - kingsRoom.width/2 * (1 - u),
+    kingsCenter[1],
+    kingsCenter[2] + kingsRoom.depth/2 - kingsRoom.depth * u,
   ];
   eyeKeys.push(key(t, eye, "linear"));
-  lookKeys.push(key(t, [kingsRoom.center[0], kingsRoom.center[1], kingsRoom.center[2]], "linear"));
+  lookKeys.push(key(t, [kingsCenter[0], kingsCenter[1], kingsCenter[2]], "linear"));
   t += dt;
 }
 
@@ -342,7 +346,7 @@ export const collisionBoxes = getCollisionBoxes();
 // Export controller config (used by demo stage)
 export const controllerConfig = {
   collisionBoxes,
-  startPos: { x: 0, y: 0, z: exteriorStart.z },
+  startPos: { x: 0, y: 0, z: exteriorStart[2] },
   handNode: "player",
   fov: 70,
 };
