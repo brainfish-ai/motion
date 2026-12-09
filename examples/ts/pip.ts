@@ -53,7 +53,7 @@ const nodes: Record<string, Node> = {
 
 const materials: Record<string, Material> = {
   ...pipMaterials,
-  plinth: { color: "#ffffff", roughness: 0.75, metalness: 0.05, map: { texture: "pedestal_clay", repeat: [4, 4] }, normal_map: { texture: "pedestal_clay", repeat: [4, 4], scale: 0.6 }, ao_map: { texture: "pedestal_clay", repeat: [4, 4] } },
+  plinth: { color: "#ffffff", roughness: 0.75, metalness: 0.05, map: { texture: "pedestal_clay_albedo", repeat: [4, 4] }, normal_map: { texture: "pedestal_clay_normal", repeat: [4, 4], scale: 0.6 }, ao_map: { texture: "pedestal_clay_ao", repeat: [4, 4] } },
   halo: { color: "#a8d8f2", emissive: "#b5e0f8", emissive_intensity: 0.9, unlit: true },
   glow: { color: "#ffecd2", emissive: "#ffecd2", emissive_intensity: 1.6, unlit: true },
 };
@@ -66,11 +66,20 @@ export const scene = defineScene({
     reflections: "studio",
   },
   textures: {
-    knit_teal: { src: "/showcase/pip-nb3/tex/512/knit_teal_albedo.jpg" },
-    knit_orange: { src: "/showcase/pip-nb3/tex/512/knit_orange_albedo.jpg" },
-    denim_blue: { src: "/showcase/pip-nb3/tex/512/denim_blue_albedo.jpg" },
-    shoe_yellow: { src: "/showcase/pip-nb3/tex/512/shoe_yellow_albedo.jpg" },
-    pedestal_clay: { src: "/showcase/pip-nb3/tex/512/pedestal_clay_albedo.jpg" },
+    knit_teal_albedo: { src: "/showcase/pip-nb3/tex/512/knit_teal_albedo.jpg" },
+    knit_teal_normal: { src: "/showcase/pip-nb3/tex/1k/knit_teal_normal.png" },
+    knit_teal_ao: { src: "/showcase/pip-nb3/tex/512/knit_teal_ao.jpg" },
+    knit_orange_albedo: { src: "/showcase/pip-nb3/tex/512/knit_orange_albedo.jpg" },
+    knit_orange_normal: { src: "/showcase/pip-nb3/tex/1k/knit_orange_normal.png" },
+    knit_orange_ao: { src: "/showcase/pip-nb3/tex/512/knit_orange_ao.jpg" },
+    denim_blue_albedo: { src: "/showcase/pip-nb3/tex/512/denim_blue_albedo.jpg" },
+    denim_blue_normal: { src: "/showcase/pip-nb3/tex/1k/denim_blue_normal.png" },
+    denim_blue_ao: { src: "/showcase/pip-nb3/tex/512/denim_blue_ao.jpg" },
+    shoe_yellow_albedo: { src: "/showcase/pip-nb3/tex/512/shoe_yellow_albedo.jpg" },
+    shoe_yellow_roughness: { src: "/showcase/pip-nb3/tex/512/shoe_yellow_roughness.jpg" },
+    pedestal_clay_albedo: { src: "/showcase/pip-nb3/tex/512/pedestal_clay_albedo.jpg" },
+    pedestal_clay_normal: { src: "/showcase/pip-nb3/tex/1k/pedestal_clay_normal.png" },
+    pedestal_clay_ao: { src: "/showcase/pip-nb3/tex/512/pedestal_clay_ao.jpg" },
   },
   lighting: {
     rig: "studio_soft",

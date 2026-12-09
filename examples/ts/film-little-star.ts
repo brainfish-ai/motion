@@ -414,18 +414,26 @@ const short = film({
 });
 
 // The fox's fur textures and NB3 environment textures.
-short.scene.textures = {
-  ...short.scene.textures,
-  ...foxTextures,
-  grass_ground: { src: "/showcase/pip-nb3/tex/512/grass_ground_albedo.jpg" },
-  path_stone: { src: "/showcase/pip-nb3/tex/512/path_stone_albedo.jpg" },
-  wood_fence: { src: "/showcase/pip-nb3/tex/512/wood_fence_albedo.jpg" },
-  stucco_cream: { src: "/showcase/pip-nb3/tex/512/stucco_cream_albedo.jpg" },
-  bark_oak: { src: "/showcase/pip-nb3/tex/512/bark_oak_albedo.jpg" },
-  roof_dome: { src: "/showcase/pip-nb3/tex/512/roof_dome_albedo.jpg" },
-  wood_door_painted: { src: "/showcase/pip-nb3/tex/512/wood_door_painted_albedo.jpg" },
-  canvas_backpack: { src: "/showcase/pip-nb3/tex/512/canvas_backpack_albedo.jpg" },
-};
+  short.scene.textures = {
+    ...short.scene.textures,
+    ...foxTextures,
+    fur_orange_albedo: { src: "/showcase/pip-nb3/tex/512/fur_orange_albedo.jpg" },
+    fur_cream_albedo: { src: "/showcase/pip-nb3/tex/512/fur_cream_albedo.jpg" },
+    canvas_backpack_albedo: { src: "/showcase/pip-nb3/tex/512/canvas_backpack_albedo.jpg" },
+    grass_ground_albedo: { src: "/showcase/pip-nb3/tex/512/grass_ground_albedo.jpg" },
+    grass_ground_normal: { src: "/showcase/pip-nb3/tex/1k/grass_ground_normal.png" },
+    grass_ground_ao: { src: "/showcase/pip-nb3/tex/512/grass_ground_ao.jpg" },
+    path_stone_albedo: { src: "/showcase/pip-nb3/tex/512/path_stone_albedo.jpg" },
+    path_stone_normal: { src: "/showcase/pip-nb3/tex/1k/path_stone_normal.png" },
+    path_stone_ao: { src: "/showcase/pip-nb3/tex/512/path_stone_ao.jpg" },
+    stucco_cream_albedo: { src: "/showcase/pip-nb3/tex/512/stucco_cream_albedo.jpg" },
+    stucco_cream_normal: { src: "/showcase/pip-nb3/tex/1k/stucco_cream_normal.png" },
+    stucco_cream_ao: { src: "/showcase/pip-nb3/tex/512/stucco_cream_ao.jpg" },
+    roof_dome_albedo: { src: "/showcase/pip-nb3/tex/512/roof_dome_albedo.jpg" },
+    roof_dome_normal: { src: "/showcase/pip-nb3/tex/1k/roof_dome_normal.png" },
+    wood_door_painted_albedo: { src: "/showcase/pip-nb3/tex/512/wood_door_painted_albedo.jpg" },
+    wood_door_painted_normal: { src: "/showcase/pip-nb3/tex/1k/wood_door_painted_normal.png" },
+  };
 
 // The title card floats in front of the end-card camera, drawn over the look.
 short.scene.nodes!.title = {
