@@ -409,12 +409,13 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.25 : 0.12, // Stronger bloom for torch glow (concept frames)
+    bloom: quality === "high" ? 0.45 : 0.25, // Much stronger bloom for bright torch flames
     vignette: 0.4, // Stronger darkening at edges (concept frames)
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
+    exposure: 1.4, // Increase exposure so limestone is visible
     grade: {
-      contrast: 1.45, // Much higher contrast (deep blacks, bright highlights in concept frames)
+      contrast: 1.35, // High contrast (deep blacks, bright highlights)
       saturation: 0.85, // More desaturation for aged stone
       temperature: 1.0, // Warmer (deep orange torch light)
       tint: 0,
