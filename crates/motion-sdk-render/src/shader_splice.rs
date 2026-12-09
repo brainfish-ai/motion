@@ -31,7 +31,7 @@ pub fn splice_shader_graphs(
             splice_code.push_str("        let sg_time = frame.cam_pos.w;\n");
             splice_code.push_str("        let sg_view_dir = v;\n");
             splice_code.push_str("        let sg_vertex_color = in.tint;\n");
-            splice_code.push_str("\n");
+            splice_code.push('\n');
 
             // Insert the compiled graph code
             for line in wgsl.lines() {
