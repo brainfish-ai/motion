@@ -1,6 +1,6 @@
 {
   "name": "@motion-sdk/scene",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Typed Motion SDK scenes for TypeScript: generated spec types, zero-cost builders, patches, validation, motion checks and the plugin contract.",
   "license": "MIT OR Apache-2.0",
   "repository": {
