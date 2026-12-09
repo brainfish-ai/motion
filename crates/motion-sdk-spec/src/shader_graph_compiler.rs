@@ -5,53 +5,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::material::*;
 use crate::validate::Report;
 
-// Node type encoding: F=float, 2=vec2, 3=vec3, 4=vec4
 const F: u8 = 1;
 const V2: u8 = 2;
 const V3: u8 = 3;
 const V4: u8 = 4;
-
-// Template table: (output_type, shared_template, wgsl_specific, glsl_specific)
-// Placeholders: $0, $1, $2 for inputs; {f} for float literal; {u} for uint literal
-const TEMPLATES: &[(&str, u8, &str, &str, &str)] = &[
-    // Math ops
-    ("add", F, "$0+$1", "", ""),
-    ("mul", F, "$0*$1", "", ""),
-    ("mix", F, "mix($0,$1,$2)", "", ""),
-    ("clamp", F, "clamp($0,{f},{f})", "", ""),
-    ("sin", F, "sin($0)", "", ""),
-    ("remap", F, "{f}+({f}-{f})*($0-{f})/({f}-{f})", "", ""),
-    ("smoothstep", F, "smoothstep($0,$1,$2)", "", ""),
-    // Noise (coord is $0, rest are literals)
-    ("value", F, "value_noise($0*{f},{u})", "", ""),
-    ("perlin", F, "perlin_noise($0*{f},{u})", "", ""),
-    ("voronoi", F, "voronoi_noise($0*{f},{u})", "", ""),
-    ("fbm", F, "fbm_noise($0*{f},{u},{u})", "", ""),
-    // Color
-    (
-        "hsv",
-        V3,
-        "hsv2rgb(",
-        "vec3<f32>($0,$1,$2)",
-        "vec3($0,$1,$2)",
-    ),
-    // Texture
-    (
-        "texture",
-        V3,
-        "",
-        "textureSample(tex_{n},samp_{n},$0).rgb",
-        "texture(tex_{n},$0).rgb",
-    ),
-    // Fresnel
-    (
-        "fresnel",
-        F,
-        "pow(1.0-max(dot(normalize($0),normalize($1)),0.0),{f})",
-        "",
-        "",
-    ),
-];
 
 pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Report) {
     if graph.nodes.is_empty() {
@@ -346,26 +303,73 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
             code.push_str(var);
         }
         ShaderNode::Math(m) => match &m.math {
-            MathOp::Add { a, b } => sub(code, "add", &[a, b], &[], wgsl),
-            MathOp::Mul { a, b } => sub(code, "mul", &[a, b], &[], wgsl),
-            MathOp::Mix { a, b, t } => sub(code, "mix", &[a, b, t], &[], wgsl),
-            MathOp::Clamp { value, min, max } => sub(code, "clamp", &[value], &[*min, *max], wgsl),
-            MathOp::Sin { value } => sub(code, "sin", &[value], &[], wgsl),
+            MathOp::Add { a, b } => {
+                code.push_str("n_");
+                code.push_str(a);
+                code.push('+');
+                code.push_str("n_");
+                code.push_str(b);
+            }
+            MathOp::Mul { a, b } => {
+                code.push_str("n_");
+                code.push_str(a);
+                code.push('*');
+                code.push_str("n_");
+                code.push_str(b);
+            }
+            MathOp::Mix { a, b, t } => {
+                code.push_str("mix(n_");
+                code.push_str(a);
+                code.push_str(",n_");
+                code.push_str(b);
+                code.push_str(",n_");
+                code.push_str(t);
+                code.push(')');
+            }
+            MathOp::Clamp { value, min, max } => {
+                code.push_str("clamp(n_");
+                code.push_str(value);
+                code.push(',');
+                code.push_str(&min.to_string());
+                code.push(',');
+                code.push_str(&max.to_string());
+                code.push(')');
+            }
+            MathOp::Sin { value } => {
+                code.push_str("sin(n_");
+                code.push_str(value);
+                code.push(')');
+            }
             MathOp::Remap {
                 value,
                 from_min,
                 from_max,
                 to_min,
                 to_max,
-            } => sub(
-                code,
-                "remap",
-                &[value],
-                &[*to_min, *to_max, *from_min, *from_max],
-                wgsl,
-            ),
+            } => {
+                code.push_str(&to_min.to_string());
+                code.push_str("+(");
+                code.push_str(&to_max.to_string());
+                code.push('-');
+                code.push_str(&to_min.to_string());
+                code.push_str(")*(n_");
+                code.push_str(value);
+                code.push('-');
+                code.push_str(&from_min.to_string());
+                code.push_str(")/(");
+                code.push_str(&from_max.to_string());
+                code.push('-');
+                code.push_str(&from_min.to_string());
+                code.push(')');
+            }
             MathOp::Smoothstep { edge0, edge1, x } => {
-                sub(code, "smoothstep", &[edge0, edge1, x], &[], wgsl)
+                code.push_str("smoothstep(n_");
+                code.push_str(edge0);
+                code.push_str(",n_");
+                code.push_str(edge1);
+                code.push_str(",n_");
+                code.push_str(x);
+                code.push(')');
             }
         },
         ShaderNode::Noise(n) => match &n.noise {
@@ -449,46 +453,32 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
             }
         },
         ShaderNode::Texture(t) => {
-            for (name, _, _shared, wgsl_spec, glsl_spec) in TEMPLATES {
-                if *name == "texture" {
-                    let spec = if wgsl { wgsl_spec } else { glsl_spec };
-                    let s = spec
-                        .replace("$0", &format!("n_{}", t.uv))
-                        .replace("{n}", &t.texture);
-                    code.push_str(&s);
-                    return;
-                }
+            if wgsl {
+                code.push_str("textureSample(tex_");
+                code.push_str(&t.texture);
+                code.push_str(",samp_");
+                code.push_str(&t.texture);
+                code.push_str(",n_");
+                code.push_str(&t.uv);
+                code.push_str(").rgb");
+            } else {
+                code.push_str("texture(tex_");
+                code.push_str(&t.texture);
+                code.push_str(",n_");
+                code.push_str(&t.uv);
+                code.push_str(").rgb");
             }
         }
-        ShaderNode::Fresnel(f) => sub(
-            code,
-            "fresnel",
-            &[&f.fresnel.normal, &f.fresnel.view_dir],
-            &[f.fresnel.power],
-            wgsl,
-        ),
+        ShaderNode::Fresnel(f) => {
+            code.push_str("pow(1.0-max(dot(normalize(n_");
+            code.push_str(&f.fresnel.normal);
+            code.push_str("),normalize(n_");
+            code.push_str(&f.fresnel.view_dir);
+            code.push_str(")),0.0),");
+            code.push_str(&f.fresnel.power.to_string());
+            code.push(')');
+        }
         ShaderNode::Output(_) => {}
-    }
-}
-
-fn sub(code: &mut String, op: &str, inputs: &[&str], floats: &[f32], wgsl: bool) {
-    for (name, _, shared, wgsl_spec, glsl_spec) in TEMPLATES {
-        if *name == op {
-            let mut s = shared.to_string();
-            for (i, inp) in inputs.iter().enumerate() {
-                s = s.replace(&format!("${}", i), &format!("n_{}", inp));
-            }
-            let mut fi = 0;
-            while s.contains("{f}") && fi < floats.len() {
-                s = s.replacen("{f}", &floats[fi].to_string(), 1);
-                fi += 1;
-            }
-            if !wgsl_spec.is_empty() {
-                s.push_str(if wgsl { wgsl_spec } else { glsl_spec });
-            }
-            code.push_str(&s);
-            return;
-        }
     }
 }
 
