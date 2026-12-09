@@ -279,93 +279,93 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 12.0, // Strong but with falloff for torch pool effect
+        intensity: 15.0, // Increased for passages
         angle: 89,
-        penumbra: 0.6, // Softer falloff
+        penumbra: 0.7, // More falloff for torch pool effect
         cast_shadows: true,
       },
     },
     // NO exterior fills - torch and minimal ambient only in approach
-    // Grand Gallery chamber fills only (not passages)
+    // Gallery fills - very subtle, local only (not lighting passages)
     gallery_fill_1: {
       point: {
         position: [-1.5, 4, -45] as Vec3,
         color: "#ff8833" as Color,
-        intensity: 8.0,
-        range: 12,
+        intensity: 3.0, // Reduced from 8.0
+        range: 6, // Reduced from 12
       },
     },
     gallery_fill_2: {
       point: {
         position: [1.5, 4, -45] as Vec3,
         color: "#ff8833" as Color,
-        intensity: 8.0,
-        range: 12,
+        intensity: 3.0, // Reduced from 8.0
+        range: 6, // Reduced from 12
       },
     },
     gallery_fill_3: {
       point: {
         position: [0, 6, -50] as Vec3,
         color: "#ff8833" as Color,
-        intensity: 10.0,
-        range: 15,
+        intensity: 4.0, // Reduced from 10.0
+        range: 8, // Reduced from 15
       },
     },
-    // Antechamber chamber fills only
+    // Antechamber fills - moderate, more localized
     antechamber_fill_1: {
       point: {
         position: [-0.6, 3, -60] as Vec3,
         color: "#ffa044" as Color,
-        intensity: 12.0,
-        range: 8,
+        intensity: 6.0, // Reduced from 12.0
+        range: 6, // Reduced from 8
       },
     },
     antechamber_fill_2: {
       point: {
         position: [0.6, 3, -60] as Vec3,
         color: "#ffa044" as Color,
-        intensity: 12.0,
-        range: 8,
+        intensity: 6.0, // Reduced from 12.0
+        range: 6, // Reduced from 8
       },
     },
-    // King's Chamber - warm golden fills, distinct from antechamber
+    // King's Chamber - positioned deeper for t80 interior view
     chamber_center: {
       point: {
-        position: [0, 5, -66] as Vec3,
-        color: "#ffcc88" as Color, // Warmer golden tone
-        intensity: 20.0,
-        range: 18,
+        position: [0, 5, -72] as Vec3, // Moved deeper from -66
+        color: "#ffcc88" as Color,
+        intensity: 25.0, // Increased from 20.0 for t80
+        range: 20, // Increased from 18
       },
     },
     chamber_sarcophagus: {
       point: {
-        position: [-2, 2.5, -66] as Vec3,
-        color: "#ffd499" as Color, // Very warm, distinct
-        intensity: 15.0,
-        range: 10,
+        position: [-2, 2.5, -72] as Vec3, // Moved deeper from -66
+        color: "#ffd499" as Color,
+        intensity: 20.0, // Increased from 15.0
+        range: 12, // Increased from 10
       },
     },
     chamber_wall_1: {
       point: {
-        position: [-4, 4, -64] as Vec3,
+        position: [-4, 4, -70] as Vec3, // Moved deeper from -64
         color: "#ffcc88" as Color,
-        intensity: 12.0,
-        range: 12,
+        intensity: 15.0, // Increased from 12.0
+        range: 14, // Increased from 12
       },
     },
     chamber_wall_2: {
       point: {
-        position: [4, 4, -64] as Vec3,
+        position: [4, 4, -70] as Vec3, // Moved deeper from -64
         color: "#ffcc88" as Color,
-        intensity: 12.0,
-        range: 12,
+        intensity: 15.0, // Increased from 12.0
+        range: 14, // Increased from 12
       },
     },
     // Minimal ambient for night - torch does the work
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.25, // Very low - torchlit night with real falloff
+        intensity: 0.15, // Reduced from 0.25 for higher contrast in passages
       },
     },
   };
@@ -507,15 +507,15 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.45 : 0.25, // Much stronger bloom for bright torch flames
-    vignette: 0.4, // Stronger darkening at edges (concept frames)
+    bloom: quality === "high" ? 0.25 : 0.15, // Reduced bloom to avoid flat orange
+    vignette: 0.5, // Stronger darkening at edges for torchlit feel
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 2.0, // Higher exposure for torchlit night to reach 40-110 luminance
+    exposure: 1.4, // Reduced from 2.0 - measurements show it's lifting shadows too much
     grade: {
-      contrast: 1.5, // Higher contrast for torchlit pools vs darkness
-      saturation: 0.85, // More desaturation for aged stone
-      temperature: 1.0, // Slightly warmer for torch light (clamped to valid range)
+      contrast: 1.8, // Increased from 1.5 for more definition between light and dark
+      saturation: 0.80, // Slightly more desaturation
+      temperature: 0.95, // Slightly cooler to avoid flat orange
       tint: 0,
       split: 0,
     },
