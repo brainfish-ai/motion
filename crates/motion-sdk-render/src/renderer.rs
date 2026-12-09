@@ -1863,12 +1863,14 @@ impl Renderer {
             materials: self.materials_scene.clone(),
             ..Default::default()
         };
+        let (materials, material_names) =
+            path_trace_scene::extract_materials(&self.materials_scene);
         let triangles = path_trace_scene::extract_triangles(
             &self.evaluator,
             &self.frame,
             &scene_for_extraction,
+            &material_names,
         );
-        let materials = path_trace_scene::extract_materials(&self.materials_scene);
 
         if triangles.is_empty() {
             return Err(RenderError::PathTrace(
@@ -1892,8 +1894,21 @@ impl Renderer {
             .frame
             .camera
             .unwrap_or_else(|| motion_sdk_core::CameraState::from_spec(&self.settings.camera));
+
+        eprintln!("Path trace camera:");
+        eprintln!("  position: {:?}", cam.position);
+        eprintln!("  target: {:?}", cam.target);
+        eprintln!("  fov: {:.1}°", cam.fov);
+        eprintln!("  aspect: {:.2}", aspect);
+        eprintln!("  near: {}, far: {}", cam.near, cam.far);
+
         let view_proj = cam.projection(aspect) * cam.view();
         let camera_pos = cam.position;
+
+        eprintln!(
+            "  view_proj diagonal: [{:.3}, {:.3}, {:.3}, {:.3}]",
+            view_proj.x_axis.x, view_proj.y_axis.y, view_proj.z_axis.z, view_proj.w_axis.w
+        );
 
         // Extract background color from environment settings
         let bg_color = match &self.settings.environment.background {

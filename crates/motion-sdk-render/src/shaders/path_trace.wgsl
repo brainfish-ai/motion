@@ -341,35 +341,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         return;
     }
 
-    init_rng(pixel, 0u);
-
-    let jitter = vec2(rand_f32() - 0.5, rand_f32() - 0.5);
-    let uv = (vec2<f32>(pixel) + 0.5 + jitter) / vec2<f32>(dims);
-    let ndc = uv * 2.0 - 1.0;
-    let ndc_y = -ndc.y;
-
-    let clip = vec4(ndc.x, ndc_y, 0.0, 1.0);
-    let world = uniforms.view_proj_inv * clip;
-    let world_pos = world.xyz / world.w;
-
-    var ray: Ray;
-    ray.origin = uniforms.camera_pos.xyz;
-    ray.direction = normalize(world_pos - ray.origin);
-
     // Render multiple samples per pixel and average
     var accum = vec3f(0.0);
     for (var s = 0u; s < uniforms.params0.z; s++) {
-        // Re-initialize RNG for this sample
+        // Initialize RNG for this sample
         init_rng(pixel, s);
         
-        // Jitter the ray slightly for antialiasing
+        // Jitter the pixel for antialiasing
         let jitter = vec2f(rand_f32() - 0.5, rand_f32() - 0.5);
-        let jittered_uv = uv + jitter / vec2f(f32(uniforms.params0.x), f32(uniforms.params0.y));
+        let uv = (vec2<f32>(pixel) + 0.5 + jitter) / vec2<f32>(dims);
         
-        let ndc = vec4f(jittered_uv * 2.0 - 1.0, 0.0, 1.0);
-        let world = uniforms.view_proj_inv * ndc;
+        // Convert to NDC: [-1, 1] with Y flipped for DirectX convention
+        let ndc_x = uv.x * 2.0 - 1.0;
+        let ndc_y = -(uv.y * 2.0 - 1.0);  // Flip Y: top of screen (uv.y=0) -> +1 (top in NDC)
+        
+        let clip = vec4f(ndc_x, ndc_y, 0.0, 1.0);
+        let world = uniforms.view_proj_inv * clip;
         let world_pos = world.xyz / world.w;
         
+        var ray: Ray;
         ray.origin = uniforms.camera_pos.xyz;
         ray.direction = normalize(world_pos - ray.origin);
         

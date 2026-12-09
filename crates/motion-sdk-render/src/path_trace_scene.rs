@@ -11,7 +11,12 @@ use crate::bvh::Triangle;
 use crate::geometry;
 
 /// Extract triangle primitives from the evaluated scene for path tracing.
-pub fn extract_triangles(eval: &Evaluator, state: &FrameState, scene: &Scene) -> Vec<Triangle> {
+pub fn extract_triangles(
+    eval: &Evaluator,
+    state: &FrameState,
+    scene: &Scene,
+    material_names: &[String],
+) -> Vec<Triangle> {
     let mut triangles = Vec::new();
     let graph = eval.graph();
 
@@ -26,7 +31,23 @@ pub fn extract_triangles(eval: &Evaluator, state: &FrameState, scene: &Scene) ->
 
         // Use node index for world matrix
         let world = state.world[node];
-        let mat_idx = 0; // TODO: map material names to indices
+
+        // Map material name to index
+        let mat_idx = if let Some(mat_name) = &mesh_spec.material {
+            material_names
+                .iter()
+                .position(|n| n == mat_name)
+                .map(|i| i as u32)
+                .unwrap_or_else(|| {
+                    eprintln!(
+                        "Warning: node '{}' references unknown material '{}', using default",
+                        id, mat_name
+                    );
+                    0
+                })
+        } else {
+            0
+        };
 
         extract_geometry_triangles(&mesh_spec.geometry, world, mat_idx, &mut triangles);
     }
@@ -90,12 +111,14 @@ impl Default for PathTraceMaterial {
 }
 
 /// Extract material parameters from material map.
+/// Returns (materials, material_names) where names[i] is the name of materials[i].
 pub fn extract_materials(
     materials_map: &std::collections::BTreeMap<String, motion_sdk_spec::Material>,
-) -> Vec<PathTraceMaterial> {
+) -> (Vec<PathTraceMaterial>, Vec<String>) {
     let mut materials = Vec::new();
+    let mut names = Vec::new();
 
-    for (_name, mat_spec) in materials_map {
+    for (name, mat_spec) in materials_map {
         let mut mat = PathTraceMaterial::default();
 
         if let Some(preset) = mat_spec.preset {
@@ -128,13 +151,15 @@ pub fn extract_materials(
         }
 
         materials.push(mat);
+        names.push(name.clone());
     }
 
     if materials.is_empty() {
         materials.push(PathTraceMaterial::default());
+        names.push("default".to_string());
     }
 
-    materials
+    (materials, names)
 }
 
 fn apply_preset(mat: &mut PathTraceMaterial, preset: motion_sdk_spec::MaterialPreset) {
