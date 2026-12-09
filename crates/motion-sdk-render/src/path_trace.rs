@@ -35,17 +35,18 @@ pub struct PathTracer {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PathTraceUniforms {
-    view_proj_inv: [[f32; 4]; 4],
-    camera_pos: [f32; 4],
+    view_proj_inv: [[f32; 4]; 4], // 64 bytes
+    camera_pos: [f32; 4],         // 16 bytes
     width: u32,
     height: u32,
     samples_per_pixel: u32,
-    max_bounces: u32,
+    max_bounces: u32, // 16 bytes total
     num_triangles: u32,
     num_lights: u32,
-    ambient: [f32; 4],
+    _padding0: [u32; 2], // 16 bytes total (WGSL needs vec4 alignment)
+    ambient: [f32; 4],   // 16 bytes
     env_intensity: f32,
-    _padding: [f32; 3],
+    _padding1: [f32; 3], // 16 bytes total
 }
 
 #[repr(C)]
@@ -319,7 +320,8 @@ impl PathTracer {
                 num_lights: 0,
                 ambient: [0.1, 0.1, 0.1, 1.0],
                 env_intensity: 1.0,
-                _padding: [0.0; 3],
+                _padding0: [0, 0],
+                _padding1: [0.0; 3],
             };
 
             queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));

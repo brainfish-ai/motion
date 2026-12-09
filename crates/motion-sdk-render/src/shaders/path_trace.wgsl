@@ -355,24 +355,24 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     let world_pos = world.xyz / world.w;
 
     var ray: Ray;
-    ray.origin = uniforms.camera_pos;
+    ray.origin = uniforms.camera_pos.xyz;
     ray.direction = normalize(world_pos - ray.origin);
 
     // Render multiple samples per pixel and average
     var accum = vec3f(0.0);
     for (var s = 0u; s < uniforms.samples_per_pixel; s++) {
-        // Update RNG seed for this sample
-        rng_state = pcg_hash(rng_state + s * 1000000u);
+        // Re-initialize RNG for this sample
+        init_rng(pixel, s);
         
         // Jitter the ray slightly for antialiasing
-        let jitter = vec2f(rng_next_float() - 0.5, rng_next_float() - 0.5);
+        let jitter = vec2f(rand_f32() - 0.5, rand_f32() - 0.5);
         let jittered_uv = uv + jitter / vec2f(f32(uniforms.width), f32(uniforms.height));
         
         let ndc = vec4f(jittered_uv * 2.0 - 1.0, 0.0, 1.0);
-        let world = uniforms.inv_view_proj * ndc;
+        let world = uniforms.view_proj_inv * ndc;
         let world_pos = world.xyz / world.w;
         
-        ray.origin = uniforms.camera_pos;
+        ray.origin = uniforms.camera_pos.xyz;
         ray.direction = normalize(world_pos - ray.origin);
         
         accum += trace_path(ray);
