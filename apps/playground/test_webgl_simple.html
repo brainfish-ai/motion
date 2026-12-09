@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Simple WebGL2 Test</title>
+  <style>
+    body { margin: 0; background: #333; }
+    canvas { display: block; width: 100vw; height: 100vh; background: #000; }
+    #info { position: absolute; top: 10px; left: 10px; color: white; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="info">Testing...</div>
+  
+  <script type="module">
+    const canvas = document.getElementById('canvas');
+    const info = document.getElementById('info');
+    
+    canvas.width = 1280;
+    canvas.height = 720;
+    
+    // Try WebGL2
+    const gl = canvas.getContext('webgl2');
+    
+    if (!gl) {
+      info.textContent = 'WebGL2 NOT available';
+    } else {
+      info.textContent = `WebGL2 OK\nRenderer: ${gl.getParameter(gl.RENDERER)}\nVendor: ${gl.getParameter(gl.VENDOR)}\nMax Texture Size: ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}`;
+      
+      // Draw a simple red triangle
+      const vertexShader = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vertexShader, `#version 300 es
+        in vec2 position;
+        void main() {
+          gl_Position = vec4(position, 0.0, 1.0);
+        }
+      `);
+      gl.compileShader(vertexShader);
+      
+      const fragmentShader = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fragmentShader, `#version 300 es
+        precision mediump float;
+        out vec4 fragColor;
+        void main() {
+          fragColor = vec4(1.0, 0.0, 0.0, 1.0);
+        }
+      `);
+      gl.compileShader(fragmentShader);
+      
+      const program = gl.createProgram();
+      gl.attachShader(program, vertexShader);
+      gl.attachShader(program, fragmentShader);
+      gl.linkProgram(program);
+      gl.useProgram(program);
+      
+      const vertices = new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.0, 0.5]);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      
+      const positionLocation = gl.getAttribLocation(program, 'position');
+      gl.enableVertexAttribArray(positionLocation);
+      gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+      
+      gl.clearColor(0, 0, 1, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      
+      info.textContent += '\n\nRed triangle should be visible on blue background';
+    }
+  </script>
+</body>
+</html>

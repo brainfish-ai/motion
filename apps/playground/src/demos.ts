@@ -51,6 +51,9 @@ import monaLisaCode from "../../../examples/ts/mona-lisa-eyes.ts?raw";
 import { scene as helloOrbScene } from "../../../examples/ts/hello-orb";
 import helloOrbCode from "../../../examples/ts/hello-orb.ts?raw";
 
+import vrPanoramasScene from "../../../examples/ts/vr-panoramas";
+import vrPanoramasCode from "../../../examples/ts/vr-panoramas.ts?raw";
+
 export type DemoCategory = "Showcase" | "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
 
 export interface DemoEntry {

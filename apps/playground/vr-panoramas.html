@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VR Panoramas - Motion SDK</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+        background: #000;
+      }
+      #view {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        touch-action: none;
+      }
+      #controls {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        right: 20px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        z-index: 100;
+        pointer-events: none;
+      }
+      button {
+        padding: 12px 20px;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(10px);
+        color: #fff;
+        font: 600 13px system-ui, sans-serif;
+        cursor: pointer;
+        pointer-events: auto;
+        transition: all 0.2s;
+      }
+      button:hover {
+        background: rgba(0, 0, 0, 0.85);
+        border-color: rgba(255, 255, 255, 0.5);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      #status {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        padding: 8px 16px;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(10px);
+        color: #fff;
+        font: 400 12px system-ui, sans-serif;
+        border-radius: 4px;
+        z-index: 100;
+      }
+      #scene-info {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        padding: 12px 16px;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(10px);
+        color: #fff;
+        font: 600 14px system-ui, sans-serif;
+        border-radius: 6px;
+        z-index: 100;
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <div id="controls">
+      <button id="prev">← Previous</button>
+      <button id="next">Next →</button>
+      <button id="gyro" class="hidden">Enable Gyro</button>
+      <button id="cardboard" class="hidden">Cardboard Mode</button>
+    </div>
+
+    <div id="scene-info">Loading panorama...</div>
+    <div id="status">Desktop: Drag to look • Scroll to zoom</div>
+
+    <script type="module" src="./src/vr-panoramas.ts"></script>
+  </body>
+</html>
