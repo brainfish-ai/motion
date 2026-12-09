@@ -210,7 +210,7 @@ struct VsOut {
 
 // 2D clip region (node `clip`). This stub never clips; with the
 // `motion-graphics` feature `crate::clip::splice` swaps in clip.wgsl.
-fn clipped() -> bool {
+fn clipped(p: vec2<f32>, c0: vec4<f32>, c1: vec4<f32>) -> bool {
     return false;
 }
 
@@ -701,7 +701,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
     let mat = materials.m[u32(in.params.x + 0.5)];
-    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped()) {
+    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, vec4<f32>(0.0), vec4<f32>(0.0))) {
         discard;
     }
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy, in.params.w);
@@ -768,7 +768,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
         emissive_k = in.params.y;
     }
     let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
-    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped()) {
+    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, vec4<f32>(0.0), vec4<f32>(0.0))) {
         discard;
     }
 
