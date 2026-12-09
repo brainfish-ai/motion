@@ -279,93 +279,76 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 18.0, // Strong torch for passage illumination
+        intensity: 20.0, // Strong torch for passage illumination (torch alone in passages)
         angle: 89,
-        penumbra: 0.65, // Moderate falloff for good reach
+        penumbra: 0.6, // Moderate falloff for good reach
         cast_shadows: true,
       },
     },
-    // NO exterior fills - torch and minimal ambient only in approach
-    // Gallery fills - very subtle, local only (not lighting passages)
-    gallery_fill_1: {
-      point: {
-        position: [-1.5, 4, -45] as Vec3,
-        color: "#ff8833" as Color,
-        intensity: 3.0, // Reduced from 8.0
-        range: 6, // Reduced from 12
-      },
-    },
-    gallery_fill_2: {
-      point: {
-        position: [1.5, 4, -45] as Vec3,
-        color: "#ff8833" as Color,
-        intensity: 3.0, // Reduced from 8.0
-        range: 6, // Reduced from 12
-      },
-    },
-    gallery_fill_3: {
-      point: {
-        position: [0, 6, -50] as Vec3,
-        color: "#ff8833" as Color,
-        intensity: 4.0, // Reduced from 10.0
-        range: 8, // Reduced from 15
-      },
-    },
-    // Antechamber fills - moderate, more localized
+    // NO fills in passages - torch and minimal ambient only
+    // Antechamber fills - subtle, localized to chamber only
     antechamber_fill_1: {
       point: {
-        position: [-0.6, 3, -60] as Vec3,
+        position: [-0.6, 3, -59] as Vec3,
         color: "#ffa044" as Color,
-        intensity: 6.0, // Reduced from 12.0
-        range: 6, // Reduced from 8
+        intensity: 4.0, // Very subtle
+        range: 5,
       },
     },
     antechamber_fill_2: {
       point: {
-        position: [0.6, 3, -60] as Vec3,
+        position: [0.6, 3, -59] as Vec3,
         color: "#ffa044" as Color,
-        intensity: 6.0, // Reduced from 12.0
-        range: 6, // Reduced from 8
+        intensity: 4.0, // Very subtle
+        range: 5,
       },
     },
-    // King's Chamber - positioned deeper for t80 interior view
+    // King's Chamber - positioned where camera actually is at t80 (around z:-60 to -62)
     chamber_center: {
       point: {
-        position: [0, 5, -72] as Vec3, // Moved deeper from -66
+        position: [0, 5, -60] as Vec3, // Repositioned to camera location at t80
         color: "#ffcc88" as Color,
-        intensity: 35.0, // Increased for t80 interior
-        range: 22,
+        intensity: 40.0, // Strong for t80 interior
+        range: 24,
       },
     },
     chamber_sarcophagus: {
       point: {
-        position: [-2, 2.5, -72] as Vec3, // Moved deeper from -66
+        position: [-2, 2.5, -61] as Vec3, // Near center
         color: "#ffd499" as Color,
-        intensity: 28.0, // Increased for t80 interior
-        range: 14,
+        intensity: 32.0, // Strong for t80 interior
+        range: 16,
       },
     },
     chamber_wall_1: {
       point: {
-        position: [-4, 4, -70] as Vec3, // Moved deeper from -64
+        position: [-4, 4, -60] as Vec3, // Along walls at camera level
         color: "#ffcc88" as Color,
-        intensity: 20.0, // Increased for t80 interior
-        range: 16,
+        intensity: 25.0, // Strong for t80 interior
+        range: 18,
       },
     },
     chamber_wall_2: {
       point: {
-        position: [4, 4, -70] as Vec3, // Moved deeper from -64
+        position: [4, 4, -60] as Vec3, // Along walls at camera level
         color: "#ffcc88" as Color,
-        intensity: 20.0, // Increased for t80 interior
-        range: 16,
+        intensity: 25.0, // Strong for t80 interior
+        range: 18,
+      },
+    },
+    chamber_back: {
+      point: {
+        position: [0, 4, -63] as Vec3, // Back wall for depth
+        color: "#ffcc88" as Color,
+        intensity: 30.0,
+        range: 20,
       },
     },
     // Minimal ambient for night - torch does the work
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.22, // Balanced for contrast without crushing blacks (p5=0)
+        intensity: 0.18, // Low for torchlit night, high contrast
       },
     },
   };
@@ -507,15 +490,15 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.30 : 0.18, // Moderate bloom
-    vignette: 0.45, // Moderate darkening at edges
+    bloom: quality === "high" ? 0.20 : 0.12, // Low bloom to avoid washout
+    vignette: 0.50, // Strong darkening at edges for torchlit feel
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.65, // Balanced between 1.4 (too dark) and 2.0 (too bright)
+    exposure: 1.55, // Lower exposure for dark torchlit night
     grade: {
-      contrast: 1.65, // Moderate contrast for definition without crushing
-      saturation: 0.82, // Moderate desaturation
-      temperature: 0.98, // Near-neutral to avoid flat orange
+      contrast: 1.70, // Higher contrast for torch pools vs darkness
+      saturation: 0.78, // More desaturation for aged stone
+      temperature: 0.96, // Slightly cooler to avoid flat orange
       tint: 0,
       split: 0,
     },
