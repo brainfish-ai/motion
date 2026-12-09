@@ -169,6 +169,18 @@ jobs:
           name: render-failures-${{ matrix.partition }}
           path: target/render-failures/
           if-no-files-found: ignore
+      - name: Upload path-trace test artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: path-trace-smoke-${{ matrix.partition }}
+          path: |
+            /tmp/raster.png
+            /tmp/pathtrace.png
+            /tmp/side_by_side.png
+            /tmp/raster_mask.png
+            /tmp/pt_mask.png
+          if-no-files-found: ignore
 
   test-lean:
     name: test (spec, lean player)
