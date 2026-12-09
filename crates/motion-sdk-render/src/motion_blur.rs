@@ -36,6 +36,7 @@ pub(crate) struct MotionBlurTargets {
     velocity_group: wgpu::BindGroup,
     tile_group: wgpu::BindGroup,
     blur_group: wgpu::BindGroup,
+    pub(crate) needs_velocity_pass: bool,
 }
 
 impl MotionBlurPass {
@@ -305,6 +306,7 @@ impl MotionBlurPass {
         device: &wgpu::Device,
         hdr: &wgpu::TextureView,
         depth: &wgpu::TextureView,
+        velocity_in: Option<&wgpu::TextureView>,
         width: u32,
         height: u32,
     ) -> MotionBlurTargets {
@@ -327,11 +329,15 @@ impl MotionBlurPass {
                 .create_view(&Default::default())
         };
 
-        let velocity = make_tex(
-            "motion-blur-velocity",
-            VELOCITY_FORMAT,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        );
+        // Use velocity from mesh pass if available, otherwise reconstruct from depth.
+        let velocity = match velocity_in {
+            Some(v) => v.clone(),
+            None => make_tex(
+                "motion-blur-velocity",
+                VELOCITY_FORMAT,
+                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            ),
+        };
 
         let tile_w = width.div_ceil(TILE_SIZE);
         let tile_h = height.div_ceil(TILE_SIZE);
@@ -426,6 +432,9 @@ impl MotionBlurPass {
             ],
         });
 
+        // If we're using per-object velocity from mesh pass, no need for velocity reconstruction.
+        let needs_velocity_pass = velocity_in.is_none();
+
         MotionBlurTargets {
             velocity,
             tile,
@@ -433,6 +442,7 @@ impl MotionBlurPass {
             velocity_group,
             tile_group,
             blur_group,
+            needs_velocity_pass,
         }
     }
 
@@ -443,27 +453,28 @@ impl MotionBlurPass {
         tile_w: u32,
         tile_h: u32,
     ) {
-        // Velocity pass
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("motion-blur-velocity"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &t.velocity,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        pass.set_pipeline(&self.velocity);
-        pass.set_bind_group(0, &t.velocity_group, &[]);
-        pass.draw(0..3, 0..1);
-        drop(pass);
+        // Velocity pass: reconstruct camera motion from depth (only if mesh pass didn't write it).
+        if t.needs_velocity_pass {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("motion-blur-velocity"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &t.velocity,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.velocity);
+            pass.set_bind_group(0, &t.velocity_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
 
         // Tile max pass (compute or fragment)
         if let Some(compute) = &self.tile_max_compute {

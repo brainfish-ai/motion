@@ -1139,6 +1139,7 @@ impl Renderer {
             if grid.is_some() && self.composite.blit.is_none() {
                 self.composite.blit = Some(BlitPass::new(&self.gpu.device, self.composite.format));
             }
+            let mb_enabled = self.settings.post.motion_blur.is_some();
             let targets = Targets::new(
                 &self.gpu.device,
                 TargetSpec {
@@ -1148,6 +1149,7 @@ impl Renderer {
                     headless: self.output == Output::Headless,
                     depth_sampled: dof_on,
                     light,
+                    motion_blur: mb_enabled,
                     #[cfg(feature = "stylise")]
                     overlay,
                     #[cfg(feature = "stylise")]
@@ -1183,6 +1185,7 @@ impl Renderer {
                     &self.gpu.device,
                     &targets.hdr,
                     &targets.depth,
+                    targets.velocity.as_ref().map(|(_, one)| one),
                     sw,
                     sh,
                 )
@@ -1642,23 +1645,46 @@ impl Renderer {
                 Some(msaa) => (msaa, Some(&t.hdr)),
                 None => (&t.hdr, None),
             };
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            // Velocity attachment (MRT) for motion blur if enabled.
+            let velocity_att = t.velocity.as_ref().map(|(ms, one)| {
+                let (view, resolve) = match ms {
+                    Some(ms) => (ms, Some(one)),
+                    None => (one, None),
+                };
+                wgpu::RenderPassColorAttachment {
                     view,
                     depth_slice: None,
                     resolve_target: resolve,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        // Only the resolved copy is read afterwards: don't
-                        // write the multisampled samples back to memory.
                         store: if resolve.is_some() {
                             wgpu::StoreOp::Discard
                         } else {
                             wgpu::StoreOp::Store
                         },
                     },
-                })],
+                }
+            });
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene"),
+                color_attachments: &[
+                    Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        depth_slice: None,
+                        resolve_target: resolve,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            // Only the resolved copy is read afterwards: don't
+                            // write the multisampled samples back to memory.
+                            store: if resolve.is_some() {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            },
+                        },
+                    }),
+                    velocity_att,
+                ],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &t.depth,
                     depth_ops: Some(wgpu::Operations {
