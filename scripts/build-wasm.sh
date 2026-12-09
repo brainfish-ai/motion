@@ -76,9 +76,9 @@ for bundle in "${bundles[@]}"; do
     webgpu-xr) features=webgpu,xr ;;
     webgl-xr) features=webgl,authoring,svg,stylise,xr,shader-graph ;;
     # Gaussian splats (opt-in, picked by the loader for scenes with `splats`):
-    # the authoring and WebGL2 feature sets plus the splat module. Separate
-    # bundles so the default ones stay under their size caps.
-    webgpu-splat) features=webgpu,authoring,svg,stylise,splat,shader-graph ;;
+    # webgpu bundle with splats but no shader graphs; authoring WebGL2 fallback
+    # with shader graphs. Separate bundles so the default ones stay under their caps.
+    webgpu-splat) features=webgpu,authoring,svg,stylise,splat ;;
     webgl-splat) features=webgl,authoring,svg,stylise,splat,shader-graph ;;
     # Physics (opt-in, picked by the loader for scenes with rigid bodies,
     # shatter, cloth, flood water or joints): the authoring and WebGL2

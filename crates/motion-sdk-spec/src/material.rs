@@ -173,6 +173,7 @@ pub struct Material {
     /// Procedural shader node graph that generates material properties
     /// at runtime. Compiles to WGSL and GLSL ES 3.0. Overrides color,
     /// roughness, metalness, emissive, normal, and alpha when connected.
+    #[cfg(feature = "shader-graph")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shader_graph: Option<ShaderGraph>,
 }
