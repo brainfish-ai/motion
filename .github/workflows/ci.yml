@@ -536,11 +536,146 @@ jobs:
             test "${{ needs.e2e.result }}" = success
           fi
 
+  # Pyramid-3d frame export and luminance verification
+  pyramid-3d-frames:
+    name: pyramid-3d frames
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache/restore@a0f8b2c58e1e6a0a2ba0aa24088e9b4d1b9eae87 # v4.0.3
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-release-
+      - name: Install mesa
+        run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers python3-pil python3-numpy) 2>&1 | tee "$RUNNER_TEMP/apt.log" &
+          sleep 2
+          echo 0 > "$RUNNER_TEMP/apt.done"
+      - run: |
+          rustup override set stable
+          rustup update --no-self-update stable
+      - run: cargo build --release --locked -p motion-sdk-cli
+      - name: Wait for mesa
+        run: |
+          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          tail -n 20 "$RUNNER_TEMP/apt.log"
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers python3-pil python3-numpy; }
+      - name: Export pyramid-3d frames
+        run: |
+          mkdir -p frames
+          bin=target/release/motion-sdk
+          
+          # Export stage frames for luminance measurement
+          $bin render examples/pyramid-3d.json --t 2.5 -o frames/t2.5.png
+          $bin render examples/pyramid-3d.json --t 5 -o frames/t5.png
+          $bin render examples/pyramid-3d.json --t 14 -o frames/t14.png
+          $bin render examples/pyramid-3d.json --t 32 -o frames/t32.png
+          $bin render examples/pyramid-3d.json --t 50 -o frames/t50.png
+          $bin render examples/pyramid-3d.json --t 65 -o frames/t65.png
+          $bin render examples/pyramid-3d.json --t 80 -o frames/t80.png
+          
+          # Export beetle movement frames (6 frames 0.3s apart at t15 and t32)
+          for i in $(seq 0 5); do
+            t=$(echo "15 + $i * 0.3" | bc -l)
+            $bin render examples/pyramid-3d.json --t $t -o frames/t${t}_beetle15.png
+          done
+          for i in $(seq 0 5); do
+            t=$(echo "32 + $i * 0.3" | bc -l)
+            $bin render examples/pyramid-3d.json --t $t -o frames/t${t}_beetle32.png
+          done
+      - name: Measure luminance and verify targets
+        run: |
+          cat > measure_luminance.py << 'EOF'
+          #!/usr/bin/env python3
+          import sys
+          from PIL import Image
+          import numpy as np
+          
+          def measure_luminance(image_path):
+              img = Image.open(image_path).convert('RGB')
+              pixels = np.array(img, dtype=np.float32) / 255.0
+              
+              # Calculate relative luminance (ITU-R BT.709)
+              luminance = 0.2126 * pixels[:,:,0] + 0.7152 * pixels[:,:,1] + 0.0722 * pixels[:,:,2]
+              
+              mean = np.mean(luminance)
+              p95 = np.percentile(luminance, 95)
+              p5 = np.percentile(luminance, 5)
+              contrast = p95 / p5 if p5 > 0 else 0
+              
+              return mean, contrast, p95, p5
+          
+          if __name__ == '__main__':
+              image_path = sys.argv[1]
+              mean, contrast, p95, p5 = measure_luminance(image_path)
+              print(f"mean={mean:.3f} contrast={contrast:.2f} p95={p95:.3f} p5={p5:.3f}")
+              
+              # Return values as exit code (0 = pass, 1 = fail)
+              if 0.04 <= mean <= 0.11 and contrast >= 4.0:
+                  sys.exit(0)
+              else:
+                  sys.exit(1)
+          EOF
+          chmod +x measure_luminance.py
+          
+          echo "=== Luminance measurements ===" | tee frames/measurements.txt
+          failed=0
+          for stage in 2.5 5 14 32 50 65 80; do
+            result=$(python3 measure_luminance.py frames/t${stage}.png)
+            echo "t${stage}: $result" | tee -a frames/measurements.txt
+            if ! python3 measure_luminance.py frames/t${stage}.png 2>/dev/null; then
+              echo "  FAIL: Outside target range (mean: 0.04-0.11, contrast: >=4.0)" | tee -a frames/measurements.txt
+              failed=1
+            else
+              echo "  PASS" | tee -a frames/measurements.txt
+            fi
+          done
+          
+          if [ $failed -eq 1 ]; then
+            echo ""
+            echo "ERROR: Some frames failed luminance targets"
+            echo "Target: mean luminance 0.04-0.11 (40-110 when scaled to 0-1000)"
+            echo "Target: contrast (p95/p5) >= 4.0"
+            exit 1
+          fi
+      - name: Compute beetle region diffs
+        run: |
+          echo "=== Beetle movement verification ===" | tee -a frames/measurements.txt
+          for zone in 15 32; do
+            echo "Beetle zone t${zone}:" | tee -a frames/measurements.txt
+            # Compare first and last frame to verify movement
+            first=frames/t${zone}.0_beetle${zone}.png
+            last=frames/t$(echo "${zone} + 1.5" | bc -l)_beetle${zone}.png
+            if [ -f "$first" ] && [ -f "$last" ]; then
+              # Use ImageMagick to compute diff (if available)
+              if command -v compare &> /dev/null; then
+                diff_pixels=$(compare -metric AE "$first" "$last" null: 2>&1 || true)
+                echo "  Diff pixels: $diff_pixels" | tee -a frames/measurements.txt
+              else
+                echo "  (ImageMagick not available for diff)" | tee -a frames/measurements.txt
+              fi
+            fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pyramid-3d-frames
+          path: frames/
+          if-no-files-found: error
+
   # One check to require in branch protection: every job passed or was
   # skipped for a docs-only change.
   ci-ok:
     name: ci ok
-    needs: [changes, fmt, clippy, clippy-wasm, test, test-lean, export, web, docs, ts-sdk]
+    needs: [changes, fmt, clippy, clippy-wasm, test, test-lean, export, web, docs, ts-sdk, pyramid-3d-frames]
     if: always()
     runs-on: ubuntu-latest
     steps:

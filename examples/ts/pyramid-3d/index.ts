@@ -341,62 +341,109 @@ nodes.player = {
   transform: { position: [0, 1.7, exteriorStart[2]] },
 };
 
-// Scripted camera path for guided walk
+// Scripted camera path for guided walk (must reach t=90)
 const DURATION = 90;
 const RATE = 10;
 const eyeKeys: ReturnType<typeof key<Vec3>>[] = [];
 const lookKeys: ReturnType<typeof key<Vec3>>[] = [];
 
-// Simple linear walk through each passage
-let t = 0;
+// Generate keyframes for each stage matching walkConfig
 const dt = 1 / RATE;
 
-// Exterior approach
-for (let i = 0; i < 50; i++) {
-  const u = i / 50;
-  const eye: Vec3 = [
-    0,
-    1.7,
-    exteriorStart[2] + (entrance[2] - exteriorStart[2]) * u,
-  ];
+// Stage 0: Exterior approach (t=0 to t=10)
+for (let t = 0; t <= 10; t += dt) {
+  const u = Math.min(1, t / 10);
+  const eye: Vec3 = [0, 1.7, exteriorStart[2] + (entrance[2] - exteriorStart[2]) * u];
   eyeKeys.push(key(t, eye, "linear"));
   lookKeys.push(key(t, [eye[0], eye[1], eye[2] - 2], "linear"));
-  t += dt;
 }
 
-// Through passages
-passages.forEach(p => {
-  const start = v3(p.start);
-  const end = v3(p.end);
-  const steps = 100;
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const eye: Vec3 = [
-      start[0] + (end[0] - start[0]) * u,
-      start[1] + (end[1] - start[1]) * u + 0.8,
-      start[2] + (end[2] - start[2]) * u,
-    ];
-    const dirX = end[0] - start[0];
-    const dirY = end[1] - start[1];
-    const dirZ = end[2] - start[2];
-    const len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ) || 1;
-    eyeKeys.push(key(t, eye, "linear"));
-    lookKeys.push(key(t, [eye[0] + dirX/len*2, eye[1] + dirY/len*2, eye[2] + dirZ/len*2], "linear"));
-    t += dt;
-  }
-});
-
-// Into King's Chamber
-for (let i = 0; i < 50; i++) {
-  const u = i / 50;
+// Stage 1: Descending Passage (t=10 to t=25)
+const descendingPath = passages[0];
+for (let t = 10; t <= 25; t += dt) {
+  const u = Math.min(1, (t - 10) / 15);
+  const start = v3(descendingPath.start);
+  const end = v3(descendingPath.end);
   const eye: Vec3 = [
-    kingsCenter[0] - kingsRoom.width/2 * (1 - u),
+    start[0] + (end[0] - start[0]) * u,
+    start[1] + (end[1] - start[1]) * u + 1.0, // Eye height
+    start[2] + (end[2] - start[2]) * u,
+  ];
+  const dirX = end[0] - start[0];
+  const dirY = end[1] - start[1];
+  const dirZ = end[2] - start[2];
+  const len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ) || 1;
+  eyeKeys.push(key(t, eye, "linear"));
+  lookKeys.push(key(t, [eye[0] + dirX/len*2, eye[1] + dirY/len*2, eye[2] + dirZ/len*2], "linear"));
+}
+
+// Stage 2: Ascending Passage (t=25 to t=40)
+const ascendingPath = passages[1];
+for (let t = 25; t <= 40; t += dt) {
+  const u = Math.min(1, (t - 25) / 15);
+  const start = v3(ascendingPath.start);
+  const end = v3(ascendingPath.end);
+  const eye: Vec3 = [
+    start[0] + (end[0] - start[0]) * u,
+    start[1] + (end[1] - start[1]) * u + 1.0,
+    start[2] + (end[2] - start[2]) * u,
+  ];
+  const dirX = end[0] - start[0];
+  const dirY = end[1] - start[1];
+  const dirZ = end[2] - start[2];
+  const len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ) || 1;
+  eyeKeys.push(key(t, eye, "linear"));
+  lookKeys.push(key(t, [eye[0] + dirX/len*2, eye[1] + dirY/len*2, eye[2] + dirZ/len*2], "linear"));
+}
+
+// Stage 3: Grand Gallery (t=40 to t=60)
+const galleryPath = passages[2];
+for (let t = 40; t <= 60; t += dt) {
+  const u = Math.min(1, (t - 40) / 20);
+  const start = v3(galleryPath.start);
+  const end = v3(galleryPath.end);
+  const eye: Vec3 = [
+    start[0] + (end[0] - start[0]) * u,
+    start[1] + (end[1] - start[1]) * u + 1.0,
+    start[2] + (end[2] - start[2]) * u,
+  ];
+  const dirX = end[0] - start[0];
+  const dirY = end[1] - start[1];
+  const dirZ = end[2] - start[2];
+  const len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ) || 1;
+  eyeKeys.push(key(t, eye, "linear"));
+  lookKeys.push(key(t, [eye[0] + dirX/len*2, eye[1] + dirY/len*2, eye[2] + dirZ/len*2], "linear"));
+}
+
+// Stage 4: Antechamber (t=60 to t=70)
+const antechamberPath = passages[3];
+for (let t = 60; t <= 70; t += dt) {
+  const u = Math.min(1, (t - 60) / 10);
+  const start = v3(antechamberPath.start);
+  const end = v3(antechamberPath.end);
+  const eye: Vec3 = [
+    start[0] + (end[0] - start[0]) * u,
+    start[1] + (end[1] - start[1]) * u + 1.0,
+    start[2] + (end[2] - start[2]) * u,
+  ];
+  const dirX = end[0] - start[0];
+  const dirY = end[1] - start[1];
+  const dirZ = end[2] - start[2];
+  const len = Math.sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ) || 1;
+  eyeKeys.push(key(t, eye, "linear"));
+  lookKeys.push(key(t, [eye[0] + dirX/len*2, eye[1] + dirY/len*2, eye[2] + dirZ/len*2], "linear"));
+}
+
+// Stage 5: King's Chamber (t=70 to t=90)
+for (let t = 70; t <= 90; t += dt) {
+  const u = Math.min(1, (t - 70) / 20);
+  const eye: Vec3 = [
+    kingsCenter[0],
     kingsCenter[1],
     kingsCenter[2] + kingsRoom.depth/2 - kingsRoom.depth * u,
   ];
   eyeKeys.push(key(t, eye, "linear"));
   lookKeys.push(key(t, [kingsCenter[0], kingsCenter[1], kingsCenter[2]], "linear"));
-  t += dt;
 }
 
 // Base scene (before look is applied)
