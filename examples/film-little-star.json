@@ -212,7 +212,7 @@
       "sheen_color": "#ffffff",
       "sheen_roughness": 0.5,
       "map": {
-        "texture": "canvas_backpack",
+        "texture": "canvas_backpack_albedo",
         "repeat": [
           2,
           2

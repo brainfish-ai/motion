@@ -728,7 +728,7 @@ export const foxMaterials: Record<string, Material> = {
   tongue: { color: "#ee8794", roughness: 0.5, clearcoat: 0.3, clearcoat_roughness: 0.3 },
   eyes: { color: "#ffffff", map: { texture: "fox_iris" }, roughness: 0.18, specular: 0.4, clearcoat: 0.8, clearcoat_roughness: 0.04 },
   shine: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 1.6, roughness: 1 },
-  pack: { color: "#ffffff", roughness: 0.7, sheen: 0.7, sheen_color: "#ffffff", sheen_roughness: 0.5, map: { texture: "canvas_backpack", repeat: [2, 2] } },
+  pack: { color: "#ffffff", roughness: 0.7, sheen: 0.7, sheen_color: "#ffffff", sheen_roughness: 0.5, map: { texture: "canvas_backpack_albedo", repeat: [2, 2] } },
   pack_dark: { color: "#2a5fae", roughness: 0.65, sheen: 0.5, sheen_color: "#a8c8ff" },
 };
 
