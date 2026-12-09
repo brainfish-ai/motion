@@ -232,6 +232,8 @@ function applySurfaceMaterials(scene: Scene, groups: PyramidLookContext["surface
   applyToGroup(groups.limestone, "limestone");
   applyToGroup(groups.granite, "granite");
   applyToGroup(groups.floor, "sand");
+  applyToGroup(groups.ceiling, "limestone"); // Ceilings use limestone too
+  applyToGroup(groups.exterior, "exterior"); // Exterior surfaces
   applyToGroup(groups.corelimestone, "corelimestone");
   applyToGroup(groups.soot, "soot");
   
