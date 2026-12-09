@@ -75,14 +75,9 @@ async function screenshot(browser, viewport, suffix) {
     if (stage) stage.style.visibility = 'visible';
   });
 
-  // Wait for player to be ready
-  await page.waitForFunction(() => {
-    return window.__motion_player?.frame !== undefined;
-  }, { timeout: 30000 });
-  console.log(`${suffix}: player ready`);
-
-  // Extra time for rendering
-  await page.waitForTimeout(3000);
+  // Wait for rendering (player might not expose global)
+  console.log(`${suffix}: waiting for render...`);
+  await page.waitForTimeout(10000);
 
   for (const point of POINTS) {
     console.log(`${suffix}: ${point.label} (t=${point.t})...`);
