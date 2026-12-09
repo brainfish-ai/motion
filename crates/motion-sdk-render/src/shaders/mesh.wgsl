@@ -184,12 +184,16 @@ struct VsIn {
     @location(4) m1: vec4<f32>,
     @location(5) m2: vec4<f32>,
     @location(6) m3: vec4<f32>,
-    @location(7) tint: vec4<f32>,   // rgb, opacity
-    @location(8) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, shadow flags (1 cast, 2 receive)
-    @location(9) clip0: vec4<f32>,  // 2D clip: centre xy, x axis
-    @location(10) clip1: vec4<f32>, // half size, radius, enabled
-    @location(11) uv1: vec2<f32>,   // second UV set (occlusion map)
-    @location(12) tangent: vec4<f32>, // tangent, bitangent sign (normal map)
+    @location(7) pm0: vec4<f32>,  // previous model matrix for motion blur
+    @location(8) pm1: vec4<f32>,
+    @location(9) pm2: vec4<f32>,
+    @location(10) pm3: vec4<f32>,
+    @location(11) tint: vec4<f32>,   // rgb, opacity
+    @location(12) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, shadow flags (1 cast, 2 receive)
+    @location(13) clip0: vec4<f32>,  // 2D clip: centre xy, x axis
+    @location(14) clip1: vec4<f32>, // half size, radius, enabled
+    @location(15) uv1: vec2<f32>,   // second UV set (occlusion map)
+    @location(16) tangent: vec4<f32>, // tangent, bitangent sign (normal map)
 };
 
 struct VsOut {
@@ -199,9 +203,10 @@ struct VsOut {
     @location(2) uv: vec2<f32>,
     @location(3) @interpolate(flat) tint: vec4<f32>,
     @location(4) @interpolate(flat) params: vec4<f32>,
+    @location(5) prev_clip: vec4<f32>,  // TODO: for per-object velocity MRT
     @location(6) @interpolate(flat) clip0: vec4<f32>,
     @location(7) @interpolate(flat) clip1: vec4<f32>,
-    @location(8) uv1: vec2<f32>, // 5 is the surface variant's origin
+    @location(8) uv1: vec2<f32>,
     /*#if pbrmaps*/
     @location(9) tangent: vec4<f32>,
     /*#endif*/
@@ -241,11 +246,15 @@ fn inst_model(v: VsIn) -> mat4x4<f32> {
 fn vs_mesh(v: VsIn) -> VsOut {
     let model = inst_model(v);
     let world = model * vec4<f32>(v.position, 1.0);
+    // Previous frame for motion blur
+    let prev_model = mat4x4<f32>(v.pm0, v.pm1, v.pm2, v.pm3);
+    let prev_world = prev_model * vec4<f32>(v.position, 1.0);
     // Inverse-transpose for TRS without shear: divide by squared axis scale.
     let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
     let n = mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
     var out: VsOut;
     out.clip = frame.view_proj * world;
+    out.prev_clip = frame.view_proj * prev_world;
     out.world_pos = world.xyz;
     out.normal = n;
     out.uv = v.uv;
@@ -678,6 +687,7 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     }
     let irradiance = sky * frame.env.x * 0.6 + frame.ambient.rgb;
     let color = direct + base * irradiance + emissive * EMISSIVE_SCALE;
+    // TODO: Per-object velocity output (needs MRT plumbing).
     return vec4<f32>(apply_fog(color * opacity, opacity, in.world_pos), opacity);
 }
 
@@ -974,5 +984,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#endif*/
 
     premul = apply_fog(premul, alpha, in.world_pos);
+    // TODO: Per-object velocity output (needs MRT plumbing in mesh pass).
+    // let ndc = in.clip.xy / in.clip.w;
+    // let prev_ndc = in.prev_clip.xy / in.prev_clip.w;
+    // let velocity = (ndc - prev_ndc) * 0.5;
     return vec4<f32>(premul, alpha * coverage(mat.tex.z));
 }

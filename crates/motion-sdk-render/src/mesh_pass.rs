@@ -250,11 +250,12 @@ pub(crate) fn surface_source() -> String {
     src
 }
 
-/// Per-instance vertex data (128 bytes).
+/// Per-instance vertex data (192 bytes: model, prev_model, tint, params, clip).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub(crate) struct InstanceRaw {
     model: [[f32; 4]; 4],
+    prev_model: [[f32; 4]; 4],
     tint: [f32; 4],
     params: [f32; 4],
     /// 2D clip region (see clip.rs), zero when unclipped.
@@ -262,9 +263,11 @@ pub(crate) struct InstanceRaw {
 }
 
 impl InstanceRaw {
-    const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
-        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4,
-        9 => Float32x4, 10 => Float32x4
+    const ATTRS: [wgpu::VertexAttribute; 14] = wgpu::vertex_attr_array![
+        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
+        7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4,
+        11 => Float32x4, 12 => Float32x4,
+        13 => Float32x4, 14 => Float32x4, 15 => Float32x4, 16 => Float32x4
     ];
 }
 
@@ -780,6 +783,8 @@ pub(crate) struct MeshPass {
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
+    /// Previous frame's model matrices for motion blur, indexed by node.
+    prev_models: std::collections::HashMap<u32, Mat4>,
     draws: Vec<Draw>,
     opaque_draws: usize,
     /// Draws from here on are overlays (drawn after the stylise pass).
@@ -1193,6 +1198,7 @@ impl MeshPass {
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
+            prev_models: std::collections::HashMap::new(),
             #[cfg(feature = "motion-graphics")]
             batches: Vec::new(),
             #[cfg(feature = "motion-graphics")]
@@ -3943,8 +3949,10 @@ impl MeshPass {
                     culled += 1;
                     continue;
                 }
+                let prev_model = self.prev_models.get(&item.node).copied().unwrap_or(model);
                 let raw = InstanceRaw {
                     model: model.to_cols_array_2d(),
+                    prev_model: prev_model.to_cols_array_2d(),
                     tint: [
                         override_color[0] * tint[0],
                         override_color[1] * tint[1],
@@ -4003,6 +4011,10 @@ impl MeshPass {
                     continue;
                 }
             }
+            let prev_model = b
+                .root
+                .and_then(|r| self.prev_models.get(&r).copied())
+                .unwrap_or(model);
             push_draw(
                 &mut self.draws,
                 b.mesh,
@@ -4011,6 +4023,7 @@ impl MeshPass {
             );
             self.instance_data.push(InstanceRaw {
                 model: model.to_cols_array_2d(),
+                prev_model: prev_model.to_cols_array_2d(),
                 tint: [1.0; 4],
                 params: [
                     b.material as f32,
@@ -4075,6 +4088,18 @@ impl MeshPass {
             }
         }
         self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
+        // Store current frame's model matrices for next frame's velocity.
+        self.prev_models.clear();
+        for item in &self.items {
+            self.prev_models
+                .insert(item.node, frame.world[item.node as usize]);
+        }
+        #[cfg(feature = "motion-graphics")]
+        for b in &self.batches {
+            if let Some(r) = b.root {
+                self.prev_models.insert(r, frame.world[r as usize]);
+            }
+        }
         (
             self.draws.len() as u32,
             self.instance_data.len() as u32,
@@ -4569,6 +4594,7 @@ fn mesh_pipeline(
                     blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
+                // TODO: Add velocity target when MRT plumbing is complete.
             }),
             multiview_mask: None,
             cache: None,
