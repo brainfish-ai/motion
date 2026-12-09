@@ -80,7 +80,7 @@ fn cycle_detected() {
     nodes.insert(
         "a".to_string(),
         ShaderNode::Math(ShaderMath {
-            op: MathOp::Add {
+            math: MathOp::Add {
                 a: "b".to_string(),
                 b: "b".to_string(),
             },
@@ -89,7 +89,7 @@ fn cycle_detected() {
     nodes.insert(
         "b".to_string(),
         ShaderNode::Math(ShaderMath {
-            op: MathOp::Mul {
+            math: MathOp::Mul {
                 a: "a".to_string(),
                 b: "a".to_string(),
             },
@@ -122,7 +122,7 @@ fn type_mismatch_detected() {
     nodes.insert(
         "noise".to_string(),
         ShaderNode::Noise(ShaderNoise {
-            kind: NoiseKind::Value {
+            noise: NoiseKind::Value {
                 coord: "time".to_string(), // Error: noise needs vec2/vec3, time is float
                 scale: 1.0,
                 seed: 0,
@@ -158,7 +158,7 @@ fn wgsl_compilation() {
     nodes.insert(
         "noise".to_string(),
         ShaderNode::Noise(ShaderNoise {
-            kind: NoiseKind::Fbm {
+            noise: NoiseKind::Fbm {
                 coord: "pos".to_string(),
                 scale: 2.0,
                 octaves: 4,
@@ -195,7 +195,7 @@ fn glsl_compilation() {
     nodes.insert(
         "doubled".to_string(),
         ShaderNode::Math(ShaderMath {
-            op: MathOp::Mul {
+            math: MathOp::Mul {
                 a: "time".to_string(),
                 b: "time".to_string(),
             },
@@ -230,7 +230,7 @@ fn color_ramp_compiles() {
     nodes.insert(
         "ramp".to_string(),
         ShaderNode::Color(ShaderColor {
-            op: ColorOp::Ramp {
+            color: ColorOp::Ramp {
                 t: "time".to_string(),
                 colors: vec![
                     motion_sdk_spec::Color::rgb(1.0, 0.0, 0.0),
@@ -308,7 +308,7 @@ fn math_ops_compile() {
     nodes.insert(
         "clamped".to_string(),
         ShaderNode::Math(ShaderMath {
-            op: MathOp::Clamp {
+            math: MathOp::Clamp {
                 value: "time".to_string(),
                 min: 0.0,
                 max: 1.0,
@@ -318,7 +318,7 @@ fn math_ops_compile() {
     nodes.insert(
         "sine".to_string(),
         ShaderNode::Math(ShaderMath {
-            op: MathOp::Sin {
+            math: MathOp::Sin {
                 value: "clamped".to_string(),
             },
         }),

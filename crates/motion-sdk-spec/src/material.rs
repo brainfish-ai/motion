@@ -861,10 +861,9 @@ pub enum InputKind {
 
 /// Math operations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields, rename_all = "snake_case", tag = "math")]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderMath {
-    #[serde(flatten)]
-    pub op: MathOp,
+    pub math: MathOp,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -917,10 +916,9 @@ fn one() -> f32 {
 
 /// Noise functions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields, rename_all = "snake_case", tag = "noise")]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderNoise {
-    #[serde(flatten)]
-    pub kind: NoiseKind,
+    pub noise: NoiseKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -968,10 +966,9 @@ fn fbm_octaves() -> u32 {
 
 /// Color operations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields, rename_all = "snake_case", tag = "color")]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderColor {
-    #[serde(flatten)]
-    pub op: ColorOp,
+    pub color: ColorOp,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

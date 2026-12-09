@@ -81,7 +81,7 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
 fn get_node_inputs(node: &ShaderNode) -> Vec<String> {
     match node {
         ShaderNode::Input(_) => vec![],
-        ShaderNode::Math(m) => match &m.op {
+        ShaderNode::Math(m) => match &m.math {
             MathOp::Add { a, b } | MathOp::Mul { a, b } => vec![a.clone(), b.clone()],
             MathOp::Mix { a, b, t } => vec![a.clone(), b.clone(), t.clone()],
             MathOp::Clamp { value, .. } | MathOp::Sin { value } | MathOp::Remap { value, .. } => {
@@ -89,13 +89,13 @@ fn get_node_inputs(node: &ShaderNode) -> Vec<String> {
             }
             MathOp::Smoothstep { edge0, edge1, x } => vec![edge0.clone(), edge1.clone(), x.clone()],
         },
-        ShaderNode::Noise(n) => match &n.kind {
+        ShaderNode::Noise(n) => match &n.noise {
             NoiseKind::Value { coord, .. }
             | NoiseKind::Perlin { coord, .. }
             | NoiseKind::Voronoi { coord, .. }
             | NoiseKind::Fbm { coord, .. } => vec![coord.clone()],
         },
-        ShaderNode::Color(c) => match &c.op {
+        ShaderNode::Color(c) => match &c.color {
             ColorOp::Ramp { t, .. } => vec![t.clone()],
             ColorOp::Hsv { h, s, v } => vec![h.clone(), s.clone(), v.clone()],
         },
@@ -183,7 +183,7 @@ fn type_check_node(
     report: &mut Report,
 ) {
     match node {
-        ShaderNode::Math(m) => match &m.op {
+        ShaderNode::Math(m) => match &m.math {
             MathOp::Add { a, b } | MathOp::Mul { a, b } => {
                 check_type(graph, id, a, NodeType::Float, path, report);
                 check_type(graph, id, b, NodeType::Float, path, report);
@@ -202,7 +202,7 @@ fn type_check_node(
                 check_type(graph, id, x, NodeType::Float, path, report);
             }
         },
-        ShaderNode::Noise(n) => match &n.kind {
+        ShaderNode::Noise(n) => match &n.noise {
             NoiseKind::Value { coord, .. }
             | NoiseKind::Perlin { coord, .. }
             | NoiseKind::Voronoi { coord, .. }
@@ -224,7 +224,7 @@ fn type_check_node(
                 }
             }
         },
-        ShaderNode::Color(c) => match &c.op {
+        ShaderNode::Color(c) => match &c.color {
             ColorOp::Ramp { t, .. } => {
                 check_type(graph, id, t, NodeType::Float, path, report);
             }
@@ -453,7 +453,7 @@ fn node_to_wgsl(node: &ShaderNode, graph: &ShaderGraph) -> String {
             InputKind::ViewDir => "normalize(frame.cam_pos.xyz - v_world_pos)".to_string(),
             InputKind::VertexColor => "v_tint".to_string(),
         },
-        ShaderNode::Math(m) => match &m.op {
+        ShaderNode::Math(m) => match &m.math {
             MathOp::Add { a, b } => format!("(n_{a} + n_{b})"),
             MathOp::Mul { a, b } => format!("(n_{a} * n_{b})"),
             MathOp::Mix { a, b, t } => format!("mix(n_{a}, n_{b}, n_{t})"),
@@ -473,7 +473,7 @@ fn node_to_wgsl(node: &ShaderNode, graph: &ShaderGraph) -> String {
             }
             MathOp::Sin { value } => format!("sin(n_{value})"),
         },
-        ShaderNode::Noise(n) => match &n.kind {
+        ShaderNode::Noise(n) => match &n.noise {
             NoiseKind::Value { coord, scale, seed } => {
                 let coord_node = graph.nodes.get(coord);
                 let dim = coord_node
@@ -515,7 +515,7 @@ fn node_to_wgsl(node: &ShaderNode, graph: &ShaderGraph) -> String {
                 }
             }
         },
-        ShaderNode::Color(c) => match &c.op {
+        ShaderNode::Color(c) => match &c.color {
             ColorOp::Ramp { colors, .. } => {
                 if colors.len() >= 2 {
                     format!(
@@ -555,7 +555,7 @@ fn node_to_glsl(node: &ShaderNode, _graph: &ShaderGraph) -> String {
             InputKind::ViewDir => "normalize(u_cam_pos - v_world_pos)".to_string(),
             InputKind::VertexColor => "v_tint".to_string(),
         },
-        ShaderNode::Math(m) => match &m.op {
+        ShaderNode::Math(m) => match &m.math {
             MathOp::Add { a, b } => format!("(n_{a} + n_{b})"),
             MathOp::Mul { a, b } => format!("(n_{a} * n_{b})"),
             MathOp::Mix { a, b, t } => format!("mix(n_{a}, n_{b}, n_{t})"),
@@ -575,7 +575,7 @@ fn node_to_glsl(node: &ShaderNode, _graph: &ShaderGraph) -> String {
             }
             MathOp::Sin { value } => format!("sin(n_{value})"),
         },
-        ShaderNode::Noise(n) => match &n.kind {
+        ShaderNode::Noise(n) => match &n.noise {
             NoiseKind::Value { coord, scale, seed } => {
                 let coord_node = _graph.nodes.get(coord);
                 let dim = coord_node
@@ -616,7 +616,7 @@ fn node_to_glsl(node: &ShaderNode, _graph: &ShaderGraph) -> String {
                 }
             }
         },
-        ShaderNode::Color(c) => match &c.op {
+        ShaderNode::Color(c) => match &c.color {
             ColorOp::Ramp { colors, .. } => {
                 if colors.len() >= 2 {
                     format!("vec3({}, {}, {})", colors[0].r, colors[0].g, colors[0].b)

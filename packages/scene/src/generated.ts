@@ -819,6 +819,21 @@ export type Color = `#${string}`;
 
 export type ColorManagement = "linear" | "legacy";
 
+export type ColorOp = {
+  ramp: {
+    colors: Color[];
+    t: string;
+  };
+  hsv?: never;
+} | {
+  hsv: {
+    h: string;
+    s: string;
+    v: string;
+  };
+  ramp?: never;
+};
+
 /**
  * One constraint on a node; a node's `constrain` list applies in order,
  * after its parents' and after any IK that moves it.
@@ -2693,6 +2708,108 @@ export interface Material {
  */
 export type MaterialPreset = "matte_clay" | "glossy_plastic" | "chrome" | "brushed_metal" | "gold" | "glass" | "frosted_glass" | "ceramic" | "velvet" | "neon" | "holographic" | "toon" | "gravel" | "rock" | "weathered_paint" | "stucco";
 
+export type MathOp = {
+  add: {
+    a: string;
+    b: string;
+  };
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  mul: {
+    a: string;
+    b: string;
+  };
+  add?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  mix: {
+    a: string;
+    b: string;
+    t: string;
+  };
+  add?: never;
+  mul?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  clamp: {
+    /**
+     * @default 1
+     */
+    max?: number;
+    /**
+     * @default 0
+     */
+    min?: number;
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  smoothstep: {
+    edge0: string;
+    edge1: string;
+    x: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  remap?: never;
+  sin?: never;
+} | {
+  remap: {
+    /**
+     * @default 1
+     */
+    from_max?: number;
+    /**
+     * @default 0
+     */
+    from_min?: number;
+    /**
+     * @default 1
+     */
+    to_max?: number;
+    /**
+     * @default 0
+     */
+    to_min?: number;
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  sin?: never;
+} | {
+  sin: {
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+};
+
 /**
  * A primitive mesh with a material.
  */
@@ -3000,6 +3117,82 @@ export interface Node {
    */
   with?: { [key: string]: unknown };
 }
+
+export type NoiseKind = {
+  value: {
+    coord: string;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  perlin?: never;
+  voronoi?: never;
+  fbm?: never;
+} | {
+  perlin: {
+    coord: string;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  voronoi?: never;
+  fbm?: never;
+} | {
+  voronoi: {
+    coord: string;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  perlin?: never;
+  fbm?: never;
+} | {
+  fbm: {
+    coord: string;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 4
+     */
+    octaves?: number;
+    /**
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  perlin?: never;
+  voronoi?: never;
+};
 
 /**
  * A silhouette outline (inverted hull), in world units.
@@ -3663,20 +3856,9 @@ export type ScrubSource = "scroll" | "pointer_x" | "pointer_y";
 /**
  * Color operations.
  */
-export type ShaderColor = {
-  ramp: {
-    colors: Color[];
-    t: string;
-  };
-  hsv?: never;
-} | {
-  hsv: {
-    h: string;
-    s: string;
-    v: string;
-  };
-  ramp?: never;
-};
+export interface ShaderColor {
+  color: ColorOp;
+}
 
 /**
  * Fresnel effect (view-dependent rim).
@@ -3708,107 +3890,9 @@ export interface ShaderInput {
 /**
  * Math operations.
  */
-export type ShaderMath = {
-  add: {
-    a: string;
-    b: string;
-  };
-  mul?: never;
-  mix?: never;
-  clamp?: never;
-  smoothstep?: never;
-  remap?: never;
-  sin?: never;
-} | {
-  mul: {
-    a: string;
-    b: string;
-  };
-  add?: never;
-  mix?: never;
-  clamp?: never;
-  smoothstep?: never;
-  remap?: never;
-  sin?: never;
-} | {
-  mix: {
-    a: string;
-    b: string;
-    t: string;
-  };
-  add?: never;
-  mul?: never;
-  clamp?: never;
-  smoothstep?: never;
-  remap?: never;
-  sin?: never;
-} | {
-  clamp: {
-    /**
-     * @default 1
-     */
-    max?: number;
-    /**
-     * @default 0
-     */
-    min?: number;
-    value: string;
-  };
-  add?: never;
-  mul?: never;
-  mix?: never;
-  smoothstep?: never;
-  remap?: never;
-  sin?: never;
-} | {
-  smoothstep: {
-    edge0: string;
-    edge1: string;
-    x: string;
-  };
-  add?: never;
-  mul?: never;
-  mix?: never;
-  clamp?: never;
-  remap?: never;
-  sin?: never;
-} | {
-  remap: {
-    /**
-     * @default 1
-     */
-    from_max?: number;
-    /**
-     * @default 0
-     */
-    from_min?: number;
-    /**
-     * @default 1
-     */
-    to_max?: number;
-    /**
-     * @default 0
-     */
-    to_min?: number;
-    value: string;
-  };
-  add?: never;
-  mul?: never;
-  mix?: never;
-  clamp?: never;
-  smoothstep?: never;
-  sin?: never;
-} | {
-  sin: {
-    value: string;
-  };
-  add?: never;
-  mul?: never;
-  mix?: never;
-  clamp?: never;
-  smoothstep?: never;
-  remap?: never;
-};
+export interface ShaderMath {
+  math: MathOp;
+}
 
 /**
  * A single node in the shader graph.
@@ -3818,81 +3902,9 @@ export type ShaderNode = ShaderInput | ShaderMath | ShaderNoise | ShaderColor | 
 /**
  * Noise functions.
  */
-export type ShaderNoise = {
-  value: {
-    coord: string;
-    /**
-     * @default 1
-     */
-    scale?: number;
-    /**
-     * Range: min 0.
-     * Integer.
-     * @default 0
-     */
-    seed?: number;
-  };
-  perlin?: never;
-  voronoi?: never;
-  fbm?: never;
-} | {
-  perlin: {
-    coord: string;
-    /**
-     * @default 1
-     */
-    scale?: number;
-    /**
-     * Range: min 0.
-     * Integer.
-     * @default 0
-     */
-    seed?: number;
-  };
-  value?: never;
-  voronoi?: never;
-  fbm?: never;
-} | {
-  voronoi: {
-    coord: string;
-    /**
-     * @default 1
-     */
-    scale?: number;
-    /**
-     * Range: min 0.
-     * Integer.
-     * @default 0
-     */
-    seed?: number;
-  };
-  value?: never;
-  perlin?: never;
-  fbm?: never;
-} | {
-  fbm: {
-    coord: string;
-    /**
-     * Range: min 0.
-     * Integer.
-     * @default 4
-     */
-    octaves?: number;
-    /**
-     * @default 1
-     */
-    scale?: number;
-    /**
-     * Range: min 0.
-     * Integer.
-     * @default 0
-     */
-    seed?: number;
-  };
-  value?: never;
-  perlin?: never;
-  voronoi?: never;
-};
+export interface ShaderNoise {
+  noise: NoiseKind;
+}
 
 /**
  * Output connections: what the graph produces.

@@ -1127,6 +1127,67 @@
       ],
       "type": "string"
     },
+    "ColorOp": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ramp": {
+              "additionalProperties": false,
+              "properties": {
+                "colors": {
+                  "items": {
+                    "$ref": "#/$defs/Color"
+                  },
+                  "type": "array"
+                },
+                "t": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "t",
+                "colors"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ramp"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hsv": {
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "type": "string"
+                },
+                "s": {
+                  "type": "string"
+                },
+                "v": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "h",
+                "s",
+                "v"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hsv"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Constraint": {
       "description": "One constraint on a node; a node's `constrain` list applies in order,\nafter its parents' and after any IK that moves it.",
       "oneOf": [
@@ -4088,6 +4149,211 @@
       ],
       "type": "string"
     },
+    "MathOp": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "add": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "add"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mul": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mul"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mix": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                },
+                "t": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b",
+                "t"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mix"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "clamp": {
+              "additionalProperties": false,
+              "properties": {
+                "max": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "min": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "clamp"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "smoothstep": {
+              "additionalProperties": false,
+              "properties": {
+                "edge0": {
+                  "type": "string"
+                },
+                "edge1": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "edge0",
+                "edge1",
+                "x"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "smoothstep"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "remap": {
+              "additionalProperties": false,
+              "properties": {
+                "from_max": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "from_min": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "to_max": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "to_min": {
+                  "default": 0.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "remap"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "sin": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sin"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Mesh": {
       "additionalProperties": false,
       "description": "A primitive mesh with a material.",
@@ -4577,6 +4843,144 @@
         }
       },
       "type": "object"
+    },
+    "NoiseKind": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "perlin": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "perlin"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "voronoi": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "voronoi"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "fbm": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "type": "string"
+                },
+                "octaves": {
+                  "default": 4,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "fbm"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Outline": {
       "additionalProperties": false,
@@ -5616,66 +6020,17 @@
       ]
     },
     "ShaderColor": {
+      "additionalProperties": false,
       "description": "Color operations.",
-      "oneOf": [
-        {
-          "properties": {
-            "ramp": {
-              "additionalProperties": false,
-              "properties": {
-                "colors": {
-                  "items": {
-                    "$ref": "#/$defs/Color"
-                  },
-                  "type": "array"
-                },
-                "t": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "t",
-                "colors"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "ramp"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "hsv": {
-              "additionalProperties": false,
-              "properties": {
-                "h": {
-                  "type": "string"
-                },
-                "s": {
-                  "type": "string"
-                },
-                "v": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "h",
-                "s",
-                "v"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "hsv"
-          ],
-          "type": "object"
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorOp"
         }
+      },
+      "required": [
+        "color"
       ],
-      "type": "object",
-      "unevaluatedProperties": false
+      "type": "object"
     },
     "ShaderFresnel": {
       "additionalProperties": false,
@@ -5719,205 +6074,17 @@
       "type": "object"
     },
     "ShaderMath": {
+      "additionalProperties": false,
       "description": "Math operations.",
-      "oneOf": [
-        {
-          "properties": {
-            "add": {
-              "additionalProperties": false,
-              "properties": {
-                "a": {
-                  "type": "string"
-                },
-                "b": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "a",
-                "b"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "add"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "mul": {
-              "additionalProperties": false,
-              "properties": {
-                "a": {
-                  "type": "string"
-                },
-                "b": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "a",
-                "b"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "mul"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "mix": {
-              "additionalProperties": false,
-              "properties": {
-                "a": {
-                  "type": "string"
-                },
-                "b": {
-                  "type": "string"
-                },
-                "t": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "a",
-                "b",
-                "t"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "mix"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "clamp": {
-              "additionalProperties": false,
-              "properties": {
-                "max": {
-                  "default": 1.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "min": {
-                  "default": 0.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "value": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "value"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "clamp"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "smoothstep": {
-              "additionalProperties": false,
-              "properties": {
-                "edge0": {
-                  "type": "string"
-                },
-                "edge1": {
-                  "type": "string"
-                },
-                "x": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "edge0",
-                "edge1",
-                "x"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "smoothstep"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "remap": {
-              "additionalProperties": false,
-              "properties": {
-                "from_max": {
-                  "default": 1.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "from_min": {
-                  "default": 0.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "to_max": {
-                  "default": 1.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "to_min": {
-                  "default": 0.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "value": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "value"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "remap"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "sin": {
-              "additionalProperties": false,
-              "properties": {
-                "value": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "value"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "sin"
-          ],
-          "type": "object"
+      "properties": {
+        "math": {
+          "$ref": "#/$defs/MathOp"
         }
+      },
+      "required": [
+        "math"
       ],
-      "type": "object",
-      "unevaluatedProperties": false
+      "type": "object"
     },
     "ShaderNode": {
       "anyOf": [
@@ -5946,141 +6113,17 @@
       "description": "A single node in the shader graph."
     },
     "ShaderNoise": {
+      "additionalProperties": false,
       "description": "Noise functions.",
-      "oneOf": [
-        {
-          "properties": {
-            "value": {
-              "additionalProperties": false,
-              "properties": {
-                "coord": {
-                  "type": "string"
-                },
-                "scale": {
-                  "default": 1.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "seed": {
-                  "default": 0,
-                  "format": "uint32",
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "coord"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "value"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "perlin": {
-              "additionalProperties": false,
-              "properties": {
-                "coord": {
-                  "type": "string"
-                },
-                "scale": {
-                  "default": 1.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "seed": {
-                  "default": 0,
-                  "format": "uint32",
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "coord"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "perlin"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "voronoi": {
-              "additionalProperties": false,
-              "properties": {
-                "coord": {
-                  "type": "string"
-                },
-                "scale": {
-                  "default": 1.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "seed": {
-                  "default": 0,
-                  "format": "uint32",
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "coord"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "voronoi"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "fbm": {
-              "additionalProperties": false,
-              "properties": {
-                "coord": {
-                  "type": "string"
-                },
-                "octaves": {
-                  "default": 4,
-                  "format": "uint32",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "scale": {
-                  "default": 1.0,
-                  "format": "float",
-                  "type": "number"
-                },
-                "seed": {
-                  "default": 0,
-                  "format": "uint32",
-                  "minimum": 0,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "coord"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "fbm"
-          ],
-          "type": "object"
+      "properties": {
+        "noise": {
+          "$ref": "#/$defs/NoiseKind"
         }
+      },
+      "required": [
+        "noise"
       ],
-      "type": "object",
-      "unevaluatedProperties": false
+      "type": "object"
     },
     "ShaderOutput": {
       "additionalProperties": false,

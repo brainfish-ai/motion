@@ -5,7 +5,7 @@
     "fov": 45
   },
   "lighting": {
-    "rig": "night"
+    "rig": "moonlight"
   },
   "environment": {
     "background": {"solid": "#050510"},
@@ -158,17 +158,21 @@
           }
         },
         "material": "hologram"
-      },
-      "tracks": {
-        "rotation/y": {
-          "0": {"value": 0, "ease": "linear"},
-          "4": {"value": 360}
-        }
       }
     }
   },
   "timeline": {
     "duration": 4,
-    "loop": true
+    "loop": "loop",
+    "tracks": {
+      "spin": {
+        "target": "model",
+        "property": "rotation",
+        "keyframes": [
+          {"t": 0, "value": [0, 0, 0]},
+          {"t": 4, "value": [0, 360, 0]}
+        ]
+      }
+    }
   }
 }

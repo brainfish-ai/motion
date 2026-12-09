@@ -121,6 +121,6 @@
   },
   "timeline": {
     "duration": 4,
-    "loop": true
+    "loop": "loop"
   }
 }
