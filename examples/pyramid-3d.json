@@ -23,12 +23,7 @@
         "haze": 0.15
       }
     },
-    "reflections": "none",
-    "fog": {
-      "color": "#1a1410",
-      "density": 0.05,
-      "scatter": 0.85
-    }
+    "reflections": "none"
   },
   "materials": {
     "limestone": {
@@ -33756,6 +33751,42 @@
           "color": "#ffcc88",
           "intensity": 38,
           "range": 15
+        }
+      },
+      "chamber_near_1": {
+        "point": {
+          "position": [
+            -1,
+            20.2,
+            -66
+          ],
+          "color": "#ffcc88",
+          "intensity": 50,
+          "range": 12
+        }
+      },
+      "chamber_near_2": {
+        "point": {
+          "position": [
+            1,
+            20.2,
+            -66
+          ],
+          "color": "#ffcc88",
+          "intensity": 50,
+          "range": 12
+        }
+      },
+      "chamber_near_3": {
+        "point": {
+          "position": [
+            0,
+            21,
+            -67
+          ],
+          "color": "#ffd499",
+          "intensity": 45,
+          "range": 10
         }
       },
       "ambient": {
