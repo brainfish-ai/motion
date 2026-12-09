@@ -17,9 +17,9 @@ import {
   buildGalleryInstanced,
   buildChamberInstanced,
   type BlockInstance,
-} from "./geometry-instanced";
-import { WORLD_LAYOUT, getCollisionBoxes } from "./world-layout";
-import { applyPyramidLook, type PyramidLookContext } from "./look";
+} from "./geometry-instanced.ts";
+import { WORLD_LAYOUT, getCollisionBoxes } from "./world-layout.ts";
+import { applyPyramidLook, type PyramidLookContext } from "./look.ts";
 
 const D2R = Math.PI / 180;
 

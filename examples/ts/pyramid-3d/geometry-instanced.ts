@@ -4,7 +4,8 @@
  * Target: <100 draw calls for mid-range phone performance.
  */
 
-import { modelMesh, type Mesh, type Node, type Vec3, type Color } from "@motion-sdk/scene";
+import { type Node, type Vec3, type Color } from "@motion-sdk/scene";
+import { modelMesh, type Mesh } from "@motion-sdk/scene/model";
 
 /** Seed-based deterministic random */
 function rng(seed: number): () => number {
@@ -51,11 +52,17 @@ export function createBlockMesh(): Mesh {
     [[1, 0, 0], [1, 2, 6, 5]],  // Right
   ];
   
+  // Simple box-mapped UVs (one quad per face)
+  const faceUVs = [[0,0], [1,0], [1,1], [0,1]];
+  
+  const uvs: number[] = [];
+  
   faces.forEach(([normal, face]) => {
     const baseIdx = positions.length / 3;
-    face.forEach(vi => {
+    face.forEach((vi, i) => {
       positions.push(...v[vi]);
       normals.push(...normal);
+      uvs.push(...faceUVs[i]);
     });
     // Two triangles per quad
     indices.push(baseIdx, baseIdx+1, baseIdx+2);
@@ -65,6 +72,7 @@ export function createBlockMesh(): Mesh {
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
     indices: new Uint32Array(indices),
   };
 }
