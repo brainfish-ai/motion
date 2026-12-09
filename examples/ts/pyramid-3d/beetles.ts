@@ -110,8 +110,8 @@ export function generateBeetlePositions(
     });
   }
   
-  // Cluster beetles in rooms
-  const roomBeetles = count - passageBeetles;
+  // Cluster beetles in rooms (if any)
+  const roomBeetles = rooms.length > 0 ? count - passageBeetles : 0;
   for (let i = 0; i < roomBeetles; i++) {
     const room = rooms[Math.floor(rng() * rooms.length)];
     const x = room.center[0] + (rng() - 0.5) * room.width * 0.8;
@@ -123,6 +123,23 @@ export function generateBeetlePositions(
       rotation: [0, rng() * 360, 0],
       scale: [1, 1, 1],
     });
+  }
+  
+  // If no rooms, distribute remaining beetles along passages
+  if (rooms.length === 0) {
+    for (let i = passageBeetles; i < count; i++) {
+      const passage = passages[Math.floor(rng() * passages.length)];
+      const t = rng();
+      const x = passage.start[0] + (passage.end[0] - passage.start[0]) * t + (rng() - 0.5) * 0.8;
+      const y = passage.start[1] + (passage.end[1] - passage.start[1]) * t + rng() * 0.3;
+      const z = passage.start[2] + (passage.end[2] - passage.start[2]) * t + (rng() - 0.5) * 0.8;
+      
+      instances.push({
+        position: [x, y, z],
+        rotation: [0, rng() * 360, 0],
+        scale: [1, 1, 1],
+      });
+    }
   }
   
   return instances;

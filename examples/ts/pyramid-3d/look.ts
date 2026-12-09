@@ -317,19 +317,18 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       spot: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
-        target: [0, -0.3, -1] as Vec3, // Aimed slightly down and forward
-        color: "#ff8833" as Color, // Warmer, more orange (concept frames)
-        intensity: 2.4, // Higher intensity for stronger contrast
-        angle: 85, // Wide cone (almost omnidirectional)
-        penumbra: 0.6, // Soft edges
+        target: [0, -0.3, -1] as Vec3,
+        color: "#ff8833" as Color,
+        intensity: 2.4,
+        angle: 85,
+        penumbra: 0.6,
         cast_shadows: true,
       },
     },
-    // Very dim ambient so deep shadows stay dark (concept frames show deep blacks)
     ambient: {
       ambient: {
-        color: "#6b5d4f" as Color, // Warmer ambient for visible limestone
-        intensity: 0.25, // Higher to see stone in torchlight
+        color: "#6b5d4f" as Color,
+        intensity: 0.25,
       },
     },
   };

@@ -9,7 +9,7 @@
  * Integration with STREAM B's look system for PBR materials/lighting.
  */
 
-import { defineScene, key, track, type Node, type Vec3, type Scene } from "@motion-sdk/scene";
+import { defineScene, key, track, wiggle, type Node, type Vec3, type Scene } from "@motion-sdk/scene";
 import { modelMesh } from "@motion-sdk/scene/model";
 import {
   createBlockMesh,
@@ -209,10 +209,9 @@ nodes.ground = {
 const galleryStart = v3(passages[2].start);
 const galleryEnd = v3(passages[2].end);
 const beetleInstances = generateBeetlePositions(
+  [{ start: galleryStart, end: galleryEnd }], // passages
+  [], // rooms (empty for now)
   200, // count
-  galleryStart,
-  galleryEnd,
-  2.1, // width
   42 // seed
 );
 
