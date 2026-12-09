@@ -9,7 +9,7 @@ use motion_sdk_spec::Scene;
 #[test]
 fn path_trace_smoke() {
     // Tiny test scene: single cube
-    let json = r##"{"canvas":{"width":1920,"height":1080},"nodes":{"cube":{"geometry":{"cube":{}},"material":"default"}},"materials":{"default":{"base":"#808080"}}}"##;
+    let json = r##"{"canvas":{"width":1920,"height":1080},"nodes":{"cube":{"mesh":{"cube":{}},"material":"default"}},"materials":{"default":{"base":"#808080"}}}"##;
 
     let scene: Scene = serde_json::from_str(json).expect("valid scene");
     let Some(mut renderer) = common::renderer(&scene) else {
