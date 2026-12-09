@@ -47,14 +47,17 @@ Both providers use the same OpenAI-compatible request shape:
 **Image sizes:**
 - `1K` (default, ~1024×1024)
 - `2K` (~2048×2048, though native output may be ~1K; upscale if needed)
+- `4K` (max size, ~4096×4096 or less depending on aspect)
 
 **Aspect ratios:**
 - `1:1` (square, default)
 - `16:9` (landscape)
-- `2:1` (panorama/equirect)
+- `21:9` (ultrawide, for panoramas)
 - `4:3`, `3:2`, etc.
 
-**Note:** The API occasionally returns a different aspect ratio than requested (e.g., 16:9 for a 1:1 request). The script validates dimensions and retries up to 2 times.
+**Note:** `2:1` aspect ratio and `8K` size are **NOT supported** by Vercel AI Gateway (instant error). For 2:1 equirect panoramas, use `--panorama` mode (see Recipe 3).
+
+The API occasionally returns a different aspect ratio than requested. The script validates dimensions and retries up to 2 times.
 
 **Never print or commit API keys.** Read from environment variables only.
 
@@ -207,15 +210,9 @@ python gen_texture.py brick_height.jpg \
 
 ## Recipe 3: Skybox / Equirectangular Panorama
 
-360° backgrounds for environments. Use `--aspect 2:1` for equirect:
+360° backgrounds for environments.
 
-```bash
-python gen_texture.py skybox.jpg \
-  "Equirectangular panorama, golden hour sky, wispy clouds, warm horizon, no ground" \
-  --aspect 2:1 --size 2K
-```
-
-Or distant backdrops (mountain range, city skyline) on a plane:
+**Standard landscapes** (not full 360°):
 
 ```bash
 python gen_texture.py mountains.jpg \
@@ -223,50 +220,108 @@ python gen_texture.py mountains.jpg \
   --aspect 16:9 --size 2K
 ```
 
-### 360° Equirectangular Panoramas for VR
+### 360° Equirect Panoramas for VR (Panorama Mode)
 
-For immersive VR experiences, generate high-resolution 2:1 equirect panoramas with the horizon centered and seamless horizontal wrap.
+For immersive VR experiences, use **`--panorama` mode** which generates a 2:1 equirect with proper seam blending and pole softening.
 
-**Requirements:**
-- **2:1 aspect ratio** (width = 2× height): full 360° horizontal, 180° vertical
-- **Horizon centered** vertically (at height/2) for proper head-level view
-- **Seamless wrap**: left and right edges must match (verify with offset check)
-- **Size**: Request `2K` (note: native output may be ~1K; upscale to 2048×1024 or higher for VR headsets)
+**Why panorama mode?** Vercel AI Gateway **refuses** `aspect_ratio: 2:1` and `image_size: 8K` (instant error). Panorama mode works around this by:
+1. Requesting `21:9` at `4K` (returns ~6122×2624)
+2. Squeezing width to exactly 2× height (e.g., 5248×2624 or 4096×2048)
+3. Blending the wrap seam (left/right edges match seamlessly)
+4. Softening top/bottom ~4% (poles are malformed by the model)
 
 ```bash
-# Generate VR panorama
+# Generate VR-ready 2:1 equirect panorama
 python gen_texture.py vr_skybox.jpg \
   "Equirectangular 360 panorama, tropical beach at sunset, palm trees, ocean, seamless wrap, horizon centered" \
-  --aspect 2:1 --size 2K
+  --panorama
 ```
 
-**Stereo depth with monocular depth estimation:**
+**Requires:** `pip install Pillow` for image processing.
 
-For stereo 3D (left/right eye parallax), generate a depth map from the panorama using a commercially licensed model like **Depth Anything V2 Small** (Apache 2.0 license):
+**Output:** Seamless 2:1 equirect (e.g., 5248×2624 or 4096×2048) ready for VR headsets.
+
+### Stereo Depth for VR (Left/Right Eye Parallax)
+
+For stereo 3D, generate a depth map using **Depth Anything V2 Small** (Apache 2.0 license):
 
 ```python
 # Generate depth map with Depth Anything V2 Small
-# pip install depth-anything-v2
-from depth_anything_v2 import DepthAnythingV2
+# pip install depth-anything-v2 torch torchvision
+from depth_anything_v2.dpt import DepthAnythingV2
 from PIL import Image
 import torch
+import numpy as np
 
-model = DepthAnythingV2(encoder='vits')  # Small variant
-model.load_state_dict(torch.load('depth_anything_v2_vits.pth'))
-model.eval()
+# Load model
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
+model = DepthAnythingV2(encoder='vits', features=64, out_channels=[48, 96, 192, 384])
+model.load_state_dict(torch.load('depth_anything_v2_vits.pth', map_location=device))
+model = model.to(device).eval()
 
-pano = Image.open('vr_skybox.png')
-depth = model.infer_image(pano)  # returns normalized depth map
-Image.fromarray(depth).save('vr_skybox_depth.png')
+# Load panorama and downscale for depth inference
+pano = Image.open('vr_skybox.jpg')
+w, h = pano.size
+
+# Run depth at ~1428x714 (faster, then upscale)
+inference_w, inference_h = 1428, 714
+pano_small = pano.resize((inference_w, inference_h), Image.Resampling.LANCZOS)
+
+# Infer depth
+depth = model.infer_image(np.array(pano_small))  # returns [H, W] normalized depth
+
+# Upscale depth back to panorama size
+depth_img = Image.fromarray(depth).resize((w, h), Image.Resampling.LANCZOS)
+
+# IMPORTANT: Depth Anything V2 returns WHITE = FAR, BLACK = NEAR
+# Clamp sky (top 20%) to maximum distance (white)
+depth_arr = np.array(depth_img)
+sky_height = int(h * 0.2)
+depth_arr[:sky_height, :] = 255  # Force sky to max distance
+depth_img = Image.fromarray(depth_arr)
+
+depth_img.save('vr_skybox_depth.png')
 ```
 
-The depth map estimates distance per pixel (white = near, black = far). Use it to generate left/right eye views with horizontal offset proportional to depth, creating stereoscopic parallax for VR headsets.
+**Key points:**
+- **White = far, black = near** (inverse of some depth models)
+- Run inference at ~1428×714, then upscale to panorama resolution
+- Clamp sky (top 20%) to white (max distance) to avoid depth artifacts
+- Use depth to generate left/right eye views with horizontal offset proportional to depth
+
+**Generate stereo views:**
+
+```python
+# Simple horizontal offset for stereo (IPD ~64mm at arm's length)
+baseline_px = int(w * 0.01)  # ~1% of width as baseline
+
+left_view = pano.copy()
+right_view = pano.copy()
+
+# For each pixel, shift left/right based on depth
+for y in range(h):
+    for x in range(w):
+        d = depth_arr[y, x] / 255.0  # 0 = near, 1 = far
+        offset = int(baseline_px * (1 - d))  # Near objects shift more
+        
+        # Left eye: shift right
+        left_x = (x + offset) % w
+        left_view.putpixel((x, y), pano.getpixel((left_x, y)))
+        
+        # Right eye: shift left
+        right_x = (x - offset) % w
+        right_view.putpixel((x, y), pano.getpixel((right_x, y)))
+
+left_view.save('vr_skybox_left.jpg')
+right_view.save('vr_skybox_right.jpg')
+```
 
 **Testing VR panoramas:**
 - Load into a VR viewer or Motion SDK with an equirect background
-- Check for visible seams at 0°/360°
+- Check for visible seams at 0°/360° (panorama mode blends them)
 - Verify horizon sits at viewer eye level when looking straight ahead
 - Confirm depth parallax feels natural (not inverted or exaggerated)
+- Sky should have minimal depth (clamped to white/far)
 
 ## Recipe 4: Decals with Alpha
 

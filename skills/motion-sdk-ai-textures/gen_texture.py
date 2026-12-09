@@ -13,6 +13,12 @@ import argparse
 import re
 from typing import Optional, Sequence, Tuple
 
+try:
+    from PIL import Image
+    PIL_AVAILABLE = True
+except ImportError:
+    PIL_AVAILABLE = False
+
 
 def generate_texture(
     prompt: str,
@@ -22,6 +28,7 @@ def generate_texture(
     image_size: str = "1K",
     provider: str = "gateway",
     max_retries: int = 2,
+    panorama: bool = False,
 ) -> None:
     """
     Generate a texture image using Nano Banana 3.
@@ -30,10 +37,11 @@ def generate_texture(
         prompt: Text description of the texture to generate
         output_path: Where to save the generated image
         reference_images: Optional paths to reference images
-        aspect_ratio: Optional aspect ratio (e.g. "1:1", "16:9", "2:1")
-        image_size: Image size ("1K" or "2K")
+        aspect_ratio: Optional aspect ratio (e.g. "1:1", "16:9", "21:9")
+        image_size: Image size ("1K", "2K", "4K")
         provider: Provider to use ("gateway" or "openrouter")
         max_retries: Max retries if dimensions don't match aspect ratio
+        panorama: Enable panorama mode (21:9 4K -> 2:1 equirect with seam blend)
     """
     # Build message content
     content = [{"type": "text", "text": prompt}]
@@ -49,6 +57,14 @@ def generate_texture(
             "image_url": {"url": f"data:{mime};base64,{b64}"}
         })
     
+    # Panorama mode: force 21:9 4K
+    if panorama:
+        if not PIL_AVAILABLE:
+            print("Error: --panorama requires PIL/Pillow. Install: pip install Pillow", file=sys.stderr)
+            sys.exit(1)
+        aspect_ratio = "21:9"
+        image_size = "4K"
+    
     # Both providers use the same request shape
     for attempt in range(max_retries + 1):
         image_data, mime_type = _generate_image(
@@ -56,7 +72,7 @@ def generate_texture(
         )
         
         # Validate dimensions if aspect ratio was requested
-        if aspect_ratio and attempt < max_retries:
+        if aspect_ratio and not panorama and attempt < max_retries:
             w, h = _get_image_dimensions(image_data)
             if not _check_aspect_ratio(w, h, aspect_ratio):
                 print(
@@ -64,6 +80,10 @@ def generate_texture(
                     file=sys.stderr
                 )
                 continue
+        
+        # Panorama post-processing
+        if panorama:
+            image_data = _process_panorama(image_data)
         
         # Save the image
         with open(output_path, "wb") as f:
@@ -203,7 +223,7 @@ def _check_aspect_ratio(w: int, h: int, aspect_str: str) -> bool:
     if w == 0 or h == 0:
         return True  # Can't validate, assume OK
     
-    # Parse aspect ratio (e.g., "16:9", "1:1", "2:1")
+    # Parse aspect ratio (e.g., "16:9", "1:1", "21:9")
     parts = aspect_str.split(":")
     if len(parts) != 2:
         return True  # Invalid format, can't validate
@@ -221,6 +241,72 @@ def _check_aspect_ratio(w: int, h: int, aspect_str: str) -> bool:
     return abs(actual_ratio - expected_ratio) / expected_ratio < 0.05
 
 
+def _process_panorama(image_data: bytes) -> bytes:
+    """
+    Process 21:9 panorama into 2:1 equirect:
+    1. Squeeze width to exactly 2x height
+    2. Blend left/right wrap seam
+    3. Soften top/bottom ~4% (poles)
+    """
+    import io
+    from PIL import Image, ImageFilter
+    
+    # Load image
+    img = Image.open(io.BytesIO(image_data))
+    w, h = img.size
+    print(f"Processing panorama: {w}x{h} -> 2:1 equirect", file=sys.stderr)
+    
+    # 1. Squeeze width to 2x height
+    target_w = h * 2
+    img = img.resize((target_w, h), Image.Resampling.LANCZOS)
+    
+    # 2. Blend wrap seam (left/right edges)
+    # Create seamless horizontal wrap by blending the edges
+    blend_width = max(16, target_w // 100)  # ~1% of width
+    
+    # Extract left and right edges
+    left_edge = img.crop((0, 0, blend_width, h))
+    right_edge = img.crop((target_w - blend_width, 0, target_w, h))
+    
+    # Blend them together
+    for x in range(blend_width):
+        alpha = x / blend_width  # 0 to 1
+        for y in range(h):
+            left_px = left_edge.getpixel((x, y))
+            right_px = right_edge.getpixel((blend_width - 1 - x, y))
+            
+            if isinstance(left_px, int):  # Grayscale
+                blended = int(left_px * (1 - alpha) + right_px * alpha)
+            else:  # RGB/RGBA
+                blended = tuple(
+                    int(left_px[i] * (1 - alpha) + right_px[i] * alpha)
+                    for i in range(len(left_px))
+                )
+            
+            left_edge.putpixel((x, y), blended)
+    
+    # Paste blended edge back
+    img.paste(left_edge, (0, 0))
+    
+    # 3. Soften top/bottom ~4% (poles are malformed)
+    pole_height = max(8, int(h * 0.04))
+    
+    # Top pole
+    top = img.crop((0, 0, target_w, pole_height))
+    top = top.filter(ImageFilter.GaussianBlur(radius=3))
+    img.paste(top, (0, 0))
+    
+    # Bottom pole
+    bottom = img.crop((0, h - pole_height, target_w, h))
+    bottom = bottom.filter(ImageFilter.GaussianBlur(radius=3))
+    img.paste(bottom, (0, h - pole_height))
+    
+    # Save back to bytes
+    output = io.BytesIO()
+    img.save(output, format="JPEG", quality=95)
+    return output.getvalue()
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Generate textures with Gemini Nano Banana 3"
@@ -236,12 +322,12 @@ def main():
     )
     parser.add_argument(
         "--aspect",
-        help="Aspect ratio (e.g. 1:1, 16:9, 2:1)"
+        help="Aspect ratio (e.g. 1:1, 16:9, 21:9). NOT 2:1 (use --panorama)"
     )
     parser.add_argument(
         "--size",
         default="1K",
-        help="Image size: 1K or 2K (default: 1K). Note: 2K may return ~1K."
+        help="Image size: 1K, 2K, or 4K (default: 1K). Max 4K. Note: 2K may return ~1K."
     )
     parser.add_argument(
         "--provider",
@@ -255,6 +341,11 @@ def main():
         default=2,
         help="Max retries if aspect ratio doesn't match (default: 2)"
     )
+    parser.add_argument(
+        "--panorama",
+        action="store_true",
+        help="Panorama mode: 21:9 4K -> 2:1 equirect with seam blend (requires PIL)"
+    )
     
     args = parser.parse_args()
     
@@ -265,7 +356,8 @@ def main():
         aspect_ratio=args.aspect,
         image_size=args.size,
         provider=args.provider,
-        max_retries=args.max_retries
+        max_retries=args.max_retries,
+        panorama=args.panorama
     )
 
 
