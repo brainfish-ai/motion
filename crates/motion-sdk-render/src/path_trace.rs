@@ -345,7 +345,7 @@ impl PathTracer {
                 params0: [self.width, self.height, samples, self.max_bounces],
                 params1: [0, 0, 0, 0], // num_triangles, num_lights set during scene extract
                 ambient: [bg_color[0], bg_color[1], bg_color[2], 1.0],
-                env_params: [1.0, 0.0, 0.0, 0.0],
+                env_params: [1.92, 0.0, 0.0, 0.0], // boosted to match raster luminance
             };
 
             queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));

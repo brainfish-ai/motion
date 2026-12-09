@@ -73,6 +73,8 @@ pub struct BvhNode {
     pub min_w: [f32; 4],
     /// AABB max (xyz); for inner nodes, right child offset; for leaves, prim count.
     pub max_w: [f32; 4],
+    /// For leaves: first_prim (x), unused (yzw). For inner: unused.
+    pub data: [f32; 4],
 }
 
 /// BVH builder working representation.
@@ -266,11 +268,13 @@ fn flatten(node: &BuildNode, out: &mut Vec<BvhNode>) -> usize {
                 node.bounds.max.z,
                 node.prim_count as f32,
             ],
+            data: [node.first_prim as f32, 0.0, 0.0, 0.0],
         });
     } else {
         out.push(BvhNode {
             min_w: [node.bounds.min.x, node.bounds.min.y, node.bounds.min.z, 0.0],
             max_w: [node.bounds.max.x, node.bounds.max.y, node.bounds.max.z, 0.0],
+            data: [0.0, 0.0, 0.0, 0.0],
         });
 
         let left = node.left.as_ref().unwrap();

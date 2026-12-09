@@ -1628,7 +1628,11 @@ impl Renderer {
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         // Depth of field and the light pass read it afterwards.
-                        store: if sized.dof.is_some() || t.light.is_some() {
+                        // path-trace also needs depth for testing.
+                        store: if sized.dof.is_some()
+                            || t.light.is_some()
+                            || cfg!(all(not(target_arch = "wasm32"), feature = "path-trace"))
+                        {
                             wgpu::StoreOp::Store
                         } else {
                             wgpu::StoreOp::Discard
@@ -1857,6 +1861,15 @@ impl Renderer {
         let w = depth_texture.width();
         let h = depth_texture.height();
 
+        eprintln!(
+            "Reading depth: {}x{}, format={:?}, usage={:?}, samples={}",
+            w,
+            h,
+            depth_texture.format(),
+            depth_texture.usage(),
+            depth_texture.sample_count()
+        );
+
         const ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let bpp = 4; // f32 = 4 bytes
         let padded_bytes_per_row = ((w * bpp + ALIGN - 1) / ALIGN) * ALIGN;
@@ -1917,6 +1930,7 @@ impl Renderer {
             .map_err(|e| RenderError::PathTrace(format!("get_mapped_range failed: {:?}", e)))?;
 
         // Strip padding and convert depth to mask
+        // Forward depth: 0.0 = near, 1.0 = far, cleared to 1.0
         let mut mask = Vec::with_capacity((w * h) as usize);
         for row in 0..h {
             let start = (row * padded_bytes_per_row) as usize;

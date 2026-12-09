@@ -109,15 +109,17 @@ fn path_trace_smoke() {
         let ndc_x = 2.0 * (px_x + 0.5) / w as f32 - 1.0;
         let ndc_y = 1.0 - 2.0 * (px_y + 0.5) / h as f32;
 
-        // Unproject near and far
+        // Unproject at near and 0.01 (matching shader)
         let near_clip = Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
-        let far_clip = Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
+        let mid_clip = Vec4::new(ndc_x, ndc_y, 0.01, 1.0);
 
         let near_world_h = view_proj_inv * near_clip;
-        let far_world_h = view_proj_inv * far_clip;
+        let mid_world_h = view_proj_inv * mid_clip;
 
-        let ray_origin = near_world_h.truncate() / near_world_h.w;
-        let ray_target = far_world_h.truncate() / far_world_h.w;
+        let w_near = near_world_h.w.abs().max(1e-8);
+        let w_mid = mid_world_h.w.abs().max(1e-8);
+        let ray_origin = near_world_h.truncate() / w_near;
+        let ray_target = mid_world_h.truncate() / w_mid;
         let ray_dir = (ray_target - ray_origin).normalize();
 
         // Ray should pass within 1e-3 of the corner

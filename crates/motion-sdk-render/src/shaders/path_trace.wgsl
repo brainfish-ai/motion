@@ -18,6 +18,10 @@ struct BvhNode {
     is_leaf: f32,
     max: vec3<f32>,
     right_offset_or_count: f32,
+    first_prim: f32,
+    _pad0: f32,
+    _pad1: f32,
+    _pad2: f32,
 }
 
 struct Triangle {
@@ -185,7 +189,7 @@ fn intersect_scene(ray: Ray) -> HitInfo {
 
         if (node.is_leaf > 0.5) {
             let prim_count = u32(node.right_offset_or_count);
-            let first_prim = node_idx;
+            let first_prim = u32(node.first_prim);
 
             for (var i = 0u; i < prim_count; i++) {
                 let tri_idx = first_prim + i;
@@ -350,28 +354,30 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         // Initialize RNG for this sample
         init_rng(pixel, s);
         
-        // Jitter the pixel for antialiasing
-        let jitter = vec2f(rand_f32() - 0.5, rand_f32() - 0.5);
+        // Jitter the pixel for antialiasing (no jitter on first sample to match raster)
+        let jitter = select(vec2f(0.0), vec2f(rand_f32() - 0.5, rand_f32() - 0.5), s > 0u);
         let px = vec2<f32>(pixel) + 0.5 + jitter;
         
         // NDC: image row 0 is top, following wgpu/DirectX convention
-        // Use pixel centers: ndc.x = 2*(px+0.5)/W - 1
         let ndc_x = 2.0 * px.x / f32(dims.x) - 1.0;
         let ndc_y = 1.0 - 2.0 * px.y / f32(dims.y);
         
-        // Unproject near and far points (DirectX depth 0..1)
+        // Unproject at near and slightly forward (DirectX forward depth: z=0 near, z=1 far)
         let near_clip = vec4f(ndc_x, ndc_y, 0.0, 1.0);
-        let far_clip = vec4f(ndc_x, ndc_y, 1.0, 1.0);
+        let mid_clip = vec4f(ndc_x, ndc_y, 0.01, 1.0);
         
         let near_world_h = uniforms.view_proj_inv * near_clip;
-        let far_world_h = uniforms.view_proj_inv * far_clip;
+        let mid_world_h = uniforms.view_proj_inv * mid_clip;
         
-        let near_world = near_world_h.xyz / near_world_h.w;
-        let far_world = far_world_h.xyz / far_world_h.w;
+        // Guard w to avoid NaN
+        let w_near = max(abs(near_world_h.w), 1e-8);
+        let w_mid = max(abs(mid_world_h.w), 1e-8);
+        let near_world = near_world_h.xyz / w_near;
+        let mid_world = mid_world_h.xyz / w_mid;
         
         var ray: Ray;
         ray.origin = near_world;
-        ray.direction = normalize(far_world - near_world);
+        ray.direction = normalize(mid_world - near_world);
         
         // Store hit mask for first sample only
         if (s == 0u) {
