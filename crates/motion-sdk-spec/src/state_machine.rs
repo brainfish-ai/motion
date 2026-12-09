@@ -122,13 +122,20 @@ pub enum Trigger {
     /// so it fires the same way for the same frame times; no simulation.
     /// Authoring builds only (the browser loads the authoring bundle for it).
     #[cfg(feature = "authoring")]
-    Overlap { a: String, b: String },
+    Overlap {
+        /// First node (with its children).
+        a: String,
+        /// Second node (with its children).
+        b: String,
+    },
     /// Like `overlap`, but also fires when the colliders are within
     /// `distance` of touching. Use it for baked rigid bodies, which the solver
     /// keeps from interpenetrating (they rest touching, not overlapping).
     #[cfg(feature = "authoring")]
     Contact {
+        /// First node (with its children).
         a: String,
+        /// Second node (with its children).
         b: String,
         /// Gap in scene units that still counts as touching.
         #[serde(default = "contact_distance")]

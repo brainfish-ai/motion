@@ -5547,7 +5547,13 @@ export type Trigger = {
    * Authoring builds only (the browser loads the authoring bundle for it).
    */
   overlap: {
+    /**
+     * First node (with its children).
+     */
     a: string;
+    /**
+     * Second node (with its children).
+     */
     b: string;
   };
   hover_enter?: never;
@@ -5565,7 +5571,13 @@ export type Trigger = {
    * keeps from interpenetrating (they rest touching, not overlapping).
    */
   contact: {
+    /**
+     * First node (with its children).
+     */
     a: string;
+    /**
+     * Second node (with its children).
+     */
     b: string;
     /**
      * Gap in scene units that still counts as touching.

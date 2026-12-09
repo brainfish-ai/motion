@@ -8419,9 +8419,11 @@
               "additionalProperties": false,
               "properties": {
                 "a": {
+                  "description": "First node (with its children).",
                   "type": "string"
                 },
                 "b": {
+                  "description": "Second node (with its children).",
                   "type": "string"
                 }
               },
@@ -8445,9 +8447,11 @@
               "additionalProperties": false,
               "properties": {
                 "a": {
+                  "description": "First node (with its children).",
                   "type": "string"
                 },
                 "b": {
+                  "description": "Second node (with its children).",
                   "type": "string"
                 },
                 "distance": {
