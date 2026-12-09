@@ -15,7 +15,7 @@ pub fn extract_triangles(eval: &Evaluator, state: &FrameState, scene: &Scene) ->
     let mut triangles = Vec::new();
     let graph = eval.graph();
 
-    for (i, id) in graph.ids.iter().enumerate() {
+    for (node, id) in graph.ids.iter().enumerate() {
         let Some(node_spec) = scene.nodes.get(id) else {
             continue;
         };
@@ -24,7 +24,8 @@ pub fn extract_triangles(eval: &Evaluator, state: &FrameState, scene: &Scene) ->
             continue;
         };
 
-        let world = state.world[i];
+        // Use node index for world matrix, not iteration index
+        let world = state.world[node];
         let mat_idx = 0; // TODO: map material names to indices
 
         extract_geometry_triangles(&mesh_spec.geometry, world, mat_idx, &mut triangles);
