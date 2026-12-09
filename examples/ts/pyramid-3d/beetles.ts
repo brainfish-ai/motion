@@ -161,11 +161,11 @@ function seededRandom(seed: number): () => number {
  */
 export function createBeetleMaterial() {
   return {
-    color: "#1a1510" as const,
-    roughness: 0.3,
-    metalness: 0.6,
-    emissive: "#0a0804" as const,
-    emissive_intensity: 0.1,
+    color: "#0d0905" as const, // Very dark brown/black for high contrast
+    roughness: 0.2, // Shinier for reflective carapace
+    metalness: 0.8, // High metalness for sheen against lit floor
+    emissive: "#050201" as const,
+    emissive_intensity: 0.05,
   };
 }
 

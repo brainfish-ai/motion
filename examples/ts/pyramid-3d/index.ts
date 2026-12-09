@@ -219,35 +219,36 @@ nodes.ground = {
   },
 };
 
-// Scarab beetles in Grand Gallery
-// Generate beetles for Grand Gallery (cinematic view)
-const galleryStart = v3(passages[2].start);
-const galleryEnd = v3(passages[2].end);
-const beetleInstances = generateBeetlePositions(
-  [{ start: galleryStart, end: galleryEnd }],
-  [],
-  150, // Reduced count to make room for entrance beetles
-  42
-);
+// Scarab beetles - large, visible, moving in torch pools at t15 (z≈-5 to -15) and t32 (z≈-25 to -35)
+const beetleInstances: Array<{ position: Vec3; rotation: Vec3; scale: Vec3 }> = [];
 
-// Add beetles in first 10m of descending passage (visible in walk view)
-const descendStart = v3(passages[0].start);
-const descendDir = computeAxis(v3(passages[0].start), v3(passages[0].end));
-for (let i = 0; i < 50; i++) {
-  const t = (i / 50) * 10; // Spread over first 10m
-  const lateralOffset = (Math.sin(i * 2.3) * 0.3); // Random lateral position
+// Beetles at entrance/early descending (t15, visible in walk view)
+// Place near z=-5 to -15 (entrance torch pools)
+for (let i = 0; i < 15; i++) {
+  const z = -5 - (i / 15) * 10; // Spread from -5 to -15
+  const x = (Math.sin(i * 2.1) * 0.4); // Lateral spread within passage
+  const baseY = 0.01; // Floor level
   beetleInstances.push({
-    position: [
-      descendStart[0] + descendDir[0] * t + lateralOffset,
-      descendStart[1] + descendDir[1] * t + 0.01, // Floor level
-      descendStart[2] + descendDir[2] * t + (Math.cos(i * 1.7) * 0.2),
-    ],
+    position: [x, baseY, z],
     rotation: [0, Math.random() * 360, 0],
     scale: [1, 1, 1],
   });
 }
 
-// Add beetle nodes with scuttle animation
+// Beetles in descending passage (t32, visible in walk view)
+// Place near z=-25 to -35 (deeper passage)
+for (let i = 0; i < 15; i++) {
+  const z = -25 - (i / 15) * 10; // Spread from -25 to -35
+  const x = (Math.sin(i * 1.7 + 1.0) * 0.4);
+  const baseY = passages[0].start.y + 0.01;
+  beetleInstances.push({
+    position: [x, baseY, z],
+    rotation: [0, Math.random() * 360, 0],
+    scale: [1, 1, 1],
+  });
+}
+
+// Add beetle nodes with large keyframed scuttle paths (0.8-1.2m movement over 0.8-1.2s)
 const beetleTracks: Record<string, any> = {};
 beetleInstances.forEach((beetle, i) => {
   const beetleId = `beetle_${i}`;
@@ -258,25 +259,31 @@ beetleInstances.forEach((beetle, i) => {
       scale: beetle.scale,
     },
     mesh: {
-      geometry: { box: { size: [0.05, 0.015, 0.03] } }, // 5cm x 1.5cm x 3cm beetle
+      geometry: { box: { size: [0.20, 0.04, 0.12] } }, // 20cm × 4cm × 12cm - much larger and visible
       material: "beetle",
       cast_shadows: true,
       receive_shadows: true,
     },
   };
   
-  // Fast looping scuttle animation with varied speeds
-  const loopDuration = 1.0 + (i % 3) * 0.5; // Vary loop duration 1.0-2.0s
-  const moveDistance = 0.4 + (i % 4) * 0.1; // Vary movement distance
-  const angle = i * 0.618; // Golden angle for distribution
+  // Large keyframed scuttle paths for visible movement (show 2 frames 300ms apart with clear motion)
+  const loopDuration = 0.8 + (i % 4) * 0.1; // Fast loops: 0.8-1.1s
+  const moveDistance = 0.8 + (i % 3) * 0.2; // Large movement: 0.8-1.2m
+  const angle = i * 0.618; // Golden angle
   const moveDir: Vec3 = [Math.sin(angle) * moveDistance, 0, Math.cos(angle) * moveDistance];
   
+  // 4-point path for more visible scuttling
   beetleTracks[`${beetleId}_scuttle`] = track(
     beetleId,
     "position",
     [
-      key(0, beetle.position),
-      key(loopDuration / 2, [
+      key(0, beetle.position, "linear"),
+      key(loopDuration * 0.33, [
+        beetle.position[0] + moveDir[0] * 0.5,
+        beetle.position[1],
+        beetle.position[2] + moveDir[2] * 0.5,
+      ] as Vec3, "linear"),
+      key(loopDuration * 0.67, [
         beetle.position[0] + moveDir[0],
         beetle.position[1],
         beetle.position[2] + moveDir[2],
@@ -493,18 +500,18 @@ export const walk = {
     {
       origin: [0, passages[3].start.y + 0.3, passages[3].start.z + 1.0] as Vec3, // Positioned to view portcullis
       axis: [0, 0, -1] as Vec3,
-      length: computeLength(v3(passages[3].start), v3(passages[3].end)),
+      length: computeLength(v3(passages[3].start), v3(passages[3].end)) - 1.0, // End before King's entrance
       side: passages[3].width / 2 - 0.1,
       time: [60, 70] as [number, number],
       label: "Antechamber",
       height: passages[3].height, // 3.8m
     },
-    // King's Chamber (granite chamber and sarcophagus visible)
+    // King's Chamber (granite chamber and sarcophagus visible) - positioned well inside the chamber
     {
-      origin: [0, kingsRoom.center.y + 0.5, kingsRoom.center.z + 3] as Vec3, // Offset to view coffer
+      origin: [0, kingsRoom.center.y, kingsRoom.center.z + kingsRoom.depth / 2 - 1.0] as Vec3, // Start from entrance, looking in
       axis: [0, 0, -1] as Vec3,
-      length: kingsRoom.depth - 2,
-      side: kingsRoom.width / 2 - 0.5,
+      length: kingsRoom.depth - 1.5, // Walk into the chamber toward sarcophagus
+      side: kingsRoom.width / 2 - 1.0,
       time: [70, 90] as [number, number],
       label: "King's Chamber",
       height: kingsRoom.height, // 5.8m

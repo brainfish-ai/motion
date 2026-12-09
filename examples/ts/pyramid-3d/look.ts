@@ -278,7 +278,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 8.0, // Significantly increased for target luminance 40-110
+        intensity: 20.0, // Massively increased for target luminance 40-110
         angle: 89,
         penumbra: 0.5,
         cast_shadows: true,
@@ -287,139 +287,169 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     // Entrance/exterior lights (t2.5 was 19, need 40+)
     entrance_1: {
       point: {
-        position: [0, 3, 0] as Vec3,
+        position: [0, 4, -2] as Vec3,
         color: "#ffc877" as Color,
-        intensity: 6.0,
-        range: 15,
+        intensity: 25.0,
+        range: 20,
       },
     },
     entrance_2: {
       point: {
-        position: [0, 3, -10] as Vec3,
+        position: [0, 4, -6] as Vec3,
         color: "#ffc877" as Color,
-        intensity: 5.0,
-        range: 12,
+        intensity: 25.0,
+        range: 20,
       },
     },
-    // Grand Gallery lights (t50 was 7, need 40+) - multiple torches along walls
+    entrance_3: {
+      point: {
+        position: [0, 4, -10] as Vec3,
+        color: "#ffc877" as Color,
+        intensity: 20.0,
+        range: 18,
+      },
+    },
+    entrance_fill: {
+      ambient: {
+        color: "#a08870" as Color,
+        intensity: 1.5,
+      },
+    },
+    // Grand Gallery lights (t50 was 13.6, need 40+) - many bright torches
     gallery_1: {
       point: {
-        position: [-1.5, 4, -35] as Vec3,
+        position: [-1.5, 5, -32] as Vec3,
         color: "#ff9944" as Color,
-        intensity: 8.0,
-        range: 15,
+        intensity: 30.0,
+        range: 20,
       },
     },
     gallery_2: {
       point: {
-        position: [1.5, 4, -40] as Vec3,
+        position: [1.5, 5, -37] as Vec3,
         color: "#ff9944" as Color,
-        intensity: 8.0,
-        range: 15,
+        intensity: 30.0,
+        range: 20,
       },
     },
     gallery_3: {
       point: {
-        position: [-1.5, 4, -45] as Vec3,
+        position: [-1.5, 5, -42] as Vec3,
         color: "#ff9944" as Color,
-        intensity: 8.0,
-        range: 15,
+        intensity: 30.0,
+        range: 20,
       },
     },
     gallery_4: {
       point: {
-        position: [1.5, 4, -50] as Vec3,
+        position: [1.5, 5, -47] as Vec3,
         color: "#ff9944" as Color,
-        intensity: 8.0,
-        range: 15,
+        intensity: 30.0,
+        range: 20,
       },
     },
     gallery_5: {
       point: {
-        position: [0, 5, -55] as Vec3,
+        position: [-1.5, 5, -52] as Vec3,
         color: "#ff9944" as Color,
-        intensity: 8.0,
-        range: 15,
+        intensity: 30.0,
+        range: 20,
       },
     },
-    // Antechamber lights (t65 was 9, need 40+)
+    gallery_6: {
+      point: {
+        position: [1.5, 5, -57] as Vec3,
+        color: "#ff9944" as Color,
+        intensity: 30.0,
+        range: 20,
+      },
+    },
+    // Antechamber lights (t65 was 15.6, need 40+)
     antechamber_1: {
       point: {
-        position: [-1, 3, -59] as Vec3,
+        position: [-1, 3.5, -59] as Vec3,
         color: "#ffa855" as Color,
-        intensity: 10.0,
-        range: 8,
+        intensity: 35.0,
+        range: 10,
       },
     },
     antechamber_2: {
       point: {
-        position: [1, 3, -59] as Vec3,
+        position: [1, 3.5, -59] as Vec3,
         color: "#ffa855" as Color,
-        intensity: 10.0,
-        range: 8,
+        intensity: 35.0,
+        range: 10,
       },
     },
     antechamber_3: {
       point: {
-        position: [0, 3.5, -60.5] as Vec3,
+        position: [0, 3.8, -60] as Vec3,
         color: "#ffa855" as Color,
-        intensity: 10.0,
-        range: 8,
+        intensity: 35.0,
+        range: 10,
       },
     },
-    // King's Chamber lights (t80 was 9, need 40+) - warm distinct accent
+    antechamber_4: {
+      point: {
+        position: [0, 3.5, -61] as Vec3,
+        color: "#ffa855" as Color,
+        intensity: 35.0,
+        range: 10,
+      },
+    },
+    // King's Chamber lights (t80 was 15.6, need 40+) - very warm distinct golden accent
     chamber_center: {
       point: {
-        position: [0, 5, -66] as Vec3,
-        color: "#ffcc88" as Color, // Warmer, more golden accent
-        intensity: 15.0, // Much higher for visibility
-        range: 20,
+        position: [0, 5.5, -66] as Vec3,
+        color: "#ffd9aa" as Color, // Very warm golden accent, distinct from antechamber
+        intensity: 50.0, // Much higher for visibility
+        range: 25,
       },
     },
     chamber_sarcophagus: {
       point: {
-        position: [-2, 2, -66] as Vec3, // Light on sarcophagus
-        color: "#ffd499" as Color, // Very warm, distinct accent
-        intensity: 12.0,
-        range: 10,
+        position: [-2, 2.5, -66] as Vec3, // Light on sarcophagus
+        color: "#ffe0bb" as Color, // Very warm, highly distinct accent
+        intensity: 45.0,
+        range: 12,
       },
     },
     chamber_wall_1: {
       point: {
-        position: [-4, 4, -64] as Vec3,
-        color: "#ffcc88" as Color,
-        intensity: 8.0,
-        range: 12,
+        position: [-4.5, 4.5, -63] as Vec3,
+        color: "#ffd9aa" as Color,
+        intensity: 30.0,
+        range: 15,
       },
     },
     chamber_wall_2: {
       point: {
-        position: [4, 4, -64] as Vec3,
-        color: "#ffcc88" as Color,
-        intensity: 8.0,
-        range: 12,
+        position: [4.5, 4.5, -63] as Vec3,
+        color: "#ffd9aa" as Color,
+        intensity: 30.0,
+        range: 15,
       },
     },
     chamber_wall_3: {
       point: {
-        position: [-4, 4, -68] as Vec3,
-        color: "#ffcc88" as Color,
-        intensity: 8.0,
-        range: 12,
+        position: [-4.5, 4.5, -69] as Vec3,
+        color: "#ffd9aa" as Color,
+        intensity: 30.0,
+        range: 15,
       },
     },
     chamber_wall_4: {
       point: {
-        position: [4, 4, -68] as Vec3,
-        color: "#ffcc88" as Color,
-        intensity: 8.0,
-        range: 12,
+        position: [4.5, 4.5, -69] as Vec3,
+        color: "#ffd9aa" as Color,
+        intensity: 30.0,
+        range: 15,
       },
     },
     ambient: {
       ambient: {
         color: "#6a4a2a" as Color,
-        intensity: 0.5, // Further increased for base visibility
+        intensity: 2.0, // Much higher for base visibility everywhere
       },
     },
   };
@@ -428,21 +458,22 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     strength: 0.95, // Stronger, darker shadows (concept frames show deep blacks)
   };
   
-  // Torch flicker animation with irregular position jitter and emissive intensity variation
-  // Position jitter: 3-5cm at 8-12 Hz for visible wall luminance flicker ≥5
+  // Torch flicker animation with large position jitter for visible wall luminance variation ≥5
+  // Position jitter: 15-30cm at 8-12 Hz (much larger amplitude to reach wall luminance target)
   const flickerPositions: Array<[number, Vec3]> = [
-    [0.0, [0.02, 0.03, 0.01] as Vec3],
-    [0.08, [-0.01, 0.04, -0.02] as Vec3],
-    [0.17, [0.03, -0.02, 0.03] as Vec3],
-    [0.24, [-0.02, 0.05, 0.01] as Vec3],
-    [0.33, [0.01, 0.02, -0.03] as Vec3],
-    [0.42, [-0.03, 0.04, 0.02] as Vec3],
-    [0.49, [0.02, -0.01, 0.01] as Vec3],
-    [0.58, [-0.01, 0.03, -0.02] as Vec3],
-    [0.66, [0.03, 0.01, 0.03] as Vec3],
-    [0.75, [-0.02, 0.04, -0.01] as Vec3],
-    [0.83, [0.01, -0.02, 0.02] as Vec3],
-    [0.92, [-0.03, 0.05, 0.01] as Vec3],
+    [0.0, [0.0, 0.0, 0.0] as Vec3],
+    [0.08, [-0.15, 0.20, -0.12] as Vec3],
+    [0.16, [0.22, -0.10, 0.18] as Vec3],
+    [0.24, [-0.18, 0.25, 0.08] as Vec3],
+    [0.32, [0.12, 0.15, -0.20] as Vec3],
+    [0.40, [-0.25, 0.18, 0.15] as Vec3],
+    [0.48, [0.18, -0.08, 0.10] as Vec3],
+    [0.56, [-0.10, 0.22, -0.15] as Vec3],
+    [0.64, [0.25, 0.10, 0.20] as Vec3],
+    [0.72, [-0.20, 0.28, -0.08] as Vec3],
+    [0.80, [0.08, -0.12, 0.18] as Vec3],
+    [0.88, [-0.22, 0.25, 0.12] as Vec3],
+    [0.96, [0.0, 0.0, 0.0] as Vec3],
   ];
   
   const flickerTrack = track(
@@ -451,14 +482,27 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     flickerPositions.map(([t, pos]) => key(t, pos))
   );
   
-  // Flame scale variation
+  // Flame scale variation (baked keyframes, no wiggle for lean player compatibility)
+  const flameScaleKeys: Array<[number, Vec3]> = [
+    [0.0, [1.0, 1.1, 1.0] as Vec3],
+    [0.08, [1.2, 1.3, 1.1] as Vec3],
+    [0.16, [0.9, 1.0, 0.9] as Vec3],
+    [0.24, [1.1, 1.4, 1.2] as Vec3],
+    [0.32, [1.0, 0.9, 1.0] as Vec3],
+    [0.40, [1.3, 1.2, 1.1] as Vec3],
+    [0.48, [0.8, 1.1, 0.9] as Vec3],
+    [0.56, [1.1, 1.3, 1.0] as Vec3],
+    [0.64, [1.0, 1.0, 1.1] as Vec3],
+    [0.72, [1.2, 1.4, 1.2] as Vec3],
+    [0.80, [0.9, 0.9, 0.8] as Vec3],
+    [0.88, [1.1, 1.2, 1.0] as Vec3],
+    [0.96, [1.0, 1.1, 1.0] as Vec3],
+  ];
+  
   const flameScaleTrack = track(
     "torch_flame",
     "scale",
-    [key(0, [1, 1, 1] as Vec3)],
-    {
-      wiggle: wiggle([0.3, 0.4, 0.3], { frequency: 8, seed: 13 }),
-    }
+    flameScaleKeys.map(([t, scale]) => key(t, scale))
   );
   
   // Flame emissive intensity flicker (irregular keyed values, 10-15 range for visible variation)

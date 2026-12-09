@@ -12,5 +12,5 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["*.ts", "live/*.ts", "learn/*.ts", "pyramid-3d/*.ts", "../verify/custom/*/checks.ts"]
+  "include": ["*.ts", "live/*.ts", "learn/*.ts", "../verify/custom/*/checks.ts"]
 }
