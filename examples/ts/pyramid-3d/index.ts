@@ -205,6 +205,46 @@ nodes.ground = {
   },
 };
 
+// Scarab beetles in Grand Gallery
+const galleryStart = v3(passages[2].start);
+const galleryEnd = v3(passages[2].end);
+const beetleInstances = generateBeetlePositions(
+  200, // count
+  galleryStart,
+  galleryEnd,
+  2.1, // width
+  42 // seed
+);
+
+// Add beetle nodes with scuttle animation
+const beetleTracks: Record<string, any> = {};
+beetleInstances.forEach((beetle, i) => {
+  const beetleId = `beetle_${i}`;
+  nodes[beetleId] = {
+    transform: {
+      position: beetle.position,
+      rotation: beetle.rotation,
+      scale: beetle.scale,
+    },
+    mesh: {
+      geometry: { box: { size: [0.012, 0.004, 0.008] } }, // Small beetle box
+      material: "beetle",
+      cast_shadows: false,
+      receive_shadows: true,
+    },
+  };
+  
+  // Scuttle animation: small random movement
+  beetleTracks[`${beetleId}_scuttle`] = track(
+    beetleId,
+    "position",
+    [key(0, beetle.position)],
+    {
+      wiggle: wiggle([0.3, 0.02, 0.3], { frequency: 2 + (i % 3), seed: 100 + i }),
+    }
+  );
+});
+
 // Coffer
 const kingsCenter = v3(kingsRoom.center);
 nodes.coffer = {
@@ -331,6 +371,7 @@ let scene: Scene = defineScene({
     tracks: {
       eye: track("$camera", "position", eyeKeys),
       look: track("$camera", "look_at", lookKeys),
+      ...beetleTracks,
     },
   },
 });
