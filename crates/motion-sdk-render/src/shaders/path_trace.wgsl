@@ -349,19 +349,25 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         
         // Jitter the pixel for antialiasing
         let jitter = vec2f(rand_f32() - 0.5, rand_f32() - 0.5);
-        let uv = (vec2<f32>(pixel) + 0.5 + jitter) / vec2<f32>(dims);
+        let px = vec2<f32>(pixel) + 0.5 + jitter;
         
-        // Convert to NDC: [-1, 1] with Y flipped for DirectX convention
-        let ndc_x = uv.x * 2.0 - 1.0;
-        let ndc_y = -(uv.y * 2.0 - 1.0);  // Flip Y: top of screen (uv.y=0) -> +1 (top in NDC)
+        // NDC: image row 0 is top, following wgpu/DirectX convention
+        let ndc_x = 2.0 * px.x / f32(dims.x) - 1.0;
+        let ndc_y = 1.0 - 2.0 * px.y / f32(dims.y);
         
-        let clip = vec4f(ndc_x, ndc_y, 0.0, 1.0);
-        let world = uniforms.view_proj_inv * clip;
-        let world_pos = world.xyz / world.w;
+        // Unproject near and far points (DirectX depth 0..1)
+        let near_clip = vec4f(ndc_x, ndc_y, 0.0, 1.0);
+        let far_clip = vec4f(ndc_x, ndc_y, 1.0, 1.0);
+        
+        let near_world_h = uniforms.view_proj_inv * near_clip;
+        let far_world_h = uniforms.view_proj_inv * far_clip;
+        
+        let near_world = near_world_h.xyz / near_world_h.w;
+        let far_world = far_world_h.xyz / far_world_h.w;
         
         var ray: Ray;
-        ray.origin = uniforms.camera_pos.xyz;
-        ray.direction = normalize(world_pos - ray.origin);
+        ray.origin = near_world;
+        ray.direction = normalize(far_world - near_world);
         
         accum += trace_path(ray);
     }
