@@ -42,6 +42,8 @@ export interface PyramidTextureManifest {
   environment?: {
     /** Night sky panorama (equirectangular) */
     nightSky?: string;
+    /** Tileable star field */
+    stars?: string;
   };
   
   /** Flame sprite */
@@ -89,73 +91,79 @@ export const DEFAULT_MANIFEST: PyramidTextureManifest = {
 };
 
 /**
- * Future manifest for Nano Banana 3 generated assets.
- * Uncomment and customize when assets arrive.
+ * Nano Banana 3 generated asset manifest.
+ * Real seamless PBR textures from generative model.
  */
 export const NANO_BANANA_MANIFEST: PyramidTextureManifest = {
   basePath: "/examples/pyramid-3d/assets",
   
   materials: {
+    // Tura limestone: main wall material (bland, needs tint variation)
     limestone: {
-      name: "limestone",
-      albedo: "nb3/limestone_albedo_{tier}.jpg",
-      normal: "nb3/limestone_normal_{tier}.jpg",
-      roughness: "nb3/limestone_roughness_{tier}.jpg",
-      ao: "nb3/limestone_ao_{tier}.jpg",
+      name: "tura_limestone",
+      albedo: "nb3/tex/{tier}/tura_limestone_albedo.jpg",
+      normal: "nb3/tex/{tier}/tura_limestone_normal.png",
+      roughness: "nb3/tex/{tier}/tura_limestone_roughness.jpg",
+      ao: "nb3/tex/{tier}/tura_limestone_ao.jpg",
     },
     
+    // Core limestone: rougher, darker variant
     corelimestone: {
-      name: "corelimestone",
-      albedo: "nb3/core_limestone_albedo_{tier}.jpg",
-      normal: "nb3/core_limestone_normal_{tier}.jpg",
-      roughness: "nb3/core_limestone_roughness_{tier}.jpg",
-      ao: "nb3/core_limestone_ao_{tier}.jpg",
+      name: "core_limestone",
+      albedo: "nb3/tex/{tier}/core_limestone_albedo.jpg",
+      normal: "nb3/tex/{tier}/core_limestone_normal.png",
+      roughness: "nb3/tex/{tier}/core_limestone_roughness.jpg",
+      ao: "nb3/tex/{tier}/core_limestone_ao.jpg",
     },
     
+    // Aswan granite: King's Chamber polished stone
     granite: {
-      name: "granite",
-      albedo: "nb3/granite_albedo_{tier}.jpg",
-      normal: "nb3/granite_normal_{tier}.jpg",
-      roughness: "nb3/granite_roughness_{tier}.jpg",
-      ao: "nb3/granite_ao_{tier}.jpg",
+      name: "aswan_granite",
+      albedo: "nb3/tex/{tier}/aswan_granite_albedo.jpg",
+      normal: "nb3/tex/{tier}/aswan_granite_normal.png",
+      roughness: "nb3/tex/{tier}/aswan_granite_roughness.jpg",
+      ao: "nb3/tex/{tier}/aswan_granite_ao.jpg",
     },
     
+    // Sandy floor: compacted dusty floor
     sand: {
-      name: "sand",
-      albedo: "nb3/sand_albedo_{tier}.jpg",
-      normal: "nb3/sand_normal_{tier}.jpg",
-      roughness: "nb3/sand_roughness_{tier}.jpg",
-      ao: "nb3/sand_ao_{tier}.jpg",
+      name: "sandy_floor",
+      albedo: "nb3/tex/{tier}/sandy_floor_albedo.jpg",
+      normal: "nb3/tex/{tier}/sandy_floor_normal.png",
+      roughness: "nb3/tex/{tier}/sandy_floor_roughness.jpg",
+      ao: "nb3/tex/{tier}/sandy_floor_ao.jpg",
     },
     
+    // Soot limestone: use sparingly (blotches repeat visibly)
     soot: {
-      name: "soot",
-      albedo: "nb3/soot_albedo_{tier}.jpg",
-      normal: "nb3/soot_normal_{tier}.jpg",
-      roughness: "nb3/soot_roughness_{tier}.jpg",
-      ao: "nb3/soot_ao_{tier}.jpg",
+      name: "soot_limestone",
+      albedo: "nb3/tex/{tier}/soot_limestone_albedo.jpg",
+      normal: "nb3/tex/{tier}/soot_limestone_normal.png",
+      roughness: "nb3/tex/{tier}/soot_limestone_roughness.jpg",
+      ao: "nb3/tex/{tier}/soot_limestone_ao.jpg",
     },
   },
   
   decals: {
-    soot: "nb3/decals/soot_alpha.png",
-    crack: "nb3/decals/crack_alpha.png",
-    chisel: "nb3/decals/chisel_alpha.png",
+    soot: "nb3/decals/decal_soot.png",
+    crack: "nb3/decals/decal_cracks.png",
+    chisel: "nb3/decals/decal_chisel.png",
   },
   
   environment: {
-    nightSky: "nb3/night_sky_panorama.jpg",
+    nightSky: "nb3/sky/sky_pano_night.jpg",
+    stars: "nb3/sky/stars_tile_1k.jpg",
   },
   
   flame: {
-    sprite: "nb3/flame.jpg",
+    sprite: "flame.jpg", // Keep CC0 procedural flame
   },
 };
 
 /**
  * Active manifest (switch between DEFAULT and NANO_BANANA).
  */
-export const ACTIVE_MANIFEST = DEFAULT_MANIFEST;
+export const ACTIVE_MANIFEST = NANO_BANANA_MANIFEST;
 
 /**
  * Resolve texture path with tier substitution.

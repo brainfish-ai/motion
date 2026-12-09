@@ -130,23 +130,57 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   scene.materials = {
     ...scene.materials,
     
-    // Weathered limestone blocks
-    limestone: createMaterial("limestone", "#c8b89a" as Color, 0.8, 0.85),
+    // Tura limestone blocks (main wall material, boost normal strength)
+    limestone: createMaterial("limestone", "#c8b89a" as Color, 1.2, 0.85),
     
-    // Rough granite (King's Chamber)
-    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.7),
+    // Aswan granite (King's Chamber, polished)
+    granite: createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
     
-    // Sandy floor
-    sand: createMaterial("sand", "#d4a874" as Color, 0.5, 0.9),
+    // Sandy floor (compacted dust and grit)
+    sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
     
-    // Optional: core limestone (if manifest provides it)
+    // Core limestone (rougher, darker variant)
     ...(scene.textures && scene.textures.corelimestone_albedo ? {
-      corelimestone: createMaterial("corelimestone", "#b5a68d" as Color, 0.8, 0.82),
+      corelimestone: createMaterial("corelimestone", "#a39581" as Color, 1.3, 0.88),
     } : {}),
     
-    // Optional: soot (if manifest provides it)
+    // Soot limestone (use sparingly, blotches repeat)
     ...(scene.textures && scene.textures.soot_albedo ? {
-      soot: createMaterial("soot", "#1a1612" as Color, 0.6, 0.95),
+      soot: createMaterial("soot", "#2a2420" as Color, 0.9, 0.95),
+    } : {}),
+    
+    // Decal materials (alpha-masked overlays)
+    ...(scene.textures && scene.textures.decal_soot ? {
+      decal_soot: {
+        map: { texture: "decal_soot" },
+        alpha_map: { texture: "decal_soot" },
+        alpha_cutoff: 0.1,
+        unlit: false,
+        double_sided: false,
+        color: "#1a1612" as Color,
+      } as Material,
+    } : {}),
+    
+    ...(scene.textures && scene.textures.decal_crack ? {
+      decal_crack: {
+        map: { texture: "decal_crack" },
+        alpha_map: { texture: "decal_crack" },
+        alpha_cutoff: 0.1,
+        unlit: false,
+        double_sided: false,
+        color: "#2a2420" as Color,
+      } as Material,
+    } : {}),
+    
+    ...(scene.textures && scene.textures.decal_chisel ? {
+      decal_chisel: {
+        map: { texture: "decal_chisel" },
+        alpha_map: { texture: "decal_chisel" },
+        alpha_cutoff: 0.1,
+        unlit: false,
+        double_sided: false,
+        color: "#3a3430" as Color,
+      } as Material,
     } : {}),
     
     // Torch materials
@@ -200,6 +234,21 @@ function applySurfaceMaterials(scene: Scene, groups: PyramidLookContext["surface
   applyToGroup(groups.floor, "sand");
   applyToGroup(groups.corelimestone, "corelimestone");
   applyToGroup(groups.soot, "soot");
+  
+  // Apply decal materials (by node tag)
+  for (const [nodeId, node] of Object.entries(scene.nodes)) {
+    if (!node.mesh) continue;
+    const tags = (node as any).tags;
+    if (!tags) continue;
+    
+    if (tags.includes("decal_soot") && scene.materials.decal_soot) {
+      node.mesh.material = "decal_soot";
+    } else if (tags.includes("decal_crack") && scene.materials.decal_crack) {
+      node.mesh.material = "decal_crack";
+    } else if (tags.includes("decal_chisel") && scene.materials.decal_chisel) {
+      node.mesh.material = "decal_chisel";
+    }
+  }
 }
 
 function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", manifest: PyramidTextureManifest): void {
