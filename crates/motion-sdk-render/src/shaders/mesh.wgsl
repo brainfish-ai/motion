@@ -190,10 +190,8 @@ struct VsIn {
     @location(10) pm3: vec4<f32>,
     @location(11) tint: vec4<f32>,   // rgb, opacity
     @location(12) params: vec4<f32>, // material index, emissive override (<0 none), replace color flag, shadow flags (1 cast, 2 receive)
-    @location(13) clip0: vec4<f32>,  // 2D clip: centre xy, x axis
-    @location(14) clip1: vec4<f32>, // half size, radius, enabled
-    @location(15) uv1: vec2<f32>,   // second UV set (occlusion map)
-    @location(16) tangent: vec4<f32>, // tangent, bitangent sign (normal map)
+    @location(13) uv1: vec2<f32>,   // second UV set (occlusion map)
+    @location(14) tangent: vec4<f32>, // tangent, bitangent sign (normal map)
 };
 
 struct VsOut {
@@ -203,18 +201,16 @@ struct VsOut {
     @location(2) uv: vec2<f32>,
     @location(3) @interpolate(flat) tint: vec4<f32>,
     @location(4) @interpolate(flat) params: vec4<f32>,
-    @location(5) prev_clip: vec4<f32>,  // TODO: for per-object velocity MRT
-    @location(6) @interpolate(flat) clip0: vec4<f32>,
-    @location(7) @interpolate(flat) clip1: vec4<f32>,
-    @location(8) uv1: vec2<f32>,
+    @location(5) prev_clip: vec4<f32>,
+    @location(6) uv1: vec2<f32>,
     /*#if pbrmaps*/
-    @location(9) tangent: vec4<f32>,
+    @location(7) tangent: vec4<f32>,
     /*#endif*/
 };
 
 // 2D clip region (node `clip`). This stub never clips; with the
 // `motion-graphics` feature `crate::clip::splice` swaps in clip.wgsl.
-fn clipped(p: vec2<f32>, c0: vec4<f32>, c1: vec4<f32>) -> bool {
+fn clipped() -> bool {
     return false;
 }
 
@@ -288,8 +284,6 @@ fn vs_mesh(v: VsIn) -> VsOut {
         out.params.z = 1.0;
     }
 // #endif
-    out.clip0 = v.clip0;
-    out.clip1 = v.clip1;
     return out;
 }
 
@@ -707,7 +701,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
     let mat = materials.m[u32(in.params.x + 0.5)];
-    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
+    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped()) {
         discard;
     }
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy, in.params.w);
@@ -774,7 +768,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
         emissive_k = in.params.y;
     }
     let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
-    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
+    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped()) {
         discard;
     }
 
