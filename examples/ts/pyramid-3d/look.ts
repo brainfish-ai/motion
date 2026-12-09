@@ -285,35 +285,59 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.3, -1] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 10.0, // Moderate intensity
-        angle: 75, // Narrower cone
-        penumbra: 0.80, // Very strong falloff
+        intensity: 8.0, // Lower for darker passages
+        angle: 70, // Narrow cone
+        penumbra: 0.82, // Very strong falloff
         cast_shadows: true,
       },
     },
-    // NO fills anywhere - only player torch and wall-mounted torches
-    // King's Chamber: Small wall-mounted torches (not giant fills)
-    chamber_torch_1: {
+    // King's Chamber: Multiple small torches for even dim illumination
+    // Chamber is at y:17-23, z:-69 to -64, x:-5 to 5
+    chamber_torch_left_front: {
       point: {
-        position: [-4, 20, -66.5] as Vec3, // Left wall
+        position: [-4, 20, -65] as Vec3, // Left wall, front
         color: "#ffaa66" as Color,
-        intensity: 8.0,
-        range: 5.0,
+        intensity: 12.0,
+        range: 6.0,
       },
     },
-    chamber_torch_2: {
+    chamber_torch_left_back: {
       point: {
-        position: [4, 20, -66.5] as Vec3, // Right wall
+        position: [-4, 20, -68] as Vec3, // Left wall, back
         color: "#ffaa66" as Color,
-        intensity: 8.0,
-        range: 5.0,
+        intensity: 12.0,
+        range: 6.0,
       },
     },
-    // Near-zero ambient inside for real darkness between torches
+    chamber_torch_right_front: {
+      point: {
+        position: [4, 20, -65] as Vec3, // Right wall, front
+        color: "#ffaa66" as Color,
+        intensity: 12.0,
+        range: 6.0,
+      },
+    },
+    chamber_torch_right_back: {
+      point: {
+        position: [4, 20, -68] as Vec3, // Right wall, back
+        color: "#ffaa66" as Color,
+        intensity: 12.0,
+        range: 6.0,
+      },
+    },
+    chamber_torch_ceiling: {
+      point: {
+        position: [0, 22, -66.5] as Vec3, // Ceiling center
+        color: "#ffd499" as Color,
+        intensity: 10.0,
+        range: 7.0,
+      },
+    },
+    // Low ambient inside for darkness, but not crushing blacks
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.08, // Near zero for true torch-only lighting
+        intensity: 0.12, // Low but prevents p5=0 (contrast=0)
       },
     },
   };
@@ -459,11 +483,11 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     vignette: 0.58, // Strong darkening at edges for torchlit feel
     grain: 0.06, // More pronounced film grain
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.35, // Lower exposure for dark torchlit night
+    exposure: 1.25, // Lower exposure for dark torchlit night
     grade: {
-      contrast: 1.85, // Very high contrast for torch pools vs darkness
-      saturation: 0.70, // Strong desaturation for aged stone
-      temperature: 0.90, // Cooler to avoid flat orange
+      contrast: 1.90, // Very high contrast for torch pools vs darkness
+      saturation: 0.68, // Strong desaturation for aged stone
+      temperature: 0.88, // Cooler to avoid flat orange
       tint: 0,
       split: 0,
     },

@@ -33682,40 +33682,76 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 10,
-          "angle": 75,
-          "penumbra": 0.8,
+          "intensity": 8,
+          "angle": 70,
+          "penumbra": 0.82,
           "cast_shadows": true
         }
       },
-      "chamber_torch_1": {
+      "chamber_torch_left_front": {
         "point": {
           "position": [
             -4,
             20,
-            -66.5
+            -65
           ],
           "color": "#ffaa66",
-          "intensity": 8,
-          "range": 5
+          "intensity": 12,
+          "range": 6
         }
       },
-      "chamber_torch_2": {
+      "chamber_torch_left_back": {
+        "point": {
+          "position": [
+            -4,
+            20,
+            -68
+          ],
+          "color": "#ffaa66",
+          "intensity": 12,
+          "range": 6
+        }
+      },
+      "chamber_torch_right_front": {
         "point": {
           "position": [
             4,
             20,
-            -66.5
+            -65
           ],
           "color": "#ffaa66",
-          "intensity": 8,
-          "range": 5
+          "intensity": 12,
+          "range": 6
+        }
+      },
+      "chamber_torch_right_back": {
+        "point": {
+          "position": [
+            4,
+            20,
+            -68
+          ],
+          "color": "#ffaa66",
+          "intensity": 12,
+          "range": 6
+        }
+      },
+      "chamber_torch_ceiling": {
+        "point": {
+          "position": [
+            0,
+            22,
+            -66.5
+          ],
+          "color": "#ffd499",
+          "intensity": 10,
+          "range": 7
         }
       },
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.08
+          "intensity": 0.12
         }
       }
     },
@@ -33744,11 +33780,11 @@
     "vignette": 0.58,
     "grain": 0.06,
     "msaa": 4,
-    "exposure": 1.35,
+    "exposure": 1.25,
     "grade": {
-      "contrast": 1.85,
-      "saturation": 0.7,
-      "temperature": 0.9,
+      "contrast": 1.9,
+      "saturation": 0.68,
+      "temperature": 0.88,
       "tint": 0,
       "split": 0
     }
