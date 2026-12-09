@@ -336,6 +336,15 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         range: 24,
       },
     },
+    // DEBUG: Light at EXACT camera position at t80 (from logging: 0.00, 20.20, -66.53)
+    chamber_debug_camera: {
+      point: {
+        position: [0, 20.2, -66.53] as Vec3, // Exact camera eye position at t80
+        color: "#ffffff" as Color, // Bright white
+        intensity: 200.0, // Extreme intensity
+        range: 40,
+      },
+    },
     // Minimal ambient for night - torch does the work
     ambient: {
       ambient: {

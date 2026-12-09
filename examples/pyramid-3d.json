@@ -33758,6 +33758,18 @@
           "range": 24
         }
       },
+      "chamber_debug_camera": {
+        "point": {
+          "position": [
+            0,
+            20.2,
+            -66.53
+          ],
+          "color": "#ffffff",
+          "intensity": 200,
+          "range": 40
+        }
+      },
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
