@@ -18,6 +18,7 @@ import {
   buildChamberInstanced,
 } from "./geometry-instanced.ts";
 import { batchInstances } from "./geometry-batched.ts";
+import { createCorridorSegmentMesh, createCorbelledGallerySegmentMesh } from "./geometry-corridor.ts";
 import { WORLD_LAYOUT, getCollisionBoxes } from "./world-layout.ts";
 import { applyPyramidLook, type PyramidLookContext } from "./look.ts";
 import {

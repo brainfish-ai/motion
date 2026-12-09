@@ -116,7 +116,7 @@ export function buildPassageInstanced(
   let instanceId = 0;
   
   while (along < len) {
-    const blockLen = 1.0 + (random() - 0.5) * 0.2; // 0.9-1.1m varied
+    const blockLen = 1.05 + (random() - 0.5) * 0.1; // 1.0-1.1m with overlap
     const t = along / len;
     
     const px = startPos[0] + dirX * along;
@@ -132,11 +132,11 @@ export function buildPassageInstanced(
       const tint: Color = material === "granite" ? `#${Math.floor(107*tintVar).toString(16).padStart(2,'0')}${Math.floor(82*tintVar).toString(16).padStart(2,'0')}${Math.floor(72*tintVar).toString(16).padStart(2,'0')}` as Color
         : `#${Math.floor(200*tintVar).toString(16).padStart(2,'0')}${Math.floor(184*tintVar).toString(16).padStart(2,'0')}${Math.floor(154*tintVar).toString(16).padStart(2,'0')}` as Color;
       
-      // Small rotation jitter (±2 degrees)
+      // Minimal rotation jitter to avoid gaps (±0.5 degrees)
       const rotJitter: Vec3 = [
-        (random() - 0.5) * 4,
-        (random() - 0.5) * 4,
-        (random() - 0.5) * 4,
+        (random() - 0.5) * 1.0,
+        (random() - 0.5) * 1.0,
+        (random() - 0.5) * 1.0,
       ];
       
       // Left wall
