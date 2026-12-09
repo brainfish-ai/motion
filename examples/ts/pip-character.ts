@@ -321,7 +321,7 @@ export const pipMaterials: Record<string, Material> = {
   brows: { color: "#52302a", roughness: 0.82, sheen: 0.15, sheen_color: "#8a6a5a" },
   eyes: { color: "#4a3228", roughness: 0.16, clearcoat: 1, clearcoat_roughness: 0.04, metalness: 0.02 },
   knit: { color: "#2f8f94", roughness: 0.98, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.42, map: { texture: "knit_teal_albedo", repeat: [8, 8] }, normal_map: { texture: "knit_teal_normal", repeat: [8, 8] }, normal_scale: 0.6, occlusion_map: { texture: "knit_teal_ao", repeat: [8, 8] } },
-  hat: { color: "#1d5c5e", roughness: 0.99, metalness: 0, sheen: 0, normal_map: { texture: "knit_teal_normal", repeat: [4, 4] }, normal_scale: 1.2 },
+  hat: { color: "#154446", roughness: 0.99, metalness: 0, sheen: 0, normal_map: { texture: "knit_teal_normal", repeat: [4, 4] }, normal_scale: 1.2 },
   pom: { color: "#f8ead0", roughness: 1, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.32 },
   sweater: { color: "#ffffff", roughness: 0.94, sheen: 0.88, sheen_color: "#ffffff", sheen_roughness: 0.48, map: { texture: "knit_orange_albedo", repeat: [6, 6] }, normal_map: { texture: "knit_orange_normal", repeat: [6, 6] }, normal_scale: 0.7, occlusion_map: { texture: "knit_orange_ao", repeat: [6, 6] } },
   denim: { color: "#ffffff", roughness: 0.88, sheen: 0.42, sheen_color: "#ffffff", sheen_roughness: 0.65, map: { texture: "denim_blue_albedo", repeat: [5, 5] }, normal_map: { texture: "denim_blue_normal", repeat: [5, 5] }, normal_scale: 0.5, occlusion_map: { texture: "denim_blue_ao", repeat: [5, 5] } },

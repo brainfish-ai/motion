@@ -1,0 +1,24 @@
+
+📸 Capturing pip...
+  ✓ Canvas loaded
+  ✓ Seeked to 1.8s
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+    at <anonymous> (/agent/repos/motion/capture-posters-clean.ts:68:35) {
+  log: [
+    '  - taking page screenshot',
+    '  - waiting for fonts to load...',
+    '  - fonts loaded'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.5
