@@ -63,16 +63,16 @@ export const scene = defineScene({
   },
   nodes: {
     scene1: {
-      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene1" }),
+      mesh: mesh({ model: { src: "/panoramas/panorama_mesh_01.glb" } }, { material: "scene1" }),
     },
     scene2: {
-      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene2" }),
+      mesh: mesh({ model: { src: "/panoramas/panorama_mesh_02.glb" } }, { material: "scene2" }),
     },
     scene3: {
-      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene3" }),
+      mesh: mesh({ model: { src: "/panoramas/panorama_mesh_03.glb" } }, { material: "scene3" }),
     },
     scene4: {
-      mesh: mesh({ sphere: { radius: 40, segments: 96 } }, { material: "scene4" }),
+      mesh: mesh({ model: { src: "/panoramas/panorama_mesh_04.glb" } }, { material: "scene4" }),
     },
   },
   state_machines: {
