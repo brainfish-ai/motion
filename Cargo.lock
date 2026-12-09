@@ -838,6 +838,7 @@ dependencies = [
  "jpeg-decoder",
  "motion-sdk-core",
  "motion-sdk-spec",
+ "naga",
  "png",
  "pollster",
  "serde_json",

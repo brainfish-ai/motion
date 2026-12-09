@@ -36,20 +36,14 @@ pub struct PathTracer {
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PathTraceUniforms {
     view_proj_inv: [[f32; 4]; 4], // 64 bytes
-    camera_pos: [f32; 4],         // 16 bytes
-    width: u32,
-    height: u32,
-    samples_per_pixel: u32,
-    max_bounces: u32, // 16 bytes total
-    num_triangles: u32,
-    num_lights: u32,
-    _padding0: [u32; 2], // 16 bytes total (WGSL needs vec4 alignment)
-    ambient: [f32; 4],   // 16 bytes
-    env_intensity: f32,
-    _padding1: [f32; 3], // 16 bytes total
-    _padding2: [f32; 4], // 16 bytes trailing padding
-    _padding3: [f32; 4], // 16 more for WGSL (176 bytes total)
+    camera_pos: [f32; 4],         // 16 bytes (xyz = pos, w unused)
+    params0: [u32; 4],            // 16 bytes (width, height, samples_per_pixel, max_bounces)
+    params1: [u32; 4],            // 16 bytes (num_triangles, num_lights, unused, unused)
+    ambient: [f32; 4],            // 16 bytes (rgb + intensity)
+    env_params: [f32; 4],         // 16 bytes (env_intensity, unused, unused, unused)
 }
+
+const _: () = assert!(std::mem::size_of::<PathTraceUniforms>() == 144);
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -314,18 +308,10 @@ impl PathTracer {
             let uniforms = PathTraceUniforms {
                 view_proj_inv: view_proj_inv.to_cols_array_2d(),
                 camera_pos: [camera_pos.x, camera_pos.y, camera_pos.z, 1.0],
-                width: self.width,
-                height: self.height,
-                samples_per_pixel: samples,
-                max_bounces: self.max_bounces,
-                num_triangles: 0,
-                num_lights: 0,
+                params0: [self.width, self.height, samples, self.max_bounces],
+                params1: [0, 0, 0, 0], // num_triangles, num_lights set during scene extract
                 ambient: [0.1, 0.1, 0.1, 1.0],
-                env_intensity: 1.0,
-                _padding0: [0, 0],
-                _padding1: [0.0; 3],
-                _padding2: [0.0; 4],
-                _padding3: [0.0; 4],
+                env_params: [1.0, 0.0, 0.0, 0.0],
             };
 
             queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));

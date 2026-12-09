@@ -7,18 +7,10 @@
 struct Uniforms {
     view_proj_inv: mat4x4<f32>,
     camera_pos: vec4<f32>,
-    width: u32,
-    height: u32,
-    samples_per_pixel: u32,
-    max_bounces: u32,
-    num_triangles: u32,
-    num_lights: u32,
-    _padding0: vec2<u32>,
+    params0: vec4<u32>,  // width, height, samples_per_pixel, max_bounces
+    params1: vec4<u32>,  // num_triangles, num_lights, unused, unused
     ambient: vec4<f32>,
-    env_intensity: f32,
-    _padding1: vec3<f32>,
-    _padding2: vec4<f32>,
-    _padding3: vec4<f32>,
+    env_params: vec4<f32>,  // env_intensity, unused, unused, unused
 }
 
 struct BvhNode {
@@ -292,11 +284,11 @@ fn trace_path(ray_in: Ray) -> vec3<f32> {
     var radiance = vec3(0.0);
     var throughput = vec3(1.0);
 
-    for (var bounce = 0u; bounce < uniforms.max_bounces; bounce++) {
+    for (var bounce = 0u; bounce < uniforms.params0.w; bounce++) {
         let hit = intersect_scene(ray);
 
         if (!hit.hit) {
-            radiance += throughput * uniforms.ambient.rgb * uniforms.env_intensity;
+            radiance += throughput * uniforms.ambient.rgb * uniforms.env_params.x;
             break;
         }
 
@@ -363,13 +355,13 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
 
     // Render multiple samples per pixel and average
     var accum = vec3f(0.0);
-    for (var s = 0u; s < uniforms.samples_per_pixel; s++) {
+    for (var s = 0u; s < uniforms.params0.z; s++) {
         // Re-initialize RNG for this sample
         init_rng(pixel, s);
         
         // Jitter the ray slightly for antialiasing
         let jitter = vec2f(rand_f32() - 0.5, rand_f32() - 0.5);
-        let jittered_uv = uv + jitter / vec2f(f32(uniforms.width), f32(uniforms.height));
+        let jittered_uv = uv + jitter / vec2f(f32(uniforms.params0.x), f32(uniforms.params0.y));
         
         let ndc = vec4f(jittered_uv * 2.0 - 1.0, 0.0, 1.0);
         let world = uniforms.view_proj_inv * ndc;
@@ -380,7 +372,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         
         accum += trace_path(ray);
     }
-    accum /= f32(uniforms.samples_per_pixel);
+    accum /= f32(uniforms.params0.z);
 
     // Simple Reinhard tone mapping + gamma
     let tone_mapped = accum / (accum + 1.0);

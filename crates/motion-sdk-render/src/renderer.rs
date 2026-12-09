@@ -1982,7 +1982,7 @@ impl Renderer {
             .map_err(|_| RenderError::PathTrace("readback channel closed".into()))?
             .map_err(|e| RenderError::PathTrace(format!("readback map failed: {e:?}")))?;
 
-        let mut data = vec![0u8; (width * height * 4) as usize];
+        let mut data = Vec::with_capacity((width * height * 4) as usize);
         {
             let view = slice
                 .get_mapped_range()
