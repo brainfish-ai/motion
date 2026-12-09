@@ -40,6 +40,8 @@ pub mod schema;
 #[cfg(feature = "authoring")]
 pub mod shader_graph_compiler;
 #[cfg(feature = "authoring")]
+pub mod shader_noise;
+#[cfg(feature = "authoring")]
 pub mod shape;
 pub mod shot;
 #[cfg(feature = "splat")]

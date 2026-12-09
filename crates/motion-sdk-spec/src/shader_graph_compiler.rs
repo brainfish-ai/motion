@@ -332,6 +332,16 @@ fn did_you_mean<'a>(input: &str, candidates: impl Iterator<Item = &'a str>) -> O
 pub fn compile_wgsl(graph: &ShaderGraph) -> Result<String, String> {
     let mut code = String::new();
 
+    // Add noise functions if any noise nodes are present
+    if graph
+        .nodes
+        .values()
+        .any(|n| matches!(n, ShaderNode::Noise(_)))
+    {
+        code.push_str(crate::shader_noise::WGSL_NOISE_FUNCTIONS);
+        code.push('\n');
+    }
+
     // Topologically sort nodes
     let sorted = match topological_sort(graph) {
         Ok(s) => s,
@@ -433,7 +443,7 @@ fn topological_sort(graph: &ShaderGraph) -> Result<Vec<String>, String> {
 }
 
 /// Convert a node to WGSL expression.
-fn node_to_wgsl(node: &ShaderNode, _graph: &ShaderGraph) -> String {
+fn node_to_wgsl(node: &ShaderNode, graph: &ShaderGraph) -> String {
     match node {
         ShaderNode::Input(i) => match i.input {
             InputKind::Uv => "v_uv".to_string(),
@@ -463,7 +473,48 @@ fn node_to_wgsl(node: &ShaderNode, _graph: &ShaderGraph) -> String {
             }
             MathOp::Sin { value } => format!("sin(n_{value})"),
         },
-        ShaderNode::Noise(_) => "0.5".to_string(), // Placeholder - full implementation needs noise functions
+        ShaderNode::Noise(n) => match &n.kind {
+            NoiseKind::Value { coord, scale, seed } => {
+                let coord_node = graph.nodes.get(coord);
+                let dim = coord_node
+                    .map(|n| n.output_type())
+                    .unwrap_or(NodeType::Vec2);
+                match dim {
+                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
+                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
+                    _ => "0.5".to_string(),
+                }
+            }
+            NoiseKind::Perlin { coord, scale, seed }
+            | NoiseKind::Voronoi { coord, scale, seed } => {
+                // Use value noise as a simple substitute for now
+                let coord_node = graph.nodes.get(coord);
+                let dim = coord_node
+                    .map(|n| n.output_type())
+                    .unwrap_or(NodeType::Vec2);
+                match dim {
+                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
+                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
+                    _ => "0.5".to_string(),
+                }
+            }
+            NoiseKind::Fbm {
+                coord,
+                scale,
+                octaves,
+                seed,
+            } => {
+                let coord_node = graph.nodes.get(coord);
+                let dim = coord_node
+                    .map(|n| n.output_type())
+                    .unwrap_or(NodeType::Vec2);
+                match dim {
+                    NodeType::Vec2 => format!("fbm_2d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
+                    NodeType::Vec3 => format!("fbm_3d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
+                    _ => "0.5".to_string(),
+                }
+            }
+        },
         ShaderNode::Color(c) => match &c.op {
             ColorOp::Ramp { colors, .. } => {
                 if colors.len() >= 2 {
@@ -524,7 +575,47 @@ fn node_to_glsl(node: &ShaderNode, _graph: &ShaderGraph) -> String {
             }
             MathOp::Sin { value } => format!("sin(n_{value})"),
         },
-        ShaderNode::Noise(_) => "0.5".to_string(), // Placeholder
+        ShaderNode::Noise(n) => match &n.kind {
+            NoiseKind::Value { coord, scale, seed } => {
+                let coord_node = _graph.nodes.get(coord);
+                let dim = coord_node
+                    .map(|n| n.output_type())
+                    .unwrap_or(NodeType::Vec2);
+                match dim {
+                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
+                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
+                    _ => "0.5".to_string(),
+                }
+            }
+            NoiseKind::Perlin { coord, scale, seed }
+            | NoiseKind::Voronoi { coord, scale, seed } => {
+                let coord_node = _graph.nodes.get(coord);
+                let dim = coord_node
+                    .map(|n| n.output_type())
+                    .unwrap_or(NodeType::Vec2);
+                match dim {
+                    NodeType::Vec2 => format!("value_noise_2d(n_{coord} * {scale}, {seed}u)"),
+                    NodeType::Vec3 => format!("value_noise_3d(n_{coord} * {scale}, {seed}u)"),
+                    _ => "0.5".to_string(),
+                }
+            }
+            NoiseKind::Fbm {
+                coord,
+                scale,
+                octaves,
+                seed,
+            } => {
+                let coord_node = _graph.nodes.get(coord);
+                let dim = coord_node
+                    .map(|n| n.output_type())
+                    .unwrap_or(NodeType::Vec2);
+                match dim {
+                    NodeType::Vec2 => format!("fbm_2d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
+                    NodeType::Vec3 => format!("fbm_3d(n_{coord} * {scale}, {octaves}u, {seed}u)"),
+                    _ => "0.5".to_string(),
+                }
+            }
+        },
         ShaderNode::Color(c) => match &c.op {
             ColorOp::Ramp { colors, .. } => {
                 if colors.len() >= 2 {
