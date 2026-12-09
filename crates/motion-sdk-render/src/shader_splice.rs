@@ -1,5 +1,7 @@
 //! Splice shader graph code into mesh shaders.
 
+#![cfg(feature = "shader-graph")]
+
 use std::collections::BTreeMap;
 
 /// Splice compiled shader graph code into the mesh fragment shader.

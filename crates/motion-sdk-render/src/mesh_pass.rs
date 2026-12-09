@@ -174,6 +174,7 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
 }
 
 /// Splice shader graph code into mesh source for materials that have compiled graphs.
+#[cfg(feature = "shader-graph")]
 pub(crate) fn splice_shader_graphs_into(
     src: &str,
     materials: &[(usize, &motion_sdk_spec::Material)],
@@ -182,7 +183,6 @@ pub(crate) fn splice_shader_graphs_into(
 
     // Extract compiled shader graphs from materials
     let mut graphs = BTreeMap::new();
-    #[cfg(feature = "shader-graph")]
     for (idx, mat) in materials.iter() {
         if let Some(ref graph) = mat.shader_graph {
             if let (Some(ref wgsl), Some(ref glsl)) = (&graph._wgsl, &graph._glsl) {
@@ -1841,11 +1841,11 @@ impl MeshPass {
             );
         }
         for (id, m) in &scene.materials {
-            let mat_index = self.materials.len();
             push(id.clone(), m, &mut self.materials);
             // Store materials with shader graphs for later splicing
             #[cfg(feature = "shader-graph")]
             if m.shader_graph.is_some() {
+                let mat_index = self.materials.len() - 1;
                 self.shader_graph_materials.push((mat_index, m.clone()));
             }
         }
