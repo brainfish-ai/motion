@@ -15,7 +15,7 @@ fn shader_graph_produces_pipeline() {
     motion_sdk_spec::shader_graph_cache::compile_shader_graphs(&mut scene);
 
     // Create a renderer - this will build pipelines with shader graph splicing
-    let Some(renderer) = common::renderer(&scene) else {
+    let Some(mut renderer) = common::renderer(&scene) else {
         return; // Skip if no GPU available (CI lavapipe will run this)
     };
 
