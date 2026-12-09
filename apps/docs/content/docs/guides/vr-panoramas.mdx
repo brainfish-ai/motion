@@ -1,0 +1,225 @@
+---
+title: VR Panoramas
+description: Turn 360° equirectangular panoramas with depth maps into immersive VR experiences with true stereo and head-motion parallax
+---
+
+Create immersive VR experiences from 360° panoramas enhanced with depth maps. Motion SDK renders them as depth-displaced geometry for true stereo vision and head-motion parallax, delivering a more realistic sense of presence than flat skybox panoramas.
+
+## Overview
+
+The VR panorama system takes two inputs:
+- **Color panorama**: 360° equirectangular image (8K or 4K JPG)
+- **Depth map**: Matching equirectangular depth (grayscale PNG, white=far, black=near)
+
+It generates a depth-displaced sphere mesh where each vertex is pushed inward or outward based on the depth map, creating 3D geometry that provides:
+- **True stereo**: Each eye sees slightly different parallax
+- **Head-motion parallax**: Small head movements reveal depth
+- **Spatial audio hooks**: Position sound sources in 3D space
+
+## Viewer Modes
+
+### WebXR (Quest, Vision Pro)
+The primary mode. Full 6DOF tracking with controllers and hand tracking through `@motion-sdk/core/xr`.
+
+```ts
+import { createXRPlayer, VRButton } from "@motion-sdk/core/xr";
+
+const player = await createXRPlayer(canvas, scene);
+document.body.append(VRButton(player));
+```
+
+### Phone (Gyroscope + Cardboard)
+Mobile VR mode with device orientation tracking. Optional side-by-side rendering for Google Cardboard viewers.
+
+```ts
+// Gyro controls are automatically available on mobile
+// Request permission for iOS 13+
+if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+  await DeviceOrientationEvent.requestPermission();
+}
+```
+
+### Desktop (Drag + Zoom)
+Mouse drag to look around, scroll wheel to adjust FOV.
+
+## Quick Start
+
+Create a panorama scene:
+
+```ts
+import { defineScene, mesh } from "@motion-sdk/scene";
+
+export default defineScene({
+  camera: {
+    position: [0, 1.6, 0], // Standing height in meters
+    target: [0, 1.6, -1],
+    fov: 75,
+  },
+  materials: {
+    pano: {
+      color: "#ffffff",
+      map: "/panorama.jpg",
+      unlit: true, // Panoramas are pre-lit photos
+      roughness: 0.9,
+    },
+  },
+  nodes: {
+    sphere: {
+      mesh: mesh(
+        { sphere: { radius: 10, segments: 64 } },
+        {
+          material: "pano",
+          double_sided: true, // View from inside
+        }
+      ),
+    },
+  },
+});
+```
+
+## Asset Format
+
+For best results, provide:
+
+### Color Panorama
+- **Resolution**: 8K (7680×3840) or 4K (4096×2048)
+- **Format**: JPEG, 85-95% quality
+- **Projection**: Equirectangular (0° = -180° longitude, center, 180°; 0 = south pole, center, north pole)
+- **Naming**: `panorama_color_01.jpg`, `panorama_color_02.jpg`, etc.
+
+### Depth Map
+- **Resolution**: Match color panorama
+- **Format**: PNG (grayscale) or 16-bit grayscale for precision
+- **Encoding**: White = far (10m+), black = near (0m), linear depth
+- **Naming**: `panorama_depth_01.png`, `panorama_depth_02.png`, etc.
+
+You can generate depth maps from panoramas using:
+- **Depth Anything V2** (Apache-2.0, commercially licensed)
+- **Marigold** depth estimation
+- **Manual painting** in Photoshop/GIMP for artistic control
+
+## Multiple Scenes
+
+Switch between panoramas with a state machine:
+
+```ts
+state_machines: {
+  switcher: {
+    initial: "scene1",
+    states: {
+      scene1: {
+        set: [
+          { target: "sphere1", property: "visible", value: true },
+          { target: "sphere2", property: "visible", value: false },
+        ],
+      },
+      scene2: {
+        set: [
+          { target: "sphere1", property: "visible", value: false },
+          { target: "sphere2", property: "visible", value: true },
+        ],
+      },
+    },
+    transitions: [
+      { from: "scene1", to: "scene2", trigger: { event: { name: "next" } }, duration: 0.5 },
+      { from: "scene2", to: "scene1", trigger: { event: { name: "prev" } }, duration: 0.5 },
+    ],
+  },
+}
+```
+
+## Progressive Loading
+
+Load low-resolution panoramas first, then swap in high-resolution:
+
+```ts
+// Initial load: 1K preview
+materials: {
+  pano: { map: "/panorama_1k.jpg" }
+}
+
+// After load: Upgrade to 8K
+player.patch({
+  op: "replace",
+  path: "/materials/pano/map",
+  value: "/panorama_8k.jpg"
+});
+```
+
+## Ambient Details
+
+Add gentle motion for depth cues:
+
+```ts
+nodes: {
+  particles: {
+    particles: {
+      count: 100,
+      lifetime: [15, 20],
+      velocity: { drift: [0.02, 0.05, 0.02] },
+      size: [0.01, 0.03],
+      color: "#ffffff",
+      opacity: [0.3, 0.6],
+      spawn: { sphere: { radius: 8 } },
+    },
+  },
+}
+```
+
+## Spatial Audio
+
+Position ambient sound in 3D space:
+
+```ts
+nodes: {
+  audio_nature: {
+    transform: { position: [5, 1, -3] },
+    sound: "/forest_ambience.wav",
+  },
+}
+```
+
+## Depth Displacement Details
+
+The panorama helper generates an icosphere (uniform quad distribution) with these features:
+- **Adaptive tessellation**: Denser triangles at depth discontinuities (edges, doorways)
+- **Seam handling**: Duplicates vertices at 0°/360° longitude to avoid UV wrapping artifacts
+- **Smooth normals**: Computed from averaged face normals for smooth shading
+
+Subdivision levels:
+- **3-4**: Low poly, fast (mobile)
+- **5-6**: High detail, recommended (desktop/Quest)
+- **7+**: Very dense, diminishing returns
+
+## Best Practices
+
+1. **Capture panoramas at eye height** (1.6m) for natural perspective
+2. **Keep the camera still** during capture - no rotation between exposures
+3. **Match lighting** between color and depth if captured separately
+4. **Test depth edges** - paint discontinuities sharply in the depth map
+5. **Provide multiple resolutions** for progressive loading
+6. **Use WebP** for better compression at high quality (Safari 16.4+)
+
+## Example Scene
+
+The full example with scene switching and all viewer modes is in [`examples/ts/vr-panoramas.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/vr-panoramas.ts). The playground serves it at `/vr-panoramas.html`.
+
+## Limitations
+
+- **No true 6DOF translation**: Head movement provides parallax within ~0.5m sphere, not full room-scale
+- **Depth estimation artifacts**: AI-generated depth maps can have incorrect edges
+- **Bundle size**: Each 8K panorama is 3-5 MB; plan loading strategy accordingly
+- **WebXR only on HTTPS**: Local testing needs `localhost` or a tunnel like ngrok
+
+## Future Enhancements
+
+- **Real-time depth displacement** via vertex shaders (saves CPU processing)
+- **Mesh optimization** at depth discontinuities (fewer triangles on flat surfaces)
+- **Multi-layer panoramas** for foreground/background separation
+- **Light probe extraction** from panoramas for dynamic object lighting
+
+## See Also
+
+- [WebXR](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/webxr.mdx) - WebXR setup and controllers
+- [Materials](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/materials.mdx) - Texture mapping
+- [Camera](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/camera.mdx) - Camera controls

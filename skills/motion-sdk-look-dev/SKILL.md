@@ -107,9 +107,34 @@ From `examples/viral-x-loop.json`: a dark gradient, a neon rim rig, an emissive 
 - **Splats too dark or off-palette.** `exposure`, `saturation` and `tint` on the `splats` node; they also fade into `environment.fog` like meshes.
 - **Emissive map shows nothing.** Set `emissive` too (`emissive_map_dark`).
 
+## VR Panoramas
+
+Turn 360° equirectangular photos with depth into immersive VR with true stereo and parallax. Panoramas are unlit (`"unlit": true`) since they're pre-lit photos. Place the camera at the capture height (typically 1.6m standing) inside a 10m radius sphere.
+
+```json
+{
+  "camera": { "position": [0, 1.6, 0], "target": [0, 1.6, -1], "fov": 75 },
+  "materials": {
+    "pano": { "map": "/panorama.jpg", "unlit": true, "roughness": 0.9 }
+  },
+  "nodes": {
+    "sphere": {
+      "mesh": {
+        "geometry": { "sphere": { "radius": 10, "segments": 64 } },
+        "material": "pano",
+        "double_sided": true
+      }
+    }
+  }
+}
+```
+
+**Assets**: 8K (7680×3840) or 4K (4096×2048) equirect JPG for color, matching PNG depth map (white=far, black=near). Estimate depth with Depth Anything V2 (Apache-2.0) or manual painting. See [VR Panoramas guide](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/vr-panoramas.mdx).
+
 ## Docs
 
 - [Materials](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/materials.mdx), [Textures](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/textures.mdx), [Lighting](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/lighting.mdx)
 - [Sky](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/sky.mdx), [Fog](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/fog.mdx), [Water](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/water.mdx), [Terrain](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/terrain.mdx), [Scatter](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/scatter.mdx)
 - [Post Effects](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/post.mdx)
-- Examples: `examples/city-block.json` (sky, lighting, shadows, shading), `examples/viral-x-loop.json` (neon rim rig, bloom)
+- [VR Panoramas](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/vr-panoramas.mdx)
+- Examples: `examples/city-block.json` (sky, lighting, shadows, shading), `examples/viral-x-loop.json` (neon rim rig, bloom), `examples/vr-panoramas.json` (360° panorama viewer)
