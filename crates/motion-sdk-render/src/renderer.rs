@@ -646,14 +646,7 @@ impl Renderer {
         // Everything below works on plain nodes: prefabs and repeats expanded.
         let scene = &*scene.expanded();
         #[cfg(feature = "path-trace")]
-        let (nodes_for_pt, materials_for_pt) = {
-            eprintln!(
-                "DEBUG with_gpu: expanded scene has {} nodes, {} materials",
-                scene.nodes.len(),
-                scene.materials.len()
-            );
-            (scene.nodes.clone(), scene.materials.clone())
-        };
+        let (nodes_for_pt, materials_for_pt) = (scene.nodes.clone(), scene.materials.clone());
         let format = match output {
             Output::Headless => crate::OUTPUT_FORMAT,
             Output::View(f) => f,
@@ -1870,19 +1863,10 @@ impl Renderer {
             materials: self.materials_scene.clone(),
             ..Default::default()
         };
-        eprintln!(
-            "DEBUG render_path_traced: scene has {} nodes, {} materials",
-            scene_for_extraction.nodes.len(),
-            scene_for_extraction.materials.len()
-        );
         let triangles = path_trace_scene::extract_triangles(
             &self.evaluator,
             &self.frame,
             &scene_for_extraction,
-        );
-        eprintln!(
-            "DEBUG render_path_traced: extracted {} triangles",
-            triangles.len()
         );
         let materials = path_trace_scene::extract_materials(&self.materials_scene);
 

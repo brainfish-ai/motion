@@ -15,23 +15,10 @@ pub fn extract_triangles(eval: &Evaluator, state: &FrameState, scene: &Scene) ->
     let mut triangles = Vec::new();
     let graph = eval.graph();
 
-    eprintln!(
-        "DEBUG: graph has {} nodes, scene has {} nodes",
-        graph.ids.len(),
-        scene.nodes.len()
-    );
-
     for (i, id) in graph.ids.iter().enumerate() {
-        eprintln!("DEBUG: checking node {} ({})", i, id);
         let Some(node_spec) = scene.nodes.get(id) else {
-            eprintln!("DEBUG: node {} not found in scene.nodes", id);
             continue;
         };
-        eprintln!(
-            "DEBUG: found node {}, has mesh: {}",
-            id,
-            node_spec.mesh.is_some()
-        );
 
         let Some(mesh_spec) = &node_spec.mesh else {
             continue;
