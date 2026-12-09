@@ -1712,17 +1712,6 @@
           ],
           "description": "Average subframes for motion blur (off by default)."
         },
-        "path_trace": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PathTrace"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Progressive path tracing for physically accurate global illumination\n(native/CLI only; slower but realistic reflections, refractions, DOF)."
-        },
         "preset": {
           "anyOf": [
             {
@@ -4898,34 +4887,6 @@
         "path",
         "count"
       ],
-      "type": "object"
-    },
-    "PathTrace": {
-      "additionalProperties": false,
-      "description": "Progressive path tracing for high-quality offline rendering with physically\naccurate global illumination. Renders with a compute path tracer that\ntraces light rays through the scene, accumulating samples for realism.",
-      "properties": {
-        "denoise": {
-          "default": false,
-          "description": "Denoise the accumulated result (reduces noise at lower sample counts).",
-          "type": "boolean"
-        },
-        "max_bounces": {
-          "default": 8,
-          "description": "Maximum light bounces per ray (higher = more realistic indirect light).",
-          "format": "uint32",
-          "maximum": 32,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "samples": {
-          "default": 256,
-          "description": "Samples per pixel accumulated before the frame is complete.",
-          "format": "uint32",
-          "maximum": 8192,
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
       "type": "object"
     },
     "Physics": {
