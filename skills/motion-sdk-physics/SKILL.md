@@ -104,6 +104,7 @@ Pass `{ physics: true }` if an agent will stream bodies into a scene that starts
 - Real sizes and masses: metres and kilograms. A 1 m crate is mass 1 to 5; a wrecking ball 30+.
 - Separate stacked boxes by a hair (1.02 spacing) so they don't start interpenetrating and explode.
 - Give the hero hit a clear camera angle and enough duration (4 to 6 s) for the pile to settle.
+- React to a baked hit (a marble lands in a bin, a ball reaches the floor) with a state-machine `contact` trigger: `{"contact": {"a": "marble13", "b": "bin3"}}`. It reads the baked poses, so it fires the same way every run. Use `contact`, not `overlap`: resting bodies touch without interpenetrating.
 - Need interactive, per-frame physics driven by your own engine? Use runtime overrides (`player.setTransforms`) and keep the simulation in your code.
 
 ## Check

@@ -196,18 +196,18 @@ export const prompts = [
   // Game prototypes
   {
     id: "lane-runner", category: "games", title: "Three-lane runner",
-    summary: "Arrow keys change lane while bone blocks stream toward a vermilion player on an ink road.",
-    interactive: "Click the preview, then use the left and right arrow keys.",
+    summary: "Arrow keys change lane to dodge bone blocks streaming toward a vermilion player; a block that reaches it costs one of three lives.",
+    interactive: "Click the preview, then use the left and right arrow keys to dodge. Three hits end the run; press Enter to restart.",
     brief: {
       scene: "A long three-lane road running away from the camera on an ink floor, marked by four thin stone lines. The player is a vermilion rounded box near the camera. Matte bone blocks (#d9d3c7) stream toward the player down each lane at different speeds and never stop.",
       look: "Ink background with ink fog so the road dissolves into the distance. The shared rig with soft shadows under every block.",
       camera: "Landscape 1280 x 720, 38 degree lens (wider than usual so the lanes read), behind and above the player, locked.",
-      motion: "Blocks are path-follower instances on one looping path per lane. A state machine with states left, mid and right moves the player one lane per ArrowLeft or ArrowRight with a snappy spring.",
-      details: "Use state_machines with key triggers, not per-frame code. Keep the player on the same z position. No collision logic is needed.",
+      motion: "Blocks are path-follower instances on one looping path per lane, each copy with a 1.2 m box collider (instances.path.collider). A state machine with states left, mid and right moves the player one lane per ArrowLeft or ArrowRight with a snappy spring.",
+      details: "Use state_machines, not per-frame code. Keep the player on the same z position. Hits: a second machine counts three lives with states run3, hit2, run2, hit1, run1 and over; an overlap trigger between the player and the crates group (the three lane nodes parented under it) moves it to the next hit state, an after trigger of 1 second returns to running (no second hit while it shows), and the third hit goes to over. Hit states squash the player and tint it bone with a centred HIT label; mono labels show the lives top right and GAME OVER / PRESS ENTER at the end; Enter restarts at run3.",
       avoid: "Sky gradients, golden-hour lighting, spark trails, green players, orange crates.",
     },
-    result: "An endless runner toy in three colours where the arrow keys swap lanes with a springy slide.",
-    features: ["State machine key triggers", "Path followers", "Instances", "Fog"], aspect: 16 / 9, still: 3,
+    result: "An endless runner in three colours: the arrow keys swap lanes with a springy slide, blocks that reach the player cost a life, and three hits end the run.",
+    features: ["State machine key triggers", "Overlap triggers", "Path colliders", "Path followers", "Instances", "Fog"], aspect: 16 / 9, still: 3,
   },
   {
     id: "click-orb-collector", category: "games", title: "Click to pop orbs",

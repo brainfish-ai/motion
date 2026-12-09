@@ -25,7 +25,7 @@ description: Curves for nodes to follow, traffic that queues at lights, crowds, 
 
 ## Crowds and Traffic
 
-`"instances": {"path": {...}}` puts `count` copies on one path in a single draw call, with `speed`, `speed_jitter`, `spread`, `lateral`, per-copy `colors` and the same `stops`.
+`"instances": {"path": {...}}` puts `count` copies on one path in a single draw call, with `speed`, `speed_jitter`, `spread`, `lateral`, per-copy `colors` and the same `stops`. Add `collider` (a `box`, `sphere` or `capsule`, as for `body.shape`) to let [`overlap` and `contact` triggers](/docs/features/state-machines#collisions-overlap-and-contact) test each copy.
 
 ## Signals
 
