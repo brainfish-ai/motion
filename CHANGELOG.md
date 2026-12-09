@@ -2,6 +2,22 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.1.8 (2026-12-09)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.1.8 on npm. This release makes the Pyramid torch walk playable on phones and adds demo GIFs to the README. No engine, spec or API changes: existing scenes render as in 0.1.7.
+
+### Fixed: touch controls for the Pyramid torch walk (#185, #187)
+
+- On touch screens (`pointer: coarse`) the walk demo shows an on-screen arrow pad in the picture's lower-left: dark translucent keycaps that turn amber while held. Press and hold to walk and turn, with the same movement rules as the arrow keys. Each key follows its own finger, so you can hold one and drag with another to look, and keys release on touch cancel, page hide and blur so they can't stick.
+- One-finger drag on the picture looks around. The bar's buttons are thumb-sized, and the hint reads "Drag to look · Pad to walk", with a tip to turn a phone sideways in portrait. Safe-area insets are respected.
+- In expanded view on a touch screen, the controls collapse to one compact row in the top-right, so nothing covers the pad.
+- The Sound button starts the audio inside the tap, so mobile autoplay rules can't block it. `?renderer=webgl2` or `?renderer=webgpu` on a demo page forces a backend, for comparing on a device.
+- Desktop is unchanged.
+
+### Docs: demo GIFs in the README (#186)
+
+- The README opens with a 2x2 grid of looping demo GIFs (`assets/demos/`).
+
 ## 0.1.7 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.7 on npm. This release adds the Pyramid torch walk demo to /demos. No engine, spec or API changes: existing scenes render as in 0.1.6.
