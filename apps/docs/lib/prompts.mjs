@@ -232,7 +232,7 @@ export const prompts = [
       look: "Warm grey sweep background and floor (#b7b1a6, floor #8a867d) with matching fog at density 0.01, the shared rig, soft peg shadows on the board, studio reflections for the metal.",
       camera: "Portrait 1080 x 1350, 32 degree lens, straight on, locked, framing the whole board inside the margin.",
       motion: "Rigid-body physics: pegs, walls and dividers are static; marbles are dynamic with bounce 0.45, low friction and a start time each.",
-      details: "Pegs are cylinders rotated to face the camera. Keep every body at the top level. Spread release x positions with a deterministic formula, not Math.random.",
+      details: "Pegs are cylinders rotated to face the camera, each with a capsule collider so marbles roll off them. Keep every body at the top level. Add an invisible static box pane in front of the walls so no marble can leave the board towards the camera. Marbles hang above the board until their start time, so give each a spot of its own (eight columns 0.9 apart, three rows 0.5 apart, in a fixed shuffled order) and never let two overlap, or they are thrown apart at the start. No Math.random.",
       avoid: "Ink-black pegs and marbles, grey cardboard boards, navy panels, rainbow marbles.",
     },
     result: "A 10 second pachinko run in wood, brass and steel that always plays out the same way.",
