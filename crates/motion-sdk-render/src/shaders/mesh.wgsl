@@ -729,9 +729,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> FsOut {
         let fl = normalize(face);
         n = select(-fl, fl, dot(fl, v) >= 0.0);
     }
-    let o = matte(in, n, base, opacity, emissive, max(shading, 1.0));
-    // Additive: premultiplied colour with zero coverage adds light.
-    return vec4<f32>(o.rgb, o.a * coverage(mat.tex.z));
+    return matte(in, n, base, opacity, emissive, max(shading, 1.0));
 }
 
 @fragment
