@@ -29,13 +29,9 @@ export interface PyramidLookContext {
   quality: "high" | "low";
 }
 
-// Asset paths - textures should be served from public/examples/pyramid-3d/assets/
-// or the docs app's equivalent. STREAM A should ensure these paths are accessible.
+// Asset paths - textures served from examples/ts/pyramid-3d/assets/
+// Update this path based on how the docs app serves demo assets
 const ASSETS = "/examples/pyramid-3d/assets";
-
-// NOTE: The texture files referenced below are PLACEHOLDERS and must be replaced
-// with actual CC0 PBR texture sets. See assets/README.md for requirements.
-// The scene will work with solid colors if textures are missing, but won't look cinematic.
 
 /**
  * Apply cinematic torch-lit look to the pyramid scene.
@@ -62,29 +58,30 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
 }
 
 function setupMaterials(scene: Scene, quality: "high" | "low"): void {
-  const textureSize = quality === "high" ? 2048 : 1024;
+  const tier = quality === "high" ? "1k" : "512";
   
-  // Weathered limestone: warm tan with erosion
+  // Real CC0 PBR textures from ambientCG
   scene.textures = {
     ...scene.textures,
-    limestone_albedo: { src: `${ASSETS}/limestone_albedo.jpg`, size: textureSize },
-    limestone_normal: { src: `${ASSETS}/limestone_normal.jpg`, size: textureSize },
-    limestone_roughness: { src: `${ASSETS}/limestone_roughness.jpg`, size: textureSize },
-    limestone_ao: { src: `${ASSETS}/limestone_ao.jpg`, size: textureSize },
+    // Weathered limestone (Rock035)
+    limestone_albedo: { src: `${ASSETS}/limestone/limestone_albedo_${tier}.jpg` },
+    limestone_normal: { src: `${ASSETS}/limestone/limestone_normal_${tier}.jpg` },
+    limestone_roughness: { src: `${ASSETS}/limestone/limestone_roughness_${tier}.jpg` },
+    limestone_ao: { src: `${ASSETS}/limestone/limestone_ao_${tier}.jpg` },
     
-    // Rough-dressed granite: darker, coarser
-    granite_albedo: { src: `${ASSETS}/granite_albedo.jpg`, size: textureSize },
-    granite_normal: { src: `${ASSETS}/granite_normal.jpg`, size: textureSize },
-    granite_roughness: { src: `${ASSETS}/granite_roughness.jpg`, size: textureSize },
-    granite_ao: { src: `${ASSETS}/granite_ao.jpg`, size: textureSize },
+    // Rough granite (Rock020)
+    granite_albedo: { src: `${ASSETS}/granite/granite_albedo_${tier}.jpg` },
+    granite_normal: { src: `${ASSETS}/granite/granite_normal_${tier}.jpg` },
+    granite_roughness: { src: `${ASSETS}/granite/granite_roughness_${tier}.jpg` },
+    granite_ao: { src: `${ASSETS}/granite/granite_ao_${tier}.jpg` },
     
-    // Sandy floor
-    sand_albedo: { src: `${ASSETS}/sand_albedo.jpg`, size: textureSize },
-    sand_normal: { src: `${ASSETS}/sand_normal.jpg`, size: textureSize },
-    sand_roughness: { src: `${ASSETS}/sand_roughness.jpg`, size: textureSize },
+    // Desert sand (Ground054)
+    sand_albedo: { src: `${ASSETS}/sand/sand_albedo_${tier}.jpg` },
+    sand_normal: { src: `${ASSETS}/sand/sand_normal_${tier}.jpg` },
+    sand_roughness: { src: `${ASSETS}/sand/sand_roughness_${tier}.jpg` },
     
-    // Torch flame sprite (animated)
-    torch_flame: { src: `${ASSETS}/flame.jpg`, size: 512 },
+    // Procedural flame sprite (2x2 flipbook)
+    torch_flame: { src: `${ASSETS}/flame.jpg` },
   };
   
   scene.materials = {
