@@ -1,3 +1,6 @@
+#![cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+#![allow(dead_code, unused_imports)]
+
 //! Smoke test for path tracing on lavapipe CI.
 //! Validates silhouette and luminance against raster baseline using hit-buffer masks.
 

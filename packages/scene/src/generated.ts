@@ -1117,6 +1117,11 @@ export interface ExportTarget {
    * Average subframes for motion blur (off by default).
    */
   motion_blur?: MotionBlur | null;
+  /**
+   * Progressive path tracing for physically accurate global illumination
+   * (native/CLI only; slower but realistic reflections, refractions, DOF).
+   */
+  path_trace?: PathTrace | null;
   preset?: ExportPreset | null;
   /**
    * @default "high"
@@ -3193,6 +3198,35 @@ export interface PathInstances {
    */
   spread?: number;
   stops?: Stop[];
+}
+
+/**
+ * Progressive path tracing for high-quality offline rendering with physically
+ * accurate global illumination. Renders with a compute path tracer that
+ * traces light rays through the scene, accumulating samples for realism.
+ */
+export interface PathTrace {
+  /**
+   * Denoise the accumulated result (reduces noise at lower sample counts).
+   * @default false
+   */
+  denoise?: boolean;
+  /**
+   * Maximum light bounces per ray (higher = more realistic indirect light).
+   *
+   * Range: min 1, max 32.
+   * Integer.
+   * @default 8
+   */
+  max_bounces?: number;
+  /**
+   * Samples per pixel accumulated before the frame is complete.
+   *
+   * Range: min 1, max 8192.
+   * Integer.
+   * @default 256
+   */
+  samples?: number;
 }
 
 /**
