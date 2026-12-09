@@ -38,8 +38,8 @@ const hasGyro = "DeviceOrientationEvent" in window;
 
 async function main() {
   console.log("Scene JSON:", JSON.stringify(scene).substring(0, 500));
-  console.log("Scene materials:", Object.keys(scene.materials));
-  console.log("Scene nodes:", Object.keys(scene.nodes));
+  console.log("Scene materials:", Object.keys(scene.materials || {}));
+  console.log("Scene nodes:", Object.keys(scene.nodes || {}));
   
   // Check if WebXR is supported
   const xrSupported = await isXRSupported();
@@ -62,7 +62,6 @@ async function main() {
     try {
       player = await createXRPlayer(canvas, scene as object, {
         backend,
-        authoring: true,
         onFrame: updateFrame,
       });
       // Add VR button for XR-capable browsers
@@ -237,8 +236,8 @@ function updateCamera() {
   // Camera position (no automatic head-bob - causes VR sickness)
   // Parallax comes only from real head movement (WebXR 6DoF) or mouse offset on desktop
   const camPos: [number, number, number] = [
-    cameraOffset[0] + mouseParallaxX,
-    cameraOffset[1] + mouseParallaxY,
+    cameraOffset[0],
+    cameraOffset[1],
     cameraOffset[2]
   ];
   const target: [number, number, number] = [camPos[0] + x, camPos[1] + y, camPos[2] + z];
