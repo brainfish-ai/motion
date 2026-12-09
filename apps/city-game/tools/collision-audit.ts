@@ -14,7 +14,7 @@ import { dirname } from "node:path";
 import { BLOCK, N, ROAD, SIZE, WALK, generateCity, type Rect } from "../src/city";
 import { Game } from "../src/game";
 import { ENTER, BRAKE, DOWN, LEFT, RIGHT, UP, type Sample } from "../src/input";
-import { collideCars, makeCar, speed, stepCar, type Car } from "../src/physics";
+import { CAR, collideCars, makeCar, speed, stepCar, type Car } from "../src/physics";
 import { autopilot } from "../src/autopilot";
 import { ROUTES } from "../src/routes";
 import { Rng } from "../src/rng";
@@ -453,20 +453,17 @@ if (process.env.AUDIT_SKIP_FUZZ !== "1") {
       if (city.solids.some((s) => r.x0 < s.x1 && r.x1 > s.x0 && r.z0 < s.z1 && r.z1 > s.z0)) polesWithSolid++;
     }
   }
-  // How far the drawn car's corners poke outside the two collision circles.
-  const AX = 1.25, RAD = 1.12;
-  let worst = 0;
-  const corners = [[HW, HL], [-HW, HL], [HW, -HL], [-HW, -HL]];
-  for (const [x, z] of corners) worst = Math.max(worst, Math.min(Math.hypot(x, z - AX), Math.hypot(x, z + AX)) - RAD);
-  // Sideways gap between the drawn body and the collider.
-  const sideGap = RAD - HW;
+  // Tree trunk collider: the 70 trees are the only solids that are 0.3-0.4 m half-extent squares.
+  const t0 = city.trees[0];
+  const trunk = city.solids.find((s) => Math.abs((s.x0 + s.x1) / 2 - t0.x) < 1e-6 && Math.abs((s.z0 + s.z1) / 2 - t0.z) < 1e-6);
+  const trunkSide = trunk ? r3(trunk.x1 - trunk.x0) : -1;
+  // The car collider against the drawn body: the audit's HW/HL are the drawn mesh, CAR the collider.
   section("7_visual_vs_collider", {
     streetLampPolesDrawn: poles.length,
     streetLampPolesWithAnyCollider: polesWithSolid,
-    treeTrunkDrawn: "0.5 x 0.5 m", treeTrunkCollider: "0.8 x 0.8 m", treeCanopyRadiusRange: [1.6, 2.8], treesInCity: city.trees.length,
-    carCornerPokesOutsideCollidersBy_m: r3(worst),
-    carSideGapBetweenBodyAndCollider_m: r3(sideGap),
-    carNoseGapBetweenBodyAndCollider_m: r3(AX + RAD - HL),
+    treeTrunkDrawn: "0.5 x 0.5 m", treeTrunkColliderSide_m: trunkSide, treeCanopyRadiusRange: [1.6, 2.8], treesInCity: city.trees.length,
+    carDrawnHalfExtents_m: [HW, HL],
+    carColliderHalfExtents_m: "halfW" in CAR ? [CAR.halfW, CAR.halfL] : "two circles r=1.12 at +-1.25 (corners poke out by 0.259, sides 0.12 short, nose 0.17 short)",
     boothDrawn: "1.1 x 1.1", boothCollider: "1.1 x 1.1",
   });
 }

@@ -8,7 +8,7 @@ import type { Color } from "@motion-sdk/scene";
 import { Rng } from "./rng";
 
 /** Half width of a tree-trunk collider and of a lamp-post collider, metres. */
-export const TRUNK = 0.3;
+export const TRUNK = 0.25;
 export const POST = 0.12;
 
 /** Where a block's four street lamps stand (shared by the scene and the colliders). */
