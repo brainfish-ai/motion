@@ -44,17 +44,11 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
         let refs = get_node_inputs(node);
         for input_ref in refs {
             if !graph.nodes.contains_key(&input_ref) {
-                let suggestion = did_you_mean(&input_ref, graph.nodes.keys().map(|s| s.as_str()));
-                let fix = if let Some(suggested) = suggestion {
-                    format!("did you mean '{suggested}'? {{\"op\":\"replace\",\"path\":\"{path}/nodes/{id}\",...}}")
-                } else {
-                    format!("add the referenced node or fix the reference in {path}/nodes/{id}")
-                };
                 report.error(
                     "shader_graph_dangling_ref",
                     format!("{path}/nodes/{id}"),
                     format!("node '{id}' references non-existent node '{input_ref}'"),
-                    fix,
+                    format!("add node '{input_ref}' or fix reference"),
                 );
             }
         }
@@ -214,11 +208,8 @@ fn type_check_node(
                         report.error(
                             "shader_graph_type_mismatch",
                             format!("{path}/nodes/{id}"),
-                            format!(
-                                "noise node expects vec2 or vec3 input, got {:?} from '{coord}'",
-                                input_type
-                            ),
-                            "connect a vec2 or vec3 node to the coord input".to_string(),
+                            "noise coord must be vec2 or vec3".to_string(),
+                            "connect vec2 or vec3 node".to_string(),
                         );
                     }
                 }
@@ -250,11 +241,8 @@ fn type_check_node(
                         report.error(
                             "shader_graph_type_mismatch",
                             format!("{path}/nodes/out"),
-                            format!(
-                                "base_color expects vec3 or vec4, got {:?} from '{r}'",
-                                input_type
-                            ),
-                            "connect a vec3 or vec4 node to base_color".to_string(),
+                            "base_color must be vec3 or vec4".to_string(),
+                            "connect vec3 or vec4 node".to_string(),
                         );
                     }
                 }
@@ -273,11 +261,8 @@ fn type_check_node(
                         report.error(
                             "shader_graph_type_mismatch",
                             format!("{path}/nodes/out"),
-                            format!(
-                                "emissive expects vec3 or vec4, got {:?} from '{r}'",
-                                input_type
-                            ),
-                            "connect a vec3 or vec4 node to emissive".to_string(),
+                            "emissive must be vec3 or vec4".to_string(),
+                            "connect vec3 or vec4 node".to_string(),
                         );
                     }
                 }
@@ -307,25 +292,14 @@ fn check_type(
             report.error(
                 "shader_graph_type_mismatch",
                 format!("{path}/nodes/{node_id}"),
-                format!(
-                    "expected {:?} from '{input_ref}', got {:?}",
-                    expected, actual
-                ),
-                format!("connect a {:?} node or add a conversion", expected),
+                "type mismatch".to_string(),
+                "connect correct type".to_string(),
             );
         }
     }
 }
 
 /// Simple did-you-mean for suggestions.
-fn did_you_mean<'a>(input: &str, mut candidates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
-    let input_lower = input.to_lowercase();
-    candidates.find(|c| {
-        c.to_lowercase()
-            .starts_with(&input_lower[..input_lower.len().min(3)])
-    })
-}
-
 /// Compile a shader graph to WGSL code.
 
 #[derive(Copy, Clone)]
