@@ -10,6 +10,7 @@ Hand-authored examples whose source images were generated with Nano Banana 3, ea
 
 - **Relit room** (`examples/ts/relit-room.ts`): one generated workshop photo on a single flat plane, with the normal map and roughness map Nano Banana 3 drew from it (`normal_map`, `metallic_roughness_map`). A warm point light sweeps across it and the camera pushes in and back out in a 10 s loop. `examples/gen/gen_relit_room_maps.py` packs the maps.
 - **Depth lane** (`examples/ts/depth-lane.ts`): a generated hillside lane and the depth map drawn from it, which `examples/gen/gen_depth_lane_mesh.py` turns into a displaced 192 x 108 glTF grid. The camera drifts and pushes in under a sweeping spot light in a 12 s loop. It is one depth layer, so the camera stays close to the capture view.
+- **Layered puppet** (`examples/ts/layered-puppet.ts`): one generated character drawn as five separate parts (one Nano Banana 3 edit per part, not its native layer output) on planes at different depths, parented to a five-bone node rig (hips, chest, head, two shoulders). She breathes and tilts her head while the camera arcs 50 degrees, and the layers slide apart in depth mid-loop. `examples/gen/gen_layered_puppet_parts.py` keys and crops the parts.
 
 ## 0.1.4 (2026-12-09)
 
