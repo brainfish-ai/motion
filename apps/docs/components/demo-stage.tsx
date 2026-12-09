@@ -10,6 +10,7 @@ import { morphTweener, pointerFollow, runAction, type ActionsConfig, type Pointe
 import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
 import { track } from "@/lib/analytics"
 import { walkControls, type WalkConfig, type WalkControls } from "@/lib/walk"
+import { WalkPad } from "@/components/walk-pad"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
@@ -193,6 +194,15 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   // Walk mode (demos with `walk`): the first drag or key hands the camera over.
   const walk = useRef<WalkControls | null>(null)
   const [walking, setWalking] = useState(false)
+  // Touch screens (phones and tablets) get an on-screen walk pad and a touch hint.
+  const [touchUi, setTouchUi] = useState(false)
+  useEffect(() => {
+    const mq = matchMedia("(pointer: coarse)")
+    const update = () => setTouchUi(mq.matches)
+    update()
+    mq.addEventListener("change", update)
+    return () => mq.removeEventListener("change", update)
+  }, [])
   async function attachWalk(demo: DemoCard) {
     const current = generation.current
     const cfg: WalkConfig | null = await fetch(`/demos/${demo.id}.walk.json`).then((r) => (r.ok ? r.json() : null))
@@ -364,6 +374,8 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       const instance = await createPlayer(canvas.current, json, {
         // Showcase demos are made to be zoomed into: render at up to 2x.
         autoplay: false, audio: false, maxPixelRatio: demo.orbit ? 2 : 1.5,
+        // ?renderer=webgl2 (or webgpu) forces a backend, to compare on a device.
+        ...(["webgl2", "webgpu"].includes(new URLSearchParams(location.search).get("renderer") ?? "") ? { backend: new URLSearchParams(location.search).get("renderer") as "webgl2" | "webgpu" } : {}),
         onError: (message) => setStatus(`Renderer: ${message}`),
       })
       if (current !== generation.current) { instance.destroy(); return }
@@ -516,7 +528,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         </button>)}
       </div>
     </nav>
-    <div ref={stage} className="demo demos-stage" data-expanded={fs.expanded ? fs.mode : undefined} data-idle={fs.expanded && idle ? "true" : undefined} data-resolution={res || undefined} onPointerEnter={() => { hover.current = true }} onPointerLeave={() => { hover.current = false }}>
+    <div ref={stage} className="demo demos-stage" data-walk={shown?.walk ? "true" : undefined} data-expanded={fs.expanded ? fs.mode : undefined} data-idle={fs.expanded && idle ? "true" : undefined} data-resolution={res || undefined} onPointerEnter={() => { hover.current = true }} onPointerLeave={() => { hover.current = false }}>
       <div className="demo-viewport" ref={viewport} style={{ ["--aspect" as string]: String(aspect), ["--scene-bg" as string]: sceneBg ?? "#0b0d12" }}>
         <div className="demo-stage" style={{ aspectRatio: aspect }}>
           {shown && <img className="demo-poster" src={shown.poster} alt="" aria-hidden="true" style={{ opacity: ready ? 0 : 1 }} />}
@@ -534,9 +546,10 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
             </button>
           </div>
         </div>
+        {shown?.walk && touchUi && ready && <WalkPad onPress={(key, on) => walk.current?.press(key, on)} />}
       </div>
       <div className="demo-bar demo-hud">
-        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
+        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
         {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
           {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
@@ -544,12 +557,14 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         {actionCfg && <div className="demo-views" role="group" aria-label="Mood">
           {actionCfg.list.map((a, i) => <button key={a.label} type="button" className="button" aria-pressed={actionAt === i} aria-keyshortcuts={a.key} title={a.key ? `${a.label} (${a.key})` : a.label} disabled={!ready} onClick={() => pickAction(i)}>{a.label}</button>)}
         </div>}
-        {shown?.walk && <div className="demo-views" role="group" aria-label="Walk">
-          <button type="button" className="button" disabled={!ready} onPointerDown={() => walk.current?.push(-1)} onPointerUp={() => walk.current?.push(0)} onPointerLeave={() => walk.current?.push(0)}>Back</button>
-          <button type="button" className="button" disabled={!ready} onPointerDown={() => walk.current?.push(1)} onPointerUp={() => walk.current?.push(0)} onPointerLeave={() => walk.current?.push(0)}>Walk</button>
+        {shown?.walk && !touchUi && <div className="demo-views" role="group" aria-label="Walk">
+          <button type="button" className="button" disabled={!ready} onPointerDown={() => walk.current?.push(-1)} onPointerUp={() => walk.current?.push(0)} onPointerLeave={() => walk.current?.push(0)} onPointerCancel={() => walk.current?.push(0)}>Back</button>
+          <button type="button" className="button" disabled={!ready} onPointerDown={() => walk.current?.push(1)} onPointerUp={() => walk.current?.push(0)} onPointerLeave={() => walk.current?.push(0)} onPointerCancel={() => walk.current?.push(0)}>Walk</button>
           {walking && <button type="button" className="button" onClick={guided}>Guided walk</button>}
         </div>}
-        {shown?.hint && <span className="muted demo-hint demo-views">{shown.hint}</span>}
+        {shown?.walk && touchUi && walking && <div className="demo-views" role="group" aria-label="Walk"><button type="button" className="button" onClick={guided}>Guided walk</button></div>}
+        {shown?.hint && <span className="muted demo-hint demo-views">{shown.walk && touchUi ? "Drag to look · Pad to walk" : shown.hint}</span>}
+        {shown?.walk && touchUi && <span className="muted demo-hint demo-views demo-rotate">Tip: turn your phone sideways for a bigger picture</span>}
         {shown?.gaze && <div className="demo-views" role="group" aria-label="Eyes">
           {tiltAvailable && <button type="button" className="button" aria-pressed={tiltOn} disabled={!ready} onClick={() => void toggleTilt()}>{tiltOn ? "Tilt on" : "Use phone tilt"}</button>}
           <span className="muted demo-hint">Move your mouse, or touch and drag on the picture: her eyes follow you</span>

@@ -42,8 +42,14 @@ export interface WalkControls {
   dispose(): void
   /** Step along the route (for on-screen buttons): +1 forward, -1 back, 0 stop. */
   push(dir: -1 | 0 | 1): void
+  /** On-screen arrow pad: press or release an arrow key's movement (same rules as the keyboard). */
+  press(key: PadKey, down: boolean): void
+  /** Let go of every pad and button press (the pad unmounts, the page loses focus). */
+  releaseAll(): void
   stage(): number
 }
+
+export type PadKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight"
 
 const OVERRIDE_LEN = 10
 const D = Math.PI / 180
@@ -64,6 +70,9 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
   let fwd = 0, strafe = 0, button: -1 | 0 | 1 = 0
   let taken = false
   const keys = new Set<string>()
+  // Pad presses are kept apart from the keyboard's so a key release can't cancel a held pad button.
+  const padKeys = new Set<string>()
+  const held = (k: string, alt?: string) => keys.has(k) || padKeys.has(k) || (alt !== undefined && keys.has(alt))
   // Start from where the scripted walk is when the reader takes over.
   const take = () => {
     if (taken) return
@@ -116,10 +125,10 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
     const dt = Math.min(0.2, (now - prev) / 1000) // generous cap: slow software-GL frames still walk at the right speed
     prev = now
     if (!taken) return
-    fwd = (keys.has("ArrowUp") || keys.has("w") ? 1 : 0) - (keys.has("ArrowDown") || keys.has("s") ? 1 : 0) + button
+    fwd = (held("ArrowUp", "w") ? 1 : 0) - (held("ArrowDown", "s") ? 1 : 0) + button
     strafe = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0)
     // Left and right arrows turn; A and D step sideways.
-    const turn = (keys.has("ArrowLeft") ? 1 : 0) - (keys.has("ArrowRight") ? 1 : 0)
+    const turn = (held("ArrowLeft") ? 1 : 0) - (held("ArrowRight") ? 1 : 0)
     yaw = Math.max(-maxYaw, Math.min(maxYaw, yaw + turn * 50 * dt))
     const st = config.stages[at]
     s += Math.sign(fwd) * speed * dt
@@ -153,6 +162,8 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
 
   return {
     push(dir) { button = dir; if (dir) take() },
+    press(key, down) { if (down) { padKeys.add(key); take() } else padKeys.delete(key) },
+    releaseAll() { padKeys.clear(); button = 0 },
     stage: () => at,
     dispose() {
       cancelAnimationFrame(raf)
