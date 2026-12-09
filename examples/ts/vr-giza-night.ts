@@ -23,7 +23,7 @@ export const scene = defineScene({
   
   nodes: {
     scene2: {
-      mesh: mesh({ sphere: { radius: 10, widthSegments: 64, heightSegments: 32 } }, { material: "scene2" }),
+      mesh: mesh({ sphere: { radius: 10, segments: 64 } }, { material: "scene2" }),
     },
   },
 });
