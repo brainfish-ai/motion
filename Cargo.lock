@@ -786,6 +786,7 @@ dependencies = [
  "motion-sdk-render",
  "motion-sdk-spec",
  "motion-sdk-verify",
+ "png",
  "serde_json",
 ]
 
