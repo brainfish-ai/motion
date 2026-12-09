@@ -52,6 +52,7 @@ pub struct ExportTarget {
     pub motion_blur: Option<MotionBlur>,
     /// Progressive path tracing for physically accurate global illumination
     /// (native/CLI only; slower but realistic reflections, refractions, DOF).
+    #[cfg(not(target_arch = "wasm32"))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path_trace: Option<PathTrace>,
 }
