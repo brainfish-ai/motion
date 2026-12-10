@@ -41,7 +41,7 @@ export const sourceText = (a) =>
 export const thumbUrl = (a) =>
   a.build?.thumbnail ? `/library/${a.category}/${a.build.thumbnail.file}` : undefined
 
-const cell = (s = "") => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ")
+const cell = (s = "") => String(s).replace(/[\\|]/g, "\\$&").replace(/\n/g, " ")
 
 /** One category as a Markdown table (ids link to thumbnails). */
 export function libraryMarkdown(category, site = "") {
