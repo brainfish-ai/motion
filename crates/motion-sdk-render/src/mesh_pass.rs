@@ -1379,14 +1379,9 @@ impl MeshPass {
             let image = match motion_sdk_spec::Gradient::parse(&t.src) {
                 Some(Ok(g)) => texture::gradient_image(&g),
                 Some(Err(_)) => continue,
-                None => match motion_sdk_spec::Pattern::parse(&t.src) {
-                    Some(Ok(p)) => texture::pattern_image(&p),
-                    #[cfg(feature = "film")]
-                    None => match texture::finish_image(&t.src) {
-                        Some(image) => image,
-                        None => continue,
-                    },
-                    _ => continue,
+                None => match texture::generated_image(&t.src) {
+                    Some(image) => image,
+                    None => continue,
                 },
             };
             // Sizes are always valid, so insertion cannot fail.
@@ -1924,15 +1919,8 @@ impl MeshPass {
                 },
             });
             #[cfg(feature = "film")]
-            if let (Some(g), None, Some(raw)) = (&m.glow, &m.water, materials.last_mut()) {
-                raw.water[3] = pack_pair(g.rim / 4.0, g.power / 8.0);
-            }
-            // Finish tiling and wetness ride in the unused outline colour.
-            #[cfg(feature = "film")]
-            if let Some(raw) = materials.last_mut().filter(|raw| raw.outline[3] <= 0.0) {
-                let world = m.finish.as_ref().and_then(|f| f.world_scale());
-                raw.outline[0] = world.map_or(0.0, |s| 1.0 / s.max(1e-3));
-                raw.outline[1] = m.wet.unwrap_or(0.0).clamp(0.0, 1.0);
+            if let Some(raw) = materials.last_mut() {
+                film::pack(raw, m);
             }
         };
         push(String::new(), &Material::default(), &mut self.materials);
@@ -5174,6 +5162,8 @@ fn view_slices(
 
 #[cfg(feature = "models")]
 mod characters;
+#[cfg(feature = "film")]
+mod film;
 #[cfg(feature = "models")]
 use characters::*;
 

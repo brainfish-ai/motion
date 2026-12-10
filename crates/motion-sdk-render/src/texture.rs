@@ -429,6 +429,18 @@ pub fn pattern_image(p: &motion_sdk_spec::Pattern) -> Image {
     raster(|u, v| p.sample(u, v))
 }
 
+/// The image of a generated texture `src`: a pattern, or in film builds a
+/// finish map. `None` when `src` is neither, or is malformed.
+#[cfg(feature = "motion-graphics")]
+pub fn generated_image(src: &str) -> Option<Image> {
+    match motion_sdk_spec::Pattern::parse(src) {
+        Some(Ok(p)) => Some(pattern_image(&p)),
+        #[cfg(feature = "film")]
+        None => finish_image(src),
+        _ => None,
+    }
+}
+
 /// Generate one map of a material `finish` (`finish:<channel>:<json>`).
 /// The three maps of a finish come from one generation, kept for the next
 /// call.
