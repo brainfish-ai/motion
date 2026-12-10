@@ -294,9 +294,9 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.2, -1] as Vec3, // Points forward down passage
         color: "#ffaa66" as Color,
-        intensity: 8.0, // Lower for t14 (was 10.0 -> 0.139)
-        angle: 50, // Narrower cone for defined edge and darker ends
-        penumbra: 0.80, // Stronger falloff for contrast
+        intensity: 10.0, // Increased for t32 (was 8.0 -> t32 at 0.028)
+        angle: 52, // Slightly wider for coverage
+        penumbra: 0.78, // Moderate falloff
         cast_shadows: true,
       },
     },
@@ -331,7 +331,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     ambient: {
       ambient: {
         color: "#1a1410" as Color,
-        intensity: 0.01, // Minimal for deep shadows and contrast (t14 needs p5<0.0727 for 4.0x)
+        intensity: 0.02, // Balance for t32 (0.01 -> t32 at 0.028, too dark)
       },
     },
   };
