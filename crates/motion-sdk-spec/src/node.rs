@@ -157,6 +157,28 @@ pub struct Node {
     #[cfg(feature = "film")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weather: Option<crate::Weather>,
+    /// A soft shadow on the ground under this node (`<id>#contact`), so it
+    /// sits on the floor. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact_shadow: Option<crate::ContactShadow>,
+    /// A light that belongs to this prop and moves with it: a lamp's pool
+    /// or a glowing prop's spill (`lighting.lights["<id>_practical"]`).
+    /// Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub practical: Option<crate::Practical>,
+    /// A sky dome around this node (node `<id>#dome`, material and texture
+    /// `<id>_dome`) so no shot looks past the set into the void. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dome: Option<crate::Dome>,
+    /// A library asset by id (`"street/lamp-post-iron"`, or `{"id": ...,
+    /// "seed": 3}`): native tools resolve it into model parts, materials
+    /// and lights under this node. `motion-sdk assets search` finds ids.
+    #[cfg(feature = "assets")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<crate::AssetRef>,
 }
 
 fn yes() -> bool {
@@ -458,9 +480,15 @@ pub enum Geometry {
     Model(Model),
 }
 
-/// Triangles from a glTF file, with its node transforms applied. The node's
-/// material shades it: give each part of a multi-material model its own
-/// node with `mesh` and `material`.
+/// Triangles from a glTF file, with its node transforms applied. Without a
+/// `material` on the mesh, the CLI and native renders shade it with the
+/// file's own materials: base colour, metal/rough, normal, occlusion and
+/// emissive factors and textures (embedded, data URIs or files next to the
+/// model; PNG and JPEG), `KHR_texture_transform`, alpha modes and
+/// `doubleSided`, one draw per material, also while a clip plays. A
+/// `material` on the mesh shades the whole model instead; set one in
+/// browser builds, which use the default material when it is missing, or
+/// give each part its own node with `mesh` and `material`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Model {
@@ -497,13 +525,34 @@ pub struct Model {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub morph: BTreeMap<String, f32>,
+    /// Humanoid bones the automatic detection gets wrong or misses:
+    /// canonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,
+    /// `head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,
+    /// `left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,
+    /// `left_toes`, the `right_` ones, and optional fingers such as
+    /// `left_index_proximal`) -> glTF node name. Most rigs need none: bones
+    /// are found from common naming conventions and the skeleton's shape.
+    /// `library:` clips retarget through this map. Native renders (the CLI
+    /// and video export).
+    #[cfg(feature = "humanoid")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub humanoid: BTreeMap<String, String>,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub humanoid: serde::de::IgnoredAny,
 }
 
 /// Which glTF clip a model plays, and how fast.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ModelAnimation {
-    /// The clip's name in the file (default: its first clip).
+    /// The clip's name in the file (default: its first clip), or
+    /// `library:<name>` for a clip from the bundled CC0 humanoid library
+    /// (`library:walk`, `library:sit`, `library:wave`, ...), retargeted onto
+    /// this model's skeleton: any humanoid rig plays any library clip.
+    /// Library clips play in native renders (CLI, export).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<String>,
     /// Playback rate: 2 is double speed, negative plays backwards.
@@ -531,6 +580,29 @@ pub struct ModelAnimation {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layers: Vec<ClipLayer>,
+    /// The ground a `library:` clip covers (a walk's stride): `apply`
+    /// (default) moves the model forward from its node as it plays, a
+    /// stride further every loop; `in_place` keeps it over the node, for
+    /// moving it with the timeline or a path. Native renders.
+    #[cfg(feature = "humanoid")]
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub root_motion: crate::humanoid::RootMotion,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub root_motion: serde::de::IgnoredAny,
+    /// Keep a `library:` clip's feet still while they're on the ground:
+    /// each planted foot holds its spot and the leg bends to reach it, so
+    /// retargeted walks don't slide. Native renders.
+    #[cfg(feature = "humanoid")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plant_feet: bool,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub plant_feet: serde::de::IgnoredAny,
 }
 
 /// A clip mixed over a model's main clip.
@@ -538,7 +610,8 @@ pub struct ModelAnimation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ClipLayer {
-    /// The clip's name in the file.
+    /// The clip's name in the file, or `library:<name>` (see
+    /// `ModelAnimation.clip`).
     pub clip: String,
     /// 0..1: how much it wins. A blend moves the pose this far toward the
     /// layer's; an additive layer adds this much of its motion.
@@ -559,6 +632,11 @@ pub struct ClipLayer {
     /// Repeat the clip (default); `false` plays it once and holds.
     #[serde(default = "yes", rename = "loop")]
     pub looped: bool,
+}
+
+#[cfg(feature = "humanoid")]
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
 }
 
 #[cfg(feature = "authoring")]

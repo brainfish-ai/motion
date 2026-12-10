@@ -31,7 +31,7 @@ pub struct Pattern {
     pub seed: u32,
 }
 
-fn hash(x: i32, y: i32, seed: u32) -> f32 {
+pub(crate) fn hash(x: i32, y: i32, seed: u32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x8da6_b343)
         ^ (y as u32).wrapping_mul(0xd816_3841)
         ^ seed.wrapping_mul(0xcb1a_b31f).wrapping_add(0x9e37_79b9);
@@ -42,7 +42,7 @@ fn hash(x: i32, y: i32, seed: u32) -> f32 {
 }
 
 /// Value noise that repeats every `px` x `py` lattice cells.
-fn tile(x: f32, y: f32, px: i32, py: i32, seed: u32) -> f32 {
+pub(crate) fn tile(x: f32, y: f32, px: i32, py: i32, seed: u32) -> f32 {
     let (xi, yi) = (x.floor(), y.floor());
     let s = |t: f32| t * t * (3.0 - 2.0 * t);
     let (u, v) = (s(x - xi), s(y - yi));
@@ -54,7 +54,7 @@ fn tile(x: f32, y: f32, px: i32, py: i32, seed: u32) -> f32 {
 }
 
 /// Tiling fractal noise over UV 0..1: `fx` x `fy` cells at the base octave.
-fn fbm(u: f32, v: f32, fx: i32, fy: i32, octaves: u32, seed: u32) -> f32 {
+pub(crate) fn fbm(u: f32, v: f32, fx: i32, fy: i32, octaves: u32, seed: u32) -> f32 {
     let (mut sum, mut amp, mut norm) = (0.0, 0.5, 0.0);
     for o in 0..octaves {
         let k = 1 << o;
@@ -72,7 +72,7 @@ fn fbm(u: f32, v: f32, fx: i32, fy: i32, octaves: u32, seed: u32) -> f32 {
     sum / norm
 }
 
-fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+pub(crate) fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }

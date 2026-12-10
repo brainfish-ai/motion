@@ -1,0 +1,281 @@
+{
+  "issues": [
+    {
+      "code": "static_shot",
+      "fix": "add a slow push-in (`\"to\"` on /shots/3) or give the subject an action, or shorten the shot",
+      "message": "nothing moves more than 0.0% of the frame in shot 3 (4.0s) and the camera holds still",
+      "path": "/shots/3",
+      "severity": "warning",
+      "shot": 3
+    }
+  ],
+  "shots": [
+    {
+      "duration": 6.0,
+      "index": 0,
+      "name": "hill/establish",
+      "render": {
+        "contrast": 0.099,
+        "frames": 6,
+        "mean": 0.752,
+        "motion": 0.0406,
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 0.0,
+      "subjects": []
+    },
+    {
+      "duration": 4.0,
+      "index": 1,
+      "name": "hill/longing",
+      "render": {
+        "contrast": 0.095,
+        "frames": 4,
+        "mean": 0.746,
+        "motion": 0.0216,
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 6.0,
+      "subjects": []
+    },
+    {
+      "duration": 3.0,
+      "index": 2,
+      "name": "hill/falling",
+      "render": {
+        "contrast": 0.116,
+        "frames": 3,
+        "mean": 0.678,
+        "motion": 0.0293,
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 10.0,
+      "subjects": [
+        "star__hill_falling",
+        "star__hill_falling__core",
+        "star__hill_falling__point"
+      ],
+      "void": 0.0
+    },
+    {
+      "duration": 4.0,
+      "index": 3,
+      "name": "landing/impact",
+      "render": {
+        "contrast": 0.095,
+        "frames": 4,
+        "mean": 0.757,
+        "motion": 0.0002,
+        "sparkles": 8.0,
+        "sparkles_max": 8,
+        "void": 0.0
+      },
+      "start": 13.0,
+      "subjects": [
+        "star__landing_impact",
+        "star__landing_impact__core",
+        "star__landing_impact__point"
+      ],
+      "void": 0.0
+    },
+    {
+      "duration": 3.0,
+      "index": 4,
+      "name": "landing/surprise",
+      "render": {
+        "contrast": 0.133,
+        "frames": 3,
+        "mean": 0.731,
+        "motion": 0.0262,
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 17.0,
+      "subjects": []
+    },
+    {
+      "duration": 6.0,
+      "index": 5,
+      "name": "tree/meet",
+      "render": {
+        "contrast": 0.125,
+        "frames": 6,
+        "mean": 0.716,
+        "motion": 0.0328,
+        "occluded": {
+          "star__tree_meet__core": 0.038
+        },
+        "sparkles": 4.333,
+        "sparkles_max": 6,
+        "void": 0.0
+      },
+      "start": 20.0,
+      "subjects": [
+        "star__tree_meet",
+        "star__tree_meet__core",
+        "star__tree_meet__point"
+      ]
+    },
+    {
+      "duration": 5.0,
+      "index": 6,
+      "name": "tree/hop",
+      "render": {
+        "contrast": 0.123,
+        "frames": 5,
+        "mean": 0.744,
+        "motion": 0.0026,
+        "occluded": {
+          "star__tree_hop__core": 0.057
+        },
+        "sparkles": 4.0,
+        "sparkles_max": 4,
+        "void": 0.0
+      },
+      "start": 26.0,
+      "subjects": [
+        "star__tree_hop",
+        "star__tree_hop__core",
+        "star__tree_hop__point"
+      ]
+    },
+    {
+      "duration": 3.0,
+      "index": 7,
+      "name": "tree/toss",
+      "render": {
+        "contrast": 0.122,
+        "frames": 3,
+        "mean": 0.709,
+        "motion": 0.0069,
+        "sparkles": 2.0,
+        "sparkles_max": 2,
+        "void": 0.0
+      },
+      "start": 31.0,
+      "subjects": [
+        "star__tree_toss",
+        "star__tree_toss__core",
+        "star__tree_toss__point"
+      ]
+    },
+    {
+      "duration": 3.0,
+      "index": 8,
+      "name": "tree/bonk",
+      "render": {
+        "contrast": 0.137,
+        "frames": 3,
+        "mean": 0.711,
+        "motion": 0.0015,
+        "occluded": {
+          "star__tree_bonk__core": 0.071
+        },
+        "sparkles": 1.0,
+        "sparkles_max": 1,
+        "void": 0.0
+      },
+      "start": 34.0,
+      "subjects": [
+        "star__tree_bonk",
+        "star__tree_bonk__core",
+        "star__tree_bonk__point"
+      ]
+    },
+    {
+      "duration": 4.0,
+      "index": 9,
+      "name": "joy/glow",
+      "render": {
+        "contrast": 0.137,
+        "frames": 4,
+        "mean": 0.712,
+        "motion": 0.0012,
+        "occluded": {
+          "star__joy_glow__core": 0.052
+        },
+        "sparkles": 3.0,
+        "sparkles_max": 3,
+        "void": 0.0
+      },
+      "start": 37.0,
+      "subjects": [
+        "star__joy_glow",
+        "star__joy_glow__core",
+        "star__joy_glow__point"
+      ]
+    },
+    {
+      "duration": 6.0,
+      "index": 10,
+      "name": "joy/rise",
+      "render": {
+        "contrast": 0.12,
+        "frames": 6,
+        "mean": 0.636,
+        "motion": 0.0877,
+        "sparkles": 2.333,
+        "sparkles_max": 3,
+        "void": 0.0
+      },
+      "start": 41.0,
+      "subjects": [
+        "star__joy_rise",
+        "star__joy_rise__core",
+        "star__joy_rise__point"
+      ]
+    },
+    {
+      "duration": 6.0,
+      "index": 11,
+      "name": "homeward/gift",
+      "render": {
+        "contrast": 0.114,
+        "frames": 6,
+        "mean": 0.719,
+        "motion": 0.0234,
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 47.0,
+      "subjects": [
+        "mote__homeward_gift",
+        "mote__homeward_gift__glow",
+        "star__homeward_gift",
+        "star__homeward_gift__core",
+        "star__homeward_gift__point"
+      ]
+    },
+    {
+      "duration": 7.0,
+      "index": 12,
+      "name": "homeward/title",
+      "render": {
+        "contrast": 0.121,
+        "frames": 7,
+        "mean": 0.708,
+        "motion": 0.0152,
+        "occluded": {
+          "star__homeward_title__core": 0.0
+        },
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 53.0,
+      "subjects": [
+        "star__homeward_title",
+        "star__homeward_title__core",
+        "star__homeward_title__point"
+      ]
+    }
+  ]
+}

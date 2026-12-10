@@ -166,6 +166,7 @@ impl Renderer {
         let (device, queue) = (&self.gpu.device, &self.gpu.queue);
         self.meshes
             .rebuild(device, queue, &v, self.evaluator.graph());
+        self.meshes.set_lighting(&v, self.evaluator.graph());
         if let Some(base) = &f.base {
             let missing: Vec<(String, String)> = self
                 .meshes

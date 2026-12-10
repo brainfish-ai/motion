@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/rain",
+  "name": "Rain",
+  "category": "fx",
+  "kind": "effect",
+  "description": "Steady rain over the area around the node with splashes on the ground and wet, glossy surfaces nearby.",
+  "tags": [
+    "rain",
+    "weather",
+    "wet",
+    "storm",
+    "drops",
+    "splashes",
+    "outdoor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "weather",
+      "seed": 0,
+      "params": {
+        "preset": "rain"
+      }
+    }
+  },
+  "build": {
+    "sha256": "7c6ed7364bb49666a3f51be67b93111c6ef276c73670c2b2c99d6ad115f12832",
+    "bytes": 119,
+    "pivot": "none",
+    "weather": {
+      "rain": {
+        "area": [
+          24.0,
+          24.0
+        ],
+        "intensity": 1.0,
+        "wet": 0.8,
+        "wind": [
+          0.8,
+          0.0,
+          0.3
+        ]
+      }
+    },
+    "params": {
+      "area": 24.0,
+      "preset": "rain"
+    },
+    "thumbnail": {
+      "file": "rain.png",
+      "sha256": "d6ac6609c89014f439430fdfa45978176110dc7daccdf6a01453e31167111a58",
+      "key": "c4665b434948d8bd641203bb3560606c5689a9f48555104d167825a7e3b43c36"
+    }
+  }
+}

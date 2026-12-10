@@ -1,0 +1,154 @@
+---
+title: Asset Library
+description: Place ready-made props, buildings, plants, characters, skies and effects by id, at real-world scale, standing on the ground, with their own photoreal textured materials and lights.
+---
+
+The asset library is a catalogue of ready-made things a scene places by a stable id: `{"asset": "street/lamp-post-iron"}`. Each asset has the right size in metres, stands on the ground at y = 0, and brings its own materials. Lamps, lanterns and candles also bring their own lights. Search the library before modelling something from primitives. Its `materials/*` are seamless photoreal textures (brick, stone, asphalt, wood, fabric, skin and more) that any mesh can use by id.
+
+![A night street made from library assets: shopfronts with lit interiors and painted signs, brick and stucco facades, iron lamp posts, a bench, a bin, a hydrant, a bicycle, trees, a parked car, a puddle, a walking man and a girl, under the night sky with mist.](/renders/night-street.jpg)
+
+The street above is `examples/night-street.json`: 53 nodes, 51 of them `asset` references, and the road and pavement use `materials/asphalt-road` and `materials/paving-slabs`. `examples/day-street.json` is the same street under a daylight photo sky:
+
+![The same street by day under a partly cloudy sky.](/renders/day-street.jpg)
+
+Both streets before the library had textured materials (left) and after (right):
+
+![Before and after: the night and day streets with flat colours and boxy cars, then with brick, stone, asphalt and paving textures, shop signs and interiors, a curved car body, a water puddle and leafy trees.](/renders/asset-library-before-after.jpg)
+
+## Placing An Asset
+
+```json
+{
+  "nodes": {
+    "sky": {"asset": "skies/night"},
+    "lamp": {"asset": "street/lamp-post-iron", "transform": {"position": [-1, 0, 0]}},
+    "bench": {"asset": "street/bench-park", "transform": {"position": [0.6, 0, -0.4]}},
+    "oak": {"asset": {"id": "nature/tree-oak", "seed": 3, "params": {"height": 7}}, "transform": {"position": [-5, 0, -3]}},
+    "man": {"asset": {"id": "characters/adult-man", "animation": {"clip": "library:walk", "plant_feet": true}}}
+  }
+}
+```
+
+- **Find ids** with `motion-sdk assets search <words>`. It matches the id, name, tags and description. `motion-sdk assets info <id>` prints everything else: size, pivot, levels of detail, material slots, lights, clips, rig, generator parameters, licence and source.
+- **Placement.** `transform` places, turns and scales the asset like any node. The asset's parts become the node's children, so the node can't also have `mesh`, `text`, `particles`, `splats` or `use` (`asset_with_content`).
+- **Kinds.** Models and characters become a prefab of glTF model parts, one per material slot. Skies set `environment` and add their sun and ambient lights. Effects set the node's `weather`. Downloaded skies also add a backdrop sphere with the photo.
+- **Ids** are `<category>/<name>` in lowercase letters, digits and dashes. A malformed id fails with `invalid_asset_id`. An id the library doesn't have fails with `unknown_asset`, and the fix is the closest real id as a patch.
+
+<SchemaTable def="AssetUse" title="Asset options" />
+
+<SchemaTable def="AssetRef" />
+
+## Scale, Ground And Shadows
+
+- **Real-world size.** Every model and character is authored in metres: an iron lamp post is about as tall as a lamp post, a teacup fits in a hand. `info` and the catalogue below give the exact size (width x height x depth).
+- **Ground contact.** The pivot is the centre of the footprint on the ground, so `"position": [x, 0, z]` stands the asset on a floor at y = 0. Put it at the top of a kerb or a stage by raising y by that height.
+- **Shadows.** Library parts cast and receive shadows like any mesh. Backdrop spheres of downloaded skies do neither, so they never shade the scene.
+- **Detail.** `"lod": 1` uses a lighter mesh with fewer triangles for distant copies.
+
+CI renders library assets on a headless GPU and checks their height in pixels against the manifest, their lowest row against the ground line, and the shadow they throw (`crates/motion-sdk-assets/tests/render.rs`).
+
+## Materials And Tints
+
+Each material slot is a glTF part named after the slot, with the library's default material. Materials land in the scene as `<category>-<name>-<slot>`, for example `street-bench-park-wood`. A scene material with that id wins, so you can restyle every copy at once.
+
+- `"tint": "#2a3f5c"` recolours the tintable slots: a car's, a bike's or a hydrant's paint, a chair's fabric, a tree's leaves. `info` marks them `takes tint`.
+- `"materials": {"wood": "my_oak"}` swaps one slot for a material in the scene's `materials`.
+- `info` marks slots that look like a named preset (`looks like preset wood`). Material presets with those names can replace the defaults without touching the assets.
+- `info` names the library material behind each textured slot (`textured by materials/brick-red`). A tint or slot colour multiplies a tintable texture, so a fabric keeps its weave in any colour.
+
+## Library Materials
+
+`materials/*` are tileable PBR materials: a 1024 px albedo with a normal map and an occlusion-roughness-metalness map, plus decal sheets for shop signs, shop and room interiors seen through glass, car details, grime, bark, leaf cards and skin. Put one on any mesh by id:
+
+```json
+{
+  "nodes": {
+    "sky": {"asset": "skies/hdri-day-partly-cloudy"},
+    "wall": {"transform": {"position": [0, 1.5, 0]}, "mesh": {"geometry": {"box": {"size": [4, 3, 0.3]}}, "material": "materials/brick-red"}},
+    "road": {"transform": {"rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [20, 8]}}, "material": "materials/asphalt-road"}}
+  }
+}
+```
+
+- **Real size.** Each material knows how many metres one repeat covers (`info` prints it: brick repeats every 1.15 m, asphalt every 3 m). A mesh reference is sized to the mesh's geometry, so a 4 m wall shows bricks at brick size without any `repeat`.
+- **Tints.** Fabrics, leather, skin, hair, glazed ceramic and painted wood are neutral detail that takes its colour from the slot or the asset's `tint`. On a mesh they use their default colour.
+- **In assets.** Facades, roofs, bridges, street furniture, interior props, cars, trees and characters already use them. A few generator parameters pick between them: `"shop"` on shopfronts (`bakery`, `books`, `flowers`, `cafe`) chooses the painted sign and the interior behind the glass, `"brick"` on brick facades (`red`, `yellow`) and `"tiles"` on roofs (`clay`, `slate`).
+- **Texture budget.** The renderer binds at most 64 material maps per scene. When a scene uses more, the finest-grained detail goes first: occlusion maps, then roughness maps, normal maps and finally tiling albedo. Decals and alpha cards always keep their albedo. The resolver prints a note saying what it dropped.
+- **Find them** with `motion-sdk assets search --category materials` (or `search brick`).
+
+## Lights
+
+Lamps, lanterns, candles, traffic lights and skies bring their lights with them: a point light that rides on the asset's node, or a sky's sun and ambient. The engine draws at most 8 lights per scene. Lights past that are left out with a note, so place far lamps with `"lights": false` and let their emissive glass glow alone. The default studio rig only applies while a scene has no lights. Once a lamp or sky adds one, light the scene with assets or `lighting.lights`.
+
+## Characters
+
+`characters/*` are rigged humanoids (an adult man and woman, a boy and a girl) whose bones use the humanoid names the engine retargets. The `library:` clips play on them: `library:idle` by default, `library:walk`, `library:sit` and the rest (see [Characters](/docs/features/characters)). Set `animation` like a model's `animation`, with `plant_feet` to keep the feet still on the ground while they bear weight. Generator parameters change height, build, hair, clothes and colours: `motion-sdk assets info characters/adult-man` lists them.
+
+## Skies And Effects
+
+`skies/day-clear`, `skies/dusk`, `skies/night` and `skies/overcast` are procedural skies with a matching sun and ambient light. The `skies/hdri-*` assets are CC0 photographs from Poly Haven, shown on a backdrop sphere. Their sun direction, sky colours and light levels are measured from the image, so the scene's lighting and reflections match the photo. Fields the scene sets in its own `environment` win over the sky's.
+
+`fx/rain`, `fx/rain-drizzle`, `fx/rain-storm`, `fx/snow`, `fx/blizzard` and `fx/mist` set weather on their node. Use one per scene. `fx/lantern-*` and `fx/candle*` are models with a flame and a warm point light.
+
+## How Assets Resolve
+
+The engine never sees `asset`. Native tools resolve every reference into ordinary scene JSON before anything else reads the scene, so no browser bundle carries library code:
+
+- **CLI.** `render`, `validate`, `verify` and `expand` resolve on the fly and print how many library assets the scene uses and their total bytes. `motion-sdk assets resolve scene.json -o resolved.json` writes the resolved scene. Each asset is listed with its placements, its bytes and the sha256 of its file. With `--files models`, the `.glb` files are written next to the output instead of embedded as data URIs.
+- **Browser hosts.** `resolveAssets(scene)` from `@motion-sdk/assets` swaps each `asset` for the library's prebuilt scene JSON and loads the models and backdrops from the package's CDN folder. It handles ids and `lights`, and loads the textures the prebuilt assets use. Seeds, parameters, tints, material swaps, `materials/*` on your own meshes and levels of detail need the native resolver: run `motion-sdk assets resolve` at authoring time and ship the result.
+- **Determinism.** Procedural assets come from seeded generators in `crates/motion-sdk-assets/src/gen/`. The same id, seed and parameters give byte-identical `.glb` files on every platform, and their sha256 is recorded in the manifest.
+
+## Storage And Licences
+
+- **Procedural assets** are original code under the project's licence (MIT OR Apache-2.0). Their `.glb` files are generated when a scene needs them and never committed. The repository keeps each manifest and a 256 px thumbnail.
+- **Generated textures.** The `materials/*` images are original work generated for Motion SDK with Nano Banana 3 (`google/gemini-nano-banana-3`) by `scripts/asset-textures.py`, under the project's licence. Each manifest records the model, the prompt and how the maps were made (seam repair, derived normal and ORM maps). They are committed as WebP files under `assets/library/materials/` with their sha256. No real people, brands or licence plates appear in them.
+- **Downloads** are CC0 files fetched from a pinned URL. They are checked against the manifest's sha256 and cached in `~/.cache/motion-sdk/assets` (or `MOTION_SDK_CACHE`, or `$XDG_CACHE_HOME/motion-sdk/assets`). `motion-sdk assets fetch` fills the cache ahead of time.
+- **Allowed licences:** CC0-1.0, MIT, Apache-2.0, MIT OR Apache-2.0, BSD-2-Clause, BSD-3-Clause, Unlicense, and CC-BY-3.0 or CC-BY-4.0 with an `attribution` line. `motion-sdk assets check` rejects anything else, including non-commercial, no-derivatives and editorial licences. Every manifest records its licence, author, source URL and file hash.
+- **`@motion-sdk/assets`** packages the index, the thumbnails and every asset prebuilt (scene JSON, `.glb` files and sky backdrops) for browser hosts, served from jsDelivr.
+
+## Adding Assets
+
+1. Write or reuse a generator in `crates/motion-sdk-assets/src/gen/`, or find a CC0 file with a stable URL.
+2. `motion-sdk assets add street/bench-long --generator bench --param length=2.6 --description "..." --tags bench,seat,park` writes the manifest. For a download, use `--download <url> --licence CC0-1.0 --author ... --source-url <page>`. The file is fetched once to pin its sha256.
+3. `motion-sdk assets build` computes the facts: hashes, bytes, size, bounds, levels of detail, slots, lights and clips. `motion-sdk assets thumbnails` renders the thumbnail, and `--sheet sheet.png` the contact sheet of the whole library.
+4. `motion-sdk assets check` must pass. CI runs it with `--fetch`, which downloads and hashes every pinned file.
+
+The manifest format is `schema/asset.schema.json`, and the generated index is `schema/asset-index.schema.json`.
+
+## Catalogue
+
+### Street
+
+<AssetLibrary category="street" />
+
+### Buildings
+
+Facade bays are 3 m wide, shopfronts 3.6 m tall and upper storeys 3.2 m, so they tile side by side and stack storey on storey.
+
+<AssetLibrary category="buildings" />
+
+### Nature
+
+<AssetLibrary category="nature" />
+
+### Interior
+
+<AssetLibrary category="interior" />
+
+### Characters
+
+<AssetLibrary category="characters" />
+
+### Skies
+
+<AssetLibrary category="skies" />
+
+### Effects
+
+<AssetLibrary category="fx" />
+
+### Materials
+
+Sizes are the real-world size of one repeat.
+
+<AssetLibrary category="materials" />

@@ -1,0 +1,84 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/rubber",
+  "name": "Tyre rubber",
+  "category": "materials",
+  "kind": "material",
+  "description": "Black tyre rubber with fine moulding texture.",
+  "tags": [
+    "rubber",
+    "tyre",
+    "tire",
+    "black"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Close-up of black tyre rubber surface with a fine moulded matte texture and faint dust. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (clean as generated), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.3,
+        0.3
+      ],
+      "files": {
+        "albedo": {
+          "file": "rubber.albedo.webp",
+          "sha256": "408eea76c039ca021098d1aca9ee670851b3818cbb3ca918397c9f5107ee95c9",
+          "bytes": 152204,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "rubber.normal.webp",
+          "sha256": "84e789609f8c1403d8d7f1dedacb8eef4b1e2c80529426d101605cf97cb7fbd2",
+          "bytes": 84884,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "rubber.orm.webp",
+          "sha256": "6ddac36ab38417b5b6ccf3d6527fb91dfd8ba0aeb1aa87efb1a405dcc219bb90",
+          "bytes": 11312,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#2c2d2c",
+        "metalness": 0.0,
+        "roughness": 0.864
+      }
+    }
+  },
+  "build": {
+    "sha256": "bd92832fbef4f61a2f0bf1732b03a40c86565159bf7e7deffd18ce9967575353",
+    "bytes": 248400,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "rubber.png",
+      "sha256": "bb27fdea3e8d584f3f924822e6271c599592e36176f9971b789d484825689ba5",
+      "key": "5e138803de6d867b1869093bb1909cb8d227ce90aaa7705a54a30de57eaf7564"
+    }
+  }
+}

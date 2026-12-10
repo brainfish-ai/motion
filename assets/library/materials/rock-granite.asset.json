@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/rock-granite",
+  "name": "Weathered rock",
+  "category": "materials",
+  "kind": "material",
+  "description": "Weathered grey rock with cracks and lichen patches.",
+  "tags": [
+    "rock",
+    "stone",
+    "boulder",
+    "granite",
+    "lichen",
+    "cliff"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Weathered grey granite rock face with cracks, rough grain and pale lichen patches. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.5,
+        1.5
+      ],
+      "files": {
+        "albedo": {
+          "file": "rock-granite.albedo.webp",
+          "sha256": "c9d2176788cc741f84b0ae9c05247f674734ba68ef029c50b9e8613446df0b51",
+          "bytes": 400446,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "rock-granite.normal.webp",
+          "sha256": "f2dfbbfcef8ffd9e278c700f95e8e92baf510163040fe25505354cece8c97bb1",
+          "bytes": 136388,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "rock-granite.orm.webp",
+          "sha256": "c81b9c561f905acd7b259c362699cb772808ed9591af9303e51a0667960a734e",
+          "bytes": 18184,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#91908c",
+        "metalness": 0.0,
+        "roughness": 0.853
+      }
+    }
+  },
+  "build": {
+    "sha256": "5ba11547815d2089728cf5806f73c09a793c614a920653352d705b12b5e45313",
+    "bytes": 555018,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "rock-granite.png",
+      "sha256": "e406430f06bae859b948a138861e38fde1bab09393602ed865ab1697443dc106",
+      "key": "7711d125bd3dc624f2dd29393c6fe4cfae652e9cc5dbdc88da2a550362bb4c99"
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/fabric-twill",
+  "name": "Cotton twill",
+  "category": "materials",
+  "kind": "material",
+  "description": "Indigo cotton twill (denim and chino weave); tint it with `color`.",
+  "tags": [
+    "fabric",
+    "twill",
+    "denim",
+    "trousers",
+    "chino",
+    "clothing"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Extreme close-up of light grey cotton twill fabric with diagonal weave lines, very light neutral colour. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (clean as generated), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.15,
+        0.15
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "fabric-twill.albedo.webp",
+          "sha256": "90648fee4a0c231cb7e2a8cf27728f94aea2fc47f049cab3943c9eecc9858dba",
+          "bytes": 297050,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "fabric-twill.normal.webp",
+          "sha256": "fe275c1ce57592738670dc9e815fae7a73687a0fbe662d7fcc586b35f56ea020",
+          "bytes": 108786,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "fabric-twill.orm.webp",
+          "sha256": "681f0ad50f9fbc82864c5da74943cda8173caf80803b22449af2049dfa74566e",
+          "bytes": 9740,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#3d4b63",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#c3c2be",
+        "metalness": 0.0,
+        "roughness": 0.896
+      }
+    }
+  },
+  "build": {
+    "sha256": "501d69dc3365e6824179c2a675ffb9a414ede5bb83feb1db2823ad2a7ce1bd1c",
+    "bytes": 415576,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "fabric-twill.png",
+      "sha256": "6af3935ef0233d6388555921b11a881255cf3a49b57ef11d25131d373b462eb9",
+      "key": "bd49681cf9639fcd3dbcef99bccd61ecbfbf626d8c30b0d97d197ae07304f8a8"
+    }
+  }
+}

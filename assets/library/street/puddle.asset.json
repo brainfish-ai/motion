@@ -1,0 +1,96 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/puddle",
+  "name": "Puddle",
+  "category": "street",
+  "kind": "model",
+  "description": "Irregular rain puddle, a thin mirror-like patch that catches street lights at night.",
+  "tags": [
+    "puddle",
+    "water",
+    "rain",
+    "wet",
+    "reflection",
+    "night",
+    "ground"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "puddle",
+      "seed": 0
+    }
+  },
+  "build": {
+    "sha256": "76c6765b19c51e7a38b9b444b47a3677d033f3c5918ba8de0197c493b5512357",
+    "bytes": 30360,
+    "pivot": "ground_center",
+    "size": [
+      1.556,
+      0.003,
+      1.123
+    ],
+    "bounds": {
+      "min": [
+        -0.778,
+        0.0,
+        -0.562
+      ],
+      "max": [
+        0.778,
+        0.003,
+        0.562
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1088,
+        "vertices": 1089,
+        "bytes": 30360,
+        "sha256": "76c6765b19c51e7a38b9b444b47a3677d033f3c5918ba8de0197c493b5512357"
+      },
+      {
+        "level": 1,
+        "triangles": 544,
+        "vertices": 545,
+        "bytes": 16208,
+        "sha256": "4ec2621b24aa202f1f8e749577202d1bf4e15356ec999d2f35abd18255952ae8"
+      }
+    ],
+    "materials": {
+      "water": {
+        "material": {
+          "color": "#0b0e11",
+          "metalness": 0.0,
+          "roughness": 0.02,
+          "specular": 1.0,
+          "water": {
+            "reflect": 0.9,
+            "scale": 0.5,
+            "speed": 0.25,
+            "waves": 0.05
+          }
+        }
+      },
+      "wet": {
+        "material": {
+          "color": "#050607",
+          "metalness": 0.0,
+          "opacity": 0.15,
+          "roughness": 0.1
+        }
+      }
+    },
+    "params": {
+      "size": 1.4
+    },
+    "thumbnail": {
+      "file": "puddle.png",
+      "sha256": "cff2e875fa7b19973354ee9b65688c3c57ce3d375aacafb83aa5db5fce87bc69",
+      "key": "2e9c1afcc4a120460fc9e0615e1192035efde79e3a881e0dee5ae514f618990f"
+    }
+  }
+}

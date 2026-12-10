@@ -20,6 +20,7 @@
     "test:unit": "npm test -w @motion-sdk/city-game",
     "test:scene": "npm test -w @motion-sdk/scene",
     "test:plugins": "npm test -w @motion-sdk/plugin-img2scene",
+    "test:assets": "npm test -w @motion-sdk/assets",
     "build:mcp": "npm run build -w @motion-sdk/mcp",
     "test:mcp": "npm test -w @motion-sdk/mcp",
     "mcp": "node packages/mcp/dist/cli.js",

@@ -10,19 +10,18 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "stylise", "shader-graph", "face", "film"] }
-motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "splat", "contact", "billboard", "shader-graph", "face", "film"] }
+motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "stylise", "shader-graph", "face", "film", "assets"] }
+motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "splat", "contact", "billboard", "model-materials", "gpu-skin", "humanoid", "shader-graph", "face", "film"] }
 motion-sdk-export.workspace = true
 motion-sdk-verify.workspace = true
+motion-sdk-assets.workspace = true
+png.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 
 [features]
 default = []
 path-trace = ["motion-sdk-export/path-trace", "motion-sdk-render/path-trace"]
-
-[dev-dependencies]
-png.workspace = true
 
 [lints]
 workspace = true
