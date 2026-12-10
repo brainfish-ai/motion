@@ -6123,8 +6123,7 @@ export interface TextureMap {
  */
 export interface Timeline {
   /**
-   * Start playing immediately (main timeline) / when the state is entered
-   * (clips).
+   * Start playing immediately (main timeline) / when the state is entered (clips).
    * @default true
    */
   autoplay?: boolean;
@@ -6168,11 +6167,10 @@ export type ToneMapping = "none" | "neutral" | "aces" | "agx";
  */
 export interface Track {
   /**
-   * How the value travels between keys. `linear` (default) goes from key
-   * to key, each key's `easing` shaping the timing. `smooth` draws one
-   * flowing curve through every key with no corners or stops in between
-   * (it eases in at the first key and out at the last; when the first
-   * and last values match it loops seamlessly). Keys' easings are ignored.
+   * How the value travels between keys. `linear` (default) goes from key to key, each key's
+   * `easing` shaping the timing. `smooth` draws one flowing curve through every key with no
+   * corners or stops in between (it eases in at the first key and out at the last; when the
+   * first and last values match it loops seamlessly). Keys' easings are ignored.
    */
   curve?: Curve;
   /**

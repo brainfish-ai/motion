@@ -6219,7 +6219,7 @@
         },
         {
           "const": "morph",
-          "description": "Number: blend a shape through its `morph` outlines (0 is the shape's\nown points, 1 the first morph, 1.5 halfway to the second, ...).\nAuthoring builds.",
+          "description": "Number: blend a shape through its `morph` outlines (0 is the shape's own points, 1 the first\nmorph, 1.5 halfway to the second, ...). Authoring builds.",
           "type": "string"
         },
         {
@@ -6229,7 +6229,7 @@
         },
         {
           "const": "trim_end",
-          "description": "Number 0..1: where a shape's stroke ends, as a fraction of its length\n(overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring\nbuilds.",
+          "description": "Number 0..1: where a shape's stroke ends, as a fraction of its length (overrides `trim[1]`);\nanimate 0 to 1 to draw a stroke on. Authoring builds.",
           "type": "string"
         },
         {
@@ -6239,7 +6239,7 @@
         },
         {
           "const": "ik_mix",
-          "description": "Number 0..1: how much a node's `ik` wins over its keyed pose\n(overrides `ik.mix`): 0 is keyed (FK) motion, 1 the full solve.\nAuthoring builds.",
+          "description": "Number 0..1: how much a node's `ik` wins over its keyed pose (overrides `ik.mix`): 0 is\nkeyed (FK) motion, 1 the full solve. Authoring builds.",
           "type": "string"
         }
       ]
@@ -9208,7 +9208,7 @@
       "properties": {
         "autoplay": {
           "default": true,
-          "description": "Start playing immediately (main timeline) / when the state is entered\n(clips).",
+          "description": "Start playing immediately (main timeline) / when the state is entered (clips).",
           "type": "boolean"
         },
         "beats": {
@@ -9282,7 +9282,7 @@
       "properties": {
         "curve": {
           "$ref": "#/$defs/Curve",
-          "description": "How the value travels between keys. `linear` (default) goes from key\nto key, each key's `easing` shaping the timing. `smooth` draws one\nflowing curve through every key with no corners or stops in between\n(it eases in at the first key and out at the last; when the first\nand last values match it loops seamlessly). Keys' easings are ignored."
+          "description": "How the value travels between keys. `linear` (default) goes from key to key, each key's\n`easing` shaping the timing. `smooth` draws one flowing curve through every key with no\ncorners or stops in between (it eases in at the first key and out at the last; when the\nfirst and last values match it loops seamlessly). Keys' easings are ignored."
         },
         "in_beats": {
           "description": "Keyframe `t` counts beats of `timeline.beats` instead of seconds.",

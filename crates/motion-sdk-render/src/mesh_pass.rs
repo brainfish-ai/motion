@@ -5020,9 +5020,9 @@ fn face_weight(
 #[cfg(all(feature = "models", not(feature = "face")))]
 fn face_weight(
     _: &FrameState,
+    _: &BTreeMap<String, f32>,
     _: u32,
     _: &str,
-    _: &BTreeMap<String, f32>,
     _: usize,
 ) -> Option<f32> {
     None
