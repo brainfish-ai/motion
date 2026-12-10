@@ -115,9 +115,11 @@ def limestone_block(seed, n):
     h = face * (0.62 + 0.3 * undulation + 0.12 * bumps + 0.05 * chisel - 0.28 * pits - 0.35 * pockets - 0.2 * spall)
 
     rng = np.random.default_rng(seed)
-    warm = np.array([0.84, 0.74, 0.58]) * (0.95 + 0.1 * rng.random())
-    pale = np.array([0.90, 0.85, 0.74])
-    stain = np.array([0.74, 0.58, 0.40])
+    # Pale buff Tura limestone: warm, but light enough that torchlight on
+    # it reads as stone rather than terracotta.
+    warm = np.array([0.89, 0.83, 0.71]) * (0.96 + 0.08 * rng.random())
+    pale = np.array([0.95, 0.92, 0.84])
+    stain = np.array([0.80, 0.68, 0.52])
     t = smoothstep(0.25, 0.75, fbm(seed + 9, beta=2.6, lo=1, shape=shape))[..., None]
     col = warm * (1 - t) + pale * t
     # Sedimentary bedding: faint wavy bands across the block.

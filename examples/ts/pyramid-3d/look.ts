@@ -123,9 +123,9 @@ function setupMaterials(
   const blockVariants: Record<string, Material> = {};
   quadrants.forEach((offset, k) => {
     // Tura limestone lining the passages and the Grand Gallery
-    blockVariants[`limestone_${k}`] = createMaterial("limestone", "#ece4d6" as Color, 1.6, 1.0, [0.5, 0.5], offset);
+    blockVariants[`limestone_${k}`] = createMaterial("limestone", "#f4efe8" as Color, 1.6, 1.0, [0.5, 0.5], offset);
     // Floors: the same stone, worn darker by dust and feet
-    blockVariants[`floor_${k}`] = createMaterial("limestone", "#c4b8a6" as Color, 1.3, 1.0, [0.5, 0.5], offset);
+    blockVariants[`floor_${k}`] = createMaterial("limestone", "#d8cdbd" as Color, 1.3, 1.0, [0.5, 0.5], offset);
   });
   
   scene.materials = {
@@ -356,7 +356,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     ambient: {
       ambient: {
         color: "#6a6070" as Color,
-        intensity: 0.28,
+        intensity: 0.1,
       },
     },
   };
@@ -558,11 +558,13 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     vignette: 0.45,
     grain: 0.04,
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.0,
+    exposure: 0.78,
     // Filmic: deep shadows and a soft roll-off on the flames.
     tone_mapping: "aces",
     grade: {
-      contrast: 1.3,
+      // Contrast is a power curve per channel around mid-grey: much above 1
+      // it crushes dim torchlit stone and pushes it towards red-brown.
+      contrast: 1.08,
       // Torchlight on pale stone reads as stone, not orange plaster.
       saturation: 0.8,
       temperature: 0,

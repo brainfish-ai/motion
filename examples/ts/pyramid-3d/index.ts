@@ -556,11 +556,11 @@ const ctx: PyramidLookContext = {
   sconces: [
     // At the foot of the Grand Gallery, so the top of the Ascending Passage
     // opens onto lit stone instead of a fragment floating in the dark
-    { id: "sconce_gallery_foot", position: floorPoint(passages[2], 2.2, 0.95, 1.7), yaw: -90, intensity: 0.8 },
+    { id: "sconce_gallery_foot", position: floorPoint(passages[2], 2.2, 0.95, 1.7), yaw: -90, intensity: 0.65 },
     // Halfway up the Grand Gallery, on the west wall
-    { id: "sconce_gallery", position: floorPoint(passages[2], 18, -0.95, 1.9), yaw: 90, intensity: 0.45 },
+    { id: "sconce_gallery", position: floorPoint(passages[2], 18, -0.95, 1.9), yaw: 90, intensity: 0.35 },
     // Dark granite needs more light than pale limestone to read at all.
-    { id: "sconce_ante", position: floorPoint(passages[3], 1.6, -(passages[3].width / 2 - 0.12), 1.9), yaw: 90, intensity: 0.7 },
+    { id: "sconce_ante", position: floorPoint(passages[3], 1.6, -(passages[3].width / 2 - 0.12), 1.9), yaw: 90, intensity: 0.5 },
     // Behind the coffer, on the King's Chamber west wall
     { id: "sconce_kings", position: [kingsCenter[0] - kingsRoom.width / 2 + 0.12, kingsFloor + 1.9, kingsCenter[2] + 1.3], yaw: 90, intensity: 1.1 },
   ],
