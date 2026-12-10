@@ -875,7 +875,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         }
         let h = normalize(v + l);
         let nh = max(dot(n, h), 0.0);
-        let vh = max(dot(v, h), 0.0);
+        // Rounding can nudge v.h past 1 (a light at the eye makes h equal
+        // v), and Schlick's pow() of the negative 1 - v.h is NaN.
+        let vh = clamp(dot(v, h), 0.0, 1.0);
         let f = f_schlick(f0, vh) * spec_w;
         let spec = f * d_ggx(nh, a) * v_smith(nv, nl, a);
         var cc = 0.0;

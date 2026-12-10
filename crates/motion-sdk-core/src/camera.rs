@@ -34,12 +34,12 @@ impl CameraState {
     }
 
     pub fn view(&self) -> Mat4 {
-        let up = if (self.position - self.target)
-            .normalize_or_zero()
-            .cross(self.up)
-            .length_squared()
-            < 1e-8
-        {
+        // A target on the eye has no direction and would turn the whole view
+        // into NaNs (a black frame); look down -Z like the renderer's culling.
+        let Some(back) = (self.position - self.target).try_normalize() else {
+            return glam::camera::rh::view::look_to_mat4(self.position, Vec3::NEG_Z, Vec3::Y);
+        };
+        let up = if back.cross(self.up).length_squared() < 1e-8 {
             Vec3::Z
         } else {
             self.up
@@ -209,6 +209,22 @@ mod tests {
         };
         assert_eq!(at(1, 1.3), at(1, 1.3));
         assert_ne!(at(1, 1.3), at(2, 1.3));
+    }
+
+    #[test]
+    fn target_on_the_eye_still_gives_a_finite_view() {
+        // A walk whose eye passes through a fixed look-at point lands exactly
+        // on it at one frame; that frame used to render black.
+        let mut s = CameraState::from_spec(&Camera::default());
+        s.position = Vec3::new(0.0, 20.2, -66.5);
+        s.target = s.position;
+        let v = s.view();
+        assert!(v.is_finite(), "{v}");
+        let ahead = v.transform_point3(s.position + Vec3::NEG_Z);
+        assert!((ahead - Vec3::NEG_Z).length() < 1e-5, "{ahead}");
+        // Any other target keeps the usual look-at.
+        s.target = s.position + Vec3::new(0.0, 0.0, -1e-3);
+        assert!(s.view().is_finite());
     }
 
     #[test]

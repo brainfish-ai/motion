@@ -21,6 +21,8 @@ export interface WalkStage {
   /** Scene seconds the scripted walk spends here: taking over mid-stretch starts from the same place. */
   time: [number, number]
   label?: string
+  /** Passage height in metres (optional, for eye height clamping). */
+  height?: number
 }
 
 export interface WalkConfig {
@@ -81,6 +83,7 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
     at = Math.max(0, config.stages.findIndex((x) => t >= x.time[0] && t < x.time[1]))
     const st = config.stages[at]
     s = Math.min(st.length, Math.max(0, ((t - st.time[0]) / (st.time[1] - st.time[0])) * st.length))
+    pitch = 0 // Reset pitch to level (0° relative to passage slope) when taking control
     onTake()
   }
 
@@ -142,7 +145,10 @@ export function walkControls(player: Player, canvas: HTMLCanvasElement, config: 
     const right = norm([-ax[2], 0, ax[0]])
     // A little head bob while walking.
     const bob = fwd ? 0.018 * Math.sin(walked * 5.6) : 0
-    const eye: Vec3 = [0, 1, 2].map((i) => cur.origin[i] + ax[i] * s + right[i] * side + (i === 1 ? bob : 0)) as Vec3
+    // Eye height: clamp to passage height - 0.3m to avoid ceiling, default to 1.0m for safety
+    const maxEyeHeight = cur.height ? cur.height - 0.3 : 1.0
+    const eyeHeight = Math.min(1.0, maxEyeHeight)
+    const eye: Vec3 = [0, 1, 2].map((i) => cur.origin[i] + ax[i] * s + right[i] * side + (i === 1 ? bob + eyeHeight : 0)) as Vec3
     // View direction: the stretch's direction turned by yaw (about up) and pitch.
     const baseYaw = Math.atan2(-ax[0], -ax[2]) / D
     const basePitch = Math.asin(Math.max(-1, Math.min(1, ax[1]))) / D
