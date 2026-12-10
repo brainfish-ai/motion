@@ -762,6 +762,15 @@
     "severity": "error",
     "suggested_fix": "write the value as an [x, y, z] array"
   },
+  "unknown_bone": {
+    "description": "A key in a model's `humanoid` bone map that isn't a canonical humanoid bone name.",
+    "message": "`hip` is not a humanoid bone name",
+    "mode": "final",
+    "path": "/nodes/hero/mesh/geometry/model/humanoid/hip",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"humanoid\": {\"hip\": \"pelvis\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "did you mean `hips`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/hero/mesh/geometry/model/humanoid/hip\",\"path\":\"/nodes/hero/mesh/geometry/model/humanoid/hips\"}"
+  },
   "unknown_field": {
     "description": "A key that isn't part of the spec, usually a typo.",
     "message": "unknown field `postion`, expected one of `position`, `rotation`, `scale`",
@@ -770,6 +779,15 @@
     "scene": "{\"nodes\": {\"orb\": {\"transform\": {\"postion\": [0, 1, 0]}}}}",
     "severity": "error",
     "suggested_fix": "did you mean `position`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/orb/transform/postion\",\"path\":\"/nodes/orb/transform/position\"}"
+  },
+  "unknown_library_clip": {
+    "description": "A `library:` clip name the bundled humanoid animation library doesn't have.",
+    "message": "the animation library has no clip `wlak`",
+    "mode": "final",
+    "path": "/nodes/hero/mesh/geometry/model/animation/clip",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"animation\": {\"clip\": \"library:wlak\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "did you mean \"library:walk\"? {\"op\":\"replace\",\"path\":\"/nodes/hero/mesh/geometry/model/animation/clip\",\"value\":\"library:walk\"}"
   },
   "unknown_preset": {
     "description": "A material preset name that doesn't exist.",

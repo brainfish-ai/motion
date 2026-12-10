@@ -86,6 +86,8 @@ mod dof;
 mod fill;
 pub mod geometry;
 pub mod gpu;
+#[cfg(feature = "humanoid")]
+pub mod humanoid;
 pub mod image;
 mod mesh_pass;
 #[cfg(feature = "models")]
@@ -100,6 +102,8 @@ pub mod path_trace_scene;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
 pub mod shape2d;
+#[cfg(feature = "gpu-skin")]
+mod skin_gpu;
 #[cfg(feature = "splat")]
 pub mod splat;
 mod sprites;
