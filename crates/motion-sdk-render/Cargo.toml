@@ -65,6 +65,9 @@ xr = []
 # .ply/.splat loading and the splat pass. Opt-in: not in the default
 # browser bundles (see the `webgpu-splat` and `webgl-splat` bundles).
 splat = ["motion-sdk-spec/splat", "models"]
+# Material shader graphs (`shader_graph`), compiled to WGSL and spliced
+# into mesh.wgsl. Native tools and the authoring bundles; not the player.
+shader-graph = ["motion-sdk-spec/shader-graph"]
 # Progressive path tracing for physically accurate offline rendering with
 # global illumination, refraction, and realistic materials. Native/CLI only;
 # never included in browser bundles due to size and compute requirements.
@@ -86,7 +89,7 @@ humanoid = ["models"]
 workspace = true
 
 [dev-dependencies]
-motion-sdk-spec = { workspace = true, features = ["authoring"] }
+motion-sdk-spec = { workspace = true, features = ["authoring", "shader-graph"] }
 allocation-counter.workspace = true
 criterion.workspace = true
 serde_json.workspace = true

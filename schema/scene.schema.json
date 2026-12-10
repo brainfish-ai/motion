@@ -1127,6 +1127,75 @@
       ],
       "type": "string"
     },
+    "ColorOp": {
+      "description": "Color operation variants.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Gradient lookup: sample a color from an array.",
+          "properties": {
+            "ramp": {
+              "additionalProperties": false,
+              "properties": {
+                "colors": {
+                  "description": "Color stops to interpolate between.",
+                  "items": {
+                    "$ref": "#/$defs/Color"
+                  },
+                  "type": "array"
+                },
+                "t": {
+                  "description": "Position in the gradient 0..1 (float node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "t",
+                "colors"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ramp"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Convert HSV to RGB.",
+          "properties": {
+            "hsv": {
+              "additionalProperties": false,
+              "properties": {
+                "h": {
+                  "description": "Hue 0..1 (float node id).",
+                  "type": "string"
+                },
+                "s": {
+                  "description": "Saturation 0..1 (float node id).",
+                  "type": "string"
+                },
+                "v": {
+                  "description": "Value/brightness 0..1 (float node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "h",
+                "s",
+                "v"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "hsv"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Constraint": {
       "description": "One constraint on a node; a node's `constrain` list applies in order,\nafter its parents' and after any IK that moves it.",
       "oneOf": [
@@ -2165,6 +2234,31 @@
         }
       ]
     },
+    "FresnelParams": {
+      "additionalProperties": false,
+      "description": "Fresnel effect parameters.",
+      "properties": {
+        "normal": {
+          "description": "Surface normal (vec3 node id).",
+          "type": "string"
+        },
+        "power": {
+          "default": 5.0,
+          "description": "Edge sharpness (higher = sharper rim).",
+          "format": "float",
+          "type": "number"
+        },
+        "view_dir": {
+          "description": "View direction (vec3 node id).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "normal",
+        "view_dir"
+      ],
+      "type": "object"
+    },
     "Geometry": {
       "description": "Built-in procedural geometry. Written as `{\"sphere\": {\"radius\": 1}}`.",
       "oneOf": [
@@ -2745,6 +2839,41 @@
         "target"
       ],
       "type": "object"
+    },
+    "InputKind": {
+      "description": "Built-in input types.",
+      "oneOf": [
+        {
+          "const": "uv",
+          "description": "UV coordinates (vec2).",
+          "type": "string"
+        },
+        {
+          "const": "position",
+          "description": "World position (vec3).",
+          "type": "string"
+        },
+        {
+          "const": "normal",
+          "description": "Surface normal in world space (vec3).",
+          "type": "string"
+        },
+        {
+          "const": "time",
+          "description": "Time in seconds (float).",
+          "type": "string"
+        },
+        {
+          "const": "view_dir",
+          "description": "Normalized view direction (vec3).",
+          "type": "string"
+        },
+        {
+          "const": "vertex_color",
+          "description": "Vertex color from geometry (vec4: rgba).",
+          "type": "string"
+        }
+      ]
     },
     "Instance": {
       "additionalProperties": false,
@@ -3888,6 +4017,17 @@
             "null"
           ]
         },
+        "shader_graph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShaderGraph"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Procedural shader node graph that generates material properties\nat runtime. Overrides color, roughness, metalness, emissive and\nalpha when connected."
+        },
         "shading": {
           "anyOf": [
             {
@@ -4021,6 +4161,266 @@
         "stucco"
       ],
       "type": "string"
+    },
+    "MathOp": {
+      "description": "Math operation variants.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Add two values.",
+          "properties": {
+            "add": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "description": "First input (node id).",
+                  "type": "string"
+                },
+                "b": {
+                  "description": "Second input (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "add"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Multiply two values.",
+          "properties": {
+            "mul": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "description": "First input (node id).",
+                  "type": "string"
+                },
+                "b": {
+                  "description": "Second input (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mul"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Linear interpolation between a and b.",
+          "properties": {
+            "mix": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "description": "Start value (node id).",
+                  "type": "string"
+                },
+                "b": {
+                  "description": "End value (node id).",
+                  "type": "string"
+                },
+                "t": {
+                  "description": "Blend factor 0..1 (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b",
+                "t"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "mix"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Clamp a value between min and max.",
+          "properties": {
+            "clamp": {
+              "additionalProperties": false,
+              "properties": {
+                "max": {
+                  "default": 1.0,
+                  "description": "Maximum value.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "min": {
+                  "default": 0.0,
+                  "description": "Minimum value.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "value": {
+                  "description": "Input value (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "clamp"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Smooth hermite interpolation.",
+          "properties": {
+            "smoothstep": {
+              "additionalProperties": false,
+              "properties": {
+                "edge0": {
+                  "description": "Lower edge (node id).",
+                  "type": "string"
+                },
+                "edge1": {
+                  "description": "Upper edge (node id).",
+                  "type": "string"
+                },
+                "x": {
+                  "description": "Input value (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "edge0",
+                "edge1",
+                "x"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "smoothstep"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remap from one range to another.",
+          "properties": {
+            "remap": {
+              "additionalProperties": false,
+              "properties": {
+                "from_max": {
+                  "default": 1.0,
+                  "description": "Source range maximum.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "from_min": {
+                  "default": 0.0,
+                  "description": "Source range minimum.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "to_max": {
+                  "default": 1.0,
+                  "description": "Target range maximum.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "to_min": {
+                  "default": 0.0,
+                  "description": "Target range minimum.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "value": {
+                  "description": "Input value (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "remap"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sine function.",
+          "properties": {
+            "sin": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "description": "Input angle (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "sin"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One component of a vector as a float, e.g. the height (`y`) of\n`position`.",
+          "properties": {
+            "component": {
+              "additionalProperties": false,
+              "properties": {
+                "axis": {
+                  "$ref": "#/$defs/VectorAxis",
+                  "description": "Component to take."
+                },
+                "value": {
+                  "description": "Input vector (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "axis"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "component"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Mesh": {
       "additionalProperties": false,
@@ -4527,6 +4927,162 @@
       },
       "type": "object"
     },
+    "NoiseKind": {
+      "description": "Noise function variants.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Fast blocky value noise.",
+          "properties": {
+            "value": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "description": "Noise frequency multiplier.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "description": "Random seed for variation.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Smooth gradient Perlin noise.",
+          "properties": {
+            "perlin": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "description": "Noise frequency multiplier.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "description": "Random seed for variation.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "perlin"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cellular Voronoi patterns.",
+          "properties": {
+            "voronoi": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "description": "Pattern frequency multiplier.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "description": "Random seed for variation.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "voronoi"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Fractal Brownian Motion (layered detail).",
+          "properties": {
+            "fbm": {
+              "additionalProperties": false,
+              "properties": {
+                "coord": {
+                  "description": "Coordinate input (vec2 or vec3 node id).",
+                  "type": "string"
+                },
+                "octaves": {
+                  "default": 4,
+                  "description": "Number of noise layers (more = more detail).",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "description": "Noise frequency multiplier.",
+                  "format": "float",
+                  "type": "number"
+                },
+                "seed": {
+                  "default": 0,
+                  "description": "Random seed for variation.",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "coord"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "fbm"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Outline": {
       "additionalProperties": false,
       "description": "A silhouette outline (inverted hull), in world units.",
@@ -4542,6 +5098,55 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "OutputConnections": {
+      "additionalProperties": false,
+      "description": "Material property connections for shader graph output node.",
+      "properties": {
+        "alpha": {
+          "description": "Opacity, 0..1 (float node id).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_color": {
+          "description": "Base color / albedo (vec3 or vec4 node id).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "emissive": {
+          "description": "Emissive glow color (vec3 or vec4 node id).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "metalness": {
+          "description": "Metalness, 0..1 (float node id).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "normal": {
+          "description": "Perturbed surface normal (vec3 node id, not yet implemented).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "roughness": {
+          "description": "Surface roughness, 0..1 (float node id).",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -5536,6 +6141,149 @@
           "type": "string"
         }
       ]
+    },
+    "ShaderColor": {
+      "additionalProperties": false,
+      "description": "Color operations.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorOp",
+          "description": "Color operation (ramp or hsv)."
+        }
+      },
+      "required": [
+        "color"
+      ],
+      "type": "object"
+    },
+    "ShaderFresnel": {
+      "additionalProperties": false,
+      "description": "Fresnel effect (view-dependent rim).",
+      "properties": {
+        "fresnel": {
+          "$ref": "#/$defs/FresnelParams",
+          "description": "Fresnel parameters (normal, view_dir, power)."
+        }
+      },
+      "required": [
+        "fresnel"
+      ],
+      "type": "object"
+    },
+    "ShaderGraph": {
+      "additionalProperties": false,
+      "description": "A procedural shader node graph that generates material properties.\nNodes are id-keyed: a minimal graph is `{\"nodes\": {\"out\": {\"output\": {\"base_color\": \"in\"}}}}`,\nwhere `\"in\"` refers to a node id.",
+      "properties": {
+        "nodes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ShaderNode"
+          },
+          "description": "Nodes keyed by id (letters, digits and `_`). At least `\"out\"` with\nan `output` node is required.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ShaderInput": {
+      "additionalProperties": false,
+      "description": "Built-in inputs available to shaders.",
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/InputKind",
+          "description": "Built-in input source (uv, position, normal, time, view_dir, vertex_color)."
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "type": "object"
+    },
+    "ShaderMath": {
+      "additionalProperties": false,
+      "description": "Math operations.",
+      "properties": {
+        "math": {
+          "$ref": "#/$defs/MathOp",
+          "description": "Math operation (add, mul, mix, sin, etc.)."
+        }
+      },
+      "required": [
+        "math"
+      ],
+      "type": "object"
+    },
+    "ShaderNode": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShaderInput"
+        },
+        {
+          "$ref": "#/$defs/ShaderMath"
+        },
+        {
+          "$ref": "#/$defs/ShaderNoise"
+        },
+        {
+          "$ref": "#/$defs/ShaderColor"
+        },
+        {
+          "$ref": "#/$defs/ShaderTexture"
+        },
+        {
+          "$ref": "#/$defs/ShaderFresnel"
+        },
+        {
+          "$ref": "#/$defs/ShaderOutput"
+        }
+      ],
+      "description": "A single node in the shader graph."
+    },
+    "ShaderNoise": {
+      "additionalProperties": false,
+      "description": "Noise functions.",
+      "properties": {
+        "noise": {
+          "$ref": "#/$defs/NoiseKind",
+          "description": "Noise function variant (value, perlin, voronoi, or fbm)."
+        }
+      },
+      "required": [
+        "noise"
+      ],
+      "type": "object"
+    },
+    "ShaderOutput": {
+      "additionalProperties": false,
+      "description": "Output connections: what the graph produces.",
+      "properties": {
+        "output": {
+          "$ref": "#/$defs/OutputConnections",
+          "description": "Material property connections (base_color, roughness, metalness, emissive, normal, alpha)."
+        }
+      },
+      "required": [
+        "output"
+      ],
+      "type": "object"
+    },
+    "ShaderTexture": {
+      "additionalProperties": false,
+      "description": "Sample a texture.",
+      "properties": {
+        "texture": {
+          "description": "Scene texture name to sample from.",
+          "type": "string"
+        },
+        "uv": {
+          "description": "UV coordinate input node id (vec2).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "texture",
+        "uv"
+      ],
+      "type": "object"
     },
     "Shading": {
       "description": "How a material responds to light.",
@@ -8505,6 +9253,16 @@
           "type": "object"
         }
       ]
+    },
+    "VectorAxis": {
+      "description": "A vector component.",
+      "enum": [
+        "x",
+        "y",
+        "z",
+        "w"
+      ],
+      "type": "string"
     },
     "Water": {
       "additionalProperties": false,
