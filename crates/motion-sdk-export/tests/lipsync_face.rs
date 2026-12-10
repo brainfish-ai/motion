@@ -521,6 +521,7 @@ fn realistic_face_follows_the_voice() {
         runs.push((label, path, scene));
     }
     let mut reports = Vec::new();
+    let mut scores = std::collections::BTreeMap::new();
     for (label, path, scene) in runs {
         let base = path.parent().unwrap().to_path_buf();
         let energy = voice_energy(&scene, &base);
@@ -715,6 +716,7 @@ fn realistic_face_follows_the_voice() {
             rows.join(",\n"),
         ));
 
+        scores.insert(label.clone(), (r0, CLASSES.map(rate)));
         if label == "before" {
             assert!(
                 r0 > 0.6,
@@ -733,6 +735,15 @@ fn realistic_face_follows_the_voice() {
             assert!(
                 !motion.blinks.is_empty() && !motion.saccades.is_empty(),
                 "[{label}] the eyes never blink or move"
+            );
+        }
+        if label.ends_with("-after") {
+            let (ok, n) = rate("M/B/P");
+            assert!(ok == n, "[{label}] M/B/P hit on only {ok} of {n}");
+            assert!(
+                closures.iter().all(|(_, at)| !matches!(at, Closure::Never))
+                    && closure_abs_ms <= 35.0,
+                "[{label}] lips close off time: mean |error| {closure_abs_ms:.0} ms"
             );
         }
         if label == "after" {
@@ -768,4 +779,56 @@ fn realistic_face_follows_the_voice() {
         format!("{{\n{}\n}}\n", reports.join(",\n")),
     )
     .unwrap();
+
+    // The jaw follows the voice at least as well as the old mouth did on the
+    // same line and cues, and the new mouth makes no fewer of the shapes.
+    for (label, (r, rates)) in &scores {
+        let Some((r_old, old)) = scores.get(&label.replacen("after", "before", 1)) else {
+            continue;
+        };
+        if !label.contains("after") {
+            continue;
+        }
+        assert!(
+            r >= r_old,
+            "[{label}] jawOpen follows the voice less than before: r = {r:.3} against {r_old:.3}"
+        );
+        if label.contains("rhubarb") {
+            continue;
+        }
+        for (k, c) in CLASSES.iter().enumerate() {
+            if *c != "A/E" {
+                assert!(
+                    rates[k].0 >= old[k].0,
+                    "[{label}] {c} hit on {} of {}, fewer than the {} before",
+                    rates[k].0,
+                    rates[k].1,
+                    old[k].0
+                );
+            }
+        }
+        let hits = |v: &[(usize, usize); 4]| v.iter().map(|h| h.0).sum::<usize>();
+        assert!(
+            hits(rates) > hits(old),
+            "[{label}] no more shapes than before"
+        );
+    }
+    for (label, floor) in JAW_FLOORS {
+        if let Some((r, _)) = scores.get(label) {
+            assert!(
+                *r >= floor,
+                "[{label}] jawOpen vs voice r = {r:.3}, under its floor {floor}"
+            );
+        }
+    }
 }
+
+/// Lowest jawOpen-to-loudness correlation per run: the old mouth's 0.78 on
+/// the synthesized line, and a little under what the new one reaches on the
+/// two recorded lines (`examples/face/speech`).
+const JAW_FLOORS: [(&str, f64); 4] = [
+    ("after", 0.78),
+    ("ict", 0.78),
+    ("female-after", 0.70),
+    ("male-after", 0.50),
+];
