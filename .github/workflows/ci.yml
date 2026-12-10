@@ -337,7 +337,13 @@ jobs:
           path: target/lipsync-frames/
           if-no-files-found: error
           retention-days: 14
-      - name: Lip sync on the realistic face with both engines, a contact sheet and MP4s with the voice
+      - name: Cache the ICT-FaceKit source files
+        if: matrix.part == 'face eval'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/ict-facekit
+          key: ict-facekit-${{ hashFiles('examples/face/ict/files.sha256') }}
+      - name: Lip sync on the realistic faces, before and after, a contact sheet and MP4s with the voice
         if: matrix.part == 'face eval'
         env:
           MOTION_SDK_REQUIRE_GPU: "1"
@@ -350,23 +356,35 @@ jobs:
           rb="$RUNNER_TEMP/Rhubarb-Lip-Sync-1.13.0-Linux/rhubarb"
           bin=target/release/motion-sdk
           out=target/face-eval
-          # Fresh cues from both engines; the built-in ones must match the committed scene.
-          $bin lipsync examples/face/talk.wav --engine builtin --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
-          git diff --exit-code examples/face-realistic.json
-          $bin lipsync examples/face/talk.wav --engine rhubarb --rhubarb "$rb" --transcript examples/face/talk.txt --scene examples/face-realistic.json --track talk -o examples/face-realistic-rhubarb.json
-          git diff --stat examples/face-realistic-rhubarb.json
-          MOTION_SDK_FACE_SCENES=builtin=examples/face-realistic.json,rhubarb=examples/face-realistic-rhubarb.json MOTION_SDK_FACE_EVAL=$out \
+          # The second head, ICT-FaceKit (MIT), fetched from a pinned commit and checksummed.
+          node examples/face/ict/build.mjs
+          # Fresh cues for the committed scenes must match them: the line's
+          # phone timings for the new mouth, the built-in estimator for the old.
+          talk="examples/face/talk.wav --track talk"
+          phones="--phonemes examples/face/talk.phones.json"
+          $bin lipsync $talk $phones --scene examples/face-realistic.json -o examples/face-realistic.json
+          $bin lipsync $talk --engine builtin --scene examples/face-realistic-before.json -o examples/face-realistic-before.json
+          $bin lipsync $talk $phones --scene examples/face-ict.json -o examples/face-ict.json
+          git diff --exit-code examples/face-realistic.json examples/face-realistic-before.json examples/face-ict.json
+          # Without the line's timings: Rhubarb's cues for the old mouth, its phone alignment for the new.
+          $bin lipsync $talk --engine rhubarb --rhubarb "$rb" --transcript examples/face/talk.txt --scene examples/face-realistic-before.json -o examples/face-realistic-before-rhubarb.json
+          $bin lipsync $talk --align rhubarb --rhubarb "$rb" --transcript examples/face/talk.txt --scene examples/face-realistic.json -o examples/face-realistic-after-rhubarb.json
+          MOTION_SDK_FACE_SCENES=before=examples/face-realistic-before.json,after=examples/face-realistic.json,before-rhubarb=examples/face-realistic-before-rhubarb.json,after-rhubarb=examples/face-realistic-after-rhubarb.json MOTION_SDK_FACE_EVAL=$out \
             cargo test --release -p motion-sdk-export --test lipsync_face --locked -- --nocapture 2>&1 | tee target/face-eval.txt
-          cp target/face-eval.txt $out/
-          { echo '```'; grep "face eval" target/face-eval.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          node examples/face/contact-sheet.mjs $out $out/contact-sheet.png "Synthetic line (CC0)"
-          for e in builtin rhubarb; do
-            scene=examples/face-realistic.json; [ $e = rhubarb ] && scene=examples/face-realistic-rhubarb.json
+          MOTION_SDK_FACE_SCENES=ict=examples/face-ict.json MOTION_SDK_FACE_EVAL=$out/ict \
+            cargo test --release -p motion-sdk-export --test lipsync_face --locked -- --nocapture 2>&1 | tee target/face-eval-ict.txt
+          cp target/face-eval.txt target/face-eval-ict.txt $out/
+          { echo '```'; grep -h "face eval" target/face-eval.txt target/face-eval-ict.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          node examples/face/contact-sheet.mjs $out $out/contact-sheet.png "Synthetic line (CC0), Rocketbox head"
+          node examples/face/contact-sheet.mjs $out/ict $out/ict/contact-sheet.png "Synthetic line (CC0), ICT-FaceKit head"
+          for e in before after; do
+            scene=examples/face-realistic.json; [ $e = before ] && scene=examples/face-realistic-before.json
             $bin render $scene --preset x_16x9 --width 1920 --height 1080 --fps 30 --no-loop-check -o $out/face-$e.mp4
           done
-          ffmpeg -v error -i $out/face-builtin.mp4 -i $out/face-rhubarb.mp4 -filter_complex "[0:v]scale=960:540[a];[1:v]scale=960:540[b];[a][b]hstack" -map 0:a -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a copy $out/face-builtin-vs-rhubarb.mp4
-          ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 $out/face-builtin.mp4 | tee $out/face-builtin.mp4.probe.txt
-          grep -q aac $out/face-builtin.mp4.probe.txt
+          $bin render examples/face-ict.json --preset x_16x9 --width 1920 --height 1080 --fps 30 --no-loop-check -o $out/face-ict.mp4
+          ffmpeg -v error -i $out/face-before.mp4 -i $out/face-after.mp4 -filter_complex "[0:v]scale=960:540[a];[1:v]scale=960:540[b];[a][b]hstack" -map 0:a -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a copy $out/face-before-vs-after.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 $out/face-after.mp4 | tee $out/face-after.mp4.probe.txt
+          grep -q aac $out/face-after.mp4.probe.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.part == 'face eval'
         with:
