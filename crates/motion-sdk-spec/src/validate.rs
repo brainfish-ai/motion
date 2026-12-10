@@ -1369,10 +1369,13 @@ fn check_materials(cx: &mut Ctx) {
                 100.0,
             );
         }
-        // Validate shader graph if present
         #[cfg(feature = "shader-graph-validate")]
-        if let Some(ref graph) = m.shader_graph {
-            crate::shader_graph_compiler::validate_shader_graph(graph, &base, &mut cx.report);
+        if let Some(graph) = &m.shader_graph {
+            crate::shader_graph_compiler::validate_shader_graph_json(
+                graph,
+                &format!("{base}/shader_graph"),
+                &mut cx.report,
+            );
         }
         if cx.mode == Mode::Final
             && !cx

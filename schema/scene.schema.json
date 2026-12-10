@@ -4026,7 +4026,7 @@
               "type": "null"
             }
           ],
-          "description": "Procedural shader node graph that generates material properties\nat runtime. Compiles to WGSL and GLSL ES 3.0. Overrides color,\nroughness, metalness, emissive, normal, and alpha when connected."
+          "description": "Procedural shader node graph that generates material properties\nat runtime. Overrides color, roughness, metalness, emissive and\nalpha when connected."
         },
         "shading": {
           "anyOf": [
@@ -6120,8 +6120,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/ShaderNode"
           },
-          "default": {},
-          "description": "Nodes keyed by id. At least `\"out\"` with an `output` node is required.\nPlayer builds skip deserializing this and only use the precompiled cache.",
+          "description": "Nodes keyed by id (letters, digits and `_`). At least `\"out\"` with\nan `output` node is required.",
           "type": "object"
         }
       },

@@ -65,8 +65,8 @@ xr = []
 # .ply/.splat loading and the splat pass. Opt-in: not in the default
 # browser bundles (see the `webgpu-splat` and `webgl-splat` bundles).
 splat = ["motion-sdk-spec/splat", "models"]
-# Shader graph compiler: compiles node-based material graphs to WGSL/GLSL.
-# Authoring and WebGL2 bundles have it; lean builds use precompiled cache.
+# Material shader graphs (`shader_graph`), compiled to WGSL and spliced
+# into mesh.wgsl. Native tools and the authoring bundles; not the player.
 shader-graph = ["motion-sdk-spec/shader-graph"]
 
 [lints]

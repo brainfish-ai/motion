@@ -2670,8 +2670,8 @@ export interface Material {
   roughness?: number | null;
   /**
    * Procedural shader node graph that generates material properties
-   * at runtime. Compiles to WGSL and GLSL ES 3.0. Overrides color,
-   * roughness, metalness, emissive, normal, and alpha when connected.
+   * at runtime. Overrides color, roughness, metalness, emissive and
+   * alpha when connected.
    */
   shader_graph?: ShaderGraph | null;
   /**
@@ -4047,9 +4047,8 @@ export interface ShaderFresnel {
  */
 export interface ShaderGraph {
   /**
-   * Nodes keyed by id. At least `"out"` with an `output` node is required.
-   * Player builds skip deserializing this and only use the precompiled cache.
-   * @default {}
+   * Nodes keyed by id (letters, digits and `_`). At least `"out"` with
+   * an `output` node is required.
    */
   nodes?: { [id: string]: ShaderNode };
 }

@@ -25,11 +25,9 @@ html = ["authoring", "dep:taffy"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`).
 # Native tools keep it; browser bundles opt in.
 stylise = []
-# Browser backends (passed through from wasm crate)
-webgl = []
-webgpu = []
-# Shader graph compiler: compiles node graphs to WGSL/GLSL. Native tools and
-# authoring builds keep it; the lean player uses precompiled _wgsl/_glsl.
+# Material shader graphs (`shader_graph`) and their WGSL compiler. Native
+# tools and the authoring browser bundles keep it; the lean player leaves
+# it out (the loader sends graph scenes to the authoring bundle).
 shader-graph = ["authoring"]
 # Shader graph validation. Native tools keep it; browser builds drop it to save size.
 shader-graph-validate = ["shader-graph"]
@@ -44,8 +42,6 @@ serde_json.workspace = true
 schemars.workspace = true
 serde_path_to_error.workspace = true
 taffy = { workspace = true, optional = true }
-ryu = "1"
-itoa = "1"
 
 [lints]
 workspace = true

@@ -17,8 +17,8 @@ default = ["webgpu", "authoring", "svg", "html", "stylise"]
 # Browser backends. Each build gets one: the small WebGPU player, a WebGPU
 # authoring bundle, and a WebGL2 fallback bundle (wgpu-core + naga, with
 # authoring); the loader fetches only the one it needs.
-webgpu = ["wgpu/webgpu", "motion-sdk-spec/webgpu"]
-webgl = ["wgpu/webgl", "motion-sdk-spec/webgl"]
+webgpu = ["wgpu/webgpu"]
+webgl = ["wgpu/webgl"]
 # Prefabs, repeats, glTF import and full validation (the lazily loaded
 # authoring bundle). Physics and HTML are separate features: together they
 # add ~100 kB brotli, which does not fit in the authoring (475 kB) or
@@ -58,11 +58,9 @@ xr = ["motion-sdk-render/xr"]
 # scene uses `splats`, so the player, authoring and WebGL2 bundles do not
 # grow.
 splat = ["authoring", "motion-sdk-spec/splat", "motion-sdk-render/splat"]
-# Shader graph compiler (node-based material system). Only in authoring
-# bundles that validate scenes with shader graphs.
+# Material shader graphs, compiled to WGSL in the browser: in the
+# authoring, WebGL2 and physics bundles, not the player, XR or splat ones.
 shader-graph = ["authoring", "motion-sdk-spec/shader-graph", "motion-sdk-render/shader-graph"]
-# Shader graph validation (native only, dropped from wasm for size).
-shader-graph-validate = ["shader-graph", "motion-sdk-spec/shader-graph-validate"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

@@ -1,384 +1,257 @@
-//! Tests for shader graph validation and compilation.
+//! Tests for shader graph reading, validation and compilation.
 #![cfg(feature = "shader-graph")]
 
 use motion_sdk_spec::material::*;
-#[cfg(feature = "webgl")]
-use motion_sdk_spec::shader_graph_compiler::compile_glsl;
-use motion_sdk_spec::shader_graph_compiler::{compile_wgsl, validate_shader_graph};
+use motion_sdk_spec::shader_graph_compiler::{
+    compile_glsl, compile_wgsl, compile_wgsl_json, read_graph, validate_shader_graph,
+    validate_shader_graph_json,
+};
 use motion_sdk_spec::validate::Report;
-use std::collections::BTreeMap;
+use serde_json::json;
+
+fn graph(v: serde_json::Value) -> ShaderGraph {
+    read_graph(&v).expect("graph reads")
+}
+
+fn codes(v: serde_json::Value) -> Vec<String> {
+    let mut report = Report::default();
+    validate_shader_graph_json(&v, "/materials/test/shader_graph", &mut report);
+    report.errors().map(|e| e.code.clone()).collect()
+}
 
 #[test]
 fn empty_graph_is_invalid() {
-    let graph = ShaderGraph::default();
     let mut report = Report::default();
-    validate_shader_graph(&graph, "/materials/test", &mut report);
-    assert!(report.errors().count() > 0);
+    validate_shader_graph(&ShaderGraph::default(), "/materials/test", &mut report);
     assert!(report.errors().any(|e| e.code == "shader_graph_empty"));
+    assert_eq!(codes(json!({"nodes": {}})), ["shader_graph_empty"]);
 }
 
 #[test]
 fn graph_without_output_is_invalid() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "time".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Time,
-        }),
+    assert_eq!(
+        codes(json!({"nodes": {"time": {"input": "time"}}})),
+        ["shader_graph_no_output"]
     );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
-    let mut report = Report::default();
-    validate_shader_graph(&graph, "/materials/test", &mut report);
-    assert!(report.errors().any(|e| e.code == "shader_graph_no_output"));
 }
 
 #[test]
 fn simple_valid_graph() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "time".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Time,
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                roughness: Some("time".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
-    let mut report = Report::default();
-    validate_shader_graph(&graph, "/materials/test", &mut report);
-    assert_eq!(report.errors().count(), 0);
+    let v = json!({"nodes": {
+        "time": {"input": "time"},
+        "out": {"output": {"roughness": "time"}}
+    }});
+    assert!(codes(v).is_empty());
 }
 
 #[test]
 fn dangling_reference_detected() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                roughness: Some("missing_node".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
     let mut report = Report::default();
-    validate_shader_graph(&graph, "/materials/test", &mut report);
-    assert!(report
-        .errors()
-        .any(|e| e.code == "shader_graph_dangling_ref"));
+    let v = json!({"nodes": {"out": {"output": {"roughness": "missing_node"}}}});
+    validate_shader_graph_json(&v, "/materials/test/shader_graph", &mut report);
+    let e = report.errors().next().unwrap();
+    assert_eq!(e.code, "shader_graph_dangling_ref");
+    assert_eq!(e.path, "/materials/test/shader_graph/nodes/out");
+    assert!(compile_wgsl(&graph(v)).is_err());
 }
 
 #[test]
 fn cycle_detected() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "a".to_string(),
-        ShaderNode::Math(ShaderMath {
-            math: MathOp::Add {
-                a: "b".to_string(),
-                b: "b".to_string(),
-            },
-        }),
-    );
-    nodes.insert(
-        "b".to_string(),
-        ShaderNode::Math(ShaderMath {
-            math: MathOp::Mul {
-                a: "a".to_string(),
-                b: "a".to_string(),
-            },
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                roughness: Some("a".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
-    // Cycles are caught at compile time by topological sort, not validation
-    assert!(compile_wgsl(&graph).is_err());
-    #[cfg(feature = "webgl")]
-    assert!(compile_glsl(&graph).is_err());
+    let v = json!({"nodes": {
+        "a": {"math": {"add": {"a": "b", "b": "b"}}},
+        "b": {"math": {"mul": {"a": "a", "b": "a"}}},
+        "out": {"output": {"roughness": "a"}}
+    }});
+    assert_eq!(codes(v.clone()), ["shader_graph_cycle"]);
+    let g = graph(v);
+    assert!(compile_wgsl(&g).is_err());
+    assert!(compile_glsl(&g).is_err());
 }
 
 #[test]
 fn type_mismatch_detected() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "time".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Time,
-        }),
-    );
-    nodes.insert(
-        "noise".to_string(),
-        ShaderNode::Noise(ShaderNoise {
-            noise: NoiseKind::Value {
-                coord: "time".to_string(), // Error: noise needs vec2/vec3, time is float
-                scale: 1.0,
-                seed: 0,
-            },
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                roughness: Some("noise".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
+    // Noise needs a vec2/vec3 coordinate; time is a float.
+    let v = json!({"nodes": {
+        "time": {"input": "time"},
+        "noise": {"noise": {"value": {"coord": "time"}}},
+        "out": {"output": {"roughness": "noise"}}
+    }});
+    assert_eq!(codes(v.clone()), ["shader_graph_type_mismatch"]);
+    // It still compiles: the compiler casts every operand.
+    assert!(compile_wgsl(&graph(v))
+        .unwrap()
+        .contains("sg_value(vec3<f32>(n_time)"));
+}
+
+#[test]
+fn unreadable_nodes_point_at_the_field() {
     let mut report = Report::default();
-    validate_shader_graph(&graph, "/materials/test", &mut report);
-    assert!(report
-        .errors()
-        .any(|e| e.code == "shader_graph_type_mismatch"));
+    let v = json!({"nodes": {"n": {"noise": {"fbm": {"coord": "p", "octave": 3}}}}});
+    validate_shader_graph_json(&v, "/materials/m/shader_graph", &mut report);
+    let e = report.errors().next().unwrap();
+    assert_eq!(e.code, "shader_graph_invalid");
+    assert_eq!(e.path, "/materials/m/shader_graph/nodes/n/noise/fbm/octave");
+    assert!(e.message.contains("octaves"), "{}", e.message);
+    assert!(!e.suggested_fix.is_empty());
+
+    for (bad, at) in [
+        (json!({"nodes": {"n": {"blur": {}}}}), "/nodes/n"),
+        (
+            json!({"nodes": {"n": {"input": "colour"}}}),
+            "/nodes/n/input",
+        ),
+        (json!({"nodes": {"bad-id": {"input": "uv"}}}), "/nodes"),
+        (
+            json!({"nodes": {"n": {"math": {"add": {"a": 1, "b": "x"}}}}}),
+            "/nodes/n/math/add/a",
+        ),
+        (
+            json!({"nodes": {"n": {"color": {"ramp": {"t": "x", "colors": ["red"]}}}}}),
+            "/nodes/n/color/ramp/colors/0",
+        ),
+        (json!({"nodes": {}, "_wgsl": "x"}), "/_wgsl"),
+    ] {
+        assert_eq!(read_graph(&bad).unwrap_err().0, at, "{bad}");
+    }
+    assert!(compile_wgsl_json(&json!({"nodes": {"n": {"blur": {}}}}), &|_| "-1.0").is_none());
 }
 
 #[test]
 fn wgsl_compilation() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "pos".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Position,
-        }),
+    let g = graph(json!({"nodes": {
+        "pos": {"input": "position"},
+        "noise": {"noise": {"fbm": {"coord": "pos", "scale": 2.0, "octaves": 4}}},
+        "out": {"output": {"roughness": "noise"}}
+    }}));
+    let wgsl = compile_wgsl(&g).expect("compilation failed");
+    assert_eq!(
+        wgsl,
+        "let n_pos=in.world_pos;\nlet n_noise=sg_fbm(n_pos*2.0,4u,0.0);\nsg_r=n_noise;\n"
     );
-    nodes.insert(
-        "noise".to_string(),
-        ShaderNode::Noise(ShaderNoise {
-            noise: NoiseKind::Fbm {
-                coord: "pos".to_string(),
-                scale: 2.0,
-                octaves: 4,
-                seed: 0,
-            },
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                roughness: Some("noise".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
-
-    let wgsl = compile_wgsl(&graph).expect("compilation failed");
-    assert!(wgsl.contains("fbm_noise"));
-    assert!(wgsl.contains("n_pos"));
-    assert!(wgsl.contains("n_noise"));
 }
 
 #[test]
-#[cfg(feature = "webgl")]
-fn glsl_compilation() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "time".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Time,
-        }),
-    );
-    nodes.insert(
-        "doubled".to_string(),
-        ShaderNode::Math(ShaderMath {
-            math: MathOp::Mul {
-                a: "time".to_string(),
-                b: "time".to_string(),
-            },
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                roughness: Some("doubled".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
+fn only_nodes_reaching_out_are_emitted() {
+    let g = graph(json!({"nodes": {
+        "uv": {"input": "uv"},
+        "time": {"input": "time"},
+        "out": {"output": {"alpha": "time"}}
+    }}));
+    let wgsl = compile_wgsl(&g).unwrap();
+    assert!(!wgsl.contains("n_uv"));
+    assert!(wgsl.ends_with("opacity=clamp(n_time,0.0,1.0);\n"));
+}
 
-    let glsl = compile_glsl(&graph).expect("compilation failed");
-    assert!(glsl.contains("float n_time"));
-    assert!(glsl.contains("float n_doubled"));
-    assert!(glsl.contains("n_doubled=n_time*n_time"));
+#[test]
+fn glsl_compilation() {
+    let g = graph(json!({"nodes": {
+        "time": {"input": "time"},
+        "doubled": {"math": {"mul": {"a": "time", "b": "time"}}},
+        "out": {"output": {"roughness": "doubled"}}
+    }}));
+    let glsl = compile_glsl(&g).expect("compilation failed");
+    assert!(glsl.contains("float n_time=u_time;"));
+    assert!(glsl.contains("float n_doubled=(n_time*n_time);"));
 }
 
 #[test]
 fn color_ramp_compiles() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "time".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Time,
-        }),
-    );
-    nodes.insert(
-        "ramp".to_string(),
-        ShaderNode::Color(ShaderColor {
-            color: ColorOp::Ramp {
-                t: "time".to_string(),
-                colors: vec![
-                    motion_sdk_spec::Color::rgb(1.0, 0.0, 0.0),
-                    motion_sdk_spec::Color::rgb(0.0, 1.0, 0.0),
-                    motion_sdk_spec::Color::rgb(0.0, 0.0, 1.0),
-                ],
-            },
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                base_color: Some("ramp".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
-
-    let wgsl = compile_wgsl(&graph).expect("compilation failed");
-    assert!(wgsl.contains("vec3<f32>"));
+    let g = graph(json!({"nodes": {
+        "time": {"input": "time"},
+        "ramp": {"color": {"ramp": {"t": "time", "colors": ["#ff0000", "#00ff00", "#0000ff"]}}},
+        "out": {"output": {"base_color": "ramp"}}
+    }}));
+    let wgsl = compile_wgsl(&g).expect("compilation failed");
+    assert!(wgsl.contains(
+        "mix(mix(vec3<f32>(1.0,0.0,0.0),vec3<f32>(0.0,1.0,0.0),clamp(clamp(n_time,0.0,1.0)*2.0-0.0,0.0,1.0))"
+    ), "{wgsl}");
+    assert!(wgsl.ends_with("base=n_ramp;\n"));
 }
 
 #[test]
 fn fresnel_compiles() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "normal".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Normal,
-        }),
-    );
-    nodes.insert(
-        "view_dir".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::ViewDir,
-        }),
-    );
-    nodes.insert(
-        "fresnel".to_string(),
-        ShaderNode::Fresnel(ShaderFresnel {
-            fresnel: FresnelParams {
-                normal: "normal".to_string(),
-                view_dir: "view_dir".to_string(),
-                power: 5.0,
-            },
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                alpha: Some("fresnel".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
-
-    let wgsl = compile_wgsl(&graph).expect("compilation failed");
-    assert!(wgsl.contains("pow"));
-    assert!(wgsl.contains("dot"));
+    let g = graph(json!({"nodes": {
+        "normal": {"input": "normal"},
+        "view_dir": {"input": "view_dir"},
+        "fresnel": {"fresnel": {"normal": "normal", "view_dir": "view_dir"}},
+        "out": {"output": {"alpha": "fresnel"}}
+    }}));
+    let wgsl = compile_wgsl(&g).expect("compilation failed");
+    assert!(wgsl.contains("pow(1.0-max(dot(normalize(n_normal),normalize(n_view_dir)),0.0),5.0)"));
 }
 
 #[test]
 fn math_ops_compile() {
-    let mut nodes = BTreeMap::new();
-    nodes.insert(
-        "time".to_string(),
-        ShaderNode::Input(ShaderInput {
-            input: InputKind::Time,
-        }),
-    );
-    nodes.insert(
-        "clamped".to_string(),
-        ShaderNode::Math(ShaderMath {
-            math: MathOp::Clamp {
-                value: "time".to_string(),
-                min: 0.0,
-                max: 1.0,
-            },
-        }),
-    );
-    nodes.insert(
-        "sine".to_string(),
-        ShaderNode::Math(ShaderMath {
-            math: MathOp::Sin {
-                value: "clamped".to_string(),
-            },
-        }),
-    );
-    nodes.insert(
-        "out".to_string(),
-        ShaderNode::Output(ShaderOutput {
-            output: OutputConnections {
-                roughness: Some("sine".to_string()),
-                ..Default::default()
-            },
-        }),
-    );
-    let graph = ShaderGraph {
-        nodes,
-        _wgsl: None,
-        _glsl: None,
-    };
+    let g = graph(json!({"nodes": {
+        "time": {"input": "time"},
+        "clamped": {"math": {"clamp": {"value": "time", "min": -0.5}}},
+        "sine": {"math": {"sin": {"value": "clamped"}}},
+        "out": {"output": {"roughness": "sine"}}
+    }}));
+    let wgsl = compile_wgsl(&g).expect("compilation failed");
+    assert!(wgsl.contains("let n_clamped=clamp(n_time,(-0.5),1.0);"));
+    assert!(wgsl.contains("let n_sine=sin(n_clamped);"));
+}
 
-    let wgsl = compile_wgsl(&graph).expect("compilation failed");
-    assert!(wgsl.contains("clamp"));
-    assert!(wgsl.contains("sin"));
+#[test]
+fn vector_math_keeps_the_widest_type() {
+    let g = graph(json!({"nodes": {
+        "uv": {"input": "uv"},
+        "pos": {"input": "position"},
+        "sum": {"math": {"add": {"a": "uv", "b": "pos"}}},
+        "lit": {"math": {"clamp": {"value": "sum"}}},
+        "tint": {"input": "vertex_color"},
+        "out": {"output": {"base_color": "tint", "emissive": "lit", "metalness": "pos"}}
+    }}));
+    let wgsl = compile_wgsl(&g).unwrap();
+    assert!(
+        wgsl.contains("let n_sum=(vec3<f32>(n_uv,0.0)+n_pos);"),
+        "{wgsl}"
+    );
+    assert!(wgsl.contains("clamp(n_sum,vec3<f32>(0.0),vec3<f32>(1.0))"));
+    assert!(wgsl.contains("base=n_tint.xyz;"));
+    assert!(wgsl.contains("sg_m=n_pos.x;"));
+}
+
+#[test]
+fn every_node_kind_compiles() {
+    let v = json!({"nodes": {
+        "uv": {"input": "uv"},
+        "pos": {"input": "position"},
+        "n": {"input": "normal"},
+        "v": {"input": "view_dir"},
+        "t": {"input": "time"},
+        "c": {"input": "vertex_color"},
+        "a": {"noise": {"value": {"coord": "pos", "seed": 3}}},
+        "b": {"noise": {"perlin": {"coord": "uv", "scale": 4}}},
+        "d": {"noise": {"voronoi": {"coord": "pos"}}},
+        "e": {"noise": {"fbm": {"coord": "pos", "octaves": 20}}},
+        "f": {"math": {"mix": {"a": "a", "b": "b", "t": "d"}}},
+        "g": {"math": {"smoothstep": {"edge0": "a", "edge1": "b", "x": "e"}}},
+        "h": {"math": {"remap": {"value": "f", "from_min": 0, "from_max": 0}}},
+        "r": {"fresnel": {"normal": "n", "view_dir": "v", "power": 2}},
+        "hsv": {"color": {"hsv": {"h": "g", "s": "h", "v": "r"}}},
+        "tex": {"texture": "img", "uv": "uv"},
+        "ramp": {"color": {"ramp": {"t": "t", "colors": []}}},
+        "out": {"output": {
+            "base_color": "hsv", "emissive": "tex", "roughness": "c",
+            "metalness": "ramp", "alpha": "g", "normal": "n"
+        }}
+    }});
+    let tex = |name: &str| if name == "img" { "mat.tex.x" } else { "-1.0" };
+    let wgsl = compile_wgsl_json(&v, &tex).expect("compiles");
+    for want in [
+        "sg_value(n_pos*1.0,3.0)",
+        "sg_perlin(vec3<f32>(n_uv,0.0)*4.0,0.0)",
+        "sg_voronoi(n_pos*1.0,0.0)",
+        "sg_fbm(n_pos*1.0,8u,0.0)",
+        "((n_f-0.0)*0.0+0.0)",
+        "sg_hsv(vec3<f32>(n_g,n_h,n_r))",
+        "sample_map(mat.tex.x,n_uv,duv_dx,duv_dy,in.params.w)",
+        "let n_ramp=vec3<f32>(1.0);",
+        "emissive=n_tex.xyz*select(1.0,emissive_k,emissive_k>0.0);",
+    ] {
+        assert!(wgsl.contains(want), "missing {want} in\n{wgsl}");
+    }
+    assert!(compile_glsl(&read_graph(&v).unwrap()).is_ok());
 }

@@ -171,11 +171,14 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blend: Option<Blend>,
     /// Procedural shader node graph that generates material properties
-    /// at runtime. Compiles to WGSL and GLSL ES 3.0. Overrides color,
-    /// roughness, metalness, emissive, normal, and alpha when connected.
+    /// at runtime. Overrides color, roughness, metalness, emissive and
+    /// alpha when connected.
+    // Kept as JSON (no graph serde visitors in the wasm) and read by
+    // `shader_graph_compiler::read_graph` when compiled or validated.
     #[cfg(feature = "shader-graph")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shader_graph: Option<ShaderGraph>,
+    #[schemars(with = "Option<ShaderGraph>")]
+    pub shader_graph: Option<serde_json::Value>,
 }
 
 /// Blend mode of a material.
@@ -808,28 +811,16 @@ impl Material {
 /// A procedural shader node graph that generates material properties.
 /// Nodes are id-keyed: a minimal graph is `{"nodes": {"out": {"output": {"base_color": "in"}}}}`,
 /// where `"in"` refers to a node id.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, Default)]
+#[derive(Debug, Clone, PartialEq, JsonSchema, Default)]
 #[serde(deny_unknown_fields, default)]
 pub struct ShaderGraph {
-    /// Nodes keyed by id. At least `"out"` with an `output` node is required.
-    /// Player builds skip deserializing this and only use the precompiled cache.
-    #[cfg_attr(not(feature = "shader-graph"), serde(skip_deserializing, default))]
+    /// Nodes keyed by id (letters, digits and `_`). At least `"out"` with
+    /// an `output` node is required.
     pub nodes: BTreeMap<String, ShaderNode>,
-
-    /// Compiled WGSL code (populated at authoring/export time, used by player).
-    /// Not part of the public schema; skip in serialization for clean output.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    #[schemars(skip)]
-    pub _wgsl: Option<String>,
-
-    /// Compiled GLSL code for WebGL2 (populated at authoring/export time).
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    #[schemars(skip)]
-    pub _glsl: Option<String>,
 }
 
 /// A single node in the shader graph.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, untagged)]
 pub enum ShaderNode {
     Input(ShaderInput),
@@ -842,7 +833,7 @@ pub enum ShaderNode {
 }
 
 /// Built-in inputs available to shaders.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderInput {
     /// Built-in input source (uv, position, normal, time, view_dir, vertex_color).
@@ -850,7 +841,7 @@ pub struct ShaderInput {
 }
 
 /// Built-in input types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InputKind {
     /// UV coordinates (vec2).
@@ -868,7 +859,7 @@ pub enum InputKind {
 }
 
 /// Math operations.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderMath {
     /// Math operation (add, mul, mix, sin, etc.).
@@ -876,7 +867,7 @@ pub struct ShaderMath {
 }
 
 /// Math operation variants.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub enum MathOp {
     /// Add two values.
@@ -951,7 +942,7 @@ fn one() -> f32 {
 }
 
 /// Noise functions.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderNoise {
     /// Noise function variant (value, perlin, voronoi, or fbm).
@@ -959,7 +950,7 @@ pub struct ShaderNoise {
 }
 
 /// Noise function variants.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub enum NoiseKind {
     /// Fast blocky value noise.
@@ -1020,7 +1011,7 @@ fn fbm_octaves() -> u32 {
 }
 
 /// Color operations.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub struct ShaderColor {
     /// Color operation (ramp or hsv).
@@ -1028,7 +1019,7 @@ pub struct ShaderColor {
 }
 
 /// Color operation variants.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub enum ColorOp {
     /// Gradient lookup: sample a color from an array.
@@ -1050,7 +1041,7 @@ pub enum ColorOp {
 }
 
 /// Sample a texture.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShaderTexture {
     /// Scene texture name to sample from.
@@ -1060,7 +1051,7 @@ pub struct ShaderTexture {
 }
 
 /// Fresnel effect (view-dependent rim).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShaderFresnel {
     /// Fresnel parameters (normal, view_dir, power).
@@ -1068,7 +1059,7 @@ pub struct ShaderFresnel {
 }
 
 /// Fresnel effect parameters.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FresnelParams {
     /// Surface normal (vec3 node id).
@@ -1085,7 +1076,7 @@ fn fresnel_power() -> f32 {
 }
 
 /// Output connections: what the graph produces.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ShaderOutput {
     /// Material property connections (base_color, roughness, metalness, emissive, normal, alpha).
@@ -1093,7 +1084,7 @@ pub struct ShaderOutput {
 }
 
 /// Material property connections for shader graph output node.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OutputConnections {
     /// Base color / albedo (vec3 or vec4 node id).
@@ -1114,35 +1105,6 @@ pub struct OutputConnections {
     /// Opacity, 0..1 (float node id).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alpha: Option<String>,
-}
-
-/// Data type of a node's output.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NodeType {
-    Float,
-    Vec2,
-    Vec3,
-    Vec4,
-}
-
-impl ShaderNode {
-    /// Output type of this node.
-    pub fn output_type(&self) -> NodeType {
-        match self {
-            ShaderNode::Input(i) => match i.input {
-                InputKind::Uv => NodeType::Vec2,
-                InputKind::Position | InputKind::Normal | InputKind::ViewDir => NodeType::Vec3,
-                InputKind::Time => NodeType::Float,
-                InputKind::VertexColor => NodeType::Vec4,
-            },
-            ShaderNode::Math(_) => NodeType::Float,
-            ShaderNode::Noise(_) => NodeType::Float,
-            ShaderNode::Color(_) => NodeType::Vec3,
-            ShaderNode::Texture(_) => NodeType::Vec4,
-            ShaderNode::Fresnel(_) => NodeType::Float,
-            ShaderNode::Output(_) => NodeType::Float, // Output node doesn't have an output type
-        }
-    }
 }
 
 #[cfg(test)]

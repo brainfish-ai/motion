@@ -332,6 +332,11 @@
     "mode": "final",
     "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {}}}}}"
   },
+  "shader_graph_invalid": {
+    "description": "A shader graph node doesn't read: an unknown node kind, field or input, a bad node id or a non-hex ramp colour. The path points at the field.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"n\": {\"blur\": {}}, \"out\": {\"output\": {\"base_color\": \"n\"}}}}}}}"
+  },
   "shader_graph_no_output": {
     "description": "A shader graph is missing the required `out` node.",
     "mode": "final",
