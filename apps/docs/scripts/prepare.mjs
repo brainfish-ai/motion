@@ -163,6 +163,7 @@ const entries = [
   { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
   { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
   ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), path.join(repoRoot, "examples/ts", `${demo.id}.ts`)) })),
+  { url: "/assets", lastmod: lastModified(app("app/assets"), app("components/asset-browser.tsx"), app("data/asset-index.json")) },
   { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
   { url: "/start", lastmod: lastModified(app("app/start"), app("lib/start.mjs"), path.join(repoRoot, "examples/ts/learn/start.ts")) },
   ...ordered.map((page) => ({ url: page.url, lastmod: lastModified(page.file) })),
