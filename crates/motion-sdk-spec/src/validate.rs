@@ -1380,7 +1380,8 @@ fn check_materials(cx: &mut Ctx) {
                 .scene
                 .nodes
                 .values()
-                .any(|n| n.material() == Some(name.as_str()))
+                .filter_map(|n| n.material())
+                .any(|m| m == name || used_wet(m, name))
         {
             cx.report.warn(
                 "unused",
@@ -1390,6 +1391,17 @@ fn check_materials(cx: &mut Ctx) {
             );
         }
     }
+}
+
+/// Whether `used` is a rain-darkened copy of material `name`.
+fn used_wet(used: &str, name: &str) -> bool {
+    #[cfg(feature = "film")]
+    return crate::film::wet_source(used) == Some(name);
+    #[cfg(not(feature = "film"))]
+    return {
+        let _ = (used, name);
+        false
+    };
 }
 
 /// A plain id: 1-64 chars of `[A-Za-z0-9_-]`, not starting with `$`.

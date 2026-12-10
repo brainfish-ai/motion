@@ -330,6 +330,21 @@ mod tests {
     }
 
     #[test]
+    fn materials_only_drawn_wet_count_as_used() {
+        let scene = json!({
+            "materials": {"road": {"color": "#303030"}},
+            "nodes": {
+                "street": {},
+                "ground": {"parent": "street", "mesh": {"geometry": {"plane": {}}, "material": "road"}},
+                "rain": {"parent": "street", "weather": {"rain": {"wet": 0.8}}}
+            }
+        });
+        assert!(!codes(scene).iter().any(|(c, _)| c == "unused"));
+        assert_eq!(crate::film::wet_source("road_wet80"), Some("road"));
+        assert_eq!(crate::film::wet_source("road_wet"), None);
+    }
+
+    #[test]
     fn shot_ownership_and_sequences_are_checked() {
         has(
             json!({"nodes": {"fox": {}}, "shots": [{"duration": 1, "nodes": ["fx"]}]}),

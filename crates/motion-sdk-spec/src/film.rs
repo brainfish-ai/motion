@@ -863,6 +863,12 @@ fn weather_nodes(id: &str, w: &Weather) -> Vec<(&'static str, Node)> {
     }
 }
 
+/// The material a rain-darkened copy (`<name>_wet<pct>`) was made from.
+pub(crate) fn wet_source(material: &str) -> Option<&str> {
+    let (name, pct) = material.rsplit_once("_wet")?;
+    (!pct.is_empty() && pct.bytes().all(|b| b.is_ascii_digit())).then_some(name)
+}
+
 /// Darker, glossier copies of the materials of meshes around weather node
 /// `id` (its parent's subtree, or every mesh for a root node).
 fn wet(scene: &mut Scene, id: &str, amount: f32) {
