@@ -310,6 +310,12 @@ jobs:
             target/release/motion-sdk film lint "$f" --render --frames exports/film-lint/$n 2>&1 | tee exports/film-lint/$n.txt
             { echo "### film lint: $n"; echo '```'; cat exports/film-lint/$n.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
+      - name: Frame review by a vision model (advisory; skips without AI_GATEWAY_API_KEY)
+        if: matrix.part == 'film'
+        continue-on-error: true
+        env:
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+        run: for d in exports/film-lint/*/; do node scripts/film-review.mjs "$d"; done
       - name: Check the files with ffprobe
         run: |
           for f in exports/*.mp4 exports/*.gif; do
