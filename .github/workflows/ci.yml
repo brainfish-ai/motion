@@ -223,9 +223,10 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The CLI exports, split over two runners (each builds the release CLI,
-  # ~50 s warm): the seamless-loop MP4 alone (~40 s of rendering), and the GIF,
-  # the ffmpeg and slide exports and the MCP tests on the CLI.
+  # The CLI exports, split over three runners (each builds the release CLI,
+  # ~50 s warm): the seamless-loop MP4 alone (~40 s of rendering); the GIF,
+  # the ffmpeg and slide exports and the MCP tests on the CLI; and lip sync on
+  # the realistic face with both engines.
   export:
     name: export (${{ matrix.part }})
     needs: changes
@@ -234,7 +235,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [viral loop mp4, gif + ffmpeg + slide + mcp]
+        part: [viral loop mp4, gif + ffmpeg + slide + mcp, face eval]
     env:
       WGPU_BACKEND: vulkan
     steps:
@@ -259,7 +260,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - if: matrix.part != 'viral loop mp4'
+      - if: matrix.part == 'gif + ffmpeg + slide + mcp'
         run: npm ci
       - name: Wait for nasm
         run: |
@@ -278,7 +279,7 @@ jobs:
           mkdir -p exports
           target/release/motion-sdk render examples/viral-x-loop.json --export x_square --width 540 --height 540 -o exports/viral-x-loop.mp4 --require-seamless 2>&1 | tee exports/log.txt
       - name: Export the viral loop as GIF (failing on a loop seam), with ffmpeg, and a slide
-        if: matrix.part != 'viral loop mp4'
+        if: matrix.part == 'gif + ffmpeg + slide + mcp'
         run: |
           mkdir -p exports
           bin=target/release/motion-sdk
@@ -288,6 +289,7 @@ jobs:
           $bin render examples/shader-graph-lava.json --t 0.0 -o exports/shader-graph-lava.png 2>&1 | tee -a exports/log.txt
           $bin render examples/shader-graph-hologram.json --t 0.0 -o exports/shader-graph-hologram.png 2>&1 | tee -a exports/log.txt
       - name: Check the files with ffprobe
+        if: matrix.part != 'face eval'
         run: |
           for f in exports/*.mp4 exports/*.gif; do
             [ -e "$f" ] || continue
@@ -306,7 +308,7 @@ jobs:
       # Logs how closely the singer's mouth follows the song (jawOpen and the
       # rendered mouth against RMS energy) and keeps the frames for review.
       - name: Lip sync against the song, frames and an MP4 with its audio
-        if: matrix.part != 'viral loop mp4'
+        if: matrix.part == 'gif + ffmpeg + slide + mcp'
         env:
           MOTION_SDK_REQUIRE_GPU: "1"
         run: |
@@ -316,14 +318,50 @@ jobs:
           target/release/motion-sdk lipsync examples/face/juno-song.wav --engine builtin -o target/lipsync-frames/cues.json
           target/release/motion-sdk render examples/face-singer.json --preset x_1x1 --width 540 --height 540 --duration 6.1 --no-loop-check -o target/lipsync-frames/juno-sings.mp4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.part != 'viral loop mp4'
+        if: always() && matrix.part == 'gif + ffmpeg + slide + mcp'
         with:
           name: lipsync-frames
           path: target/lipsync-frames/
           if-no-files-found: error
           retention-days: 14
+      - name: Lip sync on the realistic face with both engines, a contact sheet and MP4s with the voice
+        if: matrix.part == 'face eval'
+        env:
+          MOTION_SDK_REQUIRE_GPU: "1"
+        run: |
+          # Rhubarb Lip Sync 1.13.0 (MIT), the official Linux build.
+          curl -sSfL -o "$RUNNER_TEMP/rhubarb.zip" https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.13.0/Rhubarb-Lip-Sync-1.13.0-Linux.zip
+          echo "bd260905e88d0bdadbd4d7b452cae3b78a880fe27d10d51586772f84aac69f71  $RUNNER_TEMP/rhubarb.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/rhubarb.zip" -d "$RUNNER_TEMP"
+          rb="$RUNNER_TEMP/Rhubarb-Lip-Sync-1.13.0-Linux/rhubarb"
+          bin=target/release/motion-sdk
+          out=target/face-eval
+          # Fresh cues from both engines; the built-in ones must match the committed scene.
+          $bin lipsync examples/face/talk.wav --engine builtin --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
+          git diff --exit-code examples/face-realistic.json
+          $bin lipsync examples/face/talk.wav --engine rhubarb --rhubarb "$rb" --transcript examples/face/talk.txt --scene examples/face-realistic.json --track talk -o examples/face-realistic-rhubarb.json
+          git diff --stat examples/face-realistic-rhubarb.json
+          MOTION_SDK_FACE_SCENES=builtin=examples/face-realistic.json,rhubarb=examples/face-realistic-rhubarb.json MOTION_SDK_FACE_EVAL=$out \
+            cargo test --release -p motion-sdk-export --test lipsync_face --locked -- --nocapture 2>&1 | tee target/face-eval.txt
+          cp target/face-eval.txt $out/
+          { echo '```'; grep "face eval" target/face-eval.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          node examples/face/contact-sheet.mjs $out $out/contact-sheet.png "Synthetic line (CC0)"
+          for e in builtin rhubarb; do
+            scene=examples/face-realistic.json; [ $e = rhubarb ] && scene=examples/face-realistic-rhubarb.json
+            $bin render $scene --preset x_16x9 --width 1920 --height 1080 --fps 30 --no-loop-check -o $out/face-$e.mp4
+          done
+          ffmpeg -v error -i $out/face-builtin.mp4 -i $out/face-rhubarb.mp4 -filter_complex "[0:v]scale=960:540[a];[1:v]scale=960:540[b];[a][b]hstack" -map 0:a -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a copy $out/face-builtin-vs-rhubarb.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 $out/face-builtin.mp4 | tee $out/face-builtin.mp4.probe.txt
+          grep -q aac $out/face-builtin.mp4.probe.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'face eval'
+        with:
+          name: face-eval
+          path: target/face-eval/
+          if-no-files-found: error
+          retention-days: 14
       - name: MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
-        if: matrix.part != 'viral loop mp4'
+        if: matrix.part == 'gif + ffmpeg + slide + mcp'
         env:
           MOTION_SDK_BIN: ${{ github.workspace }}/target/release/motion-sdk
         run: npm run build -w @motion-sdk/mcp && npm test -w @motion-sdk/mcp
