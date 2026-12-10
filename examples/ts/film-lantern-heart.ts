@@ -193,20 +193,35 @@ const moss = character("moss", (take: MossTake) => {
 /** The heart on its own, once Moss lets it rise. */
 const heart = prop("heart", () => heartNodes());
 
-/** Two steps a second for `duration` seconds (a multiple of 0.5): bounce, sway and alternating feet, ending at rest. */
-function walk(duration: number): Record<string, Track> {
-  const n = Math.round(duration * 4);
-  const keys = <T>(f: (k: number) => T) => Array.from({ length: n + 1 }, (_, k) => ({ t: k / 4, value: k === n ? f(-1) : f(k), easing: "ease_in_out_sine" as const }));
-  const foot = (x: number, phase: number) => (k: number): Vec3 => {
-    if (k < 0) return [x, 0.045, 0.03];
-    const p = (k + phase) % 4;
-    return [x, p === 3 ? 0.1 : 0.045, [0.12, 0.03, -0.06, 0.03][p]];
-  };
+type Ease = "linear" | "ease_in_out_sine" | "ease_out_sine";
+
+/**
+ * A walk for `duration` seconds at `speed` m/s, `rate` steps a second: each planted foot slides back under
+ * the body as fast as the body travels (so it reads as stepping, not gliding), the other swings forward
+ * lifted; the body bobs on each step, leans in and sways over the planted foot. `stop` ends at rest.
+ */
+function walk(duration: number, speed: number, { rate = 3, stop = true } = {}): Record<string, Track> {
+  const dt = 1 / (rate * 2);
+  const n = Math.round(duration / dt);
+  const stride = speed / (2 * rate);
+  const keys = <T>(f: (k: number) => T, ease: (k: number) => Ease = () => "ease_in_out_sine") =>
+    Array.from({ length: n + 1 }, (_, k) => ({ t: +(k * dt).toFixed(4), value: stop && k === n ? f(-1) : f(k), easing: ease(k) }));
+  // Phases: heel down in front, under the body, toe off behind, swinging through lifted.
+  const foot = (x: number, phase: number) => ({
+    at: (k: number): Vec3 => {
+      if (k < 0) return [x, 0.045, 0.03];
+      const p = (k + phase) % 4;
+      return [x, p === 3 ? 0.115 : 0.045, +(0.03 + [stride, 0, -stride, 0][p]).toFixed(4)];
+    },
+    ease: (k: number): Ease => ((k + phase) % 4 < 2 ? "linear" : "ease_in_out_sine"),
+  });
+  const l = foot(0.11, 0);
+  const r = foot(-0.11, 2);
   return {
-    bob: { target: "moss/bob", property: "position", keyframes: keys((k): Vec3 => [0, k >= 0 && k % 2 ? 0.045 : 0, 0]) },
-    sway: { target: "moss/bob", property: "rotation", keyframes: keys((k): Vec3 => [0, 0, k < 0 ? 0 : [0, 3, 0, -3][k % 4]]) },
-    foot_l: { target: "moss/foot_l", property: "position", keyframes: keys(foot(0.11, 0)) },
-    foot_r: { target: "moss/foot_r", property: "position", keyframes: keys(foot(-0.11, 2)) },
+    bob: { target: "moss/bob", property: "position", keyframes: keys((k): Vec3 => [0, k >= 0 && k % 2 ? 0.055 : 0, 0]) },
+    sway: { target: "moss/bob", property: "rotation", keyframes: keys((k): Vec3 => (k < 0 ? [0, 0, 0] : [5, 0, [0, -4, 0, 4][k % 4]])) },
+    foot_l: { target: "moss/foot_l", property: "position", keyframes: keys(l.at, l.ease) },
+    foot_r: { target: "moss/foot_r", property: "position", keyframes: keys(r.at, r.ease) },
   };
 }
 
@@ -479,15 +494,16 @@ const field = set("field", {
 });
 
 // ---------------------------------------------------------------------------
-// Shots. Moss's root is on the ground; turn 90 faces +x, screen right.
+// Shots. Moss's root is on the ground; turn 90 faces +x, screen right. Each shot
+// starts in the pose the last one ended in, and turns or looks inside the shot.
 
-const at = (x: number, y: number, z: number, turn = 90, extra: Staging = {}): Staging => ({ at: [x, y, z], turn, ...extra });
-type Move = { t: number; at: Vec3; turn?: number; easing?: "ease_in_out_sine" | "ease_out_sine" };
+type Move = { t: number; at: Vec3; turn: number; easing?: Ease };
 
 /** Node ids of a take: `take("street", "walk", "moss", "body")`. */
 const take = (scene: string, shot: string, actor: string, node?: string) => `${actor}__${scene}_${shot}${node ? `__${node}` : ""}`;
 /** Depth of field on a node of the shot's cast. */
 const dof = (focus: string, aperture: number, max_blur = 0.02) => ({ dof: { focus, aperture, max_blur } });
+const staging = (moves: Move[]): Staging => ({ at: moves[0].at, turn: moves[0].turn, moves });
 
 /** The heart's world position for Moss at `p` turned `turn` degrees, carrying it. */
 const carried = (p: Vec3, turn: number): Vec3 => {
@@ -496,38 +512,81 @@ const carried = (p: Vec3, turn: number): Vec3 => {
 };
 
 /** Per shot, keys in master time for the empty the heart's light rides on; filled in as shots are written. */
-const glowShots: { t: number; value: Vec3 }[][] = [];
+const glowShots: { t: number; value: Vec3; easing: Ease }[][] = [];
 const starts: Record<string, number> = {};
 let clock = 0;
-const shot = (scene: string, s: FilmShot, heartPath: Move[]): FilmShot => {
+/** Registers a shot; `heart` is where the heart is during it (Moss's moves while he carries it). */
+const shot = (scene: string, s: FilmShot, heart: { t: number; at: Vec3; easing?: Ease }[]): FilmShot => {
   starts[`${scene}/${s.name}`] = clock;
-  glowShots.push(heartPath.map((m) => ({ t: +(clock + m.t).toFixed(4), value: m.at })));
+  glowShots.push(heart.map((m) => ({ t: +(clock + m.t).toFixed(4), value: m.at, easing: m.easing ?? "linear" })));
   clock += s.duration;
   return s;
 };
-const still = (p: Vec3, turn: number): Move[] => [{ t: 0, at: carried(p, turn) }];
-const path = (moves: Move[], turn: number): Move[] => moves.map((m) => ({ t: m.t, at: carried(m.at, turn) }));
+const hands = (moves: Move[]) => moves.map((m) => ({ t: m.t, at: carried(m.at, m.turn), easing: m.easing }));
+/** Head pitch keys (positive looks up) for a shot track. */
+const looks = (keys: [number, number][]): Track => ({
+  target: "moss/head",
+  property: "rotation",
+  keyframes: keys.map(([t, look]) => ({ t, value: [-look, 0, 0] as Vec3, easing: "ease_in_out_sine" as const })),
+});
 
+const STREET: Vec3 = [0.2, 0, -1.3];
 const WALK: Move[] = [
-  { t: 0, at: [-4.2, 0, -1.3] },
-  { t: 4.5, at: [0.2, 0, -1.3], easing: "ease_out_sine" },
+  { t: 0, at: [-4.2, 0, -1.3], turn: 90, easing: "linear" },
+  { t: 4, at: [-0.12, 0, -1.3], turn: 90, easing: "ease_out_sine" },
+  { t: 4.5, at: STREET, turn: 90 },
+];
+// The half-speed close-up runs 1.5 s of action over 3 s.
+const TURN_TO_HEART: Move[] = [
+  { t: 0, at: STREET, turn: 90, easing: "ease_in_out_sine" },
+  { t: 1, at: STREET, turn: 45 },
+];
+const LOOK_UP: Move[] = [
+  { t: 0, at: STREET, turn: 45, easing: "ease_in_out_sine" },
+  { t: 1.6, at: STREET, turn: 72 },
 ];
 const CROSS: Move[] = [
-  { t: 0, at: [-2.7, 0.42, 0] },
-  { t: 4, at: [1.3, 0.42, 0] },
+  { t: 0, at: [-2.7, 0.42, 0], turn: 90, easing: "linear" },
+  { t: 4, at: [1.3, 0.42, 0], turn: 90 },
 ];
+const BRIDGE: Vec3 = [1.94, 0.42, 0];
 const PAUSE: Move[] = [
-  { t: 0, at: [1.3, 0.42, 0] },
-  { t: 1, at: [1.8, 0.42, 0], easing: "ease_out_sine" },
+  { t: 0, at: [1.3, 0.42, 0], turn: 90, easing: "ease_out_sine" },
+  { t: 1, at: BRIDGE, turn: 90 },
 ];
+const TURN_ON_BRIDGE: Move[] = [
+  { t: 0, at: BRIDGE, turn: 90, easing: "ease_in_out_sine" },
+  { t: 1, at: BRIDGE, turn: 58 },
+];
+const FIELD: Vec3 = [-0.1, 0, 0.4];
 const DAWN: Move[] = [
-  { t: 0, at: [-3.4, 0, 0.4] },
-  { t: 4, at: [-0.1, 0, 0.4], easing: "ease_out_sine" },
+  { t: 0, at: [-3.4, 0, 0.4], turn: 90, easing: "linear" },
+  { t: 3.5, at: [-0.37, 0, 0.4], turn: 90, easing: "ease_out_sine" },
+  { t: 4, at: FIELD, turn: 90 },
 ];
-const RISE: Move[] = [
-  { t: 0, at: carried([-0.1, 0, 0.4], 60) },
-  { t: 2.6, at: [0.22, 1.62, 0.72], easing: "ease_out_sine" },
+const RELEASE: Move[] = [
+  { t: 0, at: FIELD, turn: 90, easing: "ease_in_out_sine" },
+  { t: 0.4, at: FIELD, turn: 90, easing: "ease_in_out_sine" },
+  { t: 1.4, at: FIELD, turn: 62 },
 ];
+const RISE = [
+  { t: 0, at: carried(FIELD, 90), easing: "linear" as const },
+  { t: 0.35, at: carried(FIELD, 90), easing: "ease_in_out_sine" as const },
+  { t: 2.7, at: [0.24, 1.62, 0.74] as Vec3 },
+];
+/** Arms from cradling the heart to a wide V as it lifts away, both sides at once. */
+const ARMS_UP = (side: "l" | "r"): Record<string, Track> => {
+  const s = side === "l" ? 1 : -1;
+  const keys = (from: Vec3, mid: Vec3, to: Vec3) => [
+    { t: 0.3, value: from, easing: "ease_in_out_sine" as const },
+    { t: 0.85, value: mid, easing: "ease_in_out_sine" as const },
+    { t: 1.5, value: to },
+  ];
+  return {
+    [`arm_${side}_at`]: { target: `moss/arm_${side}`, property: "position", keyframes: keys([0.17 * s, 0.7, 0.14], [0.27 * s, 0.82, 0.16], [0.36 * s, 0.9, 0.06]) },
+    [`arm_${side}_turn`]: { target: `moss/arm_${side}`, property: "rotation", keyframes: keys([-72, 0, 24 * s], [-60, 0, -14 * s], [-14, 0, -66 * s]) },
+  };
+};
 
 const streetShots = [
   shot("street", {
@@ -537,83 +596,104 @@ const streetShots = [
     camera: { position: [-4.4, 1.25, 3.0], target: [-3.4, 0.75, -1.3], focal_length: 30 },
     to: { position: [-0.2, 1.2, 2.8], target: [0.3, 0.72, -1.3], focal_length: 30 },
     easing: "ease_in_out_sine",
-    cast: [act(moss, { heart: true, look: -6 }, at(-4.2, 0, -1.3, 90, { moves: WALK }))],
-    tracks: walk(4.5),
+    cast: [act(moss, { heart: true, look: -6 }, staging(WALK))],
+    tracks: walk(4.5, 1.02),
     beats: [{ name: "rain", at: 0.5, caption: "It rained all night." }],
-  }, path(WALK, 90)),
+  }, hands(WALK)),
   shot("street", {
     name: "heart", duration: 3,
-    note: "Close on the heart in Moss's hands at half speed: drops slide past and its pink light warms his face.",
+    note: "Close on the heart at half speed, arcing round as Moss turns to us and bows his head over it; its pink light warms his face.",
     remap: speed(0.5),
     post: dof(take("street", "heart", "moss", "heart"), 3.2, 0.025),
-    camera: { position: [1.5, 0.98, 0.6], target: [0.43, 0.88, -1.08], focal_length: 50 },
-    to: { position: [1.38, 0.96, 0.42], target: [0.43, 0.9, -1.08], focal_length: 54 },
-    cast: [act(moss, { heart: true, look: 12 }, at(0.2, 0, -1.3, 45))],
+    camera: { position: [1.95, 0.9, 1.0], target: [0.42, 0.86, -1.1], focal_length: 46 },
+    to: { position: [0.65, 1.04, 0.5], target: [0.34, 0.92, -1.1], focal_length: 56 },
+    easing: "ease_out_sine",
+    cast: [act(moss, { heart: true, look: -6 }, staging(TURN_TO_HEART))],
+    tracks: { look: looks([[0, -6], [1.2, -16]]) },
     beats: [{ name: "keep", at: 1, caption: "Moss kept the little heart warm." }],
-  }, still([0.2, 0, -1.3], 45)),
+  }, hands(TURN_TO_HEART)),
   shot("street", {
     name: "look", duration: 2.5,
-    note: "Low and wide from the gutter: Moss under the lamp looks up into the rain, the street mirrored at his feet.",
+    note: "Craning up from the gutter: Moss under the lamp lifts his head into the rain, the street mirrored in the puddles at his feet.",
     post: { ...dof(take("street", "look", "moss", "head"), 1.2, 0.01), grain: 0.06, vignette: 0.45 },
-    camera: { position: [2.6, 0.3, 2.6], target: [0.4, 1.55, -1.8], focal_length: 22 },
-    to: { position: [2.35, 0.32, 2.35], target: [0.4, 1.6, -1.8], focal_length: 23 },
-    cast: [act(moss, { heart: true, look: 28 }, at(0.2, 0, -1.3, 70))],
-  }, still([0.2, 0, -1.3], 70)),
+    camera: { position: [2.9, 0.22, 2.9], target: [0.4, 1.45, -1.8], focal_length: 22 },
+    to: { position: [2.05, 0.82, 2.15], target: [0.3, 1.85, -1.8], focal_length: 24 },
+    easing: "ease_in_out_sine",
+    cast: [act(moss, { heart: true, look: -16 }, staging(LOOK_UP))],
+    tracks: { look: looks([[0.2, -16], [1.9, 28]]) },
+  }, hands(LOOK_UP)),
 ];
 
 const bridgeShots = [
   shot("bridge", {
     name: "cross", duration: 4,
-    note: "The rain turns to snow. Wide from the near bank: Moss crosses the footbridge left to right under the moon.",
+    note: "The rain turns to snow. Wide from the near bank, tracking: Moss crosses the footbridge left to right under the moon.",
     transition: dip("#000000", 1.2, 0.2),
     post: dof(take("bridge", "cross", "moss", "body"), 1.2, 0.008),
     camera: { position: [-2.6, 1.45, 5.2], target: [-1.6, 0.95, 0], focal_length: 32 },
     to: { position: [1.0, 1.35, 4.8], target: [1.2, 0.95, 0], focal_length: 32 },
     easing: "ease_in_out_sine",
-    cast: [act(moss, { heart: true }, at(-2.7, 0.42, 0, 90, { moves: CROSS }))],
-    tracks: walk(4),
+    cast: [act(moss, { heart: true }, staging(CROSS))],
+    tracks: walk(4, 1, { stop: false }),
     beats: [{ name: "snow", at: 0.6, caption: "Then it snowed." }],
-  }, path(CROSS, 90)),
+  }, hands(CROSS)),
   shot("bridge", {
     name: "pause", duration: 2,
-    note: "Medium from the far bank: Moss slows mid-bridge as the snow thickens around him.",
+    note: "Medium from the far bank, drifting in: Moss slows mid-bridge as the snow thickens and lifts his head to it.",
     post: dof(take("bridge", "pause", "moss", "body"), 2, 0.015),
-    camera: { position: [3.6, 1.05, 3.1], target: [1.6, 1.0, 0], focal_length: 40 },
-    to: { position: [3.45, 1.08, 2.9], target: [1.75, 1.0, 0], focal_length: 41 },
-    cast: [act(moss, { heart: true, look: 8 }, at(1.3, 0.42, 0, 90, { moves: PAUSE }))],
-    tracks: walk(1),
-  }, path(PAUSE, 90)),
+    camera: { position: [3.9, 1.12, 3.4], target: [1.5, 0.95, 0], focal_length: 34 },
+    to: { position: [3.45, 1.16, 3.05], target: [1.95, 1.0, 0], focal_length: 37 },
+    easing: "ease_out_sine",
+    cast: [act(moss, { heart: true }, staging(PAUSE))],
+    tracks: { ...walk(1, 0.64), look: looks([[0.8, 0], [1.8, 14]]) },
+  }, hands(PAUSE)),
   shot("bridge", {
     name: "close", duration: 2.5,
-    note: "Close: Moss looks down at the heart, still beating, flakes settling past.",
+    note: "Close, pushing in over the low rail: Moss turns the heart toward us and looks down at it, still beating, flakes settling past.",
     post: dof(take("bridge", "close", "moss", "heart"), 2, 0.012),
-    camera: { position: [3.1, 1.25, 2.9], target: [1.95, 1.12, 0.1], focal_length: 55 },
-    to: { position: [3.02, 1.24, 2.75], target: [1.95, 1.12, 0.1], focal_length: 57 },
-    cast: [act(moss, { heart: true, look: -16 }, at(1.8, 0.42, 0, 60))],
-  }, still([1.8, 0.42, 0], 60)),
+    camera: { position: [3.15, 1.3, 2.95], target: [2.05, 1.1, 0.1], focal_length: 62 },
+    to: { position: [2.85, 1.24, 2.45], target: [2.05, 1.12, 0.1], focal_length: 66 },
+    easing: "ease_in_out_sine",
+    cast: [act(moss, { heart: true, look: 14 }, staging(TURN_ON_BRIDGE))],
+    tracks: { look: looks([[0, 14], [1.2, -16]]) },
+  }, hands(TURN_ON_BRIDGE)),
 ];
 
+// The lift's camera keeps the sunrise's heading and the sun's place in frame across the cut.
 const fieldShots = [
   shot("field", {
     name: "sunrise", duration: 4,
-    note: "Dip to warm white: dawn. Wide and low over the field, racing out of the dip and settling as Moss walks toward the sun, long shadows behind him.",
+    note: "Dip to warm white: dawn. Low, tracking with Moss as he walks toward the sun, racing out of the dip and settling, long shadows reaching back.",
     transition: dip("#fff4e6", 1.4),
     remap: ramp([[0, 0], [1.2, 2, "ease_out_sine"], [4, 4]]),
     post: dof(take("field", "sunrise", "moss", "body"), 1.2, 0.008),
-    camera: { position: [-4.6, 0.9, 4.6], target: [-2.2, 1.1, -4], focal_length: 28 },
-    to: { position: [-1.6, 0.85, 4.2], target: [0.4, 1.2, -4], focal_length: 28 },
-    cast: [act(moss, { heart: true, look: 6 }, at(-3.4, 0, 0.4, 90, { moves: DAWN }))],
-    tracks: walk(4),
+    camera: { position: [-3.9, 0.9, 4.4], target: [-3.31, 1.15, -4], focal_length: 28 },
+    to: { position: [-0.2, 0.85, 4.2], target: [0.37, 1.2, -4], focal_length: 28 },
+    cast: [act(moss, { heart: true, look: 6 }, staging(DAWN))],
+    tracks: walk(4, 0.86),
     beats: [{ name: "dawn", at: 1.2, caption: "And then the sun came up." }],
-  }, path(DAWN, 90)),
+  }, hands(DAWN)),
   shot("field", {
     name: "lift", duration: 3,
-    note: "Full figure in profile against the sunrise: Moss raises his arms and the heart rises out of his hands, glowing on its own.",
+    note: "Full figure against the sunrise: Moss opens his arms and the heart rises out of his hands, glowing on its own, as he tips his face up to follow it.",
     post: dof(take("field", "lift", "heart", "heart"), 1.8, 0.012),
-    camera: { position: [0.5, 0.8, 5.4], target: [0.3, 1.0, 0.4], focal_length: 35 },
-    to: { position: [0.5, 0.82, 5.1], target: [0.3, 1.08, 0.4], focal_length: 36 },
-    cast: [act(moss, { reach: true, look: 30 }, at(-0.1, 0, 0.4, 60)), act(heart, undefined, { at: RISE[0].at, moves: RISE })],
+    camera: { position: [0, 0.86, 5.2], target: [0.59, 1.08, 0.4], focal_length: 37 },
+    to: { position: [0, 0.86, 4.9], target: [0.59, 1.1, 0.4], focal_length: 37 },
+    easing: "ease_in_out_sine",
+    cast: [act(moss, { reach: true, look: 6 }, staging(RELEASE)), act(heart, undefined, { at: RISE[0].at, moves: RISE })],
     tracks: {
+      ...ARMS_UP("l"),
+      ...ARMS_UP("r"),
+      look: looks([[0.4, 6], [1.8, 32]]),
+      rise: {
+        target: "moss/bob",
+        property: "position",
+        keyframes: [
+          { t: 0.6, value: [0, 0, 0], easing: "ease_in_out_sine" },
+          { t: 1.4, value: [0, 0.04, 0], easing: "ease_in_out_sine" },
+          { t: 2.4, value: [0, 0, 0] },
+        ],
+      },
       turn: {
         target: "heart/heart",
         property: "rotation",
@@ -661,8 +741,8 @@ const rigTracks: Record<string, Track> = {
   heart_glow_at: {
     target: "heart_glow",
     property: "position",
-    // Linear inside a shot, then held until the next shot's first key.
-    keyframes: glowShots.flatMap((keys) => keys.map((k, i) => ({ ...k, easing: i === keys.length - 1 ? hold : ("linear" as const) }))),
+    // Eased like the heart inside a shot, then held until the next shot's first key.
+    keyframes: glowShots.flatMap((keys) => keys.map((k, i) => (i === keys.length - 1 ? { ...k, easing: hold } : k))),
   },
 };
 

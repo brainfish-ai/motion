@@ -718,30 +718,31 @@
       },
       "camera": {
         "position": [
-          1.5,
-          0.98,
-          0.6
+          1.95,
+          0.9,
+          1
         ],
         "target": [
-          0.43,
-          0.88,
-          -1.08
+          0.42,
+          0.86,
+          -1.1
         ],
-        "focal_length": 50
+        "focal_length": 46
       },
       "to": {
         "position": [
-          1.38,
-          0.96,
-          0.42
+          0.65,
+          1.04,
+          0.5
         ],
         "target": [
-          0.43,
-          0.9,
-          -1.08
+          0.34,
+          0.92,
+          -1.1
         ],
-        "focal_length": 54
+        "focal_length": 56
       },
+      "easing": "ease_out_sine",
       "name": "street/heart",
       "sequence": "rain",
       "nodes": [
@@ -762,30 +763,31 @@
       },
       "camera": {
         "position": [
-          2.6,
-          0.3,
-          2.6
+          2.9,
+          0.22,
+          2.9
         ],
         "target": [
           0.4,
-          1.55,
+          1.45,
           -1.8
         ],
         "focal_length": 22
       },
       "to": {
         "position": [
-          2.35,
-          0.32,
-          2.35
+          2.05,
+          0.82,
+          2.15
         ],
         "target": [
-          0.4,
-          1.6,
+          0.3,
+          1.85,
           -1.8
         ],
-        "focal_length": 23
+        "focal_length": 24
       },
+      "easing": "ease_in_out_sine",
       "name": "street/look",
       "sequence": "rain",
       "nodes": [
@@ -854,30 +856,31 @@
       },
       "camera": {
         "position": [
-          3.6,
-          1.05,
-          3.1
+          3.9,
+          1.12,
+          3.4
         ],
         "target": [
-          1.6,
-          1,
+          1.5,
+          0.95,
           0
         ],
-        "focal_length": 40
+        "focal_length": 34
       },
       "to": {
         "position": [
           3.45,
-          1.08,
-          2.9
+          1.16,
+          3.05
         ],
         "target": [
-          1.75,
+          1.95,
           1,
           0
         ],
-        "focal_length": 41
+        "focal_length": 37
       },
+      "easing": "ease_out_sine",
       "name": "bridge/pause",
       "sequence": "snow",
       "nodes": [
@@ -896,30 +899,31 @@
       },
       "camera": {
         "position": [
-          3.1,
-          1.25,
-          2.9
+          3.15,
+          1.3,
+          2.95
         ],
         "target": [
-          1.95,
-          1.12,
+          2.05,
+          1.1,
           0.1
         ],
-        "focal_length": 55
+        "focal_length": 62
       },
       "to": {
         "position": [
-          3.02,
+          2.85,
           1.24,
-          2.75
+          2.45
         ],
         "target": [
-          1.95,
+          2.05,
           1.12,
           0.1
         ],
-        "focal_length": 57
+        "focal_length": 66
       },
+      "easing": "ease_in_out_sine",
       "name": "bridge/close",
       "sequence": "snow",
       "nodes": [
@@ -955,25 +959,25 @@
       },
       "camera": {
         "position": [
-          -4.6,
+          -3.9,
           0.9,
-          4.6
+          4.4
         ],
         "target": [
-          -2.2,
-          1.1,
+          -3.31,
+          1.15,
           -4
         ],
         "focal_length": 28
       },
       "to": {
         "position": [
-          -1.6,
+          -0.2,
           0.85,
           4.2
         ],
         "target": [
-          0.4,
+          0.37,
           1.2,
           -4
         ],
@@ -1004,30 +1008,31 @@
       },
       "camera": {
         "position": [
-          0.5,
-          0.8,
-          5.4
+          0,
+          0.86,
+          5.2
         ],
         "target": [
-          0.3,
-          1,
-          0.4
-        ],
-        "focal_length": 35
-      },
-      "to": {
-        "position": [
-          0.5,
-          0.82,
-          5.1
-        ],
-        "target": [
-          0.3,
+          0.59,
           1.08,
           0.4
         ],
-        "focal_length": 36
+        "focal_length": 37
       },
+      "to": {
+        "position": [
+          0,
+          0.86,
+          4.9
+        ],
+        "target": [
+          0.59,
+          1.1,
+          0.4
+        ],
+        "focal_length": 37
+      },
+      "easing": "ease_in_out_sine",
       "name": "field/lift",
       "sequence": "dawn",
       "nodes": [
@@ -21602,7 +21607,7 @@
         ],
         "rotation": [
           0,
-          45,
+          90,
           0
         ],
         "scale": [
@@ -21676,7 +21681,7 @@
           0
         ],
         "rotation": [
-          -12,
+          6,
           0,
           0
         ]
@@ -22002,7 +22007,7 @@
         ],
         "rotation": [
           0,
-          70,
+          45,
           0
         ],
         "scale": [
@@ -22076,7 +22081,7 @@
           0
         ],
         "rotation": [
-          -28,
+          16,
           0,
           0
         ]
@@ -22876,7 +22881,7 @@
           0
         ],
         "rotation": [
-          -8,
+          0,
           0,
           0
         ]
@@ -23196,13 +23201,13 @@
     "moss__bridge_close": {
       "transform": {
         "position": [
-          1.8,
+          1.94,
           0.42,
           0
         ],
         "rotation": [
           0,
-          60,
+          90,
           0
         ],
         "scale": [
@@ -23276,7 +23281,7 @@
           0
         ],
         "rotation": [
-          16,
+          -14,
           0,
           0
         ]
@@ -24002,7 +24007,7 @@
         ],
         "rotation": [
           0,
-          60,
+          90,
           0
         ],
         "scale": [
@@ -24076,7 +24081,7 @@
           0
         ],
         "rotation": [
-          -30,
+          -6,
           0,
           0
         ]
@@ -24297,9 +24302,9 @@
     "heart__field_lift": {
       "transform": {
         "position": [
-          0.1858,
+          0.23,
           0.68,
-          0.565
+          0.4
         ],
         "rotation": [
           0,
@@ -24615,6 +24620,15 @@
             "easing": "linear"
           },
           {
+            "t": 4,
+            "value": [
+              0.21,
+              0.68,
+              -1.3
+            ],
+            "easing": "ease_out_sine"
+          },
+          {
             "t": 4.5,
             "value": [
               0.53,
@@ -24628,6 +24642,15 @@
           {
             "t": 5,
             "value": [
+              0.53,
+              0.68,
+              -1.3
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 6,
+            "value": [
               0.4333,
               0.68,
               -1.0667
@@ -24639,9 +24662,18 @@
           {
             "t": 8,
             "value": [
-              0.5101,
+              0.4333,
               0.68,
-              -1.1871
+              -1.0667
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 9.6,
+            "value": [
+              0.5138,
+              0.68,
+              -1.198
             ],
             "easing": {
               "steps": 1
@@ -24674,12 +24706,12 @@
               1.1,
               0
             ],
-            "easing": "linear"
+            "easing": "ease_out_sine"
           },
           {
             "t": 15.5,
             "value": [
-              2.13,
+              2.27,
               1.1,
               0
             ],
@@ -24690,9 +24722,18 @@
           {
             "t": 16.5,
             "value": [
-              2.0858,
+              2.27,
               1.1,
-              0.165
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 17.5,
+            "value": [
+              2.2199,
+              1.1,
+              0.1749
             ],
             "easing": {
               "steps": 1
@@ -24708,6 +24749,15 @@
             "easing": "linear"
           },
           {
+            "t": 22.5,
+            "value": [
+              -0.04,
+              0.68,
+              0.4
+            ],
+            "easing": "ease_out_sine"
+          },
+          {
             "t": 23,
             "value": [
               0.23,
@@ -24721,18 +24771,27 @@
           {
             "t": 23,
             "value": [
-              0.1858,
+              0.23,
               0.68,
-              0.565
+              0.4
             ],
             "easing": "linear"
           },
           {
-            "t": 25.6,
+            "t": 23.35,
             "value": [
-              0.22,
+              0.23,
+              0.68,
+              0.4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 25.7,
+            "value": [
+              0.24,
               1.62,
-              0.72
+              0.74
             ],
             "easing": {
               "steps": 1
@@ -24750,7 +24809,17 @@
               -4.2,
               0,
               -1.3
-            ]
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 4,
+            "value": [
+              -0.12,
+              0,
+              -1.3
+            ],
+            "easing": "ease_out_sine"
           },
           {
             "t": 4.5,
@@ -24758,8 +24827,39 @@
               0.2,
               0,
               -1.3
+            ]
+          }
+        ]
+      },
+      "turn_moss__street_walk": {
+        "target": "moss__street_walk",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              90,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 4,
+            "value": [
+              0,
+              90,
+              0
             ],
             "easing": "ease_out_sine"
+          },
+          {
+            "t": 4.5,
+            "value": [
+              0,
+              90,
+              0
+            ]
           }
         ]
       },
@@ -24777,10 +24877,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 0.25,
+            "t": 0.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24789,16 +24898,25 @@
             "t": 0.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 0.75,
+            "t": 0.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24813,10 +24931,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 1.25,
+            "t": 1.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24825,16 +24952,25 @@
             "t": 1.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 1.75,
+            "t": 1.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24849,10 +24985,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 2.25,
+            "t": 2.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24861,16 +25006,25 @@
             "t": 2.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 2.75,
+            "t": 2.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24885,10 +25039,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 3.25,
+            "t": 3.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24897,16 +25060,25 @@
             "t": 3.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 3.75,
+            "t": 3.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24921,10 +25093,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 4.25,
+            "t": 4.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 4.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -24947,162 +25128,243 @@
           {
             "t": 0,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 0.25,
+            "t": 0.1667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 0.5,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 0.75,
+            "t": 0.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              -4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 1,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 1.25,
+            "t": 1.1667,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 1.5,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 1.75,
+            "t": 1.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 2,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 2.25,
+            "t": 2.1667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 2.5,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 2.75,
+            "t": 2.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              -4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 3,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 3.25,
+            "t": 3.1667,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 3.5,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 3.75,
+            "t": 3.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 4,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 4.25,
+            "t": 4.1667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 4.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25126,16 +25388,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.2
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 0.25,
+            "t": 0.1667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 0.3333,
+            "value": [
+              0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25143,52 +25414,79 @@
             "t": 0.5,
             "value": [
               0.11,
-              0.045,
-              -0.06
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 0.75,
+            "t": 0.6667,
             "value": [
               0.11,
-              0.1,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 0.8333,
+            "value": [
+              0.11,
+              0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 1,
             "value": [
               0.11,
               0.045,
-              0.12
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 1.25,
+            "t": 1.1667,
             "value": [
               0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.3333,
+            "value": [
+              0.11,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
           },
           {
             "t": 1.5,
             "value": [
               0.11,
               0.045,
-              -0.06
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 1.6667,
+            "value": [
+              0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 1.75,
+            "t": 1.8333,
             "value": [
               0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -25198,16 +25496,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.2
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 2.25,
+            "t": 2.1667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 2.3333,
+            "value": [
+              0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25215,52 +25522,79 @@
             "t": 2.5,
             "value": [
               0.11,
-              0.045,
-              -0.06
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 2.75,
+            "t": 2.6667,
             "value": [
               0.11,
-              0.1,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 2.8333,
+            "value": [
+              0.11,
+              0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 3,
             "value": [
               0.11,
               0.045,
-              0.12
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 3.25,
+            "t": 3.1667,
             "value": [
               0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.3333,
+            "value": [
+              0.11,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
           },
           {
             "t": 3.5,
             "value": [
               0.11,
               0.045,
-              -0.06
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 3.6667,
+            "value": [
+              0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 3.75,
+            "t": 3.8333,
             "value": [
               0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -25270,16 +25604,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.2
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 4.25,
+            "t": 4.1667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 4.3333,
+            "value": [
+              0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25303,33 +25646,51 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 0.25,
+            "t": 0.1667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.3333,
+            "value": [
+              -0.11,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
           },
           {
             "t": 0.5,
             "value": [
               -0.11,
               0.045,
-              0.12
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 0.6667,
+            "value": [
+              -0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 0.75,
+            "t": 0.8333,
             "value": [
               -0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -25339,16 +25700,25 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              0.2
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 1.25,
+            "t": 1.1667,
             "value": [
               -0.11,
-              0.1,
+              0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 1.3333,
+            "value": [
+              -0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25356,52 +25726,79 @@
             "t": 1.5,
             "value": [
               -0.11,
-              0.045,
-              0.12
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 1.75,
+            "t": 1.6667,
+            "value": [
+              -0.11,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 1.8333,
             "value": [
               -0.11,
               0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 2,
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 2.25,
+            "t": 2.1667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.3333,
+            "value": [
+              -0.11,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
           },
           {
             "t": 2.5,
             "value": [
               -0.11,
               0.045,
-              0.12
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 2.6667,
+            "value": [
+              -0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 2.75,
+            "t": 2.8333,
             "value": [
               -0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -25411,16 +25808,25 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              0.2
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 3.25,
+            "t": 3.1667,
             "value": [
               -0.11,
-              0.1,
+              0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 3.3333,
+            "value": [
+              -0.11,
+              0.045,
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25428,37 +25834,55 @@
             "t": 3.5,
             "value": [
               -0.11,
-              0.045,
-              0.12
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 3.75,
+            "t": 3.6667,
+            "value": [
+              -0.11,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 3.8333,
             "value": [
               -0.11,
               0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 4,
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.14
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 4.25,
+            "t": 4.1667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 4.3333,
+            "value": [
+              -0.11,
+              0.045,
+              0.2
+            ],
+            "easing": "linear"
           },
           {
             "t": 4.5,
@@ -25466,6 +25890,146 @@
               -0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          }
+        ]
+      },
+      "move_moss__street_heart": {
+        "target": "moss__street_heart",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 5,
+            "value": [
+              0.2,
+              0,
+              -1.3
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 6,
+            "value": [
+              0.2,
+              0,
+              -1.3
+            ]
+          }
+        ]
+      },
+      "turn_moss__street_heart": {
+        "target": "moss__street_heart",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 5,
+            "value": [
+              0,
+              90,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 6,
+            "value": [
+              0,
+              45,
+              0
+            ]
+          }
+        ]
+      },
+      "street_heart__look": {
+        "target": "moss__street_heart__head",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 5,
+            "value": [
+              6,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 6.2,
+            "value": [
+              16,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          }
+        ]
+      },
+      "move_moss__street_look": {
+        "target": "moss__street_look",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 8,
+            "value": [
+              0.2,
+              0,
+              -1.3
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 9.6,
+            "value": [
+              0.2,
+              0,
+              -1.3
+            ]
+          }
+        ]
+      },
+      "turn_moss__street_look": {
+        "target": "moss__street_look",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 8,
+            "value": [
+              0,
+              45,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 9.6,
+            "value": [
+              0,
+              72,
+              0
+            ]
+          }
+        ]
+      },
+      "street_look__look": {
+        "target": "moss__street_look__head",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 8.2,
+            "value": [
+              16,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 9.9,
+            "value": [
+              -28,
+              0,
+              0
             ],
             "easing": "ease_in_out_sine"
           }
@@ -25481,13 +26045,37 @@
               -2.7,
               0.42,
               0
-            ]
+            ],
+            "easing": "linear"
           },
           {
             "t": 14.5,
             "value": [
               1.3,
               0.42,
+              0
+            ]
+          }
+        ]
+      },
+      "turn_moss__bridge_cross": {
+        "target": "moss__bridge_cross",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 10.5,
+            "value": [
+              0,
+              90,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 14.5,
+            "value": [
+              0,
+              90,
               0
             ]
           }
@@ -25507,10 +26095,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 10.75,
+            "t": 10.6667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 10.8333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25519,16 +26116,25 @@
             "t": 11,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.1667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 11.25,
+            "t": 11.3333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25543,10 +26149,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 11.75,
+            "t": 11.6667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.8333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25555,16 +26170,25 @@
             "t": 12,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.1667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 12.25,
+            "t": 12.3333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25579,10 +26203,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 12.75,
+            "t": 12.6667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.8333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25591,16 +26224,25 @@
             "t": 13,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.1667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 13.25,
+            "t": 13.3333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25615,10 +26257,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 13.75,
+            "t": 13.6667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.8333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25627,16 +26278,25 @@
             "t": 14,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.1667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 14.25,
+            "t": 14.3333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -25659,151 +26319,223 @@
           {
             "t": 10.5,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 10.75,
+            "t": 10.6667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 10.8333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 11,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.1667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 11.25,
+            "t": 11.3333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              -4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 11.5,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 11.75,
+            "t": 11.6667,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.8333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 12,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.1667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 12.25,
+            "t": 12.3333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 12.5,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 12.75,
+            "t": 12.6667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.8333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 13,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.1667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 13.25,
+            "t": 13.3333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              -4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 13.5,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 13.75,
+            "t": 13.6667,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.8333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 14,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.1667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 14.25,
+            "t": 14.3333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 14.5,
             "value": [
-              0,
+              5,
               0,
               0
             ],
@@ -25820,16 +26552,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.1967
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 10.75,
+            "t": 10.6667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 10.8333,
+            "value": [
+              0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25837,52 +26578,79 @@
             "t": 11,
             "value": [
               0.11,
-              0.045,
-              -0.06
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 11.25,
+            "t": 11.1667,
             "value": [
               0.11,
-              0.1,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 11.3333,
+            "value": [
+              0.11,
+              0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 11.5,
             "value": [
               0.11,
               0.045,
-              0.12
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 11.75,
+            "t": 11.6667,
             "value": [
               0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.8333,
+            "value": [
+              0.11,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
           },
           {
             "t": 12,
             "value": [
               0.11,
               0.045,
-              -0.06
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 12.1667,
+            "value": [
+              0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 12.25,
+            "t": 12.3333,
             "value": [
               0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -25892,16 +26660,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.1967
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 12.75,
+            "t": 12.6667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 12.8333,
+            "value": [
+              0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
@@ -25909,52 +26686,79 @@
             "t": 13,
             "value": [
               0.11,
-              0.045,
-              -0.06
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 13.25,
+            "t": 13.1667,
             "value": [
               0.11,
-              0.1,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 13.3333,
+            "value": [
+              0.11,
+              0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 13.5,
             "value": [
               0.11,
               0.045,
-              0.12
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 13.75,
+            "t": 13.6667,
             "value": [
               0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.8333,
+            "value": [
+              0.11,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
           },
           {
             "t": 14,
             "value": [
               0.11,
               0.045,
-              -0.06
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 14.1667,
+            "value": [
+              0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 14.25,
+            "t": 14.3333,
             "value": [
               0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -25964,9 +26768,9 @@
             "value": [
               0.11,
               0.045,
-              0.03
+              0.1967
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           }
         ]
       },
@@ -25979,33 +26783,51 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 10.75,
+            "t": 10.6667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 10.8333,
+            "value": [
+              -0.11,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
           },
           {
             "t": 11,
             "value": [
               -0.11,
               0.045,
-              0.12
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 11.1667,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 11.25,
+            "t": 11.3333,
             "value": [
               -0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -26015,16 +26837,25 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              0.1967
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 11.75,
+            "t": 11.6667,
             "value": [
               -0.11,
-              0.1,
+              0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 11.8333,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26032,52 +26863,79 @@
             "t": 12,
             "value": [
               -0.11,
-              0.045,
-              0.12
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 12.25,
+            "t": 12.1667,
+            "value": [
+              -0.11,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 12.3333,
             "value": [
               -0.11,
               0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 12.5,
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 12.75,
+            "t": 12.6667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.8333,
+            "value": [
+              -0.11,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
           },
           {
             "t": 13,
             "value": [
               -0.11,
               0.045,
-              0.12
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 13.1667,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 13.25,
+            "t": 13.3333,
             "value": [
               -0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -26087,16 +26945,25 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              0.1967
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 13.75,
+            "t": 13.6667,
             "value": [
               -0.11,
-              0.1,
+              0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 13.8333,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26104,26 +26971,35 @@
             "t": 14,
             "value": [
               -0.11,
-              0.045,
-              0.12
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 14.25,
+            "t": 14.1667,
+            "value": [
+              -0.11,
+              0.045,
+              0.1967
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 14.3333,
             "value": [
               -0.11,
               0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 14.5,
             "value": [
               -0.11,
               0.045,
-              0.03
+              -0.1367
             ],
             "easing": "ease_in_out_sine"
           }
@@ -26139,16 +27015,39 @@
               1.3,
               0.42,
               0
-            ]
+            ],
+            "easing": "ease_out_sine"
           },
           {
             "t": 15.5,
             "value": [
-              1.8,
+              1.94,
               0.42,
+              0
+            ]
+          }
+        ]
+      },
+      "turn_moss__bridge_pause": {
+        "target": "moss__bridge_pause",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 14.5,
+            "value": [
+              0,
+              90,
               0
             ],
             "easing": "ease_out_sine"
+          },
+          {
+            "t": 15.5,
+            "value": [
+              0,
+              90,
+              0
+            ]
           }
         ]
       },
@@ -26166,10 +27065,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 14.75,
+            "t": 14.6667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.8333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26178,16 +27086,25 @@
             "t": 15,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 15.1667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 15.25,
+            "t": 15.3333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26210,36 +27127,54 @@
           {
             "t": 14.5,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 14.75,
+            "t": 14.6667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.8333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 15,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 15.1667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 15.25,
+            "t": 15.3333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              -4
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26263,16 +27198,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.1367
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 14.75,
+            "t": 14.6667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 14.8333,
+            "value": [
+              0.11,
+              0.045,
+              -0.0767
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26280,19 +27224,28 @@
             "t": 15,
             "value": [
               0.11,
-              0.045,
-              -0.06
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 15.25,
+            "t": 15.1667,
             "value": [
               0.11,
-              0.1,
+              0.045,
+              0.1367
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 15.3333,
+            "value": [
+              0.11,
+              0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 15.5,
@@ -26314,33 +27267,51 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.0767
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 14.75,
+            "t": 14.6667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.8333,
+            "value": [
+              -0.11,
+              0.045,
+              0.1367
+            ],
+            "easing": "linear"
           },
           {
             "t": 15,
             "value": [
               -0.11,
               0.045,
-              0.12
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 15.1667,
+            "value": [
+              -0.11,
+              0.045,
+              -0.0767
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 15.25,
+            "t": 15.3333,
             "value": [
               -0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -26351,6 +27322,100 @@
               -0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          }
+        ]
+      },
+      "bridge_pause__look": {
+        "target": "moss__bridge_pause__head",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 15.3,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 16.3,
+            "value": [
+              -14,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          }
+        ]
+      },
+      "move_moss__bridge_close": {
+        "target": "moss__bridge_close",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 16.5,
+            "value": [
+              1.94,
+              0.42,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 17.5,
+            "value": [
+              1.94,
+              0.42,
+              0
+            ]
+          }
+        ]
+      },
+      "turn_moss__bridge_close": {
+        "target": "moss__bridge_close",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 16.5,
+            "value": [
+              0,
+              90,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 17.5,
+            "value": [
+              0,
+              58,
+              0
+            ]
+          }
+        ]
+      },
+      "bridge_close__look": {
+        "target": "moss__bridge_close__head",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 16.5,
+            "value": [
+              -14,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 17.7,
+            "value": [
+              16,
+              0,
+              0
             ],
             "easing": "ease_in_out_sine"
           }
@@ -26366,7 +27431,17 @@
               -3.4,
               0,
               0.4
-            ]
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 22.5,
+            "value": [
+              -0.37,
+              0,
+              0.4
+            ],
+            "easing": "ease_out_sine"
           },
           {
             "t": 23,
@@ -26374,8 +27449,39 @@
               -0.1,
               0,
               0.4
+            ]
+          }
+        ]
+      },
+      "turn_moss__field_sunrise": {
+        "target": "moss__field_sunrise",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 19,
+            "value": [
+              0,
+              90,
+              0
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 22.5,
+            "value": [
+              0,
+              90,
+              0
             ],
             "easing": "ease_out_sine"
+          },
+          {
+            "t": 23,
+            "value": [
+              0,
+              90,
+              0
+            ]
           }
         ]
       },
@@ -26393,10 +27499,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 19.25,
+            "t": 19.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 19.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26405,16 +27520,25 @@
             "t": 19.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 19.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 19.75,
+            "t": 19.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26429,10 +27553,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 20.25,
+            "t": 20.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 20.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26441,16 +27574,25 @@
             "t": 20.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 20.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 20.75,
+            "t": 20.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26465,10 +27607,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 21.25,
+            "t": 21.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 21.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26477,16 +27628,25 @@
             "t": 21.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 21.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 21.75,
+            "t": 21.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26501,10 +27661,19 @@
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 22.25,
+            "t": 22.1667,
             "value": [
               0,
-              0.045,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 22.3333,
+            "value": [
+              0,
+              0,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26513,16 +27682,25 @@
             "t": 22.5,
             "value": [
               0,
+              0.055,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 22.6667,
+            "value": [
+              0,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 22.75,
+            "t": 22.8333,
             "value": [
               0,
-              0.045,
+              0.055,
               0
             ],
             "easing": "ease_in_out_sine"
@@ -26545,144 +27723,216 @@
           {
             "t": 19,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 19.25,
+            "t": 19.1667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 19.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 19.5,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 19.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 19.75,
+            "t": 19.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              -4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 20,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 20.25,
+            "t": 20.1667,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 20.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 20.5,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 20.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 20.75,
+            "t": 20.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 21,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 21.25,
+            "t": 21.1667,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 21.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 21.5,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 21.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 21.75,
+            "t": 21.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              -4
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 22,
             "value": [
-              0,
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 22.25,
+            "t": 22.1667,
             "value": [
+              5,
               0,
+              4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 22.3333,
+            "value": [
+              5,
               0,
-              3
+              0
             ],
             "easing": "ease_in_out_sine"
           },
           {
             "t": 22.5,
             "value": [
+              5,
               0,
+              -4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 22.6667,
+            "value": [
+              5,
               0,
               0
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 22.75,
+            "t": 22.8333,
             "value": [
+              5,
               0,
-              0,
-              -3
+              4
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26706,16 +27956,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.1733
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 19.25,
+            "t": 19.1667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 19.3333,
+            "value": [
+              0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26723,52 +27982,79 @@
             "t": 19.5,
             "value": [
               0.11,
-              0.045,
-              -0.06
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 19.75,
+            "t": 19.6667,
             "value": [
               0.11,
-              0.1,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 19.8333,
+            "value": [
+              0.11,
+              0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 20,
             "value": [
               0.11,
               0.045,
-              0.12
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 20.25,
+            "t": 20.1667,
             "value": [
               0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 20.3333,
+            "value": [
+              0.11,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
           },
           {
             "t": 20.5,
             "value": [
               0.11,
               0.045,
-              -0.06
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 20.6667,
+            "value": [
+              0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 20.75,
+            "t": 20.8333,
             "value": [
               0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -26778,16 +28064,25 @@
             "value": [
               0.11,
               0.045,
-              0.12
+              0.1733
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 21.25,
+            "t": 21.1667,
             "value": [
               0.11,
               0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 21.3333,
+            "value": [
+              0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26795,52 +28090,79 @@
             "t": 21.5,
             "value": [
               0.11,
-              0.045,
-              -0.06
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 21.75,
+            "t": 21.6667,
             "value": [
               0.11,
-              0.1,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 21.8333,
+            "value": [
+              0.11,
+              0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 22,
             "value": [
               0.11,
               0.045,
-              0.12
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 22.25,
+            "t": 22.1667,
             "value": [
               0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 22.3333,
+            "value": [
+              0.11,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
           },
           {
             "t": 22.5,
             "value": [
               0.11,
               0.045,
-              -0.06
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 22.6667,
+            "value": [
+              0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 22.75,
+            "t": 22.8333,
             "value": [
               0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -26852,7 +28174,7 @@
               0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           }
         ]
       },
@@ -26865,33 +28187,51 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 19.25,
+            "t": 19.1667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 19.3333,
+            "value": [
+              -0.11,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
           },
           {
             "t": 19.5,
             "value": [
               -0.11,
               0.045,
-              0.12
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 19.6667,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 19.75,
+            "t": 19.8333,
             "value": [
               -0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -26901,16 +28241,25 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              0.1733
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 20.25,
+            "t": 20.1667,
             "value": [
               -0.11,
-              0.1,
+              0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 20.3333,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26918,52 +28267,79 @@
             "t": 20.5,
             "value": [
               -0.11,
-              0.045,
-              0.12
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 20.75,
+            "t": 20.6667,
+            "value": [
+              -0.11,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 20.8333,
             "value": [
               -0.11,
               0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 21,
             "value": [
               -0.11,
               0.045,
-              -0.06
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 21.25,
+            "t": 21.1667,
             "value": [
               -0.11,
-              0.1,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 21.3333,
+            "value": [
+              -0.11,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
           },
           {
             "t": 21.5,
             "value": [
               -0.11,
               0.045,
-              0.12
+              0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 21.6667,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 21.75,
+            "t": 21.8333,
             "value": [
               -0.11,
-              0.045,
+              0.115,
               0.03
             ],
             "easing": "ease_in_out_sine"
@@ -26973,16 +28349,25 @@
             "value": [
               -0.11,
               0.045,
-              -0.06
+              0.1733
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
-            "t": 22.25,
+            "t": 22.1667,
             "value": [
               -0.11,
-              0.1,
+              0.045,
               0.03
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 22.3333,
+            "value": [
+              -0.11,
+              0.045,
+              -0.1133
             ],
             "easing": "ease_in_out_sine"
           },
@@ -26990,19 +28375,28 @@
             "t": 22.5,
             "value": [
               -0.11,
-              0.045,
-              0.12
+              0.115,
+              0.03
             ],
             "easing": "ease_in_out_sine"
           },
           {
-            "t": 22.75,
+            "t": 22.6667,
+            "value": [
+              -0.11,
+              0.045,
+              0.1733
+            ],
+            "easing": "linear"
+          },
+          {
+            "t": 22.8333,
             "value": [
               -0.11,
               0.045,
               0.03
             ],
-            "easing": "ease_in_out_sine"
+            "easing": "linear"
           },
           {
             "t": 23,
@@ -27015,6 +28409,70 @@
           }
         ]
       },
+      "move_moss__field_lift": {
+        "target": "moss__field_lift",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 23,
+            "value": [
+              -0.1,
+              0,
+              0.4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 23.4,
+            "value": [
+              -0.1,
+              0,
+              0.4
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.4,
+            "value": [
+              -0.1,
+              0,
+              0.4
+            ]
+          }
+        ]
+      },
+      "turn_moss__field_lift": {
+        "target": "moss__field_lift",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 23,
+            "value": [
+              0,
+              90,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 23.4,
+            "value": [
+              0,
+              90,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.4,
+            "value": [
+              0,
+              62,
+              0
+            ]
+          }
+        ]
+      },
       "move_heart__field_lift": {
         "target": "heart__field_lift",
         "property": "position",
@@ -27022,19 +28480,212 @@
           {
             "t": 23,
             "value": [
-              0.1858,
+              0.23,
               0.68,
-              0.565
-            ]
+              0.4
+            ],
+            "easing": "linear"
           },
           {
-            "t": 25.6,
+            "t": 23.35,
             "value": [
-              0.22,
-              1.62,
-              0.72
+              0.23,
+              0.68,
+              0.4
             ],
-            "easing": "ease_out_sine"
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 25.7,
+            "value": [
+              0.24,
+              1.62,
+              0.74
+            ]
+          }
+        ]
+      },
+      "field_lift__arm_l_at": {
+        "target": "moss__field_lift__arm_l",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 23.3,
+            "value": [
+              0.17,
+              0.7,
+              0.14
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 23.85,
+            "value": [
+              0.27,
+              0.82,
+              0.16
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.5,
+            "value": [
+              0.36,
+              0.9,
+              0.06
+            ]
+          }
+        ]
+      },
+      "field_lift__arm_l_turn": {
+        "target": "moss__field_lift__arm_l",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 23.3,
+            "value": [
+              -72,
+              0,
+              24
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 23.85,
+            "value": [
+              -60,
+              0,
+              -14
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.5,
+            "value": [
+              -14,
+              0,
+              -66
+            ]
+          }
+        ]
+      },
+      "field_lift__arm_r_at": {
+        "target": "moss__field_lift__arm_r",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 23.3,
+            "value": [
+              -0.17,
+              0.7,
+              0.14
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 23.85,
+            "value": [
+              -0.27,
+              0.82,
+              0.16
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.5,
+            "value": [
+              -0.36,
+              0.9,
+              0.06
+            ]
+          }
+        ]
+      },
+      "field_lift__arm_r_turn": {
+        "target": "moss__field_lift__arm_r",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 23.3,
+            "value": [
+              -72,
+              0,
+              -24
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 23.85,
+            "value": [
+              -60,
+              0,
+              14
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.5,
+            "value": [
+              -14,
+              0,
+              66
+            ]
+          }
+        ]
+      },
+      "field_lift__look": {
+        "target": "moss__field_lift__head",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 23.4,
+            "value": [
+              -6,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.8,
+            "value": [
+              -32,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          }
+        ]
+      },
+      "field_lift__rise": {
+        "target": "moss__field_lift__bob",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 23.6,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 24.4,
+            "value": [
+              0,
+              0.04,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 25.4,
+            "value": [
+              0,
+              0,
+              0
+            ]
           }
         ]
       },
