@@ -35,3 +35,8 @@ test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.json",
   const { default: filmLanternHeart } = await import("../../../examples/ts/film-lantern-heart.ts");
   assert.deepEqual(JSON.parse(JSON.stringify(filmLanternHeart)), committed("examples/film-lantern-heart.json"));
 });
+
+test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.hq.json", async () => {
+  const { hq } = await import("../../../examples/ts/film-lantern-heart.ts");
+  assert.deepEqual(JSON.parse(JSON.stringify(hq)), committed("examples/film-lantern-heart.hq.json"));
+});
