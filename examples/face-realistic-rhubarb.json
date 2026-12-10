@@ -1,0 +1,1346 @@
+{
+  "audio": [
+    {
+      "src": "face/talk.wav"
+    }
+  ],
+  "camera": {
+    "fov": 21,
+    "position": [
+      0.4,
+      1.6320761544550892,
+      0.74
+    ],
+    "target": [
+      0.03,
+      1.5770761544550893,
+      0.02
+    ]
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1080,
+    "width": 1920
+  },
+  "environment": {
+    "background": {
+      "radial_gradient": {
+        "inner": "#3b4048",
+        "outer": "#101215"
+      }
+    },
+    "reflections": "studio"
+  },
+  "lighting": {
+    "lights": {
+      "catch": {
+        "point": {
+          "color": "#ffffff",
+          "intensity": 0.5,
+          "position": [
+            0.30000000000000004,
+            1.8120761544550892,
+            0.74
+          ],
+          "range": 2
+        }
+      },
+      "fill": {
+        "ambient": {
+          "color": "#c9d6ea",
+          "intensity": 0.16
+        }
+      },
+      "key": {
+        "directional": {
+          "cast_shadows": true,
+          "color": "#fff6ee",
+          "direction": [
+            0.5,
+            -0.42,
+            -0.76
+          ],
+          "intensity": 3
+        }
+      },
+      "rim": {
+        "spot": {
+          "angle": 22,
+          "color": "#ffd9b8",
+          "intensity": 12,
+          "penumbra": 0.8,
+          "position": [
+            0.45,
+            1.9120761544550893,
+            -0.95
+          ],
+          "target": [
+            0,
+            1.5620761544550892,
+            0
+          ]
+        }
+      },
+      "rim2": {
+        "spot": {
+          "angle": 22,
+          "color": "#b9cdff",
+          "intensity": 9,
+          "penumbra": 0.8,
+          "position": [
+            -0.8,
+            2.0620761544550894,
+            -0.6
+          ],
+          "target": [
+            0,
+            1.6120761544550892,
+            0
+          ]
+        }
+      }
+    },
+    "rig": null,
+    "shadows": {
+      "softness": 4,
+      "strength": 0.75
+    }
+  },
+  "materials": {
+    "body": {
+      "map": {
+        "texture": "body_color"
+      },
+      "normal_map": {
+        "texture": "body_normal"
+      },
+      "roughness": 0.8
+    },
+    "hair": {
+      "alpha_cutoff": 0.4,
+      "alpha_map": {
+        "texture": "hair_alpha"
+      },
+      "double_sided": true,
+      "map": {
+        "texture": "hair_color"
+      },
+      "roughness": 0.55,
+      "sheen": 0.4,
+      "sheen_color": "#ffe2b0"
+    },
+    "skin": {
+      "map": {
+        "texture": "head_color"
+      },
+      "metallic_roughness_map": {
+        "texture": "head_rough"
+      },
+      "metalness": 0,
+      "normal_map": {
+        "texture": "head_normal"
+      },
+      "normal_scale": 0.8,
+      "roughness": 1,
+      "sheen": 0.25,
+      "sheen_color": "#ff9a86",
+      "sheen_roughness": 0.6,
+      "specular": 0.45
+    }
+  },
+  "nodes": {
+    "ava": {
+      "face": {
+        "blink": {
+          "duration": 0.2,
+          "every": 3.6,
+          "jitter": 0.6
+        },
+        "breathe": {
+          "angle": 0.8,
+          "node": "j_spine2",
+          "rate": 14
+        },
+        "eyes": {
+          "look_at": "listener",
+          "nodes": [
+            "j_leye",
+            "j_reye"
+          ],
+          "range": [
+            25,
+            18
+          ],
+          "saccade": {
+            "every": 1.1,
+            "size": 2.5
+          }
+        },
+        "head": {
+          "influence": 0.35,
+          "look_at": "gaze",
+          "neck": "j_neck",
+          "node": "j_head",
+          "range": [
+            30,
+            18
+          ],
+          "share": 0.4
+        }
+      }
+    },
+    "ava_body": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "bones": {
+              "Bip01 Head": "j_head",
+              "Bip01 L Clavicle": "j_l_clavicle",
+              "Bip01 L Finger0": "j_l_finger0",
+              "Bip01 L Finger01": "j_l_finger01",
+              "Bip01 L Finger02": "j_l_finger02",
+              "Bip01 L Finger1": "j_l_finger1",
+              "Bip01 L Finger11": "j_l_finger11",
+              "Bip01 L Finger12": "j_l_finger12",
+              "Bip01 L Finger2": "j_l_finger2",
+              "Bip01 L Finger21": "j_l_finger21",
+              "Bip01 L Finger22": "j_l_finger22",
+              "Bip01 L Finger3": "j_l_finger3",
+              "Bip01 L Finger31": "j_l_finger31",
+              "Bip01 L Finger32": "j_l_finger32",
+              "Bip01 L Finger4": "j_l_finger4",
+              "Bip01 L Finger41": "j_l_finger41",
+              "Bip01 L Finger42": "j_l_finger42",
+              "Bip01 L Forearm": "j_l_forearm",
+              "Bip01 L Hand": "j_l_hand",
+              "Bip01 L UpperArm": "j_l_upperarm",
+              "Bip01 LCaninus": "j_lcaninus",
+              "Bip01 LCheek": "j_lcheek",
+              "Bip01 LEye": "j_leye",
+              "Bip01 LEyeBlinkBottom": "j_leyeblinkbottom",
+              "Bip01 LEyeBlinkTop": "j_leyeblinktop",
+              "Bip01 LInnerEyebrow": "j_linnereyebrow",
+              "Bip01 LMasseter": "j_lmasseter",
+              "Bip01 LMouthBottom": "j_lmouthbottom",
+              "Bip01 LMouthCorner": "j_lmouthcorner",
+              "Bip01 LOuterEyebrow": "j_loutereyebrow",
+              "Bip01 LUpperlip": "j_lupperlip",
+              "Bip01 MBottomLip": "j_mbottomlip",
+              "Bip01 MJaw": "j_mjaw",
+              "Bip01 MMiddleEyebrow": "j_mmiddleeyebrow",
+              "Bip01 MNose": "j_mnose",
+              "Bip01 MTongue": "j_mtongue",
+              "Bip01 MUpperLip": "j_mupperlip",
+              "Bip01 Neck": "j_neck",
+              "Bip01 R Clavicle": "j_r_clavicle",
+              "Bip01 R Finger0": "j_r_finger0",
+              "Bip01 R Finger01": "j_r_finger01",
+              "Bip01 R Finger02": "j_r_finger02",
+              "Bip01 R Finger1": "j_r_finger1",
+              "Bip01 R Finger11": "j_r_finger11",
+              "Bip01 R Finger12": "j_r_finger12",
+              "Bip01 R Finger2": "j_r_finger2",
+              "Bip01 R Finger21": "j_r_finger21",
+              "Bip01 R Finger22": "j_r_finger22",
+              "Bip01 R Finger3": "j_r_finger3",
+              "Bip01 R Finger31": "j_r_finger31",
+              "Bip01 R Finger32": "j_r_finger32",
+              "Bip01 R Finger4": "j_r_finger4",
+              "Bip01 R Finger41": "j_r_finger41",
+              "Bip01 R Finger42": "j_r_finger42",
+              "Bip01 R Forearm": "j_r_forearm",
+              "Bip01 R Hand": "j_r_hand",
+              "Bip01 R UpperArm": "j_r_upperarm",
+              "Bip01 RCaninus": "j_rcaninus",
+              "Bip01 RCheek": "j_rcheek",
+              "Bip01 REye": "j_reye",
+              "Bip01 REyeBlinkBottom": "j_reyeblinkbottom",
+              "Bip01 REyeBlinkTop": "j_reyeblinktop",
+              "Bip01 RInnerEyebrow": "j_rinnereyebrow",
+              "Bip01 RMasseter": "j_rmasseter",
+              "Bip01 RMouthBottom": "j_rmouthbottom",
+              "Bip01 RMouthCorner": "j_rmouthcorner",
+              "Bip01 ROuterEyebrow": "j_routereyebrow",
+              "Bip01 RUpperlip": "j_rupperlip",
+              "Bip01 Spine2": "j_spine2"
+            },
+            "mesh": "Body",
+            "src": "face/rocketbox/head.glb"
+          }
+        },
+        "material": "body"
+      },
+      "parent": "ava"
+    },
+    "ava_hair": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "bones": {
+              "Bip01 Head": "j_head",
+              "Bip01 L Clavicle": "j_l_clavicle",
+              "Bip01 L Finger0": "j_l_finger0",
+              "Bip01 L Finger01": "j_l_finger01",
+              "Bip01 L Finger02": "j_l_finger02",
+              "Bip01 L Finger1": "j_l_finger1",
+              "Bip01 L Finger11": "j_l_finger11",
+              "Bip01 L Finger12": "j_l_finger12",
+              "Bip01 L Finger2": "j_l_finger2",
+              "Bip01 L Finger21": "j_l_finger21",
+              "Bip01 L Finger22": "j_l_finger22",
+              "Bip01 L Finger3": "j_l_finger3",
+              "Bip01 L Finger31": "j_l_finger31",
+              "Bip01 L Finger32": "j_l_finger32",
+              "Bip01 L Finger4": "j_l_finger4",
+              "Bip01 L Finger41": "j_l_finger41",
+              "Bip01 L Finger42": "j_l_finger42",
+              "Bip01 L Forearm": "j_l_forearm",
+              "Bip01 L Hand": "j_l_hand",
+              "Bip01 L UpperArm": "j_l_upperarm",
+              "Bip01 LCaninus": "j_lcaninus",
+              "Bip01 LCheek": "j_lcheek",
+              "Bip01 LEye": "j_leye",
+              "Bip01 LEyeBlinkBottom": "j_leyeblinkbottom",
+              "Bip01 LEyeBlinkTop": "j_leyeblinktop",
+              "Bip01 LInnerEyebrow": "j_linnereyebrow",
+              "Bip01 LMasseter": "j_lmasseter",
+              "Bip01 LMouthBottom": "j_lmouthbottom",
+              "Bip01 LMouthCorner": "j_lmouthcorner",
+              "Bip01 LOuterEyebrow": "j_loutereyebrow",
+              "Bip01 LUpperlip": "j_lupperlip",
+              "Bip01 MBottomLip": "j_mbottomlip",
+              "Bip01 MJaw": "j_mjaw",
+              "Bip01 MMiddleEyebrow": "j_mmiddleeyebrow",
+              "Bip01 MNose": "j_mnose",
+              "Bip01 MTongue": "j_mtongue",
+              "Bip01 MUpperLip": "j_mupperlip",
+              "Bip01 Neck": "j_neck",
+              "Bip01 R Clavicle": "j_r_clavicle",
+              "Bip01 R Finger0": "j_r_finger0",
+              "Bip01 R Finger01": "j_r_finger01",
+              "Bip01 R Finger02": "j_r_finger02",
+              "Bip01 R Finger1": "j_r_finger1",
+              "Bip01 R Finger11": "j_r_finger11",
+              "Bip01 R Finger12": "j_r_finger12",
+              "Bip01 R Finger2": "j_r_finger2",
+              "Bip01 R Finger21": "j_r_finger21",
+              "Bip01 R Finger22": "j_r_finger22",
+              "Bip01 R Finger3": "j_r_finger3",
+              "Bip01 R Finger31": "j_r_finger31",
+              "Bip01 R Finger32": "j_r_finger32",
+              "Bip01 R Finger4": "j_r_finger4",
+              "Bip01 R Finger41": "j_r_finger41",
+              "Bip01 R Finger42": "j_r_finger42",
+              "Bip01 R Forearm": "j_r_forearm",
+              "Bip01 R Hand": "j_r_hand",
+              "Bip01 R UpperArm": "j_r_upperarm",
+              "Bip01 RCaninus": "j_rcaninus",
+              "Bip01 RCheek": "j_rcheek",
+              "Bip01 REye": "j_reye",
+              "Bip01 REyeBlinkBottom": "j_reyeblinkbottom",
+              "Bip01 REyeBlinkTop": "j_reyeblinktop",
+              "Bip01 RInnerEyebrow": "j_rinnereyebrow",
+              "Bip01 RMasseter": "j_rmasseter",
+              "Bip01 RMouthBottom": "j_rmouthbottom",
+              "Bip01 RMouthCorner": "j_rmouthcorner",
+              "Bip01 ROuterEyebrow": "j_routereyebrow",
+              "Bip01 RUpperlip": "j_rupperlip",
+              "Bip01 Spine2": "j_spine2"
+            },
+            "mesh": "Hair",
+            "src": "face/rocketbox/head.glb"
+          }
+        },
+        "material": "hair"
+      },
+      "parent": "ava"
+    },
+    "ava_head": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "bones": {
+              "Bip01 Head": "j_head",
+              "Bip01 L Clavicle": "j_l_clavicle",
+              "Bip01 L Finger0": "j_l_finger0",
+              "Bip01 L Finger01": "j_l_finger01",
+              "Bip01 L Finger02": "j_l_finger02",
+              "Bip01 L Finger1": "j_l_finger1",
+              "Bip01 L Finger11": "j_l_finger11",
+              "Bip01 L Finger12": "j_l_finger12",
+              "Bip01 L Finger2": "j_l_finger2",
+              "Bip01 L Finger21": "j_l_finger21",
+              "Bip01 L Finger22": "j_l_finger22",
+              "Bip01 L Finger3": "j_l_finger3",
+              "Bip01 L Finger31": "j_l_finger31",
+              "Bip01 L Finger32": "j_l_finger32",
+              "Bip01 L Finger4": "j_l_finger4",
+              "Bip01 L Finger41": "j_l_finger41",
+              "Bip01 L Finger42": "j_l_finger42",
+              "Bip01 L Forearm": "j_l_forearm",
+              "Bip01 L Hand": "j_l_hand",
+              "Bip01 L UpperArm": "j_l_upperarm",
+              "Bip01 LCaninus": "j_lcaninus",
+              "Bip01 LCheek": "j_lcheek",
+              "Bip01 LEye": "j_leye",
+              "Bip01 LEyeBlinkBottom": "j_leyeblinkbottom",
+              "Bip01 LEyeBlinkTop": "j_leyeblinktop",
+              "Bip01 LInnerEyebrow": "j_linnereyebrow",
+              "Bip01 LMasseter": "j_lmasseter",
+              "Bip01 LMouthBottom": "j_lmouthbottom",
+              "Bip01 LMouthCorner": "j_lmouthcorner",
+              "Bip01 LOuterEyebrow": "j_loutereyebrow",
+              "Bip01 LUpperlip": "j_lupperlip",
+              "Bip01 MBottomLip": "j_mbottomlip",
+              "Bip01 MJaw": "j_mjaw",
+              "Bip01 MMiddleEyebrow": "j_mmiddleeyebrow",
+              "Bip01 MNose": "j_mnose",
+              "Bip01 MTongue": "j_mtongue",
+              "Bip01 MUpperLip": "j_mupperlip",
+              "Bip01 Neck": "j_neck",
+              "Bip01 R Clavicle": "j_r_clavicle",
+              "Bip01 R Finger0": "j_r_finger0",
+              "Bip01 R Finger01": "j_r_finger01",
+              "Bip01 R Finger02": "j_r_finger02",
+              "Bip01 R Finger1": "j_r_finger1",
+              "Bip01 R Finger11": "j_r_finger11",
+              "Bip01 R Finger12": "j_r_finger12",
+              "Bip01 R Finger2": "j_r_finger2",
+              "Bip01 R Finger21": "j_r_finger21",
+              "Bip01 R Finger22": "j_r_finger22",
+              "Bip01 R Finger3": "j_r_finger3",
+              "Bip01 R Finger31": "j_r_finger31",
+              "Bip01 R Finger32": "j_r_finger32",
+              "Bip01 R Finger4": "j_r_finger4",
+              "Bip01 R Finger41": "j_r_finger41",
+              "Bip01 R Finger42": "j_r_finger42",
+              "Bip01 R Forearm": "j_r_forearm",
+              "Bip01 R Hand": "j_r_hand",
+              "Bip01 R UpperArm": "j_r_upperarm",
+              "Bip01 RCaninus": "j_rcaninus",
+              "Bip01 RCheek": "j_rcheek",
+              "Bip01 REye": "j_reye",
+              "Bip01 REyeBlinkBottom": "j_reyeblinkbottom",
+              "Bip01 REyeBlinkTop": "j_reyeblinktop",
+              "Bip01 RInnerEyebrow": "j_rinnereyebrow",
+              "Bip01 RMasseter": "j_rmasseter",
+              "Bip01 RMouthBottom": "j_rmouthbottom",
+              "Bip01 RMouthCorner": "j_rmouthcorner",
+              "Bip01 ROuterEyebrow": "j_routereyebrow",
+              "Bip01 RUpperlip": "j_rupperlip",
+              "Bip01 Spine2": "j_spine2"
+            },
+            "mesh": "Head",
+            "src": "face/rocketbox/head.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "ava"
+    },
+    "gaze": {
+      "transform": {
+        "position": [
+          -0.25,
+          1.6320761544550892,
+          1.4
+        ]
+      }
+    },
+    "j_head": {
+      "parent": "j_neck",
+      "transform": {
+        "position": [
+          0,
+          0.06855,
+          0.01559
+        ]
+      }
+    },
+    "j_l_clavicle": {
+      "parent": "j_spine2",
+      "transform": {
+        "position": [
+          0.07651,
+          0.114,
+          -0.03856
+        ]
+      }
+    },
+    "j_l_finger0": {
+      "parent": "j_l_hand",
+      "transform": {
+        "position": [
+          0.00116,
+          -0.01902,
+          0.03982
+        ]
+      }
+    },
+    "j_l_finger01": {
+      "parent": "j_l_finger0",
+      "transform": {
+        "position": [
+          -0.00151,
+          -0.02026,
+          0.01739
+        ]
+      }
+    },
+    "j_l_finger02": {
+      "parent": "j_l_finger01",
+      "transform": {
+        "position": [
+          0.00297,
+          -0.03316,
+          0.01813
+        ]
+      }
+    },
+    "j_l_finger1": {
+      "parent": "j_l_hand",
+      "transform": {
+        "position": [
+          0.04264,
+          -0.06586,
+          0.05389
+        ]
+      }
+    },
+    "j_l_finger11": {
+      "parent": "j_l_finger1",
+      "transform": {
+        "position": [
+          0.01866,
+          -0.03028,
+          0.01274
+        ]
+      }
+    },
+    "j_l_finger12": {
+      "parent": "j_l_finger11",
+      "transform": {
+        "position": [
+          0.00713,
+          -0.02023,
+          0.0064
+        ]
+      }
+    },
+    "j_l_finger2": {
+      "parent": "j_l_hand",
+      "transform": {
+        "position": [
+          0.05274,
+          -0.06908,
+          0.03551
+        ]
+      }
+    },
+    "j_l_finger21": {
+      "parent": "j_l_finger2",
+      "transform": {
+        "position": [
+          0.01747,
+          -0.0375,
+          0.01082
+        ]
+      }
+    },
+    "j_l_finger22": {
+      "parent": "j_l_finger21",
+      "transform": {
+        "position": [
+          0.00819,
+          -0.02619,
+          0.00727
+        ]
+      }
+    },
+    "j_l_finger3": {
+      "parent": "j_l_hand",
+      "transform": {
+        "position": [
+          0.05368,
+          -0.07326,
+          0.01315
+        ]
+      }
+    },
+    "j_l_finger31": {
+      "parent": "j_l_finger3",
+      "transform": {
+        "position": [
+          0.0149,
+          -0.03434,
+          0.0104
+        ]
+      }
+    },
+    "j_l_finger32": {
+      "parent": "j_l_finger31",
+      "transform": {
+        "position": [
+          0.00444,
+          -0.02043,
+          0.006
+        ]
+      }
+    },
+    "j_l_finger4": {
+      "parent": "j_l_hand",
+      "transform": {
+        "position": [
+          0.04797,
+          -0.07596,
+          -0.00635
+        ]
+      }
+    },
+    "j_l_finger41": {
+      "parent": "j_l_finger4",
+      "transform": {
+        "position": [
+          0.0051,
+          -0.02869,
+          0.00675
+        ]
+      }
+    },
+    "j_l_finger42": {
+      "parent": "j_l_finger41",
+      "transform": {
+        "position": [
+          0.00123,
+          -0.01542,
+          0.00408
+        ]
+      }
+    },
+    "j_l_forearm": {
+      "parent": "j_l_upperarm",
+      "transform": {
+        "position": [
+          0.18674,
+          -0.1702,
+          -0.00227
+        ],
+        "rotation": [
+          0,
+          -18,
+          0
+        ]
+      }
+    },
+    "j_l_hand": {
+      "parent": "j_l_forearm",
+      "transform": {
+        "position": [
+          0.16554,
+          -0.1468,
+          0.0934
+        ]
+      }
+    },
+    "j_l_upperarm": {
+      "parent": "j_l_clavicle",
+      "transform": {
+        "position": [
+          0.09562,
+          -0.02275,
+          -0.00432
+        ],
+        "rotation": [
+          0,
+          -12,
+          -74
+        ]
+      }
+    },
+    "j_lcaninus": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.02812,
+          0.04141,
+          0.10826
+        ]
+      }
+    },
+    "j_lcheek": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.03951,
+          0.06353,
+          0.1009
+        ]
+      }
+    },
+    "j_leye": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.03,
+          0.0897,
+          0.08551
+        ]
+      }
+    },
+    "j_leyeblinkbottom": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.03257,
+          0.08226,
+          0.09541
+        ]
+      }
+    },
+    "j_leyeblinktop": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.03185,
+          0.0964,
+          0.09475
+        ]
+      }
+    },
+    "j_linnereyebrow": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.02522,
+          0.10532,
+          0.10581
+        ]
+      }
+    },
+    "j_lmasseter": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.05461,
+          0.03066,
+          0.07748
+        ]
+      }
+    },
+    "j_lmouthbottom": {
+      "parent": "j_mjaw",
+      "transform": {
+        "position": [
+          0.01395,
+          -0.01018,
+          0.10558
+        ]
+      }
+    },
+    "j_lmouthcorner": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.02645,
+          0.02171,
+          0.10418
+        ]
+      }
+    },
+    "j_loutereyebrow": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.04704,
+          0.10279,
+          0.09439
+        ]
+      }
+    },
+    "j_lupperlip": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0.01361,
+          0.02893,
+          0.11445
+        ]
+      }
+    },
+    "j_mbottomlip": {
+      "parent": "j_mjaw",
+      "transform": {
+        "position": [
+          0,
+          -0.01182,
+          0.10744
+        ]
+      }
+    },
+    "j_mjaw": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0,
+          0.02834,
+          0.01619
+        ]
+      }
+    },
+    "j_mmiddleeyebrow": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0,
+          0.10178,
+          0.1104
+        ]
+      }
+    },
+    "j_mnose": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0,
+          0.06194,
+          0.12452
+        ]
+      }
+    },
+    "j_mtongue": {
+      "parent": "j_mjaw",
+      "transform": {
+        "position": [
+          0.00122,
+          -0.00847,
+          0.07369
+        ]
+      }
+    },
+    "j_mupperlip": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          0,
+          0.02923,
+          0.11589
+        ]
+      }
+    },
+    "j_neck": {
+      "parent": "j_spine2",
+      "transform": {
+        "position": [
+          0,
+          0.16502,
+          -0.0541
+        ]
+      }
+    },
+    "j_r_clavicle": {
+      "parent": "j_spine2",
+      "transform": {
+        "position": [
+          -0.0765,
+          0.114,
+          -0.03856
+        ]
+      }
+    },
+    "j_r_finger0": {
+      "parent": "j_r_hand",
+      "transform": {
+        "position": [
+          -0.00116,
+          -0.01902,
+          0.03982
+        ]
+      }
+    },
+    "j_r_finger01": {
+      "parent": "j_r_finger0",
+      "transform": {
+        "position": [
+          0.00151,
+          -0.02026,
+          0.01739
+        ]
+      }
+    },
+    "j_r_finger02": {
+      "parent": "j_r_finger01",
+      "transform": {
+        "position": [
+          -0.00298,
+          -0.03316,
+          0.01813
+        ]
+      }
+    },
+    "j_r_finger1": {
+      "parent": "j_r_hand",
+      "transform": {
+        "position": [
+          -0.04264,
+          -0.06586,
+          0.05389
+        ]
+      }
+    },
+    "j_r_finger11": {
+      "parent": "j_r_finger1",
+      "transform": {
+        "position": [
+          -0.01866,
+          -0.03028,
+          0.01274
+        ]
+      }
+    },
+    "j_r_finger12": {
+      "parent": "j_r_finger11",
+      "transform": {
+        "position": [
+          -0.00713,
+          -0.02023,
+          0.0064
+        ]
+      }
+    },
+    "j_r_finger2": {
+      "parent": "j_r_hand",
+      "transform": {
+        "position": [
+          -0.05274,
+          -0.06908,
+          0.03551
+        ]
+      }
+    },
+    "j_r_finger21": {
+      "parent": "j_r_finger2",
+      "transform": {
+        "position": [
+          -0.01747,
+          -0.0375,
+          0.01082
+        ]
+      }
+    },
+    "j_r_finger22": {
+      "parent": "j_r_finger21",
+      "transform": {
+        "position": [
+          -0.00819,
+          -0.02619,
+          0.00727
+        ]
+      }
+    },
+    "j_r_finger3": {
+      "parent": "j_r_hand",
+      "transform": {
+        "position": [
+          -0.05368,
+          -0.07326,
+          0.01315
+        ]
+      }
+    },
+    "j_r_finger31": {
+      "parent": "j_r_finger3",
+      "transform": {
+        "position": [
+          -0.0149,
+          -0.03434,
+          0.0104
+        ]
+      }
+    },
+    "j_r_finger32": {
+      "parent": "j_r_finger31",
+      "transform": {
+        "position": [
+          -0.00444,
+          -0.02043,
+          0.006
+        ]
+      }
+    },
+    "j_r_finger4": {
+      "parent": "j_r_hand",
+      "transform": {
+        "position": [
+          -0.04797,
+          -0.07596,
+          -0.00635
+        ]
+      }
+    },
+    "j_r_finger41": {
+      "parent": "j_r_finger4",
+      "transform": {
+        "position": [
+          -0.0051,
+          -0.0287,
+          0.00675
+        ]
+      }
+    },
+    "j_r_finger42": {
+      "parent": "j_r_finger41",
+      "transform": {
+        "position": [
+          -0.00123,
+          -0.01542,
+          0.00408
+        ]
+      }
+    },
+    "j_r_forearm": {
+      "parent": "j_r_upperarm",
+      "transform": {
+        "position": [
+          -0.18674,
+          -0.1702,
+          -0.00227
+        ],
+        "rotation": [
+          0,
+          18,
+          0
+        ]
+      }
+    },
+    "j_r_hand": {
+      "parent": "j_r_forearm",
+      "transform": {
+        "position": [
+          -0.16554,
+          -0.1468,
+          0.0934
+        ]
+      }
+    },
+    "j_r_upperarm": {
+      "parent": "j_r_clavicle",
+      "transform": {
+        "position": [
+          -0.09562,
+          -0.02275,
+          -0.00432
+        ],
+        "rotation": [
+          0,
+          12,
+          74
+        ]
+      }
+    },
+    "j_rcaninus": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.02812,
+          0.04141,
+          0.10826
+        ]
+      }
+    },
+    "j_rcheek": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.03951,
+          0.06353,
+          0.1009
+        ]
+      }
+    },
+    "j_reye": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.03,
+          0.0897,
+          0.08551
+        ]
+      }
+    },
+    "j_reyeblinkbottom": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.03257,
+          0.08226,
+          0.09541
+        ]
+      }
+    },
+    "j_reyeblinktop": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.03185,
+          0.0964,
+          0.09475
+        ]
+      }
+    },
+    "j_rinnereyebrow": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.02522,
+          0.10532,
+          0.10581
+        ]
+      }
+    },
+    "j_rmasseter": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.05461,
+          0.03066,
+          0.07748
+        ]
+      }
+    },
+    "j_rmouthbottom": {
+      "parent": "j_mjaw",
+      "transform": {
+        "position": [
+          -0.01395,
+          -0.01018,
+          0.10558
+        ]
+      }
+    },
+    "j_rmouthcorner": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.02645,
+          0.02171,
+          0.10418
+        ]
+      }
+    },
+    "j_routereyebrow": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.04704,
+          0.10279,
+          0.09439
+        ]
+      }
+    },
+    "j_rupperlip": {
+      "parent": "j_head",
+      "transform": {
+        "position": [
+          -0.01361,
+          0.02893,
+          0.11445
+        ]
+      }
+    },
+    "j_spine2": {
+      "parent": "ava",
+      "transform": {
+        "position": [
+          0,
+          1.28881,
+          -0.01763
+        ]
+      }
+    },
+    "listener": {
+      "transform": {
+        "position": [
+          0.21,
+          1.6220761544550892,
+          1.4
+        ]
+      }
+    }
+  },
+  "post": {
+    "bloom": 0.04,
+    "vignette": 0.25
+  },
+  "textures": {
+    "body_color": {
+      "src": "face/rocketbox/body_color.jpg"
+    },
+    "body_normal": {
+      "src": "face/rocketbox/body_normal.jpg"
+    },
+    "hair_alpha": {
+      "src": "face/rocketbox/hair_alpha.jpg"
+    },
+    "hair_color": {
+      "src": "face/rocketbox/hair_color.jpg"
+    },
+    "head_color": {
+      "src": "face/rocketbox/head_color.jpg"
+    },
+    "head_normal": {
+      "src": "face/rocketbox/head_normal.jpg"
+    },
+    "head_rough": {
+      "src": "face/rocketbox/head_roughness.jpg"
+    }
+  },
+  "timeline": {
+    "duration": 5.57,
+    "lipsync": {
+      "talk": {
+        "audio": 0,
+        "shapes": {
+          "E": {
+            "jawOpen": 0.25,
+            "mouthFunnel": 1,
+            "mouthPucker": 1,
+            "mouthStretchLeft": -0.8,
+            "mouthStretchRight": -0.8
+          },
+          "F": {
+            "jawOpen": 0.08,
+            "mouthFunnel": 0.7,
+            "mouthPucker": 1,
+            "mouthStretchLeft": -1,
+            "mouthStretchRight": -1
+          },
+          "G": {
+            "jawOpen": 0.08,
+            "mouthRollLower": 0.45,
+            "mouthShrugUpper": 0.3,
+            "mouthUpperUpLeft": 0.5,
+            "mouthUpperUpRight": 0.5
+          }
+        },
+        "target": "ava",
+        "visemes": [
+          {
+            "t": 0.0,
+            "v": "X"
+          },
+          {
+            "t": 0.62,
+            "v": "E"
+          },
+          {
+            "t": 0.83,
+            "v": "F"
+          },
+          {
+            "t": 0.97,
+            "v": "X"
+          },
+          {
+            "t": 1.28,
+            "v": "B"
+          },
+          {
+            "t": 1.52,
+            "v": "X"
+          },
+          {
+            "t": 2.09,
+            "v": "B"
+          },
+          {
+            "t": 2.21,
+            "v": "E"
+          },
+          {
+            "t": 2.28,
+            "v": "B"
+          },
+          {
+            "t": 2.56,
+            "v": "E"
+          },
+          {
+            "t": 2.77,
+            "v": "B"
+          },
+          {
+            "t": 2.91,
+            "v": "C"
+          },
+          {
+            "t": 3.13,
+            "v": "B"
+          },
+          {
+            "t": 3.36,
+            "v": "X"
+          },
+          {
+            "t": 3.86,
+            "v": "B"
+          },
+          {
+            "t": 4.41,
+            "v": "F"
+          },
+          {
+            "t": 4.48,
+            "v": "B"
+          },
+          {
+            "t": 5.1,
+            "v": "X"
+          }
+        ]
+      }
+    },
+    "tracks": {
+      "gaze": {
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -0.25,
+              1.6320761544550892,
+              1.4
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 1.671,
+            "value": [
+              -0.13,
+              1.6820761544550893,
+              1.4
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 3.453,
+            "value": [
+              -0.33,
+              1.6020761544550892,
+              1.4
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 5.57,
+            "value": [
+              -0.25,
+              1.6320761544550892,
+              1.4
+            ]
+          }
+        ],
+        "property": "position",
+        "target": "gaze"
+      }
+    }
+  }
+}

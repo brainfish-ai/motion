@@ -16,3 +16,12 @@ No scanned, traced, sampled, recorded or third-party source.
 
 Dedicated to the public domain under CC0 1.0
 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+# The spoken line
+
+`talk.wav` ("Hello, Bob. Five more apples? Oh, we knew!"), `talk.txt` and
+`talk.phones.json` are written by `examples/ts/face-realistic.ts` from the
+formant synthesizer in `examples/ts/face-voice.ts`, the same way: no
+recorded voice. Also CC0 1.0.
+
+The head in `rocketbox/` is not ours: it is MIT, see `rocketbox/LICENSE.md`.
