@@ -31,9 +31,8 @@ const scene = defineScene({
             }
           },
           scan_offset: {
-            math: { mul: { a: "time", b: "scan_speed" } }
+            math: { remap: { value: "time", to_max: 3.1416 } }
           },
-          scan_speed: { math: { add: { a: "time", b: "time" } } },
           scan_pos: {
             math: { add: { a: "pos_y", b: "scan_offset" } }
           },
@@ -59,13 +58,7 @@ const scene = defineScene({
           },
           hue: {
             math: {
-              remap: {
-                value: "time",
-                from_min: 0,
-                from_max: 4,
-                to_min: 0.5,
-                to_max: 0.6
-              }
+              remap: { value: "half", to_min: 0.48, to_max: 0.56 }
             }
           },
           saturation: {

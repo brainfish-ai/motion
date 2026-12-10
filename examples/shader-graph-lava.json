@@ -39,19 +39,28 @@
               }
             }
           },
-          "time_scaled": {
+          "phase": {
             "math": {
-              "mul": {
-                "a": "time",
-                "b": "time_const"
+              "remap": {
+                "value": "time",
+                "to_max": 1.5708
               }
             }
           },
-          "time_const": {
+          "wave": {
             "math": {
-              "add": {
-                "a": "time",
-                "b": "time"
+              "sin": {
+                "value": "phase"
+              }
+            }
+          },
+          "pulse": {
+            "math": {
+              "remap": {
+                "value": "wave",
+                "from_min": -1.0,
+                "to_min": -0.12,
+                "to_max": 0.12
               }
             }
           },
@@ -59,7 +68,7 @@
             "math": {
               "add": {
                 "a": "noise1",
-                "b": "time_scaled"
+                "b": "pulse"
               }
             }
           },

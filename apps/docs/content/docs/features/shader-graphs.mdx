@@ -3,7 +3,7 @@ title: Shader Node Materials
 description: Procedural shader node graphs for agent-friendly material authoring.
 ---
 
-Shader node materials let agents create custom procedural materials by wiring together nodes in JSON. The graph compiles to WGSL and GLSL ES 3.0 at load time and plugs into Motion SDK's PBR lighting.
+Shader node materials let agents create custom procedural materials by wiring together nodes in JSON. The graph compiles to WGSL when the scene's materials load and runs inside the mesh shader, before lighting. Scenes with a `shader_graph` load the authoring bundle; the lean player leaves graphs out.
 
 <Example name="shader-graph-lava" caption="Animated lava material with FBM noise, color ramp and time-based animation." />
 
@@ -100,10 +100,10 @@ Color manipulation:
 Sample scene textures:
 
 ```ts
-{ texture: { texture: "my_texture", uv: "uv_coords" } }
+{ texture: "my_texture", uv: "uv_coords" }
 ```
 
-Returns vec4 (rgba). Reference textures declared in `scene.textures`.
+Returns vec4 (rgba). The texture must be one the material also maps (`map` or `emissive_map`); any other name samples white.
 
 ### Fresnel Node
 
@@ -128,13 +128,13 @@ The required `out` node connects results to material properties:
   base_color: "color_node",   // vec3 or vec4
   roughness: "rough_value",   // float, 0..1
   metalness: "metal_value",   // float, 0..1  
-  emissive: "glow_color",     // vec3 or vec4
-  normal: "perturbed_normal", // vec3 (not yet implemented)
-  alpha: "opacity_value"      // float, 0..1
+  emissive: "glow_color",     // vec3 or vec4, times emissive_intensity (1 when unset)
+  normal: "perturbed_normal", // vec3 (reserved, not drawn yet)
+  alpha: "opacity_value"      // float, 0..1; the material draws see-through
 } }
 ```
 
-Omitted outputs use the material's regular properties.
+Omitted outputs use the material's regular properties. Only nodes the `out` node reaches are compiled. Node ids use letters, digits and `_`.
 
 ## Example: Animated Hologram
 
@@ -259,51 +259,34 @@ Shader graphs are validated for:
 - **Type mismatches**: inputs must match expected types (float, vec2, vec3, vec4)
 - **Dangling references**: all node references must exist
 - **Missing output**: every graph needs an `out` node
+- **Unreadable nodes**: unknown node kinds, fields or inputs, with the path of the field
 
 Validation errors include JSON Pointer paths and suggested fixes:
 
 ```
-error[shader_graph_cycle] /materials/test/shader_graph/nodes: 
-shader graph contains a cycle: a -> b -> c -> a
-(fix: remove one of the connections in the cycle)
+error[shader_graph_cycle] /materials/test/shader_graph/nodes:
+nodes depend on each other in a loop
+(fix: break the loop: no node may read itself, directly or through other nodes)
 ```
+
+A graph that fails to read or compile draws the material without it.
 
 ## Animation
 
-Node inputs that reference other nodes are static. To animate values, use the material's regular `tracks`:
-
-```ts
-materials: {
-  animated: {
-    color: "#ff0000",  // Animated via track
-    shader_graph: {
-      nodes: {
-        // Graph can't directly animate, but material properties can
-      }
-    },
-    tracks: {
-      "color": {
-        "0": { "value": "#ff0000" },
-        "2": { "value": "#0000ff" }
-      }
-    }
-  }
-}
-```
-
-For time-based animation within the graph, use the `time` input node.
+Animate inside the graph with the `time` input (seconds, the same clock as the timeline). The material's regular properties outside the graph animate with timeline tracks as usual.
 
 ## Performance
 
-- Shader graphs compile once at scene load
-- Compiled shaders are cached
-- No runtime overhead compared to hand-written shaders
+- Graphs compile when the scene's materials load or a patch changes a material; the mesh shader is rebuilt only when a graph changes
+- Each graph is one branch on the material index in the mesh shader; scenes without graphs keep the plain shader
 - Noise functions use fast hash-based algorithms
-- Works identically on WebGPU and WebGL2
+- Works identically on WebGPU and WebGL2 (both draw the same WGSL)
 
 ## Limitations
 
-- Normal map output not yet implemented in renderer
+- Normal output not drawn yet
+- `surface` and `water` materials ignore the graph
+- The lean player and the splat bundles don't draw graphs
 - No texture write operations
 - No conditionals or loops (use mix/smoothstep for blending)
 - Maximum graph complexity limited by shader compiler

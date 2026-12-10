@@ -25,12 +25,22 @@ const scene = defineScene({
               fbm: { coord: "pos", scale: 2, octaves: 4, seed: 1 }
             }
           },
-          time_scaled: {
-            math: { mul: { a: "time", b: "time_const" } }
+          phase: {
+            math: { remap: { value: "time", to_max: 1.5708 } }
           },
-          time_const: { math: { add: { a: "time", b: "time" } } },
+          wave: { math: { sin: { value: "phase" } } },
+          pulse: {
+            math: {
+              remap: {
+                value: "wave",
+                from_min: -1,
+                to_min: -0.12,
+                to_max: 0.12
+              }
+            }
+          },
           noise_animated: {
-            math: { add: { a: "noise1", b: "time_scaled" } }
+            math: { add: { a: "noise1", b: "pulse" } }
           },
           noise_clamped: {
             math: {
