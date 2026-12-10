@@ -145,6 +145,12 @@ pub struct Node {
     #[cfg(feature = "splat")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub splats: Option<crate::Splats>,
+    /// Face life for a character: blinks, eye saccades, eyes and head
+    /// that look at something, breathing (see `Face`). Mouths move with
+    /// `timeline.lipsync`. Native renders and exports.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<crate::Face>,
 }
 
 fn yes() -> bool {
@@ -252,6 +258,10 @@ impl Node {
                 crate::Constraint::LookAt(a) => f(&mut a.at),
                 crate::Constraint::Limit(_) => {}
             }
+        }
+        #[cfg(feature = "face")]
+        if let Some(face) = &mut self.face {
+            face.refs(&mut f);
         }
     }
 

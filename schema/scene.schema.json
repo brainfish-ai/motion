@@ -149,6 +149,21 @@
       ],
       "type": "object"
     },
+    "AudioRef": {
+      "anyOf": [
+        {
+          "description": "Index into `audio`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "description": "The clip's `src`.",
+          "type": "string"
+        }
+      ],
+      "description": "Which `audio` clip a lipsync track follows."
+    },
     "Background": {
       "description": "Scene background. `{\"solid\": \"#000\"}`, `{\"linear_gradient\": {...}}`, ...",
       "oneOf": [
@@ -315,6 +330,63 @@
         "add"
       ],
       "type": "string"
+    },
+    "Blink": {
+      "additionalProperties": false,
+      "description": "Blinks on the eyelid morph targets (and optional eyelid bones).",
+      "properties": {
+        "at": {
+          "description": "Blinks on cue: main timeline seconds (a reaction, a cut).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "duration": {
+          "description": "Seconds one blink takes, shut and open again.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "every": {
+          "description": "Average seconds between automatic blinks; 0 blinks only at `at`.",
+          "format": "float",
+          "maximum": 60.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "jitter": {
+          "description": "How irregular the gaps are, 0 (metronome) to 1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "lid_angle": {
+          "description": "Degrees the `lids` turn when shut.",
+          "format": "float",
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "type": "number"
+        },
+        "lids": {
+          "description": "Eyelid nodes that turn shut about their own X axis.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shapes": {
+          "description": "Morph targets that close the eyes (default `eyeBlinkLeft`,\n`eyeBlinkRight`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "Body": {
       "additionalProperties": false,
@@ -486,6 +558,41 @@
           "type": "string"
         }
       ]
+    },
+    "Breathe": {
+      "additionalProperties": false,
+      "description": "Breathing.",
+      "properties": {
+        "angle": {
+          "description": "Degrees the chest tips back on each breath.",
+          "format": "float",
+          "maximum": 20.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "lift": {
+          "description": "How far it lifts on each breath, in scene units (added to its\nposition).",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "node": {
+          "description": "The chest bone that rises (default: the character's node).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rate": {
+          "description": "Breaths per minute.",
+          "format": "float",
+          "maximum": 60.0,
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "Camera": {
       "additionalProperties": false,
@@ -1240,6 +1347,34 @@
       ],
       "type": "object"
     },
+    "Cue": {
+      "additionalProperties": false,
+      "description": "One mouth cue.",
+      "properties": {
+        "t": {
+          "description": "Seconds from the start of the sound file.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "v": {
+          "$ref": "#/$defs/Viseme",
+          "description": "The mouth shape."
+        },
+        "w": {
+          "description": "How far the shape opens, 0..1 (quiet syllables lower; default 1).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "v"
+      ],
+      "type": "object"
+    },
     "Curve": {
       "description": "Interpolation between keyframes.",
       "enum": [
@@ -1755,6 +1890,105 @@
           "format": "uint32",
           "maximum": 8192,
           "minimum": 16,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Eyes": {
+      "additionalProperties": false,
+      "description": "Eye motion: look-at, saccades and eye-look morph targets.",
+      "properties": {
+        "look_at": {
+          "description": "What they look at: a node id or `\"$camera\"`. Without it they look\nahead, still darting about.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nodes": {
+          "description": "Eye nodes, the character's left eye first; each looks along its\nown +Z. Leave empty for faces whose eyes move only by morph\ntargets (`shapes`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "range": {
+          "description": "Furthest the eyes turn from straight ahead, `[sideways, up/down]`\ndegrees.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "saccade": {
+          "$ref": "#/$defs/Saccade",
+          "description": "Small quick jumps of gaze that keep eyes alive."
+        },
+        "shapes": {
+          "description": "Also drive the ARKit eye-look morph targets (`eyeLookOutLeft`,\n`eyeLookUpRight`, ...) from where the eyes point.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Face": {
+      "additionalProperties": false,
+      "description": "Procedural life for a character's face. Mouth shapes come from\n`timeline.lipsync`; this adds everything around them.",
+      "properties": {
+        "blink": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Blink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Blinks: every few seconds at random, and on cue."
+        },
+        "breathe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Breathe"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Breathing: a chest bone (or the character) rises and falls."
+        },
+        "eyes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Eyes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Eyes that look at something and dart about (saccades)."
+        },
+        "head": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Head"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A head (and neck) that turns toward something, within limits."
+        },
+        "seed": {
+          "description": "Seed for blink and saccade timing (default: the scene's seed and\nthe node's id, so two characters never blink in step).",
+          "format": "uint64",
+          "minimum": 0,
           "type": [
             "integer",
             "null"
@@ -2586,6 +2820,56 @@
       ],
       "type": "object"
     },
+    "Head": {
+      "additionalProperties": false,
+      "description": "Head look-at, shared with the neck and clamped.",
+      "properties": {
+        "influence": {
+          "description": "How far it turns toward the target, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "look_at": {
+          "description": "What it turns toward: a node id or `\"$camera\"`.",
+          "type": "string"
+        },
+        "neck": {
+          "description": "A neck node above the head that takes `share` of the turn.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "The head node; it faces its own +Z.",
+          "type": "string"
+        },
+        "range": {
+          "description": "Furthest the head turns, `[sideways, up/down]` degrees; the turn\neases into the limit instead of stopping dead.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "share": {
+          "description": "Fraction of the turn the neck takes, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "node",
+        "look_at"
+      ],
+      "type": "object"
+    },
     "HorizonGlow": {
       "additionalProperties": false,
       "description": "Emissive light hugging the horizon, brightest at `azimuth`.",
@@ -3046,6 +3330,37 @@
           "type": "object"
         }
       ]
+    },
+    "Jaw": {
+      "additionalProperties": false,
+      "description": "A bone that turns as the jaw opens.",
+      "properties": {
+        "angle": {
+          "description": "Degrees it turns about `axis` at `jawOpen` 1.",
+          "format": "float",
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "type": "number"
+        },
+        "axis": {
+          "description": "The node's own axis it turns about (default `[1, 0, 0]`: positive\nangles drop a jaw that faces +Z).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "node": {
+          "description": "The jaw node (map it onto a glTF joint with `model.bones`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "type": "object"
     },
     "Joint": {
       "additionalProperties": false,
@@ -3565,6 +3880,90 @@
       },
       "required": [
         "rotation"
+      ],
+      "type": "object"
+    },
+    "LipSync": {
+      "additionalProperties": false,
+      "description": "Moves a character's mouth to one audio clip.",
+      "properties": {
+        "attack": {
+          "description": "Seconds a shape takes to open (rise).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "audio": {
+          "$ref": "#/$defs/AudioRef",
+          "description": "The clip it speaks or sings: its index in `audio`, or its `src`.\nCue times count from the start of the clip's sound file, so the\nmouth follows the clip's `start` and `offset`."
+        },
+        "blend": {
+          "description": "Coarticulation: seconds over which neighbouring visemes blend into\neach other, so quick cues don't chatter.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "jaw": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Jaw"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A jaw bone that opens with the `jawOpen` amount (for rigs with a\njaw joint, or a lower-teeth part)."
+        },
+        "lead": {
+          "description": "Seconds the mouth starts moving before each cue (lips anticipate\nthe sound).",
+          "format": "float",
+          "maximum": 0.3,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "release": {
+          "description": "Seconds a shape takes to relax (fall). Longer than `attack` reads\nas natural speech; held sung vowels stay open either way.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "shapes": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "format": "float",
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "description": "Morph target weights per viseme, replacing the built-in ARKit-style\ntable for the visemes listed: `{\"D\": {\"jawOpen\": 0.9, \"mouthFunnel\": 0}}`.\nKeys are viseme letters (`A`-`H`, `X`).",
+          "type": "object"
+        },
+        "strength": {
+          "description": "Scales every mouth weight (0..2): under 1 mumbles, over 1\nexaggerates.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "target": {
+          "description": "The character's node. It and every glTF model under it get the\nmouth shapes (models without a shape of that name ignore it).",
+          "type": "string"
+        },
+        "visemes": {
+          "default": [],
+          "description": "Mouth cues in time order: from that time on the mouth makes that\nshape. Write them from `motion-sdk lipsync <clip.wav>`, which reads\nthe sound (with Rhubarb Lip Sync when it is installed).",
+          "items": {
+            "$ref": "#/$defs/Cue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "target",
+        "audio"
       ],
       "type": "object"
     },
@@ -4275,6 +4674,17 @@
             "$ref": "#/$defs/Constraint"
           },
           "type": "array"
+        },
+        "face": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Face"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Face life for a character: blinks, eye saccades, eyes and head\nthat look at something, breathing (see `Face`). Mouths move with\n`timeline.lipsync`. Native renders and exports."
         },
         "flood": {
           "anyOf": [
@@ -5412,6 +5822,27 @@
           "maxItems": 3,
           "minItems": 3,
           "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Saccade": {
+      "additionalProperties": false,
+      "description": "Saccades: random small gaze jumps, seeded.",
+      "properties": {
+        "every": {
+          "description": "Average seconds between jumps.",
+          "format": "float",
+          "maximum": 30.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "size": {
+          "description": "Largest jump from the look direction, degrees (0 turns them off).",
+          "format": "float",
+          "maximum": 30.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"
@@ -8050,6 +8481,13 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "lipsync": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LipSync"
+          },
+          "description": "Lip sync: mouths that move to `audio` clips, keyed by id (main\ntimeline only). Native renders and exports.",
+          "type": "object"
+        },
         "loop": {
           "$ref": "#/$defs/LoopMode",
           "default": "loop",
@@ -8473,6 +8911,56 @@
             "contact"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "Viseme": {
+      "description": "The nine mouth shapes of classic hand-drawn lip sync (the set Rhubarb\nLip Sync writes).",
+      "oneOf": [
+        {
+          "const": "A",
+          "description": "Closed lips: M, B, P.",
+          "type": "string"
+        },
+        {
+          "const": "B",
+          "description": "Slightly open, teeth together: most consonants (K, S, T) and EE.",
+          "type": "string"
+        },
+        {
+          "const": "C",
+          "description": "Open: EH, AE.",
+          "type": "string"
+        },
+        {
+          "const": "D",
+          "description": "Wide open: AA.",
+          "type": "string"
+        },
+        {
+          "const": "E",
+          "description": "Slightly rounded: AO, ER.",
+          "type": "string"
+        },
+        {
+          "const": "F",
+          "description": "Puckered: UW, OW, W.",
+          "type": "string"
+        },
+        {
+          "const": "G",
+          "description": "Upper teeth on the lower lip: F, V.",
+          "type": "string"
+        },
+        {
+          "const": "H",
+          "description": "Tongue up behind the teeth: L.",
+          "type": "string"
+        },
+        {
+          "const": "X",
+          "description": "Rest: silence between words.",
+          "type": "string"
         }
       ]
     },

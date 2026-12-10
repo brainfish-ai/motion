@@ -29,6 +29,11 @@ pub struct Timeline {
     #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beats: Option<crate::Beats>,
+    /// Lip sync: mouths that move to `audio` clips, keyed by id (main
+    /// timeline only). Native renders and exports.
+    #[cfg(feature = "face")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub lipsync: BTreeMap<String, crate::LipSync>,
 }
 
 impl Default for Timeline {
@@ -40,6 +45,8 @@ impl Default for Timeline {
             tracks: BTreeMap::new(),
             #[cfg(feature = "authoring")]
             beats: None,
+            #[cfg(feature = "face")]
+            lipsync: BTreeMap::new(),
         }
     }
 }
