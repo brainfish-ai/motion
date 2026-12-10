@@ -792,7 +792,7 @@
           "type": "boolean"
         },
         "clip": {
-          "description": "The clip's name in the file.",
+          "description": "The clip's name in the file, or `library:<name>` (see\n`ModelAnimation.clip`).",
           "type": "string"
         },
         "loop": {
@@ -4128,6 +4128,13 @@
             "null"
           ]
         },
+        "humanoid": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Humanoid bones the automatic detection gets wrong or misses:\ncanonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,\n`head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,\n`left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,\n`left_toes`, the `right_` ones, and optional fingers such as\n`left_index_proximal`) -> glTF node name. Most rigs need none: bones\nare found from common naming conventions and the skeleton's shape.\n`library:` clips retarget through this map. Authoring builds.",
+          "type": "object"
+        },
         "mesh": {
           "description": "Only the glTF meshes or nodes with this name (default: all of them).",
           "type": [
@@ -4158,7 +4165,7 @@
       "description": "Which glTF clip a model plays, and how fast.",
       "properties": {
         "clip": {
-          "description": "The clip's name in the file (default: its first clip).",
+          "description": "The clip's name in the file (default: its first clip), or\n`library:<name>` for a clip from the bundled CC0 humanoid library\n(`library:walk`, `library:sit`, `library:wave`, ...), retargeted onto\nthis model's skeleton: any humanoid rig plays any library clip.\nLibrary clips play in native renders (CLI, export).",
           "type": [
             "string",
             "null"
@@ -4188,6 +4195,14 @@
           "description": "Clip time, in seconds, at scene time 0 (offset copies so they don't\nmove in step).",
           "format": "float",
           "type": "number"
+        },
+        "plant_feet": {
+          "description": "Keep a `library:` clip's feet still while they're on the ground:\neach planted foot holds its spot and the leg bends to reach it, so\nretargeted walks don't slide. Authoring builds.",
+          "type": "boolean"
+        },
+        "root_motion": {
+          "$ref": "#/$defs/RootMotion",
+          "description": "The ground a `library:` clip covers (a walk's stride): `apply`\n(default) moves the model forward from its node as it plays, a\nstride further every loop; `in_place` keeps it over the node, for\nmoving it with the timeline or a path. Authoring builds."
         },
         "speed": {
           "default": 1.0,
@@ -5415,6 +5430,21 @@
         }
       },
       "type": "object"
+    },
+    "RootMotion": {
+      "description": "What happens to the ground travel in a clip (a walk's forward motion).",
+      "oneOf": [
+        {
+          "const": "apply",
+          "description": "The clip moves the model: it walks forward from where its transform\nputs it, a whole stride further on every loop.",
+          "type": "string"
+        },
+        {
+          "const": "in_place",
+          "description": "The clip plays in place over the node (move it with the timeline or\na path instead). Only library clips carry travel to remove; a file\nclip plays as authored either way.",
+          "type": "string"
+        }
+      ]
     },
     "SafeArea": {
       "additionalProperties": false,

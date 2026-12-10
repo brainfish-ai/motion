@@ -2018,6 +2018,8 @@ impl MeshPass {
                     looped: false,
                     fade: 0.0,
                     layers: Vec::new(),
+                    root_motion: Default::default(),
+                    plant_feet: false,
                 },
             ),
             None => return None,

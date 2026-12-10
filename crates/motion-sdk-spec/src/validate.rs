@@ -2263,6 +2263,27 @@ fn check_soft(cx: &mut Ctx, s: &crate::SoftTissue, base: String) {
     }
 }
 
+#[cfg(feature = "authoring")]
+fn check_library_clip(cx: &mut Ctx, clip: &str, path: String) {
+    use crate::humanoid::{LIBRARY_CLIPS, LIBRARY_PREFIX};
+    let Some(name) = clip.strip_prefix(LIBRARY_PREFIX) else {
+        return;
+    };
+    if LIBRARY_CLIPS.contains(&name) {
+        return;
+    }
+    let fix = match did_you_mean(name, LIBRARY_CLIPS) {
+        Some(s) => format!("did you mean \"{LIBRARY_PREFIX}{s}\"? {{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"{LIBRARY_PREFIX}{s}\"}}"),
+        None => format!("use one of: {}", LIBRARY_CLIPS.map(|n| format!("{LIBRARY_PREFIX}{n}")).join(", ")),
+    };
+    cx.report.error(
+        "unknown_library_clip",
+        path,
+        format!("the animation library has no clip `{name}`"),
+        fix,
+    );
+}
+
 fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     if let Some(preset) = r.strip_prefix(PRESET_REF_PREFIX) {
         if MaterialPreset::from_name(preset).is_none() {
@@ -3288,6 +3309,9 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 #[cfg(feature = "authoring")]
                 {
                     let b = format!("{base}/model/animation");
+                    if let Some(c) = &a.clip {
+                        check_library_clip(cx, c, format!("{b}/clip"));
+                    }
                     cx.range(
                         format!("{b}/fade"),
                         "animation fade",
@@ -3311,6 +3335,7 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                             -100.0,
                             100.0,
                         );
+                        check_library_clip(cx, &l.clip, format!("{lb}/clip"));
                         if l.clip.trim().is_empty() {
                             cx.report.error(
                                 "out_of_range",
@@ -3321,6 +3346,25 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                         }
                     }
                 }
+            }
+            #[cfg(feature = "authoring")]
+            for bone in m.humanoid.keys() {
+                if crate::humanoid::HUMANOID_BONES.contains(&bone.as_str()) {
+                    continue;
+                }
+                let fix = match did_you_mean(bone, crate::humanoid::HUMANOID_BONES) {
+                    Some(s) => format!(
+                        "did you mean `{s}`? rename the key: {{\"op\":\"move\",\"from\":\"{base}/model/humanoid/{}\",\"path\":\"{base}/model/humanoid/{s}\"}}",
+                        escape_pointer(bone)
+                    ),
+                    None => format!("use one of: {}", crate::humanoid::HUMANOID_BONES.join(", ")),
+                };
+                cx.report.error(
+                    "unknown_bone",
+                    format!("{base}/model/humanoid/{}", escape_pointer(bone)),
+                    format!("`{bone}` is not a humanoid bone name"),
+                    fix,
+                );
             }
             for (joint, target) in &m.bones {
                 if !cx.scene.nodes.contains_key(target) {
@@ -4178,6 +4222,35 @@ mod tests {
         }
         let ok = anim(json!({"clip": "walk", "fade": 0.3,
             "layers": [{"clip": "wave", "weight": 0.5, "additive": true}]}));
+        assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn library_clips_and_humanoid_bones_are_checked() {
+        let model =
+            |m: serde_json::Value| json!({"nodes": {"m": {"mesh": {"geometry": {"model": m}}}}});
+        let found = issues(
+            model(json!({"src": "a.glb", "humanoid": {"hip": "pelvis"},
+                "animation": {"clip": "library:wlak", "layers": [{"clip": "library:backflip_triple"}]}})),
+            Mode::Final,
+        );
+        let b = "/nodes/m/mesh/geometry/model";
+        let at = |p: &str, code: &str| {
+            found
+                .iter()
+                .find(|i| i.path == format!("{b}/{p}") && i.code == code)
+        };
+        let walk = at("animation/clip", "unknown_library_clip").expect("unknown clip");
+        assert!(walk.suggested_fix.contains("library:walk"), "{walk:?}");
+        let layer =
+            at("animation/layers/0/clip", "unknown_library_clip").expect("unknown layer clip");
+        assert!(layer.suggested_fix.contains("library:idle"), "{layer:?}");
+        let hip = at("humanoid/hip", "unknown_bone").expect("unknown bone");
+        assert!(hip.suggested_fix.contains("/humanoid/hips"), "{hip:?}");
+        let ok = model(json!({"src": "a.glb", "humanoid": {"hips": "pelvis"},
+            "animation": {"clip": "library:walk", "root_motion": "in_place", "plant_feet": true,
+                "layers": [{"clip": "library:wave", "weight": 0.5}, {"clip": "Run"}]}}));
         assert!(issues(ok, Mode::Final).is_empty());
     }
 

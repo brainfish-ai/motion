@@ -477,13 +477,28 @@ pub struct Model {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub morph: BTreeMap<String, f32>,
+    /// Humanoid bones the automatic detection gets wrong or misses:
+    /// canonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,
+    /// `head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,
+    /// `left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,
+    /// `left_toes`, the `right_` ones, and optional fingers such as
+    /// `left_index_proximal`) -> glTF node name. Most rigs need none: bones
+    /// are found from common naming conventions and the skeleton's shape.
+    /// `library:` clips retarget through this map. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub humanoid: BTreeMap<String, String>,
 }
 
 /// Which glTF clip a model plays, and how fast.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ModelAnimation {
-    /// The clip's name in the file (default: its first clip).
+    /// The clip's name in the file (default: its first clip), or
+    /// `library:<name>` for a clip from the bundled CC0 humanoid library
+    /// (`library:walk`, `library:sit`, `library:wave`, ...), retargeted onto
+    /// this model's skeleton: any humanoid rig plays any library clip.
+    /// Library clips play in native renders (CLI, export).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<String>,
     /// Playback rate: 2 is double speed, negative plays backwards.
@@ -511,6 +526,19 @@ pub struct ModelAnimation {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layers: Vec<ClipLayer>,
+    /// The ground a `library:` clip covers (a walk's stride): `apply`
+    /// (default) moves the model forward from its node as it plays, a
+    /// stride further every loop; `in_place` keeps it over the node, for
+    /// moving it with the timeline or a path. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub root_motion: crate::humanoid::RootMotion,
+    /// Keep a `library:` clip's feet still while they're on the ground:
+    /// each planted foot holds its spot and the leg bends to reach it, so
+    /// retargeted walks don't slide. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plant_feet: bool,
 }
 
 /// A clip mixed over a model's main clip.
@@ -518,7 +546,8 @@ pub struct ModelAnimation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ClipLayer {
-    /// The clip's name in the file.
+    /// The clip's name in the file, or `library:<name>` (see
+    /// `ModelAnimation.clip`).
     pub clip: String,
     /// 0..1: how much it wins. A blend moves the pose this far toward the
     /// layer's; an additive layer adds this much of its motion.
@@ -539,6 +568,11 @@ pub struct ClipLayer {
     /// Repeat the clip (default); `false` plays it once and holds.
     #[serde(default = "yes", rename = "loop")]
     pub looped: bool,
+}
+
+#[cfg(feature = "authoring")]
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
 }
 
 #[cfg(feature = "authoring")]
