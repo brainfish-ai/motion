@@ -4391,6 +4391,34 @@
             "sin"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One component of a vector as a float, e.g. the height (`y`) of\n`position`.",
+          "properties": {
+            "component": {
+              "additionalProperties": false,
+              "properties": {
+                "axis": {
+                  "$ref": "#/$defs/VectorAxis",
+                  "description": "Component to take."
+                },
+                "value": {
+                  "description": "Input vector (node id).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "axis"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "component"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -9195,6 +9223,16 @@
           "type": "object"
         }
       ]
+    },
+    "VectorAxis": {
+      "description": "A vector component.",
+      "enum": [
+        "x",
+        "y",
+        "z",
+        "w"
+      ],
+      "type": "string"
     },
     "Water": {
       "additionalProperties": false,

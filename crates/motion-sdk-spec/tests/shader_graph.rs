@@ -1,5 +1,5 @@
 //! Tests for shader graph reading, validation and compilation.
-#![cfg(feature = "shader-graph")]
+#![cfg(feature = "shader-graph-validate")]
 
 use motion_sdk_spec::material::*;
 use motion_sdk_spec::shader_graph_compiler::{
@@ -194,6 +194,45 @@ fn math_ops_compile() {
 }
 
 #[test]
+fn component_takes_one_axis_as_a_float() {
+    let v = json!({"nodes": {
+        "pos": {"input": "position"},
+        "uv": {"input": "uv"},
+        "height": {"math": {"component": {"value": "pos", "axis": "y"}}},
+        "lines": {"math": {"sin": {"value": "height"}}},
+        "v": {"math": {"component": {"value": "uv", "axis": "y"}}},
+        "out": {"output": {"alpha": "lines", "roughness": "v"}}
+    }});
+    assert!(codes(v.clone()).is_empty());
+    let wgsl = compile_wgsl(&graph(v)).unwrap();
+    assert!(wgsl.contains("let n_height=n_pos.y;"), "{wgsl}");
+    assert!(wgsl.contains("let n_lines=sin(n_height);"));
+    assert!(wgsl.contains("let n_v=n_uv.y;"));
+
+    // uv has no z: validation says so, and the compiler reads 0.
+    let v = json!({"nodes": {
+        "uv": {"input": "uv"},
+        "z": {"math": {"component": {"value": "uv", "axis": "z"}}},
+        "out": {"output": {"roughness": "z"}}
+    }});
+    let mut report = Report::default();
+    validate_shader_graph_json(&v, "/materials/m/shader_graph", &mut report);
+    let e = report.errors().next().unwrap();
+    assert_eq!(e.code, "shader_graph_type_mismatch");
+    assert_eq!(
+        e.path,
+        "/materials/m/shader_graph/nodes/z/math/component/axis"
+    );
+    assert!(compile_wgsl(&graph(v)).unwrap().contains("let n_z=0.0;"));
+
+    let bad = json!({"nodes": {"h": {"math": {"component": {"value": "p", "axis": "up"}}}}});
+    assert_eq!(
+        read_graph(&bad).unwrap_err().0,
+        "/nodes/h/math/component/axis"
+    );
+}
+
+#[test]
 fn vector_math_keeps_the_widest_type() {
     let g = graph(json!({"nodes": {
         "uv": {"input": "uv"},
@@ -211,6 +250,30 @@ fn vector_math_keeps_the_widest_type() {
     assert!(wgsl.contains("clamp(n_sum,vec3<f32>(0.0),vec3<f32>(1.0))"));
     assert!(wgsl.contains("base=n_tint.xyz;"));
     assert!(wgsl.contains("sg_m=n_pos.x;"));
+}
+
+#[test]
+fn validation_types_math_like_the_compiler() {
+    // A vec3 sum and a colour times a float are vec3s, so they feed vec3 inputs.
+    let v = json!({"nodes": {
+        "pos": {"input": "position"},
+        "t": {"input": "time"},
+        "warped": {"math": {"add": {"a": "pos", "b": "t"}}},
+        "cells": {"noise": {"voronoi": {"coord": "warped"}}},
+        "tint": {"color": {"ramp": {"t": "cells", "colors": ["#000000", "#ffffff"]}}},
+        "glow": {"math": {"mul": {"a": "tint", "b": "cells"}}},
+        "out": {"output": {"emissive": "glow"}}
+    }});
+    assert!(codes(v.clone()).is_empty());
+    // Mix blends by a float, and a vec3 into roughness is still a mismatch.
+    let mut bad = v;
+    bad["nodes"]["m"] = json!({"math": {"mix": {"a": "t", "b": "t", "t": "pos"}}});
+    bad["nodes"]["out"] =
+        json!({"output": {"emissive": "glow", "roughness": "m", "metalness": "glow"}});
+    assert_eq!(
+        codes(bad),
+        ["shader_graph_type_mismatch", "shader_graph_type_mismatch"]
+    );
 }
 
 #[test]

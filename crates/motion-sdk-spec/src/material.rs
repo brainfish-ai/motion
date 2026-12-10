@@ -935,6 +935,24 @@ pub enum MathOp {
         /// Input angle (node id).
         value: String,
     },
+    /// One component of a vector as a float, e.g. the height (`y`) of
+    /// `position`.
+    Component {
+        /// Input vector (node id).
+        value: String,
+        /// Component to take.
+        axis: VectorAxis,
+    },
+}
+
+/// A vector component.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VectorAxis {
+    X,
+    Y,
+    Z,
+    W,
 }
 
 fn one() -> f32 {

@@ -592,13 +592,13 @@
     "suggested_fix": "give this node another id and make \"out\" an {\"output\": {...}} node"
   },
   "shader_graph_type_mismatch": {
-    "description": "A shader graph node input expects a different type than what it receives (e.g., vec3 input receiving a float).",
-    "message": "`bad` takes a float but `pos` is a vec3",
+    "description": "A shader graph node input expects a different type than what it receives (e.g., noise reading a float coordinate).",
+    "message": "`bad` takes a vec2 but `time` is a float",
     "mode": "final",
     "path": "/materials/m/shader_graph/nodes/bad",
-    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"pos\": {\"input\": \"position\"}, \"bad\": {\"math\": {\"sin\": {\"value\": \"pos\"}}}, \"out\": {\"output\": {\"base_color\": \"bad\"}}}}}}}",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}, \"bad\": {\"noise\": {\"value\": {\"coord\": \"time\"}}}, \"out\": {\"output\": {\"roughness\": \"bad\"}}}}}}}",
     "severity": "error",
-    "suggested_fix": "connect a float node to `bad` (e.g. noise or math for a float, position for a vec3)"
+    "suggested_fix": "connect a vec2 node to `bad` (e.g. noise or math for a float, position for a vec3)"
   },
   "shots_length": {
     "description": "The shots' total differs from the timeline's duration.",

@@ -2767,6 +2767,7 @@ export type MathOp = {
   smoothstep?: never;
   remap?: never;
   sin?: never;
+  component?: never;
 } | {
   /**
    * Multiply two values.
@@ -2787,6 +2788,7 @@ export type MathOp = {
   smoothstep?: never;
   remap?: never;
   sin?: never;
+  component?: never;
 } | {
   /**
    * Linear interpolation between a and b.
@@ -2811,6 +2813,7 @@ export type MathOp = {
   smoothstep?: never;
   remap?: never;
   sin?: never;
+  component?: never;
 } | {
   /**
    * Clamp a value between min and max.
@@ -2837,6 +2840,7 @@ export type MathOp = {
   smoothstep?: never;
   remap?: never;
   sin?: never;
+  component?: never;
 } | {
   /**
    * Smooth hermite interpolation.
@@ -2861,6 +2865,7 @@ export type MathOp = {
   clamp?: never;
   remap?: never;
   sin?: never;
+  component?: never;
 } | {
   /**
    * Remap from one range to another.
@@ -2897,6 +2902,7 @@ export type MathOp = {
   clamp?: never;
   smoothstep?: never;
   sin?: never;
+  component?: never;
 } | {
   /**
    * Sine function.
@@ -2913,6 +2919,29 @@ export type MathOp = {
   clamp?: never;
   smoothstep?: never;
   remap?: never;
+  component?: never;
+} | {
+  /**
+   * One component of a vector as a float, e.g. the height (`y`) of
+   * `position`.
+   */
+  component: {
+    /**
+     * Component to take.
+     */
+    axis: VectorAxis;
+    /**
+     * Input vector (node id).
+     */
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
 };
 
 /**
@@ -6082,6 +6111,11 @@ export type Trigger = {
   event?: never;
   overlap?: never;
 };
+
+/**
+ * A vector component.
+ */
+export type VectorAxis = "x" | "y" | "z" | "w";
 
 /**
  * Waves and reflections for a water (or wet, mirror-like) surface.

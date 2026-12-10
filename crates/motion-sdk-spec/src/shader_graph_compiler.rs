@@ -152,7 +152,16 @@ fn read_node(v: &Value, p: &str) -> Result<ShaderNode, ReadError> {
             let (op, b, p) = variant(
                 body,
                 p,
-                &["add", "mul", "mix", "clamp", "smoothstep", "remap", "sin"],
+                &[
+                    "add",
+                    "mul",
+                    "mix",
+                    "clamp",
+                    "smoothstep",
+                    "remap",
+                    "sin",
+                    "component",
+                ],
             )?;
             let p = p.as_str();
             let m = obj(b, p)?;
@@ -201,10 +210,28 @@ fn read_node(v: &Value, p: &str) -> Result<ShaderNode, ReadError> {
                             to_max: num(m, "to_max", 1.0, p)?,
                         }
                     }
-                    _ => {
+                    "sin" => {
                         keys(m, p, &["value"])?;
                         MathOp::Sin {
                             value: id(m, "value", p)?,
+                        }
+                    }
+                    _ => {
+                        keys(m, p, &["value", "axis"])?;
+                        MathOp::Component {
+                            value: id(m, "value", p)?,
+                            axis: match m.get("axis").and_then(Value::as_str) {
+                                Some("x") => VectorAxis::X,
+                                Some("y") => VectorAxis::Y,
+                                Some("z") => VectorAxis::Z,
+                                Some("w") => VectorAxis::W,
+                                _ => {
+                                    return Err((
+                                        format!("{p}/axis"),
+                                        "expected x, y, z or w".into(),
+                                    ))
+                                }
+                            },
                         }
                     }
                 },
@@ -387,10 +414,33 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
             "nodes depend on each other in a loop",
             "break the loop: no node may read itself, directly or through other nodes",
         );
+        return;
+    }
+    let mut ty = BTreeMap::new();
+    for id in graph.nodes.keys() {
+        type_of(graph, id, &mut ty);
     }
     for (id, node) in &graph.nodes {
-        check_types(graph, id, node, path, report);
+        check_types(&ty, id, node, path, report);
     }
+}
+
+/// The type `id` compiles to (see `node_type`), memoized in `ty`. The
+/// graph has no cycles here.
+#[cfg(feature = "shader-graph-validate")]
+fn type_of<'a>(graph: &'a ShaderGraph, id: &str, ty: &mut BTreeMap<&'a str, u8>) -> u8 {
+    let Some((key, node)) = graph.nodes.get_key_value(id) else {
+        return F;
+    };
+    if let Some(&t) = ty.get(key.as_str()) {
+        return t;
+    }
+    for r in refs(node) {
+        type_of(graph, r, ty);
+    }
+    let t = node_type(node, ty);
+    ty.insert(key, t);
+    t
 }
 
 fn refs(node: &ShaderNode) -> Vec<&str> {
@@ -399,9 +449,10 @@ fn refs(node: &ShaderNode) -> Vec<&str> {
         ShaderNode::Math(m) => match &m.math {
             MathOp::Add { a, b } | MathOp::Mul { a, b } => vec![a, b],
             MathOp::Mix { a, b, t } => vec![a, b, t],
-            MathOp::Clamp { value, .. } | MathOp::Sin { value } | MathOp::Remap { value, .. } => {
-                vec![value]
-            }
+            MathOp::Clamp { value, .. }
+            | MathOp::Sin { value }
+            | MathOp::Remap { value, .. }
+            | MathOp::Component { value, .. } => vec![value],
             MathOp::Smoothstep { edge0, edge1, x } => vec![edge0, edge1, x],
         },
         ShaderNode::Noise(n) => match &n.noise {
@@ -469,12 +520,17 @@ fn dfs<'a>(
 }
 
 #[cfg(feature = "shader-graph-validate")]
-fn check_types(graph: &ShaderGraph, id: &str, node: &ShaderNode, path: &str, report: &mut Report) {
+fn check_types(
+    ty: &BTreeMap<&str, u8>,
+    id: &str,
+    node: &ShaderNode,
+    path: &str,
+    report: &mut Report,
+) {
+    let name = |t: u8| ["output", "float", "vec2", "vec3", "vec4"][t as usize];
     let chk = |r: &str, t: u8, report: &mut Report| {
-        let Some(n) = graph.nodes.get(r) else { return };
-        let actual = declared_type(n);
+        let Some(&actual) = ty.get(r) else { return };
         if actual != t && !(t == V3 && actual == V4) && !(t == V2 && actual == V3) {
-            let name = |t: u8| ["output", "float", "vec2", "vec3", "vec4"][t as usize];
             report.error(
                 "shader_graph_type_mismatch",
                 format!("{path}/nodes/{id}"),
@@ -485,7 +541,27 @@ fn check_types(graph: &ShaderGraph, id: &str, node: &ShaderNode, path: &str, rep
     };
     match node {
         ShaderNode::Noise(_) | ShaderNode::Texture(_) => chk(refs(node)[0], V2, report),
-        ShaderNode::Math(_) | ShaderNode::Color(_) => {
+        // Math works on floats and vectors alike (the widest operand wins).
+        ShaderNode::Math(m) => match &m.math {
+            MathOp::Mix { t, .. } => chk(t, F, report),
+            MathOp::Component { value, axis } => {
+                let width = ty.get(value.as_str()).copied().unwrap_or(V4);
+                if *axis as u8 >= width {
+                    report.error(
+                        "shader_graph_type_mismatch",
+                        format!("{path}/nodes/{id}/math/component/axis"),
+                        format!(
+                            "`{value}` is a {} and has no {} component",
+                            name(width),
+                            ["x", "y", "z", "w"][*axis as usize]
+                        ),
+                        "take x, y or z of a vec3 (position, normal), x or y of a vec2 (uv)",
+                    );
+                }
+            }
+            _ => {}
+        },
+        ShaderNode::Color(_) => {
             for r in refs(node) {
                 chk(r, F, report);
             }
@@ -513,18 +589,6 @@ fn check_types(graph: &ShaderGraph, id: &str, node: &ShaderNode, path: &str, rep
     }
 }
 
-/// The type validation expects of a node: math works on floats.
-#[cfg(feature = "shader-graph-validate")]
-fn declared_type(node: &ShaderNode) -> u8 {
-    match node {
-        ShaderNode::Input(i) => input_type(i.input),
-        ShaderNode::Math(_) | ShaderNode::Noise(_) | ShaderNode::Fresnel(_) => F,
-        ShaderNode::Color(_) => V3,
-        ShaderNode::Texture(_) => V4,
-        ShaderNode::Output(_) => 0,
-    }
-}
-
 fn input_type(i: InputKind) -> u8 {
     match i {
         InputKind::Uv => V2,
@@ -547,6 +611,7 @@ fn node_type(node: &ShaderNode, ty: &BTreeMap<&str, u8>) -> u8 {
             MathOp::Clamp { value, .. } | MathOp::Sin { value } | MathOp::Remap { value, .. } => {
                 t(value)
             }
+            MathOp::Component { .. } => F,
         },
         ShaderNode::Noise(_) | ShaderNode::Fresnel(_) => F,
         ShaderNode::Color(_) => V3,
@@ -809,6 +874,20 @@ fn expr(
                 code.push_str("sin(");
                 a(code, value, t);
                 code.push(')');
+            }
+            MathOp::Component { value, axis } => {
+                // A float has only x; a missing component reads 0.
+                let (from, i) = (ty[value.as_str()], *axis as u8);
+                if i >= from {
+                    code.push_str("0.0");
+                } else {
+                    code.push_str("n_");
+                    code.push_str(value);
+                    if from > F {
+                        code.push('.');
+                        code.push(['x', 'y', 'z', 'w'][i as usize]);
+                    }
+                }
             }
         },
         ShaderNode::Noise(n) => {

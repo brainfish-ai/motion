@@ -348,9 +348,9 @@
     "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"input\": \"time\"}}}}}}"
   },
   "shader_graph_type_mismatch": {
-    "description": "A shader graph node input expects a different type than what it receives (e.g., vec3 input receiving a float).",
+    "description": "A shader graph node input expects a different type than what it receives (e.g., noise reading a float coordinate).",
     "mode": "final",
-    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"pos\": {\"input\": \"position\"}, \"bad\": {\"math\": {\"sin\": {\"value\": \"pos\"}}}, \"out\": {\"output\": {\"base_color\": \"bad\"}}}}}}}"
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}, \"bad\": {\"noise\": {\"value\": {\"coord\": \"time\"}}}, \"out\": {\"output\": {\"roughness\": \"bad\"}}}}}}}"
   },
   "unsorted_keyframes": {
     "description": "Keyframes out of time order.",
