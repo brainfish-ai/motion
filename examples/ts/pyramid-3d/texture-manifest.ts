@@ -25,6 +25,8 @@ export interface PyramidTextureManifest {
     limestone: TextureSet;
     granite: TextureSet;
     sand: TextureSet;
+    /** Weathered running-bond courses for the exterior faces (optional) */
+    courses?: TextureSet;
     /** Core limestone for specific areas (optional) */
     corelimestone?: TextureSet;
     /** Soot for darkened areas (optional) */
@@ -54,8 +56,8 @@ export interface PyramidTextureManifest {
 }
 
 /**
- * Current texture manifest (CC0 stand-ins from ambientCG).
- * Will be replaced with Nano Banana 3 generated assets.
+ * Procedural stone textures from gen-textures.py: one dressed block face per
+ * texture for the box-built interiors, tiled courses for the exterior.
  */
 export const DEFAULT_MANIFEST: PyramidTextureManifest = {
   basePath: "/showcase/pyramid-3d",
@@ -80,6 +82,13 @@ export const DEFAULT_MANIFEST: PyramidTextureManifest = {
       albedo: "sand_albedo_{tier}.jpg",
       normal: "sand_normal_{tier}.jpg",
       roughness: "sand_roughness_{tier}.jpg",
+    },
+
+    courses: {
+      name: "courses",
+      albedo: "courses_albedo_{tier}.jpg",
+      normal: "courses_normal_{tier}.jpg",
+      roughness: "courses_roughness_{tier}.jpg",
     },
   },
   
@@ -161,7 +170,7 @@ export const NANO_BANANA_MANIFEST: PyramidTextureManifest = {
 /**
  * Active manifest (switch between DEFAULT and NANO_BANANA).
  */
-export const ACTIVE_MANIFEST = DEFAULT_MANIFEST; // TEST: Use CC0 assets
+export const ACTIVE_MANIFEST = DEFAULT_MANIFEST;
 
 /**
  * Resolve texture path with tier substitution.
