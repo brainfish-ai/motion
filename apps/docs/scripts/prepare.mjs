@@ -15,6 +15,7 @@ import * as startPage from "../lib/start.mjs"
 import { categories, prompts, promptText, siteUrl as promptSite } from "../lib/prompts.mjs"
 import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
+import { fetchStars } from "../public/api/github-stars.mjs"
 
 const site = "https://motionsdk.dev"
 const pub = path.join(docsRoot, "public")
@@ -32,6 +33,14 @@ await build({
   outfile: path.join(docsRoot, "lib/posthog.bundle.mjs"),
   bundle: true, minify: true, format: "esm", target: "es2020", platform: "browser", legalComments: "none", logLevel: "warning",
 })
+
+// The GitHub star count, fetched once per build and baked into the pages
+// (lib/github-stars.ts). Without it the buttons show no number.
+{
+  const { stars, status } = await fetchStars()
+  writeFileSync(path.join(docsRoot, "lib/github-stars.json"), `${JSON.stringify({ stars })}\n`)
+  console.log(stars === null ? `prepare: GitHub star count unavailable (status ${status}); buttons show no number` : `prepare: GitHub star count ${stars}`)
+}
 
 const mdUrl = (url) => `${url === "/docs" ? "/docs/index" : url}.md`
 const write = (rel, text) => {
