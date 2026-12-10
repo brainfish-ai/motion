@@ -7,6 +7,7 @@
 //! then only samples curves, binary-searches schedules and turns a few
 //! subtrees, without allocating.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use glam::{Mat4, Quat, Vec3};
@@ -582,8 +583,12 @@ pub struct Faces {
     generation: u64,
 }
 
+/// Compiles so far, across evaluators: each compile takes a new number.
+static GENERATION: AtomicU64 = AtomicU64::new(1);
+
 impl Faces {
-    pub fn compile(scene: &Scene, graph: &SceneGraph, generation: u64) -> Faces {
+    pub fn compile(scene: &Scene, graph: &SceneGraph) -> Faces {
+        let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
         let mouths: Vec<Mouth> = scene
             .timeline
             .lipsync
@@ -645,10 +650,6 @@ impl Faces {
 
     pub fn is_empty(&self) -> bool {
         self.mouths.is_empty() && self.lives.is_empty()
-    }
-
-    pub fn generation(&self) -> u64 {
-        self.generation
     }
 
     /// Local-space motion before the world is composed: jaw bones,
@@ -766,6 +767,12 @@ impl Faces {
         }
     }
 
+    /// The world-space looks, then this frame's morph weights.
+    pub fn finish(&mut self, lt: f64, out: &mut FrameState) {
+        self.apply_world(lt, out);
+        self.write_morphs(lt, out);
+    }
+
     /// This frame's morph weights into `out.morphs`.
     pub fn write_morphs(&self, lt: f64, out: &mut FrameState) {
         if out.morph_generation != self.generation || out.morphs.len() != self.slots.len() {
@@ -792,6 +799,16 @@ impl Faces {
         for m in &mut out.morphs {
             m.2 = m.2.clamp(-1.0, 1.0);
         }
+    }
+}
+
+impl FrameState {
+    /// This frame's lipsync / `face` weight for a model node's morph target.
+    pub fn morph(&self, node: NodeIndex, name: &str) -> Option<f32> {
+        self.morphs
+            .binary_search_by(|(n, s, _)| n.cmp(&node).then_with(|| (**s).cmp(name)))
+            .ok()
+            .map(|i| self.morphs[i].2)
     }
 }
 

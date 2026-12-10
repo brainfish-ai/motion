@@ -211,21 +211,14 @@ pub struct FrameState {
     pub softs: Vec<SoftFrame>,
     /// Morph target weights from lipsync and `face` (with the `face`
     /// feature): `(model node, target name, weight)`, sorted by node then
-    /// name.
+    /// name. Look one up with [`FrameState::morph`]; models add them to
+    /// their own `morph` weights.
     #[cfg(feature = "face")]
     pub morphs: Vec<(NodeIndex, std::sync::Arc<str>, f32)>,
+    /// Which compile of the faces `morphs` is laid out for; a new compile
+    /// rebuilds the list.
     #[cfg(feature = "face")]
     pub(crate) morph_generation: u64,
-}
-
-/// A `soft` tissue pad's deformed surface vertices this frame, in the node's
-/// local space (`(rings + 1) * (sectors + 1)` vertices).
-#[derive(Debug, Clone, Default)]
-pub struct SoftFrame {
-    pub node: NodeIndex,
-    pub rings: u32,
-    pub sectors: u32,
-    pub positions: Vec<[f32; 3]>,
 }
 
 /// A `cloth` node's deformed mesh vertices this frame, in the node's local
@@ -264,15 +257,6 @@ impl FrameState {
         }
     }
 
-    /// This frame's lipsync / `face` weight for a model node's morph target.
-    #[cfg(feature = "face")]
-    pub fn morph(&self, node: NodeIndex, name: &str) -> Option<f32> {
-        self.morphs
-            .binary_search_by(|(n, s, _)| n.cmp(&node).then_with(|| (**s).cmp(name)))
-            .ok()
-            .map(|i| self.morphs[i].2)
-    }
-
     /// This frame's copy transforms for a path-instanced node.
     pub fn path_instances(&self, node: NodeIndex) -> Option<&[Mat4]> {
         self.paths
@@ -308,9 +292,6 @@ pub struct Evaluator {
     /// IK chains and constraints (empty without `ik` or `constrain`).
     #[cfg(feature = "rig")]
     rig: crate::rig::Rig,
-    /// Lipsync mouths and `face` life (empty without them).
-    #[cfg(feature = "face")]
-    faces: crate::face::Faces,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -356,8 +337,6 @@ impl Evaluator {
             physics: Default::default(),
             #[cfg(feature = "rig")]
             rig: Default::default(),
-            #[cfg(feature = "face")]
-            faces: Default::default(),
         };
         e.sync(
             scene,
@@ -445,13 +424,8 @@ impl Evaluator {
         self.scratch_b.resize(n, NodeAnim::default());
         self.overrides.resize(n);
         #[cfg(feature = "rig")]
-        if d.intersects(Dirty::STRUCTURE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
+        if d.intersects(crate::rig::DIRTY) {
             self.rig = crate::rig::Rig::compile(scene, &self.graph, &self.base);
-        }
-        #[cfg(feature = "face")]
-        if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
-            let generation = self.faces.generation() + 1;
-            self.faces = crate::face::Faces::compile(scene, &self.graph, generation);
         }
         #[cfg(feature = "physics")]
         if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
@@ -581,24 +555,16 @@ impl Evaluator {
         } else {
             out.paths.clear();
         }
-        #[cfg(feature = "face")]
-        let faces = !self.faces.is_empty();
-        #[cfg(feature = "face")]
-        if faces {
-            self.faces.apply_local(t, lt, &mut out.local);
-        }
         self.overrides.apply_nodes(&mut out.local);
+        #[cfg(feature = "face")]
+        self.rig.faces.apply_local(t, lt, &mut out.local);
         self.compose_world(out, lt);
         #[cfg(feature = "rig")]
-        if !self.rig.is_empty() {
-            self.rig
-                .apply(&mut out.world, &out.local, &self.graph.parents);
-        }
+        self.rig
+            .apply(&mut out.world, &out.local, &self.graph.parents);
         if !now {
             #[cfg(feature = "face")]
-            if faces {
-                self.faces.apply_world(lt, out);
-            }
+            self.rig.faces.apply_world(lt, out);
             return;
         }
         #[cfg(feature = "contact")]
@@ -606,11 +572,7 @@ impl Evaluator {
             m.collide(t, out);
         }
         #[cfg(feature = "physics")]
-        {
-            self.physics.floods_at(lt, &mut out.floods);
-            self.physics.cloths_at(lt, &mut out.cloths);
-            self.physics.softs_at(lt, &mut out.softs);
-        }
+        self.physics_frame(lt, out);
         if let Some(cam) = self.shot_camera(lt, out) {
             out.camera = Some(cam);
         }
@@ -618,11 +580,7 @@ impl Evaluator {
             self.overrides.apply_camera(cam);
         }
         #[cfg(feature = "face")]
-        if faces {
-            self.faces.apply_world(lt, out);
-        }
-        #[cfg(feature = "face")]
-        self.faces.write_morphs(lt, out);
+        self.rig.faces.finish(lt, out);
     }
 
     /// The shot list's camera at timeline time `lt`, if there are shots.
@@ -772,6 +730,25 @@ fn camera_path(shot: &Shot, start: &Camera, e: f32) -> (Vec3, Vec3, f32, f32) {
         a.fov + (b.fov - a.fov) * f,
         a.ortho_height + (b.ortho_height - a.ortho_height) * f,
     )
+}
+
+/// A `soft` tissue pad's deformed surface vertices this frame, in the node's
+/// local space (`(rings + 1) * (sectors + 1)` vertices).
+#[derive(Debug, Clone, Default)]
+pub struct SoftFrame {
+    pub node: NodeIndex,
+    pub rings: u32,
+    pub sectors: u32,
+    pub positions: Vec<[f32; 3]>,
+}
+
+impl Evaluator {
+    #[cfg(feature = "physics")]
+    fn physics_frame(&self, lt: f64, out: &mut FrameState) {
+        self.physics.floods_at(lt, &mut out.floods);
+        self.physics.cloths_at(lt, &mut out.cloths);
+        self.physics.softs_at(lt, &mut out.softs);
+    }
 }
 
 #[cfg(test)]

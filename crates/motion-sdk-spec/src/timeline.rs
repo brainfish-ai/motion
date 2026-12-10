@@ -29,8 +29,7 @@ pub struct Timeline {
     #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beats: Option<crate::Beats>,
-    /// Lip sync: mouths that move to `audio` clips, keyed by id (main
-    /// timeline only). Native renders and exports.
+    /// Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).
     #[cfg(feature = "face")]
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub lipsync: BTreeMap<String, crate::LipSync>,
@@ -131,12 +130,6 @@ pub enum Curve {
     #[default]
     Linear,
     Smooth,
-}
-
-impl Curve {
-    fn is_linear(&self) -> bool {
-        *self == Curve::Linear
-    }
 }
 
 /// Animatable properties.
@@ -430,6 +423,12 @@ impl Track {
         ];
         let v = [0, 1, 2, 3].map(|c| h[0] * p0[c] + h[1] * m0[c] + h[2] * p1[c] + h[3] * m1[c]);
         ks[i].value.with_array(v)
+    }
+}
+
+impl Curve {
+    fn is_linear(&self) -> bool {
+        *self == Curve::Linear
     }
 }
 

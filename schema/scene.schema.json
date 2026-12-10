@@ -9233,7 +9233,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/LipSync"
           },
-          "description": "Lip sync: mouths that move to `audio` clips, keyed by id (main\ntimeline only). Native renders and exports.",
+          "description": "Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).",
           "type": "object"
         },
         "loop": {

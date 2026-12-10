@@ -6140,8 +6140,7 @@ export interface Timeline {
    */
   duration?: number;
   /**
-   * Lip sync: mouths that move to `audio` clips, keyed by id (main
-   * timeline only). Native renders and exports.
+   * Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).
    */
   lipsync?: { [id: string]: LipSync };
   /**
