@@ -97,3 +97,7 @@ bevy_mikktspace = "1"
 [[bench]]
 name = "frame"
 harness = false
+
+[[example]]
+name = "skinning_bench"
+required-features = ["gpu-skin"]
