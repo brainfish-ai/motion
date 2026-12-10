@@ -609,10 +609,6 @@ pub struct Renderer {
     /// Scratch for past samples of trail particles' emitters.
     trail_frame: FrameState,
     settings: Settings,
-    #[cfg(feature = "path-trace")]
-    materials_scene: std::collections::BTreeMap<String, motion_sdk_spec::Material>,
-    #[cfg(feature = "path-trace")]
-    nodes_scene: std::collections::BTreeMap<String, motion_sdk_spec::Node>,
     composite: CompositePass,
     meshes: MeshPass,
     bloom: BloomPass,
@@ -632,9 +628,6 @@ pub struct Renderer {
     /// View and projection set by an XR host for the next frames.
     #[cfg(feature = "xr")]
     xr_view: Option<(Mat4, Mat4)>,
-    /// Path tracer state (for testing/debugging access).
-    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-    path_tracer: Option<crate::path_trace::PathTracer>,
 }
 
 impl Renderer {
@@ -648,8 +641,6 @@ impl Renderer {
     pub fn with_gpu(gpu: Gpu, scene: &Scene, output: Output) -> Self {
         // Everything below works on plain nodes: prefabs and repeats expanded.
         let scene = &*scene.expanded();
-        #[cfg(feature = "path-trace")]
-        let (nodes_for_pt, materials_for_pt) = (scene.nodes.clone(), scene.materials.clone());
         let format = match output {
             Output::Headless => crate::OUTPUT_FORMAT,
             Output::View(f) => f,
@@ -683,8 +674,6 @@ impl Renderer {
             meshes,
             frame: FrameState::default(),
             trail_frame: FrameState::default(),
-            #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-            path_tracer: None,
             settings: Settings {
                 environment: scene.environment.clone(),
                 post: scene.post.clone(),
@@ -696,10 +685,6 @@ impl Renderer {
                 shots: scene.shots.clone(),
             },
             composite,
-            #[cfg(feature = "path-trace")]
-            materials_scene: materials_for_pt,
-            #[cfg(feature = "path-trace")]
-            nodes_scene: nodes_for_pt,
             sized: None,
             stats: FrameStats::default(),
             view_proj: Mat4::IDENTITY,
@@ -1628,14 +1613,6 @@ impl Renderer {
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         // Depth of field and the light pass read it afterwards.
-                        // path-trace also needs depth for testing.
-                        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-                        store: if sized.dof.is_some() || t.light.is_some() || true {
-                            wgpu::StoreOp::Store
-                        } else {
-                            wgpu::StoreOp::Discard
-                        },
-                        #[cfg(not(all(not(target_arch = "wasm32"), feature = "path-trace")))]
                         store: if sized.dof.is_some() || t.light.is_some() {
                             wgpu::StoreOp::Store
                         } else {
@@ -1852,373 +1829,5 @@ impl Renderer {
         self.prepare(t, opts);
         self.encode();
         self.read_back()
-    }
-
-    /// Read depth buffer as mask (for testing).
-    #[doc(hidden)]
-    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-    pub fn debug_read_depth_mask(&mut self) -> Result<Vec<u8>, RenderError> {
-        let sized = self.sized.as_ref().ok_or(RenderError::PathTrace(
-            "No sized targets; call render() first".into(),
-        ))?;
-        let depth_texture = &sized.targets.depth_texture;
-        let w = depth_texture.width();
-        let h = depth_texture.height();
-
-        const ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let bpp = 4; // f32 = 4 bytes
-        let padded_bytes_per_row = ((w * bpp + ALIGN - 1) / ALIGN) * ALIGN;
-        let size = (padded_bytes_per_row * h) as u64;
-
-        let buffer = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("depth readback"),
-            size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-
-        let mut encoder = self
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("depth copy"),
-            });
-
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: depth_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::DepthOnly,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded_bytes_per_row),
-                    rows_per_image: Some(h),
-                },
-            },
-            depth_texture.size(),
-        );
-
-        self.gpu.queue.submit(Some(encoder.finish()));
-
-        let slice = buffer.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
-        self.gpu
-            .device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: None,
-            })
-            .map_err(|e| RenderError::PathTrace(format!("poll failed: {:?}", e)))?;
-        rx.recv()
-            .map_err(|e| RenderError::PathTrace(format!("recv failed: {:?}", e)))?
-            .map_err(|e| RenderError::PathTrace(format!("map_async failed: {:?}", e)))?;
-
-        let data = slice
-            .get_mapped_range()
-            .map_err(|e| RenderError::PathTrace(format!("get_mapped_range failed: {:?}", e)))?;
-
-        // Strip padding and convert depth to mask
-        // Forward depth: 0.0 = near, 1.0 = far, cleared to 1.0
-        let mut mask = Vec::with_capacity((w * h) as usize);
-        for row in 0..h {
-            let start = (row * padded_bytes_per_row) as usize;
-            let floats: &[f32] = bytemuck::cast_slice(&data[start..start + (w * bpp) as usize]);
-            for &d in floats {
-                mask.push(if d < 1.0 { 255 } else { 0 });
-            }
-        }
-
-        drop(data);
-        buffer.unmap();
-
-        Ok(mask)
-    }
-
-    /// Read path tracer hit mask (for testing).
-    #[doc(hidden)]
-    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-    pub fn debug_read_hit_mask(&mut self) -> Result<Vec<u8>, RenderError> {
-        let tracer = self.path_tracer.as_ref().ok_or(RenderError::PathTrace(
-            "No path tracer; call render_path_traced() first".into(),
-        ))?;
-        let hit_mask = tracer.get_hit_mask();
-        let w = hit_mask.width();
-        let h = hit_mask.height();
-
-        const ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let bpp = 4; // R32Uint = 4 bytes
-        let padded_bytes_per_row = ((w * bpp + ALIGN - 1) / ALIGN) * ALIGN;
-        let size = (padded_bytes_per_row * h) as u64;
-
-        let buffer = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("hit mask readback"),
-            size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-
-        let mut encoder = self
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("hit mask copy"),
-            });
-
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture: hit_mask,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded_bytes_per_row),
-                    rows_per_image: Some(h),
-                },
-            },
-            hit_mask.size(),
-        );
-
-        self.gpu.queue.submit(Some(encoder.finish()));
-
-        let slice = buffer.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
-        self.gpu
-            .device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: None,
-            })
-            .map_err(|e| RenderError::PathTrace(format!("poll failed: {:?}", e)))?;
-        rx.recv()
-            .map_err(|e| RenderError::PathTrace(format!("recv failed: {:?}", e)))?
-            .map_err(|e| RenderError::PathTrace(format!("map_async failed: {:?}", e)))?;
-
-        let data = slice
-            .get_mapped_range()
-            .map_err(|e| RenderError::PathTrace(format!("get_mapped_range failed: {:?}", e)))?;
-
-        // Strip padding and convert u32 to u8
-        let mut bytes = Vec::with_capacity((w * h) as usize);
-        for row in 0..h {
-            let start = (row * padded_bytes_per_row) as usize;
-            let uints: &[u32] = bytemuck::cast_slice(&data[start..start + (w * bpp) as usize]);
-            for &val in uints {
-                bytes.push(if val > 0 { 255 } else { 0 });
-            }
-        }
-
-        drop(data);
-        buffer.unmap();
-
-        Ok(bytes)
-    }
-
-    /// Render one frame using path tracing (headless only).
-    #[cfg(feature = "path-trace")]
-    pub fn render_path_traced(
-        &mut self,
-        t: f64,
-        opts: RenderOptions,
-        samples: u32,
-        max_bounces: u32,
-    ) -> Result<Image, RenderError> {
-        use crate::path_trace::PathTracer;
-        use crate::path_trace_scene;
-
-        // Evaluate scene at time t
-        self.evaluator.evaluate_into(t, &mut self.frame);
-
-        // Extract geometry and materials
-        // Build minimal scene for extraction (renderer only stores Settings, not full Scene)
-        let scene_for_extraction = motion_sdk_spec::Scene {
-            nodes: self.nodes_scene.clone(),
-            materials: self.materials_scene.clone(),
-            ..Default::default()
-        };
-        let (materials, material_names) =
-            path_trace_scene::extract_materials(&self.materials_scene);
-        let triangles = path_trace_scene::extract_triangles(
-            &self.evaluator,
-            &self.frame,
-            &scene_for_extraction,
-            &material_names,
-        );
-
-        if triangles.is_empty() {
-            return Err(RenderError::PathTrace(
-                "no geometry for path tracing".into(),
-            ));
-        }
-
-        // Build path tracer
-        let mut tracer = PathTracer::new(
-            &self.gpu,
-            opts.width,
-            opts.height,
-            max_bounces,
-            triangles,
-            &materials,
-        );
-
-        // Get camera from evaluated frame
-        let aspect = opts.width as f32 / opts.height as f32;
-        let cam = self
-            .frame
-            .camera
-            .unwrap_or_else(|| motion_sdk_core::CameraState::from_spec(&self.settings.camera));
-
-        eprintln!("Path trace camera:");
-        eprintln!("  position: {:?}", cam.position);
-        eprintln!("  target: {:?}", cam.target);
-        eprintln!("  fov: {:.1}°", cam.fov);
-        eprintln!("  aspect: {:.2}", aspect);
-        eprintln!("  near: {}, far: {}", cam.near, cam.far);
-
-        let view_proj = cam.projection(aspect) * cam.view();
-        let camera_pos = cam.position;
-
-        eprintln!(
-            "  view_proj diagonal: [{:.3}, {:.3}, {:.3}, {:.3}]",
-            view_proj.x_axis.x, view_proj.y_axis.y, view_proj.z_axis.z, view_proj.w_axis.w
-        );
-
-        // Extract background color from environment settings
-        let bg_color = match &self.settings.environment.background {
-            motion_sdk_spec::Background::Solid(col) => {
-                // Convert sRGB to linear
-                let srgb_to_linear = |c: f32| {
-                    if c <= 0.04045 {
-                        c / 12.92
-                    } else {
-                        ((c + 0.055) / 1.055).powf(2.4)
-                    }
-                };
-                [
-                    srgb_to_linear(col.r),
-                    srgb_to_linear(col.g),
-                    srgb_to_linear(col.b),
-                ]
-            }
-            _ => [0.5, 0.6, 0.7], // Default light blue
-        };
-
-        // Trace samples
-        tracer.trace_samples(
-            &self.gpu,
-            view_proj.inverse(),
-            camera_pos,
-            samples,
-            bg_color,
-        );
-
-        // Store tracer for debug access
-        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-        {
-            self.path_tracer = Some(tracer);
-            let output_tex = self.path_tracer.as_ref().unwrap().get_output();
-            return self.read_texture(output_tex, opts.width, opts.height);
-        }
-
-        // Read back the result
-        #[cfg(not(all(not(target_arch = "wasm32"), feature = "path-trace")))]
-        self.read_texture(tracer.get_output(), opts.width, opts.height)
-    }
-
-    #[cfg(feature = "path-trace")]
-    fn read_texture(
-        &self,
-        texture: &wgpu::Texture,
-        width: u32,
-        height: u32,
-    ) -> Result<Image, RenderError> {
-        let device = &self.gpu.device;
-        let queue = &self.gpu.queue;
-
-        let bytes_per_row = width * 4;
-        let padded_bytes_per_row = (bytes_per_row + 255) & !255;
-
-        let buffer_size = (padded_bytes_per_row * height) as u64;
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("path trace readback"),
-            size: buffer_size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("path trace copy"),
-        });
-
-        encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo {
-                texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded_bytes_per_row),
-                    rows_per_image: Some(height),
-                },
-            },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-        );
-
-        queue.submit(Some(encoder.finish()));
-
-        let slice = buffer.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |result| {
-            tx.send(result).ok();
-        });
-        device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: None,
-            })
-            .map_err(|e| RenderError::PathTrace(e.to_string()))?;
-        rx.recv()
-            .map_err(|_| RenderError::PathTrace("readback channel closed".into()))?
-            .map_err(|e| RenderError::PathTrace(format!("readback map failed: {e:?}")))?;
-
-        let mut data = Vec::with_capacity((width * height * 4) as usize);
-        {
-            let view = slice
-                .get_mapped_range()
-                .map_err(|e| RenderError::PathTrace(format!("{e:?}")))?;
-            for row in 0..height {
-                let start = (row * padded_bytes_per_row) as usize;
-                data.extend_from_slice(&view[start..start + (width * 4) as usize]);
-            }
-        }
-
-        buffer.unmap();
-
-        Ok(Image {
-            width,
-            height,
-            data,
-        })
     }
 }

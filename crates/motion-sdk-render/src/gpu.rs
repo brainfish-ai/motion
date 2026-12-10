@@ -12,7 +12,7 @@ pub enum RenderError {
     Font(String),
     Texture(String),
     Model(String),
-    #[cfg(feature = "path-trace")]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
     PathTrace(String),
     #[cfg(feature = "splat")]
     Splat(String),
@@ -33,7 +33,7 @@ impl fmt::Display for RenderError {
             RenderError::Model(e) => write!(f, "model: {e}"),
             #[cfg(feature = "splat")]
             RenderError::Splat(e) => write!(f, "splats: {e}"),
-            #[cfg(feature = "path-trace")]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
             RenderError::PathTrace(e) => write!(f, "path trace: {e}"),
             RenderError::Io(e) => write!(f, "{e}"),
         }
@@ -119,7 +119,7 @@ impl Gpu {
                 .map_err(|e2| RenderError::NoAdapter(format!("{e}; fallback: {e2}")))?,
         };
         // Native path tracing needs compute-capable storage buffer/texture limits
-        #[cfg(feature = "path-trace")]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
         let limits = {
             let adapter_limits = adapter.limits();
             // Save compute limits before adapter_limits is moved
@@ -145,7 +145,7 @@ impl Gpu {
             base
         };
 
-        #[cfg(not(feature = "path-trace"))]
+        #[cfg(not(all(not(target_arch = "wasm32"), feature = "path-trace")))]
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
 
         let (device, queue) = adapter

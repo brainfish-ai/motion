@@ -78,7 +78,7 @@ mod specialize_tests {
 }
 
 mod bloom;
-#[cfg(feature = "path-trace")]
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod bvh;
 mod clip;
 mod dof;
@@ -91,11 +91,11 @@ mod mesh_pass;
 #[cfg(feature = "models")]
 pub mod model;
 pub mod particles;
-#[cfg(feature = "path-trace")]
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod path_trace;
-#[cfg(feature = "path-trace")]
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod path_trace_config;
-#[cfg(feature = "path-trace")]
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod path_trace_scene;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
@@ -113,7 +113,7 @@ pub use gpu::{Gpu, RenderError};
 pub use image::{Diff, Image};
 pub use mesh_pass::Frustum;
 pub use motion_sdk_core as core;
-#[cfg(feature = "path-trace")]
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub use path_trace_config::PathTraceConfig;
 pub use renderer::{FrameStats, Output, RenderOptions, Renderer};
 pub use wgpu;

@@ -12,9 +12,6 @@ pub struct Targets {
     /// Single-sample HDR color the scene resolves into.
     pub hdr: wgpu::TextureView,
     pub depth: wgpu::TextureView,
-    /// Depth texture (for readback in tests), only under path-trace feature.
-    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-    pub depth_texture: wgpu::Texture,
     /// Overlay nodes' color (multisampled view, resolve view), when the
     /// scene has any.
     #[cfg(feature = "stylise")]
@@ -116,21 +113,19 @@ impl Targets {
             HDR_FORMAT,
             U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
         ));
-        #[cfg_attr(
-            not(all(not(target_arch = "wasm32"), feature = "path-trace")),
-            allow(unused_mut)
-        )]
-        let mut depth_usage = if depth_sampled {
-            U::RENDER_ATTACHMENT | U::TEXTURE_BINDING
-        } else {
-            U::RENDER_ATTACHMENT
-        };
-        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-        {
-            depth_usage |= U::COPY_SRC;
-        }
-        let depth_tex = tex(device, "depth", sw, sh, samples, DEPTH_FORMAT, depth_usage);
-        let depth = depth_tex.create_view(&wgpu::TextureViewDescriptor::default());
+        let depth = view(tex(
+            device,
+            "depth",
+            sw,
+            sh,
+            samples,
+            DEPTH_FORMAT,
+            if depth_sampled {
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING
+            } else {
+                U::RENDER_ATTACHMENT
+            },
+        ));
         // A multisampled colour target (when `samples > 1`) and the
         // single-sample texture it resolves into.
         let pair = |label: &str| {
@@ -204,8 +199,6 @@ impl Targets {
             msaa,
             hdr,
             depth,
-            #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-            depth_texture: depth_tex,
             light,
             #[cfg(feature = "stylise")]
             overlay,
