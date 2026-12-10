@@ -619,16 +619,6 @@ jobs:
           for t in 2.5 5 14 32 50 65 80; do
             $bin render "$scene" --t $t -o frames/t$t.png
           done
-
-          # Export beetle movement frames (6 frames 0.3s apart at t15 and t32)
-          for i in $(seq 0 5); do
-            t=$(echo "15 + $i * 0.3" | bc -l)
-            $bin render "$scene" --t $t -o frames/t${t}_beetle15.png
-          done
-          for i in $(seq 0 5); do
-            t=$(echo "32 + $i * 0.3" | bc -l)
-            $bin render "$scene" --t $t -o frames/t${t}_beetle32.png
-          done
       - name: Measure luminance and verify targets
         run: |
           cat > measure_luminance.py << 'EOF'
@@ -695,24 +685,17 @@ jobs:
             echo "Target: contrast (p95/p5) >= 4.0"
             exit 1
           fi
-      - name: Compute beetle region diffs
+      - name: Check the beetles move
         run: |
-          echo "=== Beetle movement verification ===" | tee -a frames/measurements.txt
-          for zone in 15 32; do
-            echo "Beetle zone t${zone}:" | tee -a frames/measurements.txt
-            # Compare first and last frame to verify movement
-            first=frames/t${zone}.0_beetle${zone}.png
-            last=frames/t$(echo "${zone} + 1.5" | bc -l)_beetle${zone}.png
-            if [ -f "$first" ] && [ -f "$last" ]; then
-              # Use ImageMagick to compute diff (if available)
-              if command -v compare &> /dev/null; then
-                diff_pixels=$(compare -metric AE "$first" "$last" null: 2>&1 || true)
-                echo "  Diff pixels: $diff_pixels" | tee -a frames/measurements.txt
-              else
-                echo "  (ImageMagick not available for diff)" | tee -a frames/measurements.txt
-              fi
-            fi
-          done
+          # Freezes the camera at t15 and t32 and compares frames 0.3 s apart
+          # with and without the beetles; fails if they are off screen or still.
+          set +e
+          python3 examples/ts/pyramid-3d/check-beetles.py target/release/motion-sdk examples/_ci_pyramid-3d.json frames
+          code=$?
+          set -e
+          echo "=== Beetle movement ===" >> frames/measurements.txt
+          cat frames/beetles.txt >> frames/measurements.txt
+          exit $code
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

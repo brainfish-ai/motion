@@ -160,12 +160,12 @@ function seededRandom(seed: number): () => number {
  * Create beetle material (dark iridescent shell).
  */
 export function createBeetleMaterial() {
+  // Dark bronze with a glossy shell: the scene has no reflections to light a
+  // metal, so a dielectric sheen is what catches the torch on the floor.
   return {
-    color: "#0d0905" as const, // Very dark brown/black for high contrast
-    roughness: 0.2, // Shinier for reflective carapace
-    metalness: 0.8, // High metalness for sheen against lit floor
-    emissive: "#050201" as const,
-    emissive_intensity: 0.05,
+    color: "#4a3418" as const,
+    roughness: 0.3,
+    metalness: 0.2,
   };
 }
 

@@ -243,7 +243,7 @@ const exterior = buildExterior();
 Object.assign(nodes, exterior.nodes);
 surfaceGroups.exterior.push(...Object.keys(exterior.nodes));
 
-// Scarab beetles - large, visible, moving in torch pools at t15 (z≈-5 to -15) and t32 (z≈-25 to -35)
+// Scarab beetles scuttling in the torch pool ahead of the walk.
 // Seeded RNG for deterministic placement (from beetles.ts)
 function seededRandom(seed: number): () => number {
   let state = seed;
@@ -253,49 +253,37 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-const beetleInstances: Array<{ position: Vec3; rotation: Vec3; scale: Vec3 }> = [];
-const rng = seededRandom(42);
-
-// Helper to calculate floor height along sloped descending passage
-const descendSlope = (passages[0].end.y - passages[0].start.y) / (passages[0].end.z - passages[0].start.z);
-const floorAtZ = (z: number): number => {
-  if (z >= passages[0].start.z) return 0; // Exterior floor
-  if (z >= passages[0].end.z) {
-    // Descending passage slope
-    return passages[0].start.y + (z - passages[0].start.z) * descendSlope + 0.015; // Beetle height offset
+// Floor height at `z` on the Descending Passage (and the platform outside it)
+// or on the Ascending Passage, which climbs back over the same z range.
+const floorAt = (z: number, ascending: boolean): number => {
+  const [d0, d1, a1] = [passages[0].start, passages[0].end, passages[1].end];
+  if (!ascending) {
+    if (z >= d0.z) return d0.y;
+    return d0.y + ((z - d0.z) / (d1.z - d0.z)) * (d1.y - d0.y);
   }
-  // Deeper in pyramid
-  return passages[0].end.y + 0.015;
+  return d1.y + ((z - d1.z) / (a1.z - d1.z)) * (a1.y - d1.y);
 };
 
-// Beetles at entrance/early descending (t15, visible in walk view)
-// Place near z=-5 to -15 (entrance torch pools)
-for (let i = 0; i < 15; i++) {
-  const z = -5 - (i / 15) * 10; // Spread from -5 to -15
-  const x = (Math.sin(i * 2.1) * 0.4); // Lateral spread within passage
-  const y = floorAtZ(z); // Sample floor height along slope
-  beetleInstances.push({
-    position: [x, y, z],
-    rotation: [0, rng() * 360, 0],
-    scale: [1, 1, 1],
-  });
+// Two groups in the torch pool ahead of the walk: down the Descending
+// Passage around t=15 and up the Ascending Passage around t=32.
+const beetleGroups = [
+  { ascending: false, from: passages[0].start, to: passages[0].end, along: [6.0, 9.0] },
+  { ascending: true, from: passages[1].start, to: passages[1].end, along: [9.9, 12.0] },
+];
+const beetleInstances: Array<{ position: Vec3; rotation: Vec3; ascending: boolean; axis: Vec3 }> = [];
+const rng = seededRandom(42);
+for (const g of beetleGroups) {
+  const axis = computeAxis(v3(g.from), v3(g.to));
+  for (let i = 0; i < 6; i++) {
+    const along = g.along[0] + ((g.along[1] - g.along[0]) * i) / 5;
+    const z = g.from.z + axis[2] * along;
+    const x = Math.sin(i * 2.1 + (g.ascending ? 1 : 0)) * 0.3;
+    beetleInstances.push({ position: [x, floorAt(z, g.ascending) + 0.015, z], rotation: [0, rng() * 360, 0], ascending: g.ascending, axis });
+  }
 }
 
-// Beetles in descending passage (t32, visible in walk view)
-// Place near z=-25 to -35 (deeper passage)
-for (let i = 0; i < 15; i++) {
-  const z = -25 - (i / 15) * 10; // Spread from -25 to -35
-  const x = (Math.sin(i * 1.7 + 1.0) * 0.4);
-  const y = floorAtZ(z); // Sample floor height along slope
-  beetleInstances.push({
-    position: [x, y, z],
-    rotation: [0, rng() * 360, 0],
-    scale: [1, 1, 1],
-  });
-}
-
-// Add beetle nodes with large keyframed scuttle paths (0.8-1.2m movement over 0.8-1.2s)
-const beetleTracks: Record<string, any> = {};
+// Beetle nodes; their scuttle tracks are built once the walk is known.
+const beetleScuttles: Array<{ id: string; position: Vec3; loop: number; at: (u: number) => Vec3 }> = [];
 beetleInstances.forEach((beetle, i) => {
   const beetleId = `beetle_${i}`;
   nodes[beetleId] = {
@@ -310,36 +298,20 @@ beetleInstances.forEach((beetle, i) => {
       receive_shadows: true,
     }),
   };
-  
-  // Large keyframed scuttle paths for visible movement (show 2 frames 300ms apart with clear motion)
-  const loopDuration = 0.8 + (i % 4) * 0.1; // Fast loops: 0.8-1.1s
-  const moveDistance = 0.5 + (i % 3) * 0.15; // Movement: 0.5-0.8m (keep on floor)
-  const angle = i * 0.618; // Golden angle
-  const moveDir: Vec3 = [Math.sin(angle) * moveDistance, 0, Math.cos(angle) * moveDistance];
-  
-  // Calculate floor heights for movement path
-  const y1 = floorAtZ(beetle.position[2] + moveDir[2] * 0.5);
-  const y2 = floorAtZ(beetle.position[2] + moveDir[2]);
-  
-  // 4-point path for more visible scuttling (stays on floor)
-  beetleTracks[`${beetleId}_scuttle`] = track(
-    beetleId,
-    "position",
-    [
-      key(0, beetle.position, "linear"),
-      key(loopDuration * 0.33, [
-        beetle.position[0] + moveDir[0] * 0.5,
-        y1,
-        beetle.position[2] + moveDir[2] * 0.5,
-      ] as Vec3, "linear"),
-      key(loopDuration * 0.67, [
-        beetle.position[0] + moveDir[0],
-        y2,
-        beetle.position[2] + moveDir[2],
-      ] as Vec3, "linear"),
-      key(loopDuration, beetle.position, "linear"),
-    ]
-  );
+
+  // Scuttle mostly along the passage and a little across it, staying on the
+  // floor and clear of the walls: 0.35-0.6 m over 0.8-1.1 s.
+  const run = (0.35 + (i % 3) * 0.12) * (i % 2 ? 1 : -1);
+  const across = Math.max(-0.38, Math.min(0.38, beetle.position[0] + Math.cos(i * 1.3) * 0.15)) - beetle.position[0];
+  beetleScuttles.push({
+    id: beetleId,
+    position: beetle.position,
+    loop: 0.8 + (i % 4) * 0.1,
+    at: (u: number): Vec3 => {
+      const z = beetle.position[2] + beetle.axis[2] * run * u;
+      return [beetle.position[0] + across * u, floorAt(z, beetle.ascending) + 0.015, z];
+    },
+  });
 });
 
 // Coffer: an open granite box at the west end, resting on the floor
@@ -499,6 +471,26 @@ for (let i = 0; i <= DURATION * RATE; i++) {
   lookKeys.push(key(t, round(look), "linear"));
   playerPos.push(key(t, round(eye), "linear"));
   playerRot.push(key(t, [Math.round(pitch * 100) / 100, Math.round(yaw * 100) / 100, 0] as Vec3, "linear"));
+}
+
+// Tracks do not repeat on their own, so each beetle's loop is written out
+// for the stretch of the walk when the camera is within 12 m of it, and the
+// beetle rests at its start outside that.
+const beetleTracks: Record<string, ReturnType<typeof track>> = {};
+for (const b of beetleScuttles) {
+  const near = eyeKeys.filter((k) => Math.hypot(...([0, 1, 2].map((c) => k.value[c] - b.position[c]) as V3)) < 12);
+  const rest = round(b.at(0));
+  const keys = [key(0, rest, "linear")];
+  if (near.length) {
+    const from = Math.max(0.1, near[0].t - 1);
+    const to = Math.min(DURATION - 0.1, near[near.length - 1].t + 1);
+    for (let t0 = from; t0 + b.loop <= to; t0 += b.loop) {
+      const t = (u: number) => Math.round((t0 + b.loop * u) * 1000) / 1000;
+      keys.push(key(t(0), rest, "linear"), key(t(0.33), round(b.at(0.5)), "linear"), key(t(0.67), round(b.at(1)), "linear"));
+    }
+    keys.push(key(Math.round((keys[keys.length - 1].t + b.loop * 0.33) * 1000) / 1000, rest, "linear"));
+  }
+  beetleTracks[`${b.id}_scuttle`] = track(b.id, "position", keys);
 }
 
 // Player/hand node for torch attachment

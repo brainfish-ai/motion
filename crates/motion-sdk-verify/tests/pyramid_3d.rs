@@ -70,44 +70,39 @@ fn torch_light_flickers() {
 fn beetles_move_over_time() {
     let scene = load_pyramid_3d();
 
-    // Sample 3 beetles at t15 zone (z=-5 to -15)
-    // beetle_0, beetle_1, beetle_2 are the first three beetles
-    let beetle_ids: Vec<String> = (0..3).map(|i| format!("beetle_{}", i)).collect();
-    let beetle_refs: Vec<String> = beetle_ids.clone();
+    // Tracks do not repeat on their own, so a scuttle keyed only once would
+    // play in the first second and then freeze. Check the windows the camera
+    // passes each group: the Descending Passage beetles (0-5) at t15 and the
+    // Ascending Passage ones (6-11) at t32, 1.5 s each at 10 fps.
+    let ids: Vec<String> = (0..12).map(|i| format!("beetle_{i}")).collect();
+    let trace_data = trace(&scene, 10, Some(&ids)).expect("Failed to trace beetles");
 
-    // Sample at 10 fps for 5 seconds (t=0 to t=5) to check early descending passage
-    let trace_data = trace(&scene, 10, Some(&beetle_refs)).expect("Failed to trace beetles");
-
-    for id in &beetle_ids {
+    for (i, id) in ids.iter().enumerate() {
+        let start = if i < 6 { 150 } else { 320 };
         let positions = &trace_data.nodes[id].position;
-
-        // Take samples from t=0 to t=5 (should have ~50 samples)
         assert!(
-            positions.len() >= 10,
-            "Expected at least 10 position samples for {}, got {}",
-            id,
+            positions.len() > start + 15,
+            "Expected samples up to t={:.1} for {id}, got {}",
+            (start + 15) as f32 / 10.0,
             positions.len()
         );
-
-        // Calculate total distance traveled (sum of distances between consecutive samples)
-        let mut total_distance = 0.0;
-        for i in 1..positions.len().min(50) {
-            let prev = positions[i - 1];
-            let curr = positions[i];
-            let dx = curr[0] - prev[0];
-            let dy = curr[1] - prev[1];
-            let dz = curr[2] - prev[2];
-            total_distance += (dx * dx + dy * dy + dz * dz).sqrt();
-        }
-
+        let distance: f32 = positions[start..=start + 15]
+            .windows(2)
+            .map(|w| {
+                let d = [w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]];
+                (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+            })
+            .sum();
         assert!(
-            total_distance > 0.1,
-            "Beetle {} barely moved (distance={:.3}m). Expected >0.1m to prove track plays.",
-            id,
-            total_distance
+            distance > 0.3,
+            "Beetle {id} moved {distance:.3} m between t={:.1} and t={:.1}; expected > 0.3 m while the camera passes.",
+            start as f32 / 10.0,
+            (start + 15) as f32 / 10.0
         );
-
-        eprintln!("✓ {} moved {:.2}m over timeline", id, total_distance);
+        eprintln!(
+            "✓ {id} moved {distance:.2} m from t={:.1}",
+            start as f32 / 10.0
+        );
     }
 }
 
