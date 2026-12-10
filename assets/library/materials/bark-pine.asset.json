@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/bark-pine",
+  "name": "Pine bark",
+  "category": "materials",
+  "kind": "material",
+  "description": "Red-brown scaly pine bark plates.",
+  "tags": [
+    "bark",
+    "pine",
+    "conifer",
+    "tree",
+    "trunk",
+    "plates"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Scaly red brown Scots pine tree bark with thick plates and dark cracks. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.8,
+        0.8
+      ],
+      "files": {
+        "albedo": {
+          "file": "bark-pine.albedo.webp",
+          "sha256": "36e2ac9bcff3bf055cb1945dfa85accfa1b38e586c5d7a8108c2ca25c51a3f65",
+          "bytes": 358854,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "bark-pine.normal.webp",
+          "sha256": "806be084f2f06795687ae342ec6dc8fe80b371087e6a94c97f91a7a51522cf5b",
+          "bytes": 120430,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "bark-pine.orm.webp",
+          "sha256": "e51c4845c9f7f7327973be7832b69816b091ee51225715bfb71e978ee40f7f8c",
+          "bytes": 12306,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#916b5b",
+        "metalness": 0.0,
+        "roughness": 0.887
+      }
+    }
+  },
+  "build": {
+    "sha256": "88489ae8b9f6b4350be019e1bd4c653b4536cffd145272bf9eeebc78b9ad1764",
+    "bytes": 491590,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "bark-pine.png",
+      "sha256": "6273cf7817fc4b1418cd9664faab5a9641a1300de83f6e7a9f1ce85cbc5465f7",
+      "key": "fe1c17dd34be13cf5154089fcd2911f8e9fe415606d2006fbf28c1353ac09280"
+    }
+  }
+}

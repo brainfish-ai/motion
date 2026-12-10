@@ -24,8 +24,8 @@
     }
   },
   "build": {
-    "sha256": "b5d0289c2d3a64fad18e3b7a0ad0959e36eacc3d3b9ed7e8489bb015b93c1f71",
-    "bytes": 45796,
+    "sha256": "ad6be300ba1139cdff5e6424e5c7372676441dfbdae2ffe2d2c9a6267c6a71ad",
+    "bytes": 69272,
     "pivot": "ground_center",
     "size": [
       0.809,
@@ -49,15 +49,15 @@
         "level": 0,
         "triangles": 1440,
         "vertices": 2880,
-        "bytes": 45796,
-        "sha256": "b5d0289c2d3a64fad18e3b7a0ad0959e36eacc3d3b9ed7e8489bb015b93c1f71"
+        "bytes": 69272,
+        "sha256": "ad6be300ba1139cdff5e6424e5c7372676441dfbdae2ffe2d2c9a6267c6a71ad"
       },
       {
         "level": 1,
         "triangles": 720,
         "vertices": 1440,
-        "bytes": 24192,
-        "sha256": "73348e2fcb5a723ea2b71fa524261624b8fc5a6753ca5013961f33198be5961c"
+        "bytes": 36148,
+        "sha256": "ea7a3513f8206f10830646af1732db80104d04b35c0ee0a489172450c4f6eee4"
       }
     ],
     "materials": {
@@ -92,7 +92,7 @@
     "thumbnail": {
       "file": "grass-clump.png",
       "sha256": "86865511d3523083be67582cae89e64aeb9521a28dfc523528155fd611ec5881",
-      "key": "05a22a272857ea4865022eb5eb618fe0643fc48cf3e85c907b0ed73494120d32"
+      "key": "0849230fd2f044446868139df826c3d486ea6e5b85839f34f4aab4eb8c914051"
     }
   }
 }

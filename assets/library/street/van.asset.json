@@ -27,40 +27,40 @@
     }
   },
   "build": {
-    "sha256": "59a49b118f74dcf1a0fb24e61fcf80b1592e4adc6a96d08e7c4bca7fd67d4687",
-    "bytes": 69792,
+    "sha256": "b4667aca78f7c8a198f1bb3db2e8e5386a29c9eb240d3c9342b0e56bdb01f133",
+    "bytes": 404340,
     "pivot": "ground_center",
     "size": [
-      4.98,
-      2.015,
-      2.23
+      4.976,
+      1.945,
+      2.239
     ],
     "bounds": {
       "min": [
-        -2.49,
+        -2.488,
         0.0,
-        -1.115
+        -1.12
       ],
       "max": [
-        2.49,
-        2.015,
-        1.115
+        2.488,
+        1.945,
+        1.12
       ]
     },
     "lods": [
       {
         "level": 0,
-        "triangles": 3608,
-        "vertices": 3546,
-        "bytes": 69792,
-        "sha256": "59a49b118f74dcf1a0fb24e61fcf80b1592e4adc6a96d08e7c4bca7fd67d4687"
+        "triangles": 18650,
+        "vertices": 14151,
+        "bytes": 404340,
+        "sha256": "b4667aca78f7c8a198f1bb3db2e8e5386a29c9eb240d3c9342b0e56bdb01f133"
       },
       {
         "level": 1,
-        "triangles": 2768,
-        "vertices": 2706,
-        "bytes": 54672,
-        "sha256": "defeee302bdeb6a36707ffd791951231930109b87e694b2fd527cdfec11f6591"
+        "triangles": 10362,
+        "vertices": 8792,
+        "bytes": 247424,
+        "sha256": "a0dba6bde29df3a596259f499ef6517ef495ef12a8b5afe3f09c0c5e14d1be17"
       }
     ],
     "materials": {
@@ -71,51 +71,87 @@
           "roughness": 0.15
         }
       },
+      "details": {
+        "library": "materials/car-details",
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#ffffff",
+          "roughness": 0.4
+        }
+      },
       "glass": {
         "material": {
-          "color": "#141a20",
-          "metalness": 0.6,
-          "roughness": 0.05
+          "color": "#0b1014",
+          "double_sided": true,
+          "metalness": 0.0,
+          "opacity": 0.72,
+          "roughness": 0.02,
+          "specular": 1.0
+        }
+      },
+      "interior": {
+        "library": "materials/fabric-twill",
+        "material": {
+          "color": "#3a3b3e",
+          "metalness": 0.0,
+          "roughness": 0.95
         }
       },
       "lamp_front": {
+        "library": "materials/car-details",
         "material": {
-          "color": "#fffaf0",
-          "emissive": "#fff4dc",
-          "emissive_intensity": 2.0,
-          "roughness": 0.4
+          "color": "#ffffff",
+          "emissive": "#fff4e0",
+          "emissive_intensity": 1.2,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "roughness": 0.15
         }
       },
       "lamp_rear": {
+        "library": "materials/car-details",
         "material": {
-          "color": "#5a0d0d",
-          "emissive": "#ff2a1a",
-          "emissive_intensity": 1.2,
-          "roughness": 0.4
+          "color": "#ffffff",
+          "emissive": "#ff6050",
+          "emissive_intensity": 0.8,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "roughness": 0.2
         }
       },
       "paint": {
         "tint": true,
         "material": {
           "clearcoat": 1.0,
-          "clearcoat_roughness": 0.08,
+          "clearcoat_roughness": 0.05,
           "color": "#6d1f24",
-          "metalness": 0.5,
-          "roughness": 0.3
+          "metalness": 0.45,
+          "roughness": 0.28
         }
       },
       "rubber": {
+        "library": "materials/rubber",
         "material": {
-          "color": "#131313",
+          "color": "#1a1a1a",
           "metalness": 0.0,
-          "roughness": 0.85
+          "roughness": 0.9
+        }
+      },
+      "seats": {
+        "library": "materials/leather",
+        "material": {
+          "color": "#4a3a30",
+          "metalness": 0.0,
+          "roughness": 0.6
         }
       },
       "trim": {
         "material": {
-          "color": "#1d1f22",
-          "metalness": 0.1,
-          "roughness": 0.6
+          "color": "#16181b",
+          "metalness": 0.05,
+          "roughness": 0.55
         }
       }
     },
@@ -124,8 +160,8 @@
     },
     "thumbnail": {
       "file": "van.png",
-      "sha256": "ec8c26dbf95841bc51958d4ba479e90e140925a442b41724a4f86230ce399468",
-      "key": "5b926f900738dd5656d712e2dddab59845d2a52aee970bb0ab7e11fbad3a416f"
+      "sha256": "79ca526b6ee7af46e238b9ab01360b57030eb2d260e480d4eca3732f24ed07de",
+      "key": "c07c0b8bf635f054664044629a6eb97cda291692a302529f61f43f1ff0b199d8"
     }
   }
 }

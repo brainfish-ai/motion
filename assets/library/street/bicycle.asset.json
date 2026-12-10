@@ -24,8 +24,8 @@
     }
   },
   "build": {
-    "sha256": "2af07ed3444bda4f51ef97639fdd22eae439b1dc1f5727e7d0aa72ab02d15827",
-    "bytes": 64676,
+    "sha256": "af7bb1a88fd16e9e27227518530f61117e07f3ebce24727320c87298fde5ab95",
+    "bytes": 106680,
     "pivot": "ground_center",
     "size": [
       1.724,
@@ -48,16 +48,16 @@
       {
         "level": 0,
         "triangles": 3904,
-        "vertices": 3161,
-        "bytes": 64676,
-        "sha256": "2af07ed3444bda4f51ef97639fdd22eae439b1dc1f5727e7d0aa72ab02d15827"
+        "vertices": 3967,
+        "bytes": 106680,
+        "sha256": "af7bb1a88fd16e9e27227518530f61117e07f3ebce24727320c87298fde5ab95"
       },
       {
         "level": 1,
         "triangles": 2008,
-        "vertices": 1833,
-        "bytes": 37360,
-        "sha256": "0342b4a6ea525e0c73b86123666d28c8bd2cfa37eabe53fccf4efbb28d24207b"
+        "vertices": 2190,
+        "bytes": 59752,
+        "sha256": "0b60fa112b28b4b190f62eae3e4e8d16f1105c68292a2ddb7b5e1fb86a2c6612"
       }
     ],
     "materials": {
@@ -70,6 +70,7 @@
         }
       },
       "leather": {
+        "library": "materials/leather",
         "material": {
           "color": "#4a2c1a",
           "metalness": 0.0,
@@ -84,6 +85,7 @@
         }
       },
       "rubber": {
+        "library": "materials/rubber",
         "material": {
           "color": "#141414",
           "metalness": 0.0,
@@ -93,8 +95,8 @@
     },
     "thumbnail": {
       "file": "bicycle.png",
-      "sha256": "56d0dd8ec45751be08a0064156fe8c4fd9e30d528c9fc5723b0cb7e3755ac6b6",
-      "key": "ed42a94af8ea1eda97172880395972cea64ca6ee38c725d7b78034c1ae18427b"
+      "sha256": "368c94e4e579124e24159081f3968b6326370c4237ad9a6811aa6a7f6e98bb37",
+      "key": "8de0b9b9f7123258c8eb4ecb8ee5919b95580ce49baeed447652726ca77f989e"
     }
   }
 }

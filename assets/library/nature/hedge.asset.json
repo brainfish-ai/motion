@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "eeafcc9c565a6b7dd94b3cba2b9c20bd19935e5afc2f261f0bb5dfe47a5c97cb",
-    "bytes": 16432,
+    "sha256": "b4b1ff61bc6018651149e2faba0b7e37757ec349ca9f16cc4cf05460fc33a937",
+    "bytes": 27676,
     "pivot": "ground_center",
     "size": [
       2.033,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 1280,
-        "vertices": 642,
-        "bytes": 16432,
-        "sha256": "eeafcc9c565a6b7dd94b3cba2b9c20bd19935e5afc2f261f0bb5dfe47a5c97cb"
+        "vertices": 940,
+        "bytes": 27676,
+        "sha256": "b4b1ff61bc6018651149e2faba0b7e37757ec349ca9f16cc4cf05460fc33a937"
       },
       {
         "level": 1,
         "triangles": 320,
-        "vertices": 162,
-        "bytes": 4912,
-        "sha256": "066eb8e5ec55ecc549578ea4f5edeb82b67cb291bf1557df12e99012663529f7"
+        "vertices": 237,
+        "bytes": 7852,
+        "sha256": "d306d862675cfdaa0bc714e31a39dbd6caae662909fcd329fd7ab84312e8ee19"
       }
     ],
     "materials": {
@@ -89,7 +89,7 @@
     "thumbnail": {
       "file": "hedge.png",
       "sha256": "4e0741299fbb91f33a26a556dab950ab0f6afb46d4707440eb13de52759fc689",
-      "key": "0b6ae64a547bedb843a9ed3495332b23790bfde2beedd66ef207ecfdd37bb105"
+      "key": "ce5302f4dde693fc8753e4f9a5c4ea04009493857475b5aa21f7f1aa18e7b5d1"
     }
   }
 }

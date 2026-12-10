@@ -11,6 +11,20 @@ fn wood(color: &str) -> Value {
     mat(color, 0.55, 0.0)
 }
 
+/// The library wood closest to `color`: walnut for dark stains, oak
+/// otherwise.
+fn grain(color: &str) -> &'static str {
+    let c = u32::from_str_radix(color.trim_start_matches('#'), 16).unwrap_or(0x8a5a34);
+    let l = 0.2126 * ((c >> 16) & 0xff) as f64
+        + 0.7152 * ((c >> 8) & 0xff) as f64
+        + 0.0722 * (c & 0xff) as f64;
+    if l < 70.0 {
+        "materials/wood-walnut"
+    } else {
+        "materials/wood-oak"
+    }
+}
+
 fn fabric(color: &str) -> Value {
     json!({ "color": color, "roughness": 0.92, "metalness": 0.0, "sheen": 0.6 })
 }
@@ -153,7 +167,8 @@ pub fn chair(p: &Params) -> Output {
 fn dining_chair(p: &Params) -> Output {
     let seat_h = p.f("seat_height", 0.46);
     let mut o = Output::model();
-    o.slot_like("wood", "wood", wood(&p.s("wood", "#7b5232")));
+    o.slot_like("wood", "wood", wood(&p.s("wood", "#7b5232")))
+        .textured(grain(&p.s("wood", "#7b5232")));
     let m = &mut o.mesh;
     let (sw, sd, t) = (0.44, 0.42, 0.028);
     let (lx, lz) = (sw * 0.5 - 0.03, sd * 0.5 - 0.03);
@@ -220,6 +235,7 @@ fn stool(p: &Params) -> Output {
     let seat_h = p.f("seat_height", 0.75);
     let mut o = Output::model();
     o.slot_like("wood", "wood", wood(&p.s("wood", "#8a5a34")))
+        .textured(grain(&p.s("wood", "#8a5a34")))
         .slot("metal", mat("#1d1f22", 0.4, 0.8));
     let segs = p.seg(28);
     let m = &mut o.mesh;
@@ -293,7 +309,9 @@ fn upholstered(
     let w = seats as f64 * seat_w + 2.0 * arm;
     let mut o = Output::model();
     o.slot_tint("fabric", fabric(&p.s("fabric", color)))
-        .slot_like("wood", "wood", wood("#4a3020"));
+        .textured("materials/fabric-linen")
+        .slot_like("wood", "wood", wood("#4a3020"))
+        .textured(grain("#4a3020"));
     let res = (p.seg(18), p.seg(10));
     let m = &mut o.mesh;
     let feet = 0.12;
@@ -376,6 +394,7 @@ pub fn table(p: &Params) -> Output {
         _ => "#8a5f3a",
     };
     o.slot_like("wood", "wood", wood(&p.s("wood", color)))
+        .textured(grain(&p.s("wood", color)))
         .slot("metal", mat("#b9bcc0", 0.3, 0.9));
     let m = &mut o.mesh;
     match style.as_str() {
@@ -498,10 +517,15 @@ pub fn bed(p: &Params) -> Output {
     let ml = p.f("length", 2.0);
     let mut o = Output::model();
     o.slot_like("wood", "wood", wood(&p.s("wood", "#8a6040")))
+        .textured(grain(&p.s("wood", "#8a6040")))
         .slot("mattress", fabric("#e9e5dc"))
+        .textured("materials/fabric-cotton")
         .slot("sheet", fabric("#f3f1ea"))
+        .textured("materials/fabric-cotton")
         .slot_tint("duvet", fabric(&p.s("duvet", "#7d93ad")))
-        .slot("pillow", fabric("#f1eee6"));
+        .textured("materials/fabric-linen")
+        .slot("pillow", fabric("#f1eee6"))
+        .textured("materials/fabric-cotton");
     let res = (p.seg(20), p.seg(10));
     let m = &mut o.mesh;
     let rail = 0.3;
@@ -632,6 +656,7 @@ pub fn book(p: &Params) -> Output {
     let spine_front = Xf::rot_y(90.0);
     if style != "stack" {
         o.slot_tint("cover", json!({ "color": p.s("color", "#5e1c24"), "roughness": 0.75, "metalness": 0.0, "sheen": 0.3 }))
+.textured("materials/leather")
             .slot("pages", mat("#efe6d0", 0.9, 0.0))
             .slot("gilt", mat("#c9a24a", 0.35, 0.9));
         closed_book(
@@ -686,7 +711,8 @@ pub fn shelf(p: &Params) -> Output {
     let fill = p.f("fill", 0.85);
     let mut rng = p.rng();
     let mut o = Output::model();
-    o.slot_like("wood", "wood", wood(&p.s("wood", "#6e4a2e")));
+    o.slot_like("wood", "wood", wood(&p.s("wood", "#6e4a2e")))
+        .textured(grain(&p.s("wood", "#6e4a2e")));
     for (name, c) in BOOKS {
         o.slot(
             name,
@@ -965,6 +991,7 @@ pub fn cup(p: &Params) -> Output {
             "china",
             json!({ "color": "#ebe6db", "roughness": 0.18, "metalness": 0.0, "clearcoat": 0.8 }),
         )
+        .textured("materials/ceramic-glazed")
         .slot("gilt", mat("#c9a24a", 0.3, 1.0))
         .slot("tea", mat("#7a3c14", 0.06, 0.0));
         let m = &mut o.mesh;
@@ -1033,6 +1060,7 @@ pub fn cup(p: &Params) -> Output {
         return o;
     }
     o.slot_tint("glaze", json!({ "color": p.s("color", "#c8553d"), "roughness": 0.25, "metalness": 0.0, "clearcoat": 0.6 }))
+.textured("materials/ceramic-glazed")
         .slot("coffee", mat("#2e1a10", 0.1, 0.0));
     let m = &mut o.mesh;
     let (r, h, wall) = (0.041, 0.096, 0.0045);

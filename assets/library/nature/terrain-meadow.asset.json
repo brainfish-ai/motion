@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "e8b37b07d7a996fc00fd5ae0ec279695688fe980dfd8477775042cae04f4778a",
-    "bytes": 77644,
+    "sha256": "4746a6fa63ab90a3b35ba766410c6208caf78b33967fdcc760efaf681606da72",
+    "bytes": 103780,
     "pivot": "ground_center",
     "size": [
       10.0,
@@ -52,15 +52,15 @@
         "level": 0,
         "triangles": 6272,
         "vertices": 3249,
-        "bytes": 77644,
-        "sha256": "e8b37b07d7a996fc00fd5ae0ec279695688fe980dfd8477775042cae04f4778a"
+        "bytes": 103780,
+        "sha256": "4746a6fa63ab90a3b35ba766410c6208caf78b33967fdcc760efaf681606da72"
       },
       {
         "level": 1,
         "triangles": 1568,
         "vertices": 841,
-        "bytes": 20516,
-        "sha256": "e40571db51bdf23750ad81b38404cae545b6002154c3d3fa2fd5ecd0dd1d47bf"
+        "bytes": 27388,
+        "sha256": "aab747c95f79ed11ca578d9ece1f8459a54ebf893b8cc9c4ce2394eda72caf6b"
       }
     ],
     "materials": {
@@ -88,7 +88,7 @@
     "thumbnail": {
       "file": "terrain-meadow.png",
       "sha256": "a6a0d8f7a5d9d6d230540b2d3386ab384805e8f8556dc276735e8d421c73ea35",
-      "key": "757c5b3046c676088fc3084c28aab107db0cceb1701085c5baca4c609be4b6ed"
+      "key": "c88d5d796c19a5c539881b7d1b495abba73340bc0a21db26d44cfde5cfc6f223"
     }
   }
 }

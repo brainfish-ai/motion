@@ -25,6 +25,14 @@ mkdirSync(tmp, { recursive: true })
 
 for (const a of index.assets) {
   const [category, name] = a.id.split("/")
+  const thumb = a.build?.thumbnail?.file
+  if (thumb) {
+    mkdirSync(path.join(dist, "thumbnails", category), { recursive: true })
+    copyFileSync(path.join(library, category, thumb), path.join(dist, "thumbnails", category, thumb))
+  }
+  // Library materials go on meshes, sized to each mesh by the native
+  // resolver; the models that use them carry their textures in files/.
+  if (a.kind === "material") continue
   const scene = path.join(tmp, `${category}-${name}.json`)
   writeFileSync(scene, JSON.stringify({ nodes: { asset: { asset: a.id } } }))
   const out = path.join(dist, "fragments", category, `${name}.json`)
@@ -35,11 +43,6 @@ for (const a of index.assets) {
   })
   const text = readFileSync(out, "utf8").replaceAll('"../../files/', '"files/')
   writeFileSync(out, text)
-  const thumb = a.build?.thumbnail?.file
-  if (thumb) {
-    mkdirSync(path.join(dist, "thumbnails", category), { recursive: true })
-    copyFileSync(path.join(library, category, thumb), path.join(dist, "thumbnails", category, thumb))
-  }
 }
 rmSync(tmp, { recursive: true, force: true })
 copyFileSync(path.join(library, "index.json"), path.join(dist, "index.json"))

@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "6efd3c4cd4e7ffc51ef741238f57719107498671fda278ea3a87b35eeb7e81a8",
-    "bytes": 133516,
+    "sha256": "0491aabdb2fed8eda73513be43688aeecf39cce033fe9245c72b160cf6a3d0ec",
+    "bytes": 186552,
     "pivot": "ground_center",
     "size": [
       10.0,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 10368,
-        "vertices": 5793,
-        "bytes": 133516,
-        "sha256": "6efd3c4cd4e7ffc51ef741238f57719107498671fda278ea3a87b35eeb7e81a8"
+        "vertices": 6113,
+        "bytes": 186552,
+        "sha256": "0491aabdb2fed8eda73513be43688aeecf39cce033fe9245c72b160cf6a3d0ec"
       },
       {
         "level": 1,
         "triangles": 2592,
-        "vertices": 1588,
-        "bytes": 36396,
-        "sha256": "7d99642ae645168353a3445d915411bd12abf4e284f274e6088bcbfe7ccbf5e9"
+        "vertices": 1714,
+        "bytes": 51908,
+        "sha256": "9e5396b3bbe20385c336239ecfcbbed6b8498759756239948c4b71e136c48fa2"
       }
     ],
     "materials": {
@@ -103,7 +103,7 @@
     "thumbnail": {
       "file": "terrain-hills.png",
       "sha256": "3122287876134fcdbe16dbea807cb9bd69cb585d3ad7655bf1af7783c4976c76",
-      "key": "808a854f0fc7670bd44d23399d7b3a17a65cf496e3cb788d1e4e0402df899d7b"
+      "key": "2c2d11ff16ff8ef3e0dffab0257589aeec77cfe9c16b64163f5aa76f584ff81f"
     }
   }
 }

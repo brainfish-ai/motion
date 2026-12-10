@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "58ab7afcab57937d314df864714a1182ed72dbb766bafc62e85beebf9ba76965",
-    "bytes": 10692,
+    "sha256": "cb65c04f40d786a80cbd07fe97de4582db1b6181deaf6ccb3f3371f514745711",
+    "bytes": 16852,
     "pivot": "ground_center",
     "size": [
       0.52,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 576,
-        "vertices": 459,
-        "bytes": 10692,
-        "sha256": "58ab7afcab57937d314df864714a1182ed72dbb766bafc62e85beebf9ba76965"
+        "vertices": 569,
+        "bytes": 16852,
+        "sha256": "cb65c04f40d786a80cbd07fe97de4582db1b6181deaf6ccb3f3371f514745711"
       },
       {
         "level": 1,
         "triangles": 208,
-        "vertices": 198,
-        "bytes": 5404,
-        "sha256": "25d4e9b6a69c99b7bdbd05d5643c40dcc7332e741b56f20d54669d9b9da03333"
+        "vertices": 280,
+        "bytes": 8912,
+        "sha256": "e752b60e808afbeab114c7d63b5918ad08b9279cb4276a2c5fbc46265b348a73"
       }
     ],
     "materials": {
@@ -74,6 +74,7 @@
         }
       },
       "metal": {
+        "library": "materials/iron-painted",
         "material": {
           "color": "#202428",
           "metalness": 0.65,
@@ -107,8 +108,8 @@
     },
     "thumbnail": {
       "file": "lamp-post-globe.png",
-      "sha256": "0837a3729ec67d657a1cfa1a8365171759f0609ad1d250a9526e2c3cec816347",
-      "key": "12246e025aecff53db4c610e38b13b30a67c975b2f9cb01b963a52fe46590594"
+      "sha256": "5b5db1c80c55dfb3d71743df06d64755eba04090b7e6e617dd7c88c577437e48",
+      "key": "b88fa9f22b13e8c010a0550716e4f65c344ac8efc93e1a1403b62d88d7cc234c"
     }
   }
 }

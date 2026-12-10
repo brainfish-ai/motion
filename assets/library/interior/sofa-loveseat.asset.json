@@ -29,8 +29,8 @@
     }
   },
   "build": {
-    "sha256": "33308a82a8b2fbc286c992c41b86d0345fca208fc38c1866fe67ff984dc7ca89",
-    "bytes": 40588,
+    "sha256": "bc22dc610f03e0ad917395e23b1148531b282de88468e82492dd76f2e25cc950",
+    "bytes": 65020,
     "pivot": "ground_center",
     "size": [
       1.599,
@@ -53,21 +53,22 @@
       {
         "level": 0,
         "triangles": 2928,
-        "vertices": 1768,
-        "bytes": 40588,
-        "sha256": "33308a82a8b2fbc286c992c41b86d0345fca208fc38c1866fe67ff984dc7ca89"
+        "vertices": 2268,
+        "bytes": 65020,
+        "sha256": "bc22dc610f03e0ad917395e23b1148531b282de88468e82492dd76f2e25cc950"
       },
       {
         "level": 1,
         "triangles": 768,
-        "vertices": 576,
-        "bytes": 13316,
-        "sha256": "9a486ec2a5496309dcbb17693872b35af92064970e340023cb77ee45a3b952f3"
+        "vertices": 844,
+        "bytes": 23568,
+        "sha256": "18d9639d41fb1466b5f35c89f2fcb406054321e50f66406f5e1ac3cb254f5e9f"
       }
     ],
     "materials": {
       "fabric": {
         "tint": true,
+        "library": "materials/fabric-linen",
         "material": {
           "color": "#8c6a52",
           "metalness": 0.0,
@@ -77,6 +78,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-walnut",
         "material": {
           "color": "#4a3020",
           "metalness": 0.0,
@@ -92,8 +94,8 @@
     },
     "thumbnail": {
       "file": "sofa-loveseat.png",
-      "sha256": "df799510f160140fe071a9f40d3f7b4ffe01f3658c6819ea4ec4000edaedf938",
-      "key": "dd1d577507fef9cb3a347ef807678d4d681b23da466f1a5009e08e5f5b72f20a"
+      "sha256": "dc254b6ee50e552c69f524a2462b2943cda20ef9adf92714ee469e5b03f9257f",
+      "key": "9127e182579cf4510b6118635b740fdd142065b51bd35d69efd413919db72682"
     }
   }
 }

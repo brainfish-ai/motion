@@ -28,45 +28,46 @@
     }
   },
   "build": {
-    "sha256": "639656079f1579ea7c096ff06b77c37c916ac57d0bc00205034632a57e3df6f1",
-    "bytes": 208976,
+    "sha256": "226594523181d34ed7fade11d7d60ddca40830078ce9ec3345d8bb5246093dad",
+    "bytes": 102684,
     "pivot": "ground_center",
     "size": [
-      7.896,
-      14.257,
-      7.899
+      8.314,
+      13.633,
+      8.598
     ],
     "bounds": {
       "min": [
-        -3.948,
+        -4.157,
         0.0,
-        -3.949
+        -4.299
       ],
       "max": [
-        3.948,
-        14.257,
-        3.949
+        4.157,
+        13.633,
+        4.299
       ]
     },
     "lods": [
       {
         "level": 0,
-        "triangles": 16752,
-        "vertices": 8887,
-        "bytes": 208976,
-        "sha256": "639656079f1579ea7c096ff06b77c37c916ac57d0bc00205034632a57e3df6f1"
+        "triangles": 4152,
+        "vertices": 3783,
+        "bytes": 102684,
+        "sha256": "226594523181d34ed7fade11d7d60ddca40830078ce9ec3345d8bb5246093dad"
       },
       {
         "level": 1,
-        "triangles": 4818,
-        "vertices": 2861,
-        "bytes": 65060,
-        "sha256": "439f1a911db85a6294b3192b61f098d27b443e76cc69eeb50b80e10f7488a30a"
+        "triangles": 3606,
+        "vertices": 3429,
+        "bytes": 92324,
+        "sha256": "ce782977a825aca6ff0e99b15273794df628331b09d7844782147f050bb46362"
       }
     ],
     "materials": {
       "bark": {
         "preset": "bark",
+        "library": "materials/bark-pine",
         "material": {
           "color": "#6b4631",
           "metalness": 0.0,
@@ -82,8 +83,11 @@
       },
       "leaves": {
         "tint": true,
+        "library": "materials/needles-pine",
         "material": {
+          "alpha_cutoff": 0.5,
           "color": "#2d4c2f",
+          "double_sided": false,
           "metalness": 0.0,
           "roughness": 0.85,
           "surface": {
@@ -102,8 +106,8 @@
     },
     "thumbnail": {
       "file": "tree-pine.png",
-      "sha256": "4de9427c7fc7428a2330862f7c2ea6ab02e55f92254f62f5143cc3813ba02949",
-      "key": "4c9b1b6871fb6caf4bbb87baae4c2848368afd3e8c035807097e1e760a758851"
+      "sha256": "87bb9a775f763ebbbaa29ebd3aefc4f5d2a983820f44d9f06338f98e25a2c694",
+      "key": "2d37537fc247b0ab6cc4edd3a675debc6ce9bb412092494b4b9c5ec3f0de73f6"
     }
   }
 }

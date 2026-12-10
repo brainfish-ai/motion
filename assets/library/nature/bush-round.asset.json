@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "94c70a17872d8c72f9d189071d8e0c15c9f087f7d3b3c09768f68cb320882683",
-    "bytes": 45924,
+    "sha256": "6abe05873d42d608fa161fb65c05dd79e272b1a4286c7176a4b7dba5e954b5b2",
+    "bytes": 83700,
     "pivot": "ground_center",
     "size": [
       1.527,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 3620,
-        "vertices": 1866,
-        "bytes": 45924,
-        "sha256": "94c70a17872d8c72f9d189071d8e0c15c9f087f7d3b3c09768f68cb320882683"
+        "vertices": 2994,
+        "bytes": 83700,
+        "sha256": "6abe05873d42d608fa161fb65c05dd79e272b1a4286c7176a4b7dba5e954b5b2"
       },
       {
         "level": 1,
         "triangles": 940,
-        "vertices": 516,
-        "bytes": 13636,
-        "sha256": "1e2b1c1b4e1a0ad3e43b3631c966277a66e23c68fb31529c0e7571cc70970ee1"
+        "vertices": 863,
+        "bytes": 24992,
+        "sha256": "83182338745b8913e4ae727082cbe3c30b60265d7fa41c32c91b9866dfe63cd1"
       }
     ],
     "materials": {
@@ -102,7 +102,7 @@
     "thumbnail": {
       "file": "bush-round.png",
       "sha256": "d4f6908018a4fc09daca69aa31373b10fe5fa5440ca4bc744ca00191a6af824a",
-      "key": "2ad21e05e7b31a53caf167d6f8e136b65f36702de24bc6c08730a2a49430a601"
+      "key": "cbdc996a537db0e628e1a0dc27310e5c0bfec91475903919709fafd9a8fef21e"
     }
   }
 }

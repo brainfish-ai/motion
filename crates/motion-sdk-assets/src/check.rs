@@ -49,6 +49,7 @@ pub fn check(dir: &Path, opts: &CheckOptions) -> Vec<Problem> {
     // Every manifest must parse; collect them by hand so one bad file
     // doesn't hide the rest.
     let mut assets = Vec::new();
+    let mut webps: Vec<String> = Vec::new();
     for cat in Category::ALL {
         let Ok(rd) = std::fs::read_dir(dir.join(cat.name())) else {
             continue;
@@ -61,6 +62,10 @@ pub fn check(dir: &Path, opts: &CheckOptions) -> Vec<Problem> {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             if name.ends_with(".png") {
+                continue;
+            }
+            if name.ends_with(".webp") && cat == Category::Materials {
+                webps.push(name);
                 continue;
             }
             let Some(stem) = name.strip_suffix(".asset.json") else {
@@ -135,6 +140,24 @@ pub fn check(dir: &Path, opts: &CheckOptions) -> Vec<Problem> {
         }
     }
     assets.sort_by(|a, b| a.id.cmp(&b.id));
+    for w in &webps {
+        let used = assets.iter().any(|m| match &m.source {
+            Source::Textures { files, .. } => files.values().any(|f| f.file == *w),
+            _ => false,
+        });
+        if !used {
+            p(
+                &format!("materials/{w}"),
+                "stray_file",
+                format!("{w} is not a texture of any material"),
+                "remove it, or list it in a material's `source.textures.files`".into(),
+            );
+        }
+    }
+    let library = Library {
+        assets: assets.clone(),
+        root: Some(dir.to_path_buf()),
+    };
     for m in &assets {
         let id = m.id.as_str();
         if m.description.trim().len() < 20 {
@@ -232,7 +255,119 @@ pub fn check(dir: &Path, opts: &CheckOptions) -> Vec<Problem> {
                     }
                 }
             }
+            (
+                Source::Textures {
+                    model,
+                    prompt,
+                    files,
+                    material,
+                    tile,
+                    ..
+                },
+                kind,
+            ) => {
+                if kind != Kind::Material || m.category != Category::Materials {
+                    p(
+                        id,
+                        "kind_source",
+                        "generated textures are a `material` in `materials/`".into(),
+                        "set \"kind\": \"material\" and move it to materials/".into(),
+                    );
+                }
+                if model.trim().is_empty() || prompt.trim().len() < 20 {
+                    p(
+                        id,
+                        "texture_provenance",
+                        "record the image model and the full prompt".into(),
+                        "fill `source.textures.model` and `prompt`".into(),
+                    );
+                }
+                if tile.iter().any(|t| *t <= 0.0) {
+                    p(
+                        id,
+                        "texture_tile",
+                        "tile sizes must be positive metres".into(),
+                        "set `tile` to the metres one repeat covers".into(),
+                    );
+                }
+                for (role, f) in files {
+                    match std::fs::read(dir.join("materials").join(&f.file)) {
+                        Err(e) => p(
+                            id,
+                            "texture_missing",
+                            format!("`{role}` texture {}: {e}", f.file),
+                            "run scripts/asset-textures.py for it, or restore the file".into(),
+                        ),
+                        Ok(b) if sha256::hex(&b) != f.sha256 || b.len() as u64 != f.bytes => p(
+                            id,
+                            "hash_mismatch",
+                            format!(
+                                "`{role}` texture {} does not match its sha256 and size",
+                                f.file
+                            ),
+                            "re-run scripts/asset-textures.py, which records them".into(),
+                        ),
+                        Ok(_) => {}
+                    }
+                }
+                let mut roles_ok = true;
+                for key in [
+                    "map",
+                    "emissive_map",
+                    "occlusion_map",
+                    "alpha_map",
+                    "normal_map",
+                    "metallic_roughness_map",
+                ] {
+                    if let Some(role) = material
+                        .pointer(&format!("/{key}/texture"))
+                        .and_then(|v| v.as_str())
+                    {
+                        if !files.contains_key(role) {
+                            roles_ok = false;
+                            p(
+                                id,
+                                "texture_role",
+                                format!("`{key}` names texture `{role}`, which is not in `files`"),
+                                format!(
+                                    "use one of: {}",
+                                    files.keys().cloned().collect::<Vec<_>>().join(", ")
+                                ),
+                            );
+                        }
+                    }
+                }
+                if roles_ok {
+                    if let Err(e) =
+                        serde_json::from_value::<motion_sdk_spec::Material>(material.clone())
+                    {
+                        p(
+                            id,
+                            "invalid_material",
+                            e.to_string(),
+                            "match the scene material shape (schema/scene.schema.json)".into(),
+                        );
+                    }
+                }
+            }
             _ => {}
+        }
+        if let Some(b) = &m.build {
+            for (slot, s) in &b.materials {
+                if let Some(lid) = &s.library {
+                    let ok = library
+                        .get(lid)
+                        .is_some_and(|l| matches!(l.source, Source::Textures { .. }));
+                    if !ok {
+                        p(
+                            id,
+                            "unknown_library_material",
+                            format!("slot `{slot}` names `{lid}`, which is not a library material"),
+                            "point `library` at a `materials/<name>` asset".into(),
+                        );
+                    }
+                }
+            }
         }
         // The recorded build must be what the generator makes today (this
         // is the hash check for procedural assets: same code, same bytes).
@@ -288,7 +423,7 @@ pub fn check(dir: &Path, opts: &CheckOptions) -> Vec<Problem> {
                     ),
                     _ => {}
                 }
-                if thumb::key(m).as_deref() != Some(t.key.as_str()) {
+                if thumb::key(m, &library).as_deref() != Some(t.key.as_str()) {
                     p(
                         id,
                         "thumbnail_stale",
@@ -300,14 +435,11 @@ pub fn check(dir: &Path, opts: &CheckOptions) -> Vec<Problem> {
         }
         // Placing it must give a scene that validates clean.
         if m.kind != Kind::Hdri || crate::fetch::cached(m, opts.cache).is_some() {
-            let lib = Library {
-                assets: assets.clone(),
-                root: None,
-            };
+            let lib = &library;
             let mut s = thumb::scene(m);
             let r = resolve(
                 &mut s,
-                &lib,
+                lib,
                 &ResolveOptions {
                     cache: opts.cache.map(Path::to_path_buf),
                     ..Default::default()

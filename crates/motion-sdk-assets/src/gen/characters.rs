@@ -72,18 +72,26 @@ struct Body {
     shoulder_y: f64,
 }
 
-fn body(height: f64, heads: f64, build: f64, hips_w: f64) -> Body {
+fn body(height: f64, heads: f64, build: f64, hips_w: f64, child: bool) -> Body {
     let h = height;
     let hu = h / heads;
     let mut at = [[0.0; 3]; 21];
-    let leg_x = 0.055 * h * hips_w;
-    at[HIPS] = [0.0, 0.53 * h, 0.0];
-    at[NECK] = [0.0, h - 1.25 * hu, -0.012 * h];
+    let leg_x = 0.055 * h * hips_w * if child { 1.1 } else { 1.0 };
+    // Children have shorter legs and a lower crotch for their height.
+    let (hip_y, leg_top, knee) = if child {
+        (0.5 * h, 0.485 * h, 0.265 * h)
+    } else {
+        (0.53 * h, 0.515 * h, 0.285 * h)
+    };
+    at[HIPS] = [0.0, hip_y, 0.0];
+    // A child's neck is short: the shoulders sit closer under the head.
+    let (neck_d, sh_d) = if child { (1.17, 1.3) } else { (1.22, 1.38) };
+    at[NECK] = [0.0, h - neck_d * hu, -0.012 * h];
     at[SPINE] = add(lerp(at[HIPS], at[NECK], 0.2), [0.0, 0.0, -0.005 * h]);
     at[CHEST] = add(lerp(at[HIPS], at[NECK], 0.6), [0.0, 0.0, 0.004 * h]);
     at[HEAD] = [0.0, h - 0.95 * hu, -0.004 * h];
-    let sh_y = h - 1.45 * hu;
-    let sh_x = 0.105 * h * (0.85 + 0.15 * build);
+    let sh_y = h - sh_d * hu;
+    let sh_x = if child { 0.12 } else { 0.105 } * h * (0.85 + 0.15 * build);
     // Upper arm hangs about 20 degrees out from the body (relaxed A-pose).
     let ua = 0.172 * h;
     let la = 0.155 * h;
@@ -99,13 +107,12 @@ fn body(height: f64, heads: f64, build: f64, hips_w: f64) -> Body {
         let dir2 = norm([sign * cos(tilt) * 0.85, -sin(tilt), 0.12]);
         at[hand] = add(at[la_i], mul(dir2, la));
     }
-    let knee = 0.285 * h;
     let ankle = 0.045 * h;
     for (sign, ul, ll, foot, toes) in [
         (1.0, L_UPPER_LEG, L_LOWER_LEG, L_FOOT, L_TOES),
         (-1.0, R_UPPER_LEG, R_LOWER_LEG, R_FOOT, R_TOES),
     ] {
-        at[ul] = [sign * leg_x, 0.515 * h, 0.0];
+        at[ul] = [sign * leg_x, leg_top, 0.0];
         at[ll] = [sign * leg_x * 0.92, knee, 0.006 * h];
         at[foot] = [sign * leg_x * 0.9, ankle, -0.004 * h];
         at[toes] = [sign * leg_x * 0.9, 0.012 * h, 0.085 * h];
@@ -308,7 +315,7 @@ fn ellipse(c: V3, rx: f64, rz: f64, n: usize, front_flat: f64) -> Vec<V3> {
 pub fn humanoid(p: &Params) -> Output {
     let height = p.f("height", 1.75);
     let child = p.b("child", false);
-    let heads = p.f("heads", if child { 5.8 } else { 7.4 });
+    let heads = p.f("heads", if child { 5.4 } else { 7.4 });
     let build = p.f("build", 1.0);
     let figure = p.s("figure", "male");
     let hair = p.s("hair", "short");
@@ -316,7 +323,7 @@ pub fn humanoid(p: &Params) -> Output {
     let sleeves = p.s("sleeves", "long");
     let skin = p.s("skin", "#c58c6a");
     let hips_w = if figure == "female" { 1.08 } else { 1.0 };
-    let b = body(height, heads, build, hips_w);
+    let b = body(height, heads, build, hips_w, child);
     let h = b.height;
     let hu = b.head;
     let segs = p.seg(16);
@@ -325,20 +332,30 @@ pub fn humanoid(p: &Params) -> Output {
         "skin",
         json!({"color": skin, "roughness": 0.6, "sheen": 0.2}),
     )
+    .textured("materials/skin")
     .slot_tint(
         "top",
         json!({"color": p.s("top_color", "#3f6e8c"), "roughness": 0.8, "sheen": 0.3}),
     )
+    .textured("materials/fabric-cotton")
     .slot(
         "bottom",
         json!({"color": p.s("bottom_color", "#2c3340"), "roughness": 0.85, "sheen": 0.2}),
     )
+    .textured("materials/fabric-twill")
     .slot(
         "hair",
         json!({"color": p.s("hair_color", "#2b1d14"), "roughness": 0.55, "sheen": 0.5}),
     )
+    .textured("materials/hair-strands")
     .slot("shoes", mat(&p.s("shoe_color", "#1d1b1a"), 0.5, 0.0))
-    .slot("eyes", mat("#141414", 0.2, 0.0));
+    .textured("materials/leather")
+    .slot("eyes", mat("#141414", 0.2, 0.0))
+    .slot(
+        "sclera",
+        json!({"color": "#e9e4dc", "roughness": 0.25, "clearcoat": 0.6}),
+    )
+    .slot("lips", mat("#a35f58", 0.45, 0.0));
     let r = rig(&b);
     let m = &mut o.mesh;
     let bw = b.build;
@@ -348,18 +365,34 @@ pub fn humanoid(p: &Params) -> Output {
     // and the shoulders; the pelvis band is in the bottom slot so trousers
     // read as one garment.
     let (y0, y1) = (0.475 * h, b.shoulder_y);
-    let chest = if fem { 0.016 } else { 0.0 };
-    let torso: [(f64, f64, f64); 10] = [
+    let chest = if fem && !child { 0.016 } else { 0.0 };
+    // A child's torso is rounder and wider for its height, with no waist.
+    let (girth, depth) = if child { (1.1, 1.16) } else { (1.0, 1.0) };
+    let torso: [(f64, f64, f64); 12] = [
         (0.0, 0.115 * hips_w, 0.085),
         (0.14, 0.125 * hips_w, 0.09),
         (0.26, 0.117 * hips_w, 0.085),
-        (0.38, 0.106 * if fem { 0.92 } else { 1.0 }, 0.077),
+        (0.38, 0.106 * if fem && !child { 0.92 } else { 1.0 }, 0.077),
         (0.53, 0.112, 0.082 + chest * 0.6),
         (0.68, 0.123, 0.088 + chest),
         (0.83, 0.13, 0.085),
-        (0.955, 0.122, 0.075),
-        (1.03, 0.09, 0.06),
-        (1.06, 0.035, 0.035),
+        (0.92, 0.125, 0.078),
+        (0.97, 0.115, 0.072),
+        (1.03, 0.09, 0.062),
+        (1.08, 0.062, 0.05),
+        (1.12, 0.042, 0.042),
+    ];
+    // Every surface that meets the torso shares its bones, so seams between
+    // parts stay closed when the rig bends.
+    let torso_bones = [
+        HIPS,
+        SPINE,
+        CHEST,
+        NECK,
+        L_SHOULDER,
+        R_SHOULDER,
+        L_UPPER_LEG,
+        R_UPPER_LEG,
     ];
     let n = segs + 4;
     let torso_rings: Vec<Vec<V3>> = torso
@@ -367,8 +400,8 @@ pub fn humanoid(p: &Params) -> Output {
         .map(|&(t, rx, rz)| {
             ellipse(
                 [0.0, lerpf(y0, y1, t), -0.005 * h],
-                rx * h * bw,
-                rz * h * bw,
+                rx * h * bw * girth,
+                rz * h * bw * depth,
                 n,
                 0.0,
             )
@@ -376,20 +409,16 @@ pub fn humanoid(p: &Params) -> Output {
         .collect();
     let mk = m.mark("bottom");
     rings(m, "bottom", &torso_rings[0..3], (true, false));
-    m.skin_since(mk, &weights(&b, &[HIPS, SPINE, L_UPPER_LEG, R_UPPER_LEG]));
+    m.skin_since(mk, &weights(&b, &torso_bones));
     let mk = m.mark("top");
-    rings(m, "top", &torso_rings[2..9], (false, false));
-    m.skin_since(
-        mk,
-        &weights(&b, &[HIPS, SPINE, CHEST, L_SHOULDER, R_SHOULDER, NECK]),
-    );
+    rings(m, "top", &torso_rings[2..12], (false, true));
+    m.skin_since(mk, &weights(&b, &torso_bones));
     let mk = m.mark("skin");
-    rings(m, "skin", &torso_rings[8..10], (false, true));
-    let neck_top = lerpf(y0, y1, 1.06);
+    let neck_base = lerpf(y0, y1, 0.98);
     m.tube(
         "skin",
         &[
-            [0.0, neck_top - 0.02 * h, -0.012 * h],
+            [0.0, neck_base, -0.008 * h],
             [0.0, h - 0.88 * hu, -0.006 * h],
         ],
         &|_| 0.034 * h * bw.sqrt(),
@@ -405,9 +434,12 @@ pub fn humanoid(p: &Params) -> Output {
         (R_UPPER_ARM, R_LOWER_ARM, R_HAND, -1.0),
     ] {
         let (s, e, w) = (b.at[ua], b.at[la], b.at[hand]);
-        let shoulder_in = add(s, [-sign * 0.03 * h, 0.012 * h, 0.0]);
-        let r_ua = 0.036 * h * bw;
-        let r_la = 0.028 * h * bw;
+        // The sleeve starts low and narrow inside the torso, so the trapezius
+        // rises from the deltoid to the neck instead of a ledge.
+        let shoulder_in = add(s, [-sign * 0.045 * h, -0.012 * h, 0.0]);
+        let chub = if child { 1.1 } else { 1.0 };
+        let r_ua = 0.036 * h * bw * chub;
+        let r_la = 0.028 * h * bw * chub;
         let long = sleeves == "long";
         let mk = m.mark("top");
         let sleeve_end = if long {
@@ -433,7 +465,8 @@ pub fn humanoid(p: &Params) -> Output {
             &path,
             &|t| {
                 let t2 = t * (n_path as f64 - 1.0);
-                if long {
+                let root = lerpf(0.8, 1.0, smoothstep(0.0, 1.0, t2));
+                root * if long {
                     lerpf(r_ua * 1.12, r_la * 1.08, smoothstep(1.0, 3.0, t2))
                 } else {
                     r_ua * 1.12
@@ -454,6 +487,25 @@ pub fn humanoid(p: &Params) -> Output {
                 ],
             ),
         );
+        // Deltoid: one rounded cap over the joint, so the sleeve and the
+        // torso read as a single surface.
+        let mk = m.mark("top");
+        let cap_c = add(lerp(shoulder_in, s, 0.8), [0.0, -0.008 * h, 0.0]);
+        let cap_r = r_ua * 1.1;
+        m.blob(
+            "top",
+            &Xf::at(cap_c).of(&Xf::scale([cap_r * 1.08, cap_r, cap_r])),
+            2,
+            &|_| 0.0,
+            false,
+        );
+        m.skin_since(
+            mk,
+            &weights(
+                &b,
+                &[CHEST, if sign > 0.0 { L_SHOULDER } else { R_SHOULDER }, ua],
+            ),
+        );
         let mk = m.mark("skin");
         if !long {
             m.tube(
@@ -471,7 +523,21 @@ pub fn humanoid(p: &Params) -> Output {
         let hand_c = add(w, mul(d, 0.045 * h));
         let side = norm(cross(d, [0.0, 0.0, 1.0]));
         let xf = Xf::basis(mul(side, 1.0), d, norm(cross(side, d)), hand_c);
-        m.rounded("skin", &xf, [0.022 * h, 0.09 * h, 0.045 * h], 0.01 * h, 2);
+        m.blob(
+            "skin",
+            &xf.of(&Xf::scale([0.013 * h, 0.03 * h, 0.026 * h])),
+            2,
+            &|_| 0.0,
+            false,
+        );
+        m.blob(
+            "skin",
+            &xf.of(&Xf::at([0.0, 0.035 * h, 0.0]))
+                .of(&Xf::scale([0.011 * h, 0.03 * h, 0.023 * h])),
+            2,
+            &|v| -0.15 * smoothstep(0.2, 1.0, v[1]),
+            false,
+        );
         m.rod(
             "skin",
             add(w, mul(d, 0.02 * h)),
@@ -489,9 +555,10 @@ pub fn humanoid(p: &Params) -> Output {
     ] {
         let (hip, knee, ankle) = (b.at[ul], b.at[ll], b.at[foot]);
         let top = add(hip, [-sign * 0.012 * h, 0.03 * h, 0.0]);
-        let r_th = 0.062 * h * bw * if fem { 1.05 } else { 1.0 };
-        let r_kn = 0.042 * h * bw;
-        let r_an = 0.03 * h * bw;
+        let chub = if child { 1.12 } else { 1.0 };
+        let r_th = 0.062 * h * bw * chub * if fem { 1.05 } else { 1.0 };
+        let r_kn = 0.042 * h * bw * chub;
+        let r_an = 0.03 * h * bw * chub;
         let leg_r = |t: f64| -> f64 {
             if t < 0.5 {
                 lerpf(r_th, r_kn, smoothstep(0.0, 0.5, t))
@@ -550,12 +617,25 @@ pub fn humanoid(p: &Params) -> Output {
         let mk = m.mark("shoes");
         let toe = b.at[toes];
         let shoe_c = [ankle[0], 0.03 * h, (ankle[2] + toe[2]) * 0.5 + 0.004 * h];
-        m.rounded(
+        // Sole flat on the ground, toe box rounded and lower than the heel.
+        let shoe = |v: V3| -> f64 {
+            let flat = if v[1] < -0.55 {
+                -0.55 / v[1] - 1.0
+            } else {
+                0.0
+            };
+            flat - 0.12 * smoothstep(0.2, 1.0, v[2]) * smoothstep(-0.2, 0.8, v[1])
+        };
+        m.blob(
             "shoes",
-            &Xf::at(shoe_c),
-            [0.07 * h * bw.sqrt(), 0.06 * h, 0.16 * h],
-            0.025 * h,
-            2,
+            &Xf::at(add(shoe_c, [0.0, 0.004 * h, 0.0])).of(&Xf::scale([
+                0.038 * h * bw.sqrt(),
+                0.034 * h,
+                0.085 * h,
+            ])),
+            p.sub(3),
+            &shoe,
+            false,
         );
         m.cylinder(
             "shoes",
@@ -601,7 +681,9 @@ pub fn humanoid(p: &Params) -> Output {
     let head_r = [0.37 * hu, 0.5 * hu, 0.43 * hu];
     let face = |d: V3| -> f64 {
         // Narrow the jaw and flatten the back of the skull a little.
-        let jaw = smoothstep(0.0, -0.9, d[1]) * 0.16 * (1.0 - d[2].abs() * 0.3);
+        let jaw = smoothstep(0.0, -0.9, d[1])
+            * if child { 0.07 } else { 0.16 }
+            * (1.0 - d[2].abs() * 0.3);
         let back = smoothstep(-0.2, -1.0, d[2]) * 0.05;
         -jaw - back
     };
@@ -637,16 +719,44 @@ pub fn humanoid(p: &Params) -> Output {
         );
     }
     m.skin_since(mk, &weights(&b, &[HEAD]));
+    // Eyes (white, iris), brows and lips.
+    let eye_r = if child { 0.062 } else { 0.052 } * hu;
+    let mk = m.mark("sclera");
+    for s in [-1.0, 1.0] {
+        m.sphere(
+            "sclera",
+            &Xf::at(add(hc, [s * 0.14 * hu, 0.06 * hu, 0.37 * hu])).of(&Xf::scale([eye_r; 3])),
+            10,
+            8,
+        );
+    }
+    m.skin_since(mk, &weights(&b, &[HEAD]));
     let mk = m.mark("eyes");
     for s in [-1.0, 1.0] {
         m.sphere(
             "eyes",
-            &Xf::at(add(hc, [s * 0.14 * hu, 0.06 * hu, 0.385 * hu]))
-                .of(&Xf::scale([0.042 * hu; 3])),
+            &Xf::at(add(
+                hc,
+                [s * 0.14 * hu, 0.06 * hu, 0.37 * hu + eye_r * 0.62],
+            ))
+            .of(&Xf::scale([eye_r * 0.55, eye_r * 0.55, eye_r * 0.45])),
             8,
             6,
         );
     }
+    m.skin_since(mk, &weights(&b, &[HEAD]));
+    let mk = m.mark("lips");
+    m.blob(
+        "lips",
+        &Xf::at(add(hc, [0.0, -0.24 * hu, 0.385 * hu])).of(&Xf::scale([
+            0.1 * hu,
+            0.028 * hu,
+            0.04 * hu,
+        ])),
+        2,
+        &|_| 0.0,
+        false,
+    );
     m.skin_since(mk, &weights(&b, &[HEAD]));
     let mk = m.mark("hair");
     let cap = |d: V3| -> f64 {
@@ -665,6 +775,15 @@ pub fn humanoid(p: &Params) -> Output {
         &cap,
         false,
     );
+    for s in [-1.0, 1.0] {
+        m.rod(
+            "hair",
+            add(hc, [s * 0.07 * hu, 0.15 * hu, 0.405 * hu]),
+            add(hc, [s * 0.21 * hu, 0.14 * hu, 0.36 * hu]),
+            0.014 * hu,
+            5,
+        );
+    }
     match hair.as_str() {
         "long" => {
             m.rounded(

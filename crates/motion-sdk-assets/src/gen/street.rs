@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::{glow, mat, mat_surface, Output, Params};
 use crate::math::*;
+use crate::mesh::Mesh;
 
 fn iron() -> serde_json::Value {
     mat_surface("#202428", 0.45, 0.65, "noise", 0.25)
@@ -26,6 +27,7 @@ pub fn lamp_post(p: &Params) -> Output {
     let segs = p.seg(16);
     let mut o = Output::model();
     o.slot("metal", iron())
+        .textured("materials/iron-painted")
         .slot("glass", glow("#fff1d6", &warm, 5.0));
     let m = &mut o.mesh;
     match style.as_str() {
@@ -191,7 +193,9 @@ pub fn bench(p: &Params) -> Output {
             "stucco",
             mat_surface("#a7a49d", 0.85, 0.0, "stucco", 0.05),
         )
-        .slot_like("wood", "wood", mat("#8a5a34", 0.7, 0.0));
+        .textured("materials/concrete")
+        .slot_like("wood", "wood", mat("#8a5a34", 0.7, 0.0))
+        .textured("materials/wood-oak");
         let m = &mut o.mesh;
         for x in [-len_m * 0.36, len_m * 0.36] {
             m.rounded("stone", &Xf::at([x, 0.2, 0.0]), [0.3, 0.4, 0.45], 0.03, 2);
@@ -210,7 +214,9 @@ pub fn bench(p: &Params) -> Output {
         return o;
     }
     o.slot("metal", iron())
-        .slot_like("wood", "wood", mat("#8a5a34", 0.65, 0.0));
+        .textured("materials/iron-painted")
+        .slot_like("wood", "wood", mat("#8a5a34", 0.65, 0.0))
+        .textured("materials/wood-oak");
     let m = &mut o.mesh;
     // Cast ends: leg, seat support and back post in one curve.
     for x in [-len_m * 0.42, len_m * 0.42] {
@@ -278,7 +284,8 @@ pub fn bin(p: &Params) -> Output {
             "body",
             json!({"color": "#2f5d3a", "roughness": 0.6, "metalness": 0.0}),
         )
-        .slot("rubber", mat("#161616", 0.9, 0.0));
+        .slot("rubber", mat("#161616", 0.9, 0.0))
+        .textured("materials/rubber");
         let m = &mut o.mesh;
         m.lathe(
             "body",
@@ -325,7 +332,9 @@ pub fn bin(p: &Params) -> Output {
         return o;
     }
     o.slot("metal", iron())
+        .textured("materials/iron-painted")
         .slot_like("wood", "wood", mat("#7a5232", 0.7, 0.0))
+        .textured("materials/wood-oak")
         .slot("liner", mat("#151515", 0.8, 0.2));
     let m = &mut o.mesh;
     let r = 0.27;
@@ -436,6 +445,7 @@ pub fn sign(p: &Params) -> Output {
         _ => "#1c3d2b",
     };
     o.slot("metal", mat("#9a9c9e", 0.35, 0.85))
+        .textured("materials/steel-galvanised")
         .slot("face", mat(face, 0.5, 0.05))
         .slot(
             "trim",
@@ -536,8 +546,10 @@ pub fn bicycle(p: &Params) -> Output {
     let mut o = Output::model();
     o.slot_tint("frame", mat("#2f6f8f", 0.35, 0.3))
         .slot("rubber", mat("#141414", 0.85, 0.0))
+        .textured("materials/rubber")
         .slot("metal", mat("#b9bcc0", 0.25, 0.95))
-        .slot("leather", mat("#4a2c1a", 0.6, 0.0));
+        .slot("leather", mat("#4a2c1a", 0.6, 0.0))
+        .textured("materials/leather");
     let segs = p.seg(24);
     let m = &mut o.mesh;
     let r = 0.34;
@@ -694,172 +706,759 @@ pub fn bicycle(p: &Params) -> Output {
     o
 }
 
-/// Car. `body`: `sedan`, `hatch` or `van`.
+/// Car. `body`: `sedan`, `hatch` or `van`. A lofted body with wheel arches
+/// and a glasshouse whose windows open onto a cabin (seats, dashboard,
+/// steering wheel); lamps, grille and alloys come from the car-details sheet.
 pub fn car(p: &Params) -> Output {
     let body = p.s("body", "sedan");
     let mut o = Output::model();
-    o.slot_tint("paint", json!({"color": "#6d1f24", "roughness": 0.3, "metalness": 0.5, "clearcoat": 1.0, "clearcoat_roughness": 0.08}))
-        .slot("glass", json!({"color": "#141a20", "roughness": 0.05, "metalness": 0.6}))
-        .slot("rubber", mat("#131313", 0.85, 0.0))
+    o.slot_tint("paint", json!({"color": "#6d1f24", "roughness": 0.28, "metalness": 0.45, "clearcoat": 1.0, "clearcoat_roughness": 0.05}))
+        .slot("glass", json!({"color": "#0b1014", "roughness": 0.02, "metalness": 0.0, "specular": 1.0, "opacity": 0.72, "double_sided": true}))
+        .slot("rubber", mat("#1a1a1a", 0.9, 0.0))
+        .textured("materials/rubber")
         .slot("chrome", mat("#c9ccd0", 0.15, 1.0))
-        .slot("lamp_front", glow("#fffaf0", "#fff4dc", 2.0))
-        .slot("lamp_rear", glow("#5a0d0d", "#ff2a1a", 1.2))
-        .slot("trim", mat("#1d1f22", 0.6, 0.1));
-    let (l, w, roof_h, cabin) = match body.as_str() {
-        "van" => (4.9, 1.95, 1.95, (-2.3, 1.45)),
-        "hatch" => (4.0, 1.75, 1.48, (-1.8, 0.95)),
-        _ => (4.6, 1.8, 1.42, (-1.35, 0.95)),
-    };
-    let segs = p.seg(20);
-    let wheel_r = if body == "van" { 0.36 } else { 0.33 };
+        .slot("lamp_front", json!({"color": "#ffffff", "roughness": 0.15, "emissive": "#fff4e0", "emissive_intensity": 1.2, "emissive_map": {"texture": "albedo"}}))
+        .textured("materials/car-details")
+        .slot("lamp_rear", json!({"color": "#ffffff", "roughness": 0.2, "emissive": "#ff6050", "emissive_intensity": 0.8, "emissive_map": {"texture": "albedo"}}))
+        .textured("materials/car-details")
+        .slot("details", json!({"color": "#ffffff", "roughness": 0.4, "clearcoat": 0.6}))
+        .textured("materials/car-details")
+        .slot("trim", mat("#16181b", 0.55, 0.05))
+        .slot("interior", mat("#3a3b3e", 0.95, 0.0))
+        .textured("materials/fabric-twill")
+        .slot("seats", mat("#4a3a30", 0.6, 0.0))
+        .textured("materials/leather");
+    let b = CarBody::new(&body);
     let m = &mut o.mesh;
-    // Lower body: an extruded side profile, rounded by a bevel pass of
-    // smaller boxes would cost triangles; a profile reads better.
-    let hl = l * 0.5;
-    let sill = 0.28;
-    let belt = if body == "van" { 1.05 } else { 0.92 };
-    let side: Vec<[f64; 2]> = vec![
-        [-hl, sill + 0.1],
-        [-hl + 0.05, sill],
-        [hl - 0.08, sill],
-        [hl, sill + 0.12],
-        [hl + 0.02, belt - 0.2],
-        [hl - 0.15, belt - 0.05],
-        [hl - 0.6, belt],
-        [-hl + 0.3, belt + 0.02],
-        [-hl + 0.02, belt - 0.05],
-    ];
-    m.extrude("paint", &Xf::at([0.0, 0.0, -w * 0.5]), &side, w);
-    // Cabin: glass band with a painted roof.
-    let (c0, c1) = (cabin.0, cabin.1);
-    let gw = w - 0.16;
-    let glass: Vec<[f64; 2]> = vec![
-        [c0, belt],
-        [c1 + 0.55, belt],
-        [c1, roof_h - 0.06],
-        [c0 + 0.25, roof_h - 0.06],
-    ];
-    m.extrude("glass", &Xf::at([0.0, 0.0, -gw * 0.5]), &glass, gw);
-    m.rounded(
-        "paint",
-        &Xf::at([(c0 + 0.25 + c1) * 0.5, roof_h - 0.03, 0.0]),
-        [c1 - c0 - 0.2, 0.07, gw + 0.02],
-        0.03,
-        2,
-    );
-    // Pillars.
-    for z in [-gw * 0.5 - 0.005, gw * 0.5 + 0.005] {
-        m.bar(
-            "paint",
-            [c1 + 0.55, belt, z],
-            [c1, roof_h - 0.06, z],
-            0.07,
-            0.02,
-        );
-        m.bar(
-            "paint",
-            [c0, belt, z],
-            [c0 + 0.25, roof_h - 0.06, z],
-            0.12,
-            0.02,
-        );
-        let mid = (c0 + c1) * 0.5 + 0.1;
-        m.bar(
-            "trim",
-            [mid, belt, z],
-            [mid - 0.03, roof_h - 0.06, z],
-            0.06,
-            0.02,
-        );
+    let (hl, w) = (b.l * 0.5, b.w);
+
+    // Lower body: superellipse sections lofted nose to tail, closed by flat
+    // fascias. Its lid inside the glasshouse is the cabin floor you see.
+    let n_x = p.seg(76);
+    let n_s = p.seg(32);
+    let xe = hl * 0.995;
+    let xs: Vec<f64> = (0..=n_x)
+        .map(|i| xe - 2.0 * xe * i as f64 / n_x as f64)
+        .collect();
+    let rows: Vec<Vec<V3>> = xs
+        .iter()
+        .map(|&x| {
+            let (yb, yt, a) = (b.bottom(x), b.top(x), b.half_width(x));
+            (0..n_s)
+                .map(|j| {
+                    let t = TAU * j as f64 / n_s as f64;
+                    let (z, y) = superellipse(t, CarBody::N);
+                    [x, (yb + yt) * 0.5 + (yt - yb) * 0.5 * y, a * z]
+                })
+                .collect()
+        })
+        .collect();
+    let cabin = (b.xr0 + 0.04, b.xw0 - 0.06);
+    let lid = |i: usize, j: usize| -> Option<&'static str> {
+        let c = |ii: usize, jj: usize| rows[ii][jj % n_s];
+        let q = [c(i, j), c(i + 1, j), c(i + 1, j + 1), c(i, j + 1)];
+        let x = q.iter().map(|v| v[0]).sum::<f64>() * 0.25;
+        let z = q.iter().map(|v| v[2]).sum::<f64>() * 0.25;
+        let y = q.iter().map(|v| v[1]).sum::<f64>() * 0.25;
+        let inside = x > cabin.0 && x < cabin.1 && z.abs() < b.half_width(x) - 0.1;
+        Some(if inside && y > b.top(x) - 0.06 {
+            "interior"
+        } else {
+            "paint"
+        })
+    };
+    m.grid(&rows, true, false, &lid);
+    for (k, &x) in [xs[0], xs[n_x]].iter().enumerate() {
+        let ring = &rows[if k == 0 { 0 } else { n_x }];
+        let s = if k == 0 { 1.0 } else { -1.0 };
+        let c = [x, (b.bottom(x) + b.top(x)) * 0.5, 0.0];
+        let part = m.part("paint");
+        let ci = part.vert(c, [s, 0.0, 0.0]);
+        let vs: Vec<u32> = ring.iter().map(|&v| part.vert(v, [s, 0.0, 0.0])).collect();
+        for j in 0..n_s {
+            let (a, bb) = (vs[j], vs[(j + 1) % n_s]);
+            if k == 0 {
+                part.tri(ci, bb, a);
+            } else {
+                part.tri(ci, a, bb);
+            }
+        }
     }
-    // Wheels with arches, bumpers, lamps, mirrors and handles.
-    let axle = hl - 0.85;
-    for x in [-axle, axle] {
-        for z in [-w * 0.5 + 0.12, w * 0.5 - 0.12] {
-            let s = z.signum();
-            let c = [x, wheel_r, z];
-            m.cylinder(
+
+    // Glasshouse: windscreen, roof and rear screen lofted over the belt;
+    // window quads are glass, pillars and roof paint.
+    let ns = 8;
+    let half = 6;
+    let n_g = p.seg(96);
+    let gx = b.glasshouse_stations(n_g);
+    let mut tags: Vec<char> = Vec::new();
+    tags.extend(std::iter::repeat_n('S', ns));
+    tags.extend(std::iter::repeat_n('C', 3));
+    tags.extend(std::iter::repeat_n('R', half));
+    let right = tags.clone();
+    tags.extend(right.iter().rev());
+    let grows: Vec<Vec<V3>> = gx
+        .iter()
+        .map(|&x| b.glasshouse_section(x, ns, half))
+        .collect();
+    let glass_at = |i: usize, j: usize| -> Option<&'static str> {
+        let q = [
+            grows[i][j],
+            grows[i + 1][j],
+            grows[i + 1][j + 1],
+            grows[i][j + 1],
+        ];
+        let x = q.iter().map(|v| v[0]).sum::<f64>() * 0.25;
+        let y = q.iter().map(|v| v[1]).sum::<f64>() * 0.25;
+        let z = q.iter().map(|v| v[2]).sum::<f64>() * 0.25;
+        Some(if b.is_glass(tags[j], x, y, z) {
+            "glass"
+        } else {
+            "paint"
+        })
+    };
+    m.grid(&grows, false, false, &glass_at);
+
+    // Wheels: rounded tyres, alloy faces, arch liners and a closed wheel well.
+    let r = b.wheel_r;
+    let tw = 0.22;
+    let segs = p.seg(40);
+    for xa in b.axles() {
+        for s in [-1.0, 1.0] {
+            let zc = s * (w * 0.5 - 0.03 - tw * 0.5);
+            let rim = r * 0.64;
+            let hw = tw * 0.5;
+            m.lathe(
                 "rubber",
-                &Xf::at(add(c, [0.0, 0.0, -0.11 * s])).of(&Xf::rot_x(90.0 * s)),
-                wheel_r,
-                wheel_r,
-                0.22,
-                segs * 2,
-            );
-            m.cylinder(
-                "chrome",
-                &Xf::at(add(c, [0.0, 0.0, 0.11 * s])).of(&Xf::rot_x(90.0 * s)),
-                wheel_r * 0.62,
-                wheel_r * 0.55,
-                0.015,
+                &Xf::at([xa, r, zc]).of(&Xf::rot_x(90.0)),
+                &[
+                    (rim, -hw + 0.012),
+                    (r - 0.035, -hw),
+                    (r - 0.008, -hw + 0.025),
+                    (r, -hw + 0.06),
+                    (r, hw - 0.06),
+                    (r - 0.008, hw - 0.025),
+                    (r - 0.035, hw),
+                    (rim, hw - 0.012),
+                ],
                 segs,
             );
-            m.cylinder(
-                "trim",
-                &Xf::at(add(c, [0.0, 0.0, 0.112 * s])).of(&Xf::rot_x(90.0 * s)),
-                wheel_r * 0.15,
-                wheel_r * 0.12,
-                0.012,
-                8,
-            );
+            wheel_face(m, [xa, r, zc + s * (hw - 0.02)], s, rim * 1.02, segs);
+            wheel_face(m, [xa, r, zc - s * (hw - 0.02)], -s, rim * 0.9, 8);
+            let rr = r + 0.055;
+            let liner: Vec<Vec<V3>> = (0..=12)
+                .map(|k| {
+                    let t = std::f64::consts::PI * k as f64 / 12.0;
+                    let (cx, cy) = (xa + rr * t.cos(), r + rr * t.sin());
+                    vec![
+                        [cx, cy, s * (w * 0.5 - 0.3)],
+                        [cx, cy, s * (w * 0.5 + 0.005)],
+                    ]
+                })
+                .collect();
+            m.grid(&liner, false, s < 0.0, &|_, _| Some("trim"));
         }
-        m.cylinder(
+        m.block(
             "trim",
-            &Xf::at([x, wheel_r, -w * 0.5 - 0.01]).of(&Xf::rot_x(90.0)),
-            wheel_r + 0.06,
-            wheel_r + 0.06,
-            w + 0.02,
-            segs,
+            [xa, (0.18 + r + 0.3) * 0.5, 0.0],
+            [0.62, r + 0.12, w - 0.6],
         );
     }
-    m.rounded(
-        "trim",
-        &Xf::at([hl - 0.02, sill + 0.08, 0.0]),
-        [0.12, 0.18, w - 0.04],
-        0.05,
-        2,
-    );
-    m.rounded(
-        "trim",
-        &Xf::at([-hl + 0.02, sill + 0.1, 0.0]),
-        [0.12, 0.2, w - 0.04],
-        0.05,
-        2,
-    );
-    for z in [-w * 0.5 + 0.22, w * 0.5 - 0.22] {
-        m.rounded(
+
+    // Fascias: lamps and grille from the details sheet, bumpers and sills.
+    let front = [xe + 0.004, 0.0, 0.0];
+    let (fy0, fy1) = (b.bottom(xe), b.top(xe));
+    let (ry0, ry1) = (b.bottom(-xe), b.top(-xe));
+    let cap = b.half_width(xe);
+    for s in [-1.0, 1.0] {
+        let (y0, y1) = (
+            lerpf(fy0, fy1, 0.55),
+            lerpf(fy0, fy1, if b.van { 0.86 } else { 0.93 }),
+        );
+        let z = [s * cap * 0.42, s * (b.side_z(xe - 0.2, y0) - 0.01)];
+        wrap_decal(
+            m,
+            &b,
             "lamp_front",
-            &Xf::at([hl + 0.005, belt - 0.22, z]),
-            [0.05, 0.1, 0.3],
-            0.02,
-            1,
+            1.0,
+            z,
+            [y0, y1],
+            [0.0, 0.08, 0.5, 0.42],
         );
-        m.rounded(
+        let (y0, y1) = if b.van {
+            (lerpf(ry0, ry1, 0.25), lerpf(ry0, ry1, 0.85))
+        } else {
+            (lerpf(ry0, ry1, 0.52), lerpf(ry0, ry1, 0.88))
+        };
+        let inner = if b.van { cap * 0.8 } else { cap * 0.45 };
+        let z = [s * inner, s * (b.side_z(-xe + 0.18, y0) - 0.01)];
+        wrap_decal(
+            m,
+            &b,
             "lamp_rear",
-            &Xf::at([-hl - 0.005, belt - 0.15, z]),
-            [0.05, 0.14, 0.26],
-            0.02,
-            1,
+            -1.0,
+            z,
+            [y0, y1],
+            [0.5, 0.03, 1.0, 0.47],
         );
-        let s = z.signum();
+    }
+    let gy = lerpf(fy0, fy1, 0.3);
+    decal(
+        m,
+        "details",
+        front,
+        1.0,
+        0.0,
+        gy,
+        cap * 0.9,
+        0.11,
+        [0.02, 0.55, 0.48, 0.7],
+    );
+    for (x, d) in [(xe, 1.0), (-xe, -1.0)] {
+        let y = b.bottom(x) + 0.04;
         m.rounded(
-            "paint",
-            &Xf::at([c1 + 0.4, belt + 0.06, (w * 0.5 + 0.08) * s]),
-            [0.14, 0.09, 0.12],
+            "trim",
+            &Xf::at([x + d * 0.01, y, 0.0]),
+            [0.08, 0.09, cap * 2.0 - 0.06],
             0.03,
-            1,
+            2,
         );
-        for hx in [c1 + 0.15, (c0 + c1) * 0.5 - 0.2] {
-            m.block(
+    }
+    for s in [-1.0, 1.0] {
+        let (x0, x1) = (b.axles()[1] + r + 0.1, b.axles()[0] - r - 0.1);
+        m.bar(
+            "trim",
+            [x0, 0.27, s * (w * 0.5 - 0.02)],
+            [x1, 0.27, s * (w * 0.5 - 0.02)],
+            0.05,
+            0.04,
+        );
+    }
+
+    // Doors: shut lines, handles and mirrors.
+    for x in b.door_lines() {
+        for s in [-1.0, 1.0] {
+            let pts: Vec<V3> = (0..=6)
+                .map(|k| {
+                    let y = lerpf(b.bottom(x) + 0.04, b.top(x) - 0.02, k as f64 / 6.0);
+                    [x, y, s * (b.side_z(x, y) + 0.002)]
+                })
+                .collect();
+            for seg in pts.windows(2) {
+                m.bar("trim", seg[0], seg[1], 0.006, 0.002);
+            }
+        }
+    }
+    for x in b.handles() {
+        for s in [-1.0, 1.0] {
+            let y = b.top(x) - 0.09;
+            m.rounded(
                 "chrome",
-                [hx, belt - 0.08, (w * 0.5 + 0.003) * s],
-                [0.14, 0.025, 0.02],
+                &Xf::at([x, y, s * (b.side_z(x, y) + 0.008)]),
+                [0.13, 0.022, 0.016],
+                0.008,
+                1,
             );
         }
     }
-    m.block("chrome", [hl + 0.02, sill + 0.28, 0.0], [0.03, 0.12, 0.6]);
-    m.block("trim", [hl + 0.025, sill + 0.28, 0.0], [0.02, 0.09, 0.55]);
+    for s in [-1.0, 1.0] {
+        let x = b.xw0 - 0.14;
+        let y = b.top(x) + 0.1;
+        let z = s * (b.half_width(x) + 0.06);
+        m.rounded("paint", &Xf::at([x, y, z]), [0.1, 0.1, 0.17], 0.035, 2);
+        m.block("glass", [x - 0.051, y, z], [0.004, 0.08, 0.14]);
+        m.bar(
+            "trim",
+            [x, y - 0.03, z * 0.88],
+            [x + 0.02, y - 0.04, s * (b.half_width(x) - 0.04)],
+            0.04,
+            0.03,
+        );
+    }
+
+    // Cabin: dashboard, steering wheel, seats.
+    let floor = b.top((b.xw0 + b.xr0) * 0.5);
+    let dash_x = b.xw0 - 0.28;
+    m.rounded(
+        "trim",
+        &Xf::at([dash_x, floor + 0.05, 0.0]),
+        [0.42, 0.16, w - 0.34],
+        0.06,
+        2,
+    );
+    m.torus(
+        "trim",
+        &Xf::at([dash_x - 0.3, floor + 0.17, -0.36]).of(&Xf::rot_z(62.0)),
+        0.18,
+        0.018,
+        p.seg(24),
+        6,
+    );
+    m.rod(
+        "trim",
+        [dash_x - 0.3, floor + 0.17, -0.36],
+        [dash_x - 0.12, floor + 0.08, -0.36],
+        0.025,
+        6,
+    );
+    let headroom = b.h - floor;
+    let back_h = (headroom * 0.55).min(0.36);
+    let rows_x: Vec<(f64, &[f64])> = if b.van {
+        vec![(b.xw0 - 0.95, &[-0.4, 0.42])]
+    } else {
+        vec![
+            (b.xw0 - 0.9, &[-0.37, 0.37]),
+            (b.xw0 - 1.75, &[-0.4, 0.0, 0.4]),
+        ]
+    };
+    for (x, zs) in rows_x {
+        if x < b.xr0 + 0.25 {
+            continue;
+        }
+        for &z in zs {
+            let wseat = if zs.len() == 3 { 0.4 } else { 0.5 };
+            let base = [x, floor + back_h * 0.5 - 0.06, z];
+            m.rounded(
+                "seats",
+                &Xf::at(base).of(&Xf::rot_z(12.0)),
+                [0.13, back_h + 0.1, wseat],
+                0.05,
+                2,
+            );
+            m.rounded(
+                "seats",
+                &Xf::at([x + 0.3, floor - 0.02, z]),
+                [0.5, 0.1, wseat],
+                0.04,
+                2,
+            );
+            if zs.len() == 2 {
+                m.rounded(
+                    "seats",
+                    &Xf::at([x - 0.04, floor + back_h + 0.1, z]),
+                    [0.09, 0.16, 0.26],
+                    0.04,
+                    2,
+                );
+            }
+        }
+    }
     o
+}
+
+/// Proportions of a car body, nose at +x.
+struct CarBody {
+    van: bool,
+    l: f64,
+    w: f64,
+    h: f64,
+    wheel_r: f64,
+    /// Belt height, nose and tail top.
+    belt: f64,
+    nose: f64,
+    tail: f64,
+    /// Windscreen base and top, rear screen top and base.
+    xw0: f64,
+    xw1: f64,
+    xr1: f64,
+    xr0: f64,
+    axle: (f64, f64),
+    tumble: f64,
+}
+
+impl CarBody {
+    const N: f64 = 6.5;
+
+    fn new(body: &str) -> CarBody {
+        match body {
+            "van" => CarBody {
+                van: true,
+                l: 4.9,
+                w: 1.95,
+                h: 1.95,
+                wheel_r: 0.36,
+                belt: 1.02,
+                nose: 0.98,
+                tail: 1.04,
+                xw0: 1.85,
+                xw1: 1.12,
+                xr1: -2.36,
+                xr0: -2.4,
+                axle: (1.55, -1.62),
+                tumble: 0.07,
+            },
+            "hatch" => CarBody {
+                van: false,
+                l: 4.0,
+                w: 1.75,
+                h: 1.5,
+                wheel_r: 0.33,
+                belt: 0.95,
+                nose: 0.77,
+                tail: 0.97,
+                xw0: 0.8,
+                xw1: 0.02,
+                xr1: -1.42,
+                xr0: -1.86,
+                axle: (1.27, -1.25),
+                tumble: 0.15,
+            },
+            _ => CarBody {
+                van: false,
+                l: 4.6,
+                w: 1.8,
+                h: 1.45,
+                wheel_r: 0.33,
+                belt: 0.95,
+                nose: 0.76,
+                tail: 0.93,
+                xw0: 0.95,
+                xw1: 0.12,
+                xr1: -0.98,
+                xr0: -1.58,
+                axle: (1.4, -1.42),
+                tumble: 0.17,
+            },
+        }
+    }
+
+    fn axles(&self) -> [f64; 2] {
+        [self.axle.0, self.axle.1]
+    }
+
+    fn half_width(&self, x: f64) -> f64 {
+        let e = if self.van { 14.0 } else { 10.0 };
+        let t = (x.abs() / (self.l * 0.5)).min(1.0);
+        self.w * 0.5 * (1.0 - t.powf(e)).max(0.0).powf(1.0 / e)
+    }
+
+    fn bottom(&self, x: f64) -> f64 {
+        let t = x.abs() / (self.l * 0.5);
+        let mut y = 0.25 + 0.1 * smoothstep(0.8, 1.0, t);
+        let rr = self.wheel_r + 0.055;
+        for xa in self.axles() {
+            let d = x - xa;
+            if d.abs() < rr {
+                y = y.max(self.wheel_r + (rr * rr - d * d).sqrt());
+            }
+        }
+        y
+    }
+
+    fn top(&self, x: f64) -> f64 {
+        let hl = self.l * 0.5;
+        let cowl = self.belt - 0.02;
+        let deck = self.belt + 0.02;
+        let y = if x > self.xw0 {
+            let t = ((hl - x) / (hl - self.xw0)).clamp(0.0, 1.0);
+            lerpf(self.nose, cowl, 1.0 - (1.0 - t).powi(2))
+        } else if x > self.xr0 {
+            lerpf(deck, cowl, (x - self.xr0) / (self.xw0 - self.xr0))
+        } else {
+            let t = ((self.xr0 - x) / (self.xr0 + hl)).clamp(0.0, 1.0);
+            lerpf(deck, self.tail, t * t)
+        };
+        y - 0.06 * smoothstep(0.9, 1.0, x.abs() / hl).powi(2)
+    }
+
+    /// Body side at height `y` (the lower body's superellipse).
+    fn side_z(&self, x: f64, y: f64) -> f64 {
+        let (yb, yt) = (self.bottom(x), self.top(x));
+        let (c, h) = ((yb + yt) * 0.5, (yt - yb) * 0.5);
+        let v = ((y - c) / h).abs().min(1.0);
+        self.half_width(x) * (1.0 - v.powf(Self::N)).max(0.0).powf(1.0 / Self::N)
+    }
+
+    /// Height of the lower body's top at `z`.
+    fn top_at(&self, x: f64, z: f64) -> f64 {
+        let (yb, yt) = (self.bottom(x), self.top(x));
+        let (c, h) = ((yb + yt) * 0.5, (yt - yb) * 0.5);
+        let u = (z / self.half_width(x)).abs().min(1.0);
+        c + h * (1.0 - u.powf(Self::N)).max(0.0).powf(1.0 / Self::N)
+    }
+
+    /// Where the nose (`dir` 1) or tail (-1) surface is at height `y`, `z`
+    /// from the centre line.
+    fn surface_x(&self, dir: f64, y: f64, z: f64) -> f64 {
+        let xe = self.l * 0.5 * 0.995;
+        if self.side_z(dir * xe, y) >= z {
+            return dir * xe;
+        }
+        let (mut lo, mut hi) = (0.0, xe);
+        for _ in 0..40 {
+            let mid = (lo + hi) * 0.5;
+            if self.side_z(dir * mid, y) >= z {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        dir * lo
+    }
+
+    fn glass_z(&self, x: f64) -> f64 {
+        self.half_width(x) - 0.08
+    }
+
+    fn glass_base(&self, x: f64) -> f64 {
+        self.top_at(x, self.glass_z(x)) - 0.006
+    }
+
+    /// Roof line: windscreen, roof and rear screen.
+    fn roof(&self, x: f64) -> f64 {
+        let crest = |t: f64| 1.0 - (1.0 - t.clamp(0.0, 1.0)).powf(1.6);
+        let top = self.h - 0.025;
+        let y = if x >= self.xw1 {
+            lerpf(
+                self.glass_base(self.xw0),
+                top,
+                crest((self.xw0 - x) / (self.xw0 - self.xw1)),
+            )
+        } else if x >= self.xr1 {
+            let m = (self.xw1 + self.xr1) * 0.5;
+            let hs = (self.xw1 - self.xr1) * 0.5;
+            top - 0.015 * ((x - m) / hs).powi(2)
+        } else {
+            lerpf(
+                self.glass_base(self.xr0),
+                top - 0.015,
+                crest((x - self.xr0) / (self.xr1 - self.xr0)),
+            )
+        };
+        if x > self.xw0 || x < self.xr0 {
+            self.glass_base(x)
+        } else {
+            y.max(self.glass_base(x))
+        }
+    }
+
+    /// Stations from windscreen base to rear screen base, spaced by length
+    /// along the roof line.
+    fn glasshouse_stations(&self, n: usize) -> Vec<f64> {
+        let fine = 600;
+        let at = |k: usize| self.xw0 - (self.xw0 - self.xr0) * k as f64 / fine as f64;
+        let mut acc = vec![0.0];
+        for k in 1..=fine {
+            let (x0, x1) = (at(k - 1), at(k));
+            let dy = self.roof(x1) - self.roof(x0);
+            let last = acc[k - 1];
+            acc.push(last + ((x1 - x0).powi(2) + dy * dy).sqrt());
+        }
+        let total = acc[fine];
+        (0..=n)
+            .map(|i| {
+                let s = total * i as f64 / n as f64;
+                let k = acc.partition_point(|&a| a < s).clamp(1, fine);
+                let f = (s - acc[k - 1]) / (acc[k] - acc[k - 1]).max(1e-12);
+                lerpf(at(k - 1), at(k), f)
+            })
+            .collect()
+    }
+
+    /// One glasshouse section, +z base over the roof to the -z base.
+    fn glasshouse_section(&self, x: f64, ns: usize, half: usize) -> Vec<V3> {
+        let (zg, yg, yr) = (self.glass_z(x), self.glass_base(x), self.roof(x));
+        let span = (yr - yg).max(0.0);
+        let rc = (span * 0.45).min(0.07);
+        let zt = zg - self.tumble * span / (self.h - self.belt);
+        let mut right = Vec::new();
+        for k in 0..=ns {
+            let t = k as f64 / ns as f64;
+            right.push([x, lerpf(yg, yr - rc, t), lerpf(zg, zt, t)]);
+        }
+        for k in 1..=3 {
+            let a = (std::f64::consts::FRAC_PI_2 * k as f64 / 3.0).min(std::f64::consts::FRAC_PI_2);
+            right.push([x, yr - rc + rc * a.sin(), zt - rc + rc * a.cos()]);
+        }
+        let z0 = zt - rc;
+        for k in 1..=half {
+            let z = z0 * (1.0 - k as f64 / half as f64);
+            let u = z / z0.max(1e-6);
+            right.push([x, yr + 0.02 * (1.0 - u * u) * (span / 0.5).min(1.0), z]);
+        }
+        let mut row = right.clone();
+        row.extend(right.iter().rev().skip(1).map(|v| [v[0], v[1], -v[2]]));
+        row
+    }
+
+    fn b_pillar(&self) -> f64 {
+        if self.van {
+            self.xw1 - 0.9
+        } else {
+            (self.xw1 + self.xr1) * 0.5 + 0.08
+        }
+    }
+
+    fn is_glass(&self, tag: char, x: f64, y: f64, z: f64) -> bool {
+        let yg = self.glass_base(x);
+        match tag {
+            'S' => {
+                let c_off = if self.van { 0.08 } else { 0.17 };
+                let inside = y > yg + 0.045
+                    && y < self.roof(x) - 0.075
+                    && self.roof(x + 0.1) - y > 0.03
+                    && self.roof(x - c_off) - y > 0.03;
+                let pillar = (x - self.b_pillar()).abs() < 0.045;
+                inside && !pillar && (!self.van || x > self.b_pillar())
+            }
+            'R' if x > self.xw1 - 0.01 => y > yg + 0.025,
+            'R' if x < self.xr1 + 0.01 => {
+                if self.van {
+                    y > self.belt + 0.25 && z.abs() > 0.03
+                } else {
+                    y > yg + 0.05
+                }
+            }
+            _ => false,
+        }
+    }
+
+    fn door_lines(&self) -> Vec<f64> {
+        let bp = self.b_pillar();
+        if self.van {
+            vec![self.xw0 - 0.08, bp, bp - 1.1]
+        } else {
+            vec![self.xw0 - 0.08, bp, self.xr1 + 0.06]
+        }
+    }
+
+    fn handles(&self) -> Vec<f64> {
+        let bp = self.b_pillar();
+        if self.van {
+            vec![bp - 0.15, bp - 1.25]
+        } else {
+            vec![bp - 0.18, self.xr1 + 0.2]
+        }
+    }
+}
+
+/// `(cos, sin)` of a superellipse with exponent `n` at angle `t`.
+fn superellipse(t: f64, n: f64) -> (f64, f64) {
+    let f = |v: f64| v.signum() * v.abs().powf(2.0 / n);
+    (f(t.cos()), f(t.sin()))
+}
+
+/// A flat card on a fascia facing `dir` along x, mapped to the region
+/// `[u0, v0, u1, v1]` of the details sheet.
+#[allow(clippy::too_many_arguments)]
+fn decal(
+    m: &mut Mesh,
+    slot: &str,
+    at: V3,
+    dir: f64,
+    zc: f64,
+    yc: f64,
+    w: f64,
+    h: f64,
+    uv: [f64; 4],
+) {
+    let (hw, hh) = (w * 0.5, h * 0.5);
+    let x = at[0];
+    // Seen from outside: left edge is +z at the nose, -z at the tail.
+    let (zl, zr) = (zc + dir * hw, zc - dir * hw);
+    m.quad_uv(
+        slot,
+        [
+            [x, yc - hh, zl],
+            [x, yc - hh, zr],
+            [x, yc + hh, zr],
+            [x, yc + hh, zl],
+        ],
+        [
+            [uv[0], uv[3]],
+            [uv[2], uv[3]],
+            [uv[2], uv[1]],
+            [uv[0], uv[1]],
+        ],
+        false,
+    );
+}
+
+/// A decal following the nose (`dir` 1) or tail (-1) from `z[0]` to `z[1]`
+/// between heights `y`, mapped to `[u0, v0, u1, v1]` of the details sheet.
+fn wrap_decal(
+    m: &mut Mesh,
+    b: &CarBody,
+    slot: &str,
+    dir: f64,
+    z: [f64; 2],
+    y: [f64; 2],
+    uv: [f64; 4],
+) {
+    let n = 10;
+    let mut cols: Vec<[V3; 2]> = Vec::new();
+    for k in 0..=n {
+        let zk = lerpf(z[0], z[1], k as f64 / n as f64);
+        cols.push([y[0], y[1]].map(|yy| {
+            let x = b.surface_x(dir, yy, zk.abs());
+            [x, yy, zk]
+        }));
+    }
+    let part = m.part(slot);
+    let mut idx = Vec::new();
+    for (k, c) in cols.iter().enumerate() {
+        let a = cols[k.saturating_sub(1)][0];
+        let bb = cols[(k + 1).min(n)][0];
+        let t = sub(bb, a);
+        let nrm = norm(cross([0.0, 1.0, 0.0], t));
+        let nrm = if dot(nrm, [dir, 0.0, 0.0]) < 0.0 {
+            mul(nrm, -1.0)
+        } else {
+            nrm
+        };
+        // Seen from outside the outer end of the lamp is on the image's left
+        // on the driver's right, so mirror the sheet on one side.
+        let f = k as f64 / n as f64;
+        let flip = (z[1] > 0.0) == (dir > 0.0);
+        let u = if flip {
+            lerpf(uv[2], uv[0], f)
+        } else {
+            lerpf(uv[0], uv[2], f)
+        };
+        let lo = part.vert_uv(add(c[0], mul(nrm, 0.004)), nrm, [u, uv[3]]);
+        let hi = part.vert_uv(add(c[1], mul(nrm, 0.004)), nrm, [u, uv[1]]);
+        idx.push((lo, hi));
+    }
+    let up = [0.0, 1.0, 0.0];
+    let t = sub(cols[n][0], cols[0][0]);
+    let facing = dot(cross(t, up), [dir, 0.0, 0.0]) > 0.0;
+    for k in 0..n {
+        let ((a, b0), (c, d)) = (idx[k], idx[k + 1]);
+        if facing {
+            part.tri(a, c, d);
+            part.tri(a, d, b0);
+        } else {
+            part.tri(a, d, c);
+            part.tri(a, b0, d);
+        }
+    }
+}
+
+/// An alloy face (a disc mapped onto the wheel on the details sheet) facing
+/// `s` along z.
+fn wheel_face(m: &mut Mesh, c: V3, s: f64, r: f64, segs: usize) {
+    let (cu, cv, ru) = (0.746, 0.742, 0.2);
+    let n = [0.0, 0.0, s];
+    let part = m.part("details");
+    let ci = part.vert_uv(c, n, [cu, cv]);
+    let ring: Vec<u32> = (0..=segs)
+        .map(|k| {
+            let a = TAU * k as f64 / segs as f64;
+            let (ca, sa) = (a.cos(), a.sin());
+            part.vert_uv(
+                add(c, [r * ca, r * sa, 0.0]),
+                n,
+                [cu + ru * ca * s, cv - ru * sa],
+            )
+        })
+        .collect();
+    for k in 0..segs {
+        if s > 0.0 {
+            part.tri(ci, ring[k], ring[k + 1]);
+        } else {
+            part.tri(ci, ring[k + 1], ring[k]);
+        }
+    }
 }
 
 /// Striped shop awning over a frame.
@@ -872,11 +1471,14 @@ pub fn awning(p: &Params) -> Output {
         "canvas",
         json!({"color": "#1f5e4a", "roughness": 0.85, "sheen": 0.4, "double_sided": true}),
     )
+    .textured("materials/fabric-linen")
     .slot(
         "canvas_light",
         json!({"color": "#efe8d6", "roughness": 0.85, "sheen": 0.4, "double_sided": true}),
     )
-    .slot("metal", iron());
+    .textured("materials/fabric-linen")
+    .slot("metal", iron())
+    .textured("materials/iron-painted");
     let m = &mut o.mesh;
     let top = 2.9;
     let drop = 0.55;
@@ -951,21 +1553,54 @@ pub fn awning(p: &Params) -> Output {
     o
 }
 
-/// Rain puddle: a thin, irregular, mirror-like patch.
+/// Rain puddle: still water that mirrors the street, with a damp rim
+/// fading into the ground around it.
 pub fn puddle(p: &Params) -> Output {
     let size = p.f("size", 1.4);
     let mut o = Output::model();
-    o.slot("water", json!({"color": "#1a1f24", "roughness": 0.02, "metalness": 0.0, "clearcoat": 1.0, "specular": 1.0}));
-    let n = p.seg(40);
+    o.slot("water", json!({"color": "#0b0e11", "roughness": 0.02, "metalness": 0.0, "specular": 1.0, "water": {"waves": 0.05, "scale": 0.5, "speed": 0.25, "reflect": 0.9}}))
+        .slot("wet", json!({"color": "#050607", "roughness": 0.1, "metalness": 0.0, "opacity": 0.15}));
+    let n = p.seg(64);
     let seed = p.seed;
-    let outline: Vec<[f64; 2]> = (0..n)
+    let edge: Vec<(f64, f64, f64)> = (0..n)
         .map(|i| {
             let a = TAU * i as f64 / n as f64;
             let r = 0.5 * size * (0.75 + 0.35 * fbm(seed, [cos(a) * 1.5, sin(a) * 1.5, 0.0], 3));
-            [r * cos(a), r * sin(a) * 0.7]
+            (cos(a), sin(a) * 0.7, r)
         })
         .collect();
-    o.mesh.extrude("water", &Xf::rot_x(-90.0), &outline, 0.004);
+    let up = [0.0, 1.0, 0.0];
+    let m = &mut o.mesh;
+    let at = |e: &(f64, f64, f64), d: f64, y: f64| [e.0 * (e.2 + d), y, -e.1 * (e.2 + d)];
+    let w = m.part("water");
+    let c = w.vert([0.0, 0.004, 0.0], up);
+    let ring: Vec<u32> = edge.iter().map(|e| w.vert(at(e, 0.0, 0.004), up)).collect();
+    for i in 0..n {
+        w.tri(c, ring[i], ring[(i + 1) % n]);
+    }
+    // Damp ground around the water: many faint rings, bunched at the edge
+    // and each with its own ragged outline, so the dark fades out unevenly
+    // instead of in contour bands.
+    let rings = 8;
+    for k in 0..rings {
+        let f = (k + 1) as f64 / rings as f64;
+        let d = (0.02 + 0.26 * f.powf(1.6)) * size / 1.4;
+        let y = 0.001 + 0.0003 * k as f64;
+        let wet = m.part("wet");
+        let inner: Vec<u32> = edge.iter().map(|e| wet.vert(at(e, -0.03, y), up)).collect();
+        let outer: Vec<u32> = edge
+            .iter()
+            .map(|e| {
+                let j = fbm(seed + 1 + k as u64, [e.0 * 2.5, e.1 * 2.5, 0.0], 2);
+                wet.vert(at(e, d * (1.0 + 0.45 * j), y), up)
+            })
+            .collect();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            wet.tri(inner[i], outer[i], outer[j]);
+            wet.tri(inner[i], outer[j], inner[j]);
+        }
+    }
     o
 }
 
@@ -979,11 +1614,13 @@ pub fn kerb(p: &Params) -> Output {
         "stone",
         mat_surface("#8f8d88", 0.8, 0.0, "gravel", 0.03),
     )
+    .textured("materials/granite")
     .slot_like(
         "asphalt",
         "asphalt",
         mat_surface("#2b2c2e", 0.9, 0.0, "gravel", 0.02),
-    );
+    )
+    .textured("materials/asphalt-road");
     let m = &mut o.mesh;
     let profile = [
         [0.0, 0.0],
@@ -1046,6 +1683,7 @@ pub fn bollard(p: &Params) -> Output {
     let segs = p.seg(18);
     if style == "steel" {
         o.slot("metal", mat("#b5b8bb", 0.3, 0.95))
+            .textured("materials/steel-galvanised")
             .slot("band", glow("#d8d8d0", "#3a3a36", 0.4));
         o.mesh.lathe(
             "metal",
@@ -1064,7 +1702,7 @@ pub fn bollard(p: &Params) -> Output {
             .cylinder("band", &Xf::at([0.0, 0.82, 0.0]), 0.072, 0.072, 0.06, segs);
         return o;
     }
-    o.slot("metal", iron());
+    o.slot("metal", iron()).textured("materials/iron-painted");
     o.mesh.lathe(
         "metal",
         &Xf::IDENTITY,
@@ -1094,6 +1732,7 @@ pub fn traffic_light(p: &Params) -> Output {
     let state = p.s("state", "red");
     let mut o = Output::model();
     o.slot("metal", mat("#2a2d30", 0.5, 0.6))
+        .textured("materials/iron-painted")
         .slot("off", mat("#1a1a1a", 0.3, 0.0))
         .slot(
             "lit",

@@ -53,10 +53,11 @@ pub enum Category {
     Characters,
     Skies,
     Fx,
+    Materials,
 }
 
 impl Category {
-    pub const ALL: [Category; 7] = [
+    pub const ALL: [Category; 8] = [
         Category::Street,
         Category::Buildings,
         Category::Nature,
@@ -64,6 +65,7 @@ impl Category {
         Category::Characters,
         Category::Skies,
         Category::Fx,
+        Category::Materials,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -74,6 +76,7 @@ impl Category {
             Category::Characters => "characters",
             Category::Skies => "skies",
             Category::Fx => "fx",
+            Category::Materials => "materials",
         }
     }
     pub fn from_name(s: &str) -> Option<Category> {
@@ -94,6 +97,9 @@ pub enum Kind {
     Effect,
     /// A downloaded high dynamic range sky photo, shown as a backdrop.
     Hdri,
+    /// Textures for a scene material: a seamless tiling set (albedo,
+    /// normal, occlusion/roughness/metal) or a decal, sign or leaf sheet.
+    Material,
 }
 
 impl Kind {
@@ -104,6 +110,7 @@ impl Kind {
             Kind::Environment => "environment",
             Kind::Effect => "effect",
             Kind::Hdri => "hdri",
+            Kind::Material => "material",
         }
     }
 }
@@ -136,6 +143,42 @@ pub enum Source {
     },
     /// A file stored next to the manifest.
     File { path: String },
+    /// Generated images stored next to the manifest (webp), with the model
+    /// and prompt that made them.
+    Textures {
+        /// Image model, e.g. `google/gemini-nano-banana-3`.
+        model: String,
+        prompt: String,
+        /// What was done to the image after generation.
+        process: String,
+        /// Metres one repeat of the image covers `[u, v]` on library
+        /// meshes, whose texture coordinates are in metres (cards and
+        /// decals: `[1, 1]` across their 0..1 coordinates).
+        tile: [f64; 2],
+        /// The material takes a placement's `tint` as its colour.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        tint: bool,
+        /// Role (`albedo`, `normal`, `orm`) to file.
+        files: BTreeMap<String, TextureFile>,
+        /// Scene material (spec `Material` shape) whose `texture` fields
+        /// name a role instead of an image.
+        material: Value,
+        /// The look without the textures (their average colour and
+        /// roughness), for scenes past the renderer's texture slots.
+        #[serde(default, skip_serializing_if = "Value::is_null")]
+        fallback: Value,
+    },
+}
+
+/// One generated image of a `textures` source.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextureFile {
+    pub file: String,
+    pub sha256: String,
+    pub bytes: u64,
+    pub width: u32,
+    pub height: u32,
 }
 
 impl Source {
@@ -144,6 +187,7 @@ impl Source {
             Source::Procedural { .. } => "procedural",
             Source::Download { .. } => "download",
             Source::File { .. } => "file",
+            Source::Textures { .. } => "textures",
         }
     }
 }
@@ -231,6 +275,12 @@ pub struct Slot {
     /// The slot takes the placement's `tint` as its colour.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tint: bool,
+    /// A library material (`materials/<name>`) that textures this slot;
+    /// `material`'s colours and settings apply on top where the library
+    /// material leaves them out, and `material` alone stands in when the
+    /// textures are not available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<String>,
     /// Scene material (spec `Material` shape).
     pub material: Value,
 }

@@ -4,23 +4,37 @@
 
 use serde_json::{json, Value};
 
+use crate::library::Library;
 use crate::manifest::{Category, Kind, Manifest};
 use crate::resolve::slot_material;
 use crate::sha256;
 
 /// Bump when the thumbnail scene below changes.
-pub const RECIPE: &str = "thumb-1";
+pub const RECIPE: &str = "thumb-3";
 pub const SIZE: u32 = 256;
 /// Scene time thumbnails are rendered at (weather is in flight by then).
 pub const TIME: f64 = 1.5;
 
-/// What a thumbnail depends on, hashed.
-pub fn key(m: &Manifest) -> Option<String> {
+/// What a thumbnail depends on, hashed (with the textures of the library
+/// materials its slots use).
+pub fn key(m: &Manifest, lib: &Library) -> Option<String> {
     let b = m.build.as_ref()?;
     let materials: serde_json::Map<String, Value> = b
         .materials
         .iter()
-        .map(|(k, s)| (k.clone(), slot_material(s, None)))
+        .map(|(k, s)| {
+            let textures = s
+                .library
+                .as_deref()
+                .and_then(|id| lib.get(id))
+                .and_then(|l| l.build.as_ref())
+                .map(|lb| lb.sha256.clone());
+            let mut v = slot_material(s, None);
+            if let Some(t) = textures {
+                v = json!({ "material": v, "textures": t });
+            }
+            (k.clone(), v)
+        })
         .collect();
     let v = json!({
         "recipe": RECIPE,
@@ -32,6 +46,47 @@ pub fn key(m: &Manifest) -> Option<String> {
         "weather": b.weather,
     });
     Some(sha256::hex(serde_json::to_string(&v).ok()?.as_bytes()))
+}
+
+fn has_sun(b: &crate::manifest::Build) -> bool {
+    b.lights.iter().any(|l| l.get("directional").is_some())
+}
+
+/// Degrees to turn a sunless photographic sky so the brightest stretch of
+/// its horizon (city glow, airglow) is behind the thumbnail camera rather
+/// than flaring in its view.
+fn glare_turn(b: &crate::manifest::Build) -> Option<f64> {
+    let d = b.derived.as_ref()?;
+    let bytes = std::fs::read(crate::fetch::cache_dir().join(&d.file)).ok()?;
+    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .ok()?;
+    let mut buf = vec![0; dec.output_buffer_size()?];
+    let info = dec.next_frame(&mut buf).ok()?;
+    let (w, h) = (info.width as usize, info.height as usize);
+    let ch = info.color_type.samples();
+    if ch < 3 || info.bit_depth != png::BitDepth::Eight {
+        return None;
+    }
+    let mut cols = vec![0.0f64; w];
+    for y in h * 3 / 10..h / 2 {
+        for (x, c) in cols.iter_mut().enumerate() {
+            let q = &buf[(y * w + x) * ch..];
+            *c += 0.2126 * q[0] as f64 + 0.7152 * q[1] as f64 + 0.0722 * q[2] as f64;
+        }
+    }
+    let win = (w / 24).max(1);
+    let mut best = (f64::MIN, 0usize);
+    for x in 0..w {
+        let sum: f64 = (0..win).map(|k| cols[(x + k) % w]).sum();
+        if sum > best.0 {
+            best = (sum, (x + win / 2) % w);
+        }
+    }
+    // The same direction as the sun in `hdri::build`.
+    let th = std::f64::consts::TAU * (best.1 as f64 + 0.5) / w as f64;
+    let (dx, dz) = (th.cos(), th.sin());
+    Some((crate::math::atan2(-dx, dz).to_degrees() * 10.0).round() / 10.0)
 }
 
 /// The scene a thumbnail is rendered from (before asset resolution).
@@ -88,7 +143,12 @@ pub fn scene(m: &Manifest) -> Value {
                 },
             })
         }
-        Kind::Environment | Kind::Hdri => json!({
+        Kind::Environment | Kind::Hdri => {
+            let turn = b
+                .filter(|b| !has_sun(b))
+                .and_then(glare_turn)
+                .unwrap_or(0.0);
+            json!({
             "timeline": { "duration": 3 },
                 "canvas": { "width": SIZE, "height": SIZE },
             "camera": { "position": [0, 1.4, 6], "target": [0, 2.2, 0], "fov": 60 },
@@ -99,12 +159,31 @@ pub fn scene(m: &Manifest) -> Value {
                 "thumb-clay": { "color": "#d9d4cc", "roughness": 0.7 },
             },
             "nodes": {
-                "sky": { "asset": m.id },
+                "sky": { "asset": m.id, "transform": { "rotation": [0, turn, 0] } },
                 "floor": { "transform": { "rotation": [-90, 0, 0] }, "mesh": { "geometry": { "plane": { "size": [60, 60] } }, "material": "thumb-floor" } },
                 "chrome": { "transform": { "position": [-0.7, 0.6, 0] }, "mesh": { "geometry": { "sphere": { "radius": 0.6, "segments": 48 } }, "material": "thumb-chrome" } },
                 "clay": { "transform": { "position": [0.8, 0.6, 0.4] }, "mesh": { "geometry": { "sphere": { "radius": 0.6, "segments": 48 } }, "material": "thumb-clay" } },
             },
-        }),
+            })
+        }
+        Kind::Material => {
+            let tiling = matches!(&m.source, crate::manifest::Source::Textures { files, .. } if files.contains_key("normal"));
+            let mut nodes = serde_json::Map::new();
+            if tiling {
+                nodes.insert("floor".into(), json!({ "transform": { "rotation": [-90, 0, 0] }, "mesh": { "geometry": { "plane": { "size": [4, 4] } }, "material": m.id } }));
+                nodes.insert("ball".into(), json!({ "transform": { "position": [0, 0.75, 0] }, "mesh": { "geometry": { "sphere": { "radius": 0.75, "segments": 64 } }, "material": m.id } }));
+            } else {
+                nodes.insert("card".into(), json!({ "transform": { "position": [0, 1.1, 0] }, "mesh": { "geometry": { "plane": { "size": [2, 2] } }, "material": m.id } }));
+            }
+            json!({
+                "timeline": { "duration": 3 },
+                "canvas": { "width": SIZE, "height": SIZE },
+                "camera": if tiling { json!({ "position": [0, 2.2, 3.2], "target": [0, 0.55, 0], "fov": 40 }) } else { json!({ "position": [0, 1.1, 3.2], "target": [0, 1.1, 0], "fov": 40 }) },
+                "environment": { "background": { "linear_gradient": { "from": "#3a4150", "to": "#171a21" } }, "reflections": "studio" },
+                "lighting": { "rig": "studio_soft", "shadows": { "softness": 0.6 } },
+                "nodes": nodes,
+            })
+        }
         Kind::Effect => json!({
             "timeline": { "duration": 3 },
                 "canvas": { "width": SIZE, "height": SIZE },

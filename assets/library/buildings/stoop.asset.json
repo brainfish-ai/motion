@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "2aefb6b78614e5ed353420d5085d26715d60a9709ad9155f523d551991ea0d09",
-    "bytes": 31512,
+    "sha256": "f6fd2bcd2cd4661d6b0e761d8e0bed55aaa53a74d3fe5094927d64a23eaba4ab",
+    "bytes": 48364,
     "pivot": "ground_center",
     "size": [
       2.22,
@@ -52,21 +52,22 @@
       {
         "level": 0,
         "triangles": 1144,
-        "vertices": 1842,
-        "bytes": 31512,
-        "sha256": "2aefb6b78614e5ed353420d5085d26715d60a9709ad9155f523d551991ea0d09"
+        "vertices": 1926,
+        "bytes": 48364,
+        "sha256": "f6fd2bcd2cd4661d6b0e761d8e0bed55aaa53a74d3fe5094927d64a23eaba4ab"
       },
       {
         "level": 1,
         "triangles": 928,
-        "vertices": 1410,
-        "bytes": 25032,
-        "sha256": "e07c41d1b4cddd39421489898f23d2c77da040cdaacdf7743a3043d4e88317de"
+        "vertices": 1494,
+        "bytes": 38424,
+        "sha256": "706b1e093efd52fd36187d153010c23de697671e2042e4faba687c68dde1dff7"
       }
     ],
     "materials": {
       "cheek": {
         "preset": "stone",
+        "library": "materials/granite",
         "material": {
           "color": "#a59d8d",
           "metalness": 0.0,
@@ -81,6 +82,7 @@
         }
       },
       "iron": {
+        "library": "materials/iron-painted",
         "material": {
           "color": "#1d2124",
           "metalness": 0.6,
@@ -93,6 +95,7 @@
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#bfb8a8",
           "metalness": 0.0,
@@ -115,8 +118,8 @@
     },
     "thumbnail": {
       "file": "stoop.png",
-      "sha256": "0172f132ba411df5e03eebbd646848b085402019f756bc6cf5dc084dfca7083a",
-      "key": "b4c5f49abad1582f2625a8c0641d9ec5fcdc9a3e8ae28b6b49d207a2557b1b98"
+      "sha256": "06feff1fc5901fad5efd2191efb66ae905e82e8baa922ffe0e9c1399678ac0b0",
+      "key": "d9b43842db808b15f4bfb1ff6432625caf1d77519aceac4c5e9315deb2bdffa3"
     }
   }
 }

@@ -27,45 +27,46 @@
     }
   },
   "build": {
-    "sha256": "2ec75ed9735cff758eb8ff70c41c3447d6379cb7c1e3447af387ef5f76d9b18f",
-    "bytes": 353804,
+    "sha256": "35634317f844c9df7a49864ca84f651548da88f5ceabb67daf4abc4184565e86",
+    "bytes": 255964,
     "pivot": "ground_center",
     "size": [
-      9.664,
-      10.2,
-      10.137
+      9.953,
+      10.161,
+      10.29
     ],
     "bounds": {
       "min": [
-        -4.832,
+        -4.976,
         0.0,
-        -5.068
+        -5.145
       ],
       "max": [
-        4.832,
-        10.2,
-        5.068
+        4.976,
+        10.161,
+        5.145
       ]
     },
     "lods": [
       {
         "level": 0,
-        "triangles": 16908,
-        "vertices": 20878,
-        "bytes": 353804,
-        "sha256": "2ec75ed9735cff758eb8ff70c41c3447d6379cb7c1e3447af387ef5f76d9b18f"
+        "triangles": 9996,
+        "vertices": 9694,
+        "bytes": 255964,
+        "sha256": "35634317f844c9df7a49864ca84f651548da88f5ceabb67daf4abc4184565e86"
       },
       {
         "level": 1,
-        "triangles": 6588,
-        "vertices": 9598,
-        "bytes": 156520,
-        "sha256": "5604d73a52a23a476166befa992f5dfc9a03572c9f311f3300ff6e1cce4f3fe6"
+        "triangles": 5052,
+        "vertices": 4942,
+        "bytes": 131256,
+        "sha256": "55a061122b0735bab67d3a8ac4a7037fa6c20651919f4e07a90262d2872a6bb7"
       }
     ],
     "materials": {
       "bark": {
         "preset": "bark",
+        "library": "materials/bark-oak",
         "material": {
           "color": "#4d4136",
           "metalness": 0.0,
@@ -81,9 +82,11 @@
       },
       "leaves": {
         "tint": true,
+        "library": "materials/strands-willow",
         "material": {
+          "alpha_cutoff": 0.5,
           "color": "#718f3a",
-          "double_sided": true,
+          "double_sided": false,
           "metalness": 0.0,
           "roughness": 0.85,
           "surface": {
@@ -102,8 +105,8 @@
     },
     "thumbnail": {
       "file": "tree-willow.png",
-      "sha256": "8f3dfc1a0184ff4f06df048bff07b8ee540bfecbb09e0ac0f0e689a0d304eb4e",
-      "key": "acbb78696cdb1f48e92649d403b4ee5a396f6c2aa7652bf82c8d45b89869827b"
+      "sha256": "bb8ddda934e3480a25e6e39d8248956ab2dd3beb691f3c5804ddebe265ddb834",
+      "key": "dff8214b5623948b8dc1444819be1adfd052ed5450359c84cfa496fcdb3e160f"
     }
   }
 }

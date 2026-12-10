@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "e547d47b12eaaab45172a1b8900d3505f25694a608ad194691d2775d10a2cc4d",
-    "bytes": 47760,
+    "sha256": "4d52517f8c45fdf91a72a9d59215fb1ea37e9cc4a247c548f9c1dd8321396cec",
+    "bytes": 76712,
     "pivot": "ground_center",
     "size": [
       0.326,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 2358,
-        "vertices": 2526,
-        "bytes": 47760,
-        "sha256": "e547d47b12eaaab45172a1b8900d3505f25694a608ad194691d2775d10a2cc4d"
+        "vertices": 2934,
+        "bytes": 76712,
+        "sha256": "4d52517f8c45fdf91a72a9d59215fb1ea37e9cc4a247c548f9c1dd8321396cec"
       },
       {
         "level": 1,
         "triangles": 778,
-        "vertices": 882,
-        "bytes": 18532,
-        "sha256": "490fd9ac1ed07b28dd7c1887ab006cc4d470c46f1783caa91675dfd6ed6614d2"
+        "vertices": 1130,
+        "bytes": 31132,
+        "sha256": "3f4147a9a0c80445e806902efde672109a359fe54e4b145c8d487f29ec37f490"
       }
     ],
     "materials": {
@@ -120,7 +120,7 @@
     "thumbnail": {
       "file": "candles-cluster.png",
       "sha256": "1a2b577a9f66d414f4e8d4964dc27531a0db80904035eacf6dc50e41695040fb",
-      "key": "df0e890d826fbed70deced83baf3be54240346c109418f9a056ee752cdcecb57"
+      "key": "777c8686ecc0882b5550e877af4dd4376ddee2d2d66734264f464befd74428b4"
     }
   }
 }

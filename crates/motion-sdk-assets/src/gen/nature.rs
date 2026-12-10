@@ -166,21 +166,6 @@ fn lump(
     emit(m, slots, &pos, &faces, flat, pick);
 }
 
-/// A lumpy leaf cluster of radius `r` around `c`, `squash` times as tall.
-fn foliage(m: &mut Mesh, c: V3, r: f64, squash: f64, seed: u64, subdiv: u32) {
-    lump(
-        m,
-        &["leaves"],
-        subdiv,
-        false,
-        &|d| {
-            let b = 1.0 + 0.3 * fbm(seed, mul(d, 1.8), 3) + 0.12 * noise3(seed ^ 0x51, mul(d, 6.0));
-            add(c, [d[0] * r * b, d[1] * r * b * squash, d[2] * r * b])
-        },
-        &|_, _| 0,
-    );
-}
-
 /// A two-sided ribbon through `pts`, `width(t)` wide across `side(t)`.
 fn ribbon(
     m: &mut Mesh,
@@ -201,6 +186,79 @@ fn ribbon(
     for i in 0..n - 1 {
         let ((l0, r0), (l1, r1)) = (edge(i), edge(i + 1));
         m.quad(slot, [l0, r0, r1, l1], true);
+    }
+}
+
+/// A card facing `n` at `c`, `w` by `h`, with its own shading normal on both
+/// sides (`shade`), mapped to `[u0, v0, u1, v1]`.
+#[allow(clippy::too_many_arguments)]
+fn card(
+    m: &mut Mesh,
+    slot: &str,
+    c: V3,
+    right: V3,
+    up: V3,
+    w: f64,
+    h: f64,
+    shade: V3,
+    uv: [f64; 4],
+) {
+    let (r, u) = (mul(right, w * 0.5), mul(up, h * 0.5));
+    let q = [
+        sub(sub(c, r), u),
+        sub(add(c, r), u),
+        add(add(c, r), u),
+        add(sub(c, r), u),
+    ];
+    let t = [
+        [uv[0], uv[3]],
+        [uv[2], uv[3]],
+        [uv[2], uv[1]],
+        [uv[0], uv[1]],
+    ];
+    let part = m.part(slot);
+    let i = part.vert_uv(q[0], shade, t[0]);
+    for k in 1..4 {
+        part.vert_uv(q[k], shade, t[k]);
+    }
+    part.tri(i, i + 1, i + 2);
+    part.tri(i, i + 2, i + 3);
+    part.tri(i, i + 2, i + 1);
+    part.tri(i, i + 3, i + 2);
+}
+
+/// Alpha-tested leaf cards filling an ellipsoid crown of radius `r` around
+/// `c` (`squash` times as tall), shaded as one soft canopy.
+fn leaf_cards(m: &mut Mesh, c: V3, r: f64, squash: f64, count: usize, rng: &mut Rng) {
+    for _ in 0..count {
+        let d = rng.unit();
+        let depth = pow(rng.f(), 0.35) * 0.85;
+        let off = [
+            d[0] * r * depth,
+            d[1] * r * depth * squash,
+            d[2] * r * depth,
+        ];
+        let at = add(c, off);
+        let out = norm(add(d, [0.0, 0.35, 0.0]));
+        let facing = norm(add(out, mul(rng.unit(), 0.9)));
+        let a = rng.f() * TAU;
+        let t0 = across(facing);
+        let t1 = cross(facing, t0);
+        let right = add(mul(t0, cos(a)), mul(t1, sin(a)));
+        let up = cross(facing, right);
+        let size = r * rng.range(0.7, 1.05);
+        let shade = norm(add(mul(out, 0.8), [0.0, 0.45, 0.0]));
+        card(
+            m,
+            "leaves",
+            at,
+            right,
+            up,
+            size,
+            size,
+            shade,
+            [0.0, 0.0, 1.0, 1.0],
+        );
     }
 }
 
@@ -250,7 +308,6 @@ fn broadleaf(p: &Params, m: &mut Mesh, s: &Broadleaf) {
         p.seg(12),
         true,
     );
-    let sub = p.sub(2);
     let mut crowns = vec![(trunk[trunk.len() - 1], s.leaf_r * 1.15 * k)];
     let t0 = (s.clear / s.trunk_frac).min(0.9);
     for i in 0..s.branches {
@@ -293,14 +350,8 @@ fn broadleaf(p: &Params, m: &mut Mesh, s: &Broadleaf) {
         }
     }
     for (i, (c, r)) in crowns.iter().enumerate() {
-        foliage(
-            m,
-            *c,
-            *r,
-            s.squash,
-            p.seed.wrapping_add(31 * i as u64 + 7),
-            sub,
-        );
+        let mut rr = rng_for(p, 900 + i as u64);
+        leaf_cards(m, *c, *r, s.squash, p.count(18), &mut rr);
     }
 }
 
@@ -319,12 +370,11 @@ fn pine(p: &Params, m: &mut Mesh) {
     );
     let reach = 0.25 * h;
     let whorls = 13;
-    let sub = p.sub(2);
     for w in 0..whorls {
         let u = w as f64 / (whorls - 1) as f64;
         let mut r = rng_for(p, 200 + w as u64);
         let (c, _) = along(&trunk, lerpf(0.18, 0.88, u) + r.jitter(0.012));
-        let count = (5.0 - 3.0 * u).round() as usize;
+        let count = (7.0 - 3.5 * u).round() as usize;
         let az0 = r.f() * 360.0;
         for j in 0..count {
             let az = az0 + 360.0 * j as f64 / count as f64 + r.jitter(18.0);
@@ -333,54 +383,64 @@ fn pine(p: &Params, m: &mut Mesh) {
             let path = grow(&mut r, c, sph(polar, az), l, 3, -0.03, 0.05);
             let rb = 0.02 + 0.05 * (1.0 - u);
             m.tube("bark", &path, &|tt| lerpf(rb, 0.01, tt), p.seg(4), false);
-            let (mid, d) = along(&path, 0.55);
-            let x = norm([d[0], 0.0, d[2]]);
-            let z = cross(x, UP);
-            let (a, b, cw) = (l * 0.62, 0.26 + 0.12 * l, 0.32 + 0.2 * l);
-            let seed = p.seed.wrapping_add(1000 + 17 * (w * 8 + j) as u64);
-            lump(
-                m,
-                &["leaves"],
-                sub,
-                false,
-                &|q| {
-                    let bump = 1.0
-                        + 0.25 * fbm(seed, mul(q, 2.4), 3)
-                        + 0.06 * noise3(seed ^ 3, mul(q, 7.0));
-                    let droop = 0.35 * a * pow((q[0] + 1.0) * 0.5, 2.0);
-                    add(
-                        mid,
-                        add(
-                            add(mul(x, q[0] * bump * a), [0.0, q[1] * bump * b - droop, 0.0]),
-                            mul(z, q[2] * bump * cw),
-                        ),
-                    )
-                },
-                &|_, _| 0,
-            );
+            // Sprigs along the branch: a flat card and a tilted one.
+            let sprigs = 4;
+            for k in 0..sprigs {
+                let tk = 0.15 + 0.75 * (k as f64 + 0.5) / sprigs as f64;
+                let (q, d) = along(&path, tk);
+                let x = norm([d[0], d[1] - 0.05, d[2]]);
+                let z = norm(cross(x, UP));
+                let len_k = (0.5 + l * 0.6) * (1.2 - 0.5 * tk);
+                let wid = len_k * 1.1;
+                let shade = norm(add(
+                    mul(norm([q[0] - c[0], 0.0, q[2] - c[2]]), 0.7),
+                    [0.0, 0.6, 0.0],
+                ));
+                let flat = norm(add(z, [0.0, -0.15, 0.0]));
+                card(
+                    m,
+                    "leaves",
+                    q,
+                    x,
+                    flat,
+                    len_k,
+                    wid,
+                    shade,
+                    [0.0, 0.0, 1.0, 1.0],
+                );
+                let tilt = norm(add(z, [0.0, 0.9, 0.0]));
+                card(
+                    m,
+                    "leaves",
+                    add(q, [0.0, 0.03, 0.0]),
+                    x,
+                    tilt,
+                    len_k,
+                    wid * 0.8,
+                    shade,
+                    [0.0, 0.0, 1.0, 1.0],
+                );
+            }
         }
     }
     let (top, _) = along(&trunk, 1.0);
-    let seed = p.seed.wrapping_add(99);
-    lump(
-        m,
-        &["leaves"],
-        sub,
-        false,
-        &|q| {
-            let bump = 1.0 + 0.15 * fbm(seed, mul(q, 2.0), 2);
-            let taper = 1.0 - 0.7 * smoothstep(-0.2, 1.0, q[1]);
-            add(
-                top,
-                [
-                    q[0] * 0.55 * taper * bump,
-                    q[1] * 1.5 - 0.6,
-                    q[2] * 0.55 * taper * bump,
-                ],
-            )
-        },
-        &|_, _| 0,
-    );
+    for k in 0..6 {
+        let a = TAU * k as f64 / 6.0;
+        let right = [cos(a), 0.0, sin(a)];
+        let up = norm([cos(a) * 0.25, 1.0, sin(a) * 0.25]);
+        let c = add(top, [cos(a) * 0.12, -0.5, sin(a) * 0.12]);
+        card(
+            m,
+            "leaves",
+            c,
+            right,
+            up,
+            0.8,
+            1.6,
+            norm(add(right, UP)),
+            [0.0, 0.0, 1.0, 1.0],
+        );
+    }
 }
 
 fn palm(p: &Params, m: &mut Mesh) {
@@ -452,28 +512,29 @@ fn palm(p: &Params, m: &mut Mesh) {
             p.seg(4),
             false,
         );
-        for s in 0..leaflets {
-            let t = 0.08 + 0.9 * (s as f64 + 0.5) / leaflets as f64;
-            let (c, tan) = along(&pts, t);
+        // The frond sheet: leaflets folded down either side of the rib.
+        let _ = leaflets;
+        let n = pts.len();
+        for i in 0..n - 1 {
+            let (t0, t1) = (i as f64 / (n - 1) as f64, (i + 1) as f64 / (n - 1) as f64);
+            let tan = norm(sub(pts[i + 1], pts[i]));
             let side = across(tan);
-            let ll = (0.22 + 0.78 * sin(PI * pow(t, 0.75))) * 0.95 * l / 4.0;
-            let w = 0.055 * scale;
+            let width = |t: f64| (0.25 + 0.75 * sin(PI * pow(t, 0.7))) * 0.62 * scale;
             for sgn in [-1.0, 1.0] {
-                let dir = norm(add(
-                    add(mul(side, sgn * 0.85), mul(tan, 0.45)),
-                    [0.0, -0.5, 0.0],
-                ));
-                let tip = add(c, mul(dir, ll));
-                m.quad(
-                    "frond",
-                    [
-                        sub(c, mul(tan, w)),
-                        add(c, mul(tan, w)),
-                        add(tip, mul(tan, w * 0.15)),
-                        sub(tip, mul(tan, w * 0.15)),
-                    ],
-                    true,
-                );
+                let fold = norm(add(mul(side, sgn), [0.0, -0.45, 0.0]));
+                let e0 = add(pts[i], mul(fold, width(t0)));
+                let e1 = add(pts[i + 1], mul(fold, width(t1)));
+                let shade = norm(add(mul(fold, 0.4), [0.0, 1.0, 0.0]));
+                let (u_in, u_out) = (0.5, if sgn > 0.0 { 1.0 } else { 0.0 });
+                let part = m.part("frond");
+                let a0 = part.vert_uv(pts[i], shade, [u_in, 1.0 - t0]);
+                let a1 = part.vert_uv(pts[i + 1], shade, [u_in, 1.0 - t1]);
+                let b1 = part.vert_uv(e1, shade, [u_out, 1.0 - t1]);
+                let b0 = part.vert_uv(e0, shade, [u_out, 1.0 - t0]);
+                part.tri(a0, a1, b1);
+                part.tri(a0, b1, b0);
+                part.tri(a0, b1, a1);
+                part.tri(a0, b0, b1);
             }
         }
     }
@@ -523,11 +584,10 @@ fn willow(p: &Params, m: &mut Mesh) {
             tips.push(tw[tw.len() - 1]);
         }
     }
-    let sub = p.sub(2);
     let strands = p.count(12);
     for (i, &c) in tips.iter().enumerate() {
-        let seed = p.seed.wrapping_add(500 + 13 * i as u64);
-        foliage(m, c, 1.2 * k, 0.8, seed, sub);
+        let mut cr = rng_for(p, 600 + i as u64);
+        leaf_cards(m, c, 1.2 * k, 0.8, p.count(8), &mut cr);
         let mut r = rng_for(p, 700 + i as u64);
         for _ in 0..strands {
             let a = r.f() * TAU;
@@ -545,15 +605,30 @@ fn willow(p: &Params, m: &mut Mesh) {
                     )
                 })
                 .collect();
-            let twist = r.range(-1.2, 1.2);
+            let twist = r.range(-0.8, 0.8);
             let side0 = cross(out, UP);
-            ribbon(
-                m,
-                "leaves",
-                &pts,
-                &|t| add(mul(side0, cos(twist * t)), mul(out, sin(twist * t))),
-                &|t| (0.34 - 0.22 * t) * k,
-            );
+            let n = pts.len();
+            for j in 0..n - 1 {
+                let (t0, t1) = (j as f64 / (n - 1) as f64, (j + 1) as f64 / (n - 1) as f64);
+                let sd = |t: f64| add(mul(side0, cos(twist * t)), mul(out, sin(twist * t)));
+                let wd = |t: f64| (0.8 - 0.3 * t) * k * 0.5;
+                let shade = norm(add(out, [0.0, 0.4, 0.0]));
+                let part = m.part("leaves");
+                let q = [
+                    sub(pts[j], mul(sd(t0), wd(t0))),
+                    add(pts[j], mul(sd(t0), wd(t0))),
+                    add(pts[j + 1], mul(sd(t1), wd(t1))),
+                    sub(pts[j + 1], mul(sd(t1), wd(t1))),
+                ];
+                let i0 = part.vert_uv(q[0], shade, [0.0, t0]);
+                part.vert_uv(q[1], shade, [1.0, t0]);
+                part.vert_uv(q[2], shade, [1.0, t1]);
+                part.vert_uv(q[3], shade, [0.0, t1]);
+                part.tri(i0, i0 + 1, i0 + 2);
+                part.tri(i0, i0 + 2, i0 + 3);
+                part.tri(i0, i0 + 2, i0 + 1);
+                part.tri(i0, i0 + 3, i0 + 2);
+            }
         }
     }
 }
@@ -587,7 +662,25 @@ pub fn tree(p: &Params) -> Output {
             if birch { 0.4 } else { 1.3 },
         ),
     );
-    let leaves = surf(leaf, 0.85, "noise", 0.35, l2, 0.7, 1.0);
+    let bark_tex = match species.as_str() {
+        "birch" => "materials/bark-birch",
+        "pine" | "palm" => "materials/bark-pine",
+        _ => "materials/bark-oak",
+    };
+    o.textured(bark_tex);
+    let leaf_tex = match species.as_str() {
+        "birch" => "materials/leaves-birch",
+        "maple" => "materials/leaves-maple",
+        "pine" => "materials/needles-pine",
+        "palm" => "materials/frond-palm",
+        "willow" => "materials/strands-willow",
+        _ => "materials/leaves-broadleaf",
+    };
+    // Cards carry both windings with one canopy normal, so the material
+    // itself is single sided.
+    let mut leaves = surf(leaf, 0.85, "noise", 0.35, l2, 0.7, 1.0);
+    leaves["double_sided"] = json!(false);
+    leaves["alpha_cutoff"] = json!(0.5);
     let m = &mut o.mesh;
     match species.as_str() {
         "pine" => pine(p, m),
@@ -653,18 +746,16 @@ pub fn tree(p: &Params) -> Output {
     }
     match species.as_str() {
         "palm" => {
-            o.slot_tint("frond", two_sided(leaves))
+            o.slot_tint("frond", leaves)
+                .textured(leaf_tex)
                 .slot(
                     "husk",
                     surf("#6e5a3a", 0.95, "noise", 0.05, "#3f3222", 0.7, 1.2),
                 )
                 .slot("fruit", mat_rough("#5f5126", 0.6));
         }
-        "willow" => {
-            o.slot_tint("leaves", two_sided(leaves));
-        }
         _ => {
-            o.slot_tint("leaves", leaves);
+            o.slot_tint("leaves", leaves).textured(leaf_tex);
         }
     }
     o

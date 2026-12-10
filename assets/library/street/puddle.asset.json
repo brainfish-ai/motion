@@ -24,50 +24,63 @@
     }
   },
   "build": {
-    "sha256": "49a855d90dee7762ed0bd90de3592c6d4d222b2d71b1ffbd6e8a95620afd81f6",
-    "bytes": 4864,
+    "sha256": "76c6765b19c51e7a38b9b444b47a3677d033f3c5918ba8de0197c493b5512357",
+    "bytes": 30360,
     "pivot": "ground_center",
     "size": [
-      1.029,
-      0.004,
-      0.754
+      1.556,
+      0.003,
+      1.123
     ],
     "bounds": {
       "min": [
-        -0.515,
+        -0.778,
         0.0,
-        -0.377
+        -0.562
       ],
       "max": [
-        0.515,
-        0.004,
-        0.377
+        0.778,
+        0.003,
+        0.562
       ]
     },
     "lods": [
       {
         "level": 0,
-        "triangles": 156,
-        "vertices": 240,
-        "bytes": 4864,
-        "sha256": "49a855d90dee7762ed0bd90de3592c6d4d222b2d71b1ffbd6e8a95620afd81f6"
+        "triangles": 1088,
+        "vertices": 1089,
+        "bytes": 30360,
+        "sha256": "76c6765b19c51e7a38b9b444b47a3677d033f3c5918ba8de0197c493b5512357"
       },
       {
         "level": 1,
-        "triangles": 76,
-        "vertices": 120,
-        "bytes": 2940,
-        "sha256": "b92a4c8bea1ea618ca92e7655aa217fb144c483d4db6d1d491580235908fee64"
+        "triangles": 544,
+        "vertices": 545,
+        "bytes": 16208,
+        "sha256": "4ec2621b24aa202f1f8e749577202d1bf4e15356ec999d2f35abd18255952ae8"
       }
     ],
     "materials": {
       "water": {
         "material": {
-          "clearcoat": 1.0,
-          "color": "#1a1f24",
+          "color": "#0b0e11",
           "metalness": 0.0,
           "roughness": 0.02,
-          "specular": 1.0
+          "specular": 1.0,
+          "water": {
+            "reflect": 0.9,
+            "scale": 0.5,
+            "speed": 0.25,
+            "waves": 0.05
+          }
+        }
+      },
+      "wet": {
+        "material": {
+          "color": "#050607",
+          "metalness": 0.0,
+          "opacity": 0.15,
+          "roughness": 0.1
         }
       }
     },
@@ -76,8 +89,8 @@
     },
     "thumbnail": {
       "file": "puddle.png",
-      "sha256": "9de95034dc83a6e5f5b083f4f99cb96cef966be313bcf2296ae58d35ad6e4c2a",
-      "key": "4a8807d2683acc950a3afccd5eca5e0724859ebae47fd562c4a38df110781c4a"
+      "sha256": "cff2e875fa7b19973354ee9b65688c3c57ce3d375aacafb83aa5db5fce87bc69",
+      "key": "2e9c1afcc4a120460fc9e0615e1192035efde79e3a881e0dee5ae514f618990f"
     }
   }
 }

@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "3efa3483eac1936742c6aa7b3cca32872988ee9cc88c7d15401b21c8de39814b",
-    "bytes": 26900,
+    "sha256": "27c0f68adeef4b23ce9f800e768bdc152b9709c38d5bdc1301b03c04cc626034",
+    "bytes": 41912,
     "pivot": "ground_center",
     "size": [
       0.426,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 1580,
-        "vertices": 1244,
-        "bytes": 26900,
-        "sha256": "3efa3483eac1936742c6aa7b3cca32872988ee9cc88c7d15401b21c8de39814b"
+        "vertices": 1475,
+        "bytes": 41912,
+        "sha256": "27c0f68adeef4b23ce9f800e768bdc152b9709c38d5bdc1301b03c04cc626034"
       },
       {
         "level": 1,
         "triangles": 778,
-        "vertices": 663,
-        "bytes": 15112,
-        "sha256": "dead35ff3dac0bc309eb40c44da539de28bc4d61d60cd6d0133c34659d016aad"
+        "vertices": 823,
+        "bytes": 24048,
+        "sha256": "37096f2dc20e66dd5c7a159b257337247448730f6aad95e01f6b6495602bad89"
       }
     ],
     "materials": {
@@ -115,7 +115,7 @@
     "thumbnail": {
       "file": "lamp-floor.png",
       "sha256": "7d3a10012865a313a154b5676baf7e0f9d4e58a47f6d19ae00db1632bf8c5cfd",
-      "key": "07b13c769525cd47bd04c426acc83afd3a4911ac6e2ef8481ede888f01a6ba68"
+      "key": "be4a1a344729caa12cf795cf4715f854b1f300bb94f93f4973618e872d28cb34"
     }
   }
 }

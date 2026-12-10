@@ -1,0 +1,85 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/skin",
+  "name": "Skin detail",
+  "category": "materials",
+  "kind": "material",
+  "description": "Neutral pale skin micro detail (pores, fine lines) that takes its tone from `color`.",
+  "tags": [
+    "skin",
+    "character",
+    "pores",
+    "human"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Extreme close-up of smooth human skin with fine pores and very faint fine lines, even pale neutral tone, no hair, no blemishes. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.08,
+        0.08
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "skin.albedo.webp",
+          "sha256": "dde4501210444ac2b2414c0097ff6ed4027164a0bbb8d8ad14d2b617cf26adfa",
+          "bytes": 105628,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "skin.normal.webp",
+          "sha256": "0c34fbb85c089d4cc4414b64f688c4f0c921220aa0f2154908a795a417b46f58",
+          "bytes": 79066,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "skin.orm.webp",
+          "sha256": "e7bdf86a69d00ed85284abccc92099abbee190f8ff32956206a1e5b69f4707bc",
+          "bytes": 13350,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#e3c4af",
+        "metalness": 0.0,
+        "roughness": 0.539
+      }
+    }
+  },
+  "build": {
+    "sha256": "1c8f2ef8eb84b463ec35920ee04a4f1816752fd1a5e84d9a9faa2852a9afde9e",
+    "bytes": 198044,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "skin.png",
+      "sha256": "28983b5a264727f11ad7026f7340550775a5a90f880758ce367f6ddba310ae78",
+      "key": "aafcda0e7959d6ba992c18ccf46955beffca3b0bdad88923a9aff58578957660"
+    }
+  }
+}

@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "882b4175a151d5ebce32b0a4fa523168e42d6a60ce434a6ec6bf44007c32db2c",
-    "bytes": 14040,
+    "sha256": "890d24d04b29d026bab9e414eb65b1d34bcdec6328ba10c03ba847937d243d6e",
+    "bytes": 22464,
     "pivot": "ground_center",
     "size": [
       0.44,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 692,
-        "vertices": 677,
-        "bytes": 14040,
-        "sha256": "882b4175a151d5ebce32b0a4fa523168e42d6a60ce434a6ec6bf44007c32db2c"
+        "vertices": 813,
+        "bytes": 22464,
+        "sha256": "890d24d04b29d026bab9e414eb65b1d34bcdec6328ba10c03ba847937d243d6e"
       },
       {
         "level": 1,
         "triangles": 356,
-        "vertices": 331,
-        "bytes": 7860,
-        "sha256": "48bad928bb9dd446591e535151cb6f20f5e91b829c8ad64ce76b30991d41b4ea"
+        "vertices": 459,
+        "bytes": 13360,
+        "sha256": "bdd7fba7674930aae378ab1e8b269ffa87a4aef50b3c22b818487015a5af2ee6"
       }
     ],
     "materials": {
@@ -106,7 +106,7 @@
     "thumbnail": {
       "file": "lantern-paper.png",
       "sha256": "d742e71b97167a3471e0dba32e913e1c5b223c79f2f3c9bc489ed9cd9c94b0f5",
-      "key": "a6db0dbc28b87dff89ceb0e0f3db7bab304f67c25aff857b26126dcada188c1b"
+      "key": "3917a578443ccdb4487ec9aec90b4c7c351b06d5b57582bfe8ac5394085b74ab"
     }
   }
 }

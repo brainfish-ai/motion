@@ -25,8 +25,8 @@
     }
   },
   "build": {
-    "sha256": "8d6012be7b7034f489f09e0db4d6a9f923893ce132d7e5f183889836e1a3908b",
-    "bytes": 53732,
+    "sha256": "14ea817e6c09d2bb04015ac0e12e5a3215025d07386b76b32af9426d5ef3c9a8",
+    "bytes": 79384,
     "pivot": "ground_center",
     "size": [
       0.924,
@@ -50,15 +50,15 @@
         "level": 0,
         "triangles": 1572,
         "vertices": 3024,
-        "bytes": 53732,
-        "sha256": "8d6012be7b7034f489f09e0db4d6a9f923893ce132d7e5f183889836e1a3908b"
+        "bytes": 79384,
+        "sha256": "14ea817e6c09d2bb04015ac0e12e5a3215025d07386b76b32af9426d5ef3c9a8"
       },
       {
         "level": 1,
         "triangles": 1584,
         "vertices": 3048,
-        "bytes": 54084,
-        "sha256": "1ac3d95b5f1a35635cca299807cc27e18757ae081ac7e090548f19c5cc7b33a5"
+        "bytes": 79928,
+        "sha256": "c6d47e4d37057bb1d274a2310211b8763e9e6d274cf1d52b071ede8b6b9b15f3"
       }
     ],
     "materials": {
@@ -135,6 +135,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#6e4a2e",
           "metalness": 0.0,
@@ -152,8 +153,8 @@
     },
     "thumbnail": {
       "file": "bookcase.png",
-      "sha256": "cafe87818d0f2fb608ca2ab48999ddc3f64e4d8cd97513d0fed98cf7f5888171",
-      "key": "f5f5c57886d06e284ca338f4220ba6867f94dde03b4279d68049f547e85d0a02"
+      "sha256": "76c629014175433ef5826bf32def5a096ca6b3a31615fcb2d0e842ff475fa8b9",
+      "key": "12011e607adfadd39c37a6af95a332e0c8a98cd9ca767c95930b59546e4256d0"
     }
   }
 }

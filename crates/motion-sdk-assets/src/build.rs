@@ -101,6 +101,7 @@ pub fn compute(m: &Manifest, cache: Option<&Path>) -> Result<Build, String> {
                 )
             })?,
         },
+        Source::Textures { files, .. } => textures(files),
         Source::File { path } => {
             return Err(format!(
                 "`{}`: stored files (`{path}`) are not supported yet",
@@ -200,6 +201,32 @@ fn procedural(m: &Manifest) -> Result<Build, String> {
         derived: None,
         thumbnail: None,
     })
+}
+
+/// A material's `build`: one hash over its files' hashes (each file's own
+/// hash is in the manifest and checked by `assets check`).
+fn textures(files: &BTreeMap<String, TextureFile>) -> Build {
+    let canon: String = files
+        .iter()
+        .map(|(role, f)| format!("{role} {}\n", f.sha256))
+        .collect();
+    Build {
+        sha256: sha256::hex(canon.as_bytes()),
+        bytes: files.values().map(|f| f.bytes).sum(),
+        pivot: Pivot::None,
+        size: None,
+        bounds: None,
+        lods: Vec::new(),
+        materials: BTreeMap::new(),
+        lights: Vec::new(),
+        environment: None,
+        weather: None,
+        animations: Vec::new(),
+        rig: None,
+        params: BTreeMap::new(),
+        derived: None,
+        thumbnail: None,
+    }
 }
 
 /// The index of a set of manifests.

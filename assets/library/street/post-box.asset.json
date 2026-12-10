@@ -23,8 +23,8 @@
     }
   },
   "build": {
-    "sha256": "1b282adb7a46fe8fb0dff5c5ee5aba5428d7d3bd94ce2a4956f4d6ee79034602",
-    "bytes": 17676,
+    "sha256": "18ab65e18ca3e0093172eb9adeda025eedb500818f8afce50006cab33c38ef3d",
+    "bytes": 25808,
     "pivot": "ground_center",
     "size": [
       0.61,
@@ -47,16 +47,16 @@
       {
         "level": 0,
         "triangles": 840,
-        "vertices": 842,
-        "bytes": 17676,
-        "sha256": "1b282adb7a46fe8fb0dff5c5ee5aba5428d7d3bd94ce2a4956f4d6ee79034602"
+        "vertices": 890,
+        "bytes": 25808,
+        "sha256": "18ab65e18ca3e0093172eb9adeda025eedb500818f8afce50006cab33c38ef3d"
       },
       {
         "level": 1,
         "triangles": 528,
-        "vertices": 530,
-        "bytes": 12052,
-        "sha256": "053848613c5de11752493c26d01095a88488a1ad57791bb3806c7aebc2a27996"
+        "vertices": 586,
+        "bytes": 17848,
+        "sha256": "af872ed665f2fb77652c5d6eab93dea2dbdabd798ddf1f1577ae67b63a116504"
       }
     ],
     "materials": {
@@ -87,7 +87,7 @@
     "thumbnail": {
       "file": "post-box.png",
       "sha256": "0b07a9c443a15af14b8473d9a9b93ef9568dfea58543f7a17b6c636e142d9ffb",
-      "key": "1cd3787d10cecb21cc5db75e4392dc7e027058094ab0fa7332ce94ef1a335108"
+      "key": "b22204a0f3628db8e9c4222e8051e5d267b7432531d8be319349b604daf381b6"
     }
   }
 }

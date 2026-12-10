@@ -23,8 +23,8 @@
     }
   },
   "build": {
-    "sha256": "3c1396c2269bda0a63f84eb0576404a9745931e6fd5ba13fa4b171dc9f9ce1cd",
-    "bytes": 21684,
+    "sha256": "c66b3968f73d5c36c75d6e95140ed6c10a776b0378cd7e66fa6ef3425087cf1a",
+    "bytes": 33320,
     "pivot": "ground_center",
     "size": [
       0.46,
@@ -47,16 +47,16 @@
       {
         "level": 0,
         "triangles": 1058,
-        "vertices": 1128,
-        "bytes": 21684,
-        "sha256": "3c1396c2269bda0a63f84eb0576404a9745931e6fd5ba13fa4b171dc9f9ce1cd"
+        "vertices": 1244,
+        "bytes": 33320,
+        "sha256": "c66b3968f73d5c36c75d6e95140ed6c10a776b0378cd7e66fa6ef3425087cf1a"
       },
       {
         "level": 1,
         "triangles": 598,
-        "vertices": 668,
-        "bytes": 13400,
-        "sha256": "5e215eb1db657fb9166eb172b326f57049f0f6418086348e173f31862a26e3d8"
+        "vertices": 780,
+        "bytes": 21276,
+        "sha256": "8cda527699c019f16e2c0fe5f71937ed8496e2fcc6799809a2ff29989a655634"
       }
     ],
     "materials": {
@@ -83,7 +83,7 @@
     "thumbnail": {
       "file": "hydrant.png",
       "sha256": "9274287481d7145bb21aaf00c2812e48ef037db5dbf8d605d6f48637564e9e88",
-      "key": "b158ea166be5053a3f7bc86e1c22b1ac7609cceff698609670ceee56e2df437e"
+      "key": "21879609d208e0d0900dad8ee454116e20f624cd5b37f9834877cb9dc6f5d6b3"
     }
   }
 }

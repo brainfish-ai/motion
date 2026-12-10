@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b",
-    "bytes": 8728,
+    "sha256": "86c9b2d9d978e03a557e62d25b6a38b0b708edc1a2e06ccea6c3c8d2a3ffed4c",
+    "bytes": 11844,
     "pivot": "ground_center",
     "size": [
       0.235,
@@ -52,20 +52,21 @@
         "level": 0,
         "triangles": 360,
         "vertices": 336,
-        "bytes": 8728,
-        "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b"
+        "bytes": 11844,
+        "sha256": "86c9b2d9d978e03a557e62d25b6a38b0b708edc1a2e06ccea6c3c8d2a3ffed4c"
       },
       {
         "level": 1,
         "triangles": 360,
         "vertices": 336,
-        "bytes": 8728,
-        "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b"
+        "bytes": 11844,
+        "sha256": "86c9b2d9d978e03a557e62d25b6a38b0b708edc1a2e06ccea6c3c8d2a3ffed4c"
       }
     ],
     "materials": {
       "cover": {
         "tint": true,
+        "library": "materials/leather",
         "material": {
           "color": "#5e1c24",
           "metalness": 0.0,
@@ -94,8 +95,8 @@
     },
     "thumbnail": {
       "file": "book.png",
-      "sha256": "a42c0136c8ef8882681285c7381393ea6b35ed71cee633c030f07594b356e1d6",
-      "key": "e00df882758469ef3bb79d599291b3c12926f3074201d7a30a56c547bb628d7c"
+      "sha256": "823a6e3af938eeb95ca3bca3a4f0285146df1f26144557cbec858727a6d32cf2",
+      "key": "cb82a7657febee67ff5771c9a25ca24c8a712c6d81c7ae608cc5cd9ba40e1d11"
     }
   }
 }

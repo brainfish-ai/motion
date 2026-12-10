@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "d6b6e5d33960c29b9f250e718a25bbe415965cfc0fd9a32417a784f9ae3fb879",
-    "bytes": 3052,
+    "sha256": "3d84db09a293e18f7b2863bd5eaa02b7b95ee43cba8862d47e5766f815ed9f17",
+    "bytes": 4004,
     "pivot": "ground_center",
     "size": [
       2.0,
@@ -53,20 +53,21 @@
         "level": 0,
         "triangles": 44,
         "vertices": 84,
-        "bytes": 3052,
-        "sha256": "d6b6e5d33960c29b9f250e718a25bbe415965cfc0fd9a32417a784f9ae3fb879"
+        "bytes": 4004,
+        "sha256": "3d84db09a293e18f7b2863bd5eaa02b7b95ee43cba8862d47e5766f815ed9f17"
       },
       {
         "level": 1,
         "triangles": 28,
         "vertices": 54,
-        "bytes": 2592,
-        "sha256": "96266b57a9d4375fad36af1c2aefebf9b2f3793b1303e2aeef03ae9018794f0e"
+        "bytes": 3304,
+        "sha256": "02b0074057a6bf38e1d8d47d6577907d3eaf14829efd69b92fffbac9f2d6857c"
       }
     ],
     "materials": {
       "asphalt": {
         "preset": "asphalt",
+        "library": "materials/asphalt-road",
         "material": {
           "color": "#2b2c2e",
           "metalness": 0.0,
@@ -79,6 +80,7 @@
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/granite",
         "material": {
           "color": "#8f8d88",
           "metalness": 0.0,
@@ -96,8 +98,8 @@
     },
     "thumbnail": {
       "file": "kerb-straight.png",
-      "sha256": "2abf70d0375c8ac5bc929e96a7bca0870c4eb56e69081a1577292bb456cb53f8",
-      "key": "416b637a4e89114a6fdb02cfd3f787854e8184bfb187268579151bbe662261cb"
+      "sha256": "65d6174800dcc178f9867b07e9f3e335d7e807101c79f97a1ab670ee0d92d126",
+      "key": "ba1febb3f3d7e4fed08c80574f24d5ca17091f665bcbeea1cc8e0cec9eb678fc"
     }
   }
 }

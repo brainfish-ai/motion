@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "784f6d751adab4ec8ac8fada4f95903cfda3f996e9a2baf117435d6b65b604cb",
-    "bytes": 122020,
+    "sha256": "a7b22719485d121888f5e671f352f7f0af359cfcefa5d7e1d7f552352a23060c",
+    "bytes": 191284,
     "pivot": "ground_center",
     "size": [
       1.421,
@@ -52,15 +52,15 @@
         "level": 0,
         "triangles": 2880,
         "vertices": 8640,
-        "bytes": 122020,
-        "sha256": "784f6d751adab4ec8ac8fada4f95903cfda3f996e9a2baf117435d6b65b604cb"
+        "bytes": 191284,
+        "sha256": "a7b22719485d121888f5e671f352f7f0af359cfcefa5d7e1d7f552352a23060c"
       },
       {
         "level": 1,
         "triangles": 720,
         "vertices": 2160,
-        "bytes": 31292,
-        "sha256": "63cc0fddcdd06def5b050a34692b813c58be589c5520a5b477288bac5e2ede13"
+        "bytes": 48720,
+        "sha256": "18f60773e0cf953c42b94a4df5bb68427a7322ededae2ccc3e7c27cd861193f0"
       }
     ],
     "materials": {
@@ -88,7 +88,7 @@
     "thumbnail": {
       "file": "rock-cluster.png",
       "sha256": "6fd0824e1e02294483c22746f0906e98bea7bebf6afb6a1791224d980c4e41ee",
-      "key": "e42117adb8f6548e50ae4db2c818f3693f90c18340a22eaf317f43edf0a31477"
+      "key": "e711df59136536ee618fa5f098ef8b8e8ee95fabca0035a894093a77372045d6"
     }
   }
 }

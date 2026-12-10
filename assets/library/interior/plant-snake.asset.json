@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "4b62e9532a0011a06ad1fc1181b9dcf2d91d6ff3be43c425c153b06ffb8a129a",
-    "bytes": 27288,
+    "sha256": "7ea2550a3ab01ded79e9bf21caeff272c2cf7517669e58a3157516e4f95be70a",
+    "bytes": 41200,
     "pivot": "ground_center",
     "size": [
       0.324,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 952,
-        "vertices": 1526,
-        "bytes": 27288,
-        "sha256": "4b62e9532a0011a06ad1fc1181b9dcf2d91d6ff3be43c425c153b06ffb8a129a"
+        "vertices": 1582,
+        "bytes": 41200,
+        "sha256": "7ea2550a3ab01ded79e9bf21caeff272c2cf7517669e58a3157516e4f95be70a"
       },
       {
         "level": 1,
         "triangles": 316,
-        "vertices": 450,
-        "bytes": 10576,
-        "sha256": "6a8ebbb6ba72370b016015f79a5677ef0f38ea34dd62f9a8fdfd54f883f74995"
+        "vertices": 486,
+        "bytes": 15480,
+        "sha256": "397ebee77eea2370b9b95ccb561510a85667167949ea5405a674a108d5b99eb5"
       }
     ],
     "materials": {
@@ -110,7 +110,7 @@
     "thumbnail": {
       "file": "plant-snake.png",
       "sha256": "b51386a65cc73ce75e07efa093500e86d865149cd1f9a918deb2216a27cbde43",
-      "key": "fb9a97037772b44a1714555e1db6f1cb963c9ed1b2b0b7d8bb50ccaeec54ae00"
+      "key": "d18e76218a15a95b6761cbf87d3b7b7501181948401325aaed8307366b9f6fc5"
     }
   }
 }

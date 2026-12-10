@@ -4,7 +4,7 @@
   "name": "Brick facade bay",
   "category": "buildings",
   "kind": "model",
-  "description": "One storey, one bay of red brick terrace frontage: stretcher-bond brickwork with a stone string course, a six-over-six sash window with a soldier-course lintel and stone sill. Tiles side by side and stacks into a building.",
+  "description": "One storey, one bay of brick terrace frontage (red, or yellow with `brick`): stretcher-bond brickwork with a stone string course, a six-over-six sash window with a stone lintel and sill and a room behind the glass. Tiles side by side and stacks into a building.",
   "tags": [
     "facade",
     "wall",
@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "78ab03c8fa8e3f0433bd817f0662e307c37ffda2ac782b020264fd5103575f10",
-    "bytes": 184860,
+    "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823",
+    "bytes": 20272,
     "pivot": "ground_center",
     "size": [
       3.0,
@@ -51,45 +51,35 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 6000,
-        "vertices": 12000,
-        "bytes": 184860,
-        "sha256": "78ab03c8fa8e3f0433bd817f0662e307c37ffda2ac782b020264fd5103575f10"
+        "triangles": 338,
+        "vertices": 676,
+        "bytes": 20272,
+        "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
       },
       {
         "level": 1,
-        "triangles": 1992,
-        "vertices": 3984,
-        "bytes": 64600,
-        "sha256": "b3c8ec4852ea5cdd489e4d9d2dbb2e322984c57d45daf01b095e663023b6a1d8"
+        "triangles": 338,
+        "vertices": 676,
+        "bytes": 20272,
+        "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
       }
     ],
     "materials": {
       "brick": {
         "preset": "brick",
+        "library": "materials/brick-red",
         "material": {
           "color": "#8c4a34",
           "metalness": 0.0,
           "roughness": 0.9,
-          "surface": {
-            "pattern": "noise",
-            "scale": 0.04
-          }
-        }
-      },
-      "brick_dark": {
-        "preset": "brick",
-        "material": {
-          "color": "#6b3628",
-          "metalness": 0.0,
-          "roughness": 0.9,
-          "surface": {
-            "pattern": "noise",
-            "scale": 0.04
-          }
+          "tile": [
+            1.0,
+            1.0667
+          ]
         }
       },
       "frame": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#ece8de",
           "metalness": 0.0,
@@ -100,23 +90,22 @@
         "material": {
           "clearcoat": 1.0,
           "color": "#1d2833",
-          "metalness": 0.35,
-          "roughness": 0.04
+          "metalness": 0.3,
+          "opacity": 0.62,
+          "roughness": 0.03
         }
       },
-      "mortar": {
+      "room": {
+        "library": "materials/window-rooms",
         "material": {
-          "color": "#b3aa9c",
+          "color": "#ffffff",
           "metalness": 0.0,
-          "roughness": 0.95,
-          "surface": {
-            "pattern": "gravel",
-            "scale": 0.01
-          }
+          "roughness": 0.9
         }
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#cdc5b3",
           "metalness": 0.0,
@@ -132,6 +121,7 @@
       }
     },
     "params": {
+      "brick": "red",
       "head": 2.6,
       "height": 3.2,
       "lit": false,
@@ -142,8 +132,8 @@
     },
     "thumbnail": {
       "file": "facade-brick.png",
-      "sha256": "06ed6367a66de5c099d2d80c8c00638668ee7eebfed02a18cba8d20838d95979",
-      "key": "d62f290e9b08ac72881b2b39f8ca697c3d26d1fa9dbf18a970a833812327f9f9"
+      "sha256": "ce6626ccc9c9b67d519790feebeb6a44aeb4da4d6567bd7b078232fcba13acbf",
+      "key": "b155e68c6e7b79f73120f02f7f4e0c1df68bf0d75eb06c71d35bbe1033105643"
     }
   }
 }

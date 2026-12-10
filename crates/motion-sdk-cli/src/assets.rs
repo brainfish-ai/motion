@@ -335,6 +335,27 @@ fn print_info(m: &Manifest) {
             url, sha256, bytes, ..
         } => println!("  {url} ({bytes} bytes, sha256 {sha256})"),
         Source::File { path } => println!("  file {path}"),
+        Source::Textures {
+            model,
+            tile,
+            tint,
+            files,
+            ..
+        } => {
+            println!(
+                "  generated with {model}; one repeat covers {} x {} m{}",
+                tile[0],
+                tile[1],
+                if *tint { "; takes `tint`" } else { "" }
+            );
+            for (role, f) in files {
+                println!(
+                    "    {role:<8} {} ({}x{}, {} bytes)",
+                    f.file, f.width, f.height, f.bytes
+                );
+            }
+            println!("  use it on a mesh: \"material\": \"{}\"", m.id);
+        }
     }
     let Some(b) = &m.build else {
         println!("  (not built)");
@@ -364,6 +385,9 @@ fn print_info(m: &Manifest) {
                     .unwrap_or_default(),
                 if s.tint { "  (takes `tint`)" } else { "" }
             );
+            if let Some(l) = &s.library {
+                println!("    {:<14} textured by {l}", "");
+            }
         }
     }
     for l in &b.lights {
@@ -389,7 +413,9 @@ fn print_info(m: &Manifest) {
             println!("    {k} = {v}");
         }
     }
-    println!("  use: {{\"asset\": \"{}\"}}", m.id);
+    if !matches!(m.source, Source::Textures { .. }) {
+        println!("  use: {{\"asset\": \"{}\"}}", m.id);
+    }
 }
 
 #[derive(clap::Args)]
@@ -591,7 +617,7 @@ fn thumbnails(ids: &[String], force: bool, sheet: Option<&Path>) -> Result<ExitC
         if !ids.is_empty() && !ids.contains(&m.id) {
             continue;
         }
-        let key = thumb::key(m)
+        let key = thumb::key(m, &lib)
             .ok_or_else(|| format!("`{}` is not built; run `motion-sdk assets build`", m.id))?;
         let file = thumb::file_name(m);
         let png_path = dir.join(m.category.name()).join(&file);

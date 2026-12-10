@@ -30,8 +30,8 @@
     }
   },
   "build": {
-    "sha256": "ef1c148bc01677ee58b5b85f7fe72d0947243011299209a783bcb2a2b6c1c10b",
-    "bytes": 16512,
+    "sha256": "0e407c19c5b89f9e1c3f7c8a371ef034b2e7fdc0d46e4af6a556f1a2984f0038",
+    "bytes": 25500,
     "pivot": "ground_center",
     "size": [
       0.11,
@@ -54,16 +54,16 @@
       {
         "level": 0,
         "triangles": 702,
-        "vertices": 750,
-        "bytes": 16512,
-        "sha256": "ef1c148bc01677ee58b5b85f7fe72d0947243011299209a783bcb2a2b6c1c10b"
+        "vertices": 870,
+        "bytes": 25500,
+        "sha256": "0e407c19c5b89f9e1c3f7c8a371ef034b2e7fdc0d46e4af6a556f1a2984f0038"
       },
       {
         "level": 1,
         "triangles": 366,
-        "vertices": 414,
-        "bytes": 10456,
-        "sha256": "5325d9b171225b50ac854ea4f4096442ac4a7979827c6b6b901275d840a3e08f"
+        "vertices": 534,
+        "bytes": 16748,
+        "sha256": "82ca388334f9da68b028ca4d2eda7adb53c2d142fe2c6e932b243bd8bca032c3"
       }
     ],
     "materials": {
@@ -124,7 +124,7 @@
     "thumbnail": {
       "file": "candle-stick.png",
       "sha256": "87d5510c633874f0b8b16d123093ae91344435f9d7aa5d046c18566438e7a296",
-      "key": "8521143a91e417ff0dea56ebcd4c36f327dced4007ea787a1409e0dad50b2a4e"
+      "key": "04673ee767bd39fd053887d001635da5aaad6b26019e86884e1dad8518f2d6fa"
     }
   }
 }

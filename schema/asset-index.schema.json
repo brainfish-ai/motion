@@ -172,7 +172,8 @@
         "interior",
         "characters",
         "skies",
-        "fx"
+        "fx",
+        "materials"
       ],
       "type": "string"
     },
@@ -235,6 +236,11 @@
         {
           "const": "hdri",
           "description": "A downloaded high dynamic range sky photo, shown as a backdrop.",
+          "type": "string"
+        },
+        {
+          "const": "material",
+          "description": "Textures for a scene material: a seamless tiling set (albedo,\nnormal, occlusion/roughness/metal) or a decal, sign or leaf sheet.",
           "type": "string"
         }
       ]
@@ -410,6 +416,13 @@
     "Slot": {
       "additionalProperties": false,
       "properties": {
+        "library": {
+          "description": "A library material (`materials/<name>`) that textures this slot;\n`material`'s colours and settings apply on top where the library\nmaterial leaves them out, and `material` alone stands in when the\ntextures are not available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "material": {
           "description": "Scene material (spec `Material` shape)."
         },
@@ -535,8 +548,105 @@
             "file"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Generated images stored next to the manifest (webp), with the model\nand prompt that made them.",
+          "properties": {
+            "textures": {
+              "additionalProperties": false,
+              "properties": {
+                "fallback": {
+                  "description": "The look without the textures (their average colour and\nroughness), for scenes past the renderer's texture slots."
+                },
+                "files": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/TextureFile"
+                  },
+                  "description": "Role (`albedo`, `normal`, `orm`) to file.",
+                  "type": "object"
+                },
+                "material": {
+                  "description": "Scene material (spec `Material` shape) whose `texture` fields\nname a role instead of an image."
+                },
+                "model": {
+                  "description": "Image model, e.g. `google/gemini-nano-banana-3`.",
+                  "type": "string"
+                },
+                "process": {
+                  "description": "What was done to the image after generation.",
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "tile": {
+                  "description": "Metres one repeat of the image covers `[u, v]` on library\nmeshes, whose texture coordinates are in metres (cards and\ndecals: `[1, 1]` across their 0..1 coordinates).",
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "tint": {
+                  "description": "The material takes a placement's `tint` as its colour.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "model",
+                "prompt",
+                "process",
+                "tile",
+                "files",
+                "material"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "textures"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "TextureFile": {
+      "additionalProperties": false,
+      "description": "One generated image of a `textures` source.",
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "bytes",
+        "width",
+        "height"
+      ],
+      "type": "object"
     },
     "Thumbnail": {
       "additionalProperties": false,

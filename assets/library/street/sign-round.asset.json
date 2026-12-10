@@ -26,8 +26,8 @@
     }
   },
   "build": {
-    "sha256": "d7105d05f25ef246ee185612919fdec0beb669184fe8708c6266e23d652e3d38",
-    "bytes": 12104,
+    "sha256": "d4708bf44686447bea636579fde58a1aa54cf442e855bc24a64b02f06e314e5b",
+    "bytes": 17404,
     "pivot": "ground_center",
     "size": [
       0.66,
@@ -50,16 +50,16 @@
       {
         "level": 0,
         "triangles": 508,
-        "vertices": 548,
-        "bytes": 12104,
-        "sha256": "d7105d05f25ef246ee185612919fdec0beb669184fe8708c6266e23d652e3d38"
+        "vertices": 572,
+        "bytes": 17404,
+        "sha256": "d4708bf44686447bea636579fde58a1aa54cf442e855bc24a64b02f06e314e5b"
       },
       {
         "level": 1,
         "triangles": 266,
-        "vertices": 306,
-        "bytes": 7748,
-        "sha256": "c71915224f47447393253993f506a33462a7a069f124dce482f0053264d84550"
+        "vertices": 333,
+        "bytes": 11164,
+        "sha256": "9bc873115faecea7e084f83d448eca5cd7ca90395282bde8ac9f2c764aad40a1"
       }
     ],
     "materials": {
@@ -71,6 +71,7 @@
         }
       },
       "metal": {
+        "library": "materials/steel-galvanised",
         "material": {
           "color": "#9a9c9e",
           "metalness": 0.85,
@@ -90,8 +91,8 @@
     },
     "thumbnail": {
       "file": "sign-round.png",
-      "sha256": "a16c772a69e2dcc3f84bed65d92c1d8a59955fa1b1575ebd9dc047d1946e6d27",
-      "key": "7ac940c189eb2b136f4364d026ad43870aed0f1d71f0e447d4317b1eba9f79ff"
+      "sha256": "0a8886501299952fec5d67edd8d3aca120729fecb76c6daf545d319c70185eba",
+      "key": "acba4c93edb6a4717c267c31de9494c155fbf6c63dd8ebaef2ad3cf9e99d1d84"
     }
   }
 }

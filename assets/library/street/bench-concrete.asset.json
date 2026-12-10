@@ -26,8 +26,8 @@
     }
   },
   "build": {
-    "sha256": "7711d4fd9f483eb3fba579fb88df439de21ecb0863fd774baaef261c0e7fa989",
-    "bytes": 21380,
+    "sha256": "79734cfb5cefa77e3512d93383b98965bd682a1c7e1102d03a182354c7c6e473",
+    "bytes": 29732,
     "pivot": "ground_center",
     "size": [
       1.8,
@@ -51,20 +51,21 @@
         "level": 0,
         "triangles": 1248,
         "vertices": 1008,
-        "bytes": 21380,
-        "sha256": "7711d4fd9f483eb3fba579fb88df439de21ecb0863fd774baaef261c0e7fa989"
+        "bytes": 29732,
+        "sha256": "79734cfb5cefa77e3512d93383b98965bd682a1c7e1102d03a182354c7c6e473"
       },
       {
         "level": 1,
         "triangles": 924,
         "vertices": 720,
-        "bytes": 15980,
-        "sha256": "055d3cb1f4027f069c619ef3ef689f917faa83159862501a890bea716dd423a2"
+        "bytes": 22028,
+        "sha256": "7233124509fec31d916a07708b820eb695bbb6f506235791a421b57834449c37"
       }
     ],
     "materials": {
       "stone": {
         "preset": "stucco",
+        "library": "materials/concrete",
         "material": {
           "color": "#a7a49d",
           "metalness": 0.0,
@@ -77,6 +78,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#8a5a34",
           "metalness": 0.0,
@@ -90,8 +92,8 @@
     },
     "thumbnail": {
       "file": "bench-concrete.png",
-      "sha256": "9a2582d4fadc9062dfcbacef5e8c71908f6167752174999da0c69476ef68cda7",
-      "key": "0429881dac1218bdd8b9f6cd2f5cb29b23f200a273f73031f96049e3a9b4b7f4"
+      "sha256": "0b36a1418538e174ef43f67268c94d7865454ba2f1d802bd24374d1839a8788a",
+      "key": "d5428531ea588147cfd1672b2f6d428eba38db28759ba734255a97a0c1b36532"
     }
   }
 }

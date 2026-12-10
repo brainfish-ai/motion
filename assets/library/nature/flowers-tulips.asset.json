@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "b8d2aec432636b2927948071bcc5c900581897c8f389bb2b8e1e5dd9f50d8832",
-    "bytes": 47220,
+    "sha256": "a6505b85aa39c7ec50e9fce43bbcb46c29e3872ee33e951e1fe897add9971db0",
+    "bytes": 78588,
     "pivot": "ground_center",
     "size": [
       1.127,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 1944,
-        "vertices": 2682,
-        "bytes": 47220,
-        "sha256": "b8d2aec432636b2927948071bcc5c900581897c8f389bb2b8e1e5dd9f50d8832"
+        "vertices": 3148,
+        "bytes": 78588,
+        "sha256": "a6505b85aa39c7ec50e9fce43bbcb46c29e3872ee33e951e1fe897add9971db0"
       },
       {
         "level": 1,
         "triangles": 666,
-        "vertices": 1044,
-        "bytes": 19896,
-        "sha256": "6f2b70b73500b812e79ece41bfc7045ea8d2f2056bada48a64c0d36690b2634d"
+        "vertices": 1188,
+        "bytes": 31712,
+        "sha256": "90a30eb5cba68235a4d195b25065b116a6ef99f41fa629ee36003cc259aca326"
       }
     ],
     "materials": {
@@ -104,7 +104,7 @@
     "thumbnail": {
       "file": "flowers-tulips.png",
       "sha256": "21de7b28e072a0541469214cf7c727e5c228126b75265d512b76fce75987775c",
-      "key": "5a393f38b2435f315e1dc3676348a8fdb0f55611361539ac1f80b176ead1c0d0"
+      "key": "53f51bf50298346a9be8c5fffd819b76476848ec9d02901d553561dd8b58879c"
     }
   }
 }
