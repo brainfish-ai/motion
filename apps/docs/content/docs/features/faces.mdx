@@ -94,7 +94,7 @@ motion-sdk lipsync vo/line.wav --phonemes vo/line.phones.json --scene scene.json
 motion-sdk lipsync vo/line.wav --align rhubarb --transcript "Hello there" --scene scene.json --target hero
 ```
 
-Each phone becomes a cue. `jaw` comes from the vowel's height, its stress and the recording's loudness, separately from the lips, as in the JALI model. `lead`, `attack` and `release` come from the sound: closures and F/V are quick, and rounding starts well before its vowel. The track switches to `coarticulation: "dominance"` (below), and the stressed syllables become `accents` that drive `face.speech`. Where an aligner only heard noise, the mouth follows the loudness there instead.
+Each phone becomes a cue. `jaw` comes from the vowel's height, its stress and the recording's loudness, separately from the lips, as in the JALI model. `lead`, `attack` and `release` come from the sound: closures and F/V are quick, and rounding starts well before its vowel. The track switches to `coarticulation: "dominance"` (below), and the stressed syllables become `accents` that drive `face.speech`. Where an aligner only heard noise, the mouth follows the loudness there instead, and where it leaves a gap between phones the mouth rests.
 
 The phone list is JSON (`[{"phone": "HH", "start": 0.45, "end": 0.52}, ...]`, ARPABET with or without stress digits, or a TTS voice's single-letter symbols), a Praat TextGrid with a `phones` tier, or a Rhubarb log.
 

@@ -368,6 +368,12 @@ pub fn track(phones: &[Phone], wav: Option<&Wav>) -> Track {
     }
     let mut vi = 0;
     for (k, p) in phones.iter().enumerate() {
+        // Aligners that leave pauses out (Rhubarb's log) leave gaps: rest.
+        if let Some(prev) = k.checked_sub(1).map(|j| &phones[j]) {
+            if p.start - prev.end > 0.02 {
+                push(prev.end, Viseme::X, 1.0, 0.0, false);
+            }
+        }
         let (a, _) = arpabet(&p.phone);
         if is_vowel(&a) {
             let gain = stress_of(vi) * loudness(vi);
@@ -420,7 +426,10 @@ pub fn track(phones: &[Phone], wav: Option<&Wav>) -> Track {
             push(p.start, v, 0.5, 0.6 * j, false);
         } else {
             let (v, j) = shape(&a);
-            push(p.start, v, 1.0, j, false);
+            // English r rounds the lips only a little, so it shouldn't round
+            // the vowel before it.
+            let w = if a == "R" { 0.5 } else { 1.0 };
+            push(p.start, v, w, j, false);
         }
     }
     if let Some(last) = phones.last() {
@@ -577,6 +586,10 @@ item [2]:
         assert_eq!(t.visemes.last().unwrap().v, Viseme::X);
         // Stresses closer than 0.35 s make one accent.
         assert_eq!(t.accents.len(), 1, "{:?}", t.accents);
+        // R rounds the lips only half way.
+        let r = track(&phones(&[("AA1", 0.1, 0.3), ("R", 0.3, 0.4)]), None);
+        let r = r.visemes.iter().find(|c| c.t == 0.3).unwrap();
+        assert_eq!((r.v, r.w), (Viseme::E, 0.5));
     }
 
     #[test]
@@ -621,6 +634,14 @@ item [2]:
         assert!(
             inside.iter().any(|c| c.jaw.unwrap_or(0.0) > 0.2),
             "{inside:?}"
+        );
+        // A gap between phones is a pause.
+        let gap = phones(&[("AA1", 0.1, 0.3), ("AA1", 0.6, 0.8)]);
+        let t = track(&gap, None);
+        assert!(
+            t.visemes.iter().any(|c| c.v == Viseme::X && c.t == 0.3),
+            "{:?}",
+            t.visemes
         );
     }
 }
