@@ -18,8 +18,8 @@
  * Fill the mouth cues from the sound with the CLI:
  *
  *   node examples/ts/face-singer.ts > examples/face-singer.json
- *   motion-sdk lipsync examples/face/juno-song.wav --scene examples/face-singer.json \
- *     --track song -o examples/face-singer.json
+ *   motion-sdk lipsync examples/face/juno-song.wav --engine builtin \
+ *     --scene examples/face-singer.json --track song -o examples/face-singer.json
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
