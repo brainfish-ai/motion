@@ -41,6 +41,19 @@ test("lag() trails a track and overshoots by about the asked amount", () => {
   assert.equal(nod.target, "head", "lag() copies");
 });
 
+test("lag() maps a sway onto a loose part's rest pose", () => {
+  const sway = track("body", "rotation", [key(0, [0, 0, 4]), key(0.5, [0, 0, -4])]);
+  const tuft = lag(sway, { target: "tuft", scale: -1.5, offset: [0, 0, -18] });
+  assert.deepEqual(
+    tuft.keyframes?.map((k) => k.value),
+    [
+      [0, 0, -24],
+      [0, 0, -12],
+    ],
+  );
+  assert.throws(() => lag(track("a", "color", [key(0, "#ffffff")]), { scale: 2 }), /number or vector/);
+});
+
 /** Value of a linear position track at `t`. */
 function sample(keys: { t: number; value: unknown }[], t: number): Vec3 {
   const k = keys as { t: number; value: Vec3 }[];

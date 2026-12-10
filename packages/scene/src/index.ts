@@ -679,20 +679,47 @@ export function limit(rotation: [number, number], options: Omit<Limit, "rotation
   return { limit: { rotation, ...options } };
 }
 
+/** Options for {@link lag}. */
+export interface LagOptions {
+  /** Seconds it trails the source (default 0.08). */
+  delay?: number;
+  /** How far it swings past each key before settling, 0..0.9 (default 0.2). */
+  overshoot?: number;
+  /** Node it moves (default the source's). */
+  target?: string;
+  /**
+   * Multiplies the source's values: above 1 a loose part swings further
+   * than what drives it, below 0 it swings against it (a tuft dragging
+   * behind a sway).
+   */
+  scale?: number;
+  /** Added after `scale`: the part's own rest value. */
+  offset?: number | number[];
+}
+
 /**
  * Follow-through: a copy of `track` that trails it by `delay` seconds and
  * overshoots by about `overshoot` (0..0.9) before settling. Point it at
- * another node with `target` (a spear tip, a plume, a sleeve).
+ * another node with `target` (a spear tip, a plume, a sleeve); `scale` and
+ * `offset` map the source's values onto the part's own rest pose.
  */
-export function lag(track: Track, options: { delay?: number; overshoot?: number; target?: string } = {}): Track {
+export function lag(track: Track, options: LagOptions = {}): Track {
   const delay = options.delay ?? 0.08;
   const os = Math.min(Math.max(options.overshoot ?? 0.2, 1e-3), 0.9);
   const zeta = -Math.log(os) / Math.sqrt(Math.PI ** 2 + Math.log(os) ** 2);
   const stiffness = 170;
+  const { scale = 1, offset } = options;
+  const at = (o: number | number[] | undefined, i: number) => (Array.isArray(o) ? (o[i] ?? 0) : (o ?? 0));
+  const map = (v: unknown): unknown => {
+    if (scale === 1 && offset === undefined) return v;
+    if (typeof v === "number") return v * scale + at(offset, 0);
+    if (Array.isArray(v) && v.every((x) => typeof x === "number")) return v.map((x, i) => +(x * scale + at(offset, i)).toFixed(4));
+    throw new Error(`lag: scale and offset need number or vector values, got ${JSON.stringify(v)}`);
+  };
   return {
     ...track,
     target: options.target ?? track.target,
-    keyframes: (track.keyframes ?? []).map((k) => ({ ...k, t: k.t + delay })),
+    keyframes: (track.keyframes ?? []).map((k) => ({ ...k, t: +(k.t + delay).toFixed(4), value: map(k.value) as typeof k.value })),
     spring: { stiffness, damping: Math.round(2 * zeta * Math.sqrt(stiffness) * 100) / 100 },
   };
 }
