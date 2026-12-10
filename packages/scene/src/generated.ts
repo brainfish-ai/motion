@@ -3865,8 +3865,8 @@ export interface Node {
    */
   contact_shadow?: ContactShadow | null;
   /**
-   * A sky dome around this node (`<id>#dome`) so no shot looks past the
-   * set into the void. Film builds.
+   * A sky dome around this node (node `<id>#dome`, material and texture
+   * `<id>_dome`) so no shot looks past the set into the void. Film builds.
    */
   dome?: Dome | null;
   /**
@@ -3946,7 +3946,7 @@ export interface Node {
   plant?: Vec2[];
   /**
    * A light that belongs to this prop and moves with it: a lamp's pool
-   * or a glowing prop's spill (`lighting.lights["<id>#practical"]`).
+   * or a glowing prop's spill (`lighting.lights["<id>_practical"]`).
    * Film builds.
    */
   practical?: Practical | null;

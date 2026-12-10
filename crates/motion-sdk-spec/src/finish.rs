@@ -507,10 +507,16 @@ fn flood(
 }
 
 /// Expand every material `finish` into generated maps for the map slots
-/// it leaves empty (maps set by hand win). Idempotent.
+/// it leaves empty (maps set by hand win). Identical finishes share their
+/// textures; a name an authored texture holds gets a `_2`... suffix.
+/// Idempotent.
 pub fn expand(scene: &mut Scene) {
-    let mut add = Vec::new();
-    for m in scene.materials.values_mut() {
+    let Scene {
+        materials,
+        textures,
+        ..
+    } = scene;
+    for m in materials.values_mut() {
         let Some(f) = m.finish.clone() else { continue };
         if let Finish::Water(_) = f {
             let look = f.look();
@@ -521,32 +527,32 @@ pub fn expand(scene: &mut Scene) {
             m.color.get_or_insert(look.color);
             continue;
         }
-        let map = |c: Channel| TextureMap {
-            texture: f.texture_name(c),
-            repeat: f.uv_repeat().unwrap_or([1.0, 1.0]),
-            offset: [0.0, 0.0],
-            rotation: 0.0,
-            flipbook: None,
-        };
         for (slot, c) in [
             (&mut m.map, Channel::Albedo),
             (&mut m.normal_map, Channel::Normal),
             (&mut m.metallic_roughness_map, Channel::Rough),
         ] {
             if slot.is_none() {
-                *slot = Some(map(c));
-                add.push((f.texture_name(c), f.src(c)));
+                let texture = crate::staging::place(
+                    textures,
+                    &f.texture_name(c),
+                    Texture {
+                        src: f.src(c),
+                        size: None,
+                    },
+                );
+                *slot = Some(TextureMap {
+                    texture,
+                    repeat: f.uv_repeat().unwrap_or([1.0, 1.0]),
+                    offset: [0.0, 0.0],
+                    rotation: 0.0,
+                    flipbook: None,
+                });
             }
         }
         m.color.get_or_insert(Color::WHITE);
         m.roughness.get_or_insert(1.0);
         m.metalness.get_or_insert(0.0);
-    }
-    for (name, src) in add {
-        scene
-            .textures
-            .entry(name)
-            .or_insert(Texture { src, size: None });
     }
 }
 

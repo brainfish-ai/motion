@@ -371,7 +371,7 @@ fn mask_scene(scene: &Scene, subs: &[Subject], solo: Option<bool>) -> (Scene, Ve
             None => true,
             Some(take) => mine.is_some_and(|(_, t)| t == take),
         };
-        if !keep || id.ends_with("#contact") {
+        if !keep || motion_sdk_spec::staging::is_staging_node(id) {
             n.mesh = None;
             n.text = None;
             continue;

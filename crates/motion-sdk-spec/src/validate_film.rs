@@ -650,6 +650,62 @@ mod tests {
     }
 
     #[test]
+    fn generated_staging_ids_are_valid_and_never_clash() {
+        let long = "a".repeat(64);
+        let v = json!({
+            "materials": {
+                "set_dome": {"color": "#c03020"},
+                "hot": {"emissive": "#ff6040"},
+                "wood": {"finish": {"planks": {}}},
+                "shade": {"color": "#202020", "map": {"texture": "contact_shadow"}}
+            },
+            "textures": {"contact_shadow": {"src": "linear-gradient(#ffffff, #000000)"}},
+            "lighting": {"lights": {"lamp_practical": {"point": {"position": [0, 3, 0]}}}},
+            "nodes": {
+                "set": {"dome": {}},
+                "city.block": {"dome": {}},
+                "lamp": {"practical": {"lamp": {}}},
+                long.clone(): {"practical": {"lamp": {}}},
+                "heart": {"mesh": {"geometry": {"sphere": {}}, "material": "hot"}, "practical": {"glow": {}}},
+                "crate": {"mesh": {"geometry": {"box": {}}, "material": "wood"}, "contact_shadow": {}},
+                "red": {"mesh": {"geometry": {"box": {}}, "material": "set_dome"}},
+                "rug": {"mesh": {"geometry": {"box": {}}, "material": "shade"}}
+            }
+        });
+        let got = codes(v.clone());
+        assert!(got.is_empty(), "{got:?}");
+        let s = serde_json::from_value::<crate::Scene>(v)
+            .unwrap()
+            .expanded()
+            .into_owned();
+        let plain = |k: &String| {
+            !k.is_empty()
+                && k.len() <= 64
+                && k.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        };
+        assert!(s.materials.keys().all(plain), "{:?}", s.materials.keys());
+        assert!(s.textures.keys().all(plain), "{:?}", s.textures.keys());
+        assert!(
+            s.lighting.lights.keys().all(plain),
+            "{:?}",
+            s.lighting.lights.keys()
+        );
+        let mat = |n: &str| s.nodes[n].mesh.as_ref().unwrap().material.clone().unwrap();
+        assert_eq!(mat("set#dome"), "set_dome_2");
+        assert_eq!(s.materials["set_dome"].color.unwrap().to_hex(), "#c03020");
+        assert_eq!(mat("city.block#dome"), "city_block_dome");
+        assert!(s.lighting.lights.contains_key("lamp_practical_2"));
+        assert_eq!(
+            s.textures["contact_shadow"].src,
+            "linear-gradient(#ffffff, #000000)"
+        );
+        let contact = &s.materials[&mat("crate#contact")];
+        assert_eq!(contact.map.as_ref().unwrap().texture, "contact_shadow_2");
+        assert_eq!(*s.expanded(), s, "expanding again changes nothing");
+    }
+
+    #[test]
     fn staging_helpers_are_checked() {
         has(
             json!({"nodes": {"n": {"contact_shadow": {"opacity": 3}}}}),

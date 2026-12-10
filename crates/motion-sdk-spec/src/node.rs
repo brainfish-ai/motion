@@ -163,13 +163,13 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact_shadow: Option<crate::ContactShadow>,
     /// A light that belongs to this prop and moves with it: a lamp's pool
-    /// or a glowing prop's spill (`lighting.lights["<id>#practical"]`).
+    /// or a glowing prop's spill (`lighting.lights["<id>_practical"]`).
     /// Film builds.
     #[cfg(feature = "film")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub practical: Option<crate::Practical>,
-    /// A sky dome around this node (`<id>#dome`) so no shot looks past the
-    /// set into the void. Film builds.
+    /// A sky dome around this node (node `<id>#dome`, material and texture
+    /// `<id>_dome`) so no shot looks past the set into the void. Film builds.
     #[cfg(feature = "film")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dome: Option<crate::Dome>,

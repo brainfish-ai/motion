@@ -2,6 +2,13 @@
 //! practical light that rides on a prop (a lamp's pool, a glowing heart's
 //! spill) and a sky dome that closes the set off. They expand into plain
 //! nodes, materials, textures and lights. Film builds.
+//!
+//! Generated nodes are `<id>#contact` and `<id>#dome`; materials, textures
+//! and lights get plain ids (`<id>_dome`, `<id>_practical`,
+//! `contact_shadow_<n>`). A name an authored entry already holds gets a
+//! `_2`, `_3`... suffix.
+
+use std::collections::BTreeMap;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -152,6 +159,58 @@ pub(crate) fn expand(scene: &mut Scene) {
     }
 }
 
+/// A plain id (1-64 chars of `[A-Za-z0-9_-]`) for something generated
+/// from node `id`, with room left for a `_<n>` suffix.
+pub(crate) fn plain_key(id: &str, suffix: &str) -> String {
+    let mut base: String = id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    base.truncate(59usize.saturating_sub(suffix.len()));
+    format!("{base}_{suffix}")
+}
+
+/// Store `value` under `base`, or `base_2`, `base_3`... when an authored
+/// entry holds the name. An identical entry is reused, so expanding an
+/// expanded scene changes nothing. Returns the key used.
+pub(crate) fn place<T: PartialEq>(map: &mut BTreeMap<String, T>, base: &str, value: T) -> String {
+    let mut k = 1u32;
+    loop {
+        let key = match k {
+            1 => base.to_string(),
+            _ => format!("{base}_{k}"),
+        };
+        match map.get(&key) {
+            None => {
+                map.insert(key.clone(), value);
+                return key;
+            }
+            Some(v) if *v == value => return key,
+            Some(_) => k += 1,
+        }
+    }
+}
+
+/// Whether a node is a generated contact shadow or dome.
+pub fn is_staging_node(id: &str) -> bool {
+    id.rsplit_once('#').is_some_and(|(_, part)| {
+        let kind = part.split_once('_').map_or(part, |(k, n)| {
+            if n.bytes().all(|b| b.is_ascii_digit()) {
+                k
+            } else {
+                part
+            }
+        });
+        kind == "contact" || kind == "dome"
+    })
+}
+
 fn plain(parent: &str, position: Vec3, mesh: Mesh) -> Node {
     Node {
         parent: Some(parent.to_string()),
@@ -167,10 +226,6 @@ fn plain(parent: &str, position: Vec3, mesh: Mesh) -> Node {
 }
 
 fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
-    let key = format!("{id}#contact");
-    if scene.nodes.contains_key(&key) {
-        return;
-    }
     let own = n.mesh.as_ref().and_then(|m| m.instances.as_ref());
     let (lo, hi) = match own {
         Some(_) => n
@@ -186,30 +241,31 @@ fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
     ]);
     let ground = c.ground.unwrap_or(lo[1]);
     let opacity = c.opacity.unwrap_or(0.6).clamp(0.0, 1.0);
-    let material = format!("contact_shadow_{}", (opacity * 100.0).round() as u32);
-    scene
-        .textures
-        .entry("contact_shadow".into())
-        .or_insert_with(|| Texture {
+    let texture = place(
+        &mut scene.textures,
+        "contact_shadow",
+        Texture {
             src: "radial-gradient(#000000ff, #000000a0 35%, #00000000)".into(),
             size: None,
-        });
-    scene
-        .materials
-        .entry(material.clone())
-        .or_insert_with(|| Material {
+        },
+    );
+    let material = place(
+        &mut scene.materials,
+        &format!("contact_shadow_{}", (opacity * 100.0).round() as u32),
+        Material {
             color: Some(Color::BLACK),
             unlit: Some(true),
             opacity: Some(opacity),
             map: Some(TextureMap {
-                texture: "contact_shadow".into(),
+                texture,
                 repeat: [1.0, 1.0],
                 offset: [0.0, 0.0],
                 rotation: 0.0,
                 flipbook: None,
             }),
             ..Default::default()
-        });
+        },
+    );
     let instances = own.map(|i| match i {
         Instances::List(list) => Instances::List(
             list.iter()
@@ -254,7 +310,7 @@ fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
             billboard: None,
         },
     );
-    scene.nodes.insert(key, node);
+    place(&mut scene.nodes, &format!("{id}#contact"), node);
 }
 
 /// Bounds of the meshes under `id` in its space (rotations ignored).
@@ -262,7 +318,7 @@ fn footprint(scene: &Scene, id: &str) -> ([f32; 3], [f32; 3]) {
     let mut lo = [f32::MAX; 3];
     let mut hi = [f32::MIN; 3];
     for (nid, n) in &scene.nodes {
-        if nid.ends_with("#contact") || nid.ends_with("#dome") || n.particles.is_some() {
+        if is_staging_node(nid) || n.particles.is_some() {
             continue;
         }
         let Some(mesh) = &n.mesh else { continue };
@@ -353,14 +409,14 @@ fn practical(scene: &mut Scene, id: &str, n: &Node, p: &Practical) {
             }
         }
     };
-    scene
-        .lighting
-        .lights
-        .insert(format!("{id}#practical"), light);
+    place(
+        &mut scene.lighting.lights,
+        &plain_key(id, "practical"),
+        light,
+    );
 }
 
 fn dome(scene: &mut Scene, id: &str, d: &Dome) {
-    let key = format!("{id}#dome");
     let sky = scene.environment.sky.as_ref();
     let fog = scene.environment.fog.as_ref().and_then(|f| f.color);
     let hex = |s: &str| Color::from_hex(s).unwrap_or(Color::BLACK);
@@ -379,8 +435,10 @@ fn dome(scene: &mut Scene, id: &str, d: &Dome) {
         .unwrap_or_else(|| hex("#1a1a1e"));
     let far = scene.camera.far.max(2.0);
     let radius = d.radius.unwrap_or(90.0).min(far * 0.9).max(1.0);
-    scene.textures.insert(
-        key.clone(),
+    let name = plain_key(id, "dome");
+    let texture = place(
+        &mut scene.textures,
+        &name,
         Texture {
             src: format!(
                 "linear-gradient(180deg, {}, {} 50%, {} 58%)",
@@ -391,14 +449,15 @@ fn dome(scene: &mut Scene, id: &str, d: &Dome) {
             size: None,
         },
     );
-    scene.materials.insert(
-        key.clone(),
+    let material = place(
+        &mut scene.materials,
+        &name,
         Material {
             color: Some(Color::WHITE),
             unlit: Some(true),
             double_sided: Some(true),
             map: Some(TextureMap {
-                texture: key.clone(),
+                texture,
                 repeat: [1.0, 1.0],
                 offset: [0.0, 0.0],
                 rotation: 0.0,
@@ -415,7 +474,7 @@ fn dome(scene: &mut Scene, id: &str, d: &Dome) {
                 radius,
                 segments: 48,
             },
-            material: Some(key.clone()),
+            material: Some(material),
             cast_shadows: false,
             receive_shadows: false,
             instances: None,
@@ -423,7 +482,7 @@ fn dome(scene: &mut Scene, id: &str, d: &Dome) {
             billboard: None,
         },
     );
-    scene.nodes.insert(key, node);
+    place(&mut scene.nodes, &format!("{id}#dome"), node);
 }
 
 #[cfg(test)]
@@ -466,6 +525,28 @@ mod tests {
     }
 
     #[test]
+    fn staging_nodes_are_recognised_by_id() {
+        for id in [
+            "crate#contact",
+            "crate#contact_2",
+            "set#dome",
+            "a.b#dome_12",
+        ] {
+            assert!(is_staging_node(id), "{id}");
+        }
+        for id in [
+            "contact",
+            "crate#contact_x",
+            "crate_contact",
+            "pip#arm.rest",
+        ] {
+            assert!(!is_staging_node(id), "{id}");
+        }
+        assert_eq!(plain_key("city.block", "dome"), "city_block_dome");
+        assert!(plain_key(&"x".repeat(80), "practical").len() <= 60);
+    }
+
+    #[test]
     fn practicals_ride_on_their_node() {
         let s = expanded(
             r##"{"materials": {"hot": {"emissive": "#ff4f7d"}},
@@ -475,14 +556,14 @@ mod tests {
                           "mesh": {"geometry": {"sphere": {}}, "material": "hot"}}
             }}"##,
         );
-        match &s.lighting.lights["lamp#practical"] {
+        match &s.lighting.lights["lamp_practical"] {
             Light::Spot { parent, target, .. } => {
                 assert_eq!(parent.as_deref(), Some("lamp"));
                 assert!(target[1] < 0.0);
             }
             l => panic!("{l:?}"),
         }
-        match &s.lighting.lights["heart#practical"] {
+        match &s.lighting.lights["heart_practical"] {
             Light::Point { color, .. } => assert_eq!(color.to_hex(), "#ff4f7d"),
             l => panic!("{l:?}"),
         }
@@ -494,7 +575,16 @@ mod tests {
             r##"{"environment": {"fog": {"color": "#2a2f42", "density": 0.02}},
                 "nodes": {"sky": {"dome": {}}}}"##,
         );
-        assert!(s.textures["sky#dome"].src.contains("#2a2f42 50%"));
-        assert_eq!(s.materials["sky#dome"].double_sided, Some(true));
+        assert!(s.textures["sky_dome"].src.contains("#2a2f42 50%"));
+        assert_eq!(s.materials["sky_dome"].double_sided, Some(true));
+        assert_eq!(
+            s.nodes["sky#dome"]
+                .mesh
+                .as_ref()
+                .unwrap()
+                .material
+                .as_deref(),
+            Some("sky_dome")
+        );
     }
 }

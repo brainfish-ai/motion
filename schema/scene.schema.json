@@ -5629,7 +5629,7 @@
               "type": "null"
             }
           ],
-          "description": "A sky dome around this node (`<id>#dome`) so no shot looks past the\nset into the void. Film builds."
+          "description": "A sky dome around this node (node `<id>#dome`, material and texture\n`<id>_dome`) so no shot looks past the set into the void. Film builds."
         },
         "face": {
           "anyOf": [
@@ -5773,7 +5773,7 @@
               "type": "null"
             }
           ],
-          "description": "A light that belongs to this prop and moves with it: a lamp's pool\nor a glowing prop's spill (`lighting.lights[\"<id>#practical\"]`).\nFilm builds."
+          "description": "A light that belongs to this prop and moves with it: a lamp's pool\nor a glowing prop's spill (`lighting.lights[\"<id>_practical\"]`).\nFilm builds."
         },
         "repeat": {
           "anyOf": [

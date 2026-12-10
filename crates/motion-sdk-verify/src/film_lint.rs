@@ -171,7 +171,7 @@ pub fn subjects(scene: &Scene) -> Vec<Subject> {
                     .is_some_and(|m| matches!(m.geometry, motion_sdk_spec::Geometry::Model(_)));
                 if (model || local_bounds(n).is_some())
                     && n.particles.is_none()
-                    && !id.ends_with("#contact")
+                    && !motion_sdk_spec::staging::is_staging_node(id)
                 {
                     out.push(id.to_string());
                 }
