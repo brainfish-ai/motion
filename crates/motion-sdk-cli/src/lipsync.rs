@@ -204,7 +204,43 @@ fn align(
         }
     };
     let _ = std::fs::remove_file(&text);
-    Ok(motion_sdk_export::phonemes::read(&result?)?)
+    let result = result?;
+    if aligner == Aligner::Rhubarb {
+        let (heard, said) = words_heard(&result, transcript);
+        if heard * 2 < said {
+            eprintln!(
+                "warning: Rhubarb Lip Sync recognised {heard} of the transcript's {said} words; \
+                 where it heard noise the mouth follows loudness instead, and the rest may be misplaced"
+            );
+        }
+    }
+    Ok(motion_sdk_export::phonemes::read(&result)?)
+}
+
+/// How many of the transcript's words a Rhubarb log recognised, of how many.
+fn words_heard(log: &str, transcript: &str) -> (usize, usize) {
+    let norm = |w: &str| {
+        w.chars()
+            .filter(|c| c.is_alphanumeric() || *c == '\'')
+            .collect::<String>()
+            .to_lowercase()
+    };
+    let heard: std::collections::HashSet<String> = log
+        .lines()
+        .filter_map(|l| l.split_once("##word[").map(|(_, r)| r))
+        .filter_map(|r| r.split_once("]: ").map(|(_, w)| w.trim()))
+        .filter(|w| !w.starts_with('<') && !w.starts_with('['))
+        .map(norm)
+        .collect();
+    let said: Vec<String> = transcript
+        .split_whitespace()
+        .map(norm)
+        .filter(|w| !w.is_empty())
+        .collect();
+    (
+        said.iter().filter(|w| heard.contains(*w)).count(),
+        said.len(),
+    )
 }
 
 /// Mouth cues for `audio`, and which engine wrote them.
@@ -401,6 +437,12 @@ mod tests {
         assert_eq!(cues.len(), 2);
         assert_eq!(cues[1].v, motion_sdk_spec::Viseme::D);
         assert!(from_rhubarb(r#"{"mouthCues": [{"start": 0, "value": "Q"}]}"#).is_err());
+    }
+
+    #[test]
+    fn counts_the_words_rhubarb_heard() {
+        let log = "[x] 1 [Debug] ##word[0.4-0.5]: <s>\n[x] 1 [Debug] ##word[0.5-0.9]: hello\n[x] 1 [Debug] ##word[1.0-1.2]: [UM]\n[x] 1 [Debug] ##word[2.0-2.4]: saudis\n";
+        assert_eq!(words_heard(log, "Hello, Bob. Five more!"), (1, 4));
     }
 
     #[test]

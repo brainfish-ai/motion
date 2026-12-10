@@ -491,6 +491,18 @@ fn realistic_face_follows_the_voice() {
         let onsets: Vec<f64> = closures.iter().filter_map(|c| c.1).collect();
         let (closure_ms, _) = mean_sd(&onsets);
         let (closure_abs_ms, _) = mean_sd(&onsets.iter().map(|x| x.abs()).collect::<Vec<_>>());
+        let closure_text = if onsets.is_empty() {
+            "none closed".to_string()
+        } else {
+            format!("{closure_ms:+.0} ms from its start (mean |error| {closure_abs_ms:.0} ms)")
+        };
+        let json_ms = |x: f64| {
+            if onsets.is_empty() {
+                "null".to_string()
+            } else {
+                format!("{x:.1}")
+            }
+        };
         let lens: Vec<f64> = motion.blinks.iter().map(|b| b.1 * 1000.0).collect();
         let (blink_ms, blink_sd_ms) = mean_sd(&lens);
 
@@ -512,7 +524,7 @@ fn realistic_face_follows_the_voice() {
         let sacc_mean =
             motion.saccades.iter().map(|s| s.1).sum::<f64>() / motion.saccades.len().max(1) as f64;
         println!(
-            "face eval [{label}]: jawOpen vs RMS energy r = {r0:.3} at lag 0, best r = {r:.3} at {:+.0} ms; visemes {}; lips close {}/{} m/b/p, {closure_ms:+.0} ms from its start (mean |error| {closure_abs_ms:.0} ms); {} blinks, {blink_ms:.0} +/- {blink_sd_ms:.0} ms ({}); {} saccades (mean {sacc_mean:.1} deg, eyes still {:.0} ms between); {} looks away; head within {:.1} deg of its mean (pitch range {:.1} deg), mean {:.1} deg/s, peak {:.1} deg/s; brows up to {:.2}, cheeks up to {:.2}",
+            "face eval [{label}]: jawOpen vs RMS energy r = {r0:.3} at lag 0, best r = {r:.3} at {:+.0} ms; visemes {}; lips close {}/{} m/b/p, {closure_text}; {} blinks, {blink_ms:.0} +/- {blink_sd_ms:.0} ms ({}); {} saccades (mean {sacc_mean:.1} deg, eyes still {:.0} ms between); {} looks away; head within {:.1} deg of its mean (pitch range {:.1} deg), mean {:.1} deg/s, peak {:.1} deg/s; brows up to {:.2}, cheeks up to {:.2}",
             lag * 1000.0,
             rates.join(", "),
             onsets.len(),
@@ -613,12 +625,14 @@ fn realistic_face_follows_the_voice() {
             })
             .collect();
         reports.push(format!(
-            "  {}: {{\n    \"scene\": {},\n    \"r_jaw_open_energy\": {r0:.4},\n    \"best_r\": {r:.4},\n    \"best_lag_ms\": {:.0},\n    \"visemes\": {{{}}},\n    \"closures\": [{}],\n    \"closure_mean_ms\": {closure_ms:.1},\n    \"closure_mean_abs_ms\": {closure_abs_ms:.1},\n    \"blinks\": [{}],\n    \"blink_gaps\": [{}],\n    \"blink_mean_ms\": {blink_ms:.1},\n    \"blink_sd_ms\": {blink_sd_ms:.1},\n    \"saccades\": [{}],\n    \"looks_away\": [{}],\n    \"head_range_deg\": {:.2},\n    \"head_pitch_range_deg\": {:.2},\n    \"head_speed_deg_s\": {:.2},\n    \"head_peak_speed_deg_s\": {:.2},\n    \"brows_max\": {:.3},\n    \"cheeks_max\": {:.3},\n    \"samples\": [\n{}\n    ]\n  }}",
+            "  {}: {{\n    \"scene\": {},\n    \"r_jaw_open_energy\": {r0:.4},\n    \"best_r\": {r:.4},\n    \"best_lag_ms\": {:.0},\n    \"visemes\": {{{}}},\n    \"closures\": [{}],\n    \"closure_mean_ms\": {},\n    \"closure_mean_abs_ms\": {},\n    \"blinks\": [{}],\n    \"blink_gaps\": [{}],\n    \"blink_mean_ms\": {blink_ms:.1},\n    \"blink_sd_ms\": {blink_sd_ms:.1},\n    \"saccades\": [{}],\n    \"looks_away\": [{}],\n    \"head_range_deg\": {:.2},\n    \"head_pitch_range_deg\": {:.2},\n    \"head_speed_deg_s\": {:.2},\n    \"head_peak_speed_deg_s\": {:.2},\n    \"brows_max\": {:.3},\n    \"cheeks_max\": {:.3},\n    \"samples\": [\n{}\n    ]\n  }}",
             json_str(&label),
             json_str(&path.display().to_string()),
             lag * 1000.0,
             classes.join(", "),
             closure_rows.join(", "),
+            json_ms(closure_ms),
+            json_ms(closure_abs_ms),
             motion.blinks.iter().map(|b| format!("[{:.3}, {:.3}]", b.0, b.1)).collect::<Vec<_>>().join(", "),
             gaps.iter().map(|g| format!("{g:.3}")).collect::<Vec<_>>().join(", "),
             motion.saccades.iter().map(|s| format!("[{:.3}, {:.2}]", s.0, s.1)).collect::<Vec<_>>().join(", "),

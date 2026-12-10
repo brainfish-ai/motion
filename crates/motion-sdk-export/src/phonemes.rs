@@ -13,7 +13,7 @@
 use motion_sdk_spec::{Accent, Cue, Viseme};
 
 use crate::audio::Wav;
-use crate::lipsync::{energy, mono, pitch, FRAMES};
+use crate::lipsync::{energy, estimate, mono, pitch, FRAMES};
 
 /// One timed sound.
 #[derive(Debug, Clone, PartialEq)]
@@ -132,7 +132,10 @@ fn arpabet(p: &str) -> (String, Option<u8>) {
     let base = p.trim_end_matches(|c: char| c.is_ascii_digit());
     // Single-letter symbols some TTS voices use for their own phone lists.
     let up = match base {
-        "_" | "" | "pau" | "sp" | "spn" | "sil" | "Noise" | "noise" => "SIL",
+        "_" | "" | "pau" | "sp" | "sil" => "SIL",
+        // Speech the aligner could not place (an unknown word, or a
+        // recogniser that heard noise).
+        "spn" | "Noise" | "noise" | "[UM]" => "UNK",
         "a" => "AA",
         "ae" => "AE",
         "e" => "EH",
@@ -197,6 +200,20 @@ fn shape(p: &str) -> (Viseme, f32) {
         "TH" | "DH" => (Viseme::H, 0.1),
         "SIL" => (Viseme::X, 0.0),
         _ => (Viseme::B, 0.12),
+    }
+}
+
+/// A typical jaw opening for a viseme with no phone behind it.
+fn open_of(v: Viseme) -> f32 {
+    match v {
+        Viseme::A | Viseme::X => 0.0,
+        Viseme::B => 0.12,
+        Viseme::C => 0.4,
+        Viseme::D => 0.65,
+        Viseme::E => 0.3,
+        Viseme::F => 0.12,
+        Viseme::G => 0.05,
+        Viseme::H => 0.2,
     }
 }
 
@@ -305,14 +322,28 @@ pub fn track(phones: &[Phone], wav: Option<&Wav>) -> Track {
             }
         }
     };
+    let loud_of = |i: usize| {
+        if loud.is_empty() {
+            0.0
+        } else {
+            (vl[i] / top).min(1.0)
+        }
+    };
     let loudness = |i: usize| {
         if loud.is_empty() {
             1.0
         } else {
-            0.6 + 0.5 * (vl[i] / top).min(1.0)
+            0.6 + 0.5 * loud_of(i)
         }
     };
+    // Louder speech opens the jaw further whatever the vowel (JALI, Edwards
+    // et al. 2016), so a shouted "fifteen" still opens.
+    let push_open = |i: usize| 0.12 * loud_of(i);
 
+    let guessed = match wav {
+        Some(w) if phones.iter().any(|p| arpabet(&p.phone).0 == "UNK") => estimate(w),
+        _ => Vec::new(),
+    };
     let mut cues: Vec<Cue> = Vec::new();
     let mut push = |t: f64, v: Viseme, w: f32, jaw: f32, vowel: bool| {
         let (lead, attack, release) = timing(v, vowel);
@@ -340,19 +371,38 @@ pub fn track(phones: &[Phone], wav: Option<&Wav>) -> Track {
         let (a, _) = arpabet(&p.phone);
         if is_vowel(&a) {
             let gain = stress_of(vi) * loudness(vi);
+            let more = push_open(vi);
             let w = 0.7 + 0.3 * stress_of(vi);
             vi += 1;
             match glide(&a) {
                 Some((x, y, at)) => {
                     let (v1, j1) = shape(x);
                     let (v2, j2) = shape(y);
-                    push(p.start, v1, w, j1 * gain, true);
-                    push(p.start + at * (p.end - p.start), v2, w, j2 * gain, true);
+                    push(p.start, v1, w, j1 * gain + more, true);
+                    push(
+                        p.start + at * (p.end - p.start),
+                        v2,
+                        w,
+                        j2 * gain + more,
+                        true,
+                    );
                 }
                 None => {
                     let (v, j) = shape(&a);
-                    push(p.start, v, w, j * gain, true);
+                    push(p.start, v, w, j * gain + more, true);
                 }
+            }
+        } else if a == "UNK" {
+            // Unplaced speech: the loudness-driven estimate over its span.
+            let inside: Vec<&Cue> = guessed
+                .iter()
+                .filter(|c| c.t >= p.start && c.t < p.end)
+                .collect();
+            if inside.is_empty() {
+                push(p.start, Viseme::B, 0.6, 0.2, false);
+            }
+            for c in inside {
+                push(c.t, c.v, c.w, open_of(c.v), false);
             }
         } else if a == "HH" {
             // H takes the shape of the vowel it breathes into, half open.
@@ -544,5 +594,33 @@ item [2]:
         // h -> the O's shape, half open; o -> open-round then round.
         assert_eq!(v[..3], [Viseme::E, Viseme::E, Viseme::F]);
         assert_eq!(t.visemes[0].w, 0.5);
+    }
+
+    #[test]
+    fn unplaced_speech_still_moves_the_mouth() {
+        let list = phones(&[("sil", 0.0, 0.2), ("Noise", 0.2, 0.8), ("sil", 0.8, 1.0)]);
+        let t = track(&list, None);
+        assert_eq!(t.visemes[1].v, Viseme::B, "{:?}", t.visemes);
+        assert!(t.visemes[1].jaw.unwrap() > 0.1);
+        // With the recording, the loudness estimate fills the span.
+        let rate = 16000;
+        let stereo = (0..rate)
+            .map(|i| {
+                let t = i as f32 / rate as f32;
+                let on = (0.25..0.75).contains(&t) as u8 as f32;
+                [on * 0.5 * (t * 2.0 * std::f32::consts::PI * 180.0).sin(); 2]
+            })
+            .collect();
+        let wav = Wav { rate, stereo };
+        let t = track(&list, Some(&wav));
+        let inside: Vec<&Cue> = t
+            .visemes
+            .iter()
+            .filter(|c| (0.2..0.8).contains(&c.t))
+            .collect();
+        assert!(
+            inside.iter().any(|c| c.jaw.unwrap_or(0.0) > 0.2),
+            "{inside:?}"
+        );
     }
 }
