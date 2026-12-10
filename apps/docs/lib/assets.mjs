@@ -21,6 +21,7 @@ export const categoryTitles = {
   characters: "Characters",
   skies: "Skies",
   fx: "Effects",
+  materials: "Materials",
 }
 
 /** Assets grouped by category, in catalogue order. */
@@ -31,12 +32,20 @@ export function byCategory() {
 }
 
 export const sizeText = (a) => {
+  const t = a.source.textures?.tile
+  if (t) return `repeats every ${t[0]} x ${t[1]} m`
   const s = a.build?.size
   return s ? s.map((v) => v.toFixed(2)).join(" x ") + " m" : ""
 }
 
 export const sourceText = (a) =>
-  "procedural" in a.source ? "procedural" : a.source.download ? new URL(a.source.download.url).hostname : ""
+  "procedural" in a.source
+    ? "procedural"
+    : a.source.download
+      ? new URL(a.source.download.url).hostname
+      : a.source.textures
+        ? "generated (Nano Banana 3)"
+        : ""
 
 export const thumbUrl = (a) =>
   a.build?.thumbnail ? `/library/${a.category}/${a.build.thumbnail.file}` : undefined
