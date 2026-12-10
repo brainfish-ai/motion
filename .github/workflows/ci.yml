@@ -572,24 +572,23 @@ jobs:
         run: |
           mkdir -p frames
           bin=target/release/motion-sdk
-          
-          # Export stage frames for luminance measurement  
-          $bin render examples/pyramid-3d.json --t 2.5 -o frames/t2.5.png
-          $bin render examples/pyramid-3d.json --t 5 -o frames/t5.png
-          $bin render examples/pyramid-3d.json --t 14 -o frames/t14.png
-          $bin render examples/pyramid-3d.json --t 32 -o frames/t32.png
-          $bin render examples/pyramid-3d.json --t 50 -o frames/t50.png
-          $bin render examples/pyramid-3d.json --t 65 -o frames/t65.png
-          $bin render examples/pyramid-3d.json --t 79.9 -o frames/t79.9.png
-          
+          # Texture paths are site URLs (/showcase/...); point a copy at the
+          # files in the repo so the native renderer loads the stone textures.
+          scene=examples/_ci_pyramid-3d.json
+          sed 's#"/showcase/#"../apps/docs/public/showcase/#g' examples/pyramid-3d.json > "$scene"
+
+          for t in 2.5 5 14 32 50 65 80; do
+            $bin render "$scene" --t $t -o frames/t$t.png
+          done
+
           # Export beetle movement frames (6 frames 0.3s apart at t15 and t32)
           for i in $(seq 0 5); do
             t=$(echo "15 + $i * 0.3" | bc -l)
-            $bin render examples/pyramid-3d.json --t $t -o frames/t${t}_beetle15.png
+            $bin render "$scene" --t $t -o frames/t${t}_beetle15.png
           done
           for i in $(seq 0 5); do
             t=$(echo "32 + $i * 0.3" | bc -l)
-            $bin render examples/pyramid-3d.json --t $t -o frames/t${t}_beetle32.png
+            $bin render "$scene" --t $t -o frames/t${t}_beetle32.png
           done
       - name: Measure luminance and verify targets
         run: |
@@ -630,8 +629,7 @@ jobs:
           failed=0
           
           # Main stage frames (with pass/fail)
-          # Using t79.9 for King's Chamber since t80 renders black (suspected CLI rounding issue)
-          for stage in 2.5 5 14 32 50 65 79.9; do
+          for stage in 2.5 5 14 32 50 65 80; do
             if [ -f "frames/t${stage}.png" ]; then
               set +e
               result=$(python3 measure_luminance.py frames/t${stage}.png 2>&1)
