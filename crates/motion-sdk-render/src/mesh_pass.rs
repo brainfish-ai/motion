@@ -370,6 +370,9 @@ enum DeformKind {
         travel: Vec3,
         #[cfg(feature = "humanoid")]
         root: Vec3,
+        /// Posed on the GPU instead, when the device can.
+        #[cfg(feature = "gpu-skin")]
+        gpu: Option<Box<crate::skin_gpu::SkinDeform>>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -384,7 +387,19 @@ enum DeformKind {
         bones: Vec<(usize, u32, Mat4)>,
         /// Preallocated per-frame fitted joint matrices (zero-alloc update).
         work: Vec<Mat4>,
+        #[cfg(feature = "gpu-skin")]
+        gpu: Option<Box<crate::skin_gpu::SkinDeform>>,
     },
+}
+
+#[cfg(feature = "gpu-skin")]
+impl DeformKind {
+    fn skin(&self) -> Option<&crate::skin_gpu::SkinDeform> {
+        match self {
+            DeformKind::Clip { gpu, .. } | DeformKind::ModelBones { gpu, .. } => gpu.as_deref(),
+            _ => None,
+        }
+    }
 }
 
 /// `model.bones` on a model playing a clip.
@@ -841,6 +856,11 @@ pub(crate) struct MeshPass {
     /// What each model played before the last rebuild (see `ClipWas`).
     #[cfg(feature = "models")]
     clip_was: Vec<ClipWas>,
+    /// Skinning on the GPU, when the device can, and whether it is on.
+    #[cfg(feature = "gpu-skin")]
+    skin: Option<crate::skin_gpu::SkinPipeline>,
+    #[cfg(feature = "gpu-skin")]
+    skin_on: bool,
     items: Vec<Item>,
     /// Merged static 2D shapes, and whether each is still in place this frame.
     #[cfg(feature = "motion-graphics")]
@@ -1265,6 +1285,10 @@ impl MeshPass {
             morph_scratch: Vec::new(),
             #[cfg(feature = "models")]
             clip_was: Vec::new(),
+            #[cfg(feature = "gpu-skin")]
+            skin: None,
+            #[cfg(feature = "gpu-skin")]
+            skin_on: true,
             items: Vec::new(),
             materials: Vec::new(),
             instance_data: Vec::new(),
@@ -2005,6 +2029,61 @@ impl MeshPass {
             .retain(|(n, _, _)| node.is_some_and(|k| k != *n));
     }
 
+    /// Build the skinning pre-pass, for a device that can run it
+    /// ([`crate::skin_gpu::supported`]). Before the first rebuild.
+    #[cfg(feature = "gpu-skin")]
+    pub fn enable_gpu_skin(&mut self, device: &wgpu::Device) {
+        self.skin = Some(crate::skin_gpu::SkinPipeline::new(device));
+    }
+
+    /// Pose glTF models on the GPU where it can (the default), or always
+    /// on the CPU. Takes effect from the next frame.
+    #[cfg(feature = "gpu-skin")]
+    pub fn set_gpu_skin(&mut self, on: bool) {
+        self.skin_on = on;
+    }
+
+    #[cfg(feature = "gpu-skin")]
+    pub fn gpu_skin(&self) -> bool {
+        self.skin_on && self.skin.is_some()
+    }
+
+    /// A posed model's vertex buffer usage: the skinning pre-pass also
+    /// writes it as storage.
+    #[cfg(feature = "models")]
+    fn posed_usage(&self) -> wgpu::BufferUsages {
+        #[cfg(feature = "gpu-skin")]
+        if self.skin.is_some() {
+            return wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE;
+        }
+        wgpu::BufferUsages::VERTEX
+    }
+
+    /// The pre-pass buffers posing `m`'s model into `vertices`.
+    #[cfg(feature = "gpu-skin")]
+    fn skin_deform(
+        &self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        model: &crate::model::Model,
+        m: &motion_sdk_spec::Model,
+        vertices: &wgpu::Buffer,
+    ) -> Option<Box<crate::skin_gpu::SkinDeform>> {
+        let fit = model.fit_matrix(m.mesh.as_deref(), m.fit);
+        let d = self.skin.as_ref()?;
+        d.deform(device, queue, (model, m.mesh.as_deref(), fit), vertices)
+            .map(Box::new)
+    }
+
+    /// The skinning pre-pass: before anything draws a posed model.
+    pub fn encode_skin(&self, enc: &mut wgpu::CommandEncoder) {
+        #[cfg(feature = "gpu-skin")]
+        if let Some(p) = self.skin.as_ref().filter(|_| self.skin_on) {
+            p.encode(enc, self.deforms.iter().filter_map(|d| d.kind.skin()));
+        }
+        #[cfg(not(feature = "gpu-skin"))]
+        let _ = enc;
+    }
+
     /// `None` while the geometry's model is not loaded.
     fn mesh_index(
         &mut self,
@@ -2118,8 +2197,10 @@ impl MeshPass {
             queue,
             "posed vertices",
             bytemuck::cast_slice(&data.vertices),
-            wgpu::BufferUsages::VERTEX,
+            self.posed_usage(),
         );
+        #[cfg(feature = "gpu-skin")]
+        let gpu = self.skin_deform((device, queue), model, m, &vertices);
         let indices = upload_buffer(
             device,
             queue,
@@ -2149,6 +2230,8 @@ impl MeshPass {
                 rest_fitted,
                 bones,
                 work,
+                #[cfg(feature = "gpu-skin")]
+                gpu,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2261,8 +2344,10 @@ impl MeshPass {
             queue,
             "posed vertices",
             bytemuck::cast_slice(&data.vertices),
-            wgpu::BufferUsages::VERTEX,
+            self.posed_usage(),
         );
+        #[cfg(feature = "gpu-skin")]
+        let gpu = self.skin_deform((device, queue), model, m, &vertices);
         let indices = upload_buffer(
             device,
             queue,
@@ -2301,6 +2386,8 @@ impl MeshPass {
                 travel,
                 #[cfg(feature = "humanoid")]
                 root: Vec3::ZERO,
+                #[cfg(feature = "gpu-skin")]
+                gpu,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2827,6 +2914,8 @@ impl MeshPass {
                     travel,
                     #[cfg(feature = "humanoid")]
                     root,
+                    #[cfg(feature = "gpu-skin")]
+                    gpu,
                 } => {
                     // Fades run on unwrapped scene time, so a looping
                     // timeline's wrap doesn't restart them.
@@ -2886,16 +2975,24 @@ impl MeshPass {
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        let play = crate::model::Playback {
+                            clip: *clip,
+                            time: t,
+                            looped: anim.looped,
+                            layers: mix,
+                            bones: bones.as_deref().map_or(&[], |b| &b.deltas),
+                        };
+                        #[cfg(feature = "gpu-skin")]
+                        if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
+                            g.pose(model, name.as_deref(), play, &weight);
+                            // A later CPU frame rewrites every vertex.
+                            d.out.clear();
+                            continue;
+                        }
                         model.posed_changed(
                             name.as_deref(),
                             *fit,
-                            crate::model::Playback {
-                                clip: *clip,
-                                time: t,
-                                looped: anim.looped,
-                                layers: mix,
-                                bones: bones.as_deref().map_or(&[], |b| &b.deltas),
-                            },
+                            play,
                             &weight,
                             prev,
                             &mut d.out,
@@ -2912,6 +3009,8 @@ impl MeshPass {
                     rest_fitted,
                     bones,
                     work,
+                    #[cfg(feature = "gpu-skin")]
+                    gpu,
                 } => {
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let get = |i: u32| world.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
@@ -2927,6 +3026,12 @@ impl MeshPass {
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        #[cfg(feature = "gpu-skin")]
+                        if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
+                            g.pose_fitted(model, name.as_deref(), work, &weight);
+                            d.out.clear();
+                            continue;
+                        }
                         model.posed_with_fitted_world(
                             name.as_deref(),
                             work,
@@ -4435,6 +4540,10 @@ impl MeshPass {
             queue.write_buffer(&self.mirror_buf, 0, bytemuck::bytes_of(&self.mirror_frame));
         }
         for d in &self.deforms {
+            #[cfg(feature = "gpu-skin")]
+            if let Some(g) = d.kind.skin().filter(|_| self.skin_on) {
+                g.upload(queue);
+            }
             if let Some(m) = self.meshes.get(d.mesh as usize) {
                 match &d.ranges {
                     Some(ranges) => {
