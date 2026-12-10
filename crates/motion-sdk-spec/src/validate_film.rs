@@ -205,6 +205,8 @@ pub(super) fn check(cx: &mut Ctx) {
             check_finish(cx, f, m, &path);
         }
     }
+    check_staging(cx);
+    check_lights(cx);
 }
 
 fn check_finish(cx: &mut Ctx, f: &crate::Finish, m: &crate::Material, path: &str) {
@@ -244,6 +246,130 @@ fn check_finish(cx: &mut Ctx, f: &crate::Finish, m: &crate::Material, path: &str
         );
     }
 }
+
+fn check_staging(cx: &mut Ctx) {
+    let scene = cx.scene;
+    for (id, node) in &scene.nodes {
+        let path = pointer(["nodes", id]);
+        if let Some(c) = &node.contact_shadow {
+            if let Some(o) = c.opacity {
+                cx.range(
+                    format!("{path}/contact_shadow/opacity"),
+                    "contact shadow opacity",
+                    o as f64,
+                    0.0,
+                    1.0,
+                );
+            }
+            for (i, v) in c.size.iter().flatten().enumerate() {
+                cx.positive(
+                    format!("{path}/contact_shadow/size/{i}"),
+                    "contact shadow size",
+                    *v as f64,
+                );
+            }
+        }
+        match &node.practical {
+            Some(crate::Practical::Lamp(l)) => {
+                cx.range(
+                    format!("{path}/practical/lamp/angle"),
+                    "lamp angle",
+                    l.angle as f64,
+                    1.0,
+                    89.0,
+                );
+                cx.range(
+                    format!("{path}/practical/lamp/penumbra"),
+                    "lamp penumbra",
+                    l.penumbra as f64,
+                    0.0,
+                    1.0,
+                );
+            }
+            Some(crate::Practical::Glow(g)) => {
+                cx.positive(
+                    format!("{path}/practical/glow/range"),
+                    "glow range",
+                    g.range as f64,
+                );
+                let emits = node
+                    .mesh
+                    .as_ref()
+                    .and_then(|m| m.material.as_deref())
+                    .and_then(|m| scene.materials.get(m))
+                    .is_some_and(|m| m.emissive.is_some());
+                if g.color.is_none() && !emits {
+                    cx.report.warn(
+                        "practical_without_emissive",
+                        format!("{path}/practical/glow"),
+                        format!("node `{id}` casts glow light but its material emits nothing, so the light comes from nowhere"),
+                        format!("give the light a colour: {{\"op\":\"add\",\"path\":\"{path}/practical/glow/color\",\"value\":\"#ffd29a\"}}, and its material an `emissive`"),
+                    );
+                }
+            }
+            None => {}
+        }
+        if let Some(r) = node.dome.as_ref().and_then(|d| d.radius) {
+            cx.positive(format!("{path}/dome/radius"), "dome radius", r as f64);
+        }
+    }
+}
+
+/// The renderer draws 8 non-ambient lights; the rest are dropped. With
+/// shots owning nodes, lights riding on another shot's nodes don't count.
+fn check_lights(cx: &mut Ctx) {
+    let scene = cx.scene;
+    let owned = scene.shots.iter().any(|s| !s.nodes.is_empty());
+    let sets: Vec<(String, Vec<usize>)> = if owned {
+        (0..scene.shots.len())
+            .map(|k| (format!("shot {k}"), vec![k]))
+            .collect()
+    } else {
+        vec![("the scene".to_string(), Vec::new())]
+    };
+    for (what, active) in sets {
+        let view = if active.is_empty() {
+            scene.clone()
+        } else {
+            film::view(scene, &active)
+        };
+        let rig = view.lighting.effective_rig().map_or(0, |r| {
+            r.lights()
+                .iter()
+                .filter(|l| !matches!(l, crate::Light::Ambient { .. }))
+                .count()
+        });
+        let named: Vec<&String> = view
+            .lighting
+            .lights
+            .iter()
+            .filter(|(_, l)| !matches!(l, crate::Light::Ambient { .. }))
+            .map(|(k, _)| k)
+            .collect();
+        let total = rig + named.len();
+        if total > MAX_LIGHTS {
+            let dropped: Vec<&str> = named
+                .iter()
+                .skip(MAX_LIGHTS.saturating_sub(rig))
+                .map(|k| k.as_str())
+                .collect();
+            cx.report.warn(
+                "too_many_lights",
+                "/lighting/lights".into(),
+                format!("{what} has {total} lights ({rig} from the rig); only {MAX_LIGHTS} render, so {} are dropped", dropped.join(", ")),
+                if owned || scene.shots.is_empty() {
+                    "remove some, or set `\"rig\": null` and light with your own".to_string()
+                } else {
+                    "let each shot own its set (`shots[].nodes`) and put each set's lights on a node it owns (`parent`), so only the playing shot's lights count".to_string()
+                },
+            );
+            return;
+        }
+    }
+}
+
+/// Non-ambient lights one frame draws.
+pub const MAX_LIGHTS: usize = 8;
 
 fn check_remap(cx: &mut Ctx, r: &crate::TimeRemap, duration: f64, base: &str) {
     if r.speed < 0.0 {
@@ -521,6 +647,39 @@ mod tests {
         assert_eq!(wet.wet, Some(0.8));
         assert_eq!(wet.clearcoat, None, "no lacquer by default");
         assert_eq!(s.expanded(), s, "expanding again changes nothing");
+    }
+
+    #[test]
+    fn staging_helpers_are_checked() {
+        has(
+            json!({"nodes": {"n": {"contact_shadow": {"opacity": 3}}}}),
+            "out_of_range",
+            "/nodes/n/contact_shadow/opacity",
+        );
+        has(
+            json!({"nodes": {"n": {"practical": {"glow": {}}}}}),
+            "practical_without_emissive",
+            "/nodes/n/practical/glow",
+        );
+        has(
+            json!({"nodes": {"n": {"practical": {"lamp": {"angle": 120}}}}}),
+            "out_of_range",
+            "/nodes/n/practical/lamp/angle",
+        );
+    }
+
+    #[test]
+    fn lights_over_the_limit_are_reported_per_shot() {
+        let mut lights = json!({});
+        for i in 0..10 {
+            lights[format!("l{i}")] =
+                json!({"point": {"position": [i, 1, 0], "parent": if i < 5 { "a" } else { "b" }}});
+        }
+        let scene = json!({"lighting": {"rig": null, "lights": lights}, "nodes": {"a": {}, "b": {}}, "timeline": {"duration": 2}});
+        has(scene.clone(), "too_many_lights", "/lighting/lights");
+        let mut owned = scene;
+        owned["shots"] = json!([{"duration": 1, "nodes": ["a"]}, {"duration": 1, "nodes": ["b"]}]);
+        assert!(!codes(owned).iter().any(|(c, _)| c == "too_many_lights"));
     }
 
     #[test]

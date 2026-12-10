@@ -1360,6 +1360,44 @@
         }
       ]
     },
+    "ContactShadow": {
+      "additionalProperties": false,
+      "description": "A soft dark ellipse on the ground under a node, so it sits on the\nfloor instead of floating. Shadow maps miss this at film distances.",
+      "properties": {
+        "ground": {
+          "description": "Height of the ground in the node's space (default: the bottom of\nits meshes).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "opacity": {
+          "description": "Darkness at the centre, 0 to 1 (default 0.6).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Width and depth in metres `[x, z]` (default: the node's footprint\nplus a margin).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Counter": {
       "additionalProperties": false,
       "description": "A number counting from `from` to `to`.",
@@ -1491,6 +1529,55 @@
           "format": "float",
           "minimum": 0.0,
           "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "Dome": {
+      "additionalProperties": false,
+      "description": "A big unlit sphere around the node with a sky gradient on its inside,\nso no camera angle looks past the set into empty black.",
+      "properties": {
+        "ground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Below the horizon. Default: the sky's ground, or near black."
+        },
+        "horizon": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default: the fog colour, else the sky's horizon, so distant set\npieces melt into it."
+        },
+        "radius": {
+          "description": "Metres (default 90, kept inside the camera's far plane).",
+          "format": "float",
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "zenith": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default: the scene sky's zenith, or a deep blue."
         }
       },
       "type": "object"
@@ -3972,6 +4059,57 @@
       ],
       "type": "object"
     },
+    "Lamp": {
+      "additionalProperties": false,
+      "description": "A lamp's light pool.",
+      "properties": {
+        "angle": {
+          "default": 32.0,
+          "description": "Cone half-angle in degrees.",
+          "format": "float",
+          "maximum": 89.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "cast_shadows": {
+          "default": false,
+          "type": "boolean"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffc27a"
+        },
+        "intensity": {
+          "default": 60.0,
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Where the bulb is, in the node's space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "penumbra": {
+          "default": 0.4000000059604645,
+          "description": "Edge softness 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Light": {
       "description": "A single light. Written as `{\"directional\": {...}}`, `{\"point\": {...}}`, ...",
       "oneOf": [
@@ -5453,6 +5591,28 @@
           },
           "type": "array"
         },
+        "contact_shadow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContactShadow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A soft shadow on the ground under this node (`<id>#contact`), so it\nsits on the floor. Film builds."
+        },
+        "dome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A sky dome around this node (`<id>#dome`) so no shot looks past the\nset into the void. Film builds."
+        },
         "face": {
           "anyOf": [
             {
@@ -5585,6 +5745,17 @@
             "type": "array"
           },
           "type": "array"
+        },
+        "practical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Practical"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A light that belongs to this prop and moves with it: a lamp's pool\nor a glowing prop's spill (`lighting.lights[\"<id>#practical\"]`).\nFilm builds."
         },
         "repeat": {
           "anyOf": [
@@ -6638,6 +6809,83 @@
             "number",
             "null"
           ]
+        }
+      },
+      "type": "object"
+    },
+    "Practical": {
+      "description": "A light that belongs to a prop and moves with it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A lamp head: a soft cone straight down from the node that paints a\npool of light on the ground.",
+          "properties": {
+            "lamp": {
+              "$ref": "#/$defs/Lamp"
+            }
+          },
+          "required": [
+            "lamp"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A glowing prop: a point light at the node, coloured like its\nmaterial's emissive, that lights whoever carries it.",
+          "properties": {
+            "glow": {
+              "$ref": "#/$defs/PracticalGlow"
+            }
+          },
+          "required": [
+            "glow"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PracticalGlow": {
+      "additionalProperties": false,
+      "description": "Light spilling from a glowing prop.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default: the node's material emissive colour."
+        },
+        "intensity": {
+          "default": 2.5999999046325684,
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Where the light sits, in the node's space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "range": {
+          "default": 3.200000047683716,
+          "description": "Distance where the light fades out, in metres.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.1,
+          "type": "number"
         }
       },
       "type": "object"

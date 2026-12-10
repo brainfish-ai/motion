@@ -440,6 +440,12 @@ pub fn view(scene: &Scene, active: &[usize]) -> Scene {
     strings(&materials, &mut maps);
     out.textures
         .retain(|k, _| maps.contains(k.as_str()) || used.contains(k.as_str()));
+    out.lighting.lights.retain(|_, l| match l {
+        crate::Light::Point { parent, .. } | crate::Light::Spot { parent, .. } => {
+            parent.as_ref().is_none_or(|p| !hidden.contains(p))
+        }
+        _ => true,
+    });
     out
 }
 
@@ -731,11 +737,13 @@ pub(crate) fn has_work(scene: &Scene) -> bool {
             .materials
             .values()
             .any(|m| m.glow.as_ref().is_some_and(|g| g.pulse.is_some()) || m.finish.is_some())
+        || crate::staging::has_work(scene)
 }
 
-/// Expand weather nodes, glow pulses and finishes into plain particles,
-/// materials, textures and tracks.
+/// Expand staging helpers, weather nodes, glow pulses and finishes into
+/// plain nodes, particles, lights, materials, textures and tracks.
 pub(crate) fn expand(scene: &mut Scene) {
+    crate::staging::expand(scene);
     let weather: Vec<(String, Weather)> = scene
         .nodes
         .iter()

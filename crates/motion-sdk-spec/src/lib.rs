@@ -52,6 +52,8 @@ pub mod shape;
 pub mod shot;
 #[cfg(feature = "splat")]
 pub mod splat;
+#[cfg(feature = "film")]
+pub mod staging;
 pub mod state_machine;
 #[cfg(feature = "stylise")]
 pub mod stylise;
@@ -106,6 +108,8 @@ pub use shape::Shape;
 pub use shot::*;
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
+#[cfg(feature = "film")]
+pub use staging::{ContactShadow, Dome, Lamp, Practical, PracticalGlow};
 pub use state_machine::*;
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};

@@ -157,6 +157,22 @@ pub struct Node {
     #[cfg(feature = "film")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weather: Option<crate::Weather>,
+    /// A soft shadow on the ground under this node (`<id>#contact`), so it
+    /// sits on the floor. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact_shadow: Option<crate::ContactShadow>,
+    /// A light that belongs to this prop and moves with it: a lamp's pool
+    /// or a glowing prop's spill (`lighting.lights["<id>#practical"]`).
+    /// Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub practical: Option<crate::Practical>,
+    /// A sky dome around this node (`<id>#dome`) so no shot looks past the
+    /// set into the void. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dome: Option<crate::Dome>,
 }
 
 fn yes() -> bool {

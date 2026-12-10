@@ -982,6 +982,29 @@ export type Constraint = {
 };
 
 /**
+ * A soft dark ellipse on the ground under a node, so it sits on the
+ * floor instead of floating. Shadow maps miss this at film distances.
+ */
+export interface ContactShadow {
+  /**
+   * Height of the ground in the node's space (default: the bottom of
+   * its meshes).
+   */
+  ground?: number | null;
+  /**
+   * Darkness at the centre, 0 to 1 (default 0.6).
+   *
+   * Range: min 0, max 1.
+   */
+  opacity?: number | null;
+  /**
+   * Width and depth in metres `[x, z]` (default: the node's footprint
+   * plus a margin).
+   */
+  size?: Vec2 | null;
+}
+
+/**
  * A number counting from `from` to `to`.
  */
 export interface Counter {
@@ -1097,6 +1120,32 @@ export interface Dof {
    * Range: min 0.
    */
   range?: number;
+}
+
+/**
+ * A big unlit sphere around the node with a sky gradient on its inside,
+ * so no camera angle looks past the set into empty black.
+ */
+export interface Dome {
+  /**
+   * Below the horizon. Default: the sky's ground, or near black.
+   */
+  ground?: Color | null;
+  /**
+   * Default: the fog colour, else the sky's horizon, so distant set
+   * pieces melt into it.
+   */
+  horizon?: Color | null;
+  /**
+   * Metres (default 90, kept inside the camera's far plane).
+   *
+   * Range: min 1.
+   */
+  radius?: number | null;
+  /**
+   * Default: the scene sky's zenith, or a deep blue.
+   */
+  zenith?: Color | null;
 }
 
 /**
@@ -2754,6 +2803,43 @@ export interface Keyframe {
 }
 
 /**
+ * A lamp's light pool.
+ */
+export interface Lamp {
+  /**
+   * Cone half-angle in degrees.
+   *
+   * Range: min 1, max 89.
+   * @default 32
+   */
+  angle?: number;
+  /**
+   * @default false
+   */
+  cast_shadows?: boolean;
+  /**
+   * @default "#ffc27a"
+   */
+  color?: Color;
+  /**
+   * @default 60
+   */
+  intensity?: number;
+  /**
+   * Where the bulb is, in the node's space.
+   * @default [0, 0, 0]
+   */
+  offset?: Vec3;
+  /**
+   * Edge softness 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.4
+   */
+  penumbra?: number;
+}
+
+/**
  * A single light. Written as `{"directional": {...}}`, `{"point": {...}}`, ...
  */
 export type Light = {
@@ -3735,6 +3821,16 @@ export interface Node {
    */
   constrain?: Constraint[];
   /**
+   * A soft shadow on the ground under this node (`<id>#contact`), so it
+   * sits on the floor. Film builds.
+   */
+  contact_shadow?: ContactShadow | null;
+  /**
+   * A sky dome around this node (`<id>#dome`) so no shot looks past the
+   * set into the void. Film builds.
+   */
+  dome?: Dome | null;
+  /**
    * Face life for a character: blinks, eye saccades, eyes and head
    * that look at something, breathing (see `Face`). Mouths move with
    * `timeline.lipsync`. Native renders and exports.
@@ -3809,6 +3905,12 @@ export interface Node {
    * expands. Authoring builds.
    */
   plant?: Vec2[];
+  /**
+   * A light that belongs to this prop and moves with it: a lamp's pool
+   * or a glowing prop's spill (`lighting.lights["<id>#practical"]`).
+   * Film builds.
+   */
+  practical?: Practical | null;
   /**
    * Stamp out copies of this node (and its prefab) as `<id>.<k>`.
    */
@@ -4490,6 +4592,51 @@ export interface PostOverride {
    * Range: min 0, max 1.
    */
   vignette?: number | null;
+}
+
+/**
+ * A light that belongs to a prop and moves with it.
+ */
+export type Practical = {
+  /**
+   * A lamp head: a soft cone straight down from the node that paints a
+   * pool of light on the ground.
+   */
+  lamp: Lamp;
+  glow?: never;
+} | {
+  /**
+   * A glowing prop: a point light at the node, coloured like its
+   * material's emissive, that lights whoever carries it.
+   */
+  glow: PracticalGlow;
+  lamp?: never;
+};
+
+/**
+ * Light spilling from a glowing prop.
+ */
+export interface PracticalGlow {
+  /**
+   * Default: the node's material emissive colour.
+   */
+  color?: Color | null;
+  /**
+   * @default 2.6
+   */
+  intensity?: number;
+  /**
+   * Where the light sits, in the node's space.
+   * @default [0, 0, 0]
+   */
+  offset?: Vec3;
+  /**
+   * Distance where the light fades out, in metres.
+   *
+   * Range: min 0.1, max 100.
+   * @default 3.2
+   */
+  range?: number;
 }
 
 /**
