@@ -33720,14 +33720,26 @@
             -60
           ],
           "color": "#ffaa66",
-          "intensity": 4,
-          "range": 8
+          "intensity": 1,
+          "range": 4
         }
       },
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.06
+          "intensity": 0.04
+        }
+      },
+      "exterior_fill": {
+        "point": {
+          "position": [
+            0,
+            5,
+            30
+          ],
+          "color": "#382a24",
+          "intensity": 0.5,
+          "range": 50
         }
       }
     },

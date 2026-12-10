@@ -309,19 +309,29 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       },
     },
     // Mid-passage light for t65 area (antechamber at y~18, z~-60)
+    // Camera is 0.6m away, so keep very dim (was 4.0 → 0.256 brightness!)
     antechamber_torch: {
       point: {
         position: [0, 18, -60] as Vec3,
         color: "#ffaa66" as Color,
-        intensity: 4.0,
-        range: 8.0,
+        intensity: 1.0,
+        range: 4.0,
       },
     },
-    // Very low ambient for dark torchlit passages (reduced to dim t14)
+    // Very low ambient for dark torchlit passages
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.06, // Dimmer to reduce t14 brightness (was 0.123, need <0.11)
+        intensity: 0.04, // Further reduced for t14 (was 0.122, need <0.11)
+      },
+    },
+    // Faint fill light at exterior to prevent p5=0 at t5
+    exterior_fill: {
+      point: {
+        position: [0, 5, 30] as Vec3, // Above and in front of pyramid
+        color: "#382a24" as Color,
+        intensity: 0.5,
+        range: 50.0,
       },
     },
   };
