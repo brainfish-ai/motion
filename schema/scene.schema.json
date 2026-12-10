@@ -6148,6 +6148,36 @@
         }
       ]
     },
+    "Occlusion": {
+      "additionalProperties": false,
+      "description": "Screen-space ambient occlusion, measured from the depth of the opaque\nsurfaces before see-through ones draw, so glows, rain and glass are\nnever darkened by it. Every option has a default: `{}` suits a street.",
+      "properties": {
+        "distance": {
+          "default": 40.0,
+          "description": "Metres from the camera where it has faded out (default 40), so a\nfogged distance stays even.",
+          "format": "float",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "radius": {
+          "default": 0.6000000238418579,
+          "description": "Metres around a point that can shade it (default 0.6): a door's\nreveal, the foot of a wall, the gap under a bench.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.02,
+          "type": "number"
+        },
+        "strength": {
+          "default": 0.699999988079071,
+          "description": "How dark the creases get, 0 to 1 (default 0.7; 1 takes a tight\ncorner near black).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Outline": {
       "additionalProperties": false,
       "description": "A silhouette outline (inverted hull), in world units.",
@@ -6765,6 +6795,17 @@
           "maximum": 255,
           "minimum": 0,
           "type": "integer"
+        },
+        "occlusion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Occlusion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ambient occlusion: creases, corners and the foot of every wall\ndarken where little ambient light reaches, so walls sit on the\npavement instead of looking evenly lit. Film builds."
         },
         "pixel_art": {
           "anyOf": [

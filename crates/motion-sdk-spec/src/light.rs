@@ -570,6 +570,12 @@ pub struct PostFx {
     /// Depth of field from a physical lens (36x24 mm sensor).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dof: Option<Dof>,
+    /// Ambient occlusion: creases, corners and the foot of every wall
+    /// darken where little ambient light reaches, so walls sit on the
+    /// pavement instead of looking evenly lit. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub occlusion: Option<crate::Occlusion>,
     /// Edge darkening, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub vignette: f32,
@@ -711,6 +717,8 @@ impl Default for PostFx {
             exposure: 0.0,
             grade: None,
             dof: None,
+            #[cfg(feature = "film")]
+            occlusion: None,
             vignette: 0.2,
             grain: 0.0,
             chromatic_aberration: 0.0,

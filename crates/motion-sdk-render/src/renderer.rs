@@ -587,6 +587,8 @@ struct SizedState {
     blit_group: Option<wgpu::BindGroup>,
     bloom: Option<BloomTargets>,
     dof: Option<DofTargets>,
+    #[cfg(feature = "film")]
+    ao: Option<crate::ao::AoTargets>,
     composite_group: wgpu::BindGroup,
 }
 
@@ -629,6 +631,11 @@ pub struct Renderer {
     dof_params: DofParams,
     /// The node `post.dof.focus` names, if it exists.
     dof_focus: Option<motion_sdk_core::graph::NodeIndex>,
+    /// Built when a scene first asks for `post.occlusion`.
+    #[cfg(feature = "film")]
+    ao: Option<crate::ao::AoPass>,
+    #[cfg(feature = "film")]
+    ao_params: crate::ao::AoParams,
     /// View and projection set by an XR host for the next frames.
     #[cfg(feature = "xr")]
     xr_view: Option<(Mat4, Mat4)>,
@@ -703,6 +710,10 @@ impl Renderer {
             dof: None,
             dof_params: DofParams::default(),
             dof_focus: None,
+            #[cfg(feature = "film")]
+            ao: None,
+            #[cfg(feature = "film")]
+            ao_params: Default::default(),
             #[cfg(feature = "xr")]
             xr_view: None,
             #[cfg(feature = "film")]
@@ -734,6 +745,18 @@ impl Renderer {
     fn dof_enabled(&self, samples: u32) -> bool {
         self.settings.post.dof.is_some()
             && (samples == 1 || self.gpu.adapter.get_info().backend != wgpu::Backend::Gl)
+    }
+
+    /// Ambient occlusion runs: asked for, and the depth buffer can be read.
+    fn ao_enabled(&self, samples: u32) -> bool {
+        #[cfg(feature = "film")]
+        return self.settings.post.occlusion.is_some()
+            && (samples == 1 || self.gpu.adapter.get_info().backend != wgpu::Backend::Gl);
+        #[cfg(not(feature = "film"))]
+        {
+            let _ = samples;
+            false
+        }
     }
 
     pub fn gpu(&self) -> &Gpu {
@@ -1149,6 +1172,10 @@ impl Renderer {
         #[cfg(feature = "stylise")]
         let grid = pixel_grid(&self.settings.post, w, h);
         let light = self.meshes.has_light();
+        #[cfg(feature = "film")]
+        let ao_same = |s: &SizedState| s.ao.is_some() == self.ao_enabled(samples);
+        #[cfg(not(feature = "film"))]
+        let ao_same = |_: &SizedState| true;
         let ok = self.sized.as_ref().is_some_and(|s| {
             #[cfg(feature = "stylise")]
             let same = s.targets.overlay.is_some() == overlay && s.grid == grid;
@@ -1159,6 +1186,7 @@ impl Renderer {
                 && s.targets.samples == samples
                 && s.targets.light.is_some() == light
                 && same
+                && ao_same(s)
         });
         if !ok {
             let (sw, sh) = self.scene_size(w, h);
@@ -1178,7 +1206,7 @@ impl Renderer {
                     scene: (sw, sh),
                     samples,
                     headless: self.output == Output::Headless,
-                    depth_sampled: dof_on,
+                    depth_sampled: dof_on || self.ao_enabled(samples),
                     light,
                     #[cfg(feature = "stylise")]
                     overlay,
@@ -1203,6 +1231,16 @@ impl Renderer {
                     sh,
                 )
             });
+            #[cfg(feature = "film")]
+            let ao = self.ao_enabled(samples).then(|| {
+                if self.ao.as_ref().is_none_or(|a| a.samples() != samples) {
+                    self.ao = Some(crate::ao::AoPass::new(&self.gpu.device, samples));
+                }
+                self.ao
+                    .as_ref()
+                    .unwrap()
+                    .targets(&self.gpu.device, &targets.depth, sw, sh)
+            });
             let composite_group = self.composite.bind_group(
                 &self.gpu.device,
                 &targets.hdr,
@@ -1225,6 +1263,8 @@ impl Renderer {
                 blit_group,
                 bloom,
                 dof,
+                #[cfg(feature = "film")]
+                ao,
                 composite_group,
             });
         }
@@ -1367,6 +1407,11 @@ impl Renderer {
         }
         self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
         self.post.cam[..3].copy_from_slice(&cam.position.to_array());
+        #[cfg(feature = "film")]
+        if let Some(o) = &self.settings.post.occlusion {
+            let perspective = cam.projection == motion_sdk_core::camera::Projection::Perspective;
+            self.ao_params = crate::ao::AoParams::new(o, cam.projection(aspect), perspective);
+        }
         if let Some(d) = &self.settings.post.dof {
             let forward = (cam.target - cam.position).normalize_or(glam::Vec3::NEG_Z);
             let focus = self
@@ -1460,6 +1505,10 @@ impl Renderer {
         q.write_buffer(&self.bloom.params, 0, bytemuck::bytes_of(&bloom));
         if let Some(dof) = &self.dof {
             q.write_buffer(&dof.params, 0, bytemuck::bytes_of(&self.dof_params));
+        }
+        #[cfg(feature = "film")]
+        if let Some(ao) = &self.ao {
+            q.write_buffer(&ao.params, 0, bytemuck::bytes_of(&self.ao_params));
         }
         self.meshes.upload(q);
         self.sprites.upload(q);
@@ -1641,50 +1690,24 @@ impl Renderer {
         self.meshes.encode_shadow(enc);
         self.meshes.encode_reflection(enc);
         {
-            let (view, resolve) = match &t.msaa {
-                Some(msaa) => (msaa, Some(&t.hdr)),
-                None => (&t.hdr, None),
-            };
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    depth_slice: None,
-                    resolve_target: resolve,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        // Only the resolved copy is read afterwards: don't
-                        // write the multisampled samples back to memory.
-                        store: if resolve.is_some() {
-                            wgpu::StoreOp::Discard
-                        } else {
-                            wgpu::StoreOp::Store
-                        },
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &t.depth,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        // Depth of field and the light pass read it afterwards.
-                        store: if sized.dof.is_some() || t.light.is_some() {
-                            wgpu::StoreOp::Store
-                        } else {
-                            wgpu::StoreOp::Discard
-                        },
-                    }),
-                    stencil_ops: None,
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
+            // Ambient occlusion splits the pass: it reads the opaque depth
+            // and darkens the colour before see-through surfaces draw.
+            #[cfg(feature = "film")]
+            let split = sized.ao.is_some() && self.ao.is_some();
+            #[cfg(not(feature = "film"))]
+            let split = false;
+            let mut pass = scene_pass(enc, sized, true, !split);
             self.meshes.draw_opaque(&mut pass);
             #[cfg(feature = "splat")]
-            {
-                self.splats.draw_hard(&mut pass);
-                self.splats.draw_soft(&mut pass);
+            self.splats.draw_hard(&mut pass);
+            #[cfg(feature = "film")]
+            if let (true, Some(at), Some(ap)) = (split, &sized.ao, &self.ao) {
+                drop(pass);
+                ap.encode(enc, at, t.msaa.as_ref().unwrap_or(&t.hdr));
+                pass = scene_pass(enc, sized, false, true);
             }
+            #[cfg(feature = "splat")]
+            self.splats.draw_soft(&mut pass);
             #[cfg(feature = "motion-graphics")]
             let flat = self.meshes.flat_view();
             #[cfg(not(feature = "motion-graphics"))]
@@ -1888,4 +1911,63 @@ impl Renderer {
         self.encode();
         self.read_back()
     }
+}
+
+/// The scene's main pass: `first` clears colour and depth (else loads
+/// them), `last` resolves the multisampled colour and keeps depth only for
+/// the passes that read it afterwards.
+fn scene_pass<'e>(
+    enc: &'e mut wgpu::CommandEncoder,
+    sized: &SizedState,
+    first: bool,
+    last: bool,
+) -> wgpu::RenderPass<'e> {
+    let t = &sized.targets;
+    let (view, resolve) = match &t.msaa {
+        Some(msaa) => (msaa, Some(&t.hdr)),
+        None => (&t.hdr, None),
+    };
+    let resolve = resolve.filter(|_| last);
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("scene"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: resolve,
+            ops: wgpu::Operations {
+                load: if first {
+                    wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                } else {
+                    wgpu::LoadOp::Load
+                },
+                // Only the resolved copy is read afterwards: don't write
+                // the multisampled samples back to memory.
+                store: if resolve.is_some() {
+                    wgpu::StoreOp::Discard
+                } else {
+                    wgpu::StoreOp::Store
+                },
+            },
+        })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: &t.depth,
+            depth_ops: Some(wgpu::Operations {
+                load: if first {
+                    wgpu::LoadOp::Clear(1.0)
+                } else {
+                    wgpu::LoadOp::Load
+                },
+                // Depth of field and the light pass read it afterwards.
+                store: if !last || sized.dof.is_some() || t.light.is_some() {
+                    wgpu::StoreOp::Store
+                } else {
+                    wgpu::StoreOp::Discard
+                },
+            }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
 }

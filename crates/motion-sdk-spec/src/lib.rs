@@ -113,7 +113,7 @@ pub use shot::*;
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
 #[cfg(feature = "film")]
-pub use staging::{ContactShadow, Dome, Lamp, Practical, PracticalGlow};
+pub use staging::{ContactShadow, Dome, Lamp, Occlusion, Practical, PracticalGlow};
 pub use state_machine::*;
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};

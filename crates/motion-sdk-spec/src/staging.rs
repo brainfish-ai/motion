@@ -134,6 +134,36 @@ pub struct Dome {
     pub radius: Option<f32>,
 }
 
+/// Screen-space ambient occlusion, measured from the depth of the opaque
+/// surfaces before see-through ones draw, so glows, rain and glass are
+/// never darkened by it. Every option has a default: `{}` suits a street.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Occlusion {
+    /// How dark the creases get, 0 to 1 (default 0.7; 1 takes a tight
+    /// corner near black).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub strength: f32,
+    /// Metres around a point that can shade it (default 0.6): a door's
+    /// reveal, the foot of a wall, the gap under a bench.
+    #[schemars(range(min = 0.02, max = 10.0))]
+    pub radius: f32,
+    /// Metres from the camera where it has faded out (default 40), so a
+    /// fogged distance stays even.
+    #[schemars(range(min = 1.0))]
+    pub distance: f32,
+}
+
+impl Default for Occlusion {
+    fn default() -> Self {
+        Self {
+            strength: 0.7,
+            radius: 0.6,
+            distance: 40.0,
+        }
+    }
+}
+
 pub(crate) fn has_work(scene: &Scene) -> bool {
     scene
         .nodes

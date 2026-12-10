@@ -345,6 +345,64 @@ fn contact_shadows_ground_their_props() {
     );
 }
 
+/// A wall standing on the ground under ambient light only, one colour for
+/// both, with or without `post.occlusion`.
+fn wall(occlusion: bool, msaa: u8) -> Scene {
+    let mut post =
+        json!({"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": msaa});
+    if occlusion {
+        post["occlusion"] = json!({});
+    }
+    scene(json!({
+        "camera": {"position": [0, 1, 4], "target": [0, 1, 0], "fov": 50},
+        "post": post,
+        "lighting": {"rig": null, "lights": {"fill": {"ambient": {"intensity": 1.0}}}},
+        "materials": {"plaster": {"color": "#a0a0a0", "roughness": 1}},
+        "nodes": {
+            "ground": {"transform": {"rotation": [-90, 0, 0]},
+                "mesh": {"geometry": {"plane": {"size": [30, 30]}}, "material": "plaster"}},
+            "wall": {"transform": {"position": [0, 1.5, 0]},
+                "mesh": {"geometry": {"box": {"size": [8, 3, 0.4]}}, "material": "plaster"}}
+        },
+        "timeline": {"duration": 1}
+    }))
+}
+
+#[test]
+fn occlusion_darkens_the_foot_of_a_wall_only() {
+    let o = RenderOptions::new(160, 160);
+    for msaa in [1, 4] {
+        let Some(mut r) = common::renderer(&wall(true, msaa)) else {
+            return;
+        };
+        let with = r.render(0.0, o).unwrap();
+        let without = common::renderer(&wall(false, msaa))
+            .unwrap()
+            .render(0.0, o)
+            .unwrap();
+        let x = o.width / 2;
+        let g = |img: &Image, y: u32| img.pixel(x, y)[1] as f32;
+        // The foot of the wall darkens most.
+        let foot = (0..o.height)
+            .max_by_key(|&y| (g(&without, y) - g(&with, y)) as i32)
+            .unwrap();
+        let (flat, dark) = (g(&without, foot), g(&with, foot));
+        assert!(
+            (o.height / 2..o.height * 9 / 10).contains(&foot),
+            "msaa {msaa}: darkest row {foot}"
+        );
+        assert!(dark < 0.85 * flat, "msaa {msaa}: foot {dark} vs {flat}");
+        // Open wall and open ground, well over a radius from the crease.
+        for y in [o.height / 4, o.height - 2] {
+            let (a, b) = (g(&with, y), g(&without, y));
+            assert!(
+                (a - b).abs() <= 0.03 * b + 1.0,
+                "msaa {msaa}: row {y}: {a} vs {b}"
+            );
+        }
+    }
+}
+
 /// `examples/film-staging.json`, which uses every staging helper and
 /// finish, with its rain's `wet_surfaces` set.
 fn staging(surfaces: &str) -> Scene {
