@@ -35239,6 +35239,18 @@
           "range": 5
         }
       },
+      "passage_deep_torch": {
+        "point": {
+          "position": [
+            0,
+            -0.2,
+            -28
+          ],
+          "color": "#ffaa66",
+          "intensity": 2,
+          "range": 10
+        }
+      },
       "antechamber_torch": {
         "point": {
           "position": [

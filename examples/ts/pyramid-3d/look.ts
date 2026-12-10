@@ -317,8 +317,16 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         range: 5.0,
       },
     },
+    // Deep passage light for t32 area (at z=-20.6, far from t14 at z=-2.8)
+    passage_deep_torch: {
+      point: {
+        position: [0, -0.2, -28] as Vec3, // 7m from t32, 25m from t14
+        color: "#ffaa66" as Color,
+        intensity: 2.0,
+        range: 10.0,
+      },
+    },
     // Mid-passage light for t65 area (antechamber at y~18, z~-60)
-    // Camera is 0.6m away, so keep very dim (was 4.0 → 0.256 brightness!)
     antechamber_torch: {
       point: {
         position: [0, 18, -60] as Vec3,
