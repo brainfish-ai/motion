@@ -402,6 +402,10 @@ fn levenshtein(a: &str, b: &str) -> usize {
 // Semantic validation
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "film")]
+#[path = "validate_film.rs"]
+mod film_checks;
+
 struct Ctx<'a> {
     /// The expanded scene (prefabs and repeats flattened).
     scene: &'a Scene,
@@ -494,6 +498,8 @@ fn validate_scene_full(scene: &Scene, mode: Mode) -> Report {
     check_canvas(&mut cx);
     check_camera(&mut cx);
     check_shots(&mut cx);
+    #[cfg(feature = "film")]
+    film_checks::check(&mut cx);
     check_lighting(&mut cx);
     check_post(&mut cx);
     check_textures(&mut cx);

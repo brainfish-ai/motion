@@ -391,5 +391,25 @@
     "description": "A joint cannot attach a node to itself.",
     "mode": "final",
     "scene": "{\"nodes\": {\"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"c\"}}}}"
+  },
+  "texture_budget": {
+    "description": "One frame holds 64 texture maps and 111 named materials. Give each shot the nodes it shows (`shots[].nodes`) so only the playing shot's textures are loaded, or share and atlas textures.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m0\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m1\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m2\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m3\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m4\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m5\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m6\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m7\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m8\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m9\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m10\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}}, \"shots\": [{\"duration\": 1}], \"timeline\": {\"duration\": 1}}"
+  },
+  "glow_without_emissive": {
+    "description": "A material's `glow` brightens its emissive colour, but the material emits nothing.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}"
+  },
+  "transition_too_long": {
+    "description": "A transition reaches further than the shorter of the two shots around its cut.",
+    "mode": "final",
+    "scene": "{\"shots\": [{\"duration\": 0.5}, {\"duration\": 2, \"transition\": {\"dissolve\": {\"duration\": 3}}}], \"timeline\": {\"duration\": 2.5}}"
+  },
+  "transition_without_cut": {
+    "description": "A dissolve on the first shot has nothing to dissolve from.",
+    "mode": "final",
+    "scene": "{\"shots\": [{\"duration\": 2, \"transition\": {\"dissolve\": {}}}], \"timeline\": {\"duration\": 2}}"
   }
 }

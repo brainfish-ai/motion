@@ -92,6 +92,11 @@ export interface Scene {
    */
   seed?: number;
   /**
+   * Named runs of shots sharing a look (`shots[].sequence`): each can
+   * override post for all of its shots. Film builds.
+   */
+  sequences?: { [id: string]: Sequence };
+  /**
    * The edit: camera setups played back to back with hard cuts. When
    * set, shots drive the camera instead of `camera` (whose values fill
    * anything a shot leaves out).
@@ -1737,6 +1742,65 @@ export type Geometry = {
 };
 
 /**
+ * Soft glow on an emissive material: a rim of the emissive colour toward
+ * the silhouette (bloom haloes it), and an optional pulse.
+ */
+export interface Glow {
+  /**
+   * How tight the rim hugs the silhouette: 1 is broad, 8 a thin edge.
+   *
+   * Range: min 0.5, max 8.
+   * @default 2.5
+   */
+  power?: number;
+  /**
+   * Pulse the emission on a beat (a heartbeat, a kick, or a slow
+   * breath). For hand-keyed glow, animate the nodes' `emissive_intensity`
+   * instead (a keyed track wins over the pulse).
+   */
+  pulse?: GlowPulse | null;
+  /**
+   * Rim strength, 0..4 (0 turns the rim off).
+   *
+   * Range: min 0, max 4.
+   * @default 1.5
+   */
+  rim?: number;
+}
+
+/**
+ * The beat a glow pulses on.
+ */
+export interface GlowPulse {
+  /**
+   * Tempo in beats per minute. Leave it out to follow the music's beat
+   * grid (`timeline.beats`), or 72 without one.
+   *
+   * Range: min 1, max 400.
+   */
+  bpm?: number | null;
+  /**
+   * How far the glow falls between pulses, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.6
+   */
+  depth?: number;
+  /**
+   * Pulse every this many beats.
+   *
+   * Range: min 1, max 64.
+   * Integer.
+   * @default 1
+   */
+  every?: number;
+  /**
+   * @default "heartbeat"
+   */
+  shape?: PulseShape;
+}
+
+/**
  * A colour grade, applied after tone mapping.
  */
 export interface Grade {
@@ -2527,6 +2591,12 @@ export interface Material {
    */
   emissive_map?: TextureMap | null;
   /**
+   * Soft glow for emissive materials: a rim of the emissive colour
+   * toward the silhouette, optionally pulsing on a beat (see `Glow`).
+   * Needs `emissive`. Film builds.
+   */
+  glow?: Glow | null;
+  /**
    * Index of refraction used with transmission.
    *
    * Range: min 1, max 3.
@@ -2717,6 +2787,49 @@ export interface Meta {
    * @default ""
    */
   title?: string;
+}
+
+/**
+ * Ground mist: large soft banks drifting with `wind`, `height` deep.
+ * Pair with `environment.fog` for distance haze.
+ */
+export interface Mist {
+  /**
+   * @default [20, 20]
+   */
+  area?: Vec2;
+  /**
+   * @default "#dfe6ee"
+   */
+  color?: Color;
+  /**
+   * Depth of the mist layer in metres.
+   *
+   * Range: min 0.1, max 50.
+   * @default 1.5
+   */
+  height?: number;
+  /**
+   * Range: min 0, max 2.
+   * @default 0.5
+   */
+  intensity?: number;
+  /**
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number | null;
+  /**
+   * Size of each bank in metres.
+   *
+   * Range: min 0.2, max 50.
+   * @default 4
+   */
+  size?: number;
+  /**
+   * @default [0.3, 0, 0]
+   */
+  wind?: Vec3;
 }
 
 /**
@@ -2969,6 +3082,12 @@ export interface Node {
    */
   use?: string | null;
   visible?: boolean;
+  /**
+   * Rain, snow or ground mist over an area around this node, expanded
+   * into particle systems `<id>#rain`, `<id>#splashes`, ... under it
+   * (see `Weather`). Film builds.
+   */
+  weather?: Weather | null;
   /**
    * Per-template overrides, keyed by the prefab's node ids and merged
    * into those templates (`{"body": {"visible": false}}`).
@@ -3398,6 +3517,58 @@ export interface PostFx {
 }
 
 /**
+ * Post settings a shot or sequence changes; anything left out keeps the
+ * scene's `post`. Blends across transitions (a dissolve renders each side
+ * with its own).
+ */
+export interface PostOverride {
+  /**
+   * Range: min 0, max 2.
+   */
+  bloom?: number | null;
+  /**
+   * Range: min 0, max 1.
+   */
+  bloom_radius?: number | null;
+  /**
+   * Range: min 0, max 16.
+   */
+  bloom_threshold?: number | null;
+  /**
+   * Range: min 0, max 1.
+   */
+  chromatic_aberration?: number | null;
+  /**
+   * Depth of field (replaces the scene's); `{"max_blur": 0}` turns it off.
+   */
+  dof?: Dof | null;
+  /**
+   * Exposure in stops.
+   *
+   * Range: min -8, max 8.
+   */
+  exposure?: number | null;
+  /**
+   * Colour grade (replaces the scene's).
+   */
+  grade?: Grade | null;
+  /**
+   * Range: min 0, max 1.
+   */
+  grain?: number | null;
+  /**
+   * Diffusion mist, 0..1.
+   *
+   * Range: min 0, max 1.
+   */
+  mist?: number | null;
+  /**
+   * Range: min 0, max 1.
+   */
+  vignette?: number | null;
+}
+
+/**
  * A reusable group of nodes with parameters.
  */
 export interface Prefab {
@@ -3490,9 +3661,79 @@ export interface Pulse {
 }
 
 /**
+ * - `"heartbeat"`: A double thump (lub-dub) and a slow fade.
+ * - `"beat"`: A kick on the beat that decays.
+ * - `"breathe"`: A smooth swell and fall.
+ */
+export type PulseShape = "heartbeat" | "beat" | "breathe";
+
+/**
  * - `"draft"`: Fast preview (self-review loop).
  */
 export type Quality = "standard" | "high" | "draft";
+
+/**
+ * Rain: streaks falling through a box `area` wide and `height` tall,
+ * blown by `wind`, with splashes on the ground (the node's y).
+ */
+export interface Rain {
+  /**
+   * Width and depth of the rain box in metres `[x, z]`.
+   * @default [16, 16]
+   */
+  area?: Vec2;
+  /**
+   * @default "#c8d4e2"
+   */
+  color?: Color;
+  /**
+   * Height drops fall from, in metres.
+   *
+   * Range: min 0.5, max 100.
+   * @default 8
+   */
+  height?: number;
+  /**
+   * 0 is a drizzle, 1 a downpour, 2 a storm.
+   *
+   * Range: min 0, max 2.
+   * @default 0.6
+   */
+  intensity?: number;
+  /**
+   * Overrides the scene seed.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number | null;
+  /**
+   * Falling speed in metres per second.
+   *
+   * Range: min 1, max 40.
+   * @default 9
+   */
+  speed?: number;
+  /**
+   * Splashes where drops hit the ground.
+   * @default true
+   */
+  splashes?: boolean;
+  /**
+   * Wet sheen on the meshes around the weather node (its parent's
+   * subtree, or every mesh for a root node), 0..1: darker, glossier
+   * surfaces with a clear lacquer.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  wet?: number;
+  /**
+   * Wind in metres per second `[x, y, z]`: slants the streaks.
+   * @default [0, 0, 0]
+   */
+  wind?: Vec3;
+}
 
 /**
  * Light shafts (god rays) streaming from a point on screen through the
@@ -3531,6 +3772,24 @@ export interface Rays {
    * @default 0.7
    */
   threshold?: number;
+}
+
+/**
+ * One key of a speed ramp.
+ */
+export interface RemapKey {
+  /**
+   * Curve from this key to the next (linear by default: constant speed).
+   */
+  easing?: Easing;
+  /**
+   * Action time in seconds shown at `t`.
+   */
+  source: number;
+  /**
+   * Shot time in seconds.
+   */
+  t: number;
 }
 
 /**
@@ -3625,6 +3884,16 @@ export interface Scramble {
  * - `"pointer_y"`: Vertical pointer position over the canvas.
  */
 export type ScrubSource = "scroll" | "pointer_x" | "pointer_y";
+
+/**
+ * A run of shots that share a look (`shots[].sequence` names it).
+ */
+export interface Sequence {
+  /**
+   * Post for every shot in the sequence (a shot's own `post` wins).
+   */
+  post?: PostOverride | null;
+}
 
 /**
  * How a material responds to light.
@@ -3867,9 +4136,32 @@ export interface Shot {
    */
   name?: string | null;
   /**
+   * Nodes this shot owns: they (and their children) are drawn only
+   * while a shot that lists them plays, and only those shots' textures
+   * are kept loaded, so a film can map far more textures than fit at
+   * once. Nodes no shot lists are drawn in every shot. Film builds.
+   */
+  nodes?: string[];
+  /**
+   * Post for this shot (exposure, grade, bloom, depth of field, vignette,
+   * grain): fields set here replace its sequence's and the scene's, and
+   * blend across transitions. Film builds.
+   */
+  post?: PostOverride | null;
+  /**
    * Light shafts for this shot (replaces `post.rays` while it plays).
    */
   rays?: Rays | null;
+  /**
+   * Speed ramp, freeze frame or reverse for this shot's action (see
+   * `TimeRemap`). Film builds.
+   */
+  remap?: TimeRemap | null;
+  /**
+   * The sequence (in the scene's `sequences`) this shot belongs to; it
+   * takes the sequence's post. Film builds.
+   */
+  sequence?: string | null;
   /**
    * Stylise look for this shot (replaces `post.stylise` while it plays).
    */
@@ -3933,6 +4225,8 @@ export type ShotTransition = {
   fade?: never;
   wipe?: never;
   whip?: never;
+  dissolve?: never;
+  dip?: never;
 } | {
   /**
    * Fade through `color` (black by default).
@@ -3952,6 +4246,8 @@ export type ShotTransition = {
   flash?: never;
   wipe?: never;
   whip?: never;
+  dissolve?: never;
+  dip?: never;
 } | {
   /**
    * A solid `color` panel sweeps across to cover the frame by the cut,
@@ -3978,6 +4274,8 @@ export type ShotTransition = {
   flash?: never;
   fade?: never;
   whip?: never;
+  dissolve?: never;
+  dip?: never;
 } | {
   /**
    * A whip pan: the camera swings away fast towards `angle`, the cut
@@ -4006,6 +4304,53 @@ export type ShotTransition = {
   flash?: never;
   fade?: never;
   wipe?: never;
+  dissolve?: never;
+  dip?: never;
+} | {
+  /**
+   * Cross-dissolve: both shots render and their pictures blend in
+   * linear light over `duration` seconds centred on the cut (12 frames
+   * at 24 fps is 0.5). Film builds (native export).
+   */
+  dissolve: {
+    /**
+     * Seconds, centred on the cut (0.5 by default).
+     * @default 0.5
+     */
+    duration?: number;
+  };
+  flash?: never;
+  fade?: never;
+  wipe?: never;
+  whip?: never;
+  dip?: never;
+} | {
+  /**
+   * Dip to `color`: fade out, hold `hold` seconds on the colour, fade
+   * in. `duration` covers all of it, centred on the cut. Film builds.
+   */
+  dip: {
+    /**
+     * Colour dipped to (black by default).
+     * @default "#000000"
+     */
+    color?: Color;
+    /**
+     * Seconds, centred on the cut (1 by default).
+     * @default 1
+     */
+    duration?: number;
+    /**
+     * Seconds held fully on the colour, inside `duration`.
+     * @default 0
+     */
+    hold?: number;
+  };
+  flash?: never;
+  fade?: never;
+  wipe?: never;
+  whip?: never;
+  dissolve?: never;
 };
 
 /**
@@ -4122,6 +4467,53 @@ export interface Sky {
    * @default "#3a3d8f"
    */
   zenith?: Color;
+}
+
+/**
+ * Snow: soft flakes drifting down through a box, blown by `wind`.
+ */
+export interface Snow {
+  /**
+   * @default [16, 16]
+   */
+  area?: Vec2;
+  /**
+   * @default "#ffffff"
+   */
+  color?: Color;
+  /**
+   * Range: min 0.5, max 100.
+   * @default 6
+   */
+  height?: number;
+  /**
+   * Range: min 0, max 2.
+   * @default 0.6
+   */
+  intensity?: number;
+  /**
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number | null;
+  /**
+   * Flake size in metres.
+   *
+   * Range: min 0.001, max 1.
+   * @default 0.035
+   */
+  size?: number;
+  /**
+   * Falling speed in metres per second.
+   *
+   * Range: min 0.05, max 10.
+   * @default 0.8
+   */
+  speed?: number;
+  /**
+   * @default [0, 0, 0]
+   */
+  wind?: Vec3;
 }
 
 /**
@@ -5294,6 +5686,37 @@ export interface TextureMap {
 }
 
 /**
+ * Which moment of a shot's action plays at each moment of the cut. Times
+ * are shot seconds: 0 is the shot's first frame.
+ */
+export interface TimeRemap {
+  /**
+   * Freeze frame: from this shot time on, the picture holds (camera,
+   * animation and particles stop; grain keeps running).
+   *
+   * Range: min 0.
+   */
+  freeze?: number | null;
+  /**
+   * A speed ramp: each key plays action time `source` at shot time `t`,
+   * with its `easing` shaping the way to the next key. Before the first
+   * and after the last key the nearest segment's speed carries on.
+   */
+  keys?: RemapKey[];
+  /**
+   * Play the shot backwards: its last moment first.
+   */
+  reverse?: boolean;
+  /**
+   * Constant playback rate: 0.25 is quarter-speed slow motion, 2 is
+   * double speed. Ignored when `keys` are given.
+   *
+   * Range: min 0, max 100.
+   */
+  speed?: number;
+}
+
+/**
  * A timeline of keyframed property tracks.
  */
 export interface Timeline {
@@ -5630,6 +6053,25 @@ export interface Water {
    */
   waves?: number;
 }
+
+/**
+ * Weather over an area around a node: falling rain or snow, or drifting
+ * ground mist. Expands into particle systems under the node (and, for
+ * `wet`, rain-darkened copies of nearby materials).
+ */
+export type Weather = {
+  rain: Rain;
+  snow?: never;
+  fog?: never;
+} | {
+  snow: Snow;
+  rain?: never;
+  fog?: never;
+} | {
+  fog: Mist;
+  rain?: never;
+  snow?: never;
+};
 
 /**
  * Noise added to a track's value.
