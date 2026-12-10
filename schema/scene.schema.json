@@ -4073,14 +4073,17 @@
         },
         "cast_shadows": {
           "default": false,
+          "description": "Shadows from the lamp (off by default: the scene's key casts them).",
           "type": "boolean"
         },
         "color": {
           "$ref": "#/$defs/Color",
-          "default": "#ffc27a"
+          "default": "#ffc27a",
+          "description": "Light colour (default warm tungsten)."
         },
         "intensity": {
           "default": 60.0,
+          "description": "Brightness of the pool (default 60).",
           "format": "float",
           "type": "number"
         },
@@ -6861,6 +6864,7 @@
         },
         "intensity": {
           "default": 2.5999999046325684,
+          "description": "Brightness of the spill (default 2.6).",
           "format": "float",
           "type": "number"
         },

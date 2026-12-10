@@ -2814,14 +2814,17 @@ export interface Lamp {
    */
   angle?: number;
   /**
+   * Shadows from the lamp (off by default: the scene's key casts them).
    * @default false
    */
   cast_shadows?: boolean;
   /**
+   * Light colour (default warm tungsten).
    * @default "#ffc27a"
    */
   color?: Color;
   /**
+   * Brightness of the pool (default 60).
    * @default 60
    */
   intensity?: number;
@@ -4622,6 +4625,7 @@ export interface PracticalGlow {
    */
   color?: Color | null;
   /**
+   * Brightness of the spill (default 2.6).
    * @default 2.6
    */
   intensity?: number;

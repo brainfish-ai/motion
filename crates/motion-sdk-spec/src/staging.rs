@@ -46,7 +46,9 @@ pub enum Practical {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Lamp {
+    /// Light colour (default warm tungsten).
     pub color: Color,
+    /// Brightness of the pool (default 60).
     pub intensity: f32,
     /// Cone half-angle in degrees.
     #[schemars(range(min = 1.0, max = 89.0))]
@@ -54,6 +56,7 @@ pub struct Lamp {
     /// Edge softness 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub penumbra: f32,
+    /// Shadows from the lamp (off by default: the scene's key casts them).
     pub cast_shadows: bool,
     /// Where the bulb is, in the node's space.
     pub offset: Vec3,
@@ -79,6 +82,7 @@ pub struct PracticalGlow {
     /// Default: the node's material emissive colour.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
+    /// Brightness of the spill (default 2.6).
     pub intensity: f32,
     /// Distance where the light fades out, in metres.
     #[schemars(range(min = 0.1, max = 100.0))]
