@@ -31,8 +31,8 @@ const src = "face/ict/head.glb";
 
 /** Eyeball centres from the built file, or the values it writes when it has not been built. */
 const pivots: Record<string, [number, number, number]> = {
-  EyeWhiteLeft: [0.03094, 0.03614, 0.07995],
-  EyeWhiteRight: [-0.03094, 0.03614, 0.07995],
+  EyeWhiteLeft: [0.03156, 0.03613, 0.08049],
+  EyeWhiteRight: [-0.03156, 0.03613, 0.08049],
 };
 if (existsSync(join(examples, src))) {
   const glb = readFileSync(join(examples, src));
