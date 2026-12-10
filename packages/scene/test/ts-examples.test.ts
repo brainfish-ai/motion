@@ -38,3 +38,8 @@ test("examples/ts/face-singer.ts emits examples/face-singer.json (cues come from
   file.timeline.lipsync.song.visemes = [];
   assert.deepEqual(JSON.parse(JSON.stringify(faceSinger)), file);
 });
+
+test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.json", async () => {
+  const { default: filmLanternHeart } = await import("../../../examples/ts/film-lantern-heart.ts");
+  assert.deepEqual(JSON.parse(JSON.stringify(filmLanternHeart)), committed("examples/film-lantern-heart.json"));
+});

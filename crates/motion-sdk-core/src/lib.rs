@@ -17,6 +17,8 @@ mod contact;
 pub mod eval;
 #[cfg(feature = "face")]
 pub mod face;
+#[cfg(feature = "film")]
+pub mod film;
 #[cfg(feature = "physics")]
 mod flood;
 pub mod follow;

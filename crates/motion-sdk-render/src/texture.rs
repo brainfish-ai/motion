@@ -131,6 +131,12 @@ impl Tier {
             Some(i) => (self.entries[i].layer, false),
             None => {
                 let layer = self.levels.len() as u32;
+                #[cfg(feature = "film")]
+                let layer = self
+                    .levels
+                    .iter()
+                    .position(Vec::is_empty)
+                    .map_or(layer, |i| i as u32);
                 (
                     layer,
                     self.texture.size().width != size
@@ -161,6 +167,10 @@ impl Tier {
             self.texture = array(device, layers, mips(size), size);
             self.view = array_view(&self.texture);
             for (i, px) in self.levels.iter().enumerate() {
+                #[cfg(feature = "film")]
+                if px.is_empty() {
+                    continue;
+                }
                 upload_mips(queue, &self.texture, i as u32, size, px);
             }
         } else {
@@ -173,6 +183,24 @@ impl Tier {
             );
         }
         Ok(grown)
+    }
+
+    /// Forget the textures `keep` rejects; their layers are reused.
+    #[cfg(feature = "film")]
+    fn retain(&mut self, keep: &impl Fn(&str) -> bool) {
+        let levels = &mut self.levels;
+        self.entries.retain(|e| {
+            let k = keep(&e.name);
+            if !k {
+                levels[e.layer as usize] = Vec::new();
+            }
+            k
+        });
+    }
+
+    #[cfg(feature = "film")]
+    fn resident(&self) -> usize {
+        self.entries.len()
     }
 }
 
@@ -268,6 +296,23 @@ impl Textures {
         }
         let tier = if hi { &mut self.hi } else { &mut self.lo };
         tier.insert(device, queue, name, src, image)
+    }
+
+    /// Unload the textures `keep` rejects (a film's other shots').
+    #[cfg(feature = "film")]
+    pub fn retain(&mut self, keep: impl Fn(&str) -> bool) {
+        self.lo.retain(&keep);
+        self.hi.retain(&keep);
+    }
+
+    /// Loaded textures, and the layers the arrays hold.
+    #[cfg(feature = "film")]
+    pub fn resident(&self) -> (usize, u32) {
+        let layers = |t: &Tier| t.texture.size().depth_or_array_layers;
+        (
+            self.lo.resident() + self.hi.resident(),
+            layers(&self.lo) + layers(&self.hi),
+        )
     }
 }
 

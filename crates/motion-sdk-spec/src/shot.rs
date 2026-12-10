@@ -109,6 +109,29 @@ pub struct Shot {
     #[cfg(feature = "stylise")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rays: Option<crate::Rays>,
+    /// Nodes this shot owns: they (and their children) are drawn only
+    /// while a shot that lists them plays, and only those shots' textures
+    /// are kept loaded, so a film can map far more textures than fit at
+    /// once. Nodes no shot lists are drawn in every shot. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nodes: Vec<String>,
+    /// Speed ramp, freeze frame or reverse for this shot's action (see
+    /// `TimeRemap`). Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remap: Option<crate::TimeRemap>,
+    /// Post for this shot (exposure, grade, bloom, depth of field, vignette,
+    /// grain): fields set here replace its sequence's and the scene's, and
+    /// blend across transitions. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post: Option<crate::PostOverride>,
+    /// The sequence (in the scene's `sequences`) this shot belongs to; it
+    /// takes the sequence's post. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sequence: Option<String>,
 }
 
 /// A full-frame transition over a cut.
@@ -164,6 +187,34 @@ pub enum ShotTransition {
         #[serde(default = "whip_distance")]
         distance: f32,
     },
+    /// Cross-dissolve: both shots render and their pictures blend in
+    /// linear light over `duration` seconds centred on the cut (12 frames
+    /// at 24 fps is 0.5). Film builds (native export).
+    #[cfg(feature = "film")]
+    Dissolve {
+        /// Seconds, centred on the cut (0.5 by default).
+        #[serde(default = "wipe_len")]
+        duration: f64,
+    },
+    /// Dip to `color`: fade out, hold `hold` seconds on the colour, fade
+    /// in. `duration` covers all of it, centred on the cut. Film builds.
+    #[cfg(feature = "film")]
+    Dip {
+        /// Colour dipped to (black by default).
+        #[serde(default = "black")]
+        color: crate::Color,
+        /// Seconds, centred on the cut (1 by default).
+        #[serde(default = "dip_len")]
+        duration: f64,
+        /// Seconds held fully on the colour, inside `duration`.
+        #[serde(default)]
+        hold: f64,
+    },
+}
+
+#[cfg(feature = "film")]
+fn dip_len() -> f64 {
+    1.0
 }
 
 #[cfg(feature = "authoring")]
@@ -256,7 +307,17 @@ pub fn transition_at(shots: &[Shot], t: f64) -> Option<([f32; 3], crate::Color)>
                 | ShotTransition::Wipe {
                     color, duration, ..
                 } => (*color, duration.max(1e-3)),
-                // Whips move the camera (`whip_at`), with no overlay.
+                #[cfg(feature = "film")]
+                ShotTransition::Dip {
+                    color, duration, ..
+                } => (*color, duration.max(1e-3)),
+                // Whips move the camera (`whip_at`), with no overlay;
+                // dissolves blend two renders.
+                #[cfg(feature = "film")]
+                ShotTransition::Dissolve { .. } => {
+                    cut += s.duration.max(0.0);
+                    continue;
+                }
                 ShotTransition::Whip { .. } => {
                     cut += s.duration.max(0.0);
                     continue;
@@ -272,6 +333,15 @@ pub fn transition_at(shots: &[Shot], t: f64) -> Option<([f32; 3], crate::Color)>
                         [1.0, a, 0.0]
                     }
                     ShotTransition::Fade { .. } => [1.0, 1.0 - k.abs(), 0.0],
+                    #[cfg(feature = "film")]
+                    ShotTransition::Dip { hold, .. } => {
+                        // Linear to the hold, then fully covered through it.
+                        let h = (*hold / duration).clamp(0.0, 1.0) as f32;
+                        let a = ((1.0 - k.abs()) / (1.0 - h).max(1e-3)).min(1.0);
+                        [1.0, a * a * (3.0 - 2.0 * a), 0.0]
+                    }
+                    #[cfg(feature = "film")]
+                    ShotTransition::Dissolve { .. } => [0.0; 3],
                     ShotTransition::Whip { .. } => [0.0; 3],
                     ShotTransition::Wipe { angle, .. } => {
                         let a = angle.to_radians();
@@ -335,6 +405,14 @@ mod tests {
                 stylise: None,
                 #[cfg(feature = "stylise")]
                 rays: None,
+                #[cfg(feature = "film")]
+                nodes: Vec::new(),
+                #[cfg(feature = "film")]
+                remap: None,
+                #[cfg(feature = "film")]
+                post: None,
+                #[cfg(feature = "film")]
+                sequence: None,
             })
             .collect()
     }

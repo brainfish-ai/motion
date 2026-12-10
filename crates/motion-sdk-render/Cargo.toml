@@ -25,7 +25,7 @@ pollster.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
-default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "contact", "face"]
+default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "contact", "face", "film"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -61,6 +61,9 @@ contact = ["motion-sdk-core/contact"]
 # Per-eye view and projection from an XR host (`Renderer::set_view`): in the
 # opt-in WebXR browser bundles, not the others.
 xr = []
+# Films: dissolves, per-shot post, time remaps, shot-owned nodes with
+# per-shot texture residency, and glowing materials. Native export only.
+film = ["motion-sdk-spec/film", "motion-sdk-core/film", "motion-graphics"]
 # Gaussian splats (`splats` on nodes): SDF-shape sampling, baked light,
 # .ply/.splat loading and the splat pass. Opt-in: not in the default
 # browser bundles (see the `webgpu-splat` and `webgl-splat` bundles).
