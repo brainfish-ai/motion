@@ -20,7 +20,7 @@ const EXAMPLES: [&str; 13] = [
     "film-little-star.json",
     "face-singer.json",
     "face-realistic.json",
-    "face-realistic-rhubarb.json",
+    "face-realistic-before.json",
     "film-lantern-heart.json",
 ];
 

@@ -1,15 +1,18 @@
 //! Lip sync on a realistic face (`examples/face-realistic.json`, the Rocketbox
-//! head with its ARKit shapes): the numbers behind the evaluation in
-//! `examples/face/EVALUATION.md`.
+//! head with its ARKit shapes, or any head with ARKit-named targets): the
+//! numbers behind the evaluation in `examples/face/EVALUATION.md`.
 //!
 //! For each scene (`MOTION_SDK_FACE_SCENES=label=path,...`, default the
-//! example with its built-in cues) it logs the correlation between the
-//! voice's RMS energy and `jawOpen`, checks the mouth shape in the middle of
-//! every sound of the line (`MOTION_SDK_FACE_PHONES`, default
-//! `examples/face/talk.phones.json`, the synthesized line's exact timings)
-//! per viseme class, and measures blinks, saccades and head motion. A scene
-//! with its own `shapes` is also run without them (`<label>-table`, the
-//! built-in ARKit table). The numbers go to `eval.json` in
+//! example before and after phoneme timing and speech-driven life) it logs
+//! the correlation between the voice's RMS energy and `jawOpen`, checks the
+//! mouth shape in the middle of every sound of the line
+//! (`MOTION_SDK_FACE_PHONES`, default `examples/face/talk.phones.json`, the
+//! synthesized line's exact timings) per viseme class, times each lip
+//! closure against its M, B or P, and measures blinks (count and length
+//! spread), saccades, looking away, brows and head motion (range and
+//! speed). With `MOTION_SDK_FACE_TABLE=1` a scene with its own `shapes` is
+//! also run without them (`<label>-table`, the built-in ARKit table). The
+//! numbers go to `eval.json` in
 //! `MOTION_SDK_FACE_EVAL` (default `target/face-eval`); when that variable is
 //! set and there is a GPU it also renders a 1080p frame at each of those
 //! sounds there, which `examples/face/contact-sheet.mjs` lays out side by
@@ -19,16 +22,18 @@ use std::path::{Path, PathBuf};
 
 use motion_sdk_export::audio::decode_wav;
 use motion_sdk_export::lipsync::{energy, mono, FRAMES};
-use motion_sdk_render::core::{Evaluator, FrameState};
+use motion_sdk_render::core::{Evaluator, FrameState, NodeIndex};
 use motion_sdk_render::{Gpu, Image, Output, RenderOptions, Renderer};
 use motion_sdk_spec::Scene;
 
-/// The model node the face's morph weights land on.
-const HEAD: &str = "ava_head";
 /// Sample rate for the eye and head motion measurements.
 const MOTION_HZ: f64 = 120.0;
 /// An eye turning faster than this is in a saccade.
 const SACCADE_DEG_PER_S: f64 = 20.0;
+/// Gaze this far from where the eyes usually rest is looking away.
+const AVERT_DEG: f64 = 5.0;
+/// Sample rate for timing lip closures.
+const CLOSURE_HZ: f64 = 200.0;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -45,8 +50,9 @@ fn at_root(p: PathBuf) -> PathBuf {
 }
 
 fn scenes() -> Vec<(String, PathBuf)> {
-    let list = std::env::var("MOTION_SDK_FACE_SCENES")
-        .unwrap_or_else(|_| "builtin=examples/face-realistic.json".into());
+    let list = std::env::var("MOTION_SDK_FACE_SCENES").unwrap_or_else(|_| {
+        "before=examples/face-realistic-before.json,after=examples/face-realistic.json".into()
+    });
     list.split(',')
         .filter(|s| !s.is_empty())
         .map(|s| {
@@ -224,35 +230,88 @@ fn angle(a: [f64; 3], b: [f64; 3]) -> f64 {
         .to_degrees()
 }
 
+/// The nodes a face is measured on.
+struct Rig {
+    /// The model node with the face's morph targets (the one with `jawOpen`).
+    morphs: NodeIndex,
+    /// The node whose forward is the head's (`face.head.node`, else the
+    /// `face` node).
+    skull: NodeIndex,
+    /// The eye-look range, for reading gaze back from the eye-look weights.
+    range: [f64; 2],
+}
+
+impl Rig {
+    fn of(e: &mut Evaluator, scene: &Scene) -> Rig {
+        let (owner, face) = scene
+            .nodes
+            .iter()
+            .find_map(|(id, n)| n.face.as_ref().map(|f| (id.clone(), f.clone())))
+            .expect("a node with `face`");
+        let f = e.evaluate(0.5);
+        let morphs = f
+            .morphs
+            .iter()
+            .find(|m| &*m.1 == "jawOpen")
+            .map(|m| m.0)
+            .expect("a model with jawOpen");
+        let g = e.graph();
+        let skull = face
+            .head
+            .as_ref()
+            .and_then(|h| g.index_of(&h.node))
+            .unwrap_or_else(|| g.index_of(&owner).unwrap());
+        let range = face
+            .eyes
+            .as_ref()
+            .map_or([25.0, 18.0], |e| [e.range[0] as f64, e.range[1] as f64]);
+        Rig {
+            morphs,
+            skull,
+            range,
+        }
+    }
+
+    /// Left-eye `[yaw, pitch]` degrees from the eye-look weights.
+    fn gaze(&self, f: &FrameState) -> [f64; 2] {
+        let w = |n: &str| weight(f, self.morphs, n);
+        [
+            (w("eyeLookOutLeft") - w("eyeLookInLeft")) * self.range[0],
+            (w("eyeLookUpLeft") - w("eyeLookDownLeft")) * self.range[1],
+        ]
+    }
+}
+
 #[derive(Debug, Default)]
 struct Motion {
     blinks: Vec<(f64, f64)>,
     saccades: Vec<(f64, f64)>,
+    /// `(start, seconds, degrees)` of each look away.
+    averts: Vec<(f64, f64, f64)>,
+    /// Largest angle between the head's forward and its mean forward.
     head_range: f64,
+    /// Range of the head's pitch, degrees.
+    head_pitch_range: f64,
     head_speed: f64,
+    /// 95th percentile of the head's angular speed, deg/s.
+    head_peak_speed: f64,
     eye_still_ms: f64,
+    brows: f64,
+    cheeks: f64,
 }
 
-fn motion(e: &mut Evaluator, scene: &Scene) -> Motion {
-    let g = e.graph();
-    let (head, eye, skull) = (
-        g.index_of(HEAD).unwrap(),
-        g.index_of("j_leye").unwrap(),
-        g.index_of("j_head").unwrap(),
-    );
+fn motion(e: &mut Evaluator, scene: &Scene, rig: &Rig) -> Motion {
     let n = (scene.timeline.duration * MOTION_HZ) as usize;
     let mut m = Motion::default();
     let mut blink_start = None;
-    let mut prev_eye = None;
     let mut sacc: Option<(f64, f64)> = None;
-    let mut first_head = None;
-    let mut prev_head = None;
-    let mut speeds = 0.0;
-    let mut still = 0usize;
+    let mut gazes = Vec::with_capacity(n + 1);
+    let mut heads = Vec::with_capacity(n + 1);
     for i in 0..=n {
         let t = i as f64 / MOTION_HZ;
         let f = &e.evaluate(t);
-        let lid = (weight(f, head, "eyeBlinkLeft") + weight(f, head, "eyeBlinkRight")) / 2.0;
+        let w = |name: &str| weight(f, rig.morphs, name);
+        let lid = (w("eyeBlinkLeft") + w("eyeBlinkRight")) / 2.0;
         match (blink_start, lid > 0.5) {
             (None, true) => blink_start = Some(t),
             (Some(s), false) => {
@@ -261,30 +320,94 @@ fn motion(e: &mut Evaluator, scene: &Scene) -> Motion {
             }
             _ => {}
         }
-        let (ef, hf) = (forward(f, eye), forward(f, skull));
-        if let Some(p) = prev_eye {
-            let speed = angle(p, ef) * MOTION_HZ;
-            if speed > SACCADE_DEG_PER_S {
-                let s = sacc.get_or_insert((t, 0.0));
-                s.1 += angle(p, ef);
-            } else {
-                still += 1;
-                if let Some(s) = sacc.take() {
-                    m.saccades.push(s);
-                }
+        m.brows = m.brows.max(w("browInnerUp"));
+        m.cheeks = m.cheeks.max(w("cheekSquintLeft"));
+        gazes.push(rig.gaze(f));
+        heads.push(forward(f, rig.skull));
+    }
+    let mut still = 0usize;
+    for (i, w) in gazes.windows(2).enumerate() {
+        let step = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+        if step * MOTION_HZ > SACCADE_DEG_PER_S {
+            let s = sacc.get_or_insert(((i + 1) as f64 / MOTION_HZ, 0.0));
+            s.1 += step;
+        } else {
+            still += 1;
+            if let Some(s) = sacc.take() {
+                m.saccades.push(s);
             }
         }
-        let h0 = *first_head.get_or_insert(hf);
-        m.head_range = m.head_range.max(angle(h0, hf));
-        if let Some(p) = prev_head {
-            speeds += angle(p, hf) * MOTION_HZ;
-        }
-        prev_eye = Some(ef);
-        prev_head = Some(hf);
     }
-    m.head_speed = speeds / n.max(1) as f64;
     m.eye_still_ms = still as f64 / MOTION_HZ * 1000.0 / (m.saccades.len() + 1) as f64;
+    let median = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    let rest = [
+        median(gazes.iter().map(|g| g[0]).collect()),
+        median(gazes.iter().map(|g| g[1]).collect()),
+    ];
+    let mut run: Option<(f64, f64, f64)> = None;
+    for (i, g) in gazes.iter().enumerate() {
+        let off = (g[0] - rest[0]).hypot(g[1] - rest[1]);
+        let t = i as f64 / MOTION_HZ;
+        if off > AVERT_DEG {
+            let r = run.get_or_insert((t, 0.0, 0.0));
+            r.1 = t - r.0;
+            r.2 = r.2.max(off);
+        } else if let Some(r) = run.take() {
+            if r.1 >= 0.15 {
+                m.averts.push(r);
+            }
+        }
+    }
+    m.averts.extend(run.filter(|r| r.1 >= 0.15));
+    let mean = {
+        let s = heads
+            .iter()
+            .fold([0.0; 3], |a, h| [a[0] + h[0], a[1] + h[1], a[2] + h[2]]);
+        let l = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt().max(1e-9);
+        [s[0] / l, s[1] / l, s[2] / l]
+    };
+    let pitch = |h: &[f64; 3]| h[1].atan2(h[0].hypot(h[2])).to_degrees();
+    let pitches: Vec<f64> = heads.iter().map(pitch).collect();
+    m.head_pitch_range = pitches.iter().cloned().fold(f64::MIN, f64::max)
+        - pitches.iter().cloned().fold(f64::MAX, f64::min);
+    m.head_range = heads.iter().map(|h| angle(mean, *h)).fold(0.0, f64::max);
+    let mut speeds: Vec<f64> = heads
+        .windows(2)
+        .map(|w| angle(w[0], w[1]) * MOTION_HZ)
+        .collect();
+    m.head_speed = speeds.iter().sum::<f64>() / speeds.len().max(1) as f64;
+    speeds.sort_by(f64::total_cmp);
+    m.head_peak_speed = speeds.get(speeds.len() * 95 / 100).copied().unwrap_or(0.0);
     m
+}
+
+/// When the lips first close for each M, B or P, against its start (ms;
+/// negative is early), or `None` when they never close.
+fn closures(e: &mut Evaluator, rig: &Rig, phones: &[Phone]) -> Vec<(Phone, Option<f64>)> {
+    phones
+        .iter()
+        .filter(|p| p.viseme.as_deref() == Some("M/B/P"))
+        .map(|p| {
+            let a = p.start - 0.15;
+            let n = ((p.end - a) * CLOSURE_HZ).ceil() as usize;
+            let onset = (0..=n)
+                .map(|i| a + i as f64 / CLOSURE_HZ)
+                .find(|&t| Shape::read(&e.evaluate(t), rig.morphs).fits("M/B/P"));
+            (p.clone(), onset.map(|t| (t - p.start) * 1000.0))
+        })
+        .collect()
+}
+
+fn mean_sd(v: &[f64]) -> (f64, f64) {
+    if v.is_empty() {
+        return (0.0, 0.0);
+    }
+    let m = v.iter().sum::<f64>() / v.len() as f64;
+    let var = v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64;
+    (m, var.sqrt())
 }
 
 /// Pixels of open mouth (the dark inside and the teeth) in the box around
@@ -331,11 +454,13 @@ fn realistic_face_follows_the_voice() {
     let mut runs = Vec::new();
     for (label, path) in scenes() {
         let scene = load(&path);
-        if scene
-            .timeline
-            .lipsync
-            .values()
-            .any(|l| !l.shapes.is_empty())
+        let table = std::env::var_os("MOTION_SDK_FACE_TABLE").is_some();
+        if table
+            && scene
+                .timeline
+                .lipsync
+                .values()
+                .any(|l| !l.shapes.is_empty())
         {
             let mut table = scene.clone();
             table
@@ -352,7 +477,8 @@ fn realistic_face_follows_the_voice() {
         let base = path.parent().unwrap().to_path_buf();
         let energy = voice_energy(&scene, &base);
         let mut e = Evaluator::new(&scene);
-        let head = e.graph().index_of(HEAD).unwrap();
+        let rig = Rig::of(&mut e, &scene);
+        let head = rig.morphs;
         let jaw: Vec<f64> = (0..energy.len())
             .map(|i| weight(&e.evaluate(i as f64 / FRAMES), head, "jawOpen"))
             .collect();
@@ -360,7 +486,13 @@ fn realistic_face_follows_the_voice() {
         let r0 = pearson(&energy, &jaw);
         let (r, lag) = best_lag(&jaw, &energy);
         let samples = samples(&mut e, head, &phones);
-        let motion = motion(&mut e, &scene);
+        let motion = motion(&mut e, &scene, &rig);
+        let closures = closures(&mut e, &rig, &phones);
+        let onsets: Vec<f64> = closures.iter().filter_map(|c| c.1).collect();
+        let (closure_ms, _) = mean_sd(&onsets);
+        let (closure_abs_ms, _) = mean_sd(&onsets.iter().map(|x| x.abs()).collect::<Vec<_>>());
+        let lens: Vec<f64> = motion.blinks.iter().map(|b| b.1 * 1000.0).collect();
+        let (blink_ms, blink_sd_ms) = mean_sd(&lens);
 
         let rate = |class: &str| {
             let of: Vec<&Sample> = samples
@@ -380,16 +512,32 @@ fn realistic_face_follows_the_voice() {
         let sacc_mean =
             motion.saccades.iter().map(|s| s.1).sum::<f64>() / motion.saccades.len().max(1) as f64;
         println!(
-            "face eval [{label}]: jawOpen vs RMS energy r = {r0:.3} at lag 0, best r = {r:.3} at {:+.0} ms; visemes {}; {} blinks ({}), {} saccades (mean {sacc_mean:.1} deg, eyes still {:.0} ms between), head within {:.1} deg, mean {:.1} deg/s",
+            "face eval [{label}]: jawOpen vs RMS energy r = {r0:.3} at lag 0, best r = {r:.3} at {:+.0} ms; visemes {}; lips close {}/{} m/b/p, {closure_ms:+.0} ms from its start (mean |error| {closure_abs_ms:.0} ms); {} blinks, {blink_ms:.0} +/- {blink_sd_ms:.0} ms ({}); {} saccades (mean {sacc_mean:.1} deg, eyes still {:.0} ms between); {} looks away; head within {:.1} deg of its mean (pitch range {:.1} deg), mean {:.1} deg/s, peak {:.1} deg/s; brows up to {:.2}, cheeks up to {:.2}",
             lag * 1000.0,
             rates.join(", "),
+            onsets.len(),
+            closures.len(),
             motion.blinks.len(),
             motion.blinks.iter().map(|b| format!("{:.2}s for {:.0} ms", b.0, b.1 * 1000.0)).collect::<Vec<_>>().join(", "),
             motion.saccades.len(),
             motion.eye_still_ms,
+            motion.averts.len(),
             motion.head_range,
+            motion.head_pitch_range,
             motion.head_speed,
+            motion.head_peak_speed,
+            motion.brows,
+            motion.cheeks,
         );
+        for (p, at) in &closures {
+            println!(
+                "  [{label}] lips close for {} in {} ({:.2}s): {}",
+                p.phone,
+                p.word,
+                p.start,
+                at.map_or("never".into(), |ms| format!("{ms:+.0} ms"))
+            );
+        }
         for s in &samples {
             println!(
                 "  [{label}] {:>5} {:<2} in {:<7} at {:.2}s: jawOpen {:.2}, press {:.2}, rollLower {:.2}, round {:.2} -> {}",
@@ -452,21 +600,39 @@ fn realistic_face_follows_the_voice() {
                 format!("{}: [{ok}, {n}]", json_str(c))
             })
             .collect();
+        let closure_rows: Vec<String> = closures
+            .iter()
+            .map(|(p, at)| {
+                format!(
+                    "{{\"phone\": {}, \"word\": {}, \"start\": {:.3}, \"onset_ms\": {}}}",
+                    json_str(&p.phone),
+                    json_str(&p.word),
+                    p.start,
+                    at.map_or("null".into(), |ms| format!("{ms:.0}"))
+                )
+            })
+            .collect();
         reports.push(format!(
-            "  {}: {{\n    \"scene\": {},\n    \"r_jaw_open_energy\": {r0:.4},\n    \"best_r\": {r:.4},\n    \"best_lag_ms\": {:.0},\n    \"visemes\": {{{}}},\n    \"blinks\": [{}],\n    \"blink_gaps\": [{}],\n    \"saccades\": [{}],\n    \"head_range_deg\": {:.2},\n    \"head_speed_deg_s\": {:.2},\n    \"samples\": [\n{}\n    ]\n  }}",
+            "  {}: {{\n    \"scene\": {},\n    \"r_jaw_open_energy\": {r0:.4},\n    \"best_r\": {r:.4},\n    \"best_lag_ms\": {:.0},\n    \"visemes\": {{{}}},\n    \"closures\": [{}],\n    \"closure_mean_ms\": {closure_ms:.1},\n    \"closure_mean_abs_ms\": {closure_abs_ms:.1},\n    \"blinks\": [{}],\n    \"blink_gaps\": [{}],\n    \"blink_mean_ms\": {blink_ms:.1},\n    \"blink_sd_ms\": {blink_sd_ms:.1},\n    \"saccades\": [{}],\n    \"looks_away\": [{}],\n    \"head_range_deg\": {:.2},\n    \"head_pitch_range_deg\": {:.2},\n    \"head_speed_deg_s\": {:.2},\n    \"head_peak_speed_deg_s\": {:.2},\n    \"brows_max\": {:.3},\n    \"cheeks_max\": {:.3},\n    \"samples\": [\n{}\n    ]\n  }}",
             json_str(&label),
             json_str(&path.display().to_string()),
             lag * 1000.0,
             classes.join(", "),
+            closure_rows.join(", "),
             motion.blinks.iter().map(|b| format!("[{:.3}, {:.3}]", b.0, b.1)).collect::<Vec<_>>().join(", "),
             gaps.iter().map(|g| format!("{g:.3}")).collect::<Vec<_>>().join(", "),
             motion.saccades.iter().map(|s| format!("[{:.3}, {:.2}]", s.0, s.1)).collect::<Vec<_>>().join(", "),
+            motion.averts.iter().map(|a| format!("[{:.3}, {:.3}, {:.1}]", a.0, a.1, a.2)).collect::<Vec<_>>().join(", "),
             motion.head_range,
+            motion.head_pitch_range,
             motion.head_speed,
+            motion.head_peak_speed,
+            motion.brows,
+            motion.cheeks,
             rows.join(",\n"),
         ));
 
-        if label == "builtin" {
+        if label == "before" {
             assert!(
                 r0 > 0.6,
                 "[{label}] jawOpen barely follows the voice: r = {r0:.3}"
@@ -484,6 +650,32 @@ fn realistic_face_follows_the_voice() {
             assert!(
                 !motion.blinks.is_empty() && !motion.saccades.is_empty(),
                 "[{label}] the eyes never blink or move"
+            );
+        }
+        if label == "after" {
+            for c in ["M/B/P", "F/V"] {
+                let (ok, n) = rate(c);
+                assert!(ok == n, "[{label}] {c} hit on only {ok} of {n}");
+            }
+            let (ok, n) = rate("O/U");
+            assert!(ok * 5 >= n * 4, "[{label}] rounds on only {ok} of {n}");
+            assert!(
+                closures.iter().all(|(_, at)| at.is_some()) && closure_abs_ms <= 35.0,
+                "[{label}] lips close off time: mean |error| {closure_abs_ms:.0} ms"
+            );
+            assert!(
+                motion.blinks.len() >= 2 && blink_sd_ms > 3.0,
+                "[{label}] blinks are missing or all alike ({blink_sd_ms:.1} ms sd)"
+            );
+            assert!(
+                !motion.averts.is_empty(),
+                "[{label}] the eyes never look away"
+            );
+            assert!(
+                motion.head_range > 3.0 && motion.head_peak_speed < 60.0,
+                "[{label}] head moves {:.1} deg at up to {:.0} deg/s",
+                motion.head_range,
+                motion.head_peak_speed
             );
         }
     }

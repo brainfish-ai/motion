@@ -39,14 +39,18 @@ test("examples/ts/face-singer.ts emits examples/face-singer.json (cues come from
   assert.deepEqual(JSON.parse(JSON.stringify(faceSinger)), file);
 });
 
-test("examples/ts/face-realistic.ts emits examples/face-realistic.json (cues come from the CLI)", async () => {
-  const { default: faceRealistic } = await import("../../../examples/ts/face-realistic.ts");
-  for (const path of ["examples/face-realistic.json", "examples/face-realistic-rhubarb.json"]) {
-    const file = committed(path);
-    assert.ok(file.timeline.lipsync.talk.visemes.length > 8, `${path}: motion-sdk lipsync filled the cues`);
-    file.timeline.lipsync.talk.visemes = [];
-    assert.deepEqual(JSON.parse(JSON.stringify(faceRealistic)), file, path);
-  }
+test("examples/ts/face-realistic.ts emits examples/face-realistic.json and the before scene (cues come from the CLI)", async () => {
+  const { scene, before } = await import("../../../examples/ts/face-realistic.ts");
+  const after = committed("examples/face-realistic.json");
+  assert.ok(after.timeline.lipsync.talk.visemes.length > 8, "motion-sdk lipsync filled the cues");
+  assert.ok(after.timeline.lipsync.talk.accents.length > 0, "motion-sdk lipsync filled the accents");
+  after.timeline.lipsync.talk.visemes = [];
+  after.timeline.lipsync.talk.accents = [];
+  assert.deepEqual(JSON.parse(JSON.stringify(scene)), after);
+  const old = committed("examples/face-realistic-before.json");
+  assert.ok(old.timeline.lipsync.talk.visemes.length > 8, "before: motion-sdk lipsync filled the cues");
+  old.timeline.lipsync.talk.visemes = [];
+  assert.deepEqual(JSON.parse(JSON.stringify(before)), old);
 });
 
 test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.json", async () => {
