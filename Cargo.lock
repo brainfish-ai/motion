@@ -795,6 +795,7 @@ name = "motion-sdk-cli"
 version = "0.1.8"
 dependencies = [
  "clap",
+ "motion-sdk-assets",
  "motion-sdk-export",
  "motion-sdk-render",
  "motion-sdk-spec",
