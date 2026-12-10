@@ -372,7 +372,7 @@ const lerp3 = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] +
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /** Cubic Hermite through timed points (Catmull-Rom tangents): smooth, no overshoot at ends. */
-function spline(points: Array<[number, V3]>, t: number): V3 {
+function pathCurve(points: Array<[number, V3]>, t: number): V3 {
   if (t <= points[0][0]) return points[0][1];
   const last = points[points.length - 1];
   if (t >= last[0]) return last[1];
@@ -471,7 +471,7 @@ const pointAt = (s: number): V3 => {
 const cofferTarget: V3 = [COFFER[0] + 0.3, COFFER[1] + 0.7, COFFER[2]];
 
 function walkAt(t: number): { eye: V3; look: V3 } {
-  if (t < 10) return { eye: spline(exteriorEye, t), look: spline(exteriorLook, t) };
+  if (t < 10) return { eye: pathCurve(exteriorEye, t), look: pathCurve(exteriorLook, t) };
   const s = routeAt(t);
   const eye = pointAt(s);
   let look = pointAt(s + 3);
