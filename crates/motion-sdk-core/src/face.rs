@@ -688,7 +688,17 @@ impl Faces {
             if let Some(h) = &life.head {
                 let hw = out.world[h.node as usize];
                 let r = rotation(&hw);
-                let p = hw.w_axis.truncate();
+                // Aim the eyes, not the neck joint, so a target at eye
+                // height doesn't tip the head back.
+                let p = match life.eyes.as_ref().map(|e| &e.nodes[..]) {
+                    Some(n) if !n.is_empty() => {
+                        n.iter()
+                            .map(|(i, _)| out.world[*i as usize].w_axis.truncate())
+                            .sum::<Vec3>()
+                            / n.len() as f32
+                    }
+                    _ => hw.w_axis.truncate(),
+                };
                 if let Some(yp) = h.look_at.at(out).and_then(|t| yaw_pitch(r, t - p)) {
                     let yp = [
                         soft_clamp(yp[0], h.range[0]) * h.influence,
@@ -921,8 +931,8 @@ mod tests {
                 "head": {"parent": "neck", "transform": {"position": [0, 0.2, 0]},
                     "face": {"head": {"node": "head", "look_at": "fly", "neck": "neck", "range": [40, 20]},
                              "eyes": {"nodes": ["eye"], "look_at": "fly", "saccade": {"size": 0}}}},
-                "eye": {"parent": "head", "transform": {"position": [0.03, 0.05, 0.1]}},
-                "fly": {"transform": {"position": [5, 1.7, 5]}}
+                "eye": {"parent": "head", "transform": {"position": [0.03, 0.25, 0.1]}},
+                "fly": {"transform": {"position": [5, 1.95, 5]}}
             }, "timeline": {"duration": 2}}"#,
         );
         let mut e = Evaluator::new(&s);
@@ -932,10 +942,12 @@ mod tests {
         let yaw = fwd.x.atan2(fwd.z).to_degrees();
         // 45 degrees away, eased into a 40 degree range.
         assert!(yaw > 25.0 && yaw < 40.0, "head yaw {yaw}");
+        // The fly is at eye height, above the head's pivot: the head stays level.
+        assert!(fwd.y.abs() < 0.01, "head pitch {}", fwd.y);
         let eye = e.graph().index_of("eye").unwrap() as usize;
         let p = out.world[eye].w_axis.truncate();
         let look = out.world[eye].transform_vector3(Vec3::Z).normalize();
-        let want = (Vec3::new(5.0, 1.7, 5.0) - p).normalize();
+        let want = (Vec3::new(5.0, 1.95, 5.0) - p).normalize();
         assert!(
             look.dot(want) > 0.999,
             "the eye finds what the head can't: {look} {want}"
