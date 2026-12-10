@@ -1423,7 +1423,8 @@ export type Finish = {
   water?: never;
 } | {
   /**
-   * Rendered plaster with soft trowel bumps and faint stains.
+   * Rendered plaster with trowel bumps, sandy grit, pits and faint
+   * stains.
    */
   stucco: FinishOptions;
   brick?: never;
@@ -1502,7 +1503,8 @@ export type Finish = {
   water?: never;
 } | {
   /**
-   * Short turf with clumps and dry patches.
+   * Short turf: fine blades over tufts of varied shade, with dry
+   * patches.
    */
   grass: FinishOptions;
   brick?: never;

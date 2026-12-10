@@ -20,7 +20,8 @@ use crate::{Color, Scene, Texture, TextureMap, Water};
 pub enum Finish {
     /// Running-bond brick courses with recessed mortar.
     Brick(FinishOptions),
-    /// Rendered plaster with soft trowel bumps and faint stains.
+    /// Rendered plaster with trowel bumps, sandy grit, pits and faint
+    /// stains.
     Stucco(FinishOptions),
     /// Irregular flagstones or setts with dark joints.
     Stone(FinishOptions),
@@ -33,7 +34,8 @@ pub enum Finish {
     Asphalt(FinishOptions),
     /// Soft drifted snow with cool shadows in the hollows.
     Snow(FinishOptions),
-    /// Short turf with clumps and dry patches.
+    /// Short turf: fine blades over tufts of varied shade, with dry
+    /// patches.
     Grass(FinishOptions),
     /// Open water: sets the material's `water` waves and deep colour.
     Water(FinishOptions),
@@ -164,7 +166,7 @@ impl Finish {
     fn look(&self) -> Look {
         let (color, accent, scale, relief) = match self {
             Finish::Brick(_) => ("#8e4b38", "#b9ad9c", 1.2, 5.0),
-            Finish::Stucco(_) => ("#cdbfa8", "#8f8472", 2.0, 2.0),
+            Finish::Stucco(_) => ("#cdbfa8", "#8f8472", 2.0, 4.0),
             Finish::Stone(_) => ("#8a8680", "#3b3936", 1.6, 4.0),
             Finish::Planks(_) => ("#8a5f3c", "#3e2a1a", 2.4, 3.0),
             Finish::Bark(_) => ("#5a4636", "#241a13", 1.0, 6.0),
@@ -358,11 +360,14 @@ impl Finish {
             Finish::Stucco(_) => {
                 let bumps = fbm(u, v, 10, 10, 5, seed);
                 let fine = fbm(u, v, 48, 48, 3, seed + 5);
+                let grit = fbm(u, v, 160, 160, 2, seed + 7);
+                let (gx, gy) = ((u * 192.0) as i32, (v * 192.0) as i32);
+                let pit = smoothstep(0.985, 0.998, hash(gx % 192, gy % 192, seed + 8));
                 let stain = smoothstep(0.55, 0.75, fbm(u, v, 3, 3, 4, seed + 9));
-                let h = 0.65 * bumps + 0.35 * fine;
+                let h = 0.5 * bumps + 0.3 * fine + 0.2 * grit - 0.15 * pit;
                 Sample {
                     height: h,
-                    color: mix(scale(c, 0.9 + 0.2 * h), a, 0.35 * stain),
+                    color: mix(scale(c, 0.82 + 0.32 * h - 0.06 * pit), a, 0.35 * stain),
                     rough: 0.92,
                 }
             }
@@ -436,14 +441,20 @@ impl Finish {
                 }
             }
             Finish::Grass(_) => {
-                let blades = fbm(u, v, 160, 48, 2, seed);
+                // Fine blades over uneven tufts, each with its own shade,
+                // rising toward its middle.
+                let (wu, wv) = (fbm(u, v, 6, 6, 2, seed + 5), fbm(u, v, 6, 6, 2, seed + 6));
+                let (d1, _, id) = cells(u + 0.04 * (wu - 0.5), v + 0.04 * (wv - 0.5), 20, seed + 4);
+                let blades = smoothstep(0.35, 0.75, fbm(u, v, 192, 192, 2, seed));
+                let tuft = (1.0 - 1.2 * d1).clamp(0.0, 1.0);
                 let clumps = fbm(u, v, 8, 8, 4, seed + 1);
                 let dry = smoothstep(0.58, 0.75, fbm(u, v, 3, 3, 4, seed + 2));
-                let h = 0.6 * blades + 0.4 * clumps;
-                let green = scale(c, 0.6 + 0.6 * h);
+                let h = 0.45 * blades + 0.3 * tuft + 0.25 * clumps;
+                let green = scale(c, (0.45 + 0.75 * h) * (0.8 + 0.35 * id));
+                let tips = mix(green, scale(mix(c, a, 0.45), 1.15), 0.4 * blades * tuft);
                 Sample {
                     height: h,
-                    color: mix(green, scale(a, 0.7 + 0.4 * blades), 0.7 * dry),
+                    color: mix(tips, scale(a, 0.7 + 0.4 * blades), 0.7 * dry),
                     rough: 0.92,
                 }
             }
