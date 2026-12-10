@@ -190,7 +190,7 @@ pub(super) fn check(cx: &mut Ctx) {
                 cx.report.warn(
                     "wet_everywhere",
                     format!("{path}/wet_surfaces"),
-                    "rain puts a glossy clear lacquer on every surface, walls included: bumpy walls sparkle with specks and the street looks varnished",
+                    "rain puts a glossy clear lacquer on every surface, walls included: the street looks varnished and bumpy walls can glint with specks",
                     format!("wet only what faces the sky: {{\"op\":\"remove\",\"path\":\"{path}/wet_surfaces\"}}"),
                 );
             }

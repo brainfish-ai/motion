@@ -7179,7 +7179,7 @@
         },
         "wet_surfaces": {
           "$ref": "#/$defs/WetSurfaces",
-          "description": "Which surfaces `wet` reaches: `up` (default: those facing the sky)\nor `all` (every surface gets a darker, glossy clear lacquer, the\nold look; bumpy walls sparkle with it)."
+          "description": "Which surfaces `wet` reaches: `up` (default: those facing the sky)\nor `all` (every surface gets a darker, glossy clear lacquer over\nsoftened bumps, the old look; the street looks varnished)."
         },
         "wet_target": {
           "description": "Wet only this node's subtree (a `street_ground` group) instead of\nthe weather node's parent's.",

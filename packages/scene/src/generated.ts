@@ -4851,8 +4851,8 @@ export interface Rain {
   wet?: number;
   /**
    * Which surfaces `wet` reaches: `up` (default: those facing the sky)
-   * or `all` (every surface gets a darker, glossy clear lacquer, the
-   * old look; bumpy walls sparkle with it).
+   * or `all` (every surface gets a darker, glossy clear lacquer over
+   * softened bumps, the old look; the street looks varnished).
    */
   wet_surfaces?: WetSurfaces;
   /**

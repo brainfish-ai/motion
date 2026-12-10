@@ -841,7 +841,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let w = mat.outline.y * smoothstep(0.55, 0.9, gn.y);
         base = base * (1.0 - 0.45 * w);
         pm_rough = pm_rough * (1.0 - 0.6 * w);
-        n = normalize(mix(n, gn, 0.7 * w));
+        n = normalize(mix(n, gn, 0.9 * w));
     }
 // #endif
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);

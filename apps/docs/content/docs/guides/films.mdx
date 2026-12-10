@@ -149,7 +149,7 @@ A node with `weather` fills an area around it with `rain`, `snow` or ground mist
 street_rain: { weather: { rain: { intensity: 1.1, wind: [1.6, 0, 0.3], area: [16, 12], wet: 0.85 } } },
 ```
 
-Rain falls as streaks slanted by `wind`, with `splashes` where it lands (the node's height). `wet` soaks the meshes around it (the node's parent's subtree, or `wet_target`'s): surfaces that face the sky darken, turn glossy and lose their bumps as water fills them, while walls and undersides stay dry. That is the material's `wet` field, which you can also set by hand. `wet_surfaces: "all"` brings back the old look, a clear lacquer on every surface; on bumpy walls it glitters with specks (`wet_everywhere`). Snow drifts down in flakes of `size`; mist rolls in soft banks `height` deep. Pair mist with `environment.fog` for haze in the distance. See [Particles](/docs/features/particles#weather).
+Rain falls as streaks slanted by `wind`, with `splashes` where it lands (the node's height). `wet` soaks the meshes around it (the node's parent's subtree, or `wet_target`'s): surfaces that face the sky darken, turn glossy and lose their bumps as water fills them, while walls and undersides stay dry. That is the material's `wet` field, which you can also set by hand. `wet_surfaces: "all"` brings back the old look, a clear lacquer on every surface over softened bumps; the street looks varnished and bumpy walls can glint with specks (`wet_everywhere`). Snow drifts down in flakes of `size`; mist rolls in soft banks `height` deep. Pair mist with `environment.fog` for haze in the distance. See [Particles](/docs/features/particles#weather).
 
 ### Surface Finishes
 

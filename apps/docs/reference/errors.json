@@ -880,8 +880,8 @@
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/lipsync/sing/visemes\",\"value\":[{\"t\":0.1,\"v\":\"B\"},{\"t\":0.4,\"v\":\"D\"}]}"
   },
   "wet_everywhere": {
-    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so bumpy walls sparkle with specks.",
-    "message": "rain puts a glossy clear lacquer on every surface, walls included: bumpy walls sparkle with specks and the street looks varnished",
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so the street looks varnished and bumpy walls can glint with specks.",
+    "message": "rain puts a glossy clear lacquer on every surface, walls included: the street looks varnished and bumpy walls can glint with specks",
     "mode": "final",
     "path": "/nodes/rain/weather/rain/wet_surfaces",
     "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}",

@@ -538,7 +538,10 @@ fn flood(
     let level = sorted[((share * (n * n - 1) as f32) as usize).min(n * n - 1)];
     let mean = height.iter().sum::<f32>() / height.len() as f32;
     let surface = mean - 0.05;
-    let standing = smoothstep(0.1, 0.6, wet);
+    // Water levels the hollows before it shines: a glossy patch that still
+    // has its grain sparkles.
+    let level_off = smoothstep(0.1, 0.4, wet);
+    let standing = smoothstep(0.25, 0.6, wet);
     let dark = 0.06 + 0.39 * standing;
     let gloss = 1.0 + (0.04 - 1.0) * standing;
     let shore = 0.02 + 0.08 * (1.0 - standing);
@@ -547,7 +550,7 @@ fn flood(
         if w <= 0.0 {
             continue;
         }
-        height[i] += (surface - height[i]) * w * standing;
+        height[i] += (surface - height[i]) * w * level_off;
         color[i] = color[i].map(|c| c * (1.0 - dark * w));
         rough[i] += (gloss.min(rough[i]) - rough[i]) * w;
     }

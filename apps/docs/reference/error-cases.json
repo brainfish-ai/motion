@@ -478,7 +478,7 @@
     "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}"
   },
   "wet_everywhere": {
-    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so bumpy walls sparkle with specks.",
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so the street looks varnished and bumpy walls can glint with specks.",
     "mode": "final",
     "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}"
   },

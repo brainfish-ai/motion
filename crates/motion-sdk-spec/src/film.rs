@@ -528,8 +528,8 @@ pub struct Rain {
     #[schemars(range(min = 0.0, max = 1.0))]
     pub wet: f32,
     /// Which surfaces `wet` reaches: `up` (default: those facing the sky)
-    /// or `all` (every surface gets a darker, glossy clear lacquer, the
-    /// old look; bumpy walls sparkle with it).
+    /// or `all` (every surface gets a darker, glossy clear lacquer over
+    /// softened bumps, the old look; the street looks varnished).
     #[serde(skip_serializing_if = "WetSurfaces::is_up")]
     pub wet_surfaces: WetSurfaces,
     /// Wet only this node's subtree (a `street_ground` group) instead of
@@ -1027,6 +1027,9 @@ fn wet(scene: &mut Scene, id: &str, root: Option<String>, amount: f32, on: WetSu
             m.roughness = Some((r.roughness * (1.0 - 0.75 * w)).max(0.06));
             m.clearcoat = Some(r.clearcoat.max(0.8 * w));
             m.clearcoat_roughness = Some(0.06);
+            // Water fills the bumps; a glossy coat over the full relief
+            // breaks into fireflies.
+            m.normal_scale = Some(m.normal_scale.unwrap_or(1.0) * (1.0 - 0.9 * w));
             scene.materials.insert(wet_name.clone(), m);
         }
         if let Some(mesh) = scene.nodes.get_mut(&nid).and_then(|n| n.mesh.as_mut()) {
