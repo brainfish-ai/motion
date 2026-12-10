@@ -549,6 +549,11 @@ impl<'a> Rig<'a> {
 pub struct Options {
     /// Pin each foot to the ground while it is planted.
     pub plant_feet: bool,
+    /// A source clip whose first frame is the source's neutral standing
+    /// pose. Head and neck turn relative to it rather than to the bind
+    /// pose, so a target whose rest pose looks straight ahead keeps doing
+    /// so where the source holds its usual head carriage.
+    pub neutral: Option<usize>,
 }
 
 /// One target bone and the source bone it follows.
@@ -558,6 +563,8 @@ struct Pair {
     /// Rest alignment: turns the target bone's rest direction onto the
     /// source's (carried into the target frame).
     align: Quat,
+    /// The source bone's world rotation the clip's turns are measured from.
+    rest: Quat,
     /// The source node the bone's direction points at, and the rest
     /// direction to it.
     span: Option<(usize, Vec3)>,
@@ -623,6 +630,18 @@ pub(crate) fn retarget(
     let rs = Rig::new(src, sm);
     let rt = Rig::new(dst, dm);
     let c = rt.frame * rs.frame.inverse();
+    let mut sref = rs.world.clone();
+    if let Some(n) = opts.neutral {
+        let mut pose = Vec::new();
+        src.local_pose(n, 0.0, &mut pose);
+        let nw = world_from(&pose);
+        for b in [NECK, HEAD] {
+            if let Some(i) = sm.get(b) {
+                sref[i] = nw[i];
+            }
+        }
+    }
+    let head_or_neck = |n: usize| [NECK, HEAD].iter().any(|&b| sm.get(b) == Some(n));
 
     let mut pairs: Vec<Pair> = Vec::new();
     // Each target bone follows the source over the stretch to the next
@@ -636,8 +655,9 @@ pub(crate) fn retarget(
             Some(t) => Some(pos(&rt.world[t]) - pos(&rt.world[dn])),
             None => rt.centroid_dir(dn),
         };
+        let base = if head_or_neck(sn) { &sref } else { &rs.world };
         let span = src_to
-            .map(|t| (t, pos(&rs.world[t]) - pos(&rs.world[sn])))
+            .map(|t| (t, pos(&base[t]) - pos(&base[sn])))
             .filter(|(_, d)| d.length() > 1e-5);
         let align = match (dt, span) {
             (Some(a), Some((_, b))) if a.length() > 1e-5 => {
@@ -649,6 +669,7 @@ pub(crate) fn retarget(
             src: sn,
             dst: dn,
             align,
+            rest: rot(&sref[sn]),
             span: span.map(|(t, d)| (t, d.normalize())),
         });
     };
@@ -730,7 +751,7 @@ pub(crate) fn retarget(
         for &i in &order {
             let parent = dl[i].parent.map_or(Mat4::IDENTITY, |p| dw[p]);
             if let Some(p) = pairs.iter().find(|p| p.dst == i) {
-                let mut delta = rot(&ws[p.src]) * rot(&rs.world[p.src]).inverse();
+                let mut delta = rot(&ws[p.src]) * p.rest.inverse();
                 if let Some((to, rest)) = p.span {
                     let now = (pos(&ws[to]) - pos(&ws[p.src])).normalize_or(rest);
                     delta = Quat::from_rotation_arc((delta * rest).normalize(), now) * delta;
@@ -1300,6 +1321,37 @@ mod tests {
     }
 
     #[test]
+    fn head_carriage_follows_the_neutral_pose() {
+        let (lib, lm) = library();
+        let mut k = character("kenney-mini.glb");
+        let map = BoneMap::detect(&k);
+        let head = map.get(HEAD).unwrap();
+        let rest = rot(&crate::model::world_from(&k.nodes)[head]);
+        let idle = lib.clip(Some("idle")).unwrap();
+        let tilt = |k: &Model, c: usize| {
+            rot(&world_at(k, c, 0.0)[head])
+                .angle_between(rest)
+                .to_degrees()
+        };
+        let bind = k
+            .add_retargeted(&map, &lib, &lm, idle, "bind", Options::default())
+            .unwrap();
+        let opts = Options {
+            neutral: Some(idle),
+            ..Options::default()
+        };
+        let neutral = k
+            .add_retargeted(&map, &lib, &lm, idle, "neutral", opts)
+            .unwrap();
+        assert!(
+            tilt(&k, bind) > 8.0,
+            "the library idle carries the head {} deg off bind",
+            tilt(&k, bind)
+        );
+        assert!(tilt(&k, neutral) < 1.0, "{}", tilt(&k, neutral));
+    }
+
+    #[test]
     fn planted_feet_hold_still() {
         let (lib, lm) = library();
         let mut m = character("mannequin.glb");
@@ -1309,7 +1361,17 @@ mod tests {
             .add_retargeted(&map, &lib, &lm, walk, "free", Options::default())
             .unwrap();
         let held = m
-            .add_retargeted(&map, &lib, &lm, walk, "held", Options { plant_feet: true })
+            .add_retargeted(
+                &map,
+                &lib,
+                &lm,
+                walk,
+                "held",
+                Options {
+                    plant_feet: true,
+                    ..Options::default()
+                },
+            )
             .unwrap();
         let (dur, travel) = (m.clip_duration(held), m.clip_travel(held));
         let n = (dur * FPS).round() as usize + 1;

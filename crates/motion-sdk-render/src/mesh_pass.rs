@@ -2351,7 +2351,10 @@ impl MeshPass {
         for (key, name, plant_feet) in wanted {
             if model.clip(Some(&key)).is_none() {
                 if let Some(c) = lib.clip(Some(name)) {
-                    let opts = crate::humanoid::Options { plant_feet };
+                    let opts = crate::humanoid::Options {
+                        plant_feet,
+                        neutral: lib.clip(Some("idle")),
+                    };
                     model.add_retargeted(&map, lib, lib_map, c, &key, opts);
                 }
             }
