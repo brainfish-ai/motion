@@ -54,6 +54,8 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 
 **Make every cut a new shot.** A hard cut inside one set that turns the camera less than 30° around the subject and changes its size less than 2x reads as a skip in the film, not a new angle (`jump_cut`). Move the camera 30° or more, go from a wide to a close-up, cut on an action, or put a cutaway to something else between the two.
 
+**Give the climax room.** The moment the film builds to needs more than one shot and time to land: a beat before it (a look, a breath), the action itself, a reaction or a cutaway, and a final image held long enough to read. A film of three shots or more that ends on a shot under 3.5 s is reported as `rushed_ending`. Keep the held shot alive with a slow drift and let its action settle before the end.
+
 ## Framing
 
 **Show the subject.** A subject or a key prop hidden behind a railing, a cap or a wall is lost. `--render` renders each subject alone and with the set and reports `subject_occluded` when more than half of it is hidden on average.
@@ -69,6 +71,8 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 ## Performance
 
 **Walk, don't glide.** A character that travels more than 0.6 m at walking pace with nothing in it swinging or stepping glides (`glide`). A vertical bob alone isn't a walk: give it legs or feet that swing and plant in time with the travel and arms that counter-swing. See [Walk Cycle](/docs/guides/walk-cycle).
+
+**Let loose parts follow through.** A figure whose every part starts and stops together moves like a puppet on one string. Ease every move, and stagger the parts: the arms rise a beat apart, the head settles a little past each look, and the body leans into a stop and rocks back. `lag(track, { delay, overshoot })` from `@motion-sdk/scene` trails a track and springs it past each key; its `scale` and `offset` map the source onto another node's rest pose. For a loose part that rides on what moves it (a sprout on a head, an antenna on a body), use `drag(track, { target, rest, amount })`: it bends against each move and springs back past rest, where a `lag` on a child would add the move twice.
 
 ## Every Lesson and Its Check
 
@@ -92,6 +96,8 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 | Near-static shots | | `static_shot` (static and `--render`) |
 | Pops at cuts | | `continuity_pop`, `pose_pop`, `landmark_jump` |
 | Cuts that barely change the angle or size | | `jump_cut` |
+| A rushed climax that ends on a short shot | more beats, a held final shot | `rushed_ending` |
+| Stiff motion, every part moving together | `lag`, `drag`, spring easing | |
 | The subject hidden behind geometry | | `subject_occluded` (`--render`) |
 | The subject cropped at the edge | | `subject_cropped` |
 | The head cut off in a close-up | | `headroom` |

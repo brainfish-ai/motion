@@ -102,7 +102,8 @@ export default defineScene({
 - `ik(target, options)`: an `ik` block.
 - `limb(drawing, part, options)`: puts `ik` on an SVG limb's last joint.
 - `attach(to)`, `aim(at)`, `lookAt(at)`, `limit([min, max])`: constraints.
-- `lag(track, { delay, overshoot, target })`: follow-through. It copies a track, trails it by `delay` seconds and springs it to overshoot by about `overshoot`, for a plume, a sleeve or a spear tip.
+- `lag(track, { delay, overshoot, target, scale, offset })`: follow-through. It copies a track, trails it by `delay` seconds and springs it to overshoot by about `overshoot`, for a plume, a sleeve or a spear tip. `scale` multiplies the source's values (below 0 swings against it) and `offset` adds the part's own rest value.
+- `drag(track, { target, rest, amount, overshoot })`: secondary motion for a loose part that rides on what `track` moves, such as a sprout on a head. It bends against each move by `amount` times the change, returns to `rest` and springs past it.
 - `hand.tracks(rig, [hand.pose("fist", 0), hand.pose("point", 1)])`: finger poses (`open`, `relaxed`, `fist`, `point`, `grip`, `pinch`) as `bend` tracks per finger.
 - `walk()` and `crowd()`: see [Walk cycles](/docs/guides/walk-cycle).
 
