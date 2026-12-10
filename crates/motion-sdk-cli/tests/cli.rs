@@ -1009,3 +1009,60 @@ fn plugins_are_found_on_path_and_dispatched() {
     );
     assert!(stderr(&o).contains("hello"), "{}", stderr(&o));
 }
+
+const FROZEN_FILM: &str = r##"{
+  "version": "0.1",
+  "canvas": { "width": 64, "height": 36, "fps": 10 },
+  "timeline": { "duration": 4 },
+  "nodes": {
+    "ground": { "mesh": { "geometry": { "box": { "size": [20, 0.1, 20] } } } },
+    "moss__a_1": { "mesh": { "geometry": { "box": {} } } },
+    "moss__a_2": { "mesh": { "geometry": { "box": {} } } }
+  },
+  "shots": [
+    { "duration": 2, "camera": { "position": [0, 1, 5], "target": [0, 0.5, 0] },
+      "nodes": ["ground", "moss__a_1"], "remap": { "freeze": 0.5 } },
+    { "duration": 2, "camera": { "position": [0.5, 1, 4], "target": [0, 0.5, 0] },
+      "nodes": ["ground", "moss__a_2"] }
+  ]
+}"##;
+
+#[test]
+fn film_lint_reports_editing_mistakes() {
+    let dir = scratch("film-lint");
+    write(&dir, "film.json", FROZEN_FILM);
+    let o = cli(&dir, &["film", "lint", "film.json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(
+        stdout(&o).contains("warning[freeze_frame] shot 0"),
+        "{}",
+        stdout(&o)
+    );
+    let o = cli(&dir, &["film", "lint", "film.json", "--deny"]);
+    assert_eq!(code(&o), 1);
+    let o = cli(&dir, &["film", "lint", "film.json", "--json"]);
+    let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["shots"].as_array().unwrap().len(), 2);
+    assert!(v["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["code"] == "freeze_frame"));
+    if gpu() {
+        let o = cli(
+            &dir,
+            &[
+                "film",
+                "lint",
+                "film.json",
+                "--render",
+                "--width",
+                "64",
+                "--json",
+            ],
+        );
+        assert_eq!(code(&o), 0, "{}", stderr(&o));
+        let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+        assert!(v["shots"][0]["render"]["frames"].as_u64().unwrap() >= 2);
+    }
+}
