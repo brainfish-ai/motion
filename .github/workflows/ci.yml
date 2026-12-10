@@ -196,6 +196,37 @@ jobs:
       - name: Test the spec as the lean player sees it (no authoring)
         run: cargo test -p motion-sdk-spec --no-default-features --locked
 
+  # Path tracing smoke test (native only, with path-trace feature).
+  test-path-trace:
+    name: test (path-trace)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    env:
+      WGPU_BACKEND: vulkan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: pip install compiledb vulkan-tools
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y lavapipe-driver vulkan-tools
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Test path tracing on lavapipe
+        run: cargo test -p motion-sdk-render --features path-trace --test path_trace_smoke -- --nocapture
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: path-trace-smoke
+          path: target/path-trace-smoke/
+          if-no-files-found: error
+          retention-days: 3
+
   # The CLI exports, split over two runners (each builds the release CLI,
   # ~50 s warm): the seamless-loop MP4 alone (~40 s of rendering), and the GIF,
   # the ffmpeg and slide exports and the MCP tests on the CLI.
