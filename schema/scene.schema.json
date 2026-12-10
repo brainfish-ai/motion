@@ -4100,7 +4100,7 @@
     },
     "Model": {
       "additionalProperties": false,
-      "description": "Triangles from a glTF file, with its node transforms applied. The node's\nmaterial shades it: give each part of a multi-material model its own\nnode with `mesh` and `material`.",
+      "description": "Triangles from a glTF file, with its node transforms applied. Without a\n`material` on the mesh, the CLI and native renders shade it with the\nfile's own materials: base colour, metal/rough, normal, occlusion and\nemissive factors and textures (embedded, data URIs or files next to the\nmodel; PNG and JPEG), `KHR_texture_transform`, alpha modes and\n`doubleSided`, one draw per material, also while a clip plays. A\n`material` on the mesh shades the whole model instead; set one in\nbrowser builds, which use the default material when it is missing, or\ngive each part its own node with `mesh` and `material`.",
       "properties": {
         "animation": {
           "anyOf": [

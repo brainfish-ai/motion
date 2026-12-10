@@ -18,11 +18,26 @@ export default defineScene({
 ```
 
 - `fit` scales the model so its largest side is that long, centred with its base at y = 0. glTF models face +z.
-- The node's material shades all of it. For several colours, add one node per part with `"mesh": "<glTF mesh or node name>"` and its own material.
+- A node `material` shades all of it. For several colours, add one node per part with `"mesh": "<glTF mesh or node name>"` and its own material, or leave `material` out (see [the file's own materials](#the-files-own-materials)).
 - `"animation": {"clip": "Walk", "speed": 1, "offset": 0, "loop": true}` plays one of the file's clips on scene time. Skinned characters bend with their skeleton. Omit `clip` for the first one. Without `animation` it draws in its rest pose.
 - It draws nothing until it has loaded. In the browser, models come with the authoring bundle.
-- glTF materials and textures are not read: map the file's images through scene `textures` and materials. glTF `alphaMode: MASK` with `alphaCutoff` maps to `alpha_cutoff`, `BLEND` to a `map` with alpha or `opacity`, and `doubleSided` to `double_sided`. Second UV sets (`TEXCOORD_1`) are imported for `occlusion_map`, `TANGENT`s for `normal_map` (generated from the UVs when a file has them but no tangents), and quantized vertex data (`KHR_mesh_quantization`) loads as is.
+- To restyle a model, map the file's images through scene `textures` and materials. glTF `alphaMode: MASK` with `alphaCutoff` maps to `alpha_cutoff`, `BLEND` to a `map` with alpha or `opacity`, and `doubleSided` to `double_sided`. Second UV sets (`TEXCOORD_1`) are imported for `occlusion_map`, `TANGENT`s for `normal_map` (generated from the UVs when a file has them but no tangents), and quantized vertex data (`KHR_mesh_quantization`) loads as is.
 - Draco and meshopt compression are not decoded. Decode the geometry before shipping and quantize it instead (`KHR_mesh_quantization`), for example with [glTF Transform](https://gltf-transform.dev): the Littlest Tokyo model below was converted that way.
+
+### The File's Own Materials
+
+In the CLI and native renders (`motion-sdk render`, video export), a model mesh without a `material` is shaded with the file's own materials, so a character pack or a store asset renders in its own colours with no scene materials:
+
+```ts
+hero: { mesh: { geometry: { model: { src: "character-male-a.glb", fit: 1.8, animation: { clip: "walk" } } } } },
+```
+
+- PBR metallic-roughness factors, base-colour, metallic-roughness, normal (with its `scale`), occlusion and emissive textures, `KHR_materials_emissive_strength`, and the factors of the clearcoat, transmission, IOR, sheen, specular, iridescence and unlit extensions.
+- Images embedded in the GLB, as data URIs, or as files next to the model (`Textures/colormap.png`). PNG and JPEG decode; KTX2 and WebP images are skipped and their material keeps its factors.
+- `KHR_texture_transform` offset, scale and rotation, `alphaMode` (`OPAQUE` ignores alpha, `MASK` cuts out at `alphaCutoff`, `BLEND` blends) and `doubleSided`.
+- One draw per material, sharing the model's vertices, also while a clip plays or `bones` pose it. Still copies of the model are instanced into the same draws.
+- A node `material` still shades the whole model, and `tint` and colour tracks still apply.
+- Browser bundles don't read glTF materials: there a model without a `material` draws with the default one. Use `readGltf` and `gltfNodes` ([Importing glTF](/docs/features/modelling#importing-gltf)) for scenes that also play in the browser.
 
 ### Blending Clips
 

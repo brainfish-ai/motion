@@ -2720,9 +2720,15 @@ export interface Meta {
 }
 
 /**
- * Triangles from a glTF file, with its node transforms applied. The node's
- * material shades it: give each part of a multi-material model its own
- * node with `mesh` and `material`.
+ * Triangles from a glTF file, with its node transforms applied. Without a
+ * `material` on the mesh, the CLI and native renders shade it with the
+ * file's own materials: base colour, metal/rough, normal, occlusion and
+ * emissive factors and textures (embedded, data URIs or files next to the
+ * model; PNG and JPEG), `KHR_texture_transform`, alpha modes and
+ * `doubleSided`, one draw per material, also while a clip plays. A
+ * `material` on the mesh shades the whole model instead; set one in
+ * browser builds, which use the default material when it is missing, or
+ * give each part its own node with `mesh` and `material`.
  */
 export interface Model {
   /**
