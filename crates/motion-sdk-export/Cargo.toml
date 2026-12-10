@@ -10,8 +10,8 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "face"] }
-motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "splat", "contact", "face"] }
+motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "shader-graph", "face"] }
+motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "splat", "contact", "shader-graph", "face"] }
 ab_glyph.workspace = true
 gif.workspace = true
 color_quant.workspace = true

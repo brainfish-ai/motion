@@ -12,6 +12,7 @@
     "faces",
     "---Look---",
     "materials",
+    "shader-graphs",
     "textures",
     "water",
     "lighting",

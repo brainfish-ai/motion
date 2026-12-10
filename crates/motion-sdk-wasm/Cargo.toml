@@ -58,6 +58,9 @@ xr = ["motion-sdk-render/xr"]
 # scene uses `splats`, so the player, authoring and WebGL2 bundles do not
 # grow.
 splat = ["authoring", "motion-sdk-spec/splat", "motion-sdk-render/splat"]
+# Material shader graphs, compiled to WGSL in the browser: in the
+# authoring, WebGL2 and physics bundles, not the player, XR or splat ones.
+shader-graph = ["authoring", "motion-sdk-spec/shader-graph", "motion-sdk-render/shader-graph"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

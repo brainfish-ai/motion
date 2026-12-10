@@ -113,7 +113,7 @@ impl Report {
         });
     }
 
-    fn error(
+    pub fn error(
         &mut self,
         code: &str,
         path: String,
@@ -123,7 +123,7 @@ impl Report {
         self.push(Severity::Error, code, path, message.into(), fix.into());
     }
 
-    fn warn(
+    pub fn warn(
         &mut self,
         code: &str,
         path: String,
@@ -1367,6 +1367,14 @@ fn check_materials(cx: &mut Ctx) {
                 v as f64,
                 0.0,
                 100.0,
+            );
+        }
+        #[cfg(feature = "shader-graph-validate")]
+        if let Some(graph) = &m.shader_graph {
+            crate::shader_graph_compiler::validate_shader_graph_json(
+                graph,
+                &format!("{base}/shader_graph"),
+                &mut cx.report,
             );
         }
         if cx.mode == Mode::Final

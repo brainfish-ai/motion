@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg", "html", "stylise", "splat", "face"]
+default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "face"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -25,6 +25,12 @@ html = ["authoring", "dep:taffy"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`).
 # Native tools keep it; browser bundles opt in.
 stylise = []
+# Material shader graphs (`shader_graph`) and their WGSL compiler. Native
+# tools and the authoring browser bundles keep it; the lean player leaves
+# it out (the loader sends graph scenes to the authoring bundle).
+shader-graph = ["authoring"]
+# Shader graph validation. Native tools keep it; browser builds drop it to save size.
+shader-graph-validate = ["shader-graph"]
 # Gaussian splats (`splats` on nodes): procedural from signed-distance
 # shapes, or loaded from .ply / .splat. Native tools and the opt-in splat
 # browser bundles keep it; the default bundles leave it out.

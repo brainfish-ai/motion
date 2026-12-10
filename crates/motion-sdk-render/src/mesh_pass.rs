@@ -172,6 +172,33 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     src
 }
 
+/// mesh.wgsl with the materials' shader graphs (`graphs`, one
+/// `if(sg_i==N){...}` block each) run after the material inputs are read
+/// in `fs_mesh` and `fs_matte`, and the helpers they call appended.
+#[cfg(feature = "shader-graph")]
+fn splice_graphs(src: &str, graphs: &str) -> String {
+    const EMISSIVE: &str = "let emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;\n";
+    const PBR: &str =
+        "let metal=clamp(mat.pbr.x*pm_metal,0.0,1.0);\nlet rough=clamp(mat.pbr.y*pm_rough,0.03,1.0);\n";
+    debug_assert!(
+        src.contains(EMISSIVE) && src.contains(PBR) && src.contains("let opacity=cut("),
+        "shader graph anchors missing from mesh.wgsl"
+    );
+    let hook = "var".to_owned()
+        + &EMISSIVE[3..]
+        + "var sg_r=-1.0;\nvar sg_m=-1.0;\nlet sg_i=u32(in.params.x+0.5);\n"
+        + graphs;
+    src.replace("let opacity=cut(", "var opacity=cut(")
+        .replace(EMISSIVE, &hook)
+        .replacen(
+            PBR,
+            "let metal=select(clamp(mat.pbr.x*pm_metal,0.0,1.0),clamp(sg_m,0.0,1.0),sg_m>=0.0);\n\
+             let rough=select(clamp(mat.pbr.y*pm_rough,0.03,1.0),clamp(sg_r,0.03,1.0),sg_r>=0.0);\n",
+            1,
+        )
+        + crate::shader!("graph.wgsl")
+}
+
 /// A model's previous clip, fading out over `anim.fade` seconds of scene
 /// time from `start` after its `clip` changed. Its weight depends only on
 /// the time (none before `start` or after the fade), so seeking is
@@ -791,6 +818,12 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "motion-graphics")]
     batch_ok: Vec<bool>,
     materials: Vec<MaterialRaw>,
+    /// The materials' compiled shader graphs (see `splice_graphs`), and
+    /// the ones the mesh module was last built with.
+    #[cfg(feature = "shader-graph")]
+    graphs: String,
+    #[cfg(feature = "shader-graph")]
+    graphs_built: String,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
@@ -1206,6 +1239,10 @@ impl MeshPass {
             clip_was: Vec::new(),
             items: Vec::new(),
             materials: Vec::new(),
+            #[cfg(feature = "shader-graph")]
+            graphs: String::new(),
+            #[cfg(feature = "shader-graph")]
+            graphs_built: String::new(),
             instance_data: Vec::new(),
             #[cfg(feature = "motion-graphics")]
             batches: Vec::new(),
@@ -1523,15 +1560,42 @@ impl MeshPass {
     /// Recreate the pipelines for `samples` and shader `features`, compiling
     /// the shaders again only when the features changed.
     fn rebuild_pipelines(&mut self, device: &wgpu::Device, samples: u32, features: u32) {
+        #[cfg(not(feature = "shader-graph"))]
         if samples == self.samples && features == self.features {
             return;
         }
+        #[cfg(not(feature = "shader-graph"))]
         let changed = features != self.features;
+        #[cfg(feature = "shader-graph")]
+        let graphs = self.graphs != self.graphs_built;
+        #[cfg(feature = "shader-graph")]
+        if samples == self.samples && features == self.features && !graphs {
+            return;
+        }
+        #[cfg(feature = "shader-graph")]
+        let changed = features != self.features || graphs;
         if changed {
-            self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("mesh"),
-                source: wgpu::ShaderSource::Wgsl(specialized(&mesh_source(), features).into()),
-            });
+            #[cfg(not(feature = "shader-graph"))]
+            {
+                self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("mesh"),
+                    source: wgpu::ShaderSource::Wgsl(specialized(&mesh_source(), features).into()),
+                });
+            }
+            #[cfg(feature = "shader-graph")]
+            {
+                let src = specialized(&mesh_source(), features);
+                self.graphs_built.clone_from(&self.graphs);
+                let src = if self.graphs.is_empty() {
+                    src
+                } else {
+                    splice_graphs(&src, &self.graphs)
+                };
+                self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("mesh"),
+                    source: wgpu::ShaderSource::Wgsl(src.into()),
+                });
+            }
         }
         self.features = features;
         self.samples = samples;
@@ -1580,6 +1644,8 @@ impl MeshPass {
     ) -> BTreeMap<String, ResolvedMat> {
         let mut map = BTreeMap::new();
         self.materials.clear();
+        #[cfg(feature = "shader-graph")]
+        self.graphs.clear();
         self.surfaces.clear();
         self.slots.clear();
         self.wanted.clear();
@@ -1590,6 +1656,8 @@ impl MeshPass {
         let mut has_cutout = false;
         let mut has_flipbook = false;
         let surfaces = &mut self.surfaces;
+        #[cfg(feature = "shader-graph")]
+        let graphs = &mut self.graphs;
         let (slots, wanted, textures, large) = (
             &mut self.slots,
             &mut self.wanted,
@@ -1711,6 +1779,33 @@ impl MeshPass {
             let cutoff = m.alpha_cutoff.filter(|_| m.water.is_none());
             let transparent =
                 cutoff.is_none() && (r.opacity < 1.0 || r.transmission > 0.0 || alpha_map || add);
+            #[cfg(feature = "shader-graph")]
+            let transparent = match m.shader_graph.as_ref().and_then(|g| {
+                let is = |map: &Option<motion_sdk_spec::TextureMap>, name: &str| {
+                    map.as_ref().is_some_and(|t| t.texture == name)
+                };
+                // A graph samples the textures the material maps.
+                let tex = |name: &str| {
+                    if is(&m.map, name) {
+                        "mat.tex.x"
+                    } else if is(&m.emissive_map, name) {
+                        "mat.tex.y"
+                    } else {
+                        "-1.0"
+                    }
+                };
+                motion_sdk_spec::shader_graph_compiler::compile_wgsl_json(g, &tex)
+            }) {
+                Some(code) => {
+                    graphs.push_str("if(sg_i==");
+                    graphs.push_str(&materials.len().to_string());
+                    graphs.push_str("u){\n");
+                    graphs.push_str(&code);
+                    graphs.push_str("}\n");
+                    transparent || (cutoff.is_none() && code.contains("opacity="))
+                }
+                None => transparent,
+            };
             let two_sided = m.double_sided == Some(true) && !transparent;
             let variant = if m.water.is_some() {
                 Variant::Pbr
