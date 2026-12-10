@@ -33727,7 +33727,7 @@
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.04
+          "intensity": 0.02
         }
       },
       "exterior_fill": {
@@ -33738,7 +33738,7 @@
             30
           ],
           "color": "#382a24",
-          "intensity": 0.5,
+          "intensity": 2,
           "range": 50
         }
       }

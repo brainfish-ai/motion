@@ -322,15 +322,15 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.04, // Further reduced for t14 (was 0.122, need <0.11)
+        intensity: 0.02, // Minimal for t14 contrast (was 0.122 mean, 3.89 contrast)
       },
     },
-    // Faint fill light at exterior to prevent p5=0 at t5
+    // Fill light at exterior to prevent p5=0 at t5
     exterior_fill: {
       point: {
         position: [0, 5, 30] as Vec3, // Above and in front of pyramid
         color: "#382a24" as Color,
-        intensity: 0.5,
+        intensity: 2.0, // Increased from 0.5 to lift p5 from 0.000
         range: 50.0,
       },
     },
