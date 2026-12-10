@@ -52,11 +52,13 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 
 **Match across cuts.** In one set, a hard cut shouldn't move the subject more than 0.2 m (`continuity_pop`) or turn any part of it more than 10° (`pose_pop`), and a glowing landmark like the sun shouldn't jump across the frame while the camera looks the same way (`landmark_jump`). Start each take where and how the last one ended, or dip if time passes.
 
+**Make every cut a new shot.** A hard cut inside one set that turns the camera less than 30° around the subject and changes its size less than 2x reads as a skip in the film, not a new angle (`jump_cut`). Move the camera 30° or more, go from a wide to a close-up, cut on an action, or put a cutaway to something else between the two.
+
 ## Framing
 
 **Show the subject.** A subject or a key prop hidden behind a railing, a cap or a wall is lost. `--render` renders each subject alone and with the set and reports `subject_occluded` when more than half of it is hidden on average.
 
-**Keep it in frame.** A subject cut by the left, right or top edge by more than 15% in a third of a shot's samples, or more than half outside the frame, looks like a framing accident unless it's a close-up (`subject_cropped`). Pull back, widen the lens or pan.
+**Keep it in frame.** A subject cut by the left, right or top edge by more than 15% in a third of a shot's samples, or more than half outside the frame, looks like a framing accident unless it's a close-up (`subject_cropped`). Pull back, widen the lens or pan. A close-up may lose the feet but not the head: short of an extreme close-up (more than 2.5 frames tall), a subject whose top leaves the frame by more than 3% of its height in a third of the samples is flagged (`headroom`). Subjects entering or leaving the frame are left alone.
 
 **Focus on the subject.** Depth of field focused well past or in front of the subject (by more than 30% of its distance, and at least 0.75 m) blurs the one thing the shot is about (`dof_misses_subject`). Point `dof.focus` at an empty and key it on the cuts.
 
@@ -89,8 +91,10 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 | A speed ramp spent inside a dip | | `ramp_inside_dip` |
 | Near-static shots | | `static_shot` (static and `--render`) |
 | Pops at cuts | | `continuity_pop`, `pose_pop`, `landmark_jump` |
+| Cuts that barely change the angle or size | | `jump_cut` |
 | The subject hidden behind geometry | | `subject_occluded` (`--render`) |
 | The subject cropped at the edge | | `subject_cropped` |
+| The head cut off in a close-up | | `headroom` |
 | Focus past the subject | | `dof_misses_subject` |
 | A gliding character | walk cycles | `glide` |
 | Lights dropped over the limit | per-shot lights in owned mode | `too_many_lights` |
