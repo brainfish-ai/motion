@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! WGPU_BACKEND=vulkan cargo run --release -p motion-sdk-render --example skinning_bench -- \
-//!     [model.glb] [--clip Walk_Loop] [--counts 1,8,32,64,128] [--frames 60] [--warmup 10] \
+//!     [model.glb] [--clip library:walk] [--counts 1,8,32,64,128] [--frames 60] [--warmup 10] \
 //!     [--size 1920x1080] [--png frame.png]
 //! ```
 //!
@@ -194,7 +194,7 @@ fn main() {
                 .or(names.first())
                 .map(|n| n.to_string())
         })
-        .expect("the model has no clips");
+        .unwrap_or_else(|| "library:walk".into());
     let gpu = Gpu::new().expect("a GPU adapter");
     let opts = RenderOptions::new(a.size.0, a.size.1);
     let rest = model.select(None, None);
