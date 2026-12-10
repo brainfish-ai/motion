@@ -29,7 +29,7 @@ Both streets before the library had textured materials (left) and after (right):
 }
 ```
 
-- **Find ids** with `motion-sdk assets search <words>`. It matches the id, name, tags and description. `motion-sdk assets info <id>` prints everything else: size, pivot, levels of detail, material slots, lights, clips, rig, generator parameters, licence and source.
+- **Find ids** with `motion-sdk assets search <words>`, or search and filter the whole library on the [asset library page](/assets). Both match the id, name, tags and description. `motion-sdk assets info <id>` prints everything else: size, pivot, levels of detail, material slots, lights, clips, rig, generator parameters, licence and source.
 - **Placement.** `transform` places, turns and scales the asset like any node. The asset's parts become the node's children, so the node can't also have `mesh`, `text`, `particles`, `splats` or `use` (`asset_with_content`).
 - **Kinds.** Models and characters become a prefab of glTF model parts, one per material slot. Skies set `environment` and add their sun and ambient lights. Effects set the node's `weather`. Downloaded skies also add a backdrop sphere with the photo.
 - **Ids** are `<category>/<name>` in lowercase letters, digits and dashes. A malformed id fails with `invalid_asset_id`. An id the library doesn't have fails with `unknown_asset`, and the fix is the closest real id as a patch.
@@ -112,10 +112,13 @@ The engine never sees `asset`. Native tools resolve every reference into ordinar
 2. `motion-sdk assets add street/bench-long --generator bench --param length=2.6 --description "..." --tags bench,seat,park` writes the manifest. For a download, use `--download <url> --licence CC0-1.0 --author ... --source-url <page>`. The file is fetched once to pin its sha256.
 3. `motion-sdk assets build` computes the facts: hashes, bytes, size, bounds, levels of detail, slots, lights and clips. `motion-sdk assets thumbnails` renders the thumbnail, and `--sheet sheet.png` the contact sheet of the whole library.
 4. `motion-sdk assets check` must pass. CI runs it with `--fetch`, which downloads and hashes every pinned file.
+5. `npm run assets-index -w @motion-sdk/docs` rebuilds the [asset library page](/assets)'s search index (`apps/docs/data/asset-index.json`) from the manifests. The docs build fails while it is out of date.
 
 The manifest format is `schema/asset.schema.json`, and the generated index is `schema/asset-index.schema.json`.
 
 ## Catalogue
+
+Search the catalogue by name, tag or description, filter it by category and copy an asset's id and snippet on the [asset library page](/assets).
 
 ### Street
 
