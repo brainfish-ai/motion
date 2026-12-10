@@ -51,7 +51,7 @@ The clips ship inside the renderer (776 KB) and are retargeted once per model an
 
 A humanoid needs hips, a spine, a neck or head, two arms (upper, lower, hand) and two legs (upper, lower, foot). They are found from the joint names and the skeleton's shape:
 
-- Names are split into words at separators, case changes and digits, after any `namespace:` prefix, so `mixamorig:LeftUpLeg`, `thigh_l`, `L_Thigh`, `LeftUpperLeg`, `Bip01 L Thigh` and `leg.L` all read as the left upper leg.
+- Names are split into words at separators, case changes and digits, after any `namespace:` prefix, so `rig:LeftUpLeg`, `thigh_l`, `L_Thigh`, `LeftUpperLeg`, `Bip01 L Thigh` and `leg.L` all read as the left upper leg.
 - Sides come from `left`/`l`/`lt` and `right`/`r`/`rt`. Helper joints (`twist`, `ik`, `end`, `pole`, eyes, hair and the like) are skipped.
 - When a name is ambiguous (`arm_l` and `arm_l_001`, or an unnamed chain), the chain's order and length decide: the first joint below the shoulder is the upper arm, the next one the lower arm, and so on. A spine with more or fewer bones than the clip's takes the clip's spine spread evenly along it.
 - Fingers are optional. Toes are optional, and the foot alone is used without them.
