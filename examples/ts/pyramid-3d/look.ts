@@ -325,38 +325,14 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         intensity: 0.02, // Minimal for t14 contrast (was 0.122 mean, 3.89 contrast)
       },
     },
-    // Fill lights at exterior to prevent p5=0 at t5 (camera at [0, 1.7, 20])
-    exterior_fill_front: {
-      point: {
-        position: [0, 5, 30] as Vec3, // Above and in front
-        color: "#382a24" as Color,
-        intensity: 2.0,
-        range: 50.0,
-      },
-    },
-    exterior_fill_sides: {
-      point: {
-        position: [15, 2, 20] as Vec3, // Side fill to reach all geometry
-        color: "#382a24" as Color,
-        intensity: 1.5,
-        range: 30.0,
-      },
-    },
-    // Descending passage lights (for t14 at [0, 1.4, -3.2])
+    // Very dim passage light for t14 (camera at [0, 1.4, -3.2], looks down passage)
+    // Must be subtle to not affect t32 at [0, -0.2, -20.6]
     passage_torch_1: {
       point: {
-        position: [0, 1.5, -10] as Vec3, // First passage torch
+        position: [0, 1.5, -8] as Vec3, // 5m from t14, 13m from t32
         color: "#ffaa66" as Color,
-        intensity: 2.0,
-        range: 8.0,
-      },
-    },
-    passage_torch_2: {
-      point: {
-        position: [0, 1.0, -20] as Vec3, // Deeper in passage
-        color: "#ffaa66" as Color,
-        intensity: 1.5,
-        range: 6.0,
+        intensity: 0.8,
+        range: 5.0,
       },
     },
   };
@@ -488,7 +464,7 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
       sky: {
         zenith: "#1a1828" as Color, // Deep dusk blue
         horizon: "#382a24" as Color, // Warm dusk glow
-        ground: "#3a2418" as Color, // Brighter ground to prevent p5=0 at t5
+        ground: "#4a2820" as Color, // Brighter ground to prevent p5=0 (was #3a2418, still giving p5=0)
         sun: { elevation: -5, azimuth: 280 }, // Just set, faint glow on horizon
         clouds: null,
         haze: 0.15,

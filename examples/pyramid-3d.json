@@ -14,7 +14,7 @@
       "sky": {
         "zenith": "#1a1828",
         "horizon": "#382a24",
-        "ground": "#3a2418",
+        "ground": "#4a2820",
         "sun": {
           "elevation": -5,
           "azimuth": 280
@@ -33730,52 +33730,16 @@
           "intensity": 0.02
         }
       },
-      "exterior_fill_front": {
-        "point": {
-          "position": [
-            0,
-            5,
-            30
-          ],
-          "color": "#382a24",
-          "intensity": 2,
-          "range": 50
-        }
-      },
-      "exterior_fill_sides": {
-        "point": {
-          "position": [
-            15,
-            2,
-            20
-          ],
-          "color": "#382a24",
-          "intensity": 1.5,
-          "range": 30
-        }
-      },
       "passage_torch_1": {
         "point": {
           "position": [
             0,
             1.5,
-            -10
+            -8
           ],
           "color": "#ffaa66",
-          "intensity": 2,
-          "range": 8
-        }
-      },
-      "passage_torch_2": {
-        "point": {
-          "position": [
-            0,
-            1,
-            -20
-          ],
-          "color": "#ffaa66",
-          "intensity": 1.5,
-          "range": 6
+          "intensity": 0.8,
+          "range": 5
         }
       }
     },
