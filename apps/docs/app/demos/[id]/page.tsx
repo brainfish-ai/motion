@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import "../player.css"
 import { DemoStage } from "@/components/demo-stage"
+import { StarUsLink } from "@/components/github-star"
 import { demos } from "@/lib/demos.mjs"
 import { openGraphFor, twitterFor } from "@/lib/og"
 
@@ -35,5 +36,6 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
   if (!demos.some((d) => d.id === id)) notFound()
   return <main id="main-content" className="home demos">
     <DemoStage demos={demos} initialId={id} />
+    <StarUsLink className="demos-star" />
   </main>
 }
