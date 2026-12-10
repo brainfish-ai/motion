@@ -53,6 +53,15 @@ test("examples/ts/face-realistic.ts emits examples/face-realistic.json and the b
   assert.deepEqual(JSON.parse(JSON.stringify(before)), old);
 });
 
+test("examples/ts/face-ict.ts emits examples/face-ict.json (cues come from the CLI)", async () => {
+  const { default: faceIct } = await import("../../../examples/ts/face-ict.ts");
+  const file = committed("examples/face-ict.json");
+  assert.ok(file.timeline.lipsync.talk.visemes.length > 8, "motion-sdk lipsync filled the cues");
+  file.timeline.lipsync.talk.visemes = [];
+  file.timeline.lipsync.talk.accents = [];
+  assert.deepEqual(JSON.parse(JSON.stringify(faceIct)), file);
+});
+
 test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.json", async () => {
   const { default: filmLanternHeart } = await import("../../../examples/ts/film-lantern-heart.ts");
   assert.deepEqual(JSON.parse(JSON.stringify(filmLanternHeart)), committed("examples/film-lantern-heart.json"));

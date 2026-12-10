@@ -1,0 +1,651 @@
+{
+  "audio": [
+    {
+      "src": "face/talk.wav"
+    }
+  ],
+  "camera": {
+    "fov": 22,
+    "position": [
+      0.22,
+      0.03113,
+      0.78
+    ],
+    "target": [
+      0.01,
+      -0.008869999999999996,
+      0.04
+    ]
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1080,
+    "width": 1920
+  },
+  "environment": {
+    "background": {
+      "radial_gradient": {
+        "inner": "#3b4048",
+        "outer": "#101215"
+      }
+    },
+    "reflections": "studio"
+  },
+  "lighting": {
+    "lights": {
+      "catch": {
+        "point": {
+          "color": "#ffffff",
+          "intensity": 0.5,
+          "position": [
+            0.12,
+            0.21113,
+            0.78
+          ],
+          "range": 2
+        }
+      },
+      "fill": {
+        "ambient": {
+          "color": "#c9d6ea",
+          "intensity": 0.22
+        }
+      },
+      "key": {
+        "directional": {
+          "cast_shadows": true,
+          "color": "#fff6ee",
+          "direction": [
+            0.5,
+            -0.42,
+            -0.76
+          ],
+          "intensity": 3
+        }
+      },
+      "rim": {
+        "spot": {
+          "angle": 22,
+          "color": "#ffd9b8",
+          "intensity": 12,
+          "penumbra": 0.8,
+          "position": [
+            0.45,
+            0.33613,
+            -0.95
+          ],
+          "target": [
+            0,
+            -0.01387,
+            0
+          ]
+        }
+      }
+    },
+    "rig": null,
+    "shadows": {
+      "softness": 4,
+      "strength": 0.75
+    }
+  },
+  "materials": {
+    "gums": {
+      "color": "#5c262c",
+      "roughness": 0.5
+    },
+    "iris": {
+      "color": "#5a4030",
+      "roughness": 0.15,
+      "specular": 0.6
+    },
+    "pupil": {
+      "color": "#0b0907",
+      "roughness": 0.1,
+      "specular": 0.7
+    },
+    "sclera": {
+      "color": "#ece6df",
+      "roughness": 0.15,
+      "specular": 0.6
+    },
+    "skin": {
+      "color": "#d7a58e",
+      "metalness": 0,
+      "roughness": 0.55,
+      "sheen": 0.3,
+      "sheen_color": "#ff9a86",
+      "sheen_roughness": 0.6,
+      "specular": 0.4
+    },
+    "teeth": {
+      "color": "#ece4d6",
+      "roughness": 0.35,
+      "specular": 0.5
+    }
+  },
+  "nodes": {
+    "eye_l": {
+      "parent": "skull",
+      "transform": {
+        "position": [
+          0.03156,
+          0.05613,
+          0.09049
+        ]
+      }
+    },
+    "eye_r": {
+      "parent": "skull",
+      "transform": {
+        "position": [
+          -0.03156,
+          0.05613,
+          0.09049
+        ]
+      }
+    },
+    "gaze": {
+      "transform": {
+        "position": [
+          -0.18,
+          0.03613,
+          1.4
+        ]
+      }
+    },
+    "ict": {
+      "face": {
+        "blink": {
+          "duration": 0.2,
+          "every": 2.8,
+          "jitter": 0.6
+        },
+        "eyes": {
+          "look_at": "listener",
+          "nodes": [
+            "eye_l",
+            "eye_r"
+          ],
+          "range": [
+            25,
+            18
+          ],
+          "saccade": {
+            "every": 1.1,
+            "size": 2.5
+          }
+        },
+        "head": {
+          "influence": 0.35,
+          "look_at": "gaze",
+          "node": "skull",
+          "range": [
+            30,
+            18
+          ]
+        },
+        "speech": {}
+      }
+    },
+    "ict_gums": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Gums",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "gums"
+      },
+      "parent": "skull",
+      "transform": {
+        "position": [
+          0,
+          0.02,
+          0.01
+        ]
+      }
+    },
+    "ict_skin": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Skin",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "skull",
+      "transform": {
+        "position": [
+          0,
+          0.02,
+          0.01
+        ]
+      }
+    },
+    "ict_teeth": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Teeth",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "teeth"
+      },
+      "parent": "skull",
+      "transform": {
+        "position": [
+          0,
+          0.02,
+          0.01
+        ]
+      }
+    },
+    "iris_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "IrisLeft",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "iris"
+      },
+      "parent": "eye_l"
+    },
+    "iris_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "IrisRight",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "iris"
+      },
+      "parent": "eye_r"
+    },
+    "listener": {
+      "transform": {
+        "position": [
+          0.14,
+          0.02613,
+          1.4
+        ]
+      }
+    },
+    "pupil_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "PupilLeft",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "pupil"
+      },
+      "parent": "eye_l"
+    },
+    "pupil_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "PupilRight",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "pupil"
+      },
+      "parent": "eye_r"
+    },
+    "skull": {
+      "parent": "ict",
+      "transform": {
+        "position": [
+          0,
+          -0.02,
+          -0.01
+        ]
+      }
+    },
+    "white_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "EyeWhiteLeft",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "sclera"
+      },
+      "parent": "eye_l"
+    },
+    "white_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "EyeWhiteRight",
+            "src": "face/ict/head.glb"
+          }
+        },
+        "material": "sclera"
+      },
+      "parent": "eye_r"
+    }
+  },
+  "post": {
+    "bloom": 0.04,
+    "vignette": 0.25
+  },
+  "timeline": {
+    "duration": 5.57,
+    "lipsync": {
+      "talk": {
+        "accents": [
+          {
+            "t": 0.755,
+            "w": 0.66
+          },
+          {
+            "rise": 0.08,
+            "t": 1.315
+          },
+          {
+            "t": 2.223,
+            "w": 0.94
+          },
+          {
+            "t": 2.9,
+            "w": 0.65
+          },
+          {
+            "t": 3.95,
+            "w": 0.96
+          }
+        ],
+        "attack": 0.07,
+        "audio": 0,
+        "coarticulation": "dominance",
+        "lead": 0.03,
+        "release": 0.09,
+        "shapes": {
+          "H": {
+            "jawOpen": 0.2,
+            "mouthLowerDownLeft": 0.2,
+            "mouthLowerDownRight": 0.2
+          }
+        },
+        "target": "ict",
+        "visemes": [
+          {
+            "t": 0.0,
+            "v": "X"
+          },
+          {
+            "attack": 0.06,
+            "jaw": 0.24,
+            "lead": 0.02,
+            "release": 0.07,
+            "t": 0.45,
+            "v": "C",
+            "w": 0.5
+          },
+          {
+            "jaw": 0.3,
+            "t": 0.52,
+            "v": "C",
+            "w": 0.93
+          },
+          {
+            "attack": 0.06,
+            "jaw": 0.2,
+            "lead": 0.02,
+            "release": 0.07,
+            "t": 0.61,
+            "v": "H"
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.36,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 0.68,
+            "v": "E"
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.19,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 0.86,
+            "v": "F"
+          },
+          {
+            "t": 0.98,
+            "v": "X"
+          },
+          {
+            "attack": 0.035,
+            "jaw": 0.0,
+            "lead": 0.0,
+            "release": 0.06,
+            "t": 1.18,
+            "v": "A"
+          },
+          {
+            "jaw": 0.89,
+            "t": 1.26,
+            "v": "D"
+          },
+          {
+            "attack": 0.035,
+            "jaw": 0.0,
+            "lead": 0.0,
+            "release": 0.06,
+            "t": 1.48,
+            "v": "A"
+          },
+          {
+            "t": 1.58,
+            "v": "X"
+          },
+          {
+            "attack": 0.06,
+            "jaw": 0.05,
+            "lead": 0.01,
+            "release": 0.06,
+            "t": 2.08,
+            "v": "G"
+          },
+          {
+            "jaw": 0.86,
+            "t": 2.19,
+            "v": "D"
+          },
+          {
+            "jaw": 0.15,
+            "t": 2.32,
+            "v": "B",
+            "w": 0.93
+          },
+          {
+            "attack": 0.06,
+            "jaw": 0.05,
+            "lead": 0.01,
+            "release": 0.06,
+            "t": 2.42,
+            "v": "G"
+          },
+          {
+            "attack": 0.035,
+            "jaw": 0.0,
+            "lead": 0.0,
+            "release": 0.06,
+            "t": 2.5,
+            "v": "A"
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.27,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 2.58,
+            "v": "E",
+            "w": 0.93
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.15,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 2.682,
+            "v": "F",
+            "w": 0.93
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.15,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 2.75,
+            "v": "E"
+          },
+          {
+            "jaw": 0.59,
+            "t": 2.85,
+            "v": "C"
+          },
+          {
+            "attack": 0.035,
+            "jaw": 0.0,
+            "lead": 0.0,
+            "release": 0.06,
+            "t": 3.05,
+            "v": "A"
+          },
+          {
+            "attack": 0.06,
+            "jaw": 0.2,
+            "lead": 0.02,
+            "release": 0.07,
+            "t": 3.15,
+            "v": "H"
+          },
+          {
+            "attack": 0.06,
+            "jaw": 0.08,
+            "lead": 0.02,
+            "release": 0.07,
+            "t": 3.23,
+            "v": "B"
+          },
+          {
+            "t": 3.36,
+            "v": "X"
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.44,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 3.86,
+            "v": "E"
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.25,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 4.076,
+            "v": "F"
+          },
+          {
+            "t": 4.22,
+            "v": "X"
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.1,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 4.4,
+            "v": "F"
+          },
+          {
+            "jaw": 0.11,
+            "t": 4.48,
+            "v": "B",
+            "w": 0.93
+          },
+          {
+            "attack": 0.06,
+            "jaw": 0.08,
+            "lead": 0.02,
+            "release": 0.07,
+            "t": 4.66,
+            "v": "B"
+          },
+          {
+            "attack": 0.15,
+            "jaw": 0.14,
+            "lead": 0.04,
+            "release": 0.1,
+            "t": 4.73,
+            "v": "F",
+            "w": 0.93
+          },
+          {
+            "t": 5.07,
+            "v": "X"
+          }
+        ]
+      }
+    },
+    "tracks": {
+      "gaze": {
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -0.18,
+              0.03613,
+              1.4
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 1.671,
+            "value": [
+              -0.06,
+              0.08613000000000001,
+              1.4
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 3.453,
+            "value": [
+              -0.26,
+              0.0061300000000000035,
+              1.4
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 5.57,
+            "value": [
+              -0.18,
+              0.03613,
+              1.4
+            ]
+          }
+        ],
+        "property": "position",
+        "target": "gaze"
+      }
+    }
+  }
+}
