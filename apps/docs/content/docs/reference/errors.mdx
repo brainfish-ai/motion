@@ -123,6 +123,18 @@ Ids that point at something missing or the wrong kind of thing.
 
 <ErrorCode code="needs_authoring" />
 
+## Library Assets
+
+`asset` references on nodes (see [Asset library](/docs/features/assets)). The CLI resolves them before validating. The resolver adds two errors of its own: `unknown_asset`, where the fix is the closest real id as a ready-made patch, and `asset_unavailable`, for a parameter the generator doesn't read or a download that can't be fetched. Lights over the engine's limit of eight are left out with a note.
+
+### `invalid_asset_id`
+
+<ErrorCode code="invalid_asset_id" />
+
+### `asset_with_content`
+
+<ErrorCode code="asset_with_content" />
+
 ## Rigs
 
 ### `bend_without_joints`

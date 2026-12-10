@@ -169,6 +169,62 @@ export type AimAxis = "x" | "y";
 export type AnimValue = number | Vec3 | Color;
 
 /**
+ * A library asset at this node: an id (`"nature/tree-oak"`), or the id
+ * with options. Find ids with `motion-sdk assets search <words>`.
+ */
+export type AssetRef = string | AssetUse;
+
+/**
+ * An asset id with options.
+ */
+export interface AssetUse {
+  /**
+   * Clip for a character (same shape as `model.animation`). Default: the
+   * asset's idle clip.
+   */
+  animation?: ModelAnimation | null;
+  /**
+   * `<category>/<name>`, e.g. `street/lamp-post-iron`.
+   */
+  id: string;
+  /**
+   * Add the asset's own lights (a lamp's bulb, a candle's flame).
+   */
+  lights?: boolean;
+  /**
+   * Level of detail: 0 (default) is full detail, 1 about half the
+   * triangles for distant copies.
+   *
+   * Range: min 0, max 1.
+   * Integer.
+   */
+  lod?: number;
+  /**
+   * Material slot to a material in this scene's `materials`, replacing
+   * the library's own (`{"wood": "my_oak"}`).
+   */
+  materials?: { [id: string]: string };
+  /**
+   * Generator parameters merged over the library's (`{"height": 6}`).
+   * `motion-sdk assets info <id>` lists them.
+   */
+  params?: { [key: string]: unknown };
+  /**
+   * Reseeds a procedural asset: another tree of the same species, a
+   * different rock. Default: the library's seed.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number | null;
+  /**
+   * Base colour of the asset's tintable slots (a car's paint, a bench's
+   * slats).
+   */
+  tint?: Color | null;
+}
+
+/**
  * Move with `to` as if parented to it in the rest pose; the node's own
  * keyed motion still plays on top.
  */
@@ -3556,6 +3612,12 @@ export interface MotionBlur {
  * none of `mesh`, `text` or `particles` is a plain group/empty.
  */
 export interface Node {
+  /**
+   * A library asset by id (`"street/lamp-post-iron"`, or `{"id": ...,
+   * "seed": 3}`): native tools resolve it into model parts, materials
+   * and lights under this node. `motion-sdk assets search` finds ids.
+   */
+  asset?: AssetRef | null;
   /**
    * Make it a rigid body: it falls, tumbles and collides (see `physics`).
    */

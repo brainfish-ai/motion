@@ -66,6 +66,87 @@
       ],
       "description": "A keyframe value: number, `[x,y,z]` or hex color."
     },
+    "AssetRef": {
+      "anyOf": [
+        {
+          "description": "Just the id, `<category>/<name>`.",
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/AssetUse",
+          "description": "The id and how to place it."
+        }
+      ],
+      "description": "A library asset at this node: an id (`\"nature/tree-oak\"`), or the id\nwith options. Find ids with `motion-sdk assets search <words>`."
+    },
+    "AssetUse": {
+      "additionalProperties": false,
+      "description": "An asset id with options.",
+      "properties": {
+        "animation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelAnimation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Clip for a character (same shape as `model.animation`). Default: the\nasset's idle clip."
+        },
+        "id": {
+          "description": "`<category>/<name>`, e.g. `street/lamp-post-iron`.",
+          "type": "string"
+        },
+        "lights": {
+          "description": "Add the asset's own lights (a lamp's bulb, a candle's flame).",
+          "type": "boolean"
+        },
+        "lod": {
+          "description": "Level of detail: 0 (default) is full detail, 1 about half the\ntriangles for distant copies.",
+          "format": "uint32",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "materials": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Material slot to a material in this scene's `materials`, replacing\nthe library's own (`{\"wood\": \"my_oak\"}`).",
+          "type": "object"
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "Generator parameters merged over the library's (`{\"height\": 6}`).\n`motion-sdk assets info <id>` lists them.",
+          "type": "object"
+        },
+        "seed": {
+          "description": "Reseeds a procedural asset: another tree of the same species, a\ndifferent rock. Default: the library's seed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Base colour of the asset's tintable slots (a car's paint, a bench's\nslats)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
     "Attach": {
       "additionalProperties": false,
       "description": "Move with `to` as if parented to it in the rest pose; the node's own\nkeyed motion still plays on top.",
@@ -5196,6 +5277,17 @@
       "additionalProperties": false,
       "description": "A node in the scene graph.\n\nNodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON\npatches short and stable. Hierarchy is expressed with `parent`. A node with\nnone of `mesh`, `text` or `particles` is a plain group/empty.",
       "properties": {
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A library asset by id (`\"street/lamp-post-iron\"`, or `{\"id\": ...,\n\"seed\": 3}`): native tools resolve it into model parts, materials\nand lights under this node. `motion-sdk assets search` finds ids."
+        },
         "body": {
           "anyOf": [
             {
