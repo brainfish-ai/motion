@@ -291,28 +291,37 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         cast_shadows: true,
       },
     },
-    // King's Chamber: Very dim torches (was 0.375-0.415, need <0.11)
+    // King's Chamber torches (targeting 0.04-0.11, was 0.014)
     chamber_torch_left: {
       point: {
         position: [-5, 20, -66.5] as Vec3, // Left wall
         color: "#ffaa66" as Color,
-        intensity: 3.0,
-        range: 4.0,
+        intensity: 6.0,
+        range: 5.0,
       },
     },
     chamber_torch_right: {
       point: {
         position: [5, 20, -66.5] as Vec3, // Right wall
         color: "#ffaa66" as Color,
-        intensity: 3.0,
-        range: 4.0,
+        intensity: 6.0,
+        range: 5.0,
       },
     },
-    // Very low ambient for dark torchlit passages
+    // Mid-passage light for t65 area (antechamber at y~18, z~-60)
+    antechamber_torch: {
+      point: {
+        position: [0, 18, -60] as Vec3,
+        color: "#ffaa66" as Color,
+        intensity: 4.0,
+        range: 8.0,
+      },
+    },
+    // Very low ambient for dark torchlit passages (reduced to dim t14)
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.10, // Very low for dark passages
+        intensity: 0.06, // Dimmer to reduce t14 brightness (was 0.123, need <0.11)
       },
     },
   };
@@ -444,7 +453,7 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
       sky: {
         zenith: "#1a1828" as Color, // Deep dusk blue
         horizon: "#382a24" as Color, // Warm dusk glow
-        ground: "#2a1a10" as Color, // Brighter ground to prevent p5=0 (was causing contrast=0 at t5)
+        ground: "#3a2418" as Color, // Brighter ground to prevent p5=0 at t5
         sun: { elevation: -5, azimuth: 280 }, // Just set, faint glow on horizon
         clouds: null,
         haze: 0.15,
