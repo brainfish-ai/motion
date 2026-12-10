@@ -18,10 +18,19 @@
               "fbm": { "coord": "pos", "scale": 2, "octaves": 4, "seed": 1 }
             }
           },
-          "phase": { "math": { "remap": { "value": "time", "to_max": 1.5708 } } },
+          "phase": {
+            "math": { "remap": { "value": "time", "to_max": 1.5708 } }
+          },
           "wave": { "math": { "sin": { "value": "phase" } } },
           "pulse": {
-            "math": { "remap": { "value": "wave", "from_min": -1, "to_min": -0.12, "to_max": 0.12 } }
+            "math": {
+              "remap": {
+                "value": "wave",
+                "from_min": -1,
+                "to_min": -0.12,
+                "to_max": 0.12
+              }
+            }
           },
           "noise_animated": {
             "math": { "add": { "a": "noise1", "b": "pulse" } }

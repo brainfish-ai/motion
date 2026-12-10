@@ -51,11 +51,7 @@
           },
           "hue": {
             "math": {
-              "remap": {
-                "value": "half",
-                "to_min": 0.48,
-                "to_max": 0.56
-              }
+              "remap": { "value": "half", "to_min": 0.48, "to_max": 0.56 }
             }
           },
           "saturation": {
