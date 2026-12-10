@@ -415,10 +415,7 @@ fn measure(
         std::fs::create_dir_all(dir)?;
         for (k, imgs) in finals.iter().enumerate() {
             for (i, img) in imgs.iter().enumerate() {
-                img.save_png(&dir.join(format!("shot{k}-{i}.png")))?;
-                if std::env::var("LINT_DEBUG").is_ok() {
-                    analysis[k][i].save_png(&dir.join(format!("analysis{k}-{i}.png")))?;
-                }
+                img.save_png(dir.join(format!("shot{k}-{i}.png")))?;
             }
         }
     }
