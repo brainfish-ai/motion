@@ -171,7 +171,7 @@ Every option has a default: `color` and `accent` (bricks and mortar, tar and cra
 
 Three node fields stage a set so it reads on camera:
 
-- `contact_shadow: {}` puts a soft dark ellipse on the ground under the node (`<id>#contact`), sized from its meshes, so characters and props sit on the floor. Shadow maps lose these at film distances. `size`, `opacity` and `ground` override the defaults.
+- `contact_shadow: {}` puts a soft dark patch on the ground under the node (`<id>#contact`), so characters and props sit on the floor. Shadow maps lose these at film distances. It is darkest out to the edge of the node's footprint and fades to nothing past it, with no hard edge. Taller bodies get darker shadows than flat slabs, and a node above `ground` gets a wider, paler one. `size`, `opacity` and `ground` override the defaults.
 - `practical` gives a prop its own light, which moves with it. `{ lamp: {} }` hangs a soft cone straight down from a lamp head, painting a pool of light on the ground (`color`, `intensity`, `angle`, `penumbra`, `cast_shadows`, `offset`). `{ glow: {} }` puts a point light in a glowing prop, coloured like its material's emissive, so a lantern or a heart lights whoever carries it (`practical_without_emissive` if the material emits nothing).
 - `dome: {}` closes the set off with a big unlit sphere, its inside a gradient from the scene's sky (`zenith`, `horizon`, `ground`, `radius`). The horizon defaults to the fog colour, so distant set pieces melt into it and no camera angle looks past the set into black.
 

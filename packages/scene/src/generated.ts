@@ -983,8 +983,10 @@ export type Constraint = {
 };
 
 /**
- * A soft dark ellipse on the ground under a node, so it sits on the
- * floor instead of floating. Shadow maps miss this at film distances.
+ * A soft dark patch on the ground under a node, so it sits on the floor
+ * instead of floating. Shadow maps miss this at film distances. It is
+ * darkest out to the edge of the node's footprint and fades to nothing
+ * past it, with no hard edge.
  */
 export interface ContactShadow {
   /**
@@ -993,14 +995,16 @@ export interface ContactShadow {
    */
   ground?: number | null;
   /**
-   * Darkness at the centre, 0 to 1 (default 0.6).
+   * Darkness at the centre, 0 to 1. Default: from the node's height and
+   * footprint, up to 0.9 for a tall body standing on the ground and
+   * about 0.5 for a flat slab, paler as it rises above `ground`.
    *
    * Range: min 0, max 1.
    */
   opacity?: number | null;
   /**
-   * Width and depth in metres `[x, z]` (default: the node's footprint
-   * plus a margin).
+   * Width and depth in metres `[x, z]` (default: 1.9 times the node's
+   * footprint, wider when the node floats above `ground`).
    */
   size?: Vec2 | null;
 }

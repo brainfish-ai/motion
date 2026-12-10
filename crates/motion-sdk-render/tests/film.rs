@@ -282,6 +282,69 @@ fn glow_pulses_with_a_heartbeat() {
     assert!(hi - lo > 30, "{l:?}");
 }
 
+/// Ball, crate and barrel on a floor, with or without contact shadows.
+fn props(contact: bool) -> Scene {
+    let shadow = if contact { json!({}) } else { Value::Null };
+    let prop = |x: f32, y: f32, geometry: Value, material: &str| {
+        let mut n = json!({"transform": {"position": [x, y, 0]},
+            "mesh": {"geometry": geometry, "material": material}});
+        if contact {
+            n["contact_shadow"] = shadow.clone();
+        }
+        n
+    };
+    scene(json!({
+        "camera": {"position": [0, 3.2, 5.5], "target": [0, 0.3, 0], "fov": 40},
+        "environment": {"background": {"solid": "#9fb4c8"}, "reflections": "sky"},
+        "lighting": {"rig": "studio_soft"},
+        "materials": {
+            "floor": {"color": "#b8b2a6", "roughness": 0.9},
+            "red": {"color": "#c0392b", "roughness": 0.5},
+            "wood": {"color": "#8a5f3c", "roughness": 0.8},
+            "metal": {"color": "#5b6770", "roughness": 0.4, "metalness": 0.6}
+        },
+        "nodes": {
+            "floor": {"transform": {"position": [0, -0.05, 0]},
+                "mesh": {"geometry": {"box": {"size": [12, 0.1, 8]}}, "material": "floor"}},
+            "ball": prop(-1.8, 0.35, json!({"sphere": {"radius": 0.35}}), "red"),
+            "crate": prop(0.0, 0.35, json!({"box": {"size": [0.7, 0.7, 0.7]}}), "wood"),
+            "barrel": prop(1.8, 0.45, json!({"cylinder": {"radius": 0.3, "height": 0.9}}), "metal")
+        },
+        "timeline": {"duration": 1}
+    }))
+}
+
+#[test]
+fn contact_shadows_ground_their_props() {
+    let o = RenderOptions::new(320, 180);
+    let Some(mut r) = common::renderer(&props(true)) else {
+        return;
+    };
+    let with = r.render(0.0, o).unwrap();
+    let without = common::renderer(&props(false))
+        .unwrap()
+        .render(0.0, o)
+        .unwrap();
+    let luma = |p: [u8; 4]| 0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32;
+    let mut darkest = [0.0f32; 3];
+    let mut lighter = 0.0f32;
+    for y in 0..o.height {
+        for x in 0..o.width {
+            let d = luma(without.pixel(x, y)) - luma(with.pixel(x, y));
+            let third = (x * 3 / o.width) as usize;
+            darkest[third] = darkest[third].max(d);
+            lighter = lighter.max(-d);
+        }
+    }
+    for (name, d) in ["ball", "crate", "barrel"].iter().zip(darkest) {
+        assert!(d >= 35.0, "{name} darkens the floor by only {d} of 255");
+    }
+    assert!(
+        lighter < 1.0,
+        "a contact shadow brightened a pixel by {lighter}"
+    );
+}
+
 /// A colour per texture index, distinct across 256.
 fn colour(i: usize) -> [u8; 3] {
     [

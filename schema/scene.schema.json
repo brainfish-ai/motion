@@ -1362,7 +1362,7 @@
     },
     "ContactShadow": {
       "additionalProperties": false,
-      "description": "A soft dark ellipse on the ground under a node, so it sits on the\nfloor instead of floating. Shadow maps miss this at film distances.",
+      "description": "A soft dark patch on the ground under a node, so it sits on the floor\ninstead of floating. Shadow maps miss this at film distances. It is\ndarkest out to the edge of the node's footprint and fades to nothing\npast it, with no hard edge.",
       "properties": {
         "ground": {
           "description": "Height of the ground in the node's space (default: the bottom of\nits meshes).",
@@ -1373,7 +1373,7 @@
           ]
         },
         "opacity": {
-          "description": "Darkness at the centre, 0 to 1 (default 0.6).",
+          "description": "Darkness at the centre, 0 to 1. Default: from the node's height and\nfootprint, up to 0.9 for a tall body standing on the ground and\nabout 0.5 for a flat slab, paler as it rises above `ground`.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
@@ -1383,7 +1383,7 @@
           ]
         },
         "size": {
-          "description": "Width and depth in metres `[x, z]` (default: the node's footprint\nplus a margin).",
+          "description": "Width and depth in metres `[x, z]` (default: 1.9 times the node's\nfootprint, wider when the node floats above `ground`).",
           "items": {
             "format": "float",
             "type": "number"

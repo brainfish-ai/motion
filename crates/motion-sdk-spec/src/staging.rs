@@ -18,16 +18,20 @@ use crate::{
     Vec3,
 };
 
-/// A soft dark ellipse on the ground under a node, so it sits on the
-/// floor instead of floating. Shadow maps miss this at film distances.
+/// A soft dark patch on the ground under a node, so it sits on the floor
+/// instead of floating. Shadow maps miss this at film distances. It is
+/// darkest out to the edge of the node's footprint and fades to nothing
+/// past it, with no hard edge.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct ContactShadow {
-    /// Width and depth in metres `[x, z]` (default: the node's footprint
-    /// plus a margin).
+    /// Width and depth in metres `[x, z]` (default: 1.9 times the node's
+    /// footprint, wider when the node floats above `ground`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<[f32; 2]>,
-    /// Darkness at the centre, 0 to 1 (default 0.6).
+    /// Darkness at the centre, 0 to 1. Default: from the node's height and
+    /// footprint, up to 0.9 for a tall body standing on the ground and
+    /// about 0.5 for a flat slab, paler as it rises above `ground`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub opacity: Option<f32>,
@@ -225,6 +229,14 @@ fn plain(parent: &str, position: Vec3, mesh: Mesh) -> Node {
     }
 }
 
+/// The shadow texture: a dark core out to about half the radius, then a
+/// smooth falloff to nothing well inside the patch's edge.
+const CONTACT_SRC: &str = "radial-gradient(#000000ff, #000000f2 30%, #000000c8 50%, #00000080 66%, #0000003c 80%, #00000012 91%, #00000000 98%)";
+
+/// Patch width over footprint width: the footprint's edge falls where the
+/// texture is still about three quarters dark.
+const CONTACT_SPREAD: f32 = 1.9;
+
 fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
     let own = n.mesh.as_ref().and_then(|m| m.instances.as_ref());
     let (lo, hi) = match own {
@@ -235,17 +247,33 @@ fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
             .unwrap_or(([-0.3; 3], [0.3; 3])),
         None => footprint(scene, id),
     };
-    let size = c.size.unwrap_or([
-        ((hi[0] - lo[0]) * 1.3).clamp(0.1, 40.0),
-        ((hi[2] - lo[2]) * 1.3).clamp(0.1, 40.0),
-    ]);
     let ground = c.ground.unwrap_or(lo[1]);
-    let opacity = c.opacity.unwrap_or(0.6).clamp(0.0, 1.0);
+    let half = [
+        ((hi[0] - lo[0]) * 0.5).max(0.02),
+        ((hi[2] - lo[2]) * 0.5).max(0.02),
+    ];
+    let reach = half[0].max(half[1]);
+    let tall = (hi[1] - lo[1]).max(0.0);
+    let lift = (lo[1] - ground).max(0.0) / reach;
+    // A body standing on the floor shades it most; a flat slab less, and
+    // one in the air casts a wider, paler shadow.
+    let spread = CONTACT_SPREAD * (1.0 + 0.5 * lift);
+    let size = c.size.unwrap_or([
+        (2.0 * half[0] * spread).clamp(0.1, 60.0),
+        (2.0 * half[1] * spread).clamp(0.1, 60.0),
+    ]);
+    let opacity = c
+        .opacity
+        .unwrap_or_else(|| {
+            let occlusion = tall / (tall + reach);
+            0.9 * (0.55 + 0.45 * occlusion) / (1.0 + lift).powi(2)
+        })
+        .clamp(0.0, 1.0);
     let texture = place(
         &mut scene.textures,
         "contact_shadow",
         Texture {
-            src: "radial-gradient(#000000ff, #000000a0 35%, #00000000)".into(),
+            src: CONTACT_SRC.into(),
             size: None,
         },
     );
@@ -266,50 +294,76 @@ fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
             ..Default::default()
         },
     );
-    let instances = own.map(|i| match i {
-        Instances::List(list) => Instances::List(
+    // A plane turned to face up has no side faces to draw the patch's
+    // outline. Its frame is the node's turned -90 degrees about x, so
+    // copies at (x, 0, z) turning about y sit at (x, -z, 0) turning about z.
+    let flat = |p: &Vec3| [p[0], -p[2], 0.0];
+    let instances = match own {
+        None => Some(None),
+        Some(Instances::List(list)) => Some(Some(Instances::List(
             list.iter()
                 .map(|x| crate::Instance {
-                    position: [x.position[0], 0.0, x.position[2]],
-                    rotation: [0.0, x.rotation[1], 0.0],
-                    scale: [x.scale[0], 1.0, x.scale[2]],
+                    position: flat(&x.position),
+                    rotation: [0.0, 0.0, x.rotation[1]],
+                    scale: [x.scale[0], x.scale[2], 1.0],
                     color: None,
                 })
                 .collect(),
-        ),
-        Instances::Array {
+        ))),
+        Some(Instances::Array {
             count,
             step,
             start,
             rotate,
-        } => Instances::Array {
+        }) => Some(Some(Instances::Array {
             count: *count,
-            step: [step[0], 0.0, step[2]],
-            start: [start[0], 0.0, start[2]],
-            rotate: [0.0, rotate[1], 0.0],
-        },
-        other => other.clone(),
-    });
+            step: flat(step),
+            start: flat(start),
+            rotate: [0.0, 0.0, rotate[1]],
+        })),
+        Some(_) => None,
+    };
     let centre = if own.is_some() {
         [0.0, ground + 0.008, 0.0]
     } else {
         [(lo[0] + hi[0]) * 0.5, ground + 0.008, (lo[2] + hi[2]) * 0.5]
     };
-    let node = plain(
-        id,
-        centre,
-        Mesh {
-            geometry: Geometry::Box {
-                size: [size[0], 0.002, size[1]],
+    let node = match instances {
+        Some(instances) => {
+            let mut node = plain(
+                id,
+                centre,
+                Mesh {
+                    geometry: Geometry::Plane { size },
+                    material: Some(material),
+                    cast_shadows: false,
+                    receive_shadows: false,
+                    instances,
+                    skin: None,
+                    billboard: None,
+                },
+            );
+            node.transform.rotation = [-90.0, 0.0, 0.0];
+            node
+        }
+        // Grids, rings, scatters and paths lay copies out in the node's
+        // own frame, so they keep a thin slab.
+        None => plain(
+            id,
+            centre,
+            Mesh {
+                geometry: Geometry::Box {
+                    size: [size[0], 0.002, size[1]],
+                },
+                material: Some(material),
+                cast_shadows: false,
+                receive_shadows: false,
+                instances: own.cloned(),
+                skin: None,
+                billboard: None,
             },
-            material: Some(material),
-            cast_shadows: false,
-            receive_shadows: false,
-            instances,
-            skin: None,
-            billboard: None,
-        },
-    );
+        ),
+    };
     place(&mut scene.nodes, &format!("{id}#contact"), node);
 }
 
@@ -489,6 +543,10 @@ fn dome(scene: &mut Scene, id: &str, d: &Dome) {
 mod tests {
     use super::*;
 
+    fn gradient(src: &str) -> crate::Gradient {
+        crate::Gradient::parse(src).unwrap().unwrap()
+    }
+
     fn expanded(json: &str) -> Scene {
         let mut s: Scene = serde_json::from_str(json).unwrap();
         expand(&mut s);
@@ -513,15 +571,49 @@ mod tests {
         let c = &s.nodes["hero#contact"];
         assert_eq!(c.parent.as_deref(), Some("hero"));
         assert!((c.transform.position[1] - 0.008).abs() < 1e-4);
+        assert_eq!(c.transform.rotation, [-90.0, 0.0, 0.0]);
         let Some(Mesh {
-            geometry: Geometry::Box { size },
+            geometry: Geometry::Plane { size },
+            material,
             ..
         }) = &c.mesh
         else {
-            panic!("box")
+            panic!("plane")
         };
-        assert!((size[0] - 0.78).abs() < 1e-3 && (size[2] - 0.52).abs() < 1e-3);
-        assert!(s.materials.contains_key("contact_shadow_60"));
+        assert!((size[0] - 1.14).abs() < 1e-3 && (size[1] - 0.76).abs() < 1e-3);
+        assert_eq!(material.as_deref(), Some("contact_shadow_81"));
+    }
+
+    #[test]
+    fn contact_shadows_pale_and_spread_off_the_ground() {
+        let shadow = |json: &str| {
+            let s = expanded(json);
+            let c = &s.nodes["prop#contact"];
+            let m = c.mesh.as_ref().unwrap();
+            let Geometry::Plane { size } = m.geometry else {
+                panic!("plane")
+            };
+            (
+                s.materials[m.material.as_ref().unwrap()].opacity.unwrap(),
+                size[0],
+            )
+        };
+        let on = shadow(
+            r#"{"nodes": {"prop": {"contact_shadow": {},
+                "mesh": {"geometry": {"box": {"size": [1, 1, 1]}}}}}}"#,
+        );
+        let up = shadow(
+            r#"{"nodes": {"prop": {"contact_shadow": {"ground": -1},
+                "mesh": {"geometry": {"box": {"size": [1, 1, 1]}}}}}}"#,
+        );
+        let slab = shadow(
+            r#"{"nodes": {"prop": {"contact_shadow": {},
+                "mesh": {"geometry": {"box": {"size": [1, 0.05, 1]}}}}}}"#,
+        );
+        assert!(up.0 < on.0 * 0.6 && up.1 > on.1, "{on:?} {up:?}");
+        assert!(slab.0 < on.0, "{on:?} {slab:?}");
+        assert!(gradient(CONTACT_SRC).sample(0.0, 0.5)[3] < 1e-3);
+        assert!(gradient(CONTACT_SRC).sample(0.5, 0.5)[3] > 0.99);
     }
 
     #[test]
