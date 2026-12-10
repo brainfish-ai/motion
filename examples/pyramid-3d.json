@@ -14,7 +14,7 @@
       "sky": {
         "zenith": "#1a1828",
         "horizon": "#382a24",
-        "ground": "#1a1410",
+        "ground": "#2a1a10",
         "sun": {
           "elevation": -5,
           "azimuth": 280
@@ -33696,8 +33696,8 @@
             -66.5
           ],
           "color": "#ffaa66",
-          "intensity": 10,
-          "range": 5
+          "intensity": 3,
+          "range": 4
         }
       },
       "chamber_torch_right": {
@@ -33708,20 +33708,8 @@
             -66.5
           ],
           "color": "#ffaa66",
-          "intensity": 10,
-          "range": 5
-        }
-      },
-      "chamber_torch_ceiling": {
-        "point": {
-          "position": [
-            0,
-            22,
-            -66.5
-          ],
-          "color": "#ffd499",
-          "intensity": 8,
-          "range": 6
+          "intensity": 3,
+          "range": 4
         }
       },
       "ambient": {

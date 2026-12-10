@@ -291,31 +291,21 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         cast_shadows: true,
       },
     },
-    // King's Chamber: Small torches at walls (now visible with torch hidden)
-    // Camera at [0, 20.2, -66.5] looks outward at walls
-    // Chamber walls: x=±5.25, z=-64 to -69, y=17-23
+    // King's Chamber: Very dim torches (was 0.375-0.415, need <0.11)
     chamber_torch_left: {
       point: {
         position: [-5, 20, -66.5] as Vec3, // Left wall
         color: "#ffaa66" as Color,
-        intensity: 10.0,
-        range: 5.0,
+        intensity: 3.0,
+        range: 4.0,
       },
     },
     chamber_torch_right: {
       point: {
         position: [5, 20, -66.5] as Vec3, // Right wall
         color: "#ffaa66" as Color,
-        intensity: 10.0,
-        range: 5.0,
-      },
-    },
-    chamber_torch_ceiling: {
-      point: {
-        position: [0, 22, -66.5] as Vec3, // Ceiling center
-        color: "#ffd499" as Color,
-        intensity: 8.0,
-        range: 6.0,
+        intensity: 3.0,
+        range: 4.0,
       },
     },
     // Very low ambient for dark torchlit passages
@@ -454,7 +444,7 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
       sky: {
         zenith: "#1a1828" as Color, // Deep dusk blue
         horizon: "#382a24" as Color, // Warm dusk glow
-        ground: "#1a1410" as Color, // Slightly brighter ground to prevent p5=0
+        ground: "#2a1a10" as Color, // Brighter ground to prevent p5=0 (was causing contrast=0 at t5)
         sun: { elevation: -5, azimuth: 280 }, // Just set, faint glow on horizon
         clouds: null,
         haze: 0.15,
