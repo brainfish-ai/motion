@@ -35,6 +35,50 @@ pub fn energy(samples: &[f32], rate: u32, per_second: f64) -> Vec<f32> {
         .collect()
 }
 
+/// The voice's pitch in Hz per 10 ms frame, 0 where it is unvoiced: the
+/// strongest normalised autocorrelation peak between 70 and 400 Hz over a
+/// 40 ms window.
+pub fn pitch(samples: &[f32], rate: u32) -> Vec<f32> {
+    let n = (rate / 8000).max(1) as usize;
+    let down: Vec<f32> = samples
+        .chunks(n)
+        .map(|c| c.iter().sum::<f32>() / c.len() as f32)
+        .collect();
+    let (samples, rate) = (&down[..], rate / n as u32);
+    let hop = (rate as f64 / FRAMES).round().max(1.0) as usize;
+    let win = (rate as f64 * 0.04) as usize;
+    let (lo, hi) = ((rate / 400) as usize, (rate / 70) as usize);
+    let loud = energy(samples, rate, FRAMES);
+    let peak = loud.iter().cloned().fold(0.0, f32::max);
+    (0..samples.len().div_ceil(hop))
+        .map(|k| {
+            let a = k * hop;
+            let x = &samples[a.min(samples.len())..(a + win + hi).min(samples.len())];
+            if x.len() < win + hi || loud[k] < 0.05 * peak {
+                return 0.0;
+            }
+            let e0: f32 = x[..win].iter().map(|v| v * v).sum();
+            let mut best = (0.0f32, 0usize);
+            for lag in lo..=hi {
+                let (mut num, mut e1) = (0.0f32, 0.0f32);
+                for i in 0..win {
+                    num += x[i] * x[i + lag];
+                    e1 += x[i + lag] * x[i + lag];
+                }
+                let r = num / (e0 * e1).sqrt().max(1e-9);
+                if r > best.0 {
+                    best = (r, lag);
+                }
+            }
+            if best.0 > 0.5 {
+                rate as f32 / best.1 as f32
+            } else {
+                0.0
+            }
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Frame {
     db: f32,
