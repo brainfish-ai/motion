@@ -105,6 +105,9 @@ Give only `--width` or only `--height` and the other side keeps the shape the ta
 | --- | --- | --- |
 | `--motion-blur <SAMPLES>` | off | Subframes averaged per frame, 2 to 64. |
 | `--shutter <FRACTION>` | `0.5` | Shutter as a fraction of the frame interval. Used with `--motion-blur`. |
+| `--path-trace` | off | Use progressive path tracing for physically accurate global illumination (native/CLI only). |
+| `--pt-samples <N>` | `256` | Path tracer samples per pixel, 1 to 8192. Used with `--path-trace`. |
+| `--pt-bounces <N>` | `8` | Maximum light bounces per ray, 1 to 32. Used with `--path-trace`. |
 | `--encoder <ENCODER>` | `auto` | MP4 encoder. `auto` and `openh264` use the built-in OpenH264. `ffmpeg` uses libx264 from `ffmpeg` on your `PATH`. |
 | `--dither <DITHER>` | `ordered` | GIF dithering. `ordered`, `fs` (Floyd-Steinberg) or `none`. |
 | `--gif-colors <N>` | from quality | GIF palette size, 2 to 255. |

@@ -17,6 +17,10 @@ motion-sdk-verify.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 
+[features]
+default = []
+path-trace = ["motion-sdk-export/path-trace", "motion-sdk-render/path-trace"]
+
 [dev-dependencies]
 png.workspace = true
 

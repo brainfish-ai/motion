@@ -68,6 +68,10 @@ splat = ["motion-sdk-spec/splat", "models"]
 # Material shader graphs (`shader_graph`), compiled to WGSL and spliced
 # into mesh.wgsl. Native tools and the authoring bundles; not the player.
 shader-graph = ["motion-sdk-spec/shader-graph"]
+# Progressive path tracing for physically accurate offline rendering with
+# global illumination, refraction, and realistic materials. Native/CLI only;
+# never included in browser bundles due to size and compute requirements.
+path-trace = ["models"]
 
 [lints]
 workspace = true
