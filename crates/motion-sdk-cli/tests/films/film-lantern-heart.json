@@ -1,237 +1,45 @@
 {
-  "issues": [
-    {
-      "code": "freeze_frame",
-      "fix": "let the action play: {\"op\":\"remove\",\"path\":\"/shots/2/remap/freeze\"}, and hold on a slow push-in or a reaction instead",
-      "message": "a freeze frame holds the action still; in a film it reads as a stall",
-      "path": "/shots/2/remap/freeze",
-      "severity": "warning",
-      "shot": 2
-    },
-    {
-      "code": "reverse_action",
-      "fix": "{\"op\":\"remove\",\"path\":\"/shots/4/remap/reverse\"} and animate the motion the way it should go",
-      "message": "the action plays backwards; viewers read it as a rewind or a glitch",
-      "path": "/shots/4/remap/reverse",
-      "severity": "warning",
-      "shot": 4
-    },
-    {
-      "code": "ramp_inside_dip",
-      "fix": "put the fast part of the ramp after the dip clears (from 0.70s), or shorten the dip",
-      "message": "36% of the shot's action plays in the 0.70s the dip hides (18% of the shot)",
-      "path": "/shots/6/remap/keys",
-      "severity": "warning",
-      "shot": 6
-    },
-    {
-      "code": "dissolve_same_subject",
-      "fix": "cut instead: {\"op\":\"remove\",\"path\":\"/shots/1/transition\"}, or dissolve only between different places or times of day",
-      "message": "the dissolve into shot 1 blends two shots of `moss`: both copies show at once (two heads, two suns)",
-      "path": "/shots/1/transition",
-      "severity": "warning",
-      "shot": 1
-    },
-    {
-      "code": "screen_direction_flip",
-      "fix": "keep every camera on one side of the line the subject travels or faces along: mirror this shot's camera across it",
-      "message": "`moss` faces screen right at the end of shot 0, then screen left at the start of shot 1: the camera crossed the line of action",
-      "path": "/shots/1/camera",
-      "severity": "warning",
-      "shot": 1
-    },
-    {
-      "code": "pose_pop",
-      "fix": "start take `moss__street_hold` in the pose and facing take `moss__street_heart` ends in, and turn it during the shot",
-      "message": "`moss` changes pose at the cut into shot 2: a part turns 20° between the last frame and the next",
-      "path": "/shots/2",
-      "severity": "warning",
-      "shot": 2
-    },
-    {
-      "code": "screen_direction_flip",
-      "fix": "keep every camera on one side of the line the subject travels or faces along: mirror this shot's camera across it",
-      "message": "`moss` faces screen left at the end of shot 2, then screen right at the start of shot 3: the camera crossed the line of action",
-      "path": "/shots/3/camera",
-      "severity": "warning",
-      "shot": 3
-    },
-    {
-      "code": "screen_direction_flip",
-      "fix": "keep every camera on one side of the line the subject travels or faces along: mirror this shot's camera across it",
-      "message": "`moss` faces screen right at the end of shot 3, then screen left at the start of shot 4: the camera crossed the line of action",
-      "path": "/shots/4/camera",
-      "severity": "warning",
-      "shot": 4
-    },
-    {
-      "code": "continuity_pop",
-      "fix": "start take `moss__bridge_gust` where take `moss__bridge_cross` ends (0.00, 0.42, -1.20), or dip if time passes",
-      "message": "`moss` jumps 0.40 m at the cut into shot 4 (same set)",
-      "path": "/shots/4",
-      "severity": "warning",
-      "shot": 4
-    },
-    {
-      "code": "dissolve_same_subject",
-      "fix": "cut instead: {\"op\":\"remove\",\"path\":\"/shots/5/transition\"}, or dissolve only between different places or times of day",
-      "message": "the dissolve into shot 5 blends two shots of `moss`: both copies show at once (two heads, two suns)",
-      "path": "/shots/5/transition",
-      "severity": "warning",
-      "shot": 5
-    },
-    {
-      "code": "screen_direction_flip",
-      "fix": "keep every camera on one side of the line the subject travels or faces along: mirror this shot's camera across it",
-      "message": "`moss` faces screen left at the end of shot 4, then screen right at the start of shot 5: the camera crossed the line of action",
-      "path": "/shots/5/camera",
-      "severity": "warning",
-      "shot": 5
-    },
-    {
-      "code": "dissolve_same_subject",
-      "fix": "cut instead: {\"op\":\"remove\",\"path\":\"/shots/7/transition\"}, or dissolve only between different places or times of day",
-      "message": "the dissolve into shot 7 blends two shots of `moss`: both copies show at once (two heads, two suns)",
-      "path": "/shots/7/transition",
-      "severity": "warning",
-      "shot": 7
-    },
-    {
-      "code": "landmark_jump",
-      "fix": "keep it where the last shot left it (match its position across the cut), or turn the camera so the change reads as a new angle",
-      "message": "`field_sun` jumps 24% of the frame at the cut into shot 7 while the camera looks the same way",
-      "path": "/shots/7",
-      "severity": "warning",
-      "shot": 7
-    },
-    {
-      "code": "void_in_frame",
-      "fix": "close the set off: a `dome` on the set's root node (`{\"dome\": {}}`), a backdrop wall, or aim the camera at the set",
-      "message": "29% of camera rays hit no geometry: the dark background shows past the set",
-      "path": "/shots/2/camera",
-      "severity": "warning",
-      "shot": 2
-    },
-    {
-      "code": "void_in_frame",
-      "fix": "close the set off: a `dome` on the set's root node (`{\"dome\": {}}`), a backdrop wall, or aim the camera at the set",
-      "message": "32% of camera rays hit no geometry: the dark background shows past the set",
-      "path": "/shots/3/camera",
-      "severity": "warning",
-      "shot": 3
-    },
-    {
-      "code": "void_in_frame",
-      "fix": "close the set off: a `dome` on the set's root node (`{\"dome\": {}}`), a backdrop wall, or aim the camera at the set",
-      "message": "39% of camera rays hit no geometry: the dark background shows past the set",
-      "path": "/shots/4/camera",
-      "severity": "warning",
-      "shot": 4
-    },
-    {
-      "code": "void_in_frame",
-      "fix": "close the set off: a `dome` on the set's root node (`{\"dome\": {}}`), a backdrop wall, or aim the camera at the set",
-      "message": "23% of camera rays hit no geometry: the dark background shows past the set",
-      "path": "/shots/5/camera",
-      "severity": "warning",
-      "shot": 5
-    },
-    {
-      "code": "glide",
-      "fix": "give the take a walk cycle: legs or feet that swing and plant in time with the travel, arms that counter-swing, a bob on top; or keep it still",
-      "message": "`moss` travels 3.4 m in shot 0 with no limb swinging or stepping: it glides",
-      "path": "/shots/0",
-      "severity": "warning",
-      "shot": 0
-    },
-    {
-      "code": "static_shot",
-      "fix": "add a slow push-in (`\"to\"` on /shots/2) or give the subject an action, or shorten the shot",
-      "message": "nothing moves more than 0.0% of the frame in shot 2 (2.5s) and the camera holds still",
-      "path": "/shots/2",
-      "severity": "warning",
-      "shot": 2
-    },
-    {
-      "code": "glide",
-      "fix": "give the take a walk cycle: legs or feet that swing and plant in time with the travel, arms that counter-swing, a bob on top; or keep it still",
-      "message": "`moss` travels 3.4 m in shot 3 with no limb swinging or stepping: it glides",
-      "path": "/shots/3",
-      "severity": "warning",
-      "shot": 3
-    },
-    {
-      "code": "glide",
-      "fix": "give the take a walk cycle: legs or feet that swing and plant in time with the travel, arms that counter-swing, a bob on top; or keep it still",
-      "message": "`moss` travels 1.2 m in shot 4 with no limb swinging or stepping: it glides",
-      "path": "/shots/4",
-      "severity": "warning",
-      "shot": 4
-    },
-    {
-      "code": "static_shot",
-      "fix": "add a slow push-in (`\"to\"` on /shots/5) or give the subject an action, or shorten the shot",
-      "message": "nothing moves more than 0.0% of the frame in shot 5 (2.5s) and the camera holds still",
-      "path": "/shots/5",
-      "severity": "warning",
-      "shot": 5
-    },
-    {
-      "code": "subject_cropped",
-      "fix": "reframe: pull the camera back, widen the lens or pan so the subject stays inside the frame",
-      "message": "`moss` is cut by the frame edge in 25 of 25 samples (up to 69% of it outside)",
-      "path": "/shots/7/camera",
-      "severity": "warning",
-      "shot": 7
-    },
-    {
-      "code": "subject_occluded",
-      "fix": "move the camera or the blocking geometry so `moss__bridge_gust__heart` reads, or cut to an angle that shows it",
-      "message": "`moss__bridge_gust__heart` is 53% hidden behind other geometry on average",
-      "path": "/shots/4/camera",
-      "severity": "warning",
-      "shot": 4
-    }
-  ],
+  "issues": [],
   "shots": [
     {
       "duration": 5.0,
       "index": 0,
       "name": "street/walk",
       "render": {
-        "contrast": 0.161,
+        "contrast": 0.165,
         "frames": 5,
-        "mean": 0.222,
-        "motion": 0.059,
+        "mean": 0.254,
+        "motion": 0.0863,
         "occluded": {
-          "moss__street_walk": 0.017
+          "moss__street_walk": 0.001,
+          "moss__street_walk__heart": 0.275
         },
-        "sparkles": 0.4,
-        "sparkles_max": 1,
-        "void": 0.075
+        "sparkles": 2.4,
+        "sparkles_max": 8,
+        "void": 0.0
       },
       "start": 0.0,
       "subjects": [
         "moss__street_walk",
         "moss__street_walk__heart"
       ],
-      "void": 0.08035714
+      "void": 0.0
     },
     {
       "duration": 3.0,
       "index": 1,
       "name": "street/heart",
       "render": {
-        "contrast": 0.119,
+        "contrast": 0.177,
         "frames": 3,
-        "mean": 0.247,
-        "motion": 0.0111,
+        "mean": 0.325,
+        "motion": 0.0896,
         "occluded": {
-          "moss__street_heart": 0.174,
+          "moss__street_heart": 0.141,
           "moss__street_heart__heart": 0.0
         },
-        "sparkles": 0.333,
-        "sparkles_max": 1,
+        "sparkles": 0.0,
+        "sparkles_max": 0,
         "void": 0.0
       },
       "start": 5.0,
@@ -244,145 +52,218 @@
     {
       "duration": 2.5,
       "index": 2,
-      "name": "street/hold",
+      "name": "street/look",
       "render": {
         "contrast": 0.163,
         "frames": 2,
-        "mean": 0.188,
-        "motion": 0.0003,
+        "mean": 0.24,
+        "motion": 0.1087,
         "occluded": {
-          "moss__street_hold": 0.044,
-          "moss__street_hold__heart": 0.0
+          "moss__street_look": 0.089,
+          "moss__street_look__heart": 0.0
         },
-        "sparkles": 0.0,
-        "sparkles_max": 0,
-        "void": 0.294
+        "sparkles": 5.0,
+        "sparkles_max": 5,
+        "void": 0.0
       },
       "start": 8.0,
       "subjects": [
-        "moss__street_hold",
-        "moss__street_hold__heart"
+        "moss__street_look",
+        "moss__street_look__heart"
       ],
-      "void": 0.28869048
+      "void": 0.0
     },
     {
       "duration": 4.0,
       "index": 3,
       "name": "bridge/cross",
       "render": {
-        "contrast": 0.187,
+        "contrast": 0.184,
         "frames": 4,
-        "mean": 0.207,
-        "motion": 0.034,
+        "mean": 0.236,
+        "motion": 0.0998,
         "occluded": {
-          "moss__bridge_cross": 0.1
+          "moss__bridge_cross": 0.072,
+          "moss__bridge_cross__heart": 0.216
         },
-        "sparkles": 0.0,
-        "sparkles_max": 0,
-        "void": 0.292
+        "sparkles": 6.25,
+        "sparkles_max": 13,
+        "void": 0.0
       },
       "start": 10.5,
       "subjects": [
         "moss__bridge_cross",
         "moss__bridge_cross__heart"
       ],
-      "void": 0.32142857
+      "void": 0.0
     },
     {
       "duration": 2.0,
       "index": 4,
-      "name": "bridge/gust",
+      "name": "bridge/pause",
       "render": {
         "contrast": 0.16,
         "frames": 2,
-        "mean": 0.189,
-        "motion": 0.0401,
+        "mean": 0.239,
+        "motion": 0.1012,
         "occluded": {
-          "moss__bridge_gust": 0.108,
-          "moss__bridge_gust__heart": 0.528
+          "moss__bridge_pause": 0.19,
+          "moss__bridge_pause__heart": 0.026
         },
-        "sparkles": 0.0,
-        "sparkles_max": 0,
-        "void": 0.332
+        "sparkles": 4.5,
+        "sparkles_max": 8,
+        "void": 0.0
       },
       "start": 14.5,
       "subjects": [
-        "moss__bridge_gust",
-        "moss__bridge_gust__heart"
+        "moss__bridge_pause",
+        "moss__bridge_pause__heart"
       ],
-      "void": 0.39285713
+      "void": 0.0
     },
     {
       "duration": 2.5,
       "index": 5,
       "name": "bridge/close",
       "render": {
-        "contrast": 0.175,
+        "contrast": 0.173,
         "frames": 2,
-        "mean": 0.219,
-        "motion": 0.0063,
+        "mean": 0.3,
+        "motion": 0.0654,
         "occluded": {
-          "moss__bridge_close": 0.155,
+          "moss__bridge_close": 0.188,
           "moss__bridge_close__heart": 0.0
         },
-        "sparkles": 0.0,
-        "sparkles_max": 0,
-        "void": 0.311
+        "sparkles": 2.0,
+        "sparkles_max": 4,
+        "void": 0.0
       },
       "start": 16.5,
       "subjects": [
         "moss__bridge_close",
         "moss__bridge_close__heart"
       ],
-      "void": 0.22619048
+      "void": 0.0
     },
     {
       "duration": 4.0,
       "index": 6,
       "name": "field/sunrise",
       "render": {
-        "contrast": 0.148,
-        "frames": 3,
-        "mean": 0.593,
-        "motion": 0.0032,
+        "contrast": 0.166,
+        "frames": 4,
+        "mean": 0.556,
+        "motion": 0.0739,
         "occluded": {
-          "moss__field_sunrise": 0.0
+          "moss__field_sunrise": 0.004,
+          "moss__field_sunrise__heart": 0.258
         },
-        "sparkles": 0.0,
-        "sparkles_max": 0,
-        "void": 0.013
+        "sparkles": 0.25,
+        "sparkles_max": 1,
+        "void": 0.0
       },
       "start": 19.0,
       "subjects": [
         "moss__field_sunrise",
         "moss__field_sunrise__heart"
       ],
-      "void": 0.026785715
+      "void": 0.0
     },
     {
       "duration": 3.0,
       "index": 7,
-      "name": "field/lift",
+      "name": "field/offer",
       "render": {
-        "contrast": 0.122,
+        "contrast": 0.184,
         "frames": 3,
-        "mean": 0.663,
-        "motion": 0.0403,
+        "mean": 0.533,
+        "motion": 0.0419,
         "occluded": {
-          "heart__field_lift__heart": 0.312,
-          "moss__field_lift": 0.0
+          "moss__field_offer": 0.175,
+          "moss__field_offer__heart": 0.0
         },
-        "sparkles": 0.0,
-        "sparkles_max": 0,
-        "void": 0.006
+        "sparkles": 2.667,
+        "sparkles_max": 4,
+        "void": 0.0
       },
       "start": 23.0,
+      "subjects": [
+        "moss__field_offer",
+        "moss__field_offer__heart"
+      ],
+      "void": 0.0
+    },
+    {
+      "duration": 3.5,
+      "index": 8,
+      "name": "field/lift",
+      "render": {
+        "contrast": 0.165,
+        "frames": 4,
+        "mean": 0.588,
+        "motion": 0.0501,
+        "occluded": {
+          "heart__field_lift__heart": 0.01,
+          "moss__field_lift": 0.018
+        },
+        "sparkles": 0.5,
+        "sparkles_max": 1,
+        "void": 0.0
+      },
+      "start": 26.0,
       "subjects": [
         "heart__field_lift",
         "heart__field_lift__heart",
         "moss__field_lift"
       ],
-      "void": 0.011904762
+      "void": 0.0
+    },
+    {
+      "duration": 3.0,
+      "index": 9,
+      "name": "field/soar",
+      "render": {
+        "contrast": 0.172,
+        "frames": 3,
+        "mean": 0.6,
+        "motion": 0.0544,
+        "occluded": {
+          "heart__field_soar__heart": 0.0
+        },
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 29.5,
+      "subjects": [
+        "heart__field_soar",
+        "heart__field_soar__heart"
+      ],
+      "void": 0.0
+    },
+    {
+      "duration": 4.5,
+      "index": 10,
+      "name": "field/shine",
+      "render": {
+        "contrast": 0.141,
+        "frames": 5,
+        "mean": 0.6,
+        "motion": 0.0316,
+        "occluded": {
+          "moss__field_shine": 0.0
+        },
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 32.5,
+      "subjects": [
+        "heart__field_shine",
+        "heart__field_shine__heart",
+        "moss__field_shine"
+      ],
+      "void": 0.0
     }
   ]
 }
