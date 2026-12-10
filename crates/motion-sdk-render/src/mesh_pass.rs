@@ -346,7 +346,7 @@ enum DeformKind {
         name: Option<String>,
         fit: Option<f32>,
         clip: usize,
-        anim: motion_sdk_spec::ModelAnimation,
+        anim: Box<motion_sdk_spec::ModelAnimation>,
         /// The node's `model.morph` weights.
         morph: BTreeMap<String, f32>,
         /// Node matrices and weights of the last pose (only changed parts
@@ -2374,7 +2374,7 @@ impl MeshPass {
                 name: m.mesh.clone(),
                 fit: m.fit,
                 clip,
-                anim,
+                anim: Box::new(anim),
                 morph: m.morph.clone(),
                 prev: Default::default(),
                 layers,
@@ -3583,7 +3583,7 @@ impl MeshPass {
                         *node,
                         src.clone(),
                         *clip,
-                        anim.clone(),
+                        (**anim).clone(),
                         from.clone(),
                         *last,
                     ));
