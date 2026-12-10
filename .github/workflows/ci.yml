@@ -342,6 +342,7 @@ jobs:
         env:
           MOTION_SDK_REQUIRE_GPU: "1"
         run: |
+          set -o pipefail
           # Rhubarb Lip Sync 1.13.0 (MIT), the official Linux build.
           curl -sSfL -o "$RUNNER_TEMP/rhubarb.zip" https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.13.0/Rhubarb-Lip-Sync-1.13.0-Linux.zip
           echo "bd260905e88d0bdadbd4d7b452cae3b78a880fe27d10d51586772f84aac69f71  $RUNNER_TEMP/rhubarb.zip" | sha256sum -c

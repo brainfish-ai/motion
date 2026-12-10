@@ -34,6 +34,16 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Cargo runs tests from the crate directory, so relative paths given in the
+/// environment are taken from the workspace root, like the CLI is run.
+fn at_root(p: PathBuf) -> PathBuf {
+    if p.is_absolute() {
+        p
+    } else {
+        root().join(p)
+    }
+}
+
 fn scenes() -> Vec<(String, PathBuf)> {
     let list = std::env::var("MOTION_SDK_FACE_SCENES")
         .unwrap_or_else(|_| "builtin=examples/face-realistic.json".into());
@@ -41,11 +51,7 @@ fn scenes() -> Vec<(String, PathBuf)> {
         .filter(|s| !s.is_empty())
         .map(|s| {
             let (label, path) = s.split_once('=').unwrap_or(("scene", s));
-            let p = PathBuf::from(path);
-            (
-                label.into(),
-                if p.is_absolute() { p } else { root().join(p) },
-            )
+            (label.into(), at_root(PathBuf::from(path)))
         })
         .collect()
 }
@@ -65,7 +71,7 @@ struct Phone {
 
 fn phones() -> Vec<Phone> {
     let path = std::env::var_os("MOTION_SDK_FACE_PHONES")
-        .map(PathBuf::from)
+        .map(|p| at_root(p.into()))
         .unwrap_or_else(|| root().join("examples/face/talk.phones.json"));
     let v: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -306,7 +312,7 @@ fn json_str(s: &str) -> String {
 #[test]
 fn realistic_face_follows_the_voice() {
     let phones = phones();
-    let frames_to = std::env::var_os("MOTION_SDK_FACE_EVAL").map(PathBuf::from);
+    let frames_to = std::env::var_os("MOTION_SDK_FACE_EVAL").map(|p| at_root(p.into()));
     let out = frames_to
         .clone()
         .unwrap_or_else(|| root().join("target/face-eval"));
