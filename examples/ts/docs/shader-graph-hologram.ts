@@ -6,77 +6,88 @@
 import { defineScene } from "@motion-sdk/scene";
 
 const scene = defineScene({
-  camera: { position: [0, 0.4, 3.2], target: [0, 0, 0], fov: 45 },
+  camera: { position: [0, 0.3, 3.4], target: [0, 0, 0], fov: 45 },
   lighting: { rig: "moonlight" },
-  environment: { background: { solid: "#050510" }, reflections: "none" },
-  post: { bloom: 0.8, bloom_radius: 0.7 },
+  environment: { background: { solid: "#03040a" }, reflections: "none" },
+  post: { bloom: 1, bloom_threshold: 0.6, bloom_radius: 0.7 },
   materials: {
     hologram: {
-      preset: "neon",
-      color: "#00ffff",
-      emissive: "#00ffff",
-      emissive_intensity: 2,
-      opacity: 0.4,
+      color: "#000000",
+      unlit: true,
+      blend: "add",
+      emissive: "#00e5ff",
+      emissive_intensity: 2.5,
       shader_graph: {
         nodes: {
+          pos: { input: "position" },
           normal: { input: "normal" },
           view_dir: { input: "view_dir" },
-          pos: { input: "position" },
           time: { input: "time" },
-          fresnel: {
+          height: { math: { component: { value: "pos", axis: "y" } } },
+          scroll: {
+            math: { remap: { value: "time", to_max: 0.20944 } }
+          },
+          scan_height: { math: { add: { a: "height", b: "scroll" } } },
+          scan_phase: {
+            math: { remap: { value: "scan_height", to_max: 60 } }
+          },
+          scan_wave: { math: { sin: { value: "scan_phase" } } },
+          scan_sharp: {
+            math: {
+              remap: { value: "scan_wave", from_min: 0.55, from_max: 1 }
+            }
+          },
+          scan_lines: { math: { clamp: { value: "scan_sharp" } } },
+          rim: {
             fresnel: {
               normal: "normal",
               view_dir: "view_dir",
-              power: 3
+              power: 2.5
             }
           },
-          scan_offset: {
-            math: { remap: { value: "time", to_max: 3.1416 } }
+          lines_dim: {
+            math: { remap: { value: "scan_lines", to_max: 0.6 } }
           },
-          scan_pos: {
-            math: { add: { a: "pos_y", b: "scan_offset" } }
-          },
-          pos_y: {
-            noise: { value: { coord: "pos", scale: 10, seed: 42 } }
-          },
-          scan_wave: { math: { sin: { value: "scan_pos" } } },
-          scan_clamped: {
-            math: { clamp: { value: "scan_wave", min: 0, max: 1 } }
-          },
-          scan_mixed: {
+          glow: { math: { add: { a: "lines_dim", b: "rim" } } },
+          body: {
             math: {
-              mix: { a: "fresnel", b: "scan_clamped", t: "half" }
+              remap: { value: "glow", to_min: 0.12, to_max: 1 }
             }
           },
-          half: {
-            noise: { value: { coord: "pos", scale: 1, seed: 0 } }
+          flicker_phase: {
+            math: { remap: { value: "time", to_max: 23.5619 } }
           },
-          color_cyan: {
+          flicker_wave: { math: { sin: { value: "flicker_phase" } } },
+          flicker: {
+            math: {
+              remap: {
+                value: "flicker_wave",
+                from_min: -1,
+                to_min: 0.85,
+                to_max: 1
+              }
+            }
+          },
+          strength: { math: { mul: { a: "body", b: "flicker" } } },
+          tint: {
             color: {
-              hsv: { h: "hue", s: "saturation", v: "scan_mixed" }
+              ramp: {
+                t: "strength",
+                colors: ["#0a2a66", "#00c8ff", "#d8ffff"]
+              }
             }
           },
-          hue: {
-            math: {
-              remap: { value: "half", to_min: 0.48, to_max: 0.56 }
-            }
-          },
-          saturation: {
-            noise: { value: { coord: "pos", scale: 1, seed: 1 } }
-          },
-          out: {
-            output: { emissive: "color_cyan", alpha: "scan_mixed" }
-          }
+          glow_color: { math: { mul: { a: "tint", b: "strength" } } },
+          alpha: { math: { clamp: { value: "strength" } } },
+          out: { output: { emissive: "glow_color", alpha: "alpha" } }
         }
       }
     }
   },
   nodes: {
     model: {
-      mesh: {
-        geometry: { box: { size: [1, 1.5, 0.3] } },
-        material: "hologram"
-      }
+      mesh: { geometry: { torus_knot: {} }, material: "hologram" },
+      transform: { scale: [0.62, 0.62, 0.62] }
     }
   },
   timeline: {

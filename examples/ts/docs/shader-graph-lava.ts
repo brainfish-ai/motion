@@ -6,25 +6,37 @@
 import { defineScene } from "@motion-sdk/scene";
 
 const scene = defineScene({
-  camera: { position: [0, 1.5, 4], target: [0, 0.5, 0], fov: 50 },
+  camera: { position: [0, 0.9, 3.6], target: [0, 0, 0], fov: 45 },
   lighting: { rig: "studio_soft" },
-  environment: { background: { solid: "#0a0a0a" }, reflections: "none" },
-  post: { bloom: 1.2, bloom_radius: 0.9 },
+  environment: { background: { solid: "#070504" }, reflections: "none" },
+  post: { bloom: 1.6, bloom_threshold: 0.8, bloom_radius: 0.8 },
   materials: {
     lava: {
       preset: "matte_clay",
-      color: "#2a1510",
+      color: "#1c0f0b",
       emissive: "#ff4400",
-      emissive_intensity: 3,
+      emissive_intensity: 6,
       shader_graph: {
         nodes: {
           time: { input: "time" },
           pos: { input: "position" },
-          noise1: {
+          warp: {
             noise: {
-              fbm: { coord: "pos", scale: 2, octaves: 4, seed: 1 }
+              fbm: { coord: "pos", scale: 1.6, octaves: 3, seed: 7 }
             }
           },
+          warped: { math: { add: { a: "pos", b: "warp" } } },
+          cells: {
+            noise: {
+              voronoi: { coord: "warped", scale: 2.4, seed: 3 }
+            }
+          },
+          seam_edge: {
+            math: {
+              remap: { value: "cells", from_min: 0.55, from_max: 0.85 }
+            }
+          },
+          seams: { math: { clamp: { value: "seam_edge" } } },
           phase: {
             math: { remap: { value: "time", to_max: 1.5708 } }
           },
@@ -34,48 +46,49 @@ const scene = defineScene({
               remap: {
                 value: "wave",
                 from_min: -1,
-                to_min: -0.12,
-                to_max: 0.12
+                to_min: 0.7,
+                to_max: 1
               }
             }
           },
-          noise_animated: {
-            math: { add: { a: "noise1", b: "pulse" } }
-          },
-          noise_clamped: {
-            math: {
-              clamp: { value: "noise_animated", min: 0, max: 1 }
-            }
-          },
-          emissive_color: {
+          heat: { math: { mul: { a: "seams", b: "pulse" } } },
+          glow_color: {
             color: {
               ramp: {
-                t: "noise_clamped",
+                t: "heat",
                 colors: [
-                  "#330000",
-                  "#ff2200",
-                  "#ff8800",
-                  "#ffdd00",
-                  "#ffffff"
+                  "#000000",
+                  "#7a1000",
+                  "#ff3a00",
+                  "#ffa020",
+                  "#fff2b0"
                 ]
               }
             }
           },
-          emissive_strength: {
-            math: {
-              remap: {
-                value: "noise_clamped",
-                from_min: 0,
-                from_max: 1,
-                to_min: 0.5,
-                to_max: 2
+          crust_noise: {
+            noise: {
+              fbm: { coord: "pos", scale: 6, octaves: 4, seed: 11 }
+            }
+          },
+          crust_color: {
+            color: {
+              ramp: {
+                t: "crust_noise",
+                colors: ["#160b07", "#33190f", "#52301f"]
               }
+            }
+          },
+          crust_rough: {
+            math: {
+              remap: { value: "crust_noise", to_min: 0.75, to_max: 1 }
             }
           },
           out: {
             output: {
-              emissive: "emissive_color",
-              roughness: "emissive_strength"
+              base_color: "crust_color",
+              emissive: "glow_color",
+              roughness: "crust_rough"
             }
           }
         }
@@ -85,7 +98,7 @@ const scene = defineScene({
   nodes: {
     sphere: {
       mesh: {
-        geometry: { sphere: { radius: 1.2 } },
+        geometry: { sphere: { radius: 1.1 } },
         material: "lava"
       }
     }
