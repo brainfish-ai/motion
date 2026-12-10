@@ -17,6 +17,7 @@ import {
   buildGalleryInstanced,
   buildChamberInstanced,
 } from "./geometry-instanced.ts";
+import { buildExterior } from "./geometry.ts";
 import { batchInstances } from "./geometry-batched.ts";
 import { createCorridorSegmentMesh, createCorbelledGallerySegmentMesh } from "./geometry-corridor.ts";
 import { instancesToBoxNodes } from "./geometry-boxes.ts";
@@ -208,16 +209,11 @@ Object.entries(batches).forEach(([batchName, instances]) => {
   else surfaceGroups.ceiling.push(...boxNodeIds);
 });
 
-// Ground plane
-nodes.ground = {
-  transform: { position: [0, -0.5, 10], rotation: [-90, 0, 0] },
-  mesh: {
-    geometry: { plane: { size: [60, 60] } },
-    material: "exterior",
-    cast_shadows: false,
-    receive_shadows: true,
-  },
-};
+// Exterior pyramid and ground
+const exteriorNodes = buildExterior("limestone");
+exteriorNodes.forEach((node, i) => {
+  nodes[`exterior_${i}`] = node;
+});
 
 // Scarab beetles - large, visible, moving in torch pools at t15 (z≈-5 to -15) and t32 (z≈-25 to -35)
 // Seeded RNG for deterministic placement (from beetles.ts)

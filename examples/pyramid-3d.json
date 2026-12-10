@@ -12,15 +12,12 @@
   "environment": {
     "background": {
       "sky": {
-        "zenith": "#1a1828",
-        "horizon": "#382a24",
-        "ground": "#4a2820",
-        "sun": {
-          "elevation": -5,
-          "azimuth": 280
-        },
+        "zenith": "#0a1428",
+        "horizon": "#1a2838",
+        "ground": "#2a1810",
+        "sun": null,
         "clouds": null,
-        "haze": 0.15
+        "haze": 0.08
       }
     },
     "reflections": "none",
@@ -32611,7 +32608,7 @@
         "receive_shadows": true
       }
     },
-    "ground": {
+    "exterior_0": {
       "transform": {
         "position": [
           0,
@@ -32628,14 +32625,1532 @@
         "geometry": {
           "plane": {
             "size": [
-              60,
-              60
+              100,
+              100
+            ]
+          }
+        },
+        "material": "sand",
+        "cast_shadows": false,
+        "receive_shadows": true
+      }
+    },
+    "exterior_1": {
+      "transform": {
+        "position": [
+          0,
+          1,
+          15
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              30,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_2": {
+      "transform": {
+        "position": [
+          0,
+          1,
+          -15
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              30,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_3": {
+      "transform": {
+        "position": [
+          15,
+          1,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              30
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_4": {
+      "transform": {
+        "position": [
+          -15,
+          1,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              30
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_5": {
+      "transform": {
+        "position": [
+          0,
+          3,
+          14.25
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              28.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_6": {
+      "transform": {
+        "position": [
+          0,
+          3,
+          -14.25
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              28.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_7": {
+      "transform": {
+        "position": [
+          14.25,
+          3,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              28.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_8": {
+      "transform": {
+        "position": [
+          -14.25,
+          3,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              28.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_9": {
+      "transform": {
+        "position": [
+          0,
+          5,
+          13.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              27,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_10": {
+      "transform": {
+        "position": [
+          0,
+          5,
+          -13.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              27,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_11": {
+      "transform": {
+        "position": [
+          13.5,
+          5,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              27
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_12": {
+      "transform": {
+        "position": [
+          -13.5,
+          5,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              27
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_13": {
+      "transform": {
+        "position": [
+          0,
+          7,
+          12.75
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              25.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_14": {
+      "transform": {
+        "position": [
+          0,
+          7,
+          -12.75
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              25.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_15": {
+      "transform": {
+        "position": [
+          12.75,
+          7,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              25.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_16": {
+      "transform": {
+        "position": [
+          -12.75,
+          7,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              25.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_17": {
+      "transform": {
+        "position": [
+          0,
+          9,
+          12
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              24,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_18": {
+      "transform": {
+        "position": [
+          0,
+          9,
+          -12
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              24,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_19": {
+      "transform": {
+        "position": [
+          12,
+          9,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              24
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_20": {
+      "transform": {
+        "position": [
+          -12,
+          9,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              24
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_21": {
+      "transform": {
+        "position": [
+          0,
+          11,
+          -11.25
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              22.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_22": {
+      "transform": {
+        "position": [
+          11.25,
+          11,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              22.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_23": {
+      "transform": {
+        "position": [
+          -11.25,
+          11,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              22.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_24": {
+      "transform": {
+        "position": [
+          0,
+          13,
+          -10.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              21,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_25": {
+      "transform": {
+        "position": [
+          10.5,
+          13,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              21
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_26": {
+      "transform": {
+        "position": [
+          -10.5,
+          13,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              21
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_27": {
+      "transform": {
+        "position": [
+          0,
+          15,
+          -9.75
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              19.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_28": {
+      "transform": {
+        "position": [
+          9.75,
+          15,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              19.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_29": {
+      "transform": {
+        "position": [
+          -9.75,
+          15,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              19.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_30": {
+      "transform": {
+        "position": [
+          0,
+          17,
+          -9
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              18,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_31": {
+      "transform": {
+        "position": [
+          9,
+          17,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              18
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_32": {
+      "transform": {
+        "position": [
+          -9,
+          17,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              18
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_33": {
+      "transform": {
+        "position": [
+          0,
+          19,
+          -8.25
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              16.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_34": {
+      "transform": {
+        "position": [
+          8.25,
+          19,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              16.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_35": {
+      "transform": {
+        "position": [
+          -8.25,
+          19,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              16.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_36": {
+      "transform": {
+        "position": [
+          0,
+          21,
+          -7.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              15,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_37": {
+      "transform": {
+        "position": [
+          7.5,
+          21,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              15
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_38": {
+      "transform": {
+        "position": [
+          -7.5,
+          21,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              15
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_39": {
+      "transform": {
+        "position": [
+          0,
+          23,
+          -6.749999999999999
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              13.499999999999998,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_40": {
+      "transform": {
+        "position": [
+          6.749999999999999,
+          23,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              13.499999999999998
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_41": {
+      "transform": {
+        "position": [
+          -6.749999999999999,
+          23,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              13.499999999999998
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_42": {
+      "transform": {
+        "position": [
+          0,
+          25,
+          -6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              12,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_43": {
+      "transform": {
+        "position": [
+          6,
+          25,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              12
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_44": {
+      "transform": {
+        "position": [
+          -6,
+          25,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              12
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_45": {
+      "transform": {
+        "position": [
+          0,
+          27,
+          -5.25
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              10.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_46": {
+      "transform": {
+        "position": [
+          5.25,
+          27,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              10.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_47": {
+      "transform": {
+        "position": [
+          -5.25,
+          27,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              10.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_48": {
+      "transform": {
+        "position": [
+          0,
+          29,
+          -4.500000000000001
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              9.000000000000002,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_49": {
+      "transform": {
+        "position": [
+          4.500000000000001,
+          29,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              9.000000000000002
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_50": {
+      "transform": {
+        "position": [
+          -4.500000000000001,
+          29,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              9.000000000000002
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_51": {
+      "transform": {
+        "position": [
+          0,
+          31,
+          -3.75
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              7.5,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_52": {
+      "transform": {
+        "position": [
+          3.75,
+          31,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              7.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_53": {
+      "transform": {
+        "position": [
+          -3.75,
+          31,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              7.5
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_54": {
+      "transform": {
+        "position": [
+          0,
+          33,
+          -2.999999999999999
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5.999999999999998,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_55": {
+      "transform": {
+        "position": [
+          2.999999999999999,
+          33,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              5.999999999999998
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_56": {
+      "transform": {
+        "position": [
+          -2.999999999999999,
+          33,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              5.999999999999998
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_57": {
+      "transform": {
+        "position": [
+          0,
+          35,
+          -2.2500000000000004
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              4.500000000000001,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_58": {
+      "transform": {
+        "position": [
+          2.2500000000000004,
+          35,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              4.500000000000001
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_59": {
+      "transform": {
+        "position": [
+          -2.2500000000000004,
+          35,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              4.500000000000001
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_60": {
+      "transform": {
+        "position": [
+          0,
+          37,
+          -1.4999999999999996
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              2.999999999999999,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_61": {
+      "transform": {
+        "position": [
+          1.4999999999999996,
+          37,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              2.999999999999999
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_62": {
+      "transform": {
+        "position": [
+          -1.4999999999999996,
+          37,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              2.999999999999999
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_63": {
+      "transform": {
+        "position": [
+          0,
+          39,
+          -0.7500000000000007
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.5000000000000013,
+              2,
+              0.3
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_64": {
+      "transform": {
+        "position": [
+          0.7500000000000007,
+          39,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              1.5000000000000013
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_65": {
+      "transform": {
+        "position": [
+          -0.7500000000000007,
+          39,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              2,
+              1.5000000000000013
+            ]
+          }
+        },
+        "material": "limestone",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "exterior_66": {
+      "transform": {
+        "position": [
+          0,
+          2,
+          15.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              2.5,
+              4,
+              1
             ]
           }
         },
         "material": "exterior",
         "cast_shadows": false,
-        "receive_shadows": true
+        "receive_shadows": false
       }
     },
     "beetle_0": {
@@ -33668,6 +35183,18 @@
   "lighting": {
     "rig": null,
     "lights": {
+      "moon": {
+        "directional": {
+          "direction": [
+            0.3,
+            -0.5,
+            -0.2
+          ],
+          "color": "#a0b8d0",
+          "intensity": 0.25,
+          "cast_shadows": true
+        }
+      },
       "torch": {
         "spot": {
           "parent": "torch_light_node",
@@ -33678,13 +35205,13 @@
           ],
           "target": [
             0,
-            -0.3,
+            -0.2,
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 8,
-          "angle": 70,
-          "penumbra": 0.82,
+          "intensity": 15,
+          "angle": 60,
+          "penumbra": 0.7,
           "cast_shadows": true
         }
       },
@@ -33726,20 +35253,8 @@
       },
       "ambient": {
         "ambient": {
-          "color": "#2a1a10",
-          "intensity": 0.01
-        }
-      },
-      "t5_camera_fill": {
-        "point": {
-          "position": [
-            0,
-            1.7,
-            10.8
-          ],
-          "color": "#4a2820",
-          "intensity": 1,
-          "range": 20
+          "color": "#1a1410",
+          "intensity": 0.03
         }
       }
     },

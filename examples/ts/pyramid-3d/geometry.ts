@@ -389,36 +389,94 @@ export function buildKingsChamber(
   return nodes;
 }
 
-/** Build exterior approach */
+/** Build exterior approach with pyramid */
 export function buildExterior(material: string): Node[] {
   const nodes: Node[] = [];
   const bevel = 0.003;
   
-  // Simple ground plane
+  // Sand ground plane - large, visible
   nodes.push({
     transform: { position: [0, -0.5, 10], rotation: [-90, 0, 0] },
     mesh: {
-      geometry: { plane: { size: [40, 40] } },
-      material: "exterior",
+      geometry: { plane: { size: [100, 100] } },
+      material: "sand",
       cast_shadows: false,
       receive_shadows: true,
     },
   });
   
-  // North face entrance blocks (simplified)
-  for (let y = 0; y < 6; y += 0.6) {
-    for (let x = -4; x < 4; x += 1.2) {
-      const seed = Math.floor(y * 100 + x * 10);
+  // Pyramid structure - 4 faces, stepped construction
+  // Base: ~30m wide, height: ~40m (filling 40-60% of frame from low angle)
+  const pyramidBase = 30;
+  const pyramidHeight = 40;
+  const steps = 20; // Number of limestone courses
+  
+  for (let i = 0; i < steps; i++) {
+    const y = i * (pyramidHeight / steps);
+    const size = pyramidBase * (1 - i / steps);
+    const stepHeight = pyramidHeight / steps;
+    
+    // Four faces of pyramid step
+    const halfSize = size / 2;
+    const nextHalfSize = pyramidBase * (1 - (i + 1) / steps) / 2;
+    
+    // North face (entrance side, toward positive z)
+    if (i < 5) { // Lower steps only - entrance is here
       nodes.push({
-        transform: { position: [x, y, -1] },
-        mesh: modelMesh(block([1.2, 0.6, 0.8], bevel, seed), {
+        transform: { position: [0, y + stepHeight/2, halfSize] },
+        mesh: {
+          geometry: { box: { size: [size, stepHeight, 0.3] } },
           material,
           cast_shadows: true,
           receive_shadows: true,
-        }),
+        },
       });
     }
+    
+    // South face
+    nodes.push({
+      transform: { position: [0, y + stepHeight/2, -halfSize] },
+      mesh: {
+        geometry: { box: { size: [size, stepHeight, 0.3] } },
+        material,
+        cast_shadows: true,
+        receive_shadows: true,
+      },
+    });
+    
+    // East face
+    nodes.push({
+      transform: { position: [halfSize, y + stepHeight/2, 0] },
+      mesh: {
+        geometry: { box: { size: [0.3, stepHeight, size] } },
+        material,
+        cast_shadows: true,
+        receive_shadows: true,
+      },
+    });
+    
+    // West face
+    nodes.push({
+      transform: { position: [-halfSize, y + stepHeight/2, 0] },
+      mesh: {
+        geometry: { box: { size: [0.3, stepHeight, size] } },
+        material,
+        cast_shadows: true,
+        receive_shadows: true,
+      },
+    });
   }
+  
+  // Entrance opening (dark doorway)
+  nodes.push({
+    transform: { position: [0, 2, pyramidBase/2 + 0.5] },
+    mesh: {
+      geometry: { box: { size: [2.5, 4, 1] } },
+      material: "exterior",
+      cast_shadows: false,
+      receive_shadows: false,
+    },
+  });
   
   return nodes;
 }

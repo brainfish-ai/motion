@@ -278,16 +278,25 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
   scene.lighting.rig = null; // No default rig - torchlit night with real falloff
   scene.lighting.lights = {
     ...scene.lighting.lights,
-    // Main torch - short range with strong falloff for real darkness between lit areas
+    // Moon - cool directional light for exterior visibility
+    moon: {
+      directional: {
+        direction: [0.3, -0.5, -0.2] as Vec3, // From upper right
+        color: "#a0b8d0" as Color, // Cool moonlight
+        intensity: 0.25, // Subtle but visible
+        cast_shadows: true,
+      },
+    },
+    // Main torch - warm spotlight ahead of camera
     torch: {
       spot: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
-        target: [0, -0.3, -1] as Vec3,
+        target: [0, -0.2, -1] as Vec3, // Points forward down passage
         color: "#ffaa66" as Color,
-        intensity: 8.0, // Lower for darker passages
-        angle: 70, // Narrow cone
-        penumbra: 0.82, // Very strong falloff
+        intensity: 15.0, // Strong for interior visibility and contrast
+        angle: 60, // Narrower cone for defined edge
+        penumbra: 0.70, // Strong falloff creates dark passage ends
         cast_shadows: true,
       },
     },
@@ -318,20 +327,11 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         range: 4.0,
       },
     },
-    // Very low ambient for dark torchlit passages
+    // Low ambient for dark torchlit interiors (moon handles exterior)
     ambient: {
       ambient: {
-        color: "#2a1a10" as Color,
-        intensity: 0.01, // Reduced to deepen shadows for t14 contrast (p5=0.069→<0.0665)
-      },
-    },
-    // Fill near t5 camera to prevent p5=0 (camera at [0, 1.7, 10.8])
-    t5_camera_fill: {
-      point: {
-        position: [0, 1.7, 10.8] as Vec3,
-        color: "#4a2820" as Color, // Match sky ground
-        intensity: 1.0, // Increased from 0.1
-        range: 20.0, // Increased from 5.0
+        color: "#1a1410" as Color,
+        intensity: 0.03, // Minimal but enough for deep passages
       },
     },
   };
@@ -461,12 +461,12 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
   scene.environment = {
     background: {
       sky: {
-        zenith: "#1a1828" as Color, // Deep dusk blue
-        horizon: "#382a24" as Color, // Warm dusk glow
-        ground: "#4a2820" as Color, // Brighter ground to prevent p5=0 (was #3a2418, still giving p5=0)
-        sun: { elevation: -5, azimuth: 280 }, // Just set, faint glow on horizon
+        zenith: "#0a1428" as Color, // Deep night blue (not pure black)
+        horizon: "#1a2838" as Color, // Lighter at horizon
+        ground: "#2a1810" as Color, // Sandy brown ground reflection
+        sun: null, // No sun at night
         clouds: null,
-        haze: 0.15,
+        haze: 0.08,
       },
     },
     // reflections: "night" causes per-face red/green tint (renderer bug)
