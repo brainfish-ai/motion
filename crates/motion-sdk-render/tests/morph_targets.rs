@@ -306,3 +306,42 @@ fn live_overrides_update_between_frames_and_clear() {
     assert!(open > rest + rest / 5, "{open} vs {rest}");
     assert_eq!(back, rest);
 }
+
+#[cfg(feature = "gpu-skin")]
+#[test]
+fn gpu_morph_targets_match_the_cpu() {
+    let src = morph_quad(None, "CUBICSPLINE");
+    let s: Scene = serde_json::from_value(json!({
+        "camera": {"position": [1.5, 1.5, 4], "target": [0, 0.5, 0], "fov": 40},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "lighting": {"rig": "studio_soft"},
+        "post": {"vignette": 0, "grain": 0, "bloom": 0, "msaa": 1},
+        "materials": {"clay": {"color": "#c0c0c0", "roughness": 0.4}},
+        "nodes": {"face": {"transform": {"rotation": [0, 25, 0]}, "mesh": {"geometry": {"model": {
+            "src": "face.gltf", "fit": 1.5, "morph": {"push": 0.4},
+            "animation": {"clip": "open", "loop": true}}}, "material": "clay"}}}
+    }))
+    .unwrap();
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    r.load_model(&s, "face.gltf", src.as_bytes()).unwrap();
+    if !r.gpu_skinning() {
+        assert!(std::env::var_os("MOTION_SDK_REQUIRE_GPU").is_none());
+        return;
+    }
+    let node = r.evaluator().graph().index_of("face").unwrap();
+    let opts = RenderOptions::new(128, 128);
+    let mut areas = Vec::new();
+    for (t, live) in [(0.0, None), (0.5, None), (0.9, Some(0.2))] {
+        r.set_morph_weight(node, "push", live);
+        r.set_gpu_skinning(true);
+        let gpu = r.render(t, opts).unwrap();
+        r.set_gpu_skinning(false);
+        let cpu = r.render(t, opts).unwrap();
+        let d = gpu.diff(&cpu).unwrap();
+        assert!(d.mean < 0.05 && d.max <= 8, "t {t}: {d:?}");
+        areas.push(lit(&gpu));
+    }
+    assert!(areas[0] < areas[1], "the clip opens it: {areas:?}");
+}
