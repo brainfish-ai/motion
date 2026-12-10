@@ -157,16 +157,17 @@ const tuned = {
   G: { jawOpen: 0.08, mouthRollLower: 0.45, mouthUpperUpLeft: 0.5, mouthUpperUpRight: 0.5, mouthShrugUpper: 0.3 },
 };
 /**
- * With phoneme timing each cue sets the jaw itself, so the open shapes part
- * the lips on their own (the jaw no longer does all the talking), and the
- * tongue tip rises for T, D, N, S (B) and L, TH (H).
+ * With phoneme timing each cue sets the jaw itself (the shapes' `jawOpen` only
+ * serves cues without one), so the open shapes part the lips on their own
+ * (the jaw no longer does all the talking), and the tongue tip rises for T,
+ * D, N, S (B) and L, TH (H).
  */
 const shapes = {
   ...tuned,
-  B: { jawOpen: 0.1, mouthStretchLeft: 0.25, mouthStretchRight: 0.25, mouthSmileLeft: 0.1, mouthSmileRight: 0.1, tongueUp: 0.3 },
+  B: { jawOpen: 0.12, mouthStretchLeft: 0.25, mouthStretchRight: 0.25, mouthSmileLeft: 0.1, mouthSmileRight: 0.1, tongueUp: 0.3 },
   C: { jawOpen: 0.38, mouthLowerDownLeft: 0.18, mouthLowerDownRight: 0.18, mouthUpperUpLeft: 0.12, mouthUpperUpRight: 0.12, mouthStretchLeft: 0.15, mouthStretchRight: 0.15 },
   D: { jawOpen: 0.75, mouthLowerDownLeft: 0.22, mouthLowerDownRight: 0.22, mouthUpperUpLeft: 0.25, mouthUpperUpRight: 0.25 },
-  H: { jawOpen: 0.2, mouthLowerDownLeft: 0.2, mouthLowerDownRight: 0.2, tongueUp: 0.8 },
+  H: { jawOpen: 0.3, mouthLowerDownLeft: 0.2, mouthLowerDownRight: 0.2, tongueUp: 0.8 },
 };
 
 /** The scene; `before` is how it was without speech-driven life and phoneme timing. */

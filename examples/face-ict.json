@@ -373,7 +373,7 @@
         "release": 0.09,
         "shapes": {
           "H": {
-            "jawOpen": 0.2,
+            "jawOpen": 0.3,
             "mouthLowerDownLeft": 0.2,
             "mouthLowerDownRight": 0.2
           }

@@ -1228,7 +1228,7 @@
         "release": 0.09,
         "shapes": {
           "B": {
-            "jawOpen": 0.1,
+            "jawOpen": 0.12,
             "mouthSmileLeft": 0.1,
             "mouthSmileRight": 0.1,
             "mouthStretchLeft": 0.25,
@@ -1273,7 +1273,7 @@
             "mouthUpperUpRight": 0.5
           },
           "H": {
-            "jawOpen": 0.2,
+            "jawOpen": 0.3,
             "mouthLowerDownLeft": 0.2,
             "mouthLowerDownRight": 0.2,
             "tongueUp": 0.8

@@ -122,7 +122,7 @@ const scene = defineScene({
         audio: 0,
         visemes: [],
         // No tongue shapes in this model.
-        shapes: { H: { jawOpen: 0.2, mouthLowerDownLeft: 0.2, mouthLowerDownRight: 0.2 } },
+        shapes: { H: { jawOpen: 0.3, mouthLowerDownLeft: 0.2, mouthLowerDownRight: 0.2 } },
         coarticulation: "dominance",
         lead: 0.03,
         attack: 0.07,

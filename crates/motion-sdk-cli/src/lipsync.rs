@@ -393,12 +393,7 @@ pub fn run(args: LipsyncArgs) -> Result<ExitCode, BoxError> {
                 .ok_or("`timeline.lipsync` is not an object")?;
             match lipsync.get_mut(&track).and_then(|t| t.as_object_mut()) {
                 Some(t) => {
-                    t.insert("visemes".into(), cues.clone());
-                    if extra.is_empty() {
-                        t.remove("coarticulation");
-                        t.remove("accents");
-                    }
-                    t.extend(extra);
+                    refill(t, cues.clone(), extra);
                     if let Some(target) = &args.target {
                         t.insert("target".into(), target.as_str().into());
                     }
@@ -423,9 +418,50 @@ pub fn run(args: LipsyncArgs) -> Result<ExitCode, BoxError> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// New cues for an existing track. Cues without a dominance track's settings
+/// turn it back into a crossfading one: its timing was for phone cues.
+fn refill(
+    t: &mut serde_json::Map<String, serde_json::Value>,
+    cues: serde_json::Value,
+    extra: serde_json::Map<String, serde_json::Value>,
+) {
+    t.insert("visemes".into(), cues);
+    if extra.is_empty() {
+        if t.remove("coarticulation").is_some() {
+            for k in ["lead", "attack", "release"] {
+                t.remove(k);
+            }
+        }
+        t.remove("accents");
+    }
+    t.extend(extra);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_cues_drop_a_dominance_tracks_timing() {
+        let track = |v: serde_json::Value| v.as_object().unwrap().clone();
+        let mut t = track(serde_json::json!({
+            "target": "ava", "coarticulation": "dominance", "lead": 0.03,
+            "attack": 0.07, "release": 0.09, "accents": [], "visemes": []
+        }));
+        refill(
+            &mut t,
+            serde_json::json!([{"t": 0, "v": "D"}]),
+            Default::default(),
+        );
+        assert_eq!(
+            serde_json::Value::Object(t),
+            serde_json::json!({"target": "ava", "visemes": [{"t": 0, "v": "D"}]})
+        );
+        // A crossfading track keeps the timing its author gave it.
+        let mut t = track(serde_json::json!({"lead": 0.06, "visemes": []}));
+        refill(&mut t, serde_json::json!([]), Default::default());
+        assert_eq!(t["lead"], 0.06);
+    }
 
     #[test]
     fn reads_rhubarb_json() {
