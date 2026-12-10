@@ -71,9 +71,17 @@ face: { mesh: { geometry: { model: { src: "face.glb", morph: { smile: 0.8, blink
 
 To drive weights every frame without patches (lip-sync, a blink, an expression that follows the pointer), use `player.setMorphWeights("face", { smile: 0.8 })`. A `null` weight clears one target, and `null` clears them all. `readGltf` lists each part's target names in `parts[].morphTargets`.
 
-- Weights are blended on the CPU with the model's skinning and uploaded with the vertices, so WebGPU and WebGL2 draw the same result. Only parts whose weights or joints changed are uploaded again.
+- In the browser, weights are blended on the CPU with the model's skinning and uploaded with the vertices, so WebGPU and WebGL2 draw the same result. Only parts whose weights or joints changed are uploaded again. Natively they are blended on the GPU (see below).
 - Morph target `TANGENT` offsets are skipped: morphed vertices keep their base tangents.
 - A model with morph targets gets its own vertex buffer, so copies of it don't share one mesh.
+
+### Skinning on the GPU
+
+Native renders (the CLI, headless export and the Rust renderer) pose skinned and morphing models on the GPU when the device runs compute shaders. A compute pass before the frame blends the morph targets and the four joints of every vertex and writes the posed vertices into the model's vertex buffer. Shadows, cut-outs, reflections and the main pass then draw them like any other mesh. Each frame the CPU only builds the joint matrices and morph weights, so a crowd of characters playing clips costs almost no CPU time.
+
+Without compute (WebGL2, or a GL device), models are posed on the CPU as before. Both paths produce the same pixels within float rounding, and `Renderer::set_gpu_skinning(false)` forces the CPU path, for tests and comparisons. The browser bundles always pose on the CPU, so they stay the same size.
+
+`cargo run --release -p motion-sdk-render --example skinning_bench -- character.glb` renders 1 to 128 characters playing a clip at 1920x1080 and prints the frame time with each path.
 
 ### Textured Dioramas
 
