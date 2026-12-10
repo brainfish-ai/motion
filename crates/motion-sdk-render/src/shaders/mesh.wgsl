@@ -955,6 +955,14 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     // Emission reads as a glowing tube: brightest facing the camera, falling
     // off toward silhouettes so shape survives tone mapping.
     color = color + emissive * (0.3 + 0.7 * sqrt(nv)) * EMISSIVE_SCALE;
+// #if film
+    // Glow (`water.w` on a non-water material): a soft fresnel rim of the
+    // emissive colour, so a glowing prop keeps a bright halo at its edges.
+    if (!is_water && mat.water.w > 0.5) {
+        let rim = pow(1.0 - nv, unpack_lo(mat.water.w) * 8.0);
+        color = color + emissive * unpack_hi(mat.water.w) * 4.0 * rim * EMISSIVE_SCALE;
+    }
+// #endif
     // Premultiplied output; bright reflections count as coverage so glass
     // highlights survive compositing over any background.
     var premul = color * alpha + spec_sum;

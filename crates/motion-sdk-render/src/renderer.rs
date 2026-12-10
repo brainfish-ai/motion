@@ -16,6 +16,10 @@ use crate::sprites::SpritePass;
 use crate::targets::{TargetSpec, Targets};
 use crate::HDR_FORMAT;
 
+#[cfg(feature = "film")]
+#[path = "film.rs"]
+mod film;
+
 /// Output size and framing for a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderOptions {
@@ -628,6 +632,9 @@ pub struct Renderer {
     /// View and projection set by an XR host for the next frames.
     #[cfg(feature = "xr")]
     xr_view: Option<(Mat4, Mat4)>,
+    /// Per-shot post, dissolves and texture residency.
+    #[cfg(feature = "film")]
+    film: Option<Box<film::Film>>,
 }
 
 impl Renderer {
@@ -694,6 +701,8 @@ impl Renderer {
             dof_focus: None,
             #[cfg(feature = "xr")]
             xr_view: None,
+            #[cfg(feature = "film")]
+            film: None,
             gpu,
         }
         .with_focus(scene)
@@ -702,6 +711,8 @@ impl Renderer {
     /// Resolve `post.dof.focus` to a node.
     fn with_focus(mut self, scene: &Scene) -> Self {
         self.resolve_focus(scene);
+        #[cfg(feature = "film")]
+        self.film_init(scene);
         self
     }
 
@@ -871,6 +882,8 @@ impl Renderer {
             scene,
             self.evaluator.graph(),
         );
+        #[cfg(feature = "film")]
+        self.film_refresh();
         Ok(())
     }
 
@@ -916,6 +929,8 @@ impl Renderer {
             &scene.expanded(),
             self.evaluator.graph(),
         );
+        #[cfg(feature = "film")]
+        self.film_refresh();
     }
 
     /// Load every missing model: data URIs, and files relative to `base`
@@ -1019,6 +1034,10 @@ impl Renderer {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load_textures(&mut self, scene: &Scene, base: &std::path::Path) -> Vec<RenderError> {
         let mut errors = Vec::new();
+        #[cfg(feature = "film")]
+        if let Some(f) = self.film.as_mut() {
+            f.base = Some(base.to_path_buf());
+        }
         for (name, src) in self.missing_textures() {
             let loaded = crate::texture::decode(&src, base)
                 .and_then(|img| self.load_texture(scene, &name, &img));
@@ -1087,6 +1106,8 @@ impl Renderer {
         self.settings.fps = scene.canvas.fps;
         self.settings.design_aspect =
             scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32;
+        #[cfg(feature = "film")]
+        self.film_sync(scene);
     }
 
     /// Size of the scene targets for an output of `w` x `h`: the output
@@ -1278,6 +1299,18 @@ impl Renderer {
         // timeline so the frame after the last matches the first.
         let ambient = self.evaluator.loop_period().map_or(t, |p| t.rem_euclid(p));
         self.post = self.post_uniform(ambient, opts);
+        // Materials and particles run on the shot's (remapped) time.
+        #[cfg(feature = "film")]
+        let (t, ambient) = match self.film {
+            Some(_) => {
+                let c = self.frame.time;
+                (
+                    c,
+                    self.evaluator.loop_period().map_or(c, |p| c.rem_euclid(p)),
+                )
+            }
+            None => (t, ambient),
+        };
         let aspect = opts.width as f32 / opts.height as f32;
         let mut cam = self
             .frame
@@ -1826,6 +1859,10 @@ impl Renderer {
 
     /// Render one frame at `t` seconds (headless output).
     pub fn render(&mut self, t: f64, opts: RenderOptions) -> Result<Image, RenderError> {
+        #[cfg(feature = "film")]
+        if self.film.is_some() {
+            return self.render_film(t, opts);
+        }
         self.prepare(t, opts);
         self.encode();
         self.read_back()
