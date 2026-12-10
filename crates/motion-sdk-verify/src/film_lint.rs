@@ -12,6 +12,8 @@
 //!   rewound film.
 //! - `ramp_inside_dip`: a speed ramp spends its fastest motion while a dip
 //!   hides the frame.
+//! - `rushed_ending`: a film of three shots or more ends on a shot under
+//!   3.5 s.
 //! - `dissolve_same_subject`: a dissolve between two shots of the same
 //!   actor (or set) shows two heads, or two suns, at once.
 //! - `landmark_jump`: a glowing landmark (sun, lamp) jumps across the frame
@@ -636,7 +638,36 @@ pub fn lint(scene: &Scene) -> FilmLint {
     within(&cx, &mut issues);
     clearance(&cx, &mut issues);
     lighting(scene, &mut issues);
+    ending(scene, &mut issues);
     FilmLint { shots, issues }
+}
+
+/// Shortest final shot that lets a film's last image land.
+const FINAL_HOLD: f64 = 3.5;
+
+/// A film (three shots or more) that ends on a short shot.
+fn ending(scene: &Scene, issues: &mut Vec<LintIssue>) {
+    let n = scene.shots.len();
+    let Some(last) = scene
+        .shots
+        .last()
+        .filter(|s| n >= 3 && s.duration < FINAL_HOLD)
+    else {
+        return;
+    };
+    issues.push(LintIssue::warn(
+        "rushed_ending",
+        Some(n - 1),
+        format!("/shots/{}/duration", n - 1),
+        format!(
+            "the film ends on a {:.1}s shot: the last image goes by before it lands",
+            last.duration
+        ),
+        format!(
+            "hold the final shot for {FINAL_HOLD}s or more with a slow push or drift, let its action settle before the end, and give the climax its own beats before it: {{\"op\":\"replace\",\"path\":\"/shots/{}/duration\",\"value\":{FINAL_HOLD}}}",
+            n - 1
+        ),
+    ));
 }
 
 /// The neon reflection map and shots that no light shadows.
@@ -1584,6 +1615,23 @@ mod tests {
             serde_json::json!([-20, 0, 0]),
         ));
         assert!(!legs.iter().any(|g| g == "glide"), "{legs:?}");
+    }
+
+    #[test]
+    fn a_short_last_shot_is_a_rushed_ending() {
+        let film = |last: f32| {
+            codes(serde_json::json!({
+                "timeline": {"duration": 4.0 + last},
+                "nodes": {"a": {"mesh": {"geometry": {"box": {}}}}},
+                "shots": [
+                    {"duration": 2, "camera": {"position": [0, 1, 5], "target": [0, 0, 0]}},
+                    {"duration": 2, "camera": {"position": [4, 1, 3], "target": [0, 0, 0]}},
+                    {"duration": last, "camera": {"position": [-4, 1, 3], "target": [0, 0, 0]}}
+                ]
+            }))
+        };
+        assert!(film(2.0).iter().any(|c| c == "rushed_ending"));
+        assert!(!film(4.0).iter().any(|c| c == "rushed_ending"));
     }
 
     #[test]
