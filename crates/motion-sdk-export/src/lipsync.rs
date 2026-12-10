@@ -294,9 +294,12 @@ mod tests {
 
     const RATE: u32 = 48_000;
 
+    /// Seconds, then two formants (Hz) for a vowel, or hiss, or silence.
+    type Part = (f64, Option<(f32, f32)>, bool);
+
     /// A crude voice: a pulse train at `pitch` through two formant
     /// resonators, or noise for hiss.
-    fn vowel_wav(parts: &[(f64, Option<(f32, f32)>, bool)], pitch: f32) -> Wav {
+    fn vowel_wav(parts: &[Part], pitch: f32) -> Wav {
         let mut out = Vec::new();
         let mut seed = 1u32;
         let (mut y1, mut y2, mut z1, mut z2) = (0.0f32, 0.0, 0.0, 0.0);
