@@ -34,6 +34,12 @@ export interface PyramidLookContext {
   quality: "high" | "low";
   /** Optional: custom texture manifest (defaults to ACTIVE_MANIFEST) */
   textureManifest?: PyramidTextureManifest;
+  /** Course-texture tiles across one exterior face `[u, v]`. */
+  faceRepeat: [number, number];
+  /** Torches on stands at the entrance (flame positions). */
+  entranceTorches: Vec3[];
+  /** Wall sconces inside: flame position and the direction the flame faces. */
+  sconces: Array<{ id: string; position: Vec3; yaw: number }>;
 }
 
 // Texture loading is now data-driven via texture-manifest.ts
@@ -47,13 +53,14 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
   const manifest = textureManifest || ACTIVE_MANIFEST;
   
   // Setup materials
-  setupMaterials(scene, quality, manifest);
+  setupMaterials(scene, quality, manifest, ctx.faceRepeat);
   
   // Apply materials to surface groups
   applySurfaceMaterials(scene, surfaceGroups);
   
   // Add torch (model, light, particles)
   addTorch(scene, playerNode, quality, manifest);
+  addFixedFlames(scene, ctx.entranceTorches, ctx.sconces);
   
   // Setup atmosphere (fog, dust, sky)
   setupAtmosphere(scene, quality, manifest);
@@ -64,7 +71,7 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
   return scene;
 }
 
-function setupMaterials(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
+function setupMaterials(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest, faceRepeat: [number, number]): void {
   const tier = quality === "high" ? "1k" : "512";
   
   // Initialize textures if not present
@@ -82,38 +89,40 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   loadTextureSet("limestone", manifest.materials.limestone);
   loadTextureSet("granite", manifest.materials.granite);
   loadTextureSet("sand", manifest.materials.sand);
+  if (manifest.materials.courses) loadTextureSet("courses", manifest.materials.courses);
   
   // Flame sprite
   scene.textures.torch_flame = { src: `${manifest.basePath}/${manifest.flame.sprite}`, size: 512 };
   
-  // Create materials from loaded textures
-  const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number): Material => ({
+  // Create materials from loaded textures. Box faces map one whole texture
+  // across each block face, so the block textures carry their own joints.
+  const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number, repeat?: [number, number]): Material => ({
     color: baseColor,
-    map: { texture: `${name}_albedo` },
-    normal_map: { texture: `${name}_normal` },
+    map: { texture: `${name}_albedo`, ...(repeat ? { repeat } : {}) },
+    normal_map: { texture: `${name}_normal`, ...(repeat ? { repeat } : {}) },
     normal_scale: normalScale,
     roughness,
-    metallic_roughness_map: { texture: `${name}_roughness` },
+    metallic_roughness_map: { texture: `${name}_roughness`, ...(repeat ? { repeat } : {}) },
     metalness: 0,
   });
+  const courses = manifest.materials.courses ? "courses" : "limestone";
   
   scene.materials = {
     ...scene.materials,
     
-    // Tura limestone blocks - double-sided for interior viewing
-    limestone: {
-      ...createMaterial("limestone", "#887860" as Color, 2.0, 0.95), // Dark weathered stone (t2.5 at 0.705!)
-      double_sided: true,
-    },
-    
-    // Aswan granite (King's Chamber, polished) - double-sided for interior viewing
-    granite: {
-      ...createMaterial("granite", "#6b5248" as Color, 1.0, 0.65),
-      double_sided: true,
-    },
-    
-    // Sandy floor (compacted dust and grit)
-    sand: createMaterial("sand", "#d4a874" as Color, 0.8, 0.9),
+    // Tura limestone blocks lining the passages and the Grand Gallery
+    limestone: createMaterial("limestone", "#9c8d7a" as Color, 1.0, 1.0),
+    // Floors: the same stone, worn darker by dust and feet
+    floor: createMaterial("limestone", "#7d6f60" as Color, 0.8, 1.0),
+    // Aswan red granite (Antechamber, King's Chamber, coffer), polished
+    granite: createMaterial("granite", "#ffffff" as Color, 0.8, 1.0),
+    // The exterior faces: weathered core courses tiled across each face
+    pyramid_face: createMaterial(courses, "#ffffff" as Color, 1.0, 1.0, faceRepeat),
+    sand: createMaterial("sand", "#ffffff" as Color, 0.8, 1.0),
+    // The open desert: sand ripples about 4 m per tile
+    sand_ground: createMaterial("sand", "#8794a6" as Color, 0.7, 1.0, [350, 350]),
+    star: { color: "#000000" as Color, emissive: "#dfe8ff" as Color, emissive_intensity: 6, unlit: true },
+    star_warm: { color: "#000000" as Color, emissive: "#ffe2b8" as Color, emissive_intensity: 5, unlit: true },
     
     // Decal materials (alpha-masked overlays)
     ...(scene.textures && scene.textures.decal_soot ? {
@@ -151,17 +160,18 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
     
     // Torch materials
     torch_wood: {
-      color: "#2a1810",
+      color: "#6b4a30",
       roughness: 0.95,
       metalness: 0,
     },
     
+    // Pitch-soaked linen wrapping, charred, glowing only in its folds
     torch_wrap: {
-      color: "#3d2a1a",
+      color: "#1c120c",
       roughness: 1.0,
       metalness: 0,
-      emissive: "#ff6a20",
-      emissive_intensity: 0.6, // Increased for more visible torch glow
+      emissive: "#ff5a10",
+      emissive_intensity: 0.05,
     },
     
     torch_flame: {
@@ -217,9 +227,9 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     // Wooden shaft
     torch_shaft: {
       parent: "torch_holder",
-      transform: { position: [0, -0.2, 0] },
+      transform: { position: [0, -0.24, 0] },
       mesh: {
-        geometry: { cylinder: { radius: 0.015, height: 0.35, segments: 8 } },
+        geometry: { cylinder: { radius: 0.02, height: 0.45, segments: 10 } },
         material: "torch_wood",
       },
     },
@@ -229,7 +239,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       parent: "torch_holder",
       transform: { position: [0, 0.03, 0] },
       mesh: {
-        geometry: { cylinder: { radius: 0.025, height: 0.08, segments: 10 } },
+        geometry: { cylinder: { radius: 0.03, height: 0.1, segments: 12 } },
         material: "torch_wrap",
       },
     },
@@ -239,7 +249,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       parent: "torch_holder",
       transform: { position: [0, 0.1, 0] },
       mesh: {
-        geometry: { plane: { size: [0.15, 0.15] } },
+        geometry: { plane: { size: [0.16, 0.22] } },
         material: "torch_flame",
         cast_shadows: false,
       },
@@ -278,74 +288,44 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
   scene.lighting.rig = null; // No default rig - torchlit night with real falloff
   scene.lighting.lights = {
     ...scene.lighting.lights,
-    // Moon - cool directional light for exterior visibility
+    // Full moon low in the east-south-east: the east face takes it full on,
+    // the north face only grazes it, so on the approach the entrance torches
+    // are what light the stone. The only shadow caster, so the pyramid's own
+    // faces keep it out of the passages.
     moon: {
       directional: {
-        direction: [0.3, -0.5, -0.2] as Vec3, // From upper right
-        color: "#707080" as Color, // Very dim cool moonlight
-        intensity: 0.005, // Minimal (t2.5 still at 0.705 with 0.012!)
+        direction: [-0.85, -0.45, 0.27] as Vec3,
+        color: "#a8bce0" as Color,
+        intensity: 2.0,
         cast_shadows: true,
       },
     },
-    // Main torch - warm spotlight ahead of camera
+    // Hand torch: an open flame lights all around it, walls beside and
+    // behind the eye included. The engine's falloff is gentle up close, so
+    // a short range is what fades a single flame into the dark a few metres
+    // down a passage.
     torch: {
-      spot: {
+      point: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
-        target: [0, -0.2, -1] as Vec3, // Points forward down passage
-        color: "#ffaa66" as Color,
-        intensity: 10.0, // Increased for t32 (was 8.0 -> t32 at 0.028)
-        angle: 52, // Slightly wider for coverage
-        penumbra: 0.78, // Moderate falloff
-        cast_shadows: true,
+        color: "#ffa257" as Color,
+        intensity: 1.2,
+        range: 3,
       },
     },
-    // King's Chamber torches (targeting 0.04-0.11, was 0.014)
-    chamber_torch_left: {
-      point: {
-        position: [-5, 20, -66.5] as Vec3, // Left wall
-        color: "#ffaa66" as Color,
-        intensity: 6.0,
-        range: 5.0,
-      },
-    },
-    chamber_torch_right: {
-      point: {
-        position: [5, 20, -66.5] as Vec3, // Right wall
-        color: "#ffaa66" as Color,
-        intensity: 6.0,
-        range: 5.0,
-      },
-    },
-    // Deep passage light for t32 area (at z=-20.6, far from t14 at z=-2.8)
-    passage_deep_torch: {
-      point: {
-        position: [0, -0.2, -28] as Vec3, // 7m from t32, 25m from t14
-        color: "#ffaa66" as Color,
-        intensity: 2.0,
-        range: 10.0,
-      },
-    },
-    // Mid-passage light for t65 area (antechamber at y~18, z~-60)
-    antechamber_torch: {
-      point: {
-        position: [0, 18, -60] as Vec3,
-        color: "#ffaa66" as Color,
-        intensity: 1.0,
-        range: 4.0,
-      },
-    },
-    // Low ambient for dark torchlit interiors (moon handles exterior)
+    // Starlight and skyglow so unlit stone never reads as pure black
     ambient: {
       ambient: {
-        color: "#1a1410" as Color,
-        intensity: 0.02, // Balance for t32 (0.01 -> t32 at 0.028, too dark)
+        color: "#6a6070" as Color,
+        intensity: 0.35,
       },
     },
   };
   scene.lighting.shadows = {
-    softness: quality === "high" ? 1.5 : 1.0, // Slightly sharper shadows (concept frames)
-    strength: 0.95, // Stronger, darker shadows (concept frames show deep blacks)
+    softness: quality === "high" ? 1.5 : 1.0,
+    strength: 1.0,
+    cascades: 3,
+    distance: 220,
   };
   
   // Torch flicker animation with large position jitter for visible wall luminance variation ≥5
@@ -418,33 +398,21 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     flameIntensityKeys.map(([t, intensity]) => key(t, intensity))
   );
   
-  // Hide torch during King's Chamber (t70-90) - camera is 86m away from player/torch
-  const torchVisibilityTrack = track(
-    "torch_holder",
-    "opacity",
-    [
-      key(0, 1.0),
-      key(69.9, 1.0),
-      key(70, 0.0),  // Hide when entering King's Chamber
-      key(90, 0.0),
-    ]
-  );
-  
   // Torch wrap (glow around flame) emissive intensity flicker
   const torchWrapIntensityKeys: Array<[number, number]> = [
-    [0.0, 0.5],
-    [0.07, 0.7],
-    [0.15, 0.4],
-    [0.23, 0.6],
-    [0.31, 0.45],
-    [0.39, 0.7],
-    [0.47, 0.55],
-    [0.55, 0.4],
-    [0.63, 0.65],
-    [0.71, 0.5],
-    [0.79, 0.7],
-    [0.87, 0.45],
-    [0.95, 0.6],
+    [0.0, 0.12],
+    [0.07, 0.2],
+    [0.15, 0.1],
+    [0.23, 0.17],
+    [0.31, 0.11],
+    [0.39, 0.2],
+    [0.47, 0.14],
+    [0.55, 0.1],
+    [0.63, 0.18],
+    [0.71, 0.12],
+    [0.79, 0.2],
+    [0.87, 0.11],
+    [0.95, 0.16],
   ];
   
   const torchWrapIntensityTrack = track(
@@ -453,38 +421,90 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     torchWrapIntensityKeys.map(([t, intensity]) => key(t, intensity))
   );
   
+  // Held low at the side during the establishing shot, raised on the approach.
+  const torchRaise = track("torch_holder", "position", [
+    key(0, [0.42, -0.85, -0.25] as Vec3),
+    key(3.2, [0.42, -0.85, -0.25] as Vec3, "ease_in_out_sine"),
+    key(4.6, torchPos, "ease_in_out_sine"),
+  ]);
+
   if (!scene.timeline) scene.timeline = { duration: 100, tracks: {}, loop: "loop" };
   scene.timeline.tracks = {
     ...scene.timeline.tracks,
+    torch_raise: torchRaise,
     torch_flicker: flickerTrack,
     flame_scale: flameScaleTrack,
     flame_intensity: flameIntensityTrack,
     torch_wrap_intensity: torchWrapIntensityTrack,
-    torch_visibility: torchVisibilityTrack,
   };
 }
 
+/**
+ * Torches on stands at the entrance and iron sconces in the passages: a
+ * flickering flame card with embers and a warm point light each.
+ */
+function addFixedFlames(scene: Scene, entrance: Vec3[], sconces: Array<{ id: string; position: Vec3; yaw: number }>): void {
+  const lights = scene.lighting!.lights!;
+  entrance.forEach((p, i) => {
+    lights[`entrance_torch_${i}`] = {
+      point: { position: [p[0], p[1] + 0.25, p[2] + 0.2] as Vec3, color: "#ff9a4a" as Color, intensity: 6.0, range: 6 },
+    };
+  });
+  const tracks = scene.timeline!.tracks!;
+  for (const s of sconces) {
+    const [x, y, z] = s.position;
+    scene.nodes![`${s.id}_bracket`] = {
+      transform: { position: [x, y - 0.18, z], rotation: [0, s.yaw, 0] },
+      mesh: { geometry: { cylinder: { radius: 0.06, height: 0.22, segments: 8 } }, material: "torch_wood" },
+    };
+    scene.nodes![`${s.id}_flame`] = {
+      transform: { position: [x, y + 0.08, z], rotation: [0, s.yaw, 0] },
+      mesh: { geometry: { plane: { size: [0.3, 0.42] } }, material: "torch_flame", cast_shadows: false },
+    };
+    lights[s.id] = {
+      point: { position: [x + Math.sin(s.yaw * Math.PI / 180) * 0.25, y + 0.15, z + Math.cos(s.yaw * Math.PI / 180) * 0.25] as Vec3, color: "#ff9a4a" as Color, intensity: 1.5, range: 6 },
+    };
+    tracks[`${s.id}_flicker`] = track(`${s.id}_flame`, "scale", [
+      key(0, [1, 1, 1] as Vec3),
+      key(0.11, [1.15, 1.25, 1] as Vec3),
+      key(0.23, [0.92, 0.95, 1] as Vec3),
+      key(0.37, [1.1, 1.3, 1] as Vec3),
+      key(0.5, [1, 1, 1] as Vec3),
+    ]);
+  }
+}
+
 function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest): void {
-  // Dusk sky: torchlit pyramid, not daytime
+  // Clear desert night: deep blue overhead, a paler moonlit horizon
   scene.environment = {
     background: {
       sky: {
-        zenith: "#0a1428" as Color, // Deep night blue (not pure black)
-        horizon: "#1a2838" as Color, // Lighter at horizon
-        ground: "#2a1810" as Color, // Sandy brown ground reflection
-        sun: null, // No sun at night
+        zenith: "#030814" as Color,
+        horizon: "#1a2a46" as Color,
+        ground: "#0b0907" as Color,
+        sun: null,
         clouds: null,
-        haze: 0.08,
+        haze: 0.12,
       },
     },
-    // reflections: "night" causes per-face red/green tint (renderer bug)
-    // Using "none" to avoid the tint
-    reflections: "none",
-    // Light fog for torch scatter, doesn't block darkness
+    // Image lighting has no occlusion, so any sky it uses also lights the
+    // passages deep inside the pyramid. Light from a near-black sky and let
+    // the moon and the flames do the work ("none" is a grey overcast fill).
+    reflections: "sky",
+    sky: {
+      zenith: "#010204" as Color,
+      horizon: "#020305" as Color,
+      ground: "#010101" as Color,
+      sun: null,
+      clouds: null,
+      haze: 0,
+    },
+    // Thin enough to keep the far side of the pyramid and the stars, thick
+    // enough that the torches glow through it in the passages.
     fog: {
-      color: "#1a1410" as Color, // Dark warm fog
-      density: quality === "high" ? 0.10 : 0.12, // Moderate for torch glow
-      scatter: quality === "high" ? 0.90 : 0.75, // Very strong torch scatter
+      color: "#0d1526" as Color,
+      density: 0.0025,
+      scatter: quality === "high" ? 0.6 : 0.45,
     },
   };
   
@@ -494,19 +514,20 @@ function setupAtmosphere(scene: Scene, quality: "high" | "low", manifest: Pyrami
 
 function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
   scene.post = {
-    bloom: quality === "high" ? 0.12 : 0.06, // Minimal bloom to avoid washout
-    vignette: 0.60, // Strong darkening at edges for torchlit feel
-    grain: 0.06, // More pronounced film grain
+    bloom: quality === "high" ? 0.25 : 0.12,
+    vignette: 0.45,
+    grain: 0.04,
     msaa: quality === "high" ? 4 : 2,
-    exposure: 1.20, // Lower exposure for darker passages
+    exposure: 1.0,
+    // Filmic: deep shadows and a soft roll-off on the flames.
+    tone_mapping: "aces",
     grade: {
-      contrast: 1.85, // High contrast for torch pools vs darkness
-      saturation: 0.68, // Strong desaturation for aged stone
-      temperature: 0.88, // Cooler to avoid flat orange
+      contrast: 1.3,
+      saturation: 0.9,
+      temperature: 0,
       tint: 0,
       split: 0,
     },
-    // Filmic tonemapping (should be default, but explicit)
   };
 }
 

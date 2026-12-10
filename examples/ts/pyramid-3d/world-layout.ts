@@ -78,6 +78,24 @@ const KINGS_CENTER: Vec3 = {
   z: ANTE_END.z - 5.2, // Depth from ante
 };
 
+const KINGS_DEPTH = 5.2;
+
+// Low granite passage from the Antechamber through the chamber's north wall.
+const KINGS_DOOR: Vec3 = { x: 0, y: ANTE_END.y, z: KINGS_CENTER.z + KINGS_DEPTH / 2 };
+
+// Great Pyramid proportions (base:height = 1.57). The north face passes
+// through the entrance, which leaves the King's Chamber just south of the
+// apex like the real one.
+const PYRAMID_BASE = 130;
+const PYRAMID_HEIGHT = PYRAMID_BASE / 1.57;
+const PYRAMID_CENTER: Vec3 = {
+  x: 0,
+  y: 0,
+  z: ENTRANCE.z - (PYRAMID_BASE / 2) * (1 - ENTRANCE.y / PYRAMID_HEIGHT),
+};
+
+export const PYRAMID = { base: PYRAMID_BASE, height: PYRAMID_HEIGHT, center: PYRAMID_CENTER };
+
 export const WORLD_LAYOUT = {
   exterior: {
     start: EXTERIOR_START,
@@ -116,6 +134,14 @@ export const WORLD_LAYOUT = {
       height: 3.8,
       label: "Antechamber",
     },
+    {
+      id: "kings_passage",
+      start: ANTE_END,
+      end: KINGS_DOOR,
+      width: 1.05,
+      height: 1.1,
+      label: "King's Chamber passage",
+    },
   ] as Passage[],
   rooms: [
     {
@@ -123,7 +149,7 @@ export const WORLD_LAYOUT = {
       center: KINGS_CENTER,
       width: 10.5,
       height: 5.8,
-      depth: 5.2,
+      depth: KINGS_DEPTH,
       label: "King's Chamber",
     },
   ] as Room[],
@@ -139,9 +165,9 @@ export interface CollisionBox {
 export function getCollisionBoxes(): CollisionBox[] {
   const boxes: CollisionBox[] = [];
   
-  // Exterior
+  // Exterior: the sand in front of the north face
   boxes.push({
-    min: { x: -20, y: -1, z: -5 },
+    min: { x: -20, y: -1, z: 0 },
     max: { x: 20, y: 10, z: EXTERIOR_START.z + 5 },
     slope: 0,
   });
