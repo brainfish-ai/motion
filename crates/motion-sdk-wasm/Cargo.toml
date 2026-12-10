@@ -61,6 +61,8 @@ splat = ["authoring", "motion-sdk-spec/splat", "motion-sdk-render/splat"]
 # Shader graph compiler (node-based material system). Only in authoring
 # bundles that validate scenes with shader graphs.
 shader-graph = ["authoring", "motion-sdk-spec/shader-graph", "motion-sdk-render/shader-graph"]
+# Shader graph validation (native only, dropped from wasm for size).
+shader-graph-validate = ["shader-graph", "motion-sdk-spec/shader-graph-validate"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

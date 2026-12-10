@@ -10,6 +10,7 @@ const V2: u8 = 2;
 const V3: u8 = 3;
 const V4: u8 = 4;
 
+#[cfg(feature = "shader-graph-validate")]
 pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Report) {
     if graph.nodes.is_empty() {
         report.error(
@@ -110,6 +111,7 @@ fn refs(node: &ShaderNode) -> Vec<String> {
     }
 }
 
+#[cfg(feature = "shader-graph-validate")]
 fn has_cycle(graph: &ShaderGraph) -> bool {
     let mut visited = BTreeSet::new();
     let mut stack = BTreeSet::new();
@@ -121,6 +123,7 @@ fn has_cycle(graph: &ShaderGraph) -> bool {
     false
 }
 
+#[cfg(feature = "shader-graph-validate")]
 fn dfs(
     graph: &ShaderGraph,
     id: &str,
@@ -144,6 +147,7 @@ fn dfs(
     false
 }
 
+#[cfg(feature = "shader-graph-validate")]
 fn check_types(graph: &ShaderGraph, id: &str, node: &ShaderNode, path: &str, report: &mut Report) {
     fn chk(graph: &ShaderGraph, id: &str, r: &str, t: u8, path: &str, report: &mut Report) {
         if let Some(n) = graph.nodes.get(r) {
