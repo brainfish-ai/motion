@@ -621,6 +621,8 @@ jobs:
           for t in 2.5 5 14 32 50 65 80; do
             $bin render "$scene" --t $t -o frames/t$t.png
           done
+          # Full-size still of the first beetle group (the second is in t32).
+          $bin render "$scene" --t 15 -o frames/beetles-t15.png
       - name: Measure luminance and verify targets
         run: |
           cat > measure_luminance.py << 'EOF'
