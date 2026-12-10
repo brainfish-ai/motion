@@ -29,7 +29,7 @@
   },
   "materials": {
     "limestone": {
-      "color": "#c8b89a",
+      "color": "#a89880",
       "map": {
         "texture": "limestone_albedo"
       },
@@ -37,7 +37,7 @@
         "texture": "limestone_normal"
       },
       "normal_scale": 2,
-      "roughness": 0.85,
+      "roughness": 0.9,
       "metallic_roughness_map": {
         "texture": "limestone_roughness"
       },
@@ -35190,8 +35190,8 @@
             -0.5,
             -0.2
           ],
-          "color": "#a0b8d0",
-          "intensity": 0.03,
+          "color": "#8090a0",
+          "intensity": 0.012,
           "cast_shadows": true
         }
       },
@@ -35209,9 +35209,9 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 10,
-          "angle": 55,
-          "penumbra": 0.75,
+          "intensity": 8,
+          "angle": 50,
+          "penumbra": 0.8,
           "cast_shadows": true
         }
       },
@@ -35254,7 +35254,7 @@
       "ambient": {
         "ambient": {
           "color": "#1a1410",
-          "intensity": 0.015
+          "intensity": 0.01
         }
       }
     },

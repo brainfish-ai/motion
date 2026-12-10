@@ -100,9 +100,9 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   scene.materials = {
     ...scene.materials,
     
-    // Tura limestone blocks (main wall material, boost normal strength and contrast) - double-sided for interior viewing
+    // Tura limestone blocks - double-sided for interior viewing
     limestone: {
-      ...createMaterial("limestone", "#c8b89a" as Color, 2.0, 0.85),
+      ...createMaterial("limestone", "#a89880" as Color, 2.0, 0.90), // Darker, rougher for less moonlight reflection
       double_sided: true,
     },
     
@@ -282,8 +282,8 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     moon: {
       directional: {
         direction: [0.3, -0.5, -0.2] as Vec3, // From upper right
-        color: "#a0b8d0" as Color, // Cool moonlight
-        intensity: 0.03, // Very subtle (was 0.25 -> 0.979 brightness!)
+        color: "#8090a0" as Color, // Dim cool moonlight
+        intensity: 0.012, // Very dim (t2.5 at 0.921 with 0.03!)
         cast_shadows: true,
       },
     },
@@ -294,9 +294,9 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.2, -1] as Vec3, // Points forward down passage
         color: "#ffaa66" as Color,
-        intensity: 10.0, // Moderate for interior (was 15.0 -> t14 too bright)
-        angle: 55, // Narrower cone for defined edge and darker ends
-        penumbra: 0.75, // Strong falloff creates dark passage ends
+        intensity: 8.0, // Lower for t14 (was 10.0 -> 0.139)
+        angle: 50, // Narrower cone for defined edge and darker ends
+        penumbra: 0.80, // Stronger falloff for contrast
         cast_shadows: true,
       },
     },
@@ -331,7 +331,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     ambient: {
       ambient: {
         color: "#1a1410" as Color,
-        intensity: 0.015, // Minimal for deep shadows and contrast
+        intensity: 0.01, // Minimal for deep shadows and contrast (t14 needs p5<0.0727 for 4.0x)
       },
     },
   };
