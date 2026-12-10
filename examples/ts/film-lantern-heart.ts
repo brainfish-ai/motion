@@ -186,6 +186,12 @@ const short = film({
       fill: { ambient: { intensity: 0.45, color: "#5a6a8f" } },
     },
   },
+  // TODO: once the reworked sets (pull request #201) are in, swap their
+  // hand-written surface textures for `finish` presets (brick, stucco, stone,
+  // planks, bark, asphalt with puddles, grass), their decal shadows for
+  // `contact_shadow`, the sky plane for `dome`, and the lamp and heart lights
+  // for `practical`; then rerun `motion-sdk film lint --render` and update the
+  // baseline in crates/motion-sdk-cli/tests/films/.
   materials: {
     heart: { color: "#ff6f86", emissive: "#ff2d55", emissive_intensity: 6, roughness: 0.35, glow: { rim: 3, power: 2.6, pulse: { bpm: 66, depth: 0.55 } } },
     stone: { color: "#7f8478", roughness: 0.85 },
