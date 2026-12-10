@@ -17,8 +17,18 @@ const D2R = Math.PI / 180;
  */
 const DOOR = { half: 0.56, bottom: 2.4, top: 3.82 };
 
-/** Tiles of the course texture (8 uneven courses) across one face, in metres. */
+/** Tiles of the course texture (six uneven courses) across one face, in metres. */
 export const COURSE_TILE = { width: 12, height: 14 };
+
+/** Sand ripple tile, in metres. */
+const SAND_TILE = 4;
+
+/** One strip of sand around the footprint and the texture placement it needs. */
+export interface GroundTile {
+  material: string;
+  repeat: [number, number];
+  offset: [number, number];
+}
 
 export const ENTRANCE_TORCHES: Vec3[] = [
   [-1.7, 3.55, 1.15],
@@ -33,7 +43,11 @@ function rng(seed: number): () => number {
   };
 }
 
-export function buildExterior(): { nodes: Record<string, Node>; faceRepeat: [number, number] } {
+export function buildExterior(): {
+  nodes: Record<string, Node>;
+  faceRepeat: [number, number];
+  ground: GroundTile[];
+} {
   const nodes: Record<string, Node> = {};
   const { base, height, center } = PYRAMID;
   const half = base / 2;
@@ -186,10 +200,31 @@ export function buildExterior(): { nodes: Record<string, Node>; faceRepeat: [num
     box(`rubble_${i}`, [sx, sy, sz], position, [(r() - 0.5) * 8, r() * 180, (r() - 0.5) * 8]);
   }
 
-  nodes.sand = {
-    transform: { position: [0, 0, -40], rotation: [-90, 0, 0] },
-    mesh: { geometry: { plane: { size: [1400, 1400] } }, material: "sand_ground", cast_shadows: false, receive_shadows: true },
-  };
+  // The sand frames the footprint instead of running under it: one plane at
+  // y = 0 would cut through the Descending Passage once it drops below ground.
+  // The tile offsets keep the ripples continuous across the strip seams.
+  const inner = half - 0.3;
+  const [x0, x1, z0, z1] = [-700, 700, center.z - 700, center.z + 700];
+  const [fx0, fx1, fz0, fz1] = [center.x - inner, center.x + inner, center.z - inner, center.z + inner];
+  const strips: [string, number, number, number, number][] = [
+    ["north", x0, x1, fz1, z1],
+    ["south", x0, x1, z0, fz0],
+    ["west", x0, fx0, fz0, fz1],
+    ["east", fx1, x1, fz0, fz1],
+  ];
+  const ground: GroundTile[] = strips.map(([side, ax, bx, az, bz]) => {
+    const material = `sand_ground_${side}`;
+    nodes[`sand_${side}`] = {
+      transform: { position: [(ax + bx) / 2, 0, (az + bz) / 2], rotation: [-90, 0, 0] },
+      mesh: { geometry: { plane: { size: [bx - ax, bz - az] } }, material, cast_shadows: false, receive_shadows: true },
+    };
+    const phase = (v: number) => Math.round((((v / SAND_TILE) % 1) + 1) % 1 * 1000) / 1000;
+    return {
+      material,
+      repeat: [(bx - ax) / SAND_TILE, (bz - az) / SAND_TILE],
+      offset: [phase(ax), phase(az)],
+    };
+  });
 
   // Stars: tiny emissive spheres on a dome, inside the fog's reach.
   const sr = rng(4242);
@@ -207,5 +242,5 @@ export function buildExterior(): { nodes: Record<string, Node>; faceRepeat: [num
     };
   }
 
-  return { nodes, faceRepeat: [base / COURSE_TILE.width, slant / COURSE_TILE.height] };
+  return { nodes, faceRepeat: [base / COURSE_TILE.width, slant / COURSE_TILE.height], ground };
 }

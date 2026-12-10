@@ -562,6 +562,7 @@ const ctx: PyramidLookContext = {
   playerNode: "player",
   quality: "high", // TODO: detect from device
   faceRepeat: exterior.faceRepeat,
+  ground: exterior.ground,
   entranceTorches: ENTRANCE_TORCHES,
   sconces: [
     // At the foot of the Grand Gallery, so the top of the Ascending Passage

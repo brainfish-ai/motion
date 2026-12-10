@@ -36,6 +36,8 @@ export interface PyramidLookContext {
   textureManifest?: PyramidTextureManifest;
   /** Course-texture tiles across one exterior face `[u, v]`. */
   faceRepeat: [number, number];
+  /** Sand strips around the footprint: material id and texture placement. */
+  ground: Array<{ material: string; repeat: [number, number]; offset: [number, number] }>;
   /** Torches on stands at the entrance (flame positions). */
   entranceTorches: Vec3[];
   /** Wall sconces inside: flame position and the direction the flame faces. */
@@ -53,7 +55,7 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
   const manifest = textureManifest || ACTIVE_MANIFEST;
   
   // Setup materials
-  setupMaterials(scene, quality, manifest, ctx.faceRepeat);
+  setupMaterials(scene, quality, manifest, ctx.faceRepeat, ctx.ground);
   
   // Apply materials to surface groups
   applySurfaceMaterials(scene, surfaceGroups);
@@ -71,7 +73,13 @@ export function applyPyramidLook(ctx: PyramidLookContext): Scene {
   return scene;
 }
 
-function setupMaterials(scene: Scene, quality: "high" | "low", manifest: PyramidTextureManifest, faceRepeat: [number, number]): void {
+function setupMaterials(
+  scene: Scene,
+  quality: "high" | "low",
+  manifest: PyramidTextureManifest,
+  faceRepeat: [number, number],
+  ground: PyramidLookContext["ground"],
+): void {
   const tier = quality === "high" ? "1k" : "512";
   
   // Initialize textures if not present
@@ -130,7 +138,7 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
     // The exterior faces: weathered core courses tiled across each face
     pyramid_face: createMaterial(courses, "#ffffff" as Color, 1.0, 1.0, faceRepeat),
     // The open desert: sand ripples about 4 m per tile
-    sand_ground: createMaterial("sand", "#8794a6" as Color, 0.7, 1.0, [350, 350]),
+    ...Object.fromEntries(ground.map((g) => [g.material, createMaterial("sand", "#8794a6" as Color, 0.7, 1.0, g.repeat, g.offset)])),
     star: { color: "#000000" as Color, emissive: "#dfe8ff" as Color, emissive_intensity: 6, unlit: true },
     star_warm: { color: "#000000" as Color, emissive: "#ffe2b8" as Color, emissive_intensity: 5, unlit: true },
     

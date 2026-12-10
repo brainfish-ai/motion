@@ -436,20 +436,28 @@
       },
       "metalness": 0
     },
-    "sand_ground": {
+    "sand_ground_north": {
       "color": "#8794a6",
       "map": {
         "texture": "sand_albedo",
         "repeat": [
           350,
-          350
+          158.82500000000002
+        ],
+        "offset": [
+          0,
+          0.318
         ]
       },
       "normal_map": {
         "texture": "sand_normal",
         "repeat": [
           350,
-          350
+          158.82500000000002
+        ],
+        "offset": [
+          0,
+          0.318
         ]
       },
       "normal_scale": 0.7,
@@ -458,7 +466,128 @@
         "texture": "sand_roughness",
         "repeat": [
           350,
-          350
+          158.82500000000002
+        ],
+        "offset": [
+          0,
+          0.318
+        ]
+      },
+      "metalness": 0
+    },
+    "sand_ground_south": {
+      "color": "#8794a6",
+      "map": {
+        "texture": "sand_albedo",
+        "repeat": [
+          350,
+          158.825
+        ],
+        "offset": [
+          0,
+          0.143
+        ]
+      },
+      "normal_map": {
+        "texture": "sand_normal",
+        "repeat": [
+          350,
+          158.825
+        ],
+        "offset": [
+          0,
+          0.143
+        ]
+      },
+      "normal_scale": 0.7,
+      "roughness": 1,
+      "metallic_roughness_map": {
+        "texture": "sand_roughness",
+        "repeat": [
+          350,
+          158.825
+        ],
+        "offset": [
+          0,
+          0.143
+        ]
+      },
+      "metalness": 0
+    },
+    "sand_ground_west": {
+      "color": "#8794a6",
+      "map": {
+        "texture": "sand_albedo",
+        "repeat": [
+          158.825,
+          32.35
+        ],
+        "offset": [
+          0,
+          0.968
+        ]
+      },
+      "normal_map": {
+        "texture": "sand_normal",
+        "repeat": [
+          158.825,
+          32.35
+        ],
+        "offset": [
+          0,
+          0.968
+        ]
+      },
+      "normal_scale": 0.7,
+      "roughness": 1,
+      "metallic_roughness_map": {
+        "texture": "sand_roughness",
+        "repeat": [
+          158.825,
+          32.35
+        ],
+        "offset": [
+          0,
+          0.968
+        ]
+      },
+      "metalness": 0
+    },
+    "sand_ground_east": {
+      "color": "#8794a6",
+      "map": {
+        "texture": "sand_albedo",
+        "repeat": [
+          158.825,
+          32.35
+        ],
+        "offset": [
+          0.175,
+          0.968
+        ]
+      },
+      "normal_map": {
+        "texture": "sand_normal",
+        "repeat": [
+          158.825,
+          32.35
+        ],
+        "offset": [
+          0.175,
+          0.968
+        ]
+      },
+      "normal_scale": 0.7,
+      "roughness": 1,
+      "metallic_roughness_map": {
+        "texture": "sand_roughness",
+        "repeat": [
+          158.825,
+          32.35
+        ],
+        "offset": [
+          0.175,
+          0.968
         ]
       },
       "metalness": 0
@@ -43890,12 +44019,12 @@
         "receive_shadows": true
       }
     },
-    "sand": {
+    "sand_north": {
       "transform": {
         "position": [
           0,
           0,
-          -40
+          318.92
         ],
         "rotation": [
           -90,
@@ -43908,11 +44037,92 @@
           "plane": {
             "size": [
               1400,
-              1400
+              635.3000000000001
             ]
           }
         },
-        "material": "sand_ground",
+        "material": "sand_ground_north",
+        "cast_shadows": false,
+        "receive_shadows": true
+      }
+    },
+    "sand_south": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          -445.78
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              1400,
+              635.3
+            ]
+          }
+        },
+        "material": "sand_ground_south",
+        "cast_shadows": false,
+        "receive_shadows": true
+      }
+    },
+    "sand_west": {
+      "transform": {
+        "position": [
+          -382.35,
+          0,
+          -63.42999999999999
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              635.3,
+              129.4
+            ]
+          }
+        },
+        "material": "sand_ground_west",
+        "cast_shadows": false,
+        "receive_shadows": true
+      }
+    },
+    "sand_east": {
+      "transform": {
+        "position": [
+          382.35,
+          0,
+          -63.42999999999999
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              635.3,
+              129.4
+            ]
+          }
+        },
+        "material": "sand_ground_east",
         "cast_shadows": false,
         "receive_shadows": true
       }
