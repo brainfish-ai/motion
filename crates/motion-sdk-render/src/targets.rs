@@ -116,23 +116,20 @@ impl Targets {
             HDR_FORMAT,
             U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
         ));
-        let depth_tex = tex(
-            device,
-            "depth",
-            sw,
-            sh,
-            samples,
-            DEPTH_FORMAT,
-            if depth_sampled {
-                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING
-            } else {
-                U::RENDER_ATTACHMENT
-            } | if cfg!(all(not(target_arch = "wasm32"), feature = "path-trace")) {
-                U::COPY_SRC
-            } else {
-                U::empty()
-            },
-        );
+        #[cfg_attr(
+            not(all(not(target_arch = "wasm32"), feature = "path-trace")),
+            allow(unused_mut)
+        )]
+        let mut depth_usage = if depth_sampled {
+            U::RENDER_ATTACHMENT | U::TEXTURE_BINDING
+        } else {
+            U::RENDER_ATTACHMENT
+        };
+        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+        {
+            depth_usage |= U::COPY_SRC;
+        }
+        let depth_tex = tex(device, "depth", sw, sh, samples, DEPTH_FORMAT, depth_usage);
         let depth = depth_tex.create_view(&wgpu::TextureViewDescriptor::default());
         // A multisampled colour target (when `samples > 1`) and the
         // single-sample texture it resolves into.
