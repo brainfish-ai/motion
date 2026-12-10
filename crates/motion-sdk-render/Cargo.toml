@@ -65,6 +65,10 @@ xr = []
 # .ply/.splat loading and the splat pass. Opt-in: not in the default
 # browser bundles (see the `webgpu-splat` and `webgl-splat` bundles).
 splat = ["motion-sdk-spec/splat", "models"]
+# Progressive path tracing for physically accurate offline rendering with
+# global illumination, refraction, and realistic materials. Native/CLI only;
+# never included in browser bundles due to size and compute requirements.
+path-trace = ["models"]
 
 [lints]
 workspace = true
