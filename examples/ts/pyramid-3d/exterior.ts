@@ -1,6 +1,7 @@
 /**
  * The night exterior: the pyramid's four faces, the north entrance with its
- * gabled portal, steps and two torches, the sand and a star field.
+ * chevron of gabled beams set into the face, a terrace of blocks and two
+ * torches, the sand and a star field.
  *
  * The faces are single-sided triangles facing out, so from inside the
  * pyramid they vanish and the passages are all that is drawn.
@@ -16,8 +17,8 @@ const D2R = Math.PI / 180;
  */
 const DOOR = { half: 0.56, bottom: 2.4, top: 3.82 };
 
-/** Tiles of the course texture (3 blocks x 4 courses) across one face. */
-export const COURSE_TILE = { width: 6.6, height: 5.6 };
+/** Tiles of the course texture (8 uneven courses) across one face, in metres. */
+export const COURSE_TILE = { width: 12, height: 14 };
 
 export const ENTRANCE_TORCHES: Vec3[] = [
   [-1.7, 3.55, 1.15],
