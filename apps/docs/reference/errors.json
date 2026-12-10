@@ -537,6 +537,69 @@
     "severity": "warning",
     "suggested_fix": "name two different nodes"
   },
+  "shader_graph_cycle": {
+    "description": "A shader graph contains a dependency cycle (node A depends on B which depends on A).",
+    "message": "nodes depend on each other in a loop",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"a\": {\"math\": {\"add\": {\"a\": \"b\", \"b\": \"b\"}}}, \"b\": {\"math\": {\"mul\": {\"a\": \"a\", \"b\": \"a\"}}}, \"out\": {\"output\": {\"base_color\": \"a\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "break the loop: no node may read itself, directly or through other nodes"
+  },
+  "shader_graph_dangling_ref": {
+    "description": "A shader graph node references another node that doesn't exist.",
+    "message": "`out` reads node `nonexistent`, which does not exist",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/out",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"output\": {\"base_color\": \"nonexistent\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "add a node `nonexistent` or point `out` at an existing node"
+  },
+  "shader_graph_empty": {
+    "description": "A shader graph has an empty `nodes` map.",
+    "message": "the shader graph has no nodes",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {}}}}}",
+    "severity": "error",
+    "suggested_fix": "add \"out\": {\"output\": {\"base_color\": \"<node id>\"}} wiring nodes to material properties"
+  },
+  "shader_graph_invalid": {
+    "description": "A shader graph node doesn't read: an unknown node kind, field or input, a bad node id or a non-hex ramp colour. The path points at the field.",
+    "message": "expected one key of input, math, noise, color, texture, fresnel, output",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/n",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"n\": {\"blur\": {}}, \"out\": {\"output\": {\"base_color\": \"n\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "use one node shape per id, e.g. {\"input\": \"uv\"}, {\"math\": {\"add\": {\"a\": \"x\", \"b\": \"y\"}}} or {\"output\": {\"base_color\": \"x\"}} (docs/features/shader-graphs)"
+  },
+  "shader_graph_no_output": {
+    "description": "A shader graph is missing the required `out` node.",
+    "message": "the shader graph has no \"out\" node",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}}}}}}",
+    "severity": "error",
+    "suggested_fix": "add \"out\": {\"output\": {\"base_color\": \"<node id>\"}} wiring nodes to material properties"
+  },
+  "shader_graph_out_not_output": {
+    "description": "The `out` node in a shader graph must be an `output` node type.",
+    "message": "\"out\" must be an output node",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/out",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"input\": \"time\"}}}}}}",
+    "severity": "error",
+    "suggested_fix": "give this node another id and make \"out\" an {\"output\": {...}} node"
+  },
+  "shader_graph_type_mismatch": {
+    "description": "A shader graph node input expects a different type than what it receives (e.g., noise reading a float coordinate).",
+    "message": "`bad` takes a vec2 but `time` is a float",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/bad",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}, \"bad\": {\"noise\": {\"value\": {\"coord\": \"time\"}}}, \"out\": {\"output\": {\"roughness\": \"bad\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "connect a vec2 node to `bad` (e.g. noise or math for a float, position for a vec3)"
+  },
   "shots_length": {
     "description": "The shots' total differs from the timeline's duration.",
     "message": "shots last 2.000s but the timeline is 5s (the last shot holds its end frame)",

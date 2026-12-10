@@ -820,6 +820,45 @@ export type Color = `#${string}`;
 export type ColorManagement = "linear" | "legacy";
 
 /**
+ * Color operation variants.
+ */
+export type ColorOp = {
+  /**
+   * Gradient lookup: sample a color from an array.
+   */
+  ramp: {
+    /**
+     * Color stops to interpolate between.
+     */
+    colors: Color[];
+    /**
+     * Position in the gradient 0..1 (float node id).
+     */
+    t: string;
+  };
+  hsv?: never;
+} | {
+  /**
+   * Convert HSV to RGB.
+   */
+  hsv: {
+    /**
+     * Hue 0..1 (float node id).
+     */
+    h: string;
+    /**
+     * Saturation 0..1 (float node id).
+     */
+    s: string;
+    /**
+     * Value/brightness 0..1 (float node id).
+     */
+    v: string;
+  };
+  ramp?: never;
+};
+
+/**
  * One constraint on a node; a node's `constrain` list applies in order,
  * after its parents' and after any IK that moves it.
  */
@@ -1420,6 +1459,25 @@ export type Font = "inter" | "inter_bold" | "space_grotesk" | "jetbrains_mono" |
 export type Framing = "contain" | "cover";
 
 /**
+ * Fresnel effect parameters.
+ */
+export interface FresnelParams {
+  /**
+   * Surface normal (vec3 node id).
+   */
+  normal: string;
+  /**
+   * Edge sharpness (higher = sharper rim).
+   * @default 5
+   */
+  power?: number;
+  /**
+   * View direction (vec3 node id).
+   */
+  view_dir: string;
+}
+
+/**
  * Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
  */
 export type Geometry = {
@@ -1932,6 +1990,18 @@ export interface Ik {
    */
   target: string;
 }
+
+/**
+ * Built-in input types.
+ *
+ * - `"uv"`: UV coordinates (vec2).
+ * - `"position"`: World position (vec3).
+ * - `"normal"`: Surface normal in world space (vec3).
+ * - `"time"`: Time in seconds (float).
+ * - `"view_dir"`: Normalized view direction (vec3).
+ * - `"vertex_color"`: Vertex color from geometry (vec4: rgba).
+ */
+export type InputKind = "uv" | "position" | "normal" | "time" | "view_dir" | "vertex_color";
 
 /**
  * One instance's transform (and optional tint).
@@ -2599,6 +2669,12 @@ export interface Material {
    */
   roughness?: number | null;
   /**
+   * Procedural shader node graph that generates material properties
+   * at runtime. Overrides color, roughness, metalness, emissive and
+   * alpha when connected.
+   */
+  shader_graph?: ShaderGraph | null;
+  /**
    * Lighting model: `pbr` (default), `flat` (faceted matte, like
    * three.js flatShading) or `toon` (banded matte).
    */
@@ -2667,6 +2743,206 @@ export interface Material {
  * Curated, tuned material looks.
  */
 export type MaterialPreset = "matte_clay" | "glossy_plastic" | "chrome" | "brushed_metal" | "gold" | "glass" | "frosted_glass" | "ceramic" | "velvet" | "neon" | "holographic" | "toon" | "gravel" | "rock" | "weathered_paint" | "stucco";
+
+/**
+ * Math operation variants.
+ */
+export type MathOp = {
+  /**
+   * Add two values.
+   */
+  add: {
+    /**
+     * First input (node id).
+     */
+    a: string;
+    /**
+     * Second input (node id).
+     */
+    b: string;
+  };
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+  component?: never;
+} | {
+  /**
+   * Multiply two values.
+   */
+  mul: {
+    /**
+     * First input (node id).
+     */
+    a: string;
+    /**
+     * Second input (node id).
+     */
+    b: string;
+  };
+  add?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+  component?: never;
+} | {
+  /**
+   * Linear interpolation between a and b.
+   */
+  mix: {
+    /**
+     * Start value (node id).
+     */
+    a: string;
+    /**
+     * End value (node id).
+     */
+    b: string;
+    /**
+     * Blend factor 0..1 (node id).
+     */
+    t: string;
+  };
+  add?: never;
+  mul?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+  component?: never;
+} | {
+  /**
+   * Clamp a value between min and max.
+   */
+  clamp: {
+    /**
+     * Maximum value.
+     * @default 1
+     */
+    max?: number;
+    /**
+     * Minimum value.
+     * @default 0
+     */
+    min?: number;
+    /**
+     * Input value (node id).
+     */
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+  component?: never;
+} | {
+  /**
+   * Smooth hermite interpolation.
+   */
+  smoothstep: {
+    /**
+     * Lower edge (node id).
+     */
+    edge0: string;
+    /**
+     * Upper edge (node id).
+     */
+    edge1: string;
+    /**
+     * Input value (node id).
+     */
+    x: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  remap?: never;
+  sin?: never;
+  component?: never;
+} | {
+  /**
+   * Remap from one range to another.
+   */
+  remap: {
+    /**
+     * Source range maximum.
+     * @default 1
+     */
+    from_max?: number;
+    /**
+     * Source range minimum.
+     * @default 0
+     */
+    from_min?: number;
+    /**
+     * Target range maximum.
+     * @default 1
+     */
+    to_max?: number;
+    /**
+     * Target range minimum.
+     * @default 0
+     */
+    to_min?: number;
+    /**
+     * Input value (node id).
+     */
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  sin?: never;
+  component?: never;
+} | {
+  /**
+   * Sine function.
+   */
+  sin: {
+    /**
+     * Input angle (node id).
+     */
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  component?: never;
+} | {
+  /**
+   * One component of a vector as a float, e.g. the height (`y`) of
+   * `position`.
+   */
+  component: {
+    /**
+     * Component to take.
+     */
+    axis: VectorAxis;
+    /**
+     * Input vector (node id).
+     */
+    value: string;
+  };
+  add?: never;
+  mul?: never;
+  mix?: never;
+  clamp?: never;
+  smoothstep?: never;
+  remap?: never;
+  sin?: never;
+};
 
 /**
  * A primitive mesh with a material.
@@ -2977,6 +3253,123 @@ export interface Node {
 }
 
 /**
+ * Noise function variants.
+ */
+export type NoiseKind = {
+  /**
+   * Fast blocky value noise.
+   */
+  value: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
+    coord: string;
+    /**
+     * Noise frequency multiplier.
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Random seed for variation.
+     *
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  perlin?: never;
+  voronoi?: never;
+  fbm?: never;
+} | {
+  /**
+   * Smooth gradient Perlin noise.
+   */
+  perlin: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
+    coord: string;
+    /**
+     * Noise frequency multiplier.
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Random seed for variation.
+     *
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  voronoi?: never;
+  fbm?: never;
+} | {
+  /**
+   * Cellular Voronoi patterns.
+   */
+  voronoi: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
+    coord: string;
+    /**
+     * Pattern frequency multiplier.
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Random seed for variation.
+     *
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  perlin?: never;
+  fbm?: never;
+} | {
+  /**
+   * Fractal Brownian Motion (layered detail).
+   */
+  fbm: {
+    /**
+     * Coordinate input (vec2 or vec3 node id).
+     */
+    coord: string;
+    /**
+     * Number of noise layers (more = more detail).
+     *
+     * Range: min 0.
+     * Integer.
+     * @default 4
+     */
+    octaves?: number;
+    /**
+     * Noise frequency multiplier.
+     * @default 1
+     */
+    scale?: number;
+    /**
+     * Random seed for variation.
+     *
+     * Range: min 0.
+     * Integer.
+     * @default 0
+     */
+    seed?: number;
+  };
+  value?: never;
+  perlin?: never;
+  voronoi?: never;
+};
+
+/**
  * A silhouette outline (inverted hull), in world units.
  */
 export interface Outline {
@@ -2991,6 +3384,36 @@ export interface Outline {
    * @default 0.03
    */
   width?: number;
+}
+
+/**
+ * Material property connections for shader graph output node.
+ */
+export interface OutputConnections {
+  /**
+   * Opacity, 0..1 (float node id).
+   */
+  alpha?: string | null;
+  /**
+   * Base color / albedo (vec3 or vec4 node id).
+   */
+  base_color?: string | null;
+  /**
+   * Emissive glow color (vec3 or vec4 node id).
+   */
+  emissive?: string | null;
+  /**
+   * Metalness, 0..1 (float node id).
+   */
+  metalness?: string | null;
+  /**
+   * Perturbed surface normal (vec3 node id, not yet implemented).
+   */
+  normal?: string | null;
+  /**
+   * Surface roughness, 0..1 (float node id).
+   */
+  roughness?: string | null;
 }
 
 /**
@@ -3625,6 +4048,98 @@ export interface Scramble {
  * - `"pointer_y"`: Vertical pointer position over the canvas.
  */
 export type ScrubSource = "scroll" | "pointer_x" | "pointer_y";
+
+/**
+ * Color operations.
+ */
+export interface ShaderColor {
+  /**
+   * Color operation (ramp or hsv).
+   */
+  color: ColorOp;
+}
+
+/**
+ * Fresnel effect (view-dependent rim).
+ */
+export interface ShaderFresnel {
+  /**
+   * Fresnel parameters (normal, view_dir, power).
+   */
+  fresnel: FresnelParams;
+}
+
+/**
+ * A procedural shader node graph that generates material properties.
+ * Nodes are id-keyed: a minimal graph is `{"nodes": {"out": {"output": {"base_color": "in"}}}}`,
+ * where `"in"` refers to a node id.
+ */
+export interface ShaderGraph {
+  /**
+   * Nodes keyed by id (letters, digits and `_`). At least `"out"` with
+   * an `output` node is required.
+   */
+  nodes?: { [id: string]: ShaderNode };
+}
+
+/**
+ * Built-in inputs available to shaders.
+ */
+export interface ShaderInput {
+  /**
+   * Built-in input source (uv, position, normal, time, view_dir, vertex_color).
+   */
+  input: InputKind;
+}
+
+/**
+ * Math operations.
+ */
+export interface ShaderMath {
+  /**
+   * Math operation (add, mul, mix, sin, etc.).
+   */
+  math: MathOp;
+}
+
+/**
+ * A single node in the shader graph.
+ */
+export type ShaderNode = ShaderInput | ShaderMath | ShaderNoise | ShaderColor | ShaderTexture | ShaderFresnel | ShaderOutput;
+
+/**
+ * Noise functions.
+ */
+export interface ShaderNoise {
+  /**
+   * Noise function variant (value, perlin, voronoi, or fbm).
+   */
+  noise: NoiseKind;
+}
+
+/**
+ * Output connections: what the graph produces.
+ */
+export interface ShaderOutput {
+  /**
+   * Material property connections (base_color, roughness, metalness, emissive, normal, alpha).
+   */
+  output: OutputConnections;
+}
+
+/**
+ * Sample a texture.
+ */
+export interface ShaderTexture {
+  /**
+   * Scene texture name to sample from.
+   */
+  texture: string;
+  /**
+   * UV coordinate input node id (vec2).
+   */
+  uv: string;
+}
 
 /**
  * How a material responds to light.
@@ -5596,6 +6111,11 @@ export type Trigger = {
   event?: never;
   overlap?: never;
 };
+
+/**
+ * A vector component.
+ */
+export type VectorAxis = "x" | "y" | "z" | "w";
 
 /**
  * Waves and reflections for a water (or wet, mirror-like) surface.
