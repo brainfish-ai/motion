@@ -42480,20 +42480,20 @@
             "contours": [
               [
                 [
-                  -1.25,
-                  2.161224247966879
+                  -0.56,
+                  2.4
                 ],
                 [
-                  -1.25,
-                  5.848018553322142
+                  -0.56,
+                  3.82
                 ],
                 [
-                  1.25,
-                  5.848018553322142
+                  0.56,
+                  3.82
                 ],
                 [
-                  1.25,
-                  2.161224247966879
+                  0.56,
+                  2.4
                 ]
               ]
             ],
@@ -42649,137 +42649,229 @@
         "receive_shadows": true
       }
     },
-    "portal_jamb_w": {
+    "portal_jamb_w0": {
+      "parent": "pyramid_face_north",
       "transform": {
         "position": [
-          -1.7,
-          3.2,
-          -0.7
-        ],
-        "rotation": [
-          0,
-          0,
-          0
+          -1.33,
+          0.55,
+          -0.24
         ],
         "scale": [
-          0.9,
-          3,
-          2.2
+          1.54,
+          1.9,
+          0.72
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_0",
         "cast_shadows": true,
         "receive_shadows": true
       }
     },
-    "portal_jamb_e": {
+    "portal_jamb_e0": {
+      "parent": "pyramid_face_north",
       "transform": {
         "position": [
-          1.7,
-          3.2,
-          -0.7
-        ],
-        "rotation": [
-          0,
-          0,
-          0
+          1.33,
+          0.55,
+          -0.22999999999999998
         ],
         "scale": [
-          0.9,
-          3,
-          2.2
+          1.54,
+          1.9,
+          0.74
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_2",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "portal_jamb_w1": {
+      "parent": "pyramid_face_north",
+      "transform": {
+        "position": [
+          -1.33,
+          2.66,
+          -0.21999999999999997
+        ],
+        "scale": [
+          1.54,
+          2.32,
+          0.76
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {}
+        },
+        "material": "limestone_1",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "portal_jamb_e1": {
+      "parent": "pyramid_face_north",
+      "transform": {
+        "position": [
+          1.33,
+          2.66,
+          -0.25
+        ],
+        "scale": [
+          1.54,
+          2.32,
+          0.7
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {}
+        },
+        "material": "limestone_3",
         "cast_shadows": true,
         "receive_shadows": true
       }
     },
     "portal_lintel": {
+      "parent": "pyramid_face_north",
       "transform": {
         "position": [
           0,
-          4.949999999999999,
-          -1.4
-        ],
-        "rotation": [
-          0,
-          0,
-          0
+          4.32,
+          0.05
         ],
         "scale": [
-          3.8,
-          0.7,
-          2.4
+          4.6000000000000005,
+          1.0000000000000004,
+          0.30000000000000004
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_1",
         "cast_shadows": true,
         "receive_shadows": true
       }
     },
-    "portal_gable_w": {
+    "portal_chevron_lower_w": {
+      "parent": "pyramid_face_north",
       "transform": {
         "position": [
-          -1.1,
-          6.1499999999999995,
-          -2
+          -1.8385066634855471,
+          7.062690263247694,
+          -0.22499999999999998
         ],
         "rotation": [
           0,
           0,
-          36
+          40
         ],
         "scale": [
-          3,
-          0.75,
-          2.6
+          4.8,
+          1.4,
+          0.75
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_2",
         "cast_shadows": true,
         "receive_shadows": true
       }
     },
-    "portal_gable_e": {
+    "portal_chevron_lower_e": {
+      "parent": "pyramid_face_north",
       "transform": {
         "position": [
-          1.1,
-          6.1499999999999995,
-          -2
+          1.8385066634855471,
+          7.062690263247694,
+          -0.22499999999999998
         ],
         "rotation": [
           0,
           0,
-          -36
+          -40
         ],
         "scale": [
-          3,
-          0.75,
-          2.6
+          4.8,
+          1.4,
+          0.75
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_2",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "portal_chevron_upper_w": {
+      "parent": "pyramid_face_north",
+      "transform": {
+        "position": [
+          -2.5279466622926274,
+          8.572833077461455,
+          -0.27
+        ],
+        "rotation": [
+          0,
+          0,
+          40
+        ],
+        "scale": [
+          6.6,
+          1.8,
+          0.6599999999999999
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {}
+        },
+        "material": "limestone_3",
+        "cast_shadows": true,
+        "receive_shadows": true
+      }
+    },
+    "portal_chevron_upper_e": {
+      "parent": "pyramid_face_north",
+      "transform": {
+        "position": [
+          2.5279466622926274,
+          8.572833077461455,
+          -0.27
+        ],
+        "rotation": [
+          0,
+          0,
+          -40
+        ],
+        "scale": [
+          6.6,
+          1.8,
+          0.6599999999999999
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {}
+        },
+        "material": "limestone_3",
         "cast_shadows": true,
         "receive_shadows": true
       }
@@ -42787,26 +42879,26 @@
     "entrance_step_0": {
       "transform": {
         "position": [
-          0,
+          -0.11433237814344466,
           0.25,
-          4.5
+          4
         ],
         "rotation": [
           0,
-          0,
+          0.09782861522398889,
           0
         ],
         "scale": [
-          5.2,
+          7.6,
           0.5,
-          1.1999999999999997
+          1
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_0",
         "cast_shadows": true,
         "receive_shadows": true
       }
@@ -42814,26 +42906,26 @@
     "entrance_step_1": {
       "transform": {
         "position": [
-          0,
+          -0.18600672855973244,
           0.5,
-          3.3000000000000003
+          3
         ],
         "rotation": [
           0,
-          0,
+          -1.390931413276121,
           0
         ],
         "scale": [
-          4.9,
+          6.6,
           1,
-          1.2000000000000002
+          1
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_1",
         "cast_shadows": true,
         "receive_shadows": true
       }
@@ -42841,26 +42933,26 @@
     "entrance_step_2": {
       "transform": {
         "position": [
-          0,
+          -0.23374658613465726,
           0.75,
-          2.1
+          2
         ],
         "rotation": [
           0,
-          0,
+          0.490489176241681,
           0
         ],
         "scale": [
-          4.6000000000000005,
+          5.6,
           1.5,
-          1.2000000000000002
+          1
         ]
       },
       "mesh": {
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_2",
         "cast_shadows": true,
         "receive_shadows": true
       }
@@ -42868,17 +42960,17 @@
     "entrance_step_3": {
       "transform": {
         "position": [
-          0,
+          0.034047933761030436,
           1,
           0.75
         ],
         "rotation": [
           0,
-          0,
+          -1.470134606352076,
           0
         ],
         "scale": [
-          4.300000000000001,
+          4.6,
           2,
           1.5
         ]
@@ -42887,7 +42979,7 @@
         "geometry": {
           "box": {}
         },
-        "material": "limestone",
+        "material": "limestone_3",
         "cast_shadows": true,
         "receive_shadows": true
       }
@@ -42895,9 +42987,9 @@
     "entrance_torch_0_pole": {
       "transform": {
         "position": [
-          -1.9,
+          -1.7,
           2.7,
-          0.75
+          1.15
         ]
       },
       "mesh": {
@@ -42915,9 +43007,9 @@
     "entrance_torch_0_bowl": {
       "transform": {
         "position": [
-          -1.9,
+          -1.7,
           3.45,
-          0.75
+          1.15
         ],
         "rotation": [
           180,
@@ -42939,9 +43031,9 @@
     "entrance_torch_0_flame": {
       "transform": {
         "position": [
-          -1.9,
+          -1.7,
           3.63,
-          0.75
+          1.15
         ]
       },
       "mesh": {
@@ -42960,9 +43052,9 @@
     "entrance_torch_0_embers": {
       "transform": {
         "position": [
-          -1.9,
+          -1.7,
           3.75,
-          0.75
+          1.15
         ]
       },
       "particles": {
@@ -42997,9 +43089,9 @@
     "entrance_torch_1_pole": {
       "transform": {
         "position": [
-          1.9,
+          1.7,
           2.7,
-          0.75
+          1.15
         ]
       },
       "mesh": {
@@ -43017,9 +43109,9 @@
     "entrance_torch_1_bowl": {
       "transform": {
         "position": [
-          1.9,
+          1.7,
           3.45,
-          0.75
+          1.15
         ],
         "rotation": [
           180,
@@ -43041,9 +43133,9 @@
     "entrance_torch_1_flame": {
       "transform": {
         "position": [
-          1.9,
+          1.7,
           3.63,
-          0.75
+          1.15
         ]
       },
       "mesh": {
@@ -43062,9 +43154,9 @@
     "entrance_torch_1_embers": {
       "transform": {
         "position": [
-          1.9,
+          1.7,
           3.75,
-          0.75
+          1.15
         ]
       },
       "particles": {
@@ -50916,7 +51008,7 @@
           "position": [
             0,
             3.8,
-            0.95
+            1.3499999999999999
           ],
           "color": "#ffab66",
           "intensity": 3,

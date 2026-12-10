@@ -10,15 +10,18 @@ import { PYRAMID, WORLD_LAYOUT } from "./world-layout.ts";
 
 const D2R = Math.PI / 180;
 
-/** Entrance hole in the north face: half width and floor/top heights. */
-const DOOR = { half: 1.25, bottom: 1.7, top: 4.6 };
+/**
+ * The doorway in face coordinates (metres across, and up the slope from the
+ * base): just larger than the Descending Passage where it meets the face.
+ */
+const DOOR = { half: 0.56, bottom: 2.4, top: 3.82 };
 
 /** Tiles of the course texture (3 blocks x 4 courses) across one face. */
 export const COURSE_TILE = { width: 6.6, height: 5.6 };
 
 export const ENTRANCE_TORCHES: Vec3[] = [
-  [-1.9, 3.55, 0.75],
-  [1.9, 3.55, 0.75],
+  [-1.7, 3.55, 1.15],
+  [1.7, 3.55, 1.15],
 ];
 
 function rng(seed: number): () => number {
@@ -41,12 +44,11 @@ export function buildExterior(): { nodes: Record<string, Node>; faceRepeat: [num
   const sides = ["north", "east", "south", "west"];
   sides.forEach((side, k) => {
     nodes[`pyramid_${side}`] = { parent: "pyramid", transform: { rotation: [0, k * 90, 0] } };
-    const v = (y: number) => (y * slant) / height;
     const hole: [number, number][] = [
-      [-DOOR.half, v(DOOR.bottom)],
-      [-DOOR.half, v(DOOR.top)],
-      [DOOR.half, v(DOOR.top)],
-      [DOOR.half, v(DOOR.bottom)],
+      [-DOOR.half, DOOR.bottom],
+      [-DOOR.half, DOOR.top],
+      [DOOR.half, DOOR.top],
+      [DOOR.half, DOOR.bottom],
     ];
     nodes[`pyramid_face_${side}`] = {
       parent: `pyramid_${side}`,
@@ -69,27 +71,69 @@ export function buildExterior(): { nodes: Record<string, Node>; faceRepeat: [num
     };
   });
 
-  // Portal: jambs, lintel and the two gable slabs leaning on each other.
+  // The entrance, built in the north face's own frame (x across, y up the
+  // slope, z out of the face) so it is part of the masonry rather than a
+  // porch on it: great jamb blocks and a lintel framing the mouth of the
+  // Descending Passage, and above them two pairs of gabled beams leaning on
+  // each other, the chevron, the upper pair set back behind the lower. Nothing
+  // stands more than 0.2 m proud of the courses. Blocks run 0.6 m back into
+  // the face, which is drawn from outside only, so from inside nothing shows.
   const ez = entrance.z;
+  const back = -0.6;
+  const block = (id: string, x0: number, x1: number, y0: number, y1: number, z1: number, z0 = back, material = "limestone") => {
+    nodes[id] = {
+      parent: "pyramid_face_north",
+      transform: { position: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], scale: [x1 - x0, y1 - y0, z1 - z0] },
+      mesh: { geometry: { box: {} }, material, cast_shadows: true, receive_shadows: true },
+    };
+  };
+  const jambOuter = 2.1;
+  const jambCourses = [-0.4, 1.5, DOOR.top];
+  for (let c = 0; c < 2; c++) {
+    block(`portal_jamb_w${c}`, -jambOuter, -DOOR.half, jambCourses[c], jambCourses[c + 1], 0.12 + 0.04 * c, back, `limestone_${c}`);
+    block(`portal_jamb_e${c}`, DOOR.half, jambOuter, jambCourses[c], jambCourses[c + 1], 0.14 - 0.04 * c, back, `limestone_${2 + c}`);
+  }
+  // The lintel sits forward of the passage roof only, so it never hangs
+  // into the passage where the roof slopes back up the face.
+  const lintelTop = DOOR.top + 1.0;
+  block("portal_lintel", -jambOuter - 0.2, jambOuter + 0.2, DOOR.top, lintelTop, 0.2, -0.1, "limestone_1");
+  const pitch = 40;
+  const [cs, sn] = [Math.cos(pitch * D2R), Math.sin(pitch * D2R)];
+  const pair = (id: string, length: number, thick: number, apex: number, z1: number, material: string) => {
+    for (const side of [-1, 1]) {
+      const cx = side * (length / 2) * cs;
+      const cy = apex - (length / 2) * sn;
+      nodes[`${id}_${side < 0 ? "w" : "e"}`] = {
+        parent: "pyramid_face_north",
+        transform: { position: [cx, cy, (z1 + back) / 2], rotation: [0, 0, -side * pitch], scale: [length, thick, z1 - back] },
+        mesh: { geometry: { box: {} }, material, cast_shadows: true, receive_shadows: true },
+      };
+    }
+  };
+  const lower = { length: 4.8, thick: 1.4 };
+  const upper = { length: 6.6, thick: 1.8 };
+  const apex = lintelTop + lower.thick / 2 + lower.length * sn;
+  pair("portal_chevron_lower", lower.length, lower.thick, apex, 0.15, "limestone_2");
+  pair("portal_chevron_upper", upper.length, upper.thick, apex + (lower.thick + upper.thick) / 2 / cs, 0.06, "limestone_3");
+
   const box = (id: string, size: Vec3, position: Vec3, rotation: Vec3 = [0, 0, 0], material = "limestone") => {
     nodes[id] = {
       transform: { position, rotation, scale: size },
       mesh: { geometry: { box: {} }, material, cast_shadows: true, receive_shadows: true },
     };
   };
-  box("portal_jamb_w", [0.9, 3.0, 2.2], [-(DOOR.half + 0.45), DOOR.bottom + 1.5, ez - 0.7]);
-  box("portal_jamb_e", [0.9, 3.0, 2.2], [DOOR.half + 0.45, DOOR.bottom + 1.5, ez - 0.7]);
-  box("portal_lintel", [3.8, 0.7, 2.4], [0, DOOR.top + 0.35, ez - 1.4]);
-  box("portal_gable_w", [3.0, 0.75, 2.6], [-1.1, DOOR.top + 1.55, ez - 2.0], [0, 0, 36]);
-  box("portal_gable_e", [3.0, 0.75, 2.6], [1.1, DOOR.top + 1.55, ez - 2.0], [0, 0, -36]);
 
-  // Steps up to the entrance platform (top at the passage floor).
+  // A broad terrace of rough blocks up to the threshold (top at the passage
+  // floor), each course laid a little off square.
   const rise = entrance.y / 4;
+  const terrace = rng(91);
   for (let i = 0; i < 4; i++) {
     const top = rise * (i + 1);
-    const z0 = i === 3 ? ez : ez + 1.5 + 1.2 * (2 - i);
-    const z1 = i === 3 ? ez + 1.5 : z0 + 1.2;
-    box(`entrance_step_${i}`, [5.2 - i * 0.3, top, z1 - z0], [0, top / 2, (z0 + z1) / 2]);
+    const z0 = i === 3 ? ez : ez + 1.5 + 1.0 * (2 - i);
+    const z1 = i === 3 ? ez + 1.5 : z0 + 1.0;
+    const shift = (terrace() - 0.5) * 0.5;
+    const yaw = (terrace() - 0.5) * 3;
+    box(`entrance_step_${i}`, [4.6 + (3 - i) * 1.0, top, z1 - z0], [shift, top / 2, (z0 + z1) / 2], [0, yaw, 0], `limestone_${i}`);
   }
 
   // Torches on stands either side of the entrance.
