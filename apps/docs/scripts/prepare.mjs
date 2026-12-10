@@ -24,7 +24,7 @@ cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/fonts"), path.join(p
 // Demos load glTF models from /models/ (the physics hand), like the playground, which serves the same folder.
 cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/models"), path.join(pub, "models"), { recursive: true })
 // The asset library page shows each asset's committed thumbnail from /library/.
-cpSync(path.join(repoRoot, "assets/library"), path.join(pub, "library"), { recursive: true, filter: (f) => !f.endsWith(".json") })
+cpSync(path.join(repoRoot, "assets/library"), path.join(pub, "library"), { recursive: true, filter: (f) => !/\.(json|md)$/.test(f) })
 
 // Website analytics client, tree-shaken (see lib/posthog-entry.mjs).
 await build({

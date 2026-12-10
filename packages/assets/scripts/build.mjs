@@ -43,6 +43,7 @@ for (const a of index.assets) {
 }
 rmSync(tmp, { recursive: true, force: true })
 copyFileSync(path.join(library, "index.json"), path.join(dist, "index.json"))
+copyFileSync(path.join(library, "LICENSE.md"), path.join(dist, "LICENSE.md"))
 copyFileSync(path.join(repo, "LICENSE-MIT"), path.join(pkg, "LICENSE-MIT"))
 copyFileSync(path.join(repo, "LICENSE-APACHE"), path.join(pkg, "LICENSE-APACHE"))
 copyFileSync(path.join(repo, "THIRD_PARTY.md"), path.join(pkg, "THIRD_PARTY.md"))
