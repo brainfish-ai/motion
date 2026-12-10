@@ -3733,61 +3733,66 @@ impl MeshPass {
                     None => 0.0,
                 };
             }
-            #[allow(unused_mut)]
-            let mut draws = vec![(mesh_idx, mat)];
+            let cast_shadows = mesh.cast_shadows;
+            let item = |mesh_idx: u32, mat: ResolvedMat, instances| Item {
+                node: i as u32,
+                mesh: mesh_idx,
+                material: mat.index,
+                transparent: mat.transparent,
+                variant: mat.variant,
+                shadow_flags: flags + f32::from(u8::from(cast_shadows && !mat.transparent)),
+                interactive: node.interactive,
+                water: mat.water,
+                clip: crate::clip::find(scene, graph, i),
+                #[cfg(feature = "stylise")]
+                overlay: overlay_of(scene, graph, i),
+                instances,
+                #[cfg(feature = "text3d")]
+                glyphs: None,
+                batch: NO_BATCH,
+            };
+            #[cfg(not(feature = "model-materials"))]
+            self.items.push(item(mesh_idx, mat, instances));
             #[cfg(feature = "model-materials")]
-            if mesh.material.is_none() {
-                let shared = own_cache.iter().find(|(b, _)| *b == mesh_idx);
-                let groups = match shared {
-                    Some((_, g)) => g.clone(),
-                    None => self.own_groups(device, queue, mesh_idx, &mesh.geometry, &mats),
-                };
-                if !groups.is_empty() {
-                    if self.meshes[mesh_idx as usize].owned {
-                        // A posed model: the deform uploads into the shared
-                        // vertex buffer through its first group.
-                        if groups[0].0 != mesh_idx {
-                            for d in &mut self.deforms {
-                                if d.mesh == mesh_idx {
-                                    d.mesh = groups[0].0;
+            {
+                let mut draws = vec![(mesh_idx, mat)];
+                if mesh.material.is_none() {
+                    let shared = own_cache.iter().find(|(b, _)| *b == mesh_idx);
+                    let groups = match shared {
+                        Some((_, g)) => g.clone(),
+                        None => self.own_groups(device, queue, mesh_idx, &mesh.geometry, &mats),
+                    };
+                    if !groups.is_empty() {
+                        if self.meshes[mesh_idx as usize].owned {
+                            // A posed model: the deform uploads into the shared
+                            // vertex buffer through its first group.
+                            if groups[0].0 != mesh_idx {
+                                for d in &mut self.deforms {
+                                    if d.mesh == mesh_idx {
+                                        d.mesh = groups[0].0;
+                                    }
                                 }
+                                used[mesh_idx as usize] = false;
                             }
-                            used[mesh_idx as usize] = false;
+                        } else if shared.is_none() {
+                            own_cache.push((mesh_idx, groups.clone()));
                         }
-                    } else if shared.is_none() {
-                        own_cache.push((mesh_idx, groups.clone()));
+                        used.resize(self.meshes.len(), false);
+                        for &(m, _) in &groups {
+                            used[m as usize] = true;
+                        }
+                        draws = groups;
                     }
-                    used.resize(self.meshes.len(), false);
-                    for &(m, _) in &groups {
-                        used[m as usize] = true;
-                    }
-                    draws = groups;
                 }
-            }
-            let last = draws.len() - 1;
-            for (k, (mesh_idx, mat)) in draws.into_iter().enumerate() {
-                let cast = f32::from(u8::from(mesh.cast_shadows && !mat.transparent));
-                self.items.push(Item {
-                    node: i as u32,
-                    mesh: mesh_idx,
-                    material: mat.index,
-                    transparent: mat.transparent,
-                    variant: mat.variant,
-                    shadow_flags: flags + cast,
-                    interactive: node.interactive,
-                    water: mat.water,
-                    clip: crate::clip::find(scene, graph, i),
-                    #[cfg(feature = "stylise")]
-                    overlay: overlay_of(scene, graph, i),
-                    instances: if k == last {
+                let last = draws.len() - 1;
+                for (k, (mesh_idx, mat)) in draws.into_iter().enumerate() {
+                    let instances = if k == last {
                         std::mem::take(&mut instances)
                     } else {
                         instances.clone()
-                    },
-                    #[cfg(feature = "text3d")]
-                    glyphs: None,
-                    batch: NO_BATCH,
-                });
+                    };
+                    self.items.push(item(mesh_idx, mat, instances));
+                }
             }
         }
         #[cfg(feature = "text3d")]
