@@ -345,6 +345,75 @@ fn contact_shadows_ground_their_props() {
     );
 }
 
+/// `examples/film-staging.json`, which uses every staging helper and
+/// finish, with its rain's `wet_surfaces` set.
+fn staging(surfaces: &str) -> Scene {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/film-staging.json");
+    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    v["nodes"]["street_rain"]["weather"]["rain"]["wet_surfaces"] = json!(surfaces);
+    serde_json::from_value(v).unwrap()
+}
+
+#[test]
+fn every_staging_helper_validates_and_renders() {
+    for surfaces in ["up", "all"] {
+        let s = staging(surfaces);
+        let report = motion_sdk_spec::validate_scene(&s, motion_sdk_spec::Mode::Final);
+        let codes: Vec<&str> = report.issues.iter().map(|i| i.code.as_str()).collect();
+        let expected: &[&str] = if surfaces == "all" {
+            &["wet_everywhere"]
+        } else {
+            &[]
+        };
+        assert_eq!(codes, expected, "{surfaces}: {:#?}", report.issues);
+        let x = s.expanded();
+        let again = motion_sdk_spec::validate_scene(&x, motion_sdk_spec::Mode::Final);
+        assert_eq!(again.errors().count(), 0, "{surfaces}: {:#?}", again.issues);
+        for set in ["set_street", "set_park"] {
+            let key = format!("{set}_dome");
+            assert!(x.materials.contains_key(&key) && x.textures.contains_key(&key));
+            assert!(x.nodes.contains_key(&format!("{set}#dome")));
+        }
+        for lamp in ["street_lamp", "street_lantern"] {
+            assert!(x.lighting.lights.contains_key(&format!("{lamp}_practical")));
+        }
+        for id in ["street_crate", "street_post", "park_trunk", "park_bench"] {
+            assert!(x.nodes.contains_key(&format!("{id}#contact")), "{id}");
+        }
+        for kind in [
+            "brick", "stucco", "stone", "planks", "bark", "asphalt", "snow", "grass",
+        ] {
+            let prefix = format!("finish_{kind}_");
+            assert!(x.textures.keys().any(|t| t.starts_with(&prefix)), "{kind}");
+        }
+        assert!(x.materials["pond"].water.is_some());
+        assert!(x.materials.keys().any(|k| k.starts_with("road_wet")));
+        assert!(x.timeline.tracks.keys().any(|k| k.ends_with("#glow")));
+
+        let Some(mut r) = common::renderer(&s) else {
+            return;
+        };
+        let o = RenderOptions::new(320, 180);
+        for (shot, t) in [(0, 2.0), (1, 6.0)] {
+            let img = r.render(t, o).unwrap();
+            assert!(
+                r.missing_textures().is_empty(),
+                "{:?}",
+                r.missing_textures()
+            );
+            let mean = img.data.chunks_exact(4).map(|p| p[1] as f32).sum::<f32>()
+                / (o.width * o.height) as f32;
+            assert!(mean > 25.0, "{surfaces} shot {shot}: mean green {mean}");
+            if let Some(dir) = std::env::var_os("MOTION_SDK_SAVE_RENDERS") {
+                img.save_png(
+                    Path::new(&dir).join(format!("film-staging-{surfaces}-shot{shot}.png")),
+                )
+                .unwrap();
+            }
+        }
+    }
+}
+
 /// A colour per texture index, distinct across 256.
 fn colour(i: usize) -> [u8; 3] {
     [

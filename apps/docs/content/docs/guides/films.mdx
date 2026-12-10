@@ -175,6 +175,8 @@ Three node fields stage a set so it reads on camera:
 - `practical` gives a prop its own light, which moves with it. `{ lamp: {} }` hangs a soft cone straight down from a lamp head, painting a pool of light on the ground (`color`, `intensity`, `angle`, `penumbra`, `cast_shadows`, `offset`). `{ glow: {} }` puts a point light in a glowing prop, coloured like its material's emissive, so a lantern or a heart lights whoever carries it (`practical_without_emissive` if the material emits nothing).
 - `dome: {}` closes the set off with a big unlit sphere, its inside a gradient from the scene's sky (`zenith`, `horizon`, `ground`, `radius`). The horizon defaults to the fog colour, so distant set pieces melt into it and no camera angle looks past the set into black.
 
+The generated entries get plain ids: the practical light is `<id>_practical`, the dome's material and texture `<id>_dome`, and the contact shadow's `contact_shadow_<n>`; a name you already use gets a `_2`, `_3`... suffix. [`examples/film-staging.json`](https://github.com/brainfish-ai/motion/blob/main/examples/film-staging.json) uses every staging helper and finish on two small sets.
+
 ```ts
 const street = set("street", {
   street: { dome: {} },

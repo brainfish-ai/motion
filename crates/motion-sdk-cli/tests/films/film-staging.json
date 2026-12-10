@@ -1,0 +1,39 @@
+{
+  "issues": [],
+  "shots": [
+    {
+      "duration": 4.0,
+      "index": 0,
+      "name": "street/lantern",
+      "render": {
+        "contrast": 0.18,
+        "frames": 4,
+        "mean": 0.404,
+        "motion": 0.0675,
+        "sparkles": 0.5,
+        "sparkles_max": 2,
+        "void": 0.0
+      },
+      "start": 0.0,
+      "subjects": [],
+      "void": 0.0
+    },
+    {
+      "duration": 4.0,
+      "index": 1,
+      "name": "park/bench",
+      "render": {
+        "contrast": 0.1,
+        "frames": 4,
+        "mean": 0.298,
+        "motion": 0.0239,
+        "sparkles": 0.0,
+        "sparkles_max": 0,
+        "void": 0.0
+      },
+      "start": 4.0,
+      "subjects": [],
+      "void": 0.0
+    }
+  ]
+}

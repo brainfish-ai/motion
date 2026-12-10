@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use motion_sdk_spec::{validate_str, Mode, PatchOp, Scene, SceneStream};
 use serde_json::{json, Map, Value};
 
-const EXAMPLES: [&str; 11] = [
+const EXAMPLES: [&str; 12] = [
     "viral-x-loop.json",
     "interactive-state-machine.json",
     "slide-hero.json",
@@ -20,6 +20,7 @@ const EXAMPLES: [&str; 11] = [
     "film-little-star.json",
     "face-singer.json",
     "film-lantern-heart.json",
+    "film-staging.json",
 ];
 
 /// Larger scenes (many draws), validated and streamed but not held to the small draw budget.
