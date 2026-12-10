@@ -415,16 +415,16 @@ const bridge = set("bridge", {
     mesh: { geometry: { box: { size: [7.2, 0.18, 0.16] } }, material: "planks", instances: { array: { count: 2, step: [0, 0, 1.24] } } },
   },
   bridge_posts: {
-    transform: { position: [0, 0.72, 0] },
-    mesh: { geometry: { box: { size: [0.11, 0.6, 0.11] } }, material: "planks", instances: { grid: { count: [8, 1, 2], spacing: [0.94, 1, 1.48] } } },
+    transform: { position: [0, 0.62, 0] },
+    mesh: { geometry: { box: { size: [0.09, 0.4, 0.09] } }, material: "planks", instances: { grid: { count: [8, 1, 2], spacing: [0.94, 1, 1.48] } } },
   },
   bridge_rails: {
-    transform: { position: [0, 1.02, -0.74] },
-    mesh: { geometry: { box: { size: [6.8, 0.08, 0.09] } }, material: "planks", instances: { array: { count: 2, step: [0, 0, 1.48] } } },
+    transform: { position: [0, 0.8, -0.74] },
+    mesh: { geometry: { box: { size: [6.8, 0.05, 0.07] } }, material: "planks", instances: { array: { count: 2, step: [0, 0, 1.48] } } },
   },
   bridge_rail_snow: {
-    transform: { position: [0, 1.075, -0.74] },
-    mesh: { geometry: { box: { size: [6.8, 0.04, 0.13] } }, material: "snow_cap", cast_shadows: false, instances: { array: { count: 2, step: [0, 0, 1.48] } } },
+    transform: { position: [0, 0.835, -0.74] },
+    mesh: { geometry: { box: { size: [6.8, 0.025, 0.1] } }, material: "snow_cap", cast_shadows: false, instances: { array: { count: 2, step: [0, 0, 1.48] } } },
   },
   bridge_abutments: {
     transform: { position: [-3.6, 0.08, 0] },
@@ -689,6 +689,9 @@ function lanternHeart(hq = false) {
         ...Object.fromEntries(
           LAMPS.map((x, i) => [`lamp${i}`, { spot: { parent: "rig_street", position: [x, 3.6, -2.2], target: [x, 0, -3.0], intensity: 60, angle: 32, penumbra: 0.4, color: "#ffc27a" } }]),
         ),
+        // Moonlight off the snow: a soft fill from the camera side and a rim from behind keep Moss off the night.
+        moon_fill: { spot: { parent: "rig_bridge", position: [5, 3.2, 6.5], target: [1.4, 0.9, 0], intensity: 12, angle: 28, penumbra: 0.8, color: "#a9bce6" } },
+        moon_rim: { spot: { parent: "rig_bridge", position: [-1.2, 2.6, -4.5], target: [1.4, 0.95, 0], intensity: 16, angle: 24, penumbra: 0.7, color: "#c6d4ff" } },
         sun_warm: { spot: { parent: "rig_field", position: [-9, 3.2, -12], target: [0, 0.8, 0.4], intensity: 140, angle: 30, penumbra: 0.35, color: "#ffb060" } },
       },
     },

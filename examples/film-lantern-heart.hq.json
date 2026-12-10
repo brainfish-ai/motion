@@ -130,6 +130,44 @@
           "color": "#ffc27a"
         }
       },
+      "moon_fill": {
+        "spot": {
+          "parent": "rig_bridge",
+          "position": [
+            5,
+            3.2,
+            6.5
+          ],
+          "target": [
+            1.4,
+            0.9,
+            0
+          ],
+          "intensity": 12,
+          "angle": 28,
+          "penumbra": 0.8,
+          "color": "#a9bce6"
+        }
+      },
+      "moon_rim": {
+        "spot": {
+          "parent": "rig_bridge",
+          "position": [
+            -1.2,
+            2.6,
+            -4.5
+          ],
+          "target": [
+            1.4,
+            0.95,
+            0
+          ],
+          "intensity": 16,
+          "angle": 24,
+          "penumbra": 0.7,
+          "color": "#c6d4ff"
+        }
+      },
       "sun_warm": {
         "spot": {
           "parent": "rig_field",
@@ -7148,7 +7186,7 @@
       "transform": {
         "position": [
           0,
-          0.72,
+          0.62,
           0
         ]
       },
@@ -7156,9 +7194,9 @@
         "geometry": {
           "box": {
             "size": [
-              0.11,
-              0.6,
-              0.11
+              0.09,
+              0.4,
+              0.09
             ]
           }
         },
@@ -7184,7 +7222,7 @@
       "transform": {
         "position": [
           0,
-          1.02,
+          0.8,
           -0.74
         ]
       },
@@ -7193,8 +7231,8 @@
           "box": {
             "size": [
               6.8,
-              0.08,
-              0.09
+              0.05,
+              0.07
             ]
           }
         },
@@ -7216,7 +7254,7 @@
       "transform": {
         "position": [
           0,
-          1.075,
+          0.835,
           -0.74
         ]
       },
@@ -7225,8 +7263,8 @@
           "box": {
             "size": [
               6.8,
-              0.04,
-              0.13
+              0.025,
+              0.1
             ]
           }
         },
