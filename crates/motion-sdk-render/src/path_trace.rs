@@ -12,21 +12,20 @@ use wgpu::util::DeviceExt;
 
 use crate::bvh::{self, Triangle};
 use crate::gpu::Gpu;
-use crate::OUTPUT_FORMAT;
 
 /// Path tracer state for one frame or still.
 pub struct PathTracer {
     pipeline: wgpu::ComputePipeline,
     bind_group: wgpu::BindGroup,
-    bind_group_layout: wgpu::BindGroupLayout,
+    _bind_group_layout: wgpu::BindGroupLayout,
 
-    accumulation_buffer: wgpu::Texture,
+    _accumulation_buffer: wgpu::Texture,
     output_texture: wgpu::Texture,
     hit_mask_texture: wgpu::Texture,
 
-    bvh_buffer: wgpu::Buffer,
-    triangle_buffer: wgpu::Buffer,
-    material_buffer: wgpu::Buffer,
+    _bvh_buffer: wgpu::Buffer,
+    _triangle_buffer: wgpu::Buffer,
+    _material_buffer: wgpu::Buffer,
     uniform_buffer: wgpu::Buffer,
 
     width: u32,
@@ -314,13 +313,13 @@ impl PathTracer {
         Self {
             pipeline,
             bind_group,
-            bind_group_layout,
-            accumulation_buffer,
+            _bind_group_layout: bind_group_layout,
+            _accumulation_buffer: accumulation_buffer,
             output_texture,
             hit_mask_texture,
-            bvh_buffer,
-            triangle_buffer,
-            material_buffer,
+            _bvh_buffer: bvh_buffer,
+            _triangle_buffer: triangle_buffer,
+            _material_buffer: material_buffer,
             uniform_buffer,
             width,
             height,
@@ -362,7 +361,7 @@ impl PathTracer {
                 });
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &self.bind_group, &[]);
-                pass.dispatch_workgroups((self.width + 7) / 8, (self.height + 7) / 8, 1);
+                pass.dispatch_workgroups(self.width.div_ceil(8), self.height.div_ceil(8), 1);
             }
 
             queue.submit(Some(encoder.finish()));

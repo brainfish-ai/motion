@@ -7,7 +7,7 @@
 //! hold triangle ranges and inner nodes partition the space.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 
 /// AABB for BVH nodes.
 #[derive(Debug, Clone, Copy)]
@@ -171,12 +171,12 @@ fn find_best_split(tris: &[Triangle], start: usize, end: usize, bounds: &Aabb) -
         let mut bin_bounds = [Aabb::empty(); BINS];
         let mut bin_counts = [0u32; BINS];
 
-        for i in start..end {
-            let c = tris[i].centroid()[axis];
+        for tri in &tris[start..end] {
+            let c = tri.centroid()[axis];
             let b = ((c - bounds.min[axis]) / extent * BINS as f32)
                 .floor()
                 .clamp(0.0, (BINS - 1) as f32) as usize;
-            bin_bounds[b] = bin_bounds[b].union(&tris[i].aabb());
+            bin_bounds[b] = bin_bounds[b].union(&tri.aabb());
             bin_counts[b] += 1;
         }
 
@@ -207,8 +207,8 @@ fn find_best_split(tris: &[Triangle], start: usize, end: usize, bounds: &Aabb) -
 
                 let threshold = bounds.min[axis] + extent * (split_bin as f32 / BINS as f32);
                 let mut count_below = 0;
-                for i in start..end {
-                    if tris[i].centroid()[axis] < threshold {
+                for tri in &tris[start..end] {
+                    if tri.centroid()[axis] < threshold {
                         count_below += 1;
                     }
                 }
