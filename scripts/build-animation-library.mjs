@@ -7,8 +7,10 @@
 //
 // `library` keeps the skeleton (no mesh) and the clips listed below under
 // snake_case names, with rotations stored as normalized 16-bit integers,
-// keys the clip doesn't need dropped (error under ~0.1 degrees or 0.5 mm),
-// scale channels and constant channels removed, and translation kept only
+// keys the clip doesn't need dropped (each joint's error moves the far end
+// of its chain by under 0.04 mm, so hands and fingertips don't wobble; at
+// most ~0.1 degrees or 0.5 mm), scale channels and constant channels
+// removed, and translation kept only
 // where a bone actually moves (root and pelvis). It adds `wave`, authored
 // here over `idle`. `strip` drops a character file's animations and second
 // UV set and stores skin weights as normalized bytes.
@@ -58,6 +60,10 @@ const CLIPS = {
 };
 const ROT_TOL = 0.0017; // radians
 const POS_TOL = 0.0005; // metres
+// A joint's rotation error, times its reach (rest distance to its farthest
+// descendant), is how far the end of its chain drifts. Errors from every
+// joint up a chain add up at the hand, and each dropped key is a kink there.
+const REACH_TOL = 0.00004; // metres
 
 // --- GLB reading -----------------------------------------------------------
 
@@ -416,6 +422,12 @@ function library(srcA, srcB, outPath) {
   const w = new Writer(json);
   const report = [];
   const inputs = new Map();
+  const rest = world(nodes, nodes);
+  const reach = nodes.map(() => 0);
+  nodes.forEach((n, i) => {
+    for (let p = n.parent; p >= 0; p = nodes[p].parent) reach[p] = Math.max(reach[p], Math.hypot(...vsub(rest[i].p, rest[p].p)));
+  });
+  const rotTol = (i) => Math.min(ROT_TOL, REACH_TOL / Math.max(reach[i], 0.01));
   const add = (name, channels) => {
     const anim = { name, samplers: [], channels: [] };
     let keys = 0;
@@ -433,7 +445,7 @@ function library(srcA, srcB, outPath) {
         values = values.map((q) => qnorm(q));
         for (let k = 1; k < values.length; k++) if (qdot(values[k - 1], values[k]) < 0) values[k] = values[k].map((x) => -x);
       }
-      const tol = c.path === "rotation" ? ROT_TOL : POS_TOL;
+      const tol = c.path === "rotation" ? rotTol(c.node) : POS_TOL;
       if (values.every((v) => err(c.path, v, rest) < tol * 0.5)) continue;
       const times = c.times.map((t) => t - start);
       const flat = values.every((v) => err(c.path, v, values[0]) < tol * 0.5);
