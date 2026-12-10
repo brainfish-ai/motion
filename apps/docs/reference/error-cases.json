@@ -427,6 +427,16 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"c\"}}}}"
   },
+  "unknown_library_clip": {
+    "description": "A `library:` clip name the bundled humanoid animation library doesn't have.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"animation\": {\"clip\": \"library:wlak\"}}}}}}}"
+  },
+  "unknown_bone": {
+    "description": "A key in a model's `humanoid` bone map that isn't a canonical humanoid bone name.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"humanoid\": {\"hip\": \"pelvis\"}}}}}}}"
+  },
   "face_bad_neck": {
     "description": "`face.head.neck` is not an ancestor of `face.head.node`, so turning it would not carry the head.",
     "mode": "final",

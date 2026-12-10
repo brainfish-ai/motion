@@ -26,6 +26,8 @@ pub mod film;
 pub mod gradient;
 #[cfg(feature = "html")]
 pub mod html;
+#[cfg(feature = "authoring")]
+pub mod humanoid;
 pub mod instancing;
 pub mod light;
 pub mod material;
@@ -82,6 +84,8 @@ pub use film::{
 pub use gradient::Gradient;
 #[cfg(feature = "html")]
 pub use html::Html;
+#[cfg(feature = "authoring")]
+pub use humanoid::{RootMotion, HUMANOID_BONES, LIBRARY_CLIPS};
 pub use instancing::*;
 pub use light::*;
 pub use material::*;

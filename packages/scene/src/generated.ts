@@ -683,7 +683,8 @@ export interface ClipLayer {
    */
   additive?: boolean;
   /**
-   * The clip's name in the file.
+   * The clip's name in the file, or `library:<name>` (see
+   * `ModelAnimation.clip`).
    */
   clip: string;
   /**
@@ -3403,9 +3404,15 @@ export interface Mist {
 }
 
 /**
- * Triangles from a glTF file, with its node transforms applied. The node's
- * material shades it: give each part of a multi-material model its own
- * node with `mesh` and `material`.
+ * Triangles from a glTF file, with its node transforms applied. Without a
+ * `material` on the mesh, the CLI and native renders shade it with the
+ * file's own materials: base colour, metal/rough, normal, occlusion and
+ * emissive factors and textures (embedded, data URIs or files next to the
+ * model; PNG and JPEG), `KHR_texture_transform`, alpha modes and
+ * `doubleSided`, one draw per material, also while a clip plays. A
+ * `material` on the mesh shades the whole model instead; set one in
+ * browser builds, which use the default material when it is missing, or
+ * give each part its own node with `mesh` and `material`.
  */
 export interface Model {
   /**
@@ -3431,6 +3438,18 @@ export interface Model {
    */
   fit?: number | null;
   /**
+   * Humanoid bones the automatic detection gets wrong or misses:
+   * canonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,
+   * `head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,
+   * `left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,
+   * `left_toes`, the `right_` ones, and optional fingers such as
+   * `left_index_proximal`) -> glTF node name. Most rigs need none: bones
+   * are found from common naming conventions and the skeleton's shape.
+   * `library:` clips retarget through this map. Native renders (the CLI
+   * and video export).
+   */
+  humanoid?: { [id: string]: string };
+  /**
    * Only the glTF meshes or nodes with this name (default: all of them).
    */
   mesh?: string | null;
@@ -3454,7 +3473,11 @@ export interface Model {
  */
 export interface ModelAnimation {
   /**
-   * The clip's name in the file (default: its first clip).
+   * The clip's name in the file (default: its first clip), or
+   * `library:<name>` for a clip from the bundled CC0 humanoid library
+   * (`library:walk`, `library:sit`, `library:wave`, ...), retargeted onto
+   * this model's skeleton: any humanoid rig plays any library clip.
+   * Library clips play in native renders (CLI, export).
    */
   clip?: string | null;
   /**
@@ -3484,6 +3507,19 @@ export interface ModelAnimation {
    * @default 0
    */
   offset?: number;
+  /**
+   * Keep a `library:` clip's feet still while they're on the ground:
+   * each planted foot holds its spot and the leg bends to reach it, so
+   * retargeted walks don't slide. Native renders.
+   */
+  plant_feet?: boolean;
+  /**
+   * The ground a `library:` clip covers (a walk's stride): `apply`
+   * (default) moves the model forward from its node as it plays, a
+   * stride further every loop; `in_place` keeps it over the node, for
+   * moving it with the timeline or a path. Native renders.
+   */
+  root_motion?: RootMotion;
   /**
    * Playback rate: 2 is double speed, negative plays backwards.
    * @default 1
@@ -4560,6 +4596,14 @@ export interface Repeat {
    */
   step?: Vec3;
 }
+
+/**
+ * What happens to the ground travel in a clip (a walk's forward motion).
+ *
+ * - `"apply"`: The clip moves the model: it walks forward from where its transform puts it, a whole stride further on every loop.
+ * - `"in_place"`: The clip plays in place over the node (move it with the timeline or a path instead). Only library clips carry travel to remove; a file clip plays as authored either way.
+ */
+export type RootMotion = "apply" | "in_place";
 
 /**
  * Saccades: random small gaze jumps, seeded.

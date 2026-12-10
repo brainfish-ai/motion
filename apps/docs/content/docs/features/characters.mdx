@@ -1,0 +1,100 @@
+---
+title: Characters
+description: Play a bundled library of humanoid clips (walk, sit, wave and 35 more) on any humanoid glTF character, with root motion and planted feet.
+---
+
+Any humanoid glTF character can play any clip from the bundled animation library. Name the clip with a `library:` prefix and the renderer finds the character's bones, retargets the clip onto its skeleton and plays it like one of the file's own clips:
+
+```ts
+import { defineScene } from "@motion-sdk/scene";
+
+export default defineScene({
+  nodes: {
+    hero: {
+      mesh: { geometry: { model: { src: "character.glb", animation: { clip: "library:walk", plant_feet: true } } } },
+    },
+  },
+});
+```
+
+<img src="/renders/characters.jpg" alt="Three characters on one set: one sits on a bench, one walks past in front, and a blocky character waves" className="my-0 block h-auto w-full border border-border" />
+
+[`examples/characters-on-set.json`](https://github.com/brainfish-ai/motion/blob/main/examples/characters-on-set.json) puts three characters on one set: two mannequins with different proportions, one sitting on a bench and one walking across in front with planted feet, and a blocky character with a large head and no knees or elbows waving. Render it with:
+
+```sh
+motion-sdk render examples/characters-on-set.json --export film
+```
+
+- Library clips play in native renders: the CLI, video export and the Rust renderer. The browser bundles leave retargeting out to stay small and draw such a model in its rest pose. For the browser, bake the clip into the model file.
+- Clips keep the model's own textures and materials (see [the file's own materials](/docs/features/models#the-files-own-materials)), pose on the GPU where the device allows ([Skinning on the GPU](/docs/features/models#skinning-on-the-gpu)), and work with `speed`, `offset`, `loop`, `fade` crossfades and `layers`. A layer can be a library clip too, for example an additive `library:wave` over `library:walk`.
+- An unknown clip name is a validation error (`unknown_library_clip`) with the closest match as a ready-made patch. `motion-sdk validate` checks clip and bone names; `validate()` from `@motion-sdk/core/validate` runs the browser bundle, which leaves those checks out since only native renders play library clips.
+
+## The Library
+
+38 clips from the [Universal Animation Library](https://quaternius.com) by Quaternius, CC0:
+
+| Group | Clips |
+|---|---|
+| Idle | `idle`, `idle_talking`, `idle_arms_crossed`, `idle_phone` |
+| Moving | `walk`, `walk_formal`, `walk_carry`, `jog`, `sprint`, `crouch_idle`, `crouch_walk`, `swim`, `zombie_walk`, `zombie_idle`, `roll`, `climb_up` |
+| Sitting | `sit_down`, `sit`, `sit_talking`, `stand_up` |
+| Gestures | `wave`, `yes`, `no`, `dance` |
+| Jumping | `jump_start`, `jump`, `jump_land` |
+| Actions | `interact`, `pick_up`, `push`, `throw`, `kneel_work` |
+| Fighting | `punch_jab`, `punch_cross`, `hit_chest`, `hit_head`, `death`, `get_up` |
+
+Looping clips loop seamlessly. `sit_down`, `stand_up`, `jump_start`, `jump_land`, `get_up`, `death`, `hit_*`, `punch_*`, `pick_up`, `interact`, `throw`, `climb_up` and `roll` are one-shots: set `loop: false`, and chain them with `offset`s or state machine patches (`sit_down`, then `sit`).
+
+The clips ship inside the renderer (867 KB) and are retargeted once per model and clip, the first time a frame needs them. The licence note is in `crates/motion-sdk-render/assets/animations/LICENSE.md`, and `scripts/fetch-animation-sources.sh` rebuilds them from the published downloads.
+
+## Bone Detection
+
+A humanoid needs hips, a spine, a neck or head, two arms (upper, lower, hand) and two legs (upper, lower, foot). They are found from the joint names and the skeleton's shape:
+
+- Names are split into words at separators, case changes and digits, after any `namespace:` prefix, so `rig:LeftUpLeg`, `thigh_l`, `L_Thigh`, `LeftUpperLeg`, `Bip01 L Thigh` and `leg.L` all read as the left upper leg.
+- Sides come from `left`/`l`/`lt` and `right`/`r`/`rt`. Helper joints (`twist`, `ik`, `end`, `pole`, eyes, hair and the like) are skipped.
+- When a name is ambiguous (`arm_l` and `arm_l_001`, or an unnamed chain), the chain's order and length decide: the first joint below the shoulder is the upper arm, the next one the lower arm, and so on. A spine with more or fewer bones than the clip's takes the clip's spine spread evenly along it.
+- Fingers are optional. Toes are optional, and the foot alone is used without them.
+
+When detection gets a bone wrong, `humanoid` maps canonical bones to glTF node names:
+
+```jsonc
+"model": { "src": "robot.glb", "humanoid": { "left_upper_arm": "ArmUpper.L", "head": "Visor" } }
+```
+
+The canonical names are `hips`, `spine`, `chest`, `upper_chest`, `neck`, `head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`, `left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`, `left_toes`, the same with `right_`, and the fingers as `left_index_proximal`, `_intermediate` and `_distal` for `thumb`, `index`, `middle`, `ring` and `little`. A misspelled bone is a validation error (`unknown_bone`) with the closest name as a patch.
+
+## Retargeting
+
+Each rig computes a character frame from its own rest pose: up from the hips to the head, left from the right thigh to the left one, and forward from the two. Every bone then takes the clip bone's rotation relative to its rest, carried into the target's frame and applied over the target's rest, after the two rest poses' bone directions are lined up. So:
+
+- Rigs in a T-pose, an A-pose or a relaxed pose play the same clip the same way, whatever axes their bones use.
+- Proportions carry over: a character with long arms or short legs keeps them, and the hips move by the clip's hip offset scaled by the ratio of the two hip heights, so a short character takes short steps and a sitting character's hips land on the seat at its own height.
+- A leg without a knee (a single bone from hip to foot) swings as one piece, so the hips are lifted each frame to keep its lowest point as high above the ground as the clip's lowest foot.
+- A character modelled with its head tilted (common in stylised characters) gets the clip's head carriage, measured against the clip's `idle`, rather than its modelled tilt.
+
+## Root Motion
+
+A walk or a jog covers ground. `root_motion` says what happens to it:
+
+- `apply` (default): the clip moves the model forward from where its node is, along the node's facing, a whole stride further on every loop. Rotate the node to aim the walk and scale it to scale the stride.
+- `in_place`: the clip plays over the node, for moving it yourself with the timeline or a [path](/docs/features/paths).
+
+```ts
+walker: {
+  transform: { position: [-2, 0, 1], rotation: [0, 90, 0] },
+  mesh: { geometry: { model: { src: "character.glb", animation: { clip: "library:walk", speed: 1.2 } } } },
+},
+```
+
+Only library clips carry travel to remove: a file clip plays as authored either way.
+
+## Planted Feet
+
+`plant_feet: true` holds each foot still while it is on the ground. The frames where a foot is low and slow are found from the clip, and over each of them the foot is pinned to the spot where it touched down while the leg bends to reach it, with short blends in and out. With root motion applied, this keeps a retargeted walk from sliding on characters whose stride doesn't match the clip's, at any `speed`.
+
+## API Reference
+
+<SchemaTable def="RootMotion" />
+
+The `humanoid`, `root_motion` and `plant_feet` fields are on [`Model`](/docs/features/models#api-reference) and [`ModelAnimation`](/docs/features/models#api-reference).
