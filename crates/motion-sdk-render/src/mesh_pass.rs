@@ -2081,11 +2081,10 @@ impl MeshPass {
         self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
         // Playing a clip: the bones layer on it (see `deform_index`).
-        if m.animation.as_ref().is_some_and(|a| {
-            model
-                .clip(clip_key(m, a.clip.as_deref(), a).as_deref())
-                .is_some()
-        }) {
+        if m.animation
+            .as_ref()
+            .is_some_and(|a| clip_index(model, m, a).is_some())
+        {
             return None;
         }
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
@@ -2179,12 +2178,10 @@ impl MeshPass {
         #[cfg(feature = "humanoid")]
         self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
-        let playing = m.animation.as_ref().and_then(|a| {
-            Some((
-                model.clip(clip_key(m, a.clip.as_deref(), a).as_deref())?,
-                a.clone(),
-            ))
-        });
+        let playing = m
+            .animation
+            .as_ref()
+            .and_then(|a| Some((clip_index(model, m, a)?, a.clone())));
         let (clip, anim) = match playing {
             Some(p) => p,
             None if model.has_morph(m.mesh.as_deref()) => (
@@ -2205,7 +2202,7 @@ impl MeshPass {
         let layers = anim
             .layers
             .iter()
-            .filter_map(|l| Some((model.clip(Some(&layer_key(m, &l.clip)))?, l.clone())))
+            .filter_map(|l| Some((layer_index(model, m, &l.clip)?, l.clone())))
             .collect();
         // The clip it played before a change: fade from it when asked to.
         let from = self

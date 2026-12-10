@@ -3,33 +3,38 @@
 
 use super::*;
 
-/// The model clip `animation.clip` names: the file's own, or the
+/// The clip `animation.clip` names in `model`: the file's own, or the
 /// `library:` clip baked for this node's options (see
 /// `MeshPass::bake_library`).
-pub(super) fn clip_key<'a>(
+pub(super) fn clip_index(
+    model: &crate::model::Model,
     m: &motion_sdk_spec::Model,
-    clip: Option<&'a str>,
     a: &motion_sdk_spec::ModelAnimation,
-) -> Option<std::borrow::Cow<'a, str>> {
+) -> Option<usize> {
     #[cfg(feature = "humanoid")]
-    if let Some(c) = clip.filter(|c| motion_sdk_spec::humanoid::library_clip(c).is_some()) {
-        return Some(std::borrow::Cow::Owned(library_key(m, c, a.plant_feet)));
-    }
-    let _ = (m, a);
-    clip.map(std::borrow::Cow::Borrowed)
-}
-
-/// `clip_key` for a layer's clip (layers never plant feet).
-pub(super) fn layer_key<'a>(
-    m: &motion_sdk_spec::Model,
-    clip: &'a str,
-) -> std::borrow::Cow<'a, str> {
-    #[cfg(feature = "humanoid")]
-    if motion_sdk_spec::humanoid::library_clip(clip).is_some() {
-        return std::borrow::Cow::Owned(library_key(m, clip, false));
+    if let Some(c) = a
+        .clip
+        .as_deref()
+        .filter(|c| motion_sdk_spec::humanoid::library_clip(c).is_some())
+    {
+        return model.clip(Some(&library_key(m, c, a.plant_feet)));
     }
     let _ = m;
-    std::borrow::Cow::Borrowed(clip)
+    model.clip(a.clip.as_deref())
+}
+
+/// `clip_index` for a layer's clip (layers never plant feet).
+pub(super) fn layer_index(
+    model: &crate::model::Model,
+    m: &motion_sdk_spec::Model,
+    clip: &str,
+) -> Option<usize> {
+    #[cfg(feature = "humanoid")]
+    if motion_sdk_spec::humanoid::library_clip(clip).is_some() {
+        return model.clip(Some(&library_key(m, clip, false)));
+    }
+    let _ = m;
+    model.clip(Some(clip))
 }
 
 #[cfg(feature = "humanoid")]
