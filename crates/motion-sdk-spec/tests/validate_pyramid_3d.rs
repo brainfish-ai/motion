@@ -1,5 +1,6 @@
 //! Validation test for pyramid-3d example.
 //! Ensures the generated scene passes all validation rules.
+#![cfg(feature = "authoring")]
 
 use motion_sdk_spec::{validate::validate_scene, validate::Mode, Scene};
 
