@@ -173,6 +173,12 @@ pub struct Node {
     #[cfg(feature = "film")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dome: Option<crate::Dome>,
+    /// A library asset by id (`"street/lamp-post-iron"`, or `{"id": ...,
+    /// "seed": 3}`): native tools resolve it into model parts, materials
+    /// and lights under this node. `motion-sdk assets search` finds ids.
+    #[cfg(feature = "assets")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<crate::AssetRef>,
 }
 
 fn yes() -> bool {

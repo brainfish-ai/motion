@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/table-coffee",
+  "name": "Coffee table",
+  "category": "interior",
+  "kind": "model",
+  "description": "Low light-oak coffee table with a thick top and a lower shelf for magazines.",
+  "tags": [
+    "table",
+    "coffee table",
+    "low table",
+    "wood",
+    "living room",
+    "furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "table",
+      "seed": 0,
+      "params": {
+        "style": "coffee"
+      }
+    }
+  },
+  "build": {
+    "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96",
+    "bytes": 8676,
+    "pivot": "ground_center",
+    "size": [
+      1.1,
+      0.42,
+      0.6
+    ],
+    "bounds": {
+      "min": [
+        -0.55,
+        0.0,
+        -0.3
+      ],
+      "max": [
+        0.55,
+        0.42,
+        0.3
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 456,
+        "vertices": 408,
+        "bytes": 8676,
+        "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96"
+      },
+      {
+        "level": 1,
+        "triangles": 456,
+        "vertices": 408,
+        "bytes": 8676,
+        "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96"
+      }
+    ],
+    "materials": {
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#a77b50",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "height": 0.42,
+      "length": 1.1,
+      "style": "coffee",
+      "width": 0.6,
+      "wood": "#a77b50"
+    },
+    "thumbnail": {
+      "file": "table-coffee.png",
+      "sha256": "887c747d3c367d3278e080233d84523786835426416afc96bda6e6b5ee8d9d6e",
+      "key": "cefeed48042e1336e9dc7fb10de8d90cdf60f3807e0b88d7ed712ae5993ebcc8"
+    }
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/facade-shopfront",
+  "name": "Shopfront",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Traditional painted timber shopfront for a ground floor: pilasters with console brackets, a blank fascia with gilt edging for a sign, display window over a panelled stall riser, and a glazed shop door with a transom light. Tint the paintwork.",
+  "tags": [
+    "shopfront",
+    "shop",
+    "storefront",
+    "facade",
+    "high street",
+    "fascia",
+    "window",
+    "modular",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "facade",
+      "seed": 0,
+      "params": {
+        "style": "shopfront"
+      }
+    }
+  },
+  "build": {
+    "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc",
+    "bytes": 25128,
+    "pivot": "ground_center",
+    "size": [
+      3.0,
+      3.6,
+      0.64
+    ],
+    "bounds": {
+      "min": [
+        -1.5,
+        0.0,
+        -0.32
+      ],
+      "max": [
+        1.5,
+        3.6,
+        0.32
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 756,
+        "vertices": 1380,
+        "bytes": 25128,
+        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+      },
+      {
+        "level": 1,
+        "triangles": 756,
+        "vertices": 1380,
+        "bytes": 25128,
+        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+      }
+    ],
+    "materials": {
+      "gilt": {
+        "material": {
+          "color": "#c9a352",
+          "metalness": 0.9,
+          "roughness": 0.3
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.35,
+          "roughness": 0.04
+        }
+      },
+      "paint": {
+        "tint": true,
+        "material": {
+          "clearcoat": 0.4,
+          "color": "#1f3a33",
+          "metalness": 0.0,
+          "roughness": 0.35
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#a9a397",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#8b867c",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "wall": {
+        "preset": "stucco",
+        "material": {
+          "color": "#d9cfbd",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "stucco",
+            "scale": 0.04
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 3.6,
+      "lit": false,
+      "style": "shopfront",
+      "width": 3.0
+    },
+    "thumbnail": {
+      "file": "facade-shopfront.png",
+      "sha256": "d3457c65dc33eeb20ebf7f35041bb2217766aebae7ff98238dc1a4cb5e66cf04",
+      "key": "bed2cb3cf7bfc9d49655b21a795b079f1ac837d432fb5e879884bd8e6e99fcff"
+    }
+  }
+}

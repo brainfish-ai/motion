@@ -1,0 +1,160 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/roof-gable",
+  "name": "Gable roof",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Pitched clay tile roof with the ridge along its width, brick gable ends, white bargeboards and fascias, and a brick chimney stack with clay pots. Sits on top of a house's walls.",
+  "tags": [
+    "roof",
+    "gable",
+    "tiles",
+    "pitched",
+    "chimney",
+    "house",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "roof",
+      "seed": 0,
+      "params": {
+        "style": "gable"
+      }
+    }
+  },
+  "build": {
+    "sha256": "61bff17eeb3871852cfde9bde69c5e6935d1dc9963596ef85712c6b3c91ae048",
+    "bytes": 325976,
+    "pivot": "ground_center",
+    "size": [
+      6.68,
+      3.929,
+      5.756
+    ],
+    "bounds": {
+      "min": [
+        -3.34,
+        0.0,
+        -2.878
+      ],
+      "max": [
+        3.34,
+        3.929,
+        2.878
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 10808,
+        "vertices": 21294,
+        "bytes": 325976,
+        "sha256": "61bff17eeb3871852cfde9bde69c5e6935d1dc9963596ef85712c6b3c91ae048"
+      },
+      {
+        "level": 1,
+        "triangles": 3146,
+        "vertices": 6144,
+        "bytes": 98180,
+        "sha256": "0876a95d535d2020818f73c7950b80cd57dc6d4b187f9fdc6a6b1ed5724525cb"
+      }
+    ],
+    "materials": {
+      "brick": {
+        "preset": "brick",
+        "material": {
+          "color": "#8a4a35",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.04
+          }
+        }
+      },
+      "pot": {
+        "material": {
+          "color": "#b0603c",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.05
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#c3bba9",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#a0998b",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "tile": {
+        "material": {
+          "color": "#a2513a",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "tile_dark": {
+        "material": {
+          "color": "#7c3b29",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#ebe6da",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "underlay": {
+        "material": {
+          "color": "#2a2420",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "chimney": true,
+      "depth": 5.0,
+      "overhang": 0.3,
+      "pitch": 40.0,
+      "style": "gable",
+      "width": 6.0
+    },
+    "thumbnail": {
+      "file": "roof-gable.png",
+      "sha256": "f2050f9e241a268e14cb8fdac32ed588f04af5fb3d2ff4b496a690e44616764e",
+      "key": "dfa7370d31d3035da960aaeb762c1a6acbcdd26959772d6574b1e5fde46718c3"
+    }
+  }
+}

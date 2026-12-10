@@ -1,0 +1,54 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/mist",
+  "name": "Ground mist",
+  "category": "fx",
+  "kind": "effect",
+  "description": "Low soft mist banks drifting over the ground around the node; tint it to the scene's light.",
+  "tags": [
+    "mist",
+    "fog",
+    "ground fog",
+    "weather",
+    "haze",
+    "night",
+    "outdoor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "weather",
+      "seed": 0,
+      "params": {
+        "preset": "mist"
+      }
+    }
+  },
+  "build": {
+    "sha256": "23f1a3bae9ef9f1fa49feedcbdd190af2a74fe807af5fde31a56f685778b490f",
+    "bytes": 105,
+    "pivot": "none",
+    "weather": {
+      "fog": {
+        "area": [
+          24.0,
+          24.0
+        ],
+        "color": "#a8b4c8",
+        "intensity": 1.0
+      }
+    },
+    "params": {
+      "area": 24.0,
+      "color": "#a8b4c8",
+      "preset": "mist"
+    },
+    "thumbnail": {
+      "file": "mist.png",
+      "sha256": "f33d1e6eb79cebeb1b701d160e6b607e94a69d976051f225401e1bf1e71a2d94",
+      "key": "d65af1a75950e8a5e9efdbc576e4bd0530a86ab7c1cd38d217c489d3052cb945"
+    }
+  }
+}

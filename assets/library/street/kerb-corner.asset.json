@@ -1,0 +1,102 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/kerb-corner",
+  "name": "Kerb, corner",
+  "category": "street",
+  "kind": "model",
+  "description": "Quarter-circle kerb corner with its gutter, matching the straight kerb.",
+  "tags": [
+    "kerb",
+    "curb",
+    "corner",
+    "pavement",
+    "sidewalk",
+    "road",
+    "modular"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "kerb",
+      "seed": 0,
+      "params": {
+        "shape": "corner"
+      }
+    }
+  },
+  "build": {
+    "sha256": "a8f914eadb67f30862af8ef3a20f334aff4803b2b29074fcbe89a175dfebb70f",
+    "bytes": 10392,
+    "pivot": "ground_center",
+    "size": [
+      1.164,
+      0.15,
+      1.164
+    ],
+    "bounds": {
+      "min": [
+        -0.582,
+        0.0,
+        -0.582
+      ],
+      "max": [
+        0.582,
+        0.15,
+        0.582
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 288,
+        "vertices": 576,
+        "bytes": 10392,
+        "sha256": "a8f914eadb67f30862af8ef3a20f334aff4803b2b29074fcbe89a175dfebb70f"
+      },
+      {
+        "level": 1,
+        "triangles": 144,
+        "vertices": 288,
+        "bytes": 6068,
+        "sha256": "228e0f910abecfd4f5a7efa1558db3455ae8549b62880a36f7918b4577b67642"
+      }
+    ],
+    "materials": {
+      "asphalt": {
+        "preset": "asphalt",
+        "material": {
+          "color": "#2b2c2e",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "gravel",
+            "scale": 0.02
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#8f8d88",
+          "metalness": 0.0,
+          "roughness": 0.8,
+          "surface": {
+            "pattern": "gravel",
+            "scale": 0.03
+          }
+        }
+      }
+    },
+    "params": {
+      "length": 2.0,
+      "shape": "corner"
+    },
+    "thumbnail": {
+      "file": "kerb-corner.png",
+      "sha256": "ea69bb7c7a5cf3b9d4ff44b57931b2c29721565df82cccfe1da1901e4d50bc16",
+      "key": "136ae3c15f81ac5ba6e4191b708a2fb144d4e52ddb397b8ee5de5a861481bafa"
+    }
+  }
+}

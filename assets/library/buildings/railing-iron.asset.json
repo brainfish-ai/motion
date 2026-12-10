@@ -1,0 +1,106 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/railing-iron",
+  "name": "Iron railing",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Black spear-topped iron railing on a low stone wall with coping, with finialed end posts, for townhouse fronts, squares and parks; tiles along a street.",
+  "tags": [
+    "railing",
+    "fence",
+    "iron",
+    "spear",
+    "stone wall",
+    "townhouse",
+    "park",
+    "modular"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "fence",
+      "seed": 0,
+      "params": {
+        "style": "iron"
+      }
+    }
+  },
+  "build": {
+    "sha256": "d050aaaae41e58317ee31016b42b1e7b0f958de32761f76a50ee288e06730683",
+    "bytes": 24104,
+    "pivot": "ground_center",
+    "size": [
+      2.4,
+      1.62,
+      0.36
+    ],
+    "bounds": {
+      "min": [
+        -1.2,
+        0.0,
+        -0.18
+      ],
+      "max": [
+        1.2,
+        1.62,
+        0.18
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 960,
+        "vertices": 1380,
+        "bytes": 24104,
+        "sha256": "d050aaaae41e58317ee31016b42b1e7b0f958de32761f76a50ee288e06730683"
+      },
+      {
+        "level": 1,
+        "triangles": 516,
+        "vertices": 774,
+        "bytes": 14168,
+        "sha256": "700d4d0cf15cc7a50f0677a85c524aeaae5972d301efff6d8de67059607baf0a"
+      }
+    ],
+    "materials": {
+      "iron": {
+        "material": {
+          "color": "#1d2124",
+          "metalness": 0.6,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#b9b1a0",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#989183",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 1.0,
+      "length": 2.4,
+      "style": "iron"
+    },
+    "thumbnail": {
+      "file": "railing-iron.png",
+      "sha256": "8e86f151dbbe91ce0a2d5766e34aacd92c69e132ac358ee5e5a09fa11dbb7a9c",
+      "key": "4754800737cf600e38763c989bf3bc5baea93efe0fcdc40bc583be08d9f2996f"
+    }
+  }
+}

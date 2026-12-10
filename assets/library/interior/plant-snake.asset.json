@@ -1,0 +1,116 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/plant-snake",
+  "name": "Snake plant",
+  "category": "interior",
+  "kind": "model",
+  "description": "Snake plant with tall upright sword-shaped leaves in a white ceramic pot.",
+  "tags": [
+    "plant",
+    "snake plant",
+    "house plant",
+    "pot",
+    "leaves",
+    "succulent",
+    "indoor",
+    "decor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "plant_pot",
+      "seed": 4,
+      "params": {
+        "species": "snake"
+      }
+    }
+  },
+  "build": {
+    "sha256": "4b62e9532a0011a06ad1fc1181b9dcf2d91d6ff3be43c425c153b06ffb8a129a",
+    "bytes": 27288,
+    "pivot": "ground_center",
+    "size": [
+      0.324,
+      0.962,
+      0.326
+    ],
+    "bounds": {
+      "min": [
+        -0.162,
+        0.0,
+        -0.163
+      ],
+      "max": [
+        0.162,
+        0.962,
+        0.163
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 952,
+        "vertices": 1526,
+        "bytes": 27288,
+        "sha256": "4b62e9532a0011a06ad1fc1181b9dcf2d91d6ff3be43c425c153b06ffb8a129a"
+      },
+      {
+        "level": 1,
+        "triangles": 316,
+        "vertices": 450,
+        "bytes": 10576,
+        "sha256": "6a8ebbb6ba72370b016015f79a5677ef0f38ea34dd62f9a8fdfd54f883f74995"
+      }
+    ],
+    "materials": {
+      "leaf": {
+        "material": {
+          "color": "#2e5a2f",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.55,
+          "sheen": 0.2
+        }
+      },
+      "leaf_light": {
+        "material": {
+          "color": "#5b7f35",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.55,
+          "sheen": 0.2
+        }
+      },
+      "pot": {
+        "tint": true,
+        "material": {
+          "clearcoat": 0.4,
+          "color": "#e8e4dc",
+          "metalness": 0.0,
+          "roughness": 0.35
+        }
+      },
+      "soil": {
+        "material": {
+          "color": "#3a2a1e",
+          "metalness": 0.0,
+          "roughness": 1.0,
+          "surface": {
+            "pattern": "gravel",
+            "scale": 0.01
+          }
+        }
+      }
+    },
+    "params": {
+      "species": "snake"
+    },
+    "thumbnail": {
+      "file": "plant-snake.png",
+      "sha256": "b51386a65cc73ce75e07efa093500e86d865149cd1f9a918deb2216a27cbde43",
+      "key": "fb9a97037772b44a1714555e1db6f1cb963c9ed1b2b0b7d8bb50ccaeec54ae00"
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "skies/overcast",
+  "name": "Overcast sky",
+  "category": "skies",
+  "kind": "environment",
+  "description": "Flat grey overcast sky with full cloud cover, a soft high light and a little distance fog; even, shadow-soft daylight.",
+  "tags": [
+    "sky",
+    "overcast",
+    "cloudy",
+    "grey",
+    "soft light",
+    "gloomy",
+    "outdoor",
+    "environment"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+  "source": {
+    "procedural": {
+      "generator": "sky",
+      "seed": 0,
+      "params": {
+        "preset": "overcast"
+      }
+    }
+  },
+  "build": {
+    "sha256": "8ddcd6117d4f261c63a1f82d565d88d256b8fdccbec490fb9d9654e41d4e9199",
+    "bytes": 467,
+    "pivot": "none",
+    "lights": [
+      {
+        "ambient": {
+          "color": "#c4cad4",
+          "intensity": 0.75
+        }
+      },
+      {
+        "directional": {
+          "cast_shadows": true,
+          "color": "#e8ecf2",
+          "direction": [
+            -0.287,
+            -0.866,
+            0.41
+          ],
+          "intensity": 1.1
+        }
+      }
+    ],
+    "environment": {
+      "background": {
+        "sky": {
+          "clouds": {
+            "color": "#d6dade",
+            "coverage": 0.92,
+            "layers": 2,
+            "scale": 0.8,
+            "shade": "#8b9199",
+            "speed": 0.002,
+            "underlight": "#b8bcc2"
+          },
+          "ground": "#4b4e52",
+          "haze": 0.6,
+          "horizon": "#c6cbd0",
+          "sun": null,
+          "zenith": "#8a95a3"
+        }
+      },
+      "fog": {
+        "density": 0.012
+      },
+      "reflections": "sky"
+    },
+    "params": {
+      "azimuth": 35.0,
+      "clouds": -1.0,
+      "elevation": 60.0,
+      "preset": "overcast"
+    },
+    "thumbnail": {
+      "file": "overcast.png",
+      "sha256": "379dcbe24b84b71629db14b6d1872d816a79d5666e534a4f33ebfc058aa43e2f",
+      "key": "ea3b6494c059044e4250f3631639d2107302627c93bddf46b2b9e36d7826d8af"
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/window-sash-lit",
+  "name": "Sash window, lit",
+  "category": "buildings",
+  "kind": "model",
+  "description": "The white sash window glowing warm from inside, for night scenes.",
+  "tags": [
+    "window",
+    "sash",
+    "lit",
+    "night",
+    "glazing",
+    "frame",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "window",
+      "seed": 0,
+      "params": {
+        "lit": true,
+        "style": "sash"
+      }
+    }
+  },
+  "build": {
+    "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d",
+    "bytes": 11168,
+    "pivot": "ground_center",
+    "size": [
+      1.24,
+      1.94,
+      0.27
+    ],
+    "bounds": {
+      "min": [
+        -0.62,
+        0.0,
+        -0.135
+      ],
+      "max": [
+        0.62,
+        1.94,
+        0.135
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 288,
+        "vertices": 576,
+        "bytes": 11168,
+        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+      },
+      {
+        "level": 1,
+        "triangles": 288,
+        "vertices": 576,
+        "bytes": 11168,
+        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+      }
+    ],
+    "materials": {
+      "frame": {
+        "material": {
+          "color": "#eeebe3",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "color": "#ffe2b0",
+          "emissive": "#ffb257",
+          "emissive_intensity": 2.2,
+          "roughness": 0.4
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#cfc7b5",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#aaa394",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 1.6,
+      "lit": true,
+      "style": "sash",
+      "width": 1.0
+    },
+    "thumbnail": {
+      "file": "window-sash-lit.png",
+      "sha256": "ad0ff176dc5cc75fe685f4257c45b7bcd0a39f61f77d136f5fb2688570df0cf0",
+      "key": "be87837028b8c0b0c8680f2f60d96d1a5d80d53e95bb8a3533a6c1d03afece65"
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/tree-willow",
+  "name": "Weeping willow",
+  "category": "nature",
+  "kind": "model",
+  "description": "Weeping willow with a short leaning trunk and long curtains of trailing leaves that hang almost to the ground.",
+  "tags": [
+    "tree",
+    "willow",
+    "weeping willow",
+    "deciduous",
+    "pond",
+    "river",
+    "park"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "tree",
+      "seed": 6,
+      "params": {
+        "species": "willow"
+      }
+    }
+  },
+  "build": {
+    "sha256": "2ec75ed9735cff758eb8ff70c41c3447d6379cb7c1e3447af387ef5f76d9b18f",
+    "bytes": 353804,
+    "pivot": "ground_center",
+    "size": [
+      9.664,
+      10.2,
+      10.137
+    ],
+    "bounds": {
+      "min": [
+        -4.832,
+        0.0,
+        -5.068
+      ],
+      "max": [
+        4.832,
+        10.2,
+        5.068
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 16908,
+        "vertices": 20878,
+        "bytes": 353804,
+        "sha256": "2ec75ed9735cff758eb8ff70c41c3447d6379cb7c1e3447af387ef5f76d9b18f"
+      },
+      {
+        "level": 1,
+        "triangles": 6588,
+        "vertices": 9598,
+        "bytes": 156520,
+        "sha256": "5604d73a52a23a476166befa992f5dfc9a03572c9f311f3300ff6e1cce4f3fe6"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "material": {
+          "color": "#4d4136",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "surface": {
+            "bump": 1.3,
+            "color": "#2c241d",
+            "contrast": 0.6,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      },
+      "leaves": {
+        "tint": true,
+        "material": {
+          "color": "#718f3a",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.0,
+            "color": "#4d6a26",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 10.0,
+      "species": "willow"
+    },
+    "thumbnail": {
+      "file": "tree-willow.png",
+      "sha256": "8f3dfc1a0184ff4f06df048bff07b8ee540bfecbb09e0ac0f0e689a0d304eb4e",
+      "key": "acbb78696cdb1f48e92649d403b4ee5a396f6c2aa7652bf82c8d45b89869827b"
+    }
+  }
+}

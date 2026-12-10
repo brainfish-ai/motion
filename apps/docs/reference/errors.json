@@ -1,4 +1,13 @@
 {
+  "asset_with_content": {
+    "description": "A node with an `asset` also has its own `mesh`, `text`, `particles`, `splats` or `use`. The asset's parts become the node's children, so put other content on a separate node.",
+    "message": "a node with an `asset` gets the asset's parts as children, so it cannot also have `mesh`, `text`, `particles`, `splats` or `use`",
+    "mode": "final",
+    "path": "/nodes/bench/asset",
+    "scene": "{\"nodes\": {\"bench\": {\"asset\": \"street/bench-park\", \"mesh\": {\"geometry\": {\"box\": {}}}}}}",
+    "severity": "error",
+    "suggested_fix": "move the asset to a child node with \"parent\": \"<this id>\", or remove the other content"
+  },
   "bands_ignored": {
     "description": "`bands` only applies to toon shading.",
     "message": "`bands` only affects `toon` shading",
@@ -169,6 +178,15 @@
     "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/hand/ik\"}"
+  },
+  "invalid_asset_id": {
+    "description": "An `asset` id is not `<category>/<name>` in lowercase letters, digits and dashes. The fix is the closest well-formed id; `motion-sdk assets search` finds real ones.",
+    "message": "asset id `Street/Lamp Post` must be `<category>/<name>` in lowercase letters, digits and dashes",
+    "mode": "final",
+    "path": "/nodes/lamp/asset",
+    "scene": "{\"nodes\": {\"lamp\": {\"asset\": \"Street/Lamp Post\"}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/lamp/asset\",\"value\":\"street/lamp-post\"} (or find the id with `motion-sdk assets search`)"
   },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",

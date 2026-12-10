@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/window-sash",
+  "name": "Sash window",
+  "category": "buildings",
+  "kind": "model",
+  "description": "White six-over-six sliding sash window in its box frame with a stone sill and keystone lintel, to set into any wall.",
+  "tags": [
+    "window",
+    "sash",
+    "georgian",
+    "victorian",
+    "glazing",
+    "frame",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "window",
+      "seed": 0,
+      "params": {
+        "style": "sash"
+      }
+    }
+  },
+  "build": {
+    "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d",
+    "bytes": 11168,
+    "pivot": "ground_center",
+    "size": [
+      1.24,
+      1.94,
+      0.27
+    ],
+    "bounds": {
+      "min": [
+        -0.62,
+        0.0,
+        -0.135
+      ],
+      "max": [
+        0.62,
+        1.94,
+        0.135
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 288,
+        "vertices": 576,
+        "bytes": 11168,
+        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+      },
+      {
+        "level": 1,
+        "triangles": 288,
+        "vertices": 576,
+        "bytes": 11168,
+        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+      }
+    ],
+    "materials": {
+      "frame": {
+        "material": {
+          "color": "#eeebe3",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.35,
+          "roughness": 0.04
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#cfc7b5",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#aaa394",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 1.6,
+      "lit": false,
+      "style": "sash",
+      "width": 1.0
+    },
+    "thumbnail": {
+      "file": "window-sash.png",
+      "sha256": "f740c94049064c42e213be41baa19557e0212c6a5670bdd075ae53ca50743816",
+      "key": "e9159dd29570f0f2d953d44b08e92be8e13e335b88a918cc273e2c579a00fb31"
+    }
+  }
+}

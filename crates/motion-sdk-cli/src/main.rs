@@ -10,6 +10,7 @@
 //! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
 //! motion-sdk lipsync line.wav --scene scene.json --track line --target hero -o scene.json
+//! motion-sdk assets search lamp post                         # the asset library
 //! motion-sdk plugins                                         # installed plugins
 //! motion-sdk img2scene compare scene.json ref.png            # a plugin command
 //! ```
@@ -19,6 +20,7 @@
 //! <name> ...` runs `motion-sdk-<name> ...` with the same arguments, stdio
 //! and exit code, and `MOTION_SDK_BIN` set to this binary.
 
+mod assets;
 mod film;
 mod lipsync;
 
@@ -108,6 +110,13 @@ enum Command {
     /// Runs Rhubarb Lip Sync when it is installed, else a built-in
     /// estimator.
     Lipsync(lipsync::LipsyncArgs),
+    /// The asset library: props, buildings, plants, characters, skies and
+    /// effects that scenes place with `{"asset": "<category>/<name>"}`.
+    /// Search it before modelling from primitives.
+    Assets {
+        #[command(subcommand)]
+        command: assets::AssetsCommand,
+    },
     /// List installed plugins: `motion-sdk-<name>` executables next to this
     /// binary and on PATH, runnable as `motion-sdk <name> ...`.
     Plugins {
@@ -213,13 +222,14 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             final_mode,
             json,
         } => {
-            let text = read_scene(&scene)?;
+            let (text, issues) = read_scene_checked(&scene)?;
             let mode = if final_mode {
                 Mode::Final
             } else {
                 Mode::Streaming
             };
-            let v = validate_str(&text, mode);
+            let mut v = validate_str(&text, mode);
+            v.report.issues.extend(issues);
             if json {
                 println!("{}", serde_json::to_string_pretty(&v.report)?);
             } else if v.report.issues.is_empty() {
@@ -305,6 +315,7 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
         Command::Film(cmd) => film::run(cmd),
         Command::Render(args) => render(args),
         Command::Lipsync(args) => lipsync::run(args),
+        Command::Assets { command } => assets::run(command),
         Command::Plugins { json } => {
             let found = plugins();
             if json {
@@ -435,15 +446,53 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
 }
 
 /// Read a scene, inlining `svg.src` and `html.src` file paths (relative to the
-/// scene) so the engine only ever sees markup.
+/// scene) so the engine only ever sees markup, and resolving library
+/// `asset` references. Unresolvable assets are errors.
 fn read_scene(path: &std::path::Path) -> Result<String, BoxError> {
-    let text = std::fs::read_to_string(path)?;
-    if !text.contains("\"svg\"") && !text.contains("\"html\"") {
+    let (text, issues) = read_scene_checked(path)?;
+    if issues.is_empty() {
         return Ok(text);
     }
+    let lines: Vec<String> = issues.iter().map(|i| i.to_string()).collect();
+    Err(lines.join("\n").into())
+}
+
+/// [`read_scene`], returning asset resolution issues instead of failing.
+fn read_scene_checked(
+    path: &std::path::Path,
+) -> Result<(String, Vec<motion_sdk_spec::Issue>), BoxError> {
+    let text = std::fs::read_to_string(path)?;
+    let assets = motion_sdk_assets::resolve::mentions_assets(&text);
+    if !text.contains("\"svg\"") && !text.contains("\"html\"") && !assets {
+        return Ok((text, Vec::new()));
+    }
     let Ok(mut doc) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return Ok(text); // the validator reports the syntax error
+        return Ok((text, Vec::new())); // the validator reports the syntax error
     };
+    let mut issues = Vec::new();
+    if assets {
+        let base = path.parent().unwrap_or(std::path::Path::new("."));
+        let r = motion_sdk_assets::resolve(
+            &mut doc,
+            &motion_sdk_assets::Library::locate(),
+            &motion_sdk_assets::ResolveOptions {
+                relative_to: Some(base.to_path_buf()),
+                fetch: true,
+                ..Default::default()
+            },
+        );
+        for n in &r.notes {
+            eprintln!("note: {n}");
+        }
+        if !r.used.is_empty() {
+            eprintln!(
+                "assets: {} from the library, {} bytes",
+                r.used.len(),
+                r.bytes()
+            );
+        }
+        issues = r.issues;
+    }
     let base = path.parent().unwrap_or(std::path::Path::new("."));
     let mut nodes: Vec<&mut serde_json::Value> = doc
         .get_mut("nodes")
@@ -464,7 +513,7 @@ fn read_scene(path: &std::path::Path) -> Result<String, BoxError> {
             *src = serde_json::Value::String(markup);
         }
     }
-    Ok(serde_json::to_string(&doc)?)
+    Ok((serde_json::to_string(&doc)?, issues))
 }
 
 fn parse_format(s: &str) -> Result<ExportFormat, BoxError> {

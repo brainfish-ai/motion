@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/rain-storm",
+  "name": "Rainstorm",
+  "category": "fx",
+  "kind": "effect",
+  "description": "Heavy wind-blown downpour with splashes and soaked surfaces around the node.",
+  "tags": [
+    "rain",
+    "storm",
+    "downpour",
+    "weather",
+    "wind",
+    "wet",
+    "outdoor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "weather",
+      "seed": 0,
+      "params": {
+        "preset": "storm"
+      }
+    }
+  },
+  "build": {
+    "sha256": "e47aea50d61e54df5e5745d1569f85c93d9774ebdea2de8411d9e0f8c785fb35",
+    "bytes": 119,
+    "pivot": "none",
+    "weather": {
+      "rain": {
+        "area": [
+          24.0,
+          24.0
+        ],
+        "intensity": 2.0,
+        "wet": 1.0,
+        "wind": [
+          3.5,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    "params": {
+      "area": 24.0,
+      "preset": "storm"
+    },
+    "thumbnail": {
+      "file": "rain-storm.png",
+      "sha256": "47ee7d9c6001762176a87d64932e96b70e4ec5be486c0be75c68f83392461124",
+      "key": "814a83d43d8edc6e52036d9155b6bec004aef123b18eb29567c3c74cbe14cc1a"
+    }
+  }
+}

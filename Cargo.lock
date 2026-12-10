@@ -778,10 +778,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-sdk-assets"
+version = "0.2.0"
+dependencies = [
+ "libm",
+ "motion-sdk-render",
+ "motion-sdk-spec",
+ "png",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "motion-sdk-cli"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "clap",
+ "motion-sdk-assets",
  "motion-sdk-export",
  "motion-sdk-render",
  "motion-sdk-spec",
@@ -792,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-core"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "glam",
  "motion-sdk-spec",
@@ -801,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-export"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "ab_glyph",
  "color_quant",
@@ -814,7 +828,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-img2scene"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "clap",
  "motion-sdk-export",
@@ -827,7 +841,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-render"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "ab_glyph",
  "allocation-counter",
@@ -846,7 +860,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-spec"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "schemars",
  "serde",
@@ -857,7 +871,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-verify"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "glam",
  "motion-sdk-core",
@@ -870,7 +884,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-wasm"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "glam",
  "motion-sdk-core",

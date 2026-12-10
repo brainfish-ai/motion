@@ -13,8 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@motion-sdk/core": "0.1.8",
-    "@motion-sdk/scene": "0.1.8"
+    "@motion-sdk/core": "0.2.0",
+    "@motion-sdk/scene": "0.2.0"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

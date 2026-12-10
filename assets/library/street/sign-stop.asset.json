@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/sign-stop",
+  "name": "Stop sign",
+  "category": "street",
+  "kind": "model",
+  "description": "Red octagonal stop sign on a galvanised pole.",
+  "tags": [
+    "sign",
+    "stop",
+    "road sign",
+    "traffic",
+    "junction",
+    "pole"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "sign",
+      "seed": 0,
+      "params": {
+        "kind": "stop"
+      }
+    }
+  },
+  "build": {
+    "sha256": "a0123f507832b6f6e4a1e49ccf989523634fd9b9e1c2727d5a081b1b6b1756b5",
+    "bytes": 6236,
+    "pivot": "ground_center",
+    "size": [
+      0.702,
+      2.63,
+      0.089
+    ],
+    "bounds": {
+      "min": [
+        -0.351,
+        0.0,
+        -0.045
+      ],
+      "max": [
+        0.351,
+        2.63,
+        0.045
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 168,
+        "vertices": 230,
+        "bytes": 6236,
+        "sha256": "a0123f507832b6f6e4a1e49ccf989523634fd9b9e1c2727d5a081b1b6b1756b5"
+      },
+      {
+        "level": 1,
+        "triangles": 118,
+        "vertices": 180,
+        "bytes": 5340,
+        "sha256": "5a84e1f73bea1555f1b0809bf8ac363fcb7976aaf824d90ed24aeb40bb92a4a0"
+      }
+    ],
+    "materials": {
+      "face": {
+        "material": {
+          "color": "#c4161c",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#9a9c9e",
+          "metalness": 0.85,
+          "roughness": 0.35
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#f4f1e8",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      }
+    },
+    "params": {
+      "kind": "stop"
+    },
+    "thumbnail": {
+      "file": "sign-stop.png",
+      "sha256": "e8195ac353d1adf0fd1d050b652849d792525ca3243121d9ee310fc214f054f9",
+      "key": "284b1f3fd7dc4d182e666a29908870b9f7fe590e2968e09907f316daa7db7e04"
+    }
+  }
+}

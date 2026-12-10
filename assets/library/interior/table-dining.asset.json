@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/table-dining",
+  "name": "Dining table",
+  "category": "interior",
+  "kind": "model",
+  "description": "Rectangular wooden dining table for six, with tapered square legs and a deep apron under the top.",
+  "tags": [
+    "table",
+    "dining table",
+    "wood",
+    "furniture",
+    "dining room",
+    "kitchen"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "table",
+      "seed": 0,
+      "params": {
+        "style": "dining"
+      }
+    }
+  },
+  "build": {
+    "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79",
+    "bytes": 8312,
+    "pivot": "ground_center",
+    "size": [
+      1.6,
+      0.75,
+      0.9
+    ],
+    "bounds": {
+      "min": [
+        -0.8,
+        0.0,
+        -0.45
+      ],
+      "max": [
+        0.8,
+        0.75,
+        0.45
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 396,
+        "vertices": 408,
+        "bytes": 8312,
+        "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79"
+      },
+      {
+        "level": 1,
+        "triangles": 396,
+        "vertices": 408,
+        "bytes": 8312,
+        "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79"
+      }
+    ],
+    "materials": {
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#8a5f3a",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "height": 0.75,
+      "length": 1.6,
+      "style": "dining",
+      "width": 0.9,
+      "wood": "#8a5f3a"
+    },
+    "thumbnail": {
+      "file": "table-dining.png",
+      "sha256": "46a3da3175d911e1ead798e1fd974ccaf9ca1ab96d8827c0a3c31e5ddcf126dd",
+      "key": "2b243c7edd479a30f4cc11f4d1009308c11fea164696e6840335fbd1b6e18349"
+    }
+  }
+}

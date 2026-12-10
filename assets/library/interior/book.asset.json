@@ -1,0 +1,101 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/book",
+  "name": "Hardcover book",
+  "category": "interior",
+  "kind": "model",
+  "description": "Closed cloth-bound hardcover book lying flat, spine to the front with gilt bands; tint the cover.",
+  "tags": [
+    "book",
+    "hardcover",
+    "novel",
+    "reading",
+    "library",
+    "desk",
+    "prop"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "book",
+      "seed": 0,
+      "params": {
+        "style": "single"
+      }
+    }
+  },
+  "build": {
+    "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b",
+    "bytes": 8728,
+    "pivot": "ground_center",
+    "size": [
+      0.235,
+      0.03,
+      0.156
+    ],
+    "bounds": {
+      "min": [
+        -0.118,
+        0.0,
+        -0.078
+      ],
+      "max": [
+        0.118,
+        0.03,
+        0.078
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 360,
+        "vertices": 336,
+        "bytes": 8728,
+        "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b"
+      },
+      {
+        "level": 1,
+        "triangles": 360,
+        "vertices": 336,
+        "bytes": 8728,
+        "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b"
+      }
+    ],
+    "materials": {
+      "cover": {
+        "tint": true,
+        "material": {
+          "color": "#5e1c24",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "gilt": {
+        "material": {
+          "color": "#c9a24a",
+          "metalness": 0.9,
+          "roughness": 0.35
+        }
+      },
+      "pages": {
+        "material": {
+          "color": "#efe6d0",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "color": "#5e1c24",
+      "style": "single"
+    },
+    "thumbnail": {
+      "file": "book.png",
+      "sha256": "a42c0136c8ef8882681285c7381393ea6b35ed71cee633c030f07594b356e1d6",
+      "key": "e00df882758469ef3bb79d599291b3c12926f3074201d7a30a56c547bb628d7c"
+    }
+  }
+}

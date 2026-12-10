@@ -1,0 +1,131 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/car-hatchback",
+  "name": "Hatchback",
+  "category": "street",
+  "kind": "model",
+  "description": "Compact five-door hatchback; tint the paint.",
+  "tags": [
+    "car",
+    "hatchback",
+    "compact",
+    "vehicle",
+    "traffic",
+    "road",
+    "parked"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "car",
+      "seed": 0,
+      "params": {
+        "body": "hatch"
+      }
+    }
+  },
+  "build": {
+    "sha256": "2fb484bc99b2291da2da8c9b15df9eae75b9722c48daf77be3780c36a8d8cc9a",
+    "bytes": 69784,
+    "pivot": "ground_center",
+    "size": [
+      4.08,
+      1.545,
+      2.03
+    ],
+    "bounds": {
+      "min": [
+        -2.04,
+        0.0,
+        -1.015
+      ],
+      "max": [
+        2.04,
+        1.545,
+        1.015
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 3608,
+        "vertices": 3546,
+        "bytes": 69784,
+        "sha256": "2fb484bc99b2291da2da8c9b15df9eae75b9722c48daf77be3780c36a8d8cc9a"
+      },
+      {
+        "level": 1,
+        "triangles": 2768,
+        "vertices": 2706,
+        "bytes": 54660,
+        "sha256": "5d0532865cf72a8ae512511ddd1bf0292b48c15606b9d23f3f9ae91c370cf3fe"
+      }
+    ],
+    "materials": {
+      "chrome": {
+        "material": {
+          "color": "#c9ccd0",
+          "metalness": 1.0,
+          "roughness": 0.15
+        }
+      },
+      "glass": {
+        "material": {
+          "color": "#141a20",
+          "metalness": 0.6,
+          "roughness": 0.05
+        }
+      },
+      "lamp_front": {
+        "material": {
+          "color": "#fffaf0",
+          "emissive": "#fff4dc",
+          "emissive_intensity": 2.0,
+          "roughness": 0.4
+        }
+      },
+      "lamp_rear": {
+        "material": {
+          "color": "#5a0d0d",
+          "emissive": "#ff2a1a",
+          "emissive_intensity": 1.2,
+          "roughness": 0.4
+        }
+      },
+      "paint": {
+        "tint": true,
+        "material": {
+          "clearcoat": 1.0,
+          "clearcoat_roughness": 0.08,
+          "color": "#6d1f24",
+          "metalness": 0.5,
+          "roughness": 0.3
+        }
+      },
+      "rubber": {
+        "material": {
+          "color": "#131313",
+          "metalness": 0.0,
+          "roughness": 0.85
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#1d1f22",
+          "metalness": 0.1,
+          "roughness": 0.6
+        }
+      }
+    },
+    "params": {
+      "body": "hatch"
+    },
+    "thumbnail": {
+      "file": "car-hatchback.png",
+      "sha256": "4bbb52f4dfb047dfd93b61711c758e1c5831ae9d3122816ef33b1a96a31ee9a6",
+      "key": "1354f50c37074f8c46fbf71bb55429a303927b5b266cd24bcc7dfa8398e5e45b"
+    }
+  }
+}

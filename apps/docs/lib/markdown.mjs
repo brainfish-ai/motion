@@ -5,6 +5,7 @@
 
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
+import { libraryMarkdown } from "./assets.mjs"
 import { prettyJson } from "./json.mjs"
 import { learnMarkdown } from "./learn.mjs"
 import { contentFiles, defPages, describeDef, docsRoot, repoRoot, sceneSchema, urlOf } from "./schema.mjs"
@@ -127,6 +128,7 @@ export function toMarkdown(body, { site = "" } = {}) {
       return learnMarkdown(part, site)
         .replace(/<SchemaTable\s+([^>]*?)\/>/g, (_, a) => schemaMarkdown(attr(a, "def"), attr(a, "title")))
         .replace(/<TypeIndex\s*\/>/g, () => typeIndexMarkdown(site))
+        .replace(/<AssetLibrary\s+([^>]*?)\/>/g, (_, a) => libraryMarkdown(attr(a, "category"), site))
         .replace(/<ErrorCode\s+([^>]*?)\/>/g, (_, a) => errorMarkdown(attr(a, "code")))
         .replace(/<Example\s+([^>]*?)\/>/g, (_, a) => exampleMarkdown(attr(a, "name"), site))
         .replace(/<TsExample\s+([^>]*?)\/>/g, (_, a) => tsExampleMarkdown(attr(a, "file"), attr(a, "caption")))

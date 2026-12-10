@@ -1,0 +1,114 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/lamp-post-modern",
+  "name": "Modern street light",
+  "category": "street",
+  "kind": "model",
+  "description": "Tapered steel pole with an LED arm head that lights the road below; a contemporary city street light.",
+  "tags": [
+    "lamp",
+    "street light",
+    "led",
+    "modern",
+    "road",
+    "city",
+    "night",
+    "lighting"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "lamp_post",
+      "seed": 0,
+      "params": {
+        "style": "modern"
+      }
+    }
+  },
+  "build": {
+    "sha256": "27560d7db2da1a72fb1358359569c2ec8769fb589a152cd8debdc76ced23183e",
+    "bytes": 11436,
+    "pivot": "ground_center",
+    "size": [
+      1.73,
+      6.163,
+      0.26
+    ],
+    "bounds": {
+      "min": [
+        -0.865,
+        0.0,
+        -0.13
+      ],
+      "max": [
+        0.865,
+        6.163,
+        0.13
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 584,
+        "vertices": 512,
+        "bytes": 11436,
+        "sha256": "27560d7db2da1a72fb1358359569c2ec8769fb589a152cd8debdc76ced23183e"
+      },
+      {
+        "level": 1,
+        "triangles": 448,
+        "vertices": 386,
+        "bytes": 9108,
+        "sha256": "542af0ed8c534ddaa1056a4ef8bf04bff666c6705f075d5b980a38b10b1348f0"
+      }
+    ],
+    "materials": {
+      "glass": {
+        "material": {
+          "color": "#fff1d6",
+          "emissive": "#ffe8c8",
+          "emissive_intensity": 5.0,
+          "roughness": 0.4
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffe8c8",
+          "intensity": 40.0,
+          "position": [
+            1.3,
+            5.95,
+            0.0
+          ],
+          "range": 18.0
+        }
+      }
+    ],
+    "params": {
+      "height": 6.0,
+      "intensity": 40.0,
+      "light_color": "#ffe8c8",
+      "style": "modern"
+    },
+    "thumbnail": {
+      "file": "lamp-post-modern.png",
+      "sha256": "dfc3256c5d6a7d93acdfbf31badfd1ec769867bdfc897dfd90d60ba7a771518f",
+      "key": "1193c32aca2410caa4e37f29c55ce7a4bef094f3f8120755ecce3879be95799e"
+    }
+  }
+}

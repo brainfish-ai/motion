@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/desk",
+  "name": "Writing desk",
+  "category": "interior",
+  "kind": "model",
+  "description": "Wooden writing desk with a three-drawer pedestal on the right, a pencil drawer, a side panel and a modesty panel, with brushed metal handles.",
+  "tags": [
+    "desk",
+    "table",
+    "office",
+    "study",
+    "drawers",
+    "wood",
+    "furniture",
+    "work"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "table",
+      "seed": 0,
+      "params": {
+        "style": "desk"
+      }
+    }
+  },
+  "build": {
+    "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f",
+    "bytes": 19144,
+    "pivot": "ground_center",
+    "size": [
+      1.4,
+      0.75,
+      0.7
+    ],
+    "bounds": {
+      "min": [
+        -0.7,
+        0.0,
+        -0.35
+      ],
+      "max": [
+        0.7,
+        0.75,
+        0.35
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 924,
+        "vertices": 984,
+        "bytes": 19144,
+        "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f"
+      },
+      {
+        "level": 1,
+        "triangles": 924,
+        "vertices": 984,
+        "bytes": 19144,
+        "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f"
+      }
+    ],
+    "materials": {
+      "metal": {
+        "material": {
+          "color": "#b9bcc0",
+          "metalness": 0.9,
+          "roughness": 0.3
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#9b7650",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "height": 0.75,
+      "length": 1.4,
+      "style": "desk",
+      "width": 0.7,
+      "wood": "#9b7650"
+    },
+    "thumbnail": {
+      "file": "desk.png",
+      "sha256": "dc00a8a177685da492d5891d8e5bb1e3b08c7181ffccb752197408325633a058",
+      "key": "485c86126bacb54c2e1b2aeb9951a83367bcee5a69d514850ebf91d982c0af52"
+    }
+  }
+}

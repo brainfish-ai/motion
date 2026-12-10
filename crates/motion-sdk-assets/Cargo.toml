@@ -1,0 +1,25 @@
+[package]
+name = "motion-sdk-assets"
+description = "Motion SDK asset library: per-asset manifests, a generated index, seeded procedural generators, pinned CC0 downloads and the resolver that turns `asset` nodes into models."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-spec = { workspace = true, features = ["authoring", "film", "assets"] }
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+png.workspace = true
+# Pure-Rust trig and powers: generated meshes hash the same on every platform.
+libm = "0.2"
+
+[dev-dependencies]
+motion-sdk-render = { workspace = true, features = ["models"] }
+
+[lints]
+workspace = true

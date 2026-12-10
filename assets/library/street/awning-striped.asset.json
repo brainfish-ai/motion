@@ -1,0 +1,104 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/awning-striped",
+  "name": "Striped awning",
+  "category": "street",
+  "kind": "model",
+  "description": "Striped canvas shop awning on an iron frame with a scalloped valance; tint the dark stripes.",
+  "tags": [
+    "awning",
+    "canopy",
+    "shop",
+    "cafe",
+    "storefront",
+    "canvas",
+    "stripes"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "awning",
+      "seed": 0
+    }
+  },
+  "build": {
+    "sha256": "554aefbec950086a62b9e994eb20285fe6b81bb6ed47293ac90af18e220f28bc",
+    "bytes": 15476,
+    "pivot": "ground_center",
+    "size": [
+      3.0,
+      0.88,
+      1.25
+    ],
+    "bounds": {
+      "min": [
+        -1.5,
+        0.0,
+        -0.625
+      ],
+      "max": [
+        1.5,
+        0.88,
+        0.625
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 488,
+        "vertices": 832,
+        "bytes": 15476,
+        "sha256": "554aefbec950086a62b9e994eb20285fe6b81bb6ed47293ac90af18e220f28bc"
+      },
+      {
+        "level": 1,
+        "triangles": 368,
+        "vertices": 592,
+        "bytes": 11868,
+        "sha256": "7b5b9d6b51fe3ae7e3f03dfbb671bdc645e3b85f0481c09725e3a016d9116f4b"
+      }
+    ],
+    "materials": {
+      "canvas": {
+        "tint": true,
+        "material": {
+          "color": "#1f5e4a",
+          "double_sided": true,
+          "roughness": 0.85,
+          "sheen": 0.4
+        }
+      },
+      "canvas_light": {
+        "material": {
+          "color": "#efe8d6",
+          "double_sided": true,
+          "roughness": 0.85,
+          "sheen": 0.4
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      }
+    },
+    "params": {
+      "depth": 1.2,
+      "stripes": 10,
+      "width": 3.0
+    },
+    "thumbnail": {
+      "file": "awning-striped.png",
+      "sha256": "3a84aa92ebadd8763cb03c2609a2f928cac254a6713c4676038347789fc1c72b",
+      "key": "e0224835edd6f40e5b1c6b3df31ba9bb315a715354f3e6deedd132af0d6c3aa6"
+    }
+  }
+}

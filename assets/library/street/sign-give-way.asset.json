@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/sign-give-way",
+  "name": "Give way sign",
+  "category": "street",
+  "kind": "model",
+  "description": "Red-bordered inverted triangle give way (yield) sign on a pole.",
+  "tags": [
+    "sign",
+    "give way",
+    "yield",
+    "road sign",
+    "traffic",
+    "pole"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "sign",
+      "seed": 0,
+      "params": {
+        "kind": "give_way"
+      }
+    }
+  },
+  "build": {
+    "sha256": "3bcdeac3afb765374450a79c50e7e776e8f962699f62bf98bf0e8c65a6a962ec",
+    "bytes": 4980,
+    "pivot": "ground_center",
+    "size": [
+      0.866,
+      2.63,
+      0.087
+    ],
+    "bounds": {
+      "min": [
+        -0.433,
+        0.0,
+        -0.044
+      ],
+      "max": [
+        0.433,
+        2.63,
+        0.044
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 116,
+        "vertices": 146,
+        "bytes": 4980,
+        "sha256": "3bcdeac3afb765374450a79c50e7e776e8f962699f62bf98bf0e8c65a6a962ec"
+      },
+      {
+        "level": 1,
+        "triangles": 66,
+        "vertices": 96,
+        "bytes": 4084,
+        "sha256": "a44929b624eb86704effd75b0853bf53e5db4e8620802425cee8e23699524c48"
+      }
+    ],
+    "materials": {
+      "face": {
+        "material": {
+          "color": "#f4f1e8",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#9a9c9e",
+          "metalness": 0.85,
+          "roughness": 0.35
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#c4161c",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      }
+    },
+    "params": {
+      "kind": "give_way"
+    },
+    "thumbnail": {
+      "file": "sign-give-way.png",
+      "sha256": "b1303119c0e9d988aa9c7c6d895a5e0c5690125a1f73261d22e9621814f8dcc3",
+      "key": "3dc7955f248c926ce6d8302352a76a1256f9c917636b2e3d130675653430928c"
+    }
+  }
+}

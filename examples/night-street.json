@@ -1,0 +1,79 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Night street from the asset library",
+    "description": "A wet street at night built mostly from library assets: shopfronts and brick facades, iron lamp posts with their own lights, a bench, bins, a hydrant, a bicycle, trees, a parked car, a puddle, a walking man and a girl by the bench, under the night sky with mist."
+  },
+  "seed": 11,
+  "canvas": {"width": 1280, "height": 720, "fps": 24},
+  "camera": {"fov": 42, "far": 300},
+  "shots": [
+    {"name": "street", "duration": 6, "camera": {"position": [8.5, 1.7, 5.5], "target": [-3, 2.6, -3.6]}, "to": {"position": [7, 1.6, 5.8], "target": [-4, 2.5, -3.6]}}
+  ],
+  "timeline": {
+    "duration": 6,
+    "tracks": {
+      "walk": {"target": "walker", "property": "position", "keyframes": [
+        {"t": 0, "value": [-6, 0.15, -2.7], "easing": "linear"},
+        {"t": 6, "value": [1.5, 0.15, -2.7]}
+      ]}
+    }
+  },
+  "lighting": {"shadows": {"softness": 1.2}},
+  "post": {"bloom": 0.6},
+  "materials": {
+    "asphalt": {"color": "#1b1d22", "roughness": 0.35},
+    "paving": {"color": "#5d5f63", "roughness": 0.8}
+  },
+  "nodes": {
+    "sky": {"asset": "skies/night"},
+    "mist": {"asset": {"id": "fx/mist", "params": {"area": 40}}},
+
+    "road": {"transform": {"position": [0, 0, 4], "rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [60, 10]}}, "material": "asphalt"}},
+    "pavement": {"transform": {"position": [0, 0.075, -3.25]}, "mesh": {"geometry": {"box": {"size": [60, 0.15, 4.5]}}, "material": "paving"}},
+    "kerb-a": {"asset": {"id": "street/kerb-straight", "params": {"length": 20}}, "transform": {"position": [-10, 0, -0.8]}},
+    "kerb-b": {"asset": {"id": "street/kerb-straight", "params": {"length": 20}}, "transform": {"position": [10, 0, -0.8]}},
+
+    "shop-1": {"asset": "buildings/facade-shopfront-lit", "transform": {"position": [-12, 0.15, -5.5]}},
+    "shop-2": {"asset": "buildings/facade-shopfront", "transform": {"position": [-9, 0.15, -5.5]}},
+    "shop-3": {"asset": "buildings/facade-shopfront-lit", "transform": {"position": [-6, 0.15, -5.5]}},
+    "shop-4": {"asset": "buildings/facade-shopfront", "transform": {"position": [-3, 0.15, -5.5]}},
+    "shop-5": {"asset": "buildings/facade-shopfront-lit", "transform": {"position": [0, 0.15, -5.5]}},
+    "shop-6": {"asset": "buildings/facade-shopfront-lit", "transform": {"position": [3, 0.15, -5.5]}},
+    "shop-7": {"asset": "buildings/facade-shopfront", "transform": {"position": [6, 0.15, -5.5]}},
+    "shop-8": {"asset": "buildings/facade-shopfront-lit", "transform": {"position": [9, 0.15, -5.5]}},
+    "upper-1": {"asset": "buildings/facade-stucco", "transform": {"position": [-12, 3.75, -5.5]}},
+    "upper-2": {"asset": "buildings/facade-brick-lit", "transform": {"position": [-9, 3.75, -5.5]}},
+    "upper-3": {"asset": "buildings/facade-brick", "transform": {"position": [-6, 3.75, -5.5]}},
+    "upper-4": {"asset": "buildings/facade-brick-lit", "transform": {"position": [-3, 3.75, -5.5]}},
+    "upper-5": {"asset": "buildings/facade-brick-lit", "transform": {"position": [0, 3.75, -5.5]}},
+    "upper-6": {"asset": "buildings/facade-stucco-lit", "transform": {"position": [3, 3.75, -5.5]}},
+    "upper-7": {"asset": "buildings/facade-stucco", "transform": {"position": [6, 3.75, -5.5]}},
+    "upper-8": {"asset": "buildings/facade-brick", "transform": {"position": [9, 3.75, -5.5]}},
+    "top-1": {"asset": "buildings/facade-stucco-lit", "transform": {"position": [-12, 6.95, -5.5]}},
+    "top-2": {"asset": "buildings/facade-brick", "transform": {"position": [-9, 6.95, -5.5]}},
+    "top-3": {"asset": "buildings/facade-brick-lit", "transform": {"position": [-6, 6.95, -5.5]}},
+    "top-4": {"asset": "buildings/facade-brick", "transform": {"position": [-3, 6.95, -5.5]}},
+    "top-5": {"asset": "buildings/facade-brick", "transform": {"position": [0, 6.95, -5.5]}},
+    "top-6": {"asset": "buildings/facade-stucco", "transform": {"position": [3, 6.95, -5.5]}},
+    "top-7": {"asset": "buildings/facade-stucco-lit", "transform": {"position": [6, 6.95, -5.5]}},
+    "top-8": {"asset": "buildings/facade-brick-lit", "transform": {"position": [9, 6.95, -5.5]}},
+    "awning": {"asset": {"id": "street/awning-striped", "tint": "#7a1f2b"}, "transform": {"position": [0, 2.75, -5.1]}},
+
+    "lamp-a": {"asset": "street/lamp-post-iron", "transform": {"position": [-5, 0.15, -1.4]}},
+    "lamp-b": {"asset": "street/lamp-post-iron", "transform": {"position": [0.8, 0.15, -1.4]}},
+    "lamp-c": {"asset": "street/lamp-post-iron", "transform": {"position": [6.6, 0.15, -1.4]}},
+
+    "bench": {"asset": "street/bench-park", "transform": {"position": [-2.2, 0.15, -3.9]}},
+    "bin": {"asset": "street/bin-litter", "transform": {"position": [-0.4, 0.15, -1.6]}},
+    "hydrant": {"asset": "street/hydrant", "transform": {"position": [3.4, 0.15, -1.5]}},
+    "bike": {"asset": "street/bicycle", "transform": {"position": [4.6, 0.15, -4.4]}},
+    "tree-a": {"asset": {"id": "nature/tree-birch", "params": {"height": 7}}, "transform": {"position": [-8.5, 0.15, -2.2]}},
+    "tree-b": {"asset": {"id": "nature/tree-maple", "seed": 4, "params": {"height": 6.5}}, "transform": {"position": [9, 0.15, -2.4]}},
+    "car": {"asset": {"id": "street/car-sedan", "tint": "#2a3f5c"}, "transform": {"position": [-2.5, 0, 0.6]}},
+    "puddle": {"asset": {"id": "street/puddle", "params": {"size": 1.6}}, "transform": {"position": [2.6, 0, 1.6]}},
+
+    "walker": {"asset": {"id": "characters/adult-man", "animation": {"clip": "library:walk", "plant_feet": true}}, "transform": {"position": [-6, 0.15, -2.7], "rotation": [0, 90, 0]}},
+    "girl": {"asset": "characters/child-girl", "transform": {"position": [-3.6, 0.15, -3.2], "rotation": [0, 50, 0]}}
+  }
+}
