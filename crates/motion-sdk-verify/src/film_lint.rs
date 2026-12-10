@@ -24,6 +24,10 @@
 //! - `glide`: an actor travels with nothing in it moving like a walk.
 //! - `subject_cropped`: an actor cut by the left, right or top edge.
 //! - `static_shot`: a near-static shot (no camera or subject motion).
+//! - `tinted_reflections`: the neon `night` reflection map tints grazing
+//!   surfaces magenta and cyan.
+//! - `no_shadow_key`: a shot no light shadows (no direction, floating
+//!   subjects).
 //!
 //! Validation issues (light and texture limits, wet surfaces, ...) are
 //! included too. `motion-sdk film lint --render` adds measured checks from
@@ -34,7 +38,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use motion_sdk_core::{CameraState, Evaluator, FrameState, NodeIndex};
 use motion_sdk_spec::film::{shot_posts, shot_starts, transition_span};
-use motion_sdk_spec::{Background, Color, Scene, ShotTransition};
+use motion_sdk_spec::{Background, Color, Light, Scene, ShotTransition};
 use serde::{Deserialize, Serialize};
 
 use crate::sample::local_bounds;
@@ -622,7 +626,66 @@ pub fn lint(scene: &Scene) -> FilmLint {
         }
     }
     within(&cx, &mut issues);
+    lighting(scene, &mut issues);
     FilmLint { shots, issues }
+}
+
+/// The neon reflection map and shots that no light shadows.
+fn lighting(scene: &Scene, issues: &mut Vec<LintIssue>) {
+    if scene.shots.is_empty() {
+        return;
+    }
+    if scene.environment.reflections == motion_sdk_spec::EnvironmentMap::Night {
+        issues.push(LintIssue::warn(
+            "tinted_reflections",
+            None,
+            "/environment/reflections".into(),
+            "the `night` reflection map is neon city light: every surface seen at a grazing angle turns magenta and cyan".into(),
+            "{\"op\":\"replace\",\"path\":\"/environment/reflections\",\"value\":\"sky\"} with a `sky` in the set's colours".into(),
+        ));
+    }
+    let owned = scene.shots.iter().any(|s| !s.nodes.is_empty());
+    let casts = |s: &Scene| {
+        let rig = s
+            .lighting
+            .effective_rig()
+            .map(|r| r.lights())
+            .unwrap_or_default();
+        rig.iter().chain(s.lighting.lights.values()).any(|l| {
+            matches!(
+                l,
+                Light::Directional {
+                    cast_shadows: true,
+                    ..
+                } | Light::Spot {
+                    cast_shadows: true,
+                    ..
+                }
+            )
+        })
+    };
+    if !owned {
+        if !casts(scene) {
+            issues.push(no_shadow_key(None, "/lighting/lights".into()));
+        }
+        return;
+    }
+    for k in 0..scene.shots.len() {
+        if !casts(&motion_sdk_spec::film::view(scene, &[k])) {
+            issues.push(no_shadow_key(Some(k), format!("/shots/{k}")));
+        }
+    }
+}
+
+fn no_shadow_key(shot: Option<usize>, path: String) -> LintIssue {
+    let what = shot.map_or("the film".to_string(), |k| format!("shot {k}"));
+    LintIssue::warn(
+        "no_shadow_key",
+        shot,
+        path,
+        format!("no light casts shadows in {what}: subjects float and the light has no direction"),
+        "give the set one key with `cast_shadows: true`: a low directional sun at dawn or dusk for long shadows (direction y around -0.2), moonlight at night, plus a rim behind the subject".into(),
+    )
 }
 
 /// Issue for a frame showing the dark background past the set.
@@ -1375,5 +1438,28 @@ mod tests {
         ] {
             assert!(got.iter().any(|g| g == c), "{c} in {got:?}");
         }
+    }
+
+    #[test]
+    fn neon_reflections_and_shadowless_shots_are_flagged() {
+        let film = |reflections: &str, cast: bool| {
+            codes(serde_json::json!({
+                "environment": {"reflections": reflections},
+                "lighting": {"rig": null, "lights": {"sun": {"directional": {"direction": [0, -1, 0], "cast_shadows": cast}}}},
+                "nodes": {"floor": {"mesh": {"geometry": {"box": {"size": [20, 0.1, 20]}}}}},
+                "timeline": {"duration": 2},
+                "shots": [{"duration": 2, "camera": {"position": [0, 1, 5], "target": [0, 0, 0]}}]
+            }))
+        };
+        let bad = film("night", false);
+        assert!(bad.iter().any(|c| c == "tinted_reflections"), "{bad:?}");
+        assert!(bad.iter().any(|c| c == "no_shadow_key"), "{bad:?}");
+        let good = film("sky", true);
+        assert!(
+            !good
+                .iter()
+                .any(|c| c == "tinted_reflections" || c == "no_shadow_key"),
+            "{good:?}"
+        );
     }
 }
