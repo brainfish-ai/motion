@@ -1,0 +1,631 @@
+{
+  "$defs": {
+    "Animation": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "description": "Seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "duration",
+        "loop"
+      ],
+      "type": "object"
+    },
+    "Bounds": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "min": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "type": "object"
+    },
+    "Build": {
+      "additionalProperties": false,
+      "description": "Computed facts about an asset.",
+      "properties": {
+        "animations": {
+          "items": {
+            "$ref": "#/$defs/Animation"
+          },
+          "type": "array"
+        },
+        "bounds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bounds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "derived": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Derived"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Files made from a download on fetch (`hdri`: the backdrop PNG)."
+        },
+        "environment": {
+          "description": "`environment` fields the asset sets (skies)."
+        },
+        "lights": {
+          "description": "Practical lights in asset space (scene `lighting.lights` shape,\nriding on the asset's node).",
+          "items": true,
+          "type": "array"
+        },
+        "lods": {
+          "description": "Levels of detail, finest first.",
+          "items": {
+            "$ref": "#/$defs/Lod"
+          },
+          "type": "array"
+        },
+        "materials": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Slot"
+          },
+          "description": "Material slots: the glTF part named after the slot and its default\nmaterial.",
+          "type": "object"
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "Generator parameters and their defaults (procedural assets).",
+          "type": "object"
+        },
+        "pivot": {
+          "$ref": "#/$defs/Pivot"
+        },
+        "rig": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RigInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "description": "sha256 of the asset file (the LOD 0 `.glb`; the downloaded file; or\nthe canonical JSON of an environment or effect).",
+          "type": "string"
+        },
+        "size": {
+          "description": "Real-world size in metres `[width x, height y, depth z]`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "thumbnail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Thumbnail"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weather": {
+          "description": "`weather` the asset's node gets (rain, snow, mist)."
+        }
+      },
+      "required": [
+        "sha256",
+        "bytes",
+        "pivot"
+      ],
+      "type": "object"
+    },
+    "Category": {
+      "enum": [
+        "street",
+        "buildings",
+        "nature",
+        "interior",
+        "characters",
+        "skies",
+        "fx"
+      ],
+      "type": "string"
+    },
+    "Derived": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "file": {
+          "type": "string"
+        },
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "bytes",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "Kind": {
+      "oneOf": [
+        {
+          "const": "model",
+          "description": "A static model: one glTF part per material slot.",
+          "type": "string"
+        },
+        {
+          "const": "character",
+          "description": "A rigged, skinned model with clips.",
+          "type": "string"
+        },
+        {
+          "const": "environment",
+          "description": "Sky, sun and ambient settings (no geometry).",
+          "type": "string"
+        },
+        {
+          "const": "effect",
+          "description": "A weather or particle preset (no geometry).",
+          "type": "string"
+        },
+        {
+          "const": "hdri",
+          "description": "A downloaded high dynamic range sky photo, shown as a backdrop.",
+          "type": "string"
+        }
+      ]
+    },
+    "Lod": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "level": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "triangles": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "vertices": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "level",
+        "triangles",
+        "vertices",
+        "bytes",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Manifest": {
+      "additionalProperties": false,
+      "description": "One library asset.",
+      "properties": {
+        "$schema": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attribution": {
+          "description": "Credit line to show, required for licences that need attribution.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "author": {
+          "description": "Who made it.",
+          "type": "string"
+        },
+        "build": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Build"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Computed by `motion-sdk assets build` (and `thumbnails`)."
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "description": {
+          "description": "One or two sentences an agent can match a brief against.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Stable id `<category>/<name>`, what scenes write in `asset`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "licence": {
+          "description": "SPDX licence expression of the asset file (see `LICENCE_ALLOW`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "source_url": {
+          "description": "Where it comes from: the generator source for procedural assets,\nthe asset's page for downloads.",
+          "type": "string"
+        },
+        "tags": {
+          "description": "Search words: what it is, style, era, mood, where it goes.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "kind",
+        "description",
+        "tags",
+        "licence",
+        "author",
+        "source_url",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Pivot": {
+      "description": "Where the asset's origin sits.",
+      "oneOf": [
+        {
+          "const": "ground_center",
+          "description": "Centre of the footprint, on the ground (lowest point at y = 0).",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No geometry (environments, effects).",
+          "type": "string"
+        }
+      ]
+    },
+    "RigInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "default_clip": {
+          "description": "The clip a placement plays by default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "humanoid": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Canonical humanoid bone (`hips`, `left_upper_arm`, ...) to joint\nname in the file.",
+          "type": "object"
+        },
+        "joints": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "skeleton": {
+          "description": "Skeleton family: `humanoid`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "skeleton",
+        "joints",
+        "humanoid"
+      ],
+      "type": "object"
+    },
+    "Slot": {
+      "additionalProperties": false,
+      "properties": {
+        "material": {
+          "description": "Scene material (spec `Material` shape)."
+        },
+        "preset": {
+          "description": "A material preset this slot is meant to look like. Used as-is when\nthe engine has a preset of that name (`brick`, `bark`, ...), else\n`material` stands in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tint": {
+          "description": "The slot takes the placement's `tint` as its colour.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "material"
+      ],
+      "type": "object"
+    },
+    "Source": {
+      "description": "How the asset's file is made.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Built by one of our seeded generators (`motion-sdk assets info`\nlists each generator's parameters).",
+          "properties": {
+            "procedural": {
+              "additionalProperties": false,
+              "properties": {
+                "generator": {
+                  "type": "string"
+                },
+                "params": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "seed": {
+                  "default": 0,
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "generator"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "procedural"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Downloaded from a pinned URL and checked against its sha256.",
+          "properties": {
+            "download": {
+              "additionalProperties": false,
+              "properties": {
+                "bytes": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "exposure": {
+                  "description": "Exposure in stops applied before tonemapping (`hdri`).",
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "width": {
+                  "description": "Derived files are made from it on fetch (`hdri`: a tonemapped\nequirectangular PNG this many pixels wide).",
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "url",
+                "sha256",
+                "bytes"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "download"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A file stored next to the manifest.",
+          "properties": {
+            "file": {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "file"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Thumbnail": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "PNG next to the manifest.",
+          "type": "string"
+        },
+        "key": {
+          "description": "What it was rendered from (asset sha256, resolved materials and the\nthumbnail recipe): a different key means the thumbnail is stale.",
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "key"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/asset-index.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`assets/library/index.json`: every manifest, generated.",
+  "properties": {
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "assets": {
+      "items": {
+        "$ref": "#/$defs/Manifest"
+      },
+      "type": "array"
+    },
+    "by_category": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "by_licence": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "by_source": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "type": "object"
+    },
+    "count": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "generated_by": {
+      "description": "`motion-sdk assets build` writes this file; don't edit it.",
+      "type": "string"
+    },
+    "version": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "generated_by",
+    "count",
+    "by_category",
+    "by_source",
+    "by_licence",
+    "assets"
+  ],
+  "title": "Motion SDK asset library index",
+  "type": "object"
+}
