@@ -140,6 +140,18 @@ motion-sdk render examples/face-singer.json --preset x_1x1 --duration 6.1 -o jun
 
 The export test (`crates/motion-sdk-export/tests/lipsync.rs`) checks that her mouth follows the song. It logs the correlation between the song's loudness and `jawOpen`, and between the loudness and the open mouth measured in rendered frames. CI uploads the frames as the `lipsync-frames` artifact.
 
+### A realistic head
+
+`examples/face-realistic.json` puts the same lip sync and `face` block on a scanned human head: the Microsoft Rocketbox avatar `Female_Adult_01` (MIT) with its ARKit blend shapes, in a 1080p close-up. It speaks a short synthesized line (CC0). Its `lipsync.shapes` retune three visemes, because this head's own pucker barely moves the lips:
+
+```bash title="Terminal"
+node examples/ts/face-realistic.ts > examples/face-realistic.json
+motion-sdk lipsync examples/face/talk.wav --engine builtin --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
+motion-sdk lipsync examples/face/talk.wav --engine rhubarb --transcript examples/face/talk.txt --scene examples/face-realistic.json --track talk -o examples/face-realistic-rhubarb.json
+```
+
+[`examples/face/EVALUATION.md`](https://github.com/brainfish-ai/motion/blob/main/examples/face/EVALUATION.md) compares both engines on it, with real recordings as well. It gives correlation numbers, per-viseme frames, a review of the blinks and saccades, and a list of what still looks robotic, with fixes. CI uploads the frames, a contact sheet and MP4s with the voice as the `face-eval` artifact.
+
 ## Reference
 
 <SchemaTable def="LipSync" />
