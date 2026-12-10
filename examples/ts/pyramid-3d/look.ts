@@ -230,6 +230,14 @@ function applySurfaceMaterials(scene: Scene, groups: PyramidLookContext["surface
   }
 }
 
+const TORCH = {
+  pool: 0.6,
+  poolRange: 0.85,
+  reach: 0.75,
+  angle: 45,
+  aim: [0, -1.1, -5] as Vec3,
+};
+
 function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", manifest: PyramidTextureManifest): void {
   // Torch holder node (attached to player/camera)
   const torchPos: Vec3 = [0.3, -0.2, -0.4]; // Right-hand position in view
@@ -319,25 +327,29 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       },
     },
     // Hand torch: an open flame lights all around it, walls beside and
-    // behind the eye included. Point lights fall off gently up close, so a
-    // bright short-range light and a faint long-range one together give a
-    // flame's falloff: a hot pool on the nearest stone, spill a few metres on.
+    // behind the eye included: a hot pool on the nearest stone.
     torch: {
       point: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
         color: "#ffd0a3" as Color,
-        intensity: 0.75,
-        range: 0.85,
+        intensity: TORCH.pool,
+        range: TORCH.poolRange,
       },
     },
-    torch_spill: {
-      point: {
-        parent: "torch_light_node",
-        position: [0, 0, 0] as Vec3,
+    // The same flame seen from the floor ahead: a wide soft cone down the
+    // passage, so the floor and what crawls on it stay lit for metres
+    // while the walls right beside the eye (most of the frame) get none
+    // of it.
+    torch_reach: {
+      spot: {
+        parent: playerNode,
+        position: [0.3, -0.1, -0.4] as Vec3,
+        target: TORCH.aim,
         color: "#ffd0a3" as Color,
-        intensity: 0.09,
-        range: 3,
+        intensity: TORCH.reach,
+        angle: TORCH.angle,
+        penumbra: 1,
       },
     },
     // Starlight and skyglow so unlit stone never reads as pure black

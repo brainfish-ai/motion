@@ -50612,21 +50612,27 @@
             0
           ],
           "color": "#ffd0a3",
-          "intensity": 0.75,
+          "intensity": 0.6,
           "range": 0.85
         }
       },
-      "torch_spill": {
-        "point": {
-          "parent": "torch_light_node",
+      "torch_reach": {
+        "spot": {
+          "parent": "player",
           "position": [
+            0.3,
+            -0.1,
+            -0.4
+          ],
+          "target": [
             0,
-            0,
-            0
+            -1.1,
+            -5
           ],
           "color": "#ffd0a3",
-          "intensity": 0.09,
-          "range": 3
+          "intensity": 0.75,
+          "angle": 45,
+          "penumbra": 1
         }
       },
       "ambient": {
