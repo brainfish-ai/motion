@@ -120,6 +120,32 @@ struct Joint {
     s: Vec3,
 }
 
+/// A node's local translation, rotation and scale while it is posed.
+#[derive(Debug, Clone, Copy)]
+struct Trs {
+    t: Vec3,
+    r: Quat,
+    s: Vec3,
+}
+
+impl Trs {
+    fn of(j: &Joint) -> Self {
+        Self {
+            t: j.t,
+            r: j.r,
+            s: j.s,
+        }
+    }
+}
+
+/// Buffers reused to pose a model every frame without allocating.
+#[derive(Debug, Clone, Default)]
+pub struct PoseScratch {
+    trs: Vec<Trs>,
+    world: Vec<Mat4>,
+    placed: Vec<bool>,
+}
+
 #[derive(Debug, Clone)]
 struct Skin {
     joints: Vec<usize>,
@@ -593,7 +619,16 @@ impl Model {
     /// World matrices of every glTF node posed by `play` (its main clip,
     /// then its layers), and the main clip time it sampled.
     fn pose(&self, play: &Playback<'_>) -> (Vec<Mat4>, f32) {
-        let mut nodes = self.nodes.clone();
+        let mut s = PoseScratch::default();
+        let t = self.pose_into(play, &mut s);
+        (s.world, t)
+    }
+
+    /// [`Model::pose`] into `s.world`, allocation-free once `s` has grown.
+    fn pose_into(&self, play: &Playback<'_>, s: &mut PoseScratch) -> f32 {
+        let nodes = &mut s.trs;
+        nodes.clear();
+        nodes.extend(self.nodes.iter().map(Trs::of));
         let mut t = 0.0;
         if let Some(c) = self.clips.get(play.clip) {
             t = c.wrap(play.time, play.looped);
@@ -651,7 +686,8 @@ impl Model {
                 (j.s, j.r, j.t) = (s, r.normalize(), t);
             }
         }
-        (world_from(&nodes), t)
+        world_into(&self.nodes, &s.trs, &mut s.world, &mut s.placed);
+        t
     }
 
     /// Names of the meshes and nodes it has (for error messages).
@@ -747,26 +783,40 @@ impl Part {
 }
 
 fn world_from(nodes: &[Joint]) -> Vec<Mat4> {
-    let mut world: Vec<Option<Mat4>> = vec![None; nodes.len()];
+    let trs: Vec<Trs> = nodes.iter().map(Trs::of).collect();
+    let mut world = Vec::new();
+    world_into(nodes, &trs, &mut world, &mut Vec::new());
+    world
+}
+
+/// World matrices from local transforms `trs` and the parents in `nodes`.
+fn world_into(nodes: &[Joint], trs: &[Trs], world: &mut Vec<Mat4>, placed: &mut Vec<bool>) {
+    world.clear();
+    world.resize(nodes.len(), Mat4::IDENTITY);
+    placed.clear();
+    placed.resize(nodes.len(), false);
+    let mut chain = [0usize; 66];
     for i in 0..nodes.len() {
         // Walk up to the first placed ancestor, then back down.
-        let mut chain = vec![i];
-        while let Some(p) = nodes[*chain.last().unwrap_or(&i)].parent {
-            if world[p].is_some() || chain.len() > 64 {
+        chain[0] = i;
+        let mut n = 1;
+        while let Some(p) = nodes[chain[n - 1]].parent {
+            if placed[p] || n > 64 {
                 break;
             }
-            chain.push(p);
+            chain[n] = p;
+            n += 1;
         }
-        for &k in chain.iter().rev() {
-            let j = &nodes[k];
+        for &k in chain[..n].iter().rev() {
+            let j = &trs[k];
             let m = Mat4::from_scale_rotation_translation(j.s, j.r, j.t);
-            world[k] = Some(match j.parent.and_then(|p| world[p]) {
-                Some(pm) => pm * m,
+            world[k] = match nodes[k].parent.filter(|&p| placed[p]) {
+                Some(p) => world[p] * m,
                 None => m,
-            });
+            };
+            placed[k] = true;
         }
     }
-    world.into_iter().map(|m| m.unwrap_or_default()).collect()
 }
 
 fn glb(b: &[u8]) -> Result<(&[u8], Option<&[u8]>), String> {
