@@ -1252,8 +1252,8 @@ mod tests {
         for file in ["mannequin.glb", "mannequin-f.glb"] {
             let m = character(file);
             let map = BoneMap::detect(&m);
-            for b in 0..22 {
-                assert!(map.get(b).is_some(), "{file}: no {}", HUMANOID_BONES[b]);
+            for (b, name) in HUMANOID_BONES.iter().enumerate().take(22) {
+                assert!(map.get(b).is_some(), "{file}: no {name}");
             }
         }
         let k = character("kenney-mini.glb");
