@@ -118,6 +118,10 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 - `dof`: `{"focus": "hero", "aperture": 1.8}` keeps the node sharp and blurs what is nearer or farther (`distance` in metres instead of a node; `max_blur` caps it as a fraction of frame height). It is physical: wide shots (fov 50+) stay mostly sharp, so pair it with a long lens (fov 15 to 30) for a shallow look.
 - `grain`, `vignette` and `chromatic_aberration` finish it.
 
+## Asset library
+
+Before modelling a real-world thing from primitives, search the library: `motion-sdk assets search park bench` (or `assets list --category nature`, `assets info <id>`). Place what it finds by id: `{"asset": "street/lamp-post-iron", "transform": {"position": [2, 0, 0]}}`. Assets are real size in metres, stand on y = 0, cast shadows, and bring their materials (and lamps their lights). There are street props, building facades, trees and plants, furniture, rigged characters that play `library:` clips, skies and weather. `{"asset": {"id": "nature/tree-oak", "seed": 3, "params": {"height": 7}, "tint": "#4a7a3a"}}` varies one. Native tools resolve assets; browser hosts use `resolveAssets()` from `@motion-sdk/assets`. See the `motion-sdk-assets` skill.
+
 ## Outdoor scenes
 
 - Sky: `"environment": {"background": {"sky": {"zenith": "#4a3f9a", "horizon": "#ff9a62", "sun": {"azimuth": -10, "elevation": 4}, "clouds": {"coverage": 0.5}, "haze": 0.4}}}`. `{"sky": {}}` alone is a golden-hour sky. Azimuth is degrees clockwise from -z (the default view direction); `"sun": null` / `"clouds": null` turn them off. Clouds drift with `speed` and are seeded by the scene `seed`.
@@ -223,6 +227,7 @@ By task:
 By craft:
 
 - `motion-sdk-scene-authoring`: write a scene from a brief, block it out and check it.
+- `motion-sdk-assets`: find and place library props, buildings, plants, characters, skies and weather by id.
 - `motion-sdk-camera`: framing, lenses, move presets and edits with shots.
 - `motion-sdk-look-dev`: materials, light rigs, sky, fog, water and post.
 - `motion-sdk-motion`: tracks, easing, springs, loops, paths and state machines.

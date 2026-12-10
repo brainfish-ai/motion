@@ -14,7 +14,7 @@ A scene is one JSON file. Write it in this order, validating as you go. Load `mo
 3. **Camera.** Place it, aim it with `target`, pick `fov` (35 to 45 for most shots, 15 to 30 for a product close-up). Add a `move` preset for life.
 4. **Light.** Start with a `lighting.rig` preset. Add your own lights only if the rig isn't enough.
 5. **Materials.** Use presets (`"material": "preset:chrome"`), or a named material with a preset and a colour.
-6. **Nodes.** Big shapes first. Group with `parent`. Use `mesh.instances` or prefabs for copies.
+6. **Nodes.** Big shapes first. Group with `parent`. Use `mesh.instances` or prefabs for copies. For real-world things (a lamp post, a bench, a tree, a house front, a person, a sky), run `motion-sdk assets search <words>` first and place what it finds with `{"asset": "<id>"}`. See `motion-sdk-assets`.
 7. **Motion.** Add timeline tracks. See `motion-sdk-motion`.
 8. **Check.** Type-check, validate, render stills, look at them, fix.
 
