@@ -1412,7 +1412,7 @@ export interface Face {
    * node: the head nods on stressed syllables and drifts slowly, the
    * eyes look away as a phrase starts and come back to the listener,
    * blinks fall at phrase ends and with large gaze shifts, and the brows
-   * lift when the pitch rises.
+   * lift when the pitch rises, and the cheeks rise a little on stress.
    */
   speech?: Speech | null;
 }
@@ -5533,6 +5533,16 @@ export interface Speech {
    * Range: min 0, max 1.
    */
   brows?: number;
+  /**
+   * Morph targets that raise the cheeks.
+   */
+  cheek_shapes?: string[];
+  /**
+   * Cheek raise on a full-strength stressed syllable, 0..1.
+   *
+   * Range: min 0, max 1.
+   */
+  cheeks?: number;
   /**
    * Degrees of slow, seeded head drift while it talks or listens.
    *

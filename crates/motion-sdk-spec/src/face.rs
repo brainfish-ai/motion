@@ -354,7 +354,7 @@ pub struct Face {
     /// node: the head nods on stressed syllables and drifts slowly, the
     /// eyes look away as a phrase starts and come back to the listener,
     /// blinks fall at phrase ends and with large gaze shifts, and the brows
-    /// lift when the pitch rises.
+    /// lift when the pitch rises, and the cheeks rise a little on stress.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speech: Option<Speech>,
     /// Seed for blink and saccade timing (default: the scene's seed and
@@ -522,6 +522,13 @@ pub struct Speech {
     /// Morph targets that lift the brows.
     #[serde(default = "brow_shapes", skip_serializing_if = "is_brow_shapes")]
     pub brow_shapes: Vec<String>,
+    /// Cheek raise on a full-strength stressed syllable, 0..1.
+    #[serde(default = "cheeks", skip_serializing_if = "is_cheeks")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub cheeks: f32,
+    /// Morph targets that raise the cheeks.
+    #[serde(default = "cheek_shapes", skip_serializing_if = "is_cheek_shapes")]
+    pub cheek_shapes: Vec<String>,
 }
 
 impl Default for Speech {
@@ -532,6 +539,8 @@ impl Default for Speech {
             look_away: look_away(),
             brows: brows(),
             brow_shapes: brow_shapes(),
+            cheeks: cheeks(),
+            cheek_shapes: cheek_shapes(),
         }
     }
 }
@@ -717,6 +726,18 @@ fn brow_shapes() -> Vec<String> {
 }
 fn is_brow_shapes(v: &[String]) -> bool {
     v == brow_shapes()
+}
+fn cheeks() -> f32 {
+    0.15
+}
+fn is_cheeks(v: &f32) -> bool {
+    *v == cheeks()
+}
+fn cheek_shapes() -> Vec<String> {
+    vec!["cheekSquintLeft".into(), "cheekSquintRight".into()]
+}
+fn is_cheek_shapes(v: &[String]) -> bool {
+    v == cheek_shapes()
 }
 
 #[cfg(test)]

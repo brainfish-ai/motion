@@ -551,14 +551,15 @@ impl Voice {
 /// Speech-driven head and brows (`face.speech`).
 #[derive(Debug, Clone)]
 struct Talk {
-    /// `(time, nod degrees, brow lift, side)`, sorted by time.
-    beats: Vec<(f64, f32, f32, f32)>,
+    /// `(time, nod degrees, brow lift, side, cheek raise)`, sorted by time.
+    beats: Vec<(f64, f32, f32, f32, f32)>,
     /// Per axis (yaw, pitch, roll): two `(Hz, phase, degrees)` waves.
     drift: [[(f32, f32, f32); 2]; 3],
     /// The head's share of looking away: `(time, yaw, pitch)`.
     averts: Vec<(f64, f32, f32)>,
     nod: f32,
     brow_names: Vec<Arc<str>>,
+    cheek_names: Vec<Arc<str>>,
 }
 
 /// How a nod moves around its stressed syllable, 0..1: the head starts
@@ -852,7 +853,7 @@ impl Life {
                 .iter()
                 .map(|&(t, w, rise)| {
                     let side = 2.0 * rng.next() - 1.0;
-                    (t, sp.nod * w, sp.brows * rise, side)
+                    (t, sp.nod * w, sp.brows * rise, side, sp.cheeks * w)
                 })
                 .collect();
             // Slow drift: two waves per axis, whole cycles per loop when
@@ -883,6 +884,11 @@ impl Life {
                 nod: sp.nod,
                 brow_names: sp
                     .brow_shapes
+                    .iter()
+                    .map(|s| Arc::from(s.as_str()))
+                    .collect(),
+                cheek_names: sp
+                    .cheek_shapes
                     .iter()
                     .map(|s| Arc::from(s.as_str()))
                     .collect(),
@@ -972,7 +978,7 @@ impl Life {
         }
         let lo = k.beats.partition_point(|b| b.0 < t - 0.5);
         let mut nod = 0.0;
-        for &(at, deg, _, side) in &k.beats[lo..] {
+        for &(at, deg, _, side, _) in &k.beats[lo..] {
             if at > t + 0.1 {
                 break;
             }
@@ -993,11 +999,24 @@ impl Life {
     fn brow(k: &Talk, t: f64) -> f32 {
         let lo = k.beats.partition_point(|b| b.0 < t - 0.9);
         let mut w = 0.0f32;
-        for &(at, _, lift, _) in &k.beats[lo..] {
+        for &(at, _, lift, _, _) in &k.beats[lo..] {
             if at > t + 0.15 {
                 break;
             }
             w = w.max(lift * brow_shape((t - at) as f32));
+        }
+        w.min(1.0)
+    }
+
+    /// Cheek raise from stress at `t`, 0..1.
+    fn cheek(k: &Talk, t: f64) -> f32 {
+        let lo = k.beats.partition_point(|b| b.0 < t - 0.5);
+        let mut w = 0.0f32;
+        for &(at, _, _, _, raise) in &k.beats[lo..] {
+            if at > t + 0.1 {
+                break;
+            }
+            w = w.max(raise * nod_shape((t - at) as f32));
         }
         w.min(1.0)
     }
@@ -1067,6 +1086,9 @@ enum Feed {
     Brow {
         l: u32,
     },
+    Cheek {
+        l: u32,
+    },
 }
 
 /// Every lipsync track and `face` of a scene.
@@ -1123,6 +1145,9 @@ impl Faces {
                 }
                 for name in life.talk.iter().flat_map(|k| &k.brow_names) {
                     pairs.push(((node, name.clone()), Feed::Brow { l }));
+                }
+                for name in life.talk.iter().flat_map(|k| &k.cheek_names) {
+                    pairs.push(((node, name.clone()), Feed::Cheek { l }));
                 }
                 if life.eyes.as_ref().is_some_and(|e| e.shapes) {
                     for (k, name) in EYE_LOOK.iter().enumerate() {
@@ -1313,6 +1338,10 @@ impl Faces {
                     .talk
                     .as_ref()
                     .map_or(0.0, |k| Life::brow(k, lt)),
+                Feed::Cheek { l } => self.lives[l as usize]
+                    .talk
+                    .as_ref()
+                    .map_or(0.0, |k| Life::cheek(k, lt)),
             };
             out.morphs[slot as usize].2 += w;
         }
@@ -1573,6 +1602,12 @@ mod tests {
         assert!(brow > 0.3, "brows lift on the rise: {brow}");
         e.evaluate_into(5.5, &mut out);
         assert!(morph(&out, "hero", &e, "browInnerUp") < 0.01);
+        e.evaluate_into(1.08, &mut out);
+        let cheek = morph(&out, "hero", &e, "cheekSquintLeft");
+        assert!(
+            cheek > 0.1 && cheek <= 0.15,
+            "cheeks rise on stress: {cheek}"
+        );
         // Deterministic.
         let mut again = Evaluator::new(&s);
         assert_eq!(head_pitch(&mut again, &mut out, 1.05), {

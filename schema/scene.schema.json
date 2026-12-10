@@ -2157,7 +2157,7 @@
               "type": "null"
             }
           ],
-          "description": "Life driven by the voice of the lipsync tracks that target this\nnode: the head nods on stressed syllables and drifts slowly, the\neyes look away as a phrase starts and come back to the listener,\nblinks fall at phrase ends and with large gaze shifts, and the brows\nlift when the pitch rises."
+          "description": "Life driven by the voice of the lipsync tracks that target this\nnode: the head nods on stressed syllables and drifts slowly, the\neyes look away as a phrase starts and come back to the listener,\nblinks fall at phrase ends and with large gaze shifts, and the brows\nlift when the pitch rises, and the cheeks rise a little on stress."
         }
       },
       "type": "object"
@@ -8351,6 +8351,20 @@
         },
         "brows": {
           "description": "Brow lift on a full pitch rise, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "cheek_shapes": {
+          "description": "Morph targets that raise the cheeks.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cheeks": {
+          "description": "Cheek raise on a full-strength stressed syllable, 0..1.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
