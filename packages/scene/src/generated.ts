@@ -2762,7 +2762,8 @@ export interface Model {
    * `left_toes`, the `right_` ones, and optional fingers such as
    * `left_index_proximal`) -> glTF node name. Most rigs need none: bones
    * are found from common naming conventions and the skeleton's shape.
-   * `library:` clips retarget through this map. Authoring builds.
+   * `library:` clips retarget through this map. Native renders (the CLI
+   * and video export); authoring builds keep the field.
    */
   humanoid?: { [id: string]: string };
   /**
@@ -2826,14 +2827,14 @@ export interface ModelAnimation {
   /**
    * Keep a `library:` clip's feet still while they're on the ground:
    * each planted foot holds its spot and the leg bends to reach it, so
-   * retargeted walks don't slide. Authoring builds.
+   * retargeted walks don't slide. Native renders.
    */
   plant_feet?: boolean;
   /**
    * The ground a `library:` clip covers (a walk's stride): `apply`
    * (default) moves the model forward from its node as it plays, a
    * stride further every loop; `in_place` keeps it over the node, for
-   * moving it with the timeline or a path. Authoring builds.
+   * moving it with the timeline or a path. Native renders.
    */
   root_motion?: RootMotion;
   /**
