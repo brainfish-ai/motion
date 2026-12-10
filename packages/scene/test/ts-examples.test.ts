@@ -48,3 +48,8 @@ test("examples/ts/face-realistic.ts emits examples/face-realistic.json (cues com
     assert.deepEqual(JSON.parse(JSON.stringify(faceRealistic)), file, path);
   }
 });
+
+test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.json", async () => {
+  const { default: filmLanternHeart } = await import("../../../examples/ts/film-lantern-heart.ts");
+  assert.deepEqual(JSON.parse(JSON.stringify(filmLanternHeart)), committed("examples/film-lantern-heart.json"));
+});

@@ -223,10 +223,11 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The CLI exports, split over three runners (each builds the release CLI,
+  # The CLI exports, split over four runners (each builds the release CLI,
   # ~50 s warm): the seamless-loop MP4 alone (~40 s of rendering); the GIF,
-  # the ffmpeg and slide exports and the MCP tests on the CLI; and lip sync on
-  # the realistic face with both engines.
+  # the ffmpeg and slide exports and the MCP tests on the CLI; the example
+  # film (dissolves, dips, time remaps, weather) with its key frames; and lip
+  # sync on the realistic face with both engines.
   export:
     name: export (${{ matrix.part }})
     needs: changes
@@ -235,7 +236,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [viral loop mp4, gif + ffmpeg + slide + mcp, face eval]
+        part: [viral loop mp4, gif + ffmpeg + slide + mcp, film, face eval]
     env:
       WGPU_BACKEND: vulkan
     steps:
@@ -256,7 +257,7 @@ jobs:
           shared-key: export
           save-if: ${{ matrix.part == 'viral loop mp4' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: matrix.part != 'viral loop mp4'
+        if: matrix.part == 'gif + ffmpeg + slide + mcp' || matrix.part == 'face eval'
         with:
           node-version: 24
           cache: npm
@@ -288,6 +289,15 @@ jobs:
           $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 2>&1 | tee -a exports/log.txt
           $bin render examples/shader-graph-lava.json --t 0.0 -o exports/shader-graph-lava.png 2>&1 | tee -a exports/log.txt
           $bin render examples/shader-graph-hologram.json --t 0.0 -o exports/shader-graph-hologram.png 2>&1 | tee -a exports/log.txt
+      - name: Export the example film as MP4, and one frame a second
+        if: matrix.part == 'film'
+        run: |
+          mkdir -p exports/film-frames
+          bin=target/release/motion-sdk
+          $bin render examples/film-lantern-heart.json --export master --width 640 --height 360 -o exports/film-lantern-heart.mp4 2>&1 | tee exports/log.txt
+          for t in $(seq 0 25) 5.5 10.6 16.5 19.3 23.5; do
+            $bin render examples/film-lantern-heart.json --t $t --width 640 --height 360 -o exports/film-frames/t$(printf '%05.2f' $t).png 2>&1 | tee -a exports/log.txt
+          done
       - name: Check the files with ffprobe
         if: matrix.part != 'face eval'
         run: |
@@ -300,6 +310,9 @@ jobs:
           if [ "${{ matrix.part }}" = "viral loop mp4" ]; then
             grep -q nb_read_frames=180 exports/viral-x-loop.mp4.probe.txt
             grep -q codec_name=h264 exports/viral-x-loop.mp4.probe.txt
+          elif [ "${{ matrix.part }}" = "film" ]; then
+            grep -q nb_read_frames=780 exports/film-lantern-heart.mp4.probe.txt
+            test "$(ls exports/film-frames/*.png | wc -l)" = 31
           else
             grep -q nb_read_frames=90 exports/viral-x-loop.gif.probe.txt
             test -s exports/viral-x-loop-tiktok-ffmpeg.mp4.probe.txt
@@ -371,6 +384,12 @@ jobs:
           name: export-artifacts-${{ strategy.job-index }}
           path: exports/
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'film'
+        with:
+          name: film-frames
+          path: exports/film-frames/
+          if-no-files-found: error
 
   # The nine browser bundles, one runner each (each is a single-threaded fat-LTO
   # link, so building them side by side is ~9x faster than in a row). A bundle
