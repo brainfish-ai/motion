@@ -140,6 +140,7 @@ impl Output {
             Slot {
                 preset: None,
                 tint: false,
+                library: None,
                 material,
             },
         ));
@@ -153,6 +154,7 @@ impl Output {
             Slot {
                 preset: Some(preset.to_string()),
                 tint: false,
+                library: None,
                 material,
             },
         ));
@@ -166,9 +168,19 @@ impl Output {
             Slot {
                 preset: None,
                 tint: true,
+                library: None,
                 material,
             },
         ));
+        self
+    }
+
+    /// Texture the slot declared last with the library material `id`
+    /// (`materials/<name>`); its own material stays the fallback.
+    pub fn textured(&mut self, id: &str) -> &mut Self {
+        if let Some((_, s)) = self.slots.last_mut() {
+            s.library = Some(id.to_string());
+        }
         self
     }
 
@@ -318,5 +330,6 @@ pub fn run(name: &str, params: &Params) -> Option<Output> {
     if out.has_mesh && out.rig.is_none() {
         out.mesh.ground();
     }
+    out.mesh.unwrap();
     Some(out)
 }

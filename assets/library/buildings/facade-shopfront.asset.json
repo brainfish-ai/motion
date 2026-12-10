@@ -4,7 +4,7 @@
   "name": "Shopfront",
   "category": "buildings",
   "kind": "model",
-  "description": "Traditional painted timber shopfront for a ground floor: pilasters with console brackets, a blank fascia with gilt edging for a sign, display window over a panelled stall riser, and a glazed shop door with a transom light. Tint the paintwork.",
+  "description": "Traditional painted timber shopfront for a ground floor: pilasters with console brackets, a painted fascia sign with gilt edging, a display window over a panelled stall riser showing the shop inside, and a glazed shop door with a transom light. `shop` picks the trade (bakery, books, flowers or cafe); tint the paintwork.",
   "tags": [
     "shopfront",
     "shop",
@@ -29,8 +29,8 @@
     }
   },
   "build": {
-    "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc",
-    "bytes": 25128,
+    "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29",
+    "bytes": 39188,
     "pivot": "ground_center",
     "size": [
       3.0,
@@ -52,17 +52,17 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 756,
-        "vertices": 1380,
-        "bytes": 25128,
-        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+        "triangles": 762,
+        "vertices": 1408,
+        "bytes": 39188,
+        "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
       },
       {
         "level": 1,
-        "triangles": 756,
-        "vertices": 1380,
-        "bytes": 25128,
-        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+        "triangles": 762,
+        "vertices": 1408,
+        "bytes": 39188,
+        "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
       }
     ],
     "materials": {
@@ -77,12 +77,14 @@
         "material": {
           "clearcoat": 1.0,
           "color": "#1d2833",
-          "metalness": 0.35,
-          "roughness": 0.04
+          "metalness": 0.3,
+          "opacity": 0.62,
+          "roughness": 0.03
         }
       },
       "paint": {
         "tint": true,
+        "library": "materials/paint-wood",
         "material": {
           "clearcoat": 0.4,
           "color": "#1f3a33",
@@ -90,8 +92,26 @@
           "roughness": 0.35
         }
       },
+      "room": {
+        "library": "materials/shop-interiors",
+        "material": {
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "sign": {
+        "library": "materials/shop-signs",
+        "material": {
+          "clearcoat": 0.5,
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
       "stone": {
         "preset": "stone",
+        "library": "materials/granite",
         "material": {
           "color": "#a9a397",
           "metalness": 0.0,
@@ -107,27 +127,29 @@
       },
       "wall": {
         "preset": "stucco",
+        "library": "materials/stucco-cream",
         "material": {
           "color": "#d9cfbd",
           "metalness": 0.0,
           "roughness": 0.9,
-          "surface": {
-            "pattern": "stucco",
-            "scale": 0.04
-          }
+          "tile": [
+            1.5,
+            1.8
+          ]
         }
       }
     },
     "params": {
       "height": 3.6,
       "lit": false,
+      "shop": "bakery",
       "style": "shopfront",
       "width": 3.0
     },
     "thumbnail": {
       "file": "facade-shopfront.png",
-      "sha256": "d3457c65dc33eeb20ebf7f35041bb2217766aebae7ff98238dc1a4cb5e66cf04",
-      "key": "bed2cb3cf7bfc9d49655b21a795b079f1ac837d432fb5e879884bd8e6e99fcff"
+      "sha256": "ae22420ca477779c0de795eb2ac096955f7bdddc8e5014b01765d2b6accef897",
+      "key": "9a5390dbdfc066cf3aa7c92437a58f14ec3a3be303a02846f317e698d7021c2b"
     }
   }
 }

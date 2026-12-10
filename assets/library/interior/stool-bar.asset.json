@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "b10a1eda58b12be266de37af0eb8d4e6a7db1a7161efcfb7564b50d5227df6a9",
-    "bytes": 25720,
+    "sha256": "6f8fb60c5b22b8206bf19a845c8ac3054596e90f8d9f2462884acf086b951d7e",
+    "bytes": 43484,
     "pivot": "ground_center",
     "size": [
       0.364,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 1504,
-        "vertices": 1244,
-        "bytes": 25720,
-        "sha256": "b10a1eda58b12be266de37af0eb8d4e6a7db1a7161efcfb7564b50d5227df6a9"
+        "vertices": 1620,
+        "bytes": 43484,
+        "sha256": "6f8fb60c5b22b8206bf19a845c8ac3054596e90f8d9f2462884acf086b951d7e"
       },
       {
         "level": 1,
         "triangles": 556,
-        "vertices": 555,
-        "bytes": 11788,
-        "sha256": "18380d5635fcf915167106409b740cb897f1dcace46bd70be47b275bf22a72e1"
+        "vertices": 746,
+        "bytes": 20336,
+        "sha256": "2edd7e2969d111aecbc83fb020910f61a45ee5f0a5290c2711c41d1765f99a61"
       }
     ],
     "materials": {
@@ -73,6 +73,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#8a5a34",
           "metalness": 0.0,
@@ -87,8 +88,8 @@
     },
     "thumbnail": {
       "file": "stool-bar.png",
-      "sha256": "836214f866eb57f956f5a992d6c9e82e1683c3f0071fb833d543b46235b2012a",
-      "key": "f57eddede427ee441785ac8b4baee868d8682b0287c41a5757c60904755b65cf"
+      "sha256": "5b8ca83831a54cfdcd7fe76a90f482d7bad289486daed4b693dd299e736538e4",
+      "key": "7755cd2edaa5a3c913af8d3c06a7cf1c9ff205de7bfb1f5175c3afd9358bb3db"
     }
   }
 }

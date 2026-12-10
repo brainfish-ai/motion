@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "d050aaaae41e58317ee31016b42b1e7b0f958de32761f76a50ee288e06730683",
-    "bytes": 24104,
+    "sha256": "c570a8852fb80eaf938c54ed62ebe477bd3aa64e4ad24a53064865d14fd0f8e2",
+    "bytes": 41668,
     "pivot": "ground_center",
     "size": [
       2.4,
@@ -52,20 +52,21 @@
       {
         "level": 0,
         "triangles": 960,
-        "vertices": 1380,
-        "bytes": 24104,
-        "sha256": "d050aaaae41e58317ee31016b42b1e7b0f958de32761f76a50ee288e06730683"
+        "vertices": 1692,
+        "bytes": 41668,
+        "sha256": "c570a8852fb80eaf938c54ed62ebe477bd3aa64e4ad24a53064865d14fd0f8e2"
       },
       {
         "level": 1,
         "triangles": 516,
-        "vertices": 774,
-        "bytes": 14168,
-        "sha256": "700d4d0cf15cc7a50f0677a85c524aeaae5972d301efff6d8de67059607baf0a"
+        "vertices": 968,
+        "bytes": 24528,
+        "sha256": "c7e04944a3c340d1a18bdf41075367bc0942bd2081bcb0ca3f0b5799e5a27dd8"
       }
     ],
     "materials": {
       "iron": {
+        "library": "materials/iron-painted",
         "material": {
           "color": "#1d2124",
           "metalness": 0.6,
@@ -78,6 +79,7 @@
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#b9b1a0",
           "metalness": 0.0,
@@ -99,8 +101,8 @@
     },
     "thumbnail": {
       "file": "railing-iron.png",
-      "sha256": "8e86f151dbbe91ce0a2d5766e34aacd92c69e132ac358ee5e5a09fa11dbb7a9c",
-      "key": "4754800737cf600e38763c989bf3bc5baea93efe0fcdc40bc583be08d9f2996f"
+      "sha256": "7c864cc1f197a25c9418aeb68e9c0bd249f6f2e7fc6e5fa95b90e4346abddffe",
+      "key": "17358e2f6b54607d804458c36248943d3c43897470caf56f9b9a909f22252e36"
     }
   }
 }

@@ -10,11 +10,41 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
+/// Outside the repo the CLI fetches library textures into its cache; seed a
+/// scratch cache from the repo's files (named by sha256, as a download
+/// would be) so the tests need no network.
+fn texture_cache(dir: &Path) -> PathBuf {
+    let cache = dir.join("cache");
+    std::fs::create_dir_all(&cache).unwrap();
+    let materials = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/library/materials");
+    for e in std::fs::read_dir(&materials).unwrap().flatten() {
+        let path = e.path();
+        if !path.to_string_lossy().ends_with(".asset.json") {
+            continue;
+        }
+        let m: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        for f in m["source"]["textures"]["files"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(_, f)| f)
+        {
+            let file = f["file"].as_str().unwrap();
+            let ext = file.rsplit_once('.').unwrap().1;
+            let sha = f["sha256"].as_str().unwrap();
+            std::fs::copy(materials.join(file), cache.join(format!("{sha}.{ext}"))).unwrap();
+        }
+    }
+    cache
+}
+
 fn cli(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_motion-sdk"))
         .args(args)
         .current_dir(dir)
         .env_remove("MOTION_SDK_LIBRARY")
+        .env("MOTION_SDK_CACHE", texture_cache(dir))
         .output()
         .expect("run motion-sdk")
 }
@@ -63,7 +93,7 @@ fn validate_resolves_assets_and_suggests_ids() {
     .unwrap();
     let o = cli(&dir, &["validate", "ok.json"]);
     assert!(o.status.success(), "{}", out(&o));
-    assert!(out(&o).contains("2 from the library"), "{}", out(&o));
+    assert!(out(&o).contains("5 from the library"), "{}", out(&o));
 
     std::fs::write(
         dir.join("typo.json"),
@@ -91,10 +121,12 @@ fn resolve_writes_plain_scene_json_with_exact_bytes() {
     let o = cli(&dir, &["assets", "resolve", "s.json", "-o", "r.json"]);
     let text = out(&o);
     assert!(o.status.success(), "{text}");
-    assert!(text.contains("22944 bytes"), "{text}");
+    assert!(text.contains("32208 bytes"), "{text}");
+    assert!(text.contains("materials/wood-oak"), "{text}");
+    assert!(!text.contains("keeps its plain material"), "{text}");
     let r: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join("r.json")).unwrap()).unwrap();
     assert_eq!(r["nodes"]["bench"]["use"], "asset-street-bench-park");
     assert!(r["nodes"]["bench"].get("asset").is_none());
-    assert!(r["materials"]["street-bench-park-wood"].is_object());
+    assert!(r["materials"]["materials-wood-oak"]["map"].is_object());
 }

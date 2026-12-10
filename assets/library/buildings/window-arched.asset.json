@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "3eff7dc2d9c0d5e403a340fe47fb906e324dd55b201aad06d44c3d66f3dd74c6",
-    "bytes": 24144,
+    "sha256": "0b1d90b10aa83f6420a53ee6b009e5c98829ad45222e57d17b6f85b24a0dad03",
+    "bytes": 36696,
     "pivot": "ground_center",
     "size": [
       1.4,
@@ -50,21 +50,22 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 804,
-        "vertices": 1398,
-        "bytes": 24144,
-        "sha256": "3eff7dc2d9c0d5e403a340fe47fb906e324dd55b201aad06d44c3d66f3dd74c6"
+        "triangles": 806,
+        "vertices": 1402,
+        "bytes": 36696,
+        "sha256": "0b1d90b10aa83f6420a53ee6b009e5c98829ad45222e57d17b6f85b24a0dad03"
       },
       {
         "level": 1,
-        "triangles": 580,
-        "vertices": 1038,
-        "bytes": 18480,
-        "sha256": "755f9c6f2800b8db78aec3c327ccbdbe4021db64800e64a9af5fa4e3ea5339fa"
+        "triangles": 582,
+        "vertices": 1042,
+        "bytes": 28148,
+        "sha256": "49d94c80a748768a84208338ad0a7b114a0170d52c2ba50cceb0955131d4c648"
       }
     ],
     "materials": {
       "frame": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#eeebe3",
           "metalness": 0.0,
@@ -75,12 +76,22 @@
         "material": {
           "clearcoat": 1.0,
           "color": "#1d2833",
-          "metalness": 0.35,
-          "roughness": 0.04
+          "metalness": 0.3,
+          "opacity": 0.62,
+          "roughness": 0.03
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.9
         }
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#cfc7b5",
           "metalness": 0.0,
@@ -103,8 +114,8 @@
     },
     "thumbnail": {
       "file": "window-arched.png",
-      "sha256": "3fdc646b4b24f9519e024e9fc2af6b56b41ae02f94085259787e88ae264debfd",
-      "key": "e9684858d7e47afcf87e788977bfa24e6b4362f4c5d9e04aa2009a961a04aeb6"
+      "sha256": "591d1568f0bf4e8473a0e3e8745b4dccc189984e8f5ec2c27719815990a6bffc",
+      "key": "6ad51d07556adbd82a7cfdc6bc6ca199d56cadd03b7c39bf31dfd40e801a15dc"
     }
   }
 }

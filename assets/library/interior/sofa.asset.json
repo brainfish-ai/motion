@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "828e2f95a0bd656bc265f81194e778f44fe167808b832e211bd42930095ebb91",
-    "bytes": 49924,
+    "sha256": "de5ca7ad2f03cab3ffe328514206da691b1929c040a88404a2e0758d5fdecbd7",
+    "bytes": 80100,
     "pivot": "ground_center",
     "size": [
       2.199,
@@ -52,21 +52,22 @@
       {
         "level": 0,
         "triangles": 3648,
-        "vertices": 2186,
-        "bytes": 49924,
-        "sha256": "828e2f95a0bd656bc265f81194e778f44fe167808b832e211bd42930095ebb91"
+        "vertices": 2806,
+        "bytes": 80100,
+        "sha256": "de5ca7ad2f03cab3ffe328514206da691b1929c040a88404a2e0758d5fdecbd7"
       },
       {
         "level": 1,
         "triangles": 948,
-        "vertices": 696,
-        "bytes": 15836,
-        "sha256": "bed1dc802002e72a608589cce7f21c58af7061751efc05027604109496a459ad"
+        "vertices": 1030,
+        "bytes": 28372,
+        "sha256": "656348671dab49dad41741493b124608abcb066eb5695d867e1f00b111c27aa6"
       }
     ],
     "materials": {
       "fabric": {
         "tint": true,
+        "library": "materials/fabric-linen",
         "material": {
           "color": "#4f5d73",
           "metalness": 0.0,
@@ -76,6 +77,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-walnut",
         "material": {
           "color": "#4a3020",
           "metalness": 0.0,
@@ -91,8 +93,8 @@
     },
     "thumbnail": {
       "file": "sofa.png",
-      "sha256": "44b3ba82f6fb72777dab895a9f927680b4c4199dfebbb5f57d764a75da761f7a",
-      "key": "93505e381799414b2ec3c711259adfef4bf09ee3b6a63bdb3c90ef509f9a9e08"
+      "sha256": "27f6eb0972241dddb31c2d09e66a8f96b02e8ec14e7971a06a8b443b9f869931",
+      "key": "f0f464934fc2bbbaa33bc63bab9123e9e1435bc688ffa38399a72ccee780c73e"
     }
   }
 }

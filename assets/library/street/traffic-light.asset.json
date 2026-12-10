@@ -26,8 +26,8 @@
     }
   },
   "build": {
-    "sha256": "121cf97cd796b3f2243d9bc7265d6396de76dd618a384b76daa40e5b51c61ca6",
-    "bytes": 18024,
+    "sha256": "eca2cb31a12e88c762e979b4e5d055cd5a42dd7860a6f4dce9292214e1d24be4",
+    "bytes": 26828,
     "pivot": "ground_center",
     "size": [
       0.3,
@@ -50,16 +50,16 @@
       {
         "level": 0,
         "triangles": 888,
-        "vertices": 846,
-        "bytes": 18024,
-        "sha256": "121cf97cd796b3f2243d9bc7265d6396de76dd618a384b76daa40e5b51c61ca6"
+        "vertices": 926,
+        "bytes": 26828,
+        "sha256": "eca2cb31a12e88c762e979b4e5d055cd5a42dd7860a6f4dce9292214e1d24be4"
       },
       {
         "level": 1,
         "triangles": 594,
-        "vertices": 552,
-        "bytes": 12724,
-        "sha256": "e292eaabaaa6686b0d6bed29532eff968dd851cebf8f3dd11cea0c97f6c23040"
+        "vertices": 632,
+        "bytes": 19180,
+        "sha256": "9aef072a543e7a07d5003826d0f6c2a61a1dd3f7390859a12aec42771d0c1319"
       }
     ],
     "materials": {
@@ -72,6 +72,7 @@
         }
       },
       "metal": {
+        "library": "materials/iron-painted",
         "material": {
           "color": "#2a2d30",
           "metalness": 0.6,
@@ -105,8 +106,8 @@
     },
     "thumbnail": {
       "file": "traffic-light.png",
-      "sha256": "2e914312d764d088b77ff682a7dd1f9e2d2d2373a289224c488bcef240aaf854",
-      "key": "cd8cf150559ab83425749670178bbabea325c2324d93c8865d1949d67490e3af"
+      "sha256": "8eea629547e113f6eb80b847fcdbff340659f8c62aa795f885c0b8bae1d6e4d1",
+      "key": "025fd213c6867d044b7fe70b00a8c185e378102c3ebcd0291dc6c0fb98a2482c"
     }
   }
 }

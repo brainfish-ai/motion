@@ -4,7 +4,7 @@
   "name": "Hipped roof",
   "category": "buildings",
   "kind": "model",
-  "description": "Clay tile roof sloping on all four sides to a short ridge, with hip caps, white fascias and a brick chimney. Sits on top of a house's walls.",
+  "description": "Clay tile roof (slate with `tiles`) sloping on all four sides to a short ridge, with hip caps, white fascias and a brick chimney. Sits on top of a house's walls.",
   "tags": [
     "roof",
     "hipped",
@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "52b81bf71349246b57474906661a32475c6e591eccfb6c0322cbc8660215960e",
-    "bytes": 318180,
+    "sha256": "0edee9daef4c24e4b30ef474d7b6d810bd85f0a2125a2fd62cf42d49d931725e",
+    "bytes": 33972,
     "pivot": "ground_center",
     "size": [
       6.73,
@@ -50,22 +50,23 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 10612,
-        "vertices": 20742,
-        "bytes": 318180,
-        "sha256": "52b81bf71349246b57474906661a32475c6e591eccfb6c0322cbc8660215960e"
+        "triangles": 732,
+        "vertices": 1151,
+        "bytes": 33972,
+        "sha256": "0edee9daef4c24e4b30ef474d7b6d810bd85f0a2125a2fd62cf42d49d931725e"
       },
       {
         "level": 1,
-        "triangles": 3430,
-        "vertices": 6648,
-        "bytes": 105932,
-        "sha256": "79a663789a6c7ff748f3271cac5cf04527e2dee76b15354576a44c35d2a4712d"
+        "triangles": 462,
+        "vertices": 834,
+        "bytes": 26008,
+        "sha256": "f653a6faa881a75026f61373640f80ba77c2f73aabf7a04558ba6cc5ecc88f26"
       }
     ],
     "materials": {
       "brick": {
         "preset": "brick",
+        "library": "materials/brick-red",
         "material": {
           "color": "#8a4a35",
           "metalness": 0.0,
@@ -89,6 +90,7 @@
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#c3bba9",
           "metalness": 0.0,
@@ -103,6 +105,7 @@
         }
       },
       "tile": {
+        "library": "materials/roof-tiles-clay",
         "material": {
           "color": "#a2513a",
           "metalness": 0.0,
@@ -116,6 +119,7 @@
         }
       },
       "tile_dark": {
+        "library": "materials/roof-tiles-clay",
         "material": {
           "color": "#7c3b29",
           "metalness": 0.0,
@@ -129,6 +133,7 @@
         }
       },
       "trim": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#ebe6da",
           "metalness": 0.0,
@@ -149,12 +154,13 @@
       "overhang": 0.3,
       "pitch": 35.0,
       "style": "hipped",
+      "tiles": "clay",
       "width": 6.0
     },
     "thumbnail": {
       "file": "roof-hipped.png",
-      "sha256": "85c94b9a5fcc49991963d7fbb358f6c8189b45847069f30614f679382f2cd9c8",
-      "key": "f2f1d218675d085e6ab16c845ed2cb92d4aa58b6bed24907f93951051d858d7b"
+      "sha256": "2b4592091ce0eb5a77e8cdc193f5f4852bb0ff6597f1e2e29045263c8644aebb",
+      "key": "5ff8886df14acbba81eeee08d20c4588593855270599c2601c8a0013a55771b0"
     }
   }
 }

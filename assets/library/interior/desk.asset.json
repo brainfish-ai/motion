@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f",
-    "bytes": 19144,
+    "sha256": "11ed1bea5a82e37b27341ba457394dc36dbf22f4956492c6776219a9e1eb3611",
+    "bytes": 27304,
     "pivot": "ground_center",
     "size": [
       1.4,
@@ -53,15 +53,15 @@
         "level": 0,
         "triangles": 924,
         "vertices": 984,
-        "bytes": 19144,
-        "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f"
+        "bytes": 27304,
+        "sha256": "11ed1bea5a82e37b27341ba457394dc36dbf22f4956492c6776219a9e1eb3611"
       },
       {
         "level": 1,
         "triangles": 924,
         "vertices": 984,
-        "bytes": 19144,
-        "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f"
+        "bytes": 27304,
+        "sha256": "11ed1bea5a82e37b27341ba457394dc36dbf22f4956492c6776219a9e1eb3611"
       }
     ],
     "materials": {
@@ -74,6 +74,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#9b7650",
           "metalness": 0.0,
@@ -90,8 +91,8 @@
     },
     "thumbnail": {
       "file": "desk.png",
-      "sha256": "dc00a8a177685da492d5891d8e5bb1e3b08c7181ffccb752197408325633a058",
-      "key": "485c86126bacb54c2e1b2aeb9951a83367bcee5a69d514850ebf91d982c0af52"
+      "sha256": "04bce3e876289e903e7a2fa1eaf1f58b186bf4aeaa4057bf1db2f8ba26ee9644",
+      "key": "ed6295ef288ac8d11323a1914a372fff268e88f9c7884fb2c537c6a585f3ee8e"
     }
   }
 }

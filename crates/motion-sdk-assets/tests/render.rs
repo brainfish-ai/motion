@@ -24,7 +24,9 @@ fn render(mut scene: Value) -> Option<Image> {
     assert!(v.report.errors().next().is_none(), "{}", v.report);
     let scene: Scene = v.scene.unwrap();
     let mut r = common::renderer(&scene)?;
-    let errors = r.load_models(&scene, std::path::Path::new("."));
+    let base = std::path::Path::new(".");
+    let mut errors = r.load_textures(&scene, base);
+    errors.extend(r.load_models(&scene, base));
     assert!(errors.is_empty(), "{errors:?}");
     Some(r.render(0.0, RenderOptions::new(PX, PX)).unwrap())
 }

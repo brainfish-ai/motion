@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "f8c542aeeb59221b94e08accbef32fada043c79c3aeb9bc57f0f8b002e6a9b92",
-    "bytes": 12092,
+    "sha256": "8eeb502f699c3a05a88987cd9e6388dea6748ed6c3c3979381827e62f2f3df60",
+    "bytes": 18468,
     "pivot": "ground_center",
     "size": [
       2.43,
@@ -52,21 +52,22 @@
       {
         "level": 0,
         "triangles": 392,
-        "vertices": 724,
-        "bytes": 12092,
-        "sha256": "f8c542aeeb59221b94e08accbef32fada043c79c3aeb9bc57f0f8b002e6a9b92"
+        "vertices": 746,
+        "bytes": 18468,
+        "sha256": "8eeb502f699c3a05a88987cd9e6388dea6748ed6c3c3979381827e62f2f3df60"
       },
       {
         "level": 1,
         "triangles": 248,
-        "vertices": 454,
-        "bytes": 7984,
-        "sha256": "f475045fbadb7b937655437aa36525e9d031b62c88e6f60143800aacb6bff9fe"
+        "vertices": 476,
+        "bytes": 12200,
+        "sha256": "7927d53285ae280130b5f59682c24d9e648a94b5d8838357f3d1139703901522"
       }
     ],
     "materials": {
       "paint": {
         "tint": true,
+        "library": "materials/paint-wood",
         "material": {
           "color": "#f1eee6",
           "metalness": 0.0,
@@ -81,8 +82,8 @@
     },
     "thumbnail": {
       "file": "fence-picket.png",
-      "sha256": "ffd7be41223233bd31ed9ec26fea763351df12a6d602898431ac2d105e8fb1b5",
-      "key": "abdda2ec95c9483637b01eb60c81af74204726821fbf56f8319259911b1be473"
+      "sha256": "ee486fff7e6bf3c724a5b5b3caa0be1645c335b6e3070deab6388166e1f58b41",
+      "key": "c62ab34b01084f742ccc1b2242d3445c8d066cbd4200f5076924a2ce10eae7ea"
     }
   }
 }

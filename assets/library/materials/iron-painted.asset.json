@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/iron-painted",
+  "name": "Painted cast iron",
+  "category": "materials",
+  "kind": "material",
+  "description": "Black painted cast iron with a slightly bumpy cast surface and worn edges.",
+  "tags": [
+    "iron",
+    "cast iron",
+    "black",
+    "painted",
+    "metal",
+    "lamp post",
+    "railing"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Black gloss painted cast iron surface, slightly bumpy cast texture, paint worn thin in places with tiny rust specks. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.5,
+        0.5
+      ],
+      "files": {
+        "albedo": {
+          "file": "iron-painted.albedo.webp",
+          "sha256": "26c0c2a64533871c7746aba07c363687940a32a00e720c92953f673377762563",
+          "bytes": 275298,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "iron-painted.normal.webp",
+          "sha256": "67e3958bd2c928a93559d01738a76cc6778f9eaa02f634c64f367caae5f67866",
+          "bytes": 86576,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "iron-painted.orm.webp",
+          "sha256": "ebddb75a95e87980f62e64080e7eeaca296d9930bd460629e12790122c23abf0",
+          "bytes": 35822,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#2c2d2e",
+        "metalness": 0.0,
+        "roughness": 0.497
+      }
+    }
+  },
+  "build": {
+    "sha256": "74f60016c40d4bb3bf6a186ff61ab63560e23122d723385ec783fc5df745ca0a",
+    "bytes": 397696,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "iron-painted.png",
+      "sha256": "6e0cb11c8b4a6824ec6304b3d18495ea3d7be40bfc75705f125e70e9cf14b6be",
+      "key": "860a1d0216cb2cbbc7cb5dee5d286c2a1cb57bbbaee94f67001a9e353ad59b62"
+    }
+  }
+}

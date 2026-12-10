@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "43619e17c1176052fbd20dfefaed6dad4056c357e8894bd33e49d813baeb359e",
-    "bytes": 33888,
+    "sha256": "0dd8644dc19f39d09a94ebf015b001acfbda9375272e02917bc8117926e17e52",
+    "bytes": 51032,
     "pivot": "ground_center",
     "size": [
       1.175,
@@ -53,19 +53,20 @@
         "level": 0,
         "triangles": 1048,
         "vertices": 2088,
-        "bytes": 33888,
-        "sha256": "43619e17c1176052fbd20dfefaed6dad4056c357e8894bd33e49d813baeb359e"
+        "bytes": 51032,
+        "sha256": "0dd8644dc19f39d09a94ebf015b001acfbda9375272e02917bc8117926e17e52"
       },
       {
         "level": 1,
         "triangles": 760,
         "vertices": 1512,
-        "bytes": 25248,
-        "sha256": "7f74ca0134d7c851d395135178d52438d729f6480eae3ac789d6bc3ed7551887"
+        "bytes": 37780,
+        "sha256": "2a22bb0f685ca33aa95471893b4a548212d9e40f2bc570680fcc90131eeab724"
       }
     ],
     "materials": {
       "paint": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#ece8de",
           "metalness": 0.0,
@@ -74,6 +75,7 @@
       },
       "rail": {
         "preset": "wood",
+        "library": "materials/wood-walnut",
         "material": {
           "clearcoat": 0.5,
           "color": "#4e3020",
@@ -83,6 +85,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "clearcoat": 0.4,
           "color": "#8a5a36",
@@ -100,8 +103,8 @@
     },
     "thumbnail": {
       "file": "stairs-straight.png",
-      "sha256": "3d587e3efa5926395b96ce76ec5e9bf92b8b9333af7111c2b9f660ef111e557c",
-      "key": "2655d5d90b80e6ecea810db50486230d5146d831b1a52cf847702bf25c262598"
+      "sha256": "52e148b866741ce633e41d19b85b2916a6c3982857afdc882fa3d9a641087886",
+      "key": "15da40164cf5d1403d81d410b1a3a99f7aff44a0a6fd69a2c267dbaa2ec31dba"
     }
   }
 }

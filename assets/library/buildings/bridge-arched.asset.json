@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "5e0212452ee5b025c8be67ef80878f5660f7fa35e72a8492cbda78c73021514a",
-    "bytes": 183268,
+    "sha256": "1b289902e79503ec1fb8b5f44882ca4d3fa8b7a633a8bf670cc2c8dee0c22ad8",
+    "bytes": 276936,
     "pivot": "ground_center",
     "size": [
       12.08,
@@ -53,15 +53,15 @@
         "level": 0,
         "triangles": 6632,
         "vertices": 11616,
-        "bytes": 183268,
-        "sha256": "5e0212452ee5b025c8be67ef80878f5660f7fa35e72a8492cbda78c73021514a"
+        "bytes": 276936,
+        "sha256": "1b289902e79503ec1fb8b5f44882ca4d3fa8b7a633a8bf670cc2c8dee0c22ad8"
       },
       {
         "level": 1,
         "triangles": 4324,
         "vertices": 7464,
-        "bytes": 119592,
-        "sha256": "9974f6ccd3ff91de92439cf14649dd5d8237b8b7508c76b4c45f6c782ff7eed3"
+        "bytes": 180044,
+        "sha256": "92ab7a3fed57ca508fcbbd75930f0d62a887593d78fc08544ba55fab27cf0c3b"
       }
     ],
     "materials": {
@@ -73,6 +73,7 @@
         }
       },
       "paving": {
+        "library": "materials/cobbles",
         "material": {
           "color": "#7c766d",
           "metalness": 0.0,
@@ -85,6 +86,7 @@
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#a89f8c",
           "metalness": 0.0,
@@ -100,6 +102,7 @@
       },
       "stone_dark": {
         "preset": "stone",
+        "library": "materials/granite",
         "material": {
           "color": "#8f8676",
           "metalness": 0.0,
@@ -115,6 +118,7 @@
       },
       "stone_trim": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#c4bba7",
           "metalness": 0.0,
@@ -138,8 +142,8 @@
     },
     "thumbnail": {
       "file": "bridge-arched.png",
-      "sha256": "bfb7f7054fd2cf80f38777018f819c5b1973ecec7dee267a8c7cabfa5efc1063",
-      "key": "f9e74cac40757303aa536784e0e6806e65759272422c17508fd089a83dde547a"
+      "sha256": "bfd07b2e538b27933f8586a00d2fc6efffe745248263fc682b23cbb1464446e7",
+      "key": "0b9733357a4b36af9f1deeeccff65df4cde8f58030bf5298e89b679a8a595bff"
     }
   }
 }

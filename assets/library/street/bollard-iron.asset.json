@@ -26,8 +26,8 @@
     }
   },
   "build": {
-    "sha256": "ad4473cbbc032dc1a4a5457b89f5d6994e50020c00d714108676fe4d43936d26",
-    "bytes": 7764,
+    "sha256": "e1c6432c9a4b2a39b540c2f315d4dd53133379392c62f855ac33cf7ac74af54d",
+    "bytes": 12068,
     "pivot": "ground_center",
     "size": [
       0.256,
@@ -50,20 +50,21 @@
       {
         "level": 0,
         "triangles": 360,
-        "vertices": 380,
-        "bytes": 7764,
-        "sha256": "ad4473cbbc032dc1a4a5457b89f5d6994e50020c00d714108676fe4d43936d26"
+        "vertices": 436,
+        "bytes": 12068,
+        "sha256": "e1c6432c9a4b2a39b540c2f315d4dd53133379392c62f855ac33cf7ac74af54d"
       },
       {
         "level": 1,
         "triangles": 180,
-        "vertices": 200,
-        "bytes": 4524,
-        "sha256": "b4dd5454e9540e185f5e7e55ae06d6d495959fe9d508b79c0612fc6ba10e67c1"
+        "vertices": 256,
+        "bytes": 7388,
+        "sha256": "15235858a559c7f0fb4d622b07bbbc0b2283909032b0b48591bd6e07d2dd26a5"
       }
     ],
     "materials": {
       "metal": {
+        "library": "materials/iron-painted",
         "material": {
           "color": "#202428",
           "metalness": 0.65,
@@ -80,8 +81,8 @@
     },
     "thumbnail": {
       "file": "bollard-iron.png",
-      "sha256": "32e54ab8dcef105a5d2c7e431135a487f03dd19bd95ef773a5bb0977f2ddeca2",
-      "key": "dab6ba312ed7a714b65e29cd1db6e2d3077184cf5a03d462b1b2588fb2e75f17"
+      "sha256": "94ab92adc46fc3e6281217f52135f17398d63d1f5601eb991bcab4645622678e",
+      "key": "d5337ec9a4f7e5aa362be966f115994ee56caf71b8a00145d0c7a4290d36c977"
     }
   }
 }

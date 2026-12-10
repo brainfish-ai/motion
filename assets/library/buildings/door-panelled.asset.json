@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "af889e6215f0f9d631da4ffe30badaeff684ad384a82a321f76437b119e2a5f8",
-    "bytes": 43988,
+    "sha256": "7a88599945d700cb86fc8f4648528192892c36e9bda2629b42556efc83f349da",
+    "bytes": 68336,
     "pivot": "ground_center",
     "size": [
       1.64,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 1760,
-        "vertices": 2447,
-        "bytes": 43988,
-        "sha256": "af889e6215f0f9d631da4ffe30badaeff684ad384a82a321f76437b119e2a5f8"
+        "vertices": 2649,
+        "bytes": 68336,
+        "sha256": "7a88599945d700cb86fc8f4648528192892c36e9bda2629b42556efc83f349da"
       },
       {
         "level": 1,
         "triangles": 1148,
-        "vertices": 1769,
-        "bytes": 32172,
-        "sha256": "7f845803062160e35eb6b21d0bbba178ffde6d76be137d6b632435492fd637b1"
+        "vertices": 1905,
+        "bytes": 49772,
+        "sha256": "618ca846980994613e7d9fda66ec81f50125571d26fc15e84162a44bfdebee99"
       }
     ],
     "materials": {
@@ -73,6 +73,7 @@
         }
       },
       "frame": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#eeebe3",
           "metalness": 0.0,
@@ -89,6 +90,7 @@
       },
       "paint": {
         "tint": true,
+        "library": "materials/paint-wood",
         "material": {
           "clearcoat": 0.6,
           "color": "#1e3554",
@@ -98,6 +100,7 @@
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#bdb6a6",
           "metalness": 0.0,
@@ -121,8 +124,8 @@
     },
     "thumbnail": {
       "file": "door-panelled.png",
-      "sha256": "ff8fb3959a7ab49b3a0ac67d3517ef3ba219a0244557c2f84ed0a9de1958da5f",
-      "key": "5a8b7690496175a91a1fbf8718ad9365c82d7aade8ff755e02ce473d6ef23ddf"
+      "sha256": "fc13bcba45516db278e1f34c11e193d37ac44d264493eb306e380f3c7e5ecab6",
+      "key": "b649f6b87d9df3b56ce3b84135ff5c0743a03e1c24b9dc5c8810004b5f8612f8"
     }
   }
 }

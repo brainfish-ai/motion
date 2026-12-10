@@ -26,8 +26,8 @@
     }
   },
   "build": {
-    "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96",
-    "bytes": 8676,
+    "sha256": "e21fb8d1f442a7fefeeba97212d2bb019b85902604069613778fe252434998d2",
+    "bytes": 12084,
     "pivot": "ground_center",
     "size": [
       1.1,
@@ -51,20 +51,21 @@
         "level": 0,
         "triangles": 456,
         "vertices": 408,
-        "bytes": 8676,
-        "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96"
+        "bytes": 12084,
+        "sha256": "e21fb8d1f442a7fefeeba97212d2bb019b85902604069613778fe252434998d2"
       },
       {
         "level": 1,
         "triangles": 456,
         "vertices": 408,
-        "bytes": 8676,
-        "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96"
+        "bytes": 12084,
+        "sha256": "e21fb8d1f442a7fefeeba97212d2bb019b85902604069613778fe252434998d2"
       }
     ],
     "materials": {
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#a77b50",
           "metalness": 0.0,
@@ -81,8 +82,8 @@
     },
     "thumbnail": {
       "file": "table-coffee.png",
-      "sha256": "887c747d3c367d3278e080233d84523786835426416afc96bda6e6b5ee8d9d6e",
-      "key": "cefeed48042e1336e9dc7fb10de8d90cdf60f3807e0b88d7ed712ae5993ebcc8"
+      "sha256": "64165a7b7e181f92e4dd30aa840f44564cdacf7bff65a42e71188e62e761032d",
+      "key": "67292cdbd4ba33078e7b328eb4442feee55d74ce865455187379ce70fd37aad8"
     }
   }
 }

@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "0046970b271a195c81589ce456b5e2ea7a6f5b0ac87d91c457b7eb6e6212be66",
-    "bytes": 17392,
+    "sha256": "ec122757e97421e31bc5e27e9b0b2b805655e1ba5dbb709a05b3624a35cf382b",
+    "bytes": 25792,
     "pivot": "ground_center",
     "size": [
       0.46,
@@ -51,21 +51,22 @@
       {
         "level": 0,
         "triangles": 900,
-        "vertices": 912,
-        "bytes": 17392,
-        "sha256": "0046970b271a195c81589ce456b5e2ea7a6f5b0ac87d91c457b7eb6e6212be66"
+        "vertices": 960,
+        "bytes": 25792,
+        "sha256": "ec122757e97421e31bc5e27e9b0b2b805655e1ba5dbb709a05b3624a35cf382b"
       },
       {
         "level": 1,
         "triangles": 888,
-        "vertices": 888,
-        "bytes": 17032,
-        "sha256": "a94a6db957cedb2a601fe2289f225df5a979a341ce6eb312a4d8aef9507b8b83"
+        "vertices": 936,
+        "bytes": 25240,
+        "sha256": "6cb051206a1a6f7f5a11b4b467773fac4200de07a9f31e8c3b5c42753f65449c"
       }
     ],
     "materials": {
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#7b5232",
           "metalness": 0.0,
@@ -80,8 +81,8 @@
     },
     "thumbnail": {
       "file": "chair-wooden.png",
-      "sha256": "1dfd565676615be149fc07605a6f148a82575260566650e0f8ddba61f2c97376",
-      "key": "aef46b49d8cdd4d14cc8fe31485f33f0e7d63a0a20205a9dba519105be6b1cd3"
+      "sha256": "25471205db086e3b2c647f8446bb73cc2dc5748e6a2fa6f99d1b4e534178b300",
+      "key": "3ff2abb667266cbf7b15c084bb7c808aa569d92e5a4f29c695a408fc2691005b"
     }
   }
 }

@@ -7,6 +7,9 @@
 //! scene already defines that id (the scene wins). Practical lights go into
 //! `lighting.lights` riding on the node. Skies merge into `environment`,
 //! effects set the node's `weather`, and downloaded skies add a backdrop.
+//! Slots textured by a library material share one scene material per
+//! texture set and tint (`materials-<name>`), and meshes may name a library
+//! material directly (see [`crate::material`]).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,7 +19,7 @@ use serde_json::{json, Map, Value};
 
 use crate::build::{generate, Generated};
 use crate::library::Library;
-use crate::manifest::{Kind, Manifest, Slot};
+use crate::manifest::{Kind, Manifest, Slot, Source};
 use crate::sha256;
 
 /// User lights the engine draws (`MAX_LIGHTS` in the renderer).
@@ -65,7 +68,7 @@ impl Resolution {
     }
 }
 
-fn issue(code: &str, path: String, message: String, fix: String) -> Issue {
+pub(crate) fn issue(code: &str, path: String, message: String, fix: String) -> Issue {
     Issue {
         severity: Severity::Error,
         code: code.into(),
@@ -75,7 +78,7 @@ fn issue(code: &str, path: String, message: String, fix: String) -> Issue {
     }
 }
 
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
 
@@ -92,9 +95,31 @@ fn base_name(id: &str) -> String {
     id.replace('/', "-")
 }
 
-/// Does the scene mention assets at all (cheap check before parsing)?
+/// Does the scene mention assets or library materials at all (cheap check
+/// before parsing)?
 pub fn mentions_assets(text: &str) -> bool {
-    text.contains("\"asset\"")
+    text.contains("\"asset\"") || text.contains("\"materials/")
+}
+
+/// Count one more use of a library material (`bytes` of textures the first
+/// time it is added).
+pub(crate) fn count_use(res: &mut Resolution, m: &Manifest, bytes: u64) {
+    if let Some(u) = res.used.iter_mut().find(|u| u.id == m.id) {
+        u.placements += 1;
+        u.bytes += bytes;
+    } else {
+        res.used.push(Used {
+            id: m.id.clone(),
+            prefab: None,
+            bytes,
+            sha256: m
+                .build
+                .as_ref()
+                .map(|b| b.sha256.clone())
+                .unwrap_or_default(),
+            placements: 1,
+        });
+    }
 }
 
 /// The material a slot gets: its own, or the engine preset it is meant to
@@ -110,6 +135,9 @@ pub fn slot_material(slot: &Slot, tint: Option<&str>) -> Value {
     }
     if let (true, Some(t)) = (slot.tint, tint) {
         m["color"] = json!(t);
+    }
+    if let Some(o) = m.as_object_mut() {
+        o.retain(|k, _| !k.ends_with("_map") && k != "map" && k != "tile");
     }
     m
 }
@@ -154,6 +182,7 @@ pub fn resolve(scene: &mut Value, lib: &Library, opts: &ResolveOptions) -> Resol
         .and_then(Value::as_object)
         .map_or(0, Map::len);
     let mut dropped = 0usize;
+    let mut textured: Vec<(String, String)> = Vec::new();
 
     for (path, in_prefab, node_id) in sites {
         let Some(node) = scene.pointer(&path).cloned() else {
@@ -198,13 +227,25 @@ pub fn resolve(scene: &mut Value, lib: &Library, opts: &ResolveOptions) -> Resol
         };
         let u = r.options();
         let outcome = match m.kind {
-            Kind::Model | Kind::Character => {
-                place_model(scene, &mut variants, m, &u, &path, opts, &mut res)
-                    .map(|prefab| (Some(prefab), true))
-            }
+            Kind::Model | Kind::Character => place_model(
+                scene,
+                lib,
+                &mut variants,
+                m,
+                &u,
+                &path,
+                opts,
+                &mut res,
+                &mut textured,
+            )
+            .map(|prefab| (Some(prefab), true)),
             Kind::Environment | Kind::Effect | Kind::Hdri => {
                 place_preset(scene, m, &u, &path, opts, &mut res).map(|p| (p, false))
             }
+            Kind::Material => Err(format!(
+                "`{}` is a material, not a model: put it on a mesh (\"mesh\": {{\"geometry\": {{\"plane\": {{\"size\": [10, 10]}}}}, \"material\": \"{}\"}})",
+                m.id, m.id
+            )),
         };
         let (prefab, is_model) = match outcome {
             Ok(v) => v,
@@ -290,6 +331,10 @@ pub fn resolve(scene: &mut Value, lib: &Library, opts: &ResolveOptions) -> Resol
             }
         }
     }
+    crate::material::resolve_mesh_refs(scene, lib, opts, &mut res, &mut textured);
+    if let Some(note) = crate::material::fit_slots(scene, lib, &textured) {
+        res.notes.push(note);
+    }
     if dropped > 0 {
         res.notes.push(format!(
             "{dropped} asset light(s) left out: the engine draws at most {MAX_LIGHTS} lights (place `\"asset\": {{\"id\": ..., \"lights\": false}}` on the far ones, or use emissive glow alone)"
@@ -338,12 +383,14 @@ fn options_key(u: &AssetUse) -> Option<String> {
 #[allow(clippy::too_many_arguments)]
 fn place_model(
     scene: &mut Value,
+    lib: &Library,
     variants: &mut BTreeMap<String, Variant>,
     m: &Manifest,
     u: &AssetUse,
     path: &str,
     opts: &ResolveOptions,
     res: &mut Resolution,
+    textured: &mut Vec<(String, String)>,
 ) -> Result<String, String> {
     let base = base_name(&m.id);
     let prefab = short_id(&match options_key(u) {
@@ -389,14 +436,46 @@ fn place_model(
                         _ => String::new(),
                     };
                     let mid = short_id(&format!("{base}-{slot_name}{suffix}"));
-                    let mats = scene
-                        .as_object_mut()
-                        .map(|o| o.entry("materials").or_insert_with(|| json!({})));
-                    if let Some(mats) = mats.and_then(Value::as_object_mut) {
-                        mats.entry(mid.clone())
-                            .or_insert_with(|| slot_material(slot, tint.as_deref()));
+                    let defined = scene
+                        .get("materials")
+                        .and_then(Value::as_object)
+                        .is_some_and(|ms| ms.contains_key(&mid));
+                    let library = slot
+                        .library
+                        .as_deref()
+                        .and_then(|id| lib.get(id))
+                        .filter(|_| !defined);
+                    match library
+                        .map(|lm| library_slot(scene, lib, lm, slot, tint.as_deref(), opts))
+                    {
+                        Some(Ok((lmid, bytes))) => {
+                            if !textured.iter().any(|(id, _)| *id == lmid) {
+                                textured.push((
+                                    lmid.clone(),
+                                    library.map(|l| l.id.clone()).unwrap_or_default(),
+                                ));
+                            }
+                            if let Some(lm) = library {
+                                count_use(res, lm, bytes);
+                            }
+                            lmid
+                        }
+                        other => {
+                            if let Some(Err(e)) = other {
+                                res.notes.push(format!(
+                                    "{path}: slot `{slot_name}` keeps its plain material ({e})"
+                                ));
+                            }
+                            let mats = scene
+                                .as_object_mut()
+                                .map(|o| o.entry("materials").or_insert_with(|| json!({})));
+                            if let Some(mats) = mats.and_then(Value::as_object_mut) {
+                                mats.entry(mid.clone())
+                                    .or_insert_with(|| slot_material(slot, tint.as_deref()));
+                            }
+                            mid
+                        }
                     }
-                    mid
                 }
             };
             let mut model = json!({ "src": uri, "mesh": slot_name });
@@ -443,6 +522,89 @@ fn place_model(
         used.placements += 1;
     }
     Ok(prefab)
+}
+
+/// Slot material fields a library material keeps (the rest, colour,
+/// roughness and metalness, come from the textures).
+const SLOT_EXTRAS: [&str; 10] = [
+    "emissive",
+    "emissive_intensity",
+    "emissive_map",
+    "opacity",
+    "double_sided",
+    "clearcoat",
+    "clearcoat_roughness",
+    "sheen",
+    "alpha_cutoff",
+    "water",
+];
+
+/// A slot textured by library material `lm`: one scene material per
+/// texture set, colour and extra fields, shared by every asset that uses it.
+fn library_slot(
+    scene: &mut Value,
+    lib: &Library,
+    lm: &Manifest,
+    slot: &Slot,
+    tint: Option<&str>,
+    opts: &ResolveOptions,
+) -> Result<(String, u64), String> {
+    let (tintable, own_tile) = match &lm.source {
+        Source::Textures { tint, tile, .. } => (*tint, *tile),
+        _ => (false, [1.0, 1.0]),
+    };
+    // A slot can stretch the repeat a little (`tile`, metres) so a pattern
+    // lands whole on panels that tile side by side.
+    let tile = slot
+        .material
+        .get("tile")
+        .and_then(|t| serde_json::from_value::<[f64; 2]>(t.clone()).ok())
+        .filter(|t| t.iter().all(|v| *v > 0.0));
+    let own = || {
+        slot.material
+            .get("color")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
+    let color = match (tintable, slot.tint) {
+        (true, true) => tint.map(str::to_string).or_else(own),
+        (true, false) => own(),
+        (false, _) => None,
+    };
+    let extra: Map<String, Value> = slot
+        .material
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter(|(k, _)| SLOT_EXTRAS.contains(&k.as_str()))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut mid = base_name(&lm.id);
+    if let Some(c) = &color {
+        mid = format!("{mid}-{}", c.trim_start_matches('#').to_ascii_lowercase());
+    }
+    let mut keyed = extra.clone();
+    if let Some(t) = tile {
+        keyed.insert("tile".into(), json!(t));
+    }
+    if !keyed.is_empty() {
+        let key = Value::Object(keyed).to_string();
+        mid = format!("{mid}-{}", &sha256::hex(key.as_bytes())[..6]);
+    }
+    let mid = short_id(&mid);
+    let bytes = crate::material::provide(
+        scene,
+        lib,
+        lm,
+        &mid,
+        tile.map_or([1.0, 1.0], |t| [own_tile[0] / t[0], own_tile[1] / t[1]]),
+        color.as_deref(),
+        &extra,
+        opts,
+    )?;
+    Ok((mid, bytes))
 }
 
 fn place_preset(
@@ -563,7 +725,7 @@ fn color_hex(c: &motion_sdk_spec::Color) -> String {
         .unwrap_or_else(|| "#ffffff".into())
 }
 
-fn relative(file: &Path, base: Option<&Path>) -> String {
+pub(crate) fn relative(file: &Path, base: Option<&Path>) -> String {
     match base.and_then(|b| file.strip_prefix(b).ok()) {
         Some(r) => r.to_string_lossy().replace('\\', "/"),
         None => file.to_string_lossy().into_owned(),

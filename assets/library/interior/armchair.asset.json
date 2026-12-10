@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "71bf0f3817e5621923a0dcc99ddb99d110629e2f386df68526093204ce2eccbe",
-    "bytes": 31220,
+    "sha256": "905ae8bd0c6641ab8b13374e8c40563a515c872d90566f58ec2c5be2b3b0c91f",
+    "bytes": 50068,
     "pivot": "ground_center",
     "size": [
       0.86,
@@ -52,21 +52,22 @@
       {
         "level": 0,
         "triangles": 2208,
-        "vertices": 1350,
-        "bytes": 31220,
-        "sha256": "71bf0f3817e5621923a0dcc99ddb99d110629e2f386df68526093204ce2eccbe"
+        "vertices": 1738,
+        "bytes": 50068,
+        "sha256": "905ae8bd0c6641ab8b13374e8c40563a515c872d90566f58ec2c5be2b3b0c91f"
       },
       {
         "level": 1,
         "triangles": 588,
-        "vertices": 456,
-        "bytes": 10760,
-        "sha256": "1049629a0f1b0350c447cd50efbbbfb6ea93e434bdc069108c76187b2999b906"
+        "vertices": 660,
+        "bytes": 18776,
+        "sha256": "04410503191926af72ae55c44aa22307c653864ced0154c2079b527e2ef49ea3"
       }
     ],
     "materials": {
       "fabric": {
         "tint": true,
+        "library": "materials/fabric-linen",
         "material": {
           "color": "#7d8f6e",
           "metalness": 0.0,
@@ -76,6 +77,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-walnut",
         "material": {
           "color": "#4a3020",
           "metalness": 0.0,
@@ -92,8 +94,8 @@
     },
     "thumbnail": {
       "file": "armchair.png",
-      "sha256": "734506c770081bd11f46ae3fc4dcbd26a7ffb7abf7d5cb9e320d7821eec6e6ef",
-      "key": "b32b3a0d912a8673b5ab2f2473fda02bca06a59a2aae315b08a3fc8336044d2b"
+      "sha256": "d5f7bbe08e3f94b9f7ab6f75f92fe0261a53fa58ea819cd558a99bc92715de96",
+      "key": "dd276b5f10607df3b70c7840b6fab9086bad3365b1b902fd889dc7588c2aac8f"
     }
   }
 }

@@ -36,44 +36,45 @@
     }
   },
   "build": {
-    "sha256": "5fbb2163ab6328667734e4fb11763bf2cb78c6fe7ae745e7bf2759db9bc9660b",
-    "bytes": 127516,
+    "sha256": "4f7044abd38b8ac557e135220564bdc99356868d8b4c43cb405a8316653d7141",
+    "bytes": 286328,
     "pivot": "ground_center",
     "size": [
-      0.853,
+      0.86,
       1.762,
-      0.384
+      0.391
     ],
     "bounds": {
       "min": [
-        -0.427,
+        -0.43,
         0.0,
         -0.166
       ],
       "max": [
-        0.427,
+        0.43,
         1.762,
-        0.218
+        0.225
       ]
     },
     "lods": [
       {
         "level": 0,
-        "triangles": 5592,
-        "vertices": 3518,
-        "bytes": 127516,
-        "sha256": "5fbb2163ab6328667734e4fb11763bf2cb78c6fe7ae745e7bf2759db9bc9660b"
+        "triangles": 9652,
+        "vertices": 6738,
+        "bytes": 286328,
+        "sha256": "4f7044abd38b8ac557e135220564bdc99356868d8b4c43cb405a8316653d7141"
       },
       {
         "level": 1,
-        "triangles": 3048,
-        "vertices": 2094,
-        "bytes": 78052,
-        "sha256": "9df9b01b60a61972170e34998894301bfe2e7bbc091ee3a874bba4d9641e8360"
+        "triangles": 5156,
+        "vertices": 4065,
+        "bytes": 173800,
+        "sha256": "8b3fd54f7cdf8739cae5dc542ff49b2287c3e937cba065be056df930860f0e82"
       }
     ],
     "materials": {
       "bottom": {
+        "library": "materials/fabric-twill",
         "material": {
           "color": "#2c3340",
           "roughness": 0.85,
@@ -88,13 +89,29 @@
         }
       },
       "hair": {
+        "library": "materials/hair-strands",
         "material": {
           "color": "#2b1d14",
           "roughness": 0.55,
           "sheen": 0.5
         }
       },
+      "lips": {
+        "material": {
+          "color": "#a35f58",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "sclera": {
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#e9e4dc",
+          "roughness": 0.25
+        }
+      },
       "shoes": {
+        "library": "materials/leather",
         "material": {
           "color": "#1d1b1a",
           "metalness": 0.0,
@@ -102,6 +119,7 @@
         }
       },
       "skin": {
+        "library": "materials/skin",
         "material": {
           "color": "#c58c6a",
           "roughness": 0.6,
@@ -110,6 +128,7 @@
       },
       "top": {
         "tint": true,
+        "library": "materials/fabric-cotton",
         "material": {
           "color": "#3f6e8c",
           "roughness": 0.8,
@@ -163,8 +182,8 @@
     },
     "thumbnail": {
       "file": "adult-man.png",
-      "sha256": "4d1e2c114e1ad0a59fe8e234a06a60462972a1fc135c8e822e7bed634176f7d4",
-      "key": "1283ea2949ba15e17d1cddb0836b4f6c381d0e84cf4912939cd31260a2daaf8e"
+      "sha256": "2cde33d1a660749dfeb5bfbe6f8764c952567635102505da1de1805c524bc0c3",
+      "key": "b2a4530439c549b869b98d04c8416f4f8a768de05f63bfe55ca944537b8f6f83"
     }
   }
 }

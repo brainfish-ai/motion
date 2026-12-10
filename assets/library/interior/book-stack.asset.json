@@ -29,8 +29,8 @@
     }
   },
   "build": {
-    "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f",
-    "bytes": 35900,
+    "sha256": "c142ecf9eed93ce7a7805bb40f83c5e9e48e6ef03cceee42cf1a417968d236a0",
+    "bytes": 52860,
     "pivot": "ground_center",
     "size": [
       0.263,
@@ -53,16 +53,16 @@
       {
         "level": 0,
         "triangles": 1776,
-        "vertices": 1632,
-        "bytes": 35900,
-        "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f"
+        "vertices": 1776,
+        "bytes": 52860,
+        "sha256": "c142ecf9eed93ce7a7805bb40f83c5e9e48e6ef03cceee42cf1a417968d236a0"
       },
       {
         "level": 1,
         "triangles": 1776,
-        "vertices": 1632,
-        "bytes": 35900,
-        "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f"
+        "vertices": 1776,
+        "bytes": 52860,
+        "sha256": "c142ecf9eed93ce7a7805bb40f83c5e9e48e6ef03cceee42cf1a417968d236a0"
       }
     ],
     "materials": {
@@ -128,7 +128,7 @@
     "thumbnail": {
       "file": "book-stack.png",
       "sha256": "132a36a30333255225c92807388f86ecabe8a03f1fa5e2dd8fd6b26ae4d1a0b2",
-      "key": "08f95e9df72d11a35c664850b19f925bc4c19eefa54a887dbbe01b53acac88fd"
+      "key": "2c5d9d63f72091ed13dc6c5f00efd3492e7bb6ae81f7e163fedda35ddc8e83e6"
     }
   }
 }

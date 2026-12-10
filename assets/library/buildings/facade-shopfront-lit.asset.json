@@ -30,8 +30,8 @@
     }
   },
   "build": {
-    "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc",
-    "bytes": 25128,
+    "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29",
+    "bytes": 39188,
     "pivot": "ground_center",
     "size": [
       3.0,
@@ -53,17 +53,17 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 756,
-        "vertices": 1380,
-        "bytes": 25128,
-        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+        "triangles": 762,
+        "vertices": 1408,
+        "bytes": 39188,
+        "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
       },
       {
         "level": 1,
-        "triangles": 756,
-        "vertices": 1380,
-        "bytes": 25128,
-        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+        "triangles": 762,
+        "vertices": 1408,
+        "bytes": 39188,
+        "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
       }
     ],
     "materials": {
@@ -76,14 +76,16 @@
       },
       "glass": {
         "material": {
-          "color": "#ffe2b0",
-          "emissive": "#ffb257",
-          "emissive_intensity": 2.2,
-          "roughness": 0.4
+          "clearcoat": 1.0,
+          "color": "#2a2a2c",
+          "metalness": 0.3,
+          "opacity": 0.3,
+          "roughness": 0.04
         }
       },
       "paint": {
         "tint": true,
+        "library": "materials/paint-wood",
         "material": {
           "clearcoat": 0.4,
           "color": "#1f3a33",
@@ -91,8 +93,31 @@
           "roughness": 0.35
         }
       },
+      "room": {
+        "library": "materials/shop-interiors",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ffe1b8",
+          "emissive_intensity": 0.7,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "sign": {
+        "library": "materials/shop-signs",
+        "material": {
+          "clearcoat": 0.5,
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
       "stone": {
         "preset": "stone",
+        "library": "materials/granite",
         "material": {
           "color": "#a9a397",
           "metalness": 0.0,
@@ -108,27 +133,29 @@
       },
       "wall": {
         "preset": "stucco",
+        "library": "materials/stucco-cream",
         "material": {
           "color": "#d9cfbd",
           "metalness": 0.0,
           "roughness": 0.9,
-          "surface": {
-            "pattern": "stucco",
-            "scale": 0.04
-          }
+          "tile": [
+            1.5,
+            1.8
+          ]
         }
       }
     },
     "params": {
       "height": 3.6,
       "lit": true,
+      "shop": "bakery",
       "style": "shopfront",
       "width": 3.0
     },
     "thumbnail": {
       "file": "facade-shopfront-lit.png",
-      "sha256": "2c0637c17b774115312dde5ba9889b3e86a3671d5ff3778796cfccec1babee6d",
-      "key": "c89d2a94fe97d6d8af9c857ad53a18ef7924b53a109279cb609be469301ca2b7"
+      "sha256": "acb9ec759af814de169bfff5a18cde5bdc09231a72acd500437bdb74e9327993",
+      "key": "74a470753326b623d4b570c4bf0cba9f89802b41833a796281f96f33f9ba0efe"
     }
   }
 }

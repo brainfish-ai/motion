@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "e2e2067aec014492de63c23cc115e43fa1c09401a93cc24a9d7ac8cc1cbfa998",
-    "bytes": 36784,
+    "sha256": "a5870d77a69622b830e4601790d91e0cd9f59268eb13f5de23c3b45763d87668",
+    "bytes": 57500,
     "pivot": "ground_center",
     "size": [
       0.15,
@@ -52,21 +52,22 @@
       {
         "level": 0,
         "triangles": 1968,
-        "vertices": 1880,
-        "bytes": 36784,
-        "sha256": "e2e2067aec014492de63c23cc115e43fa1c09401a93cc24a9d7ac8cc1cbfa998"
+        "vertices": 2142,
+        "bytes": 57500,
+        "sha256": "a5870d77a69622b830e4601790d91e0cd9f59268eb13f5de23c3b45763d87668"
       },
       {
         "level": 1,
         "triangles": 736,
-        "vertices": 741,
-        "bytes": 15712,
-        "sha256": "acbad9bd591324b4d0543468f4e7790739225257eadd2f44ae951af5099c59bf"
+        "vertices": 931,
+        "bytes": 25876,
+        "sha256": "cd569cf1714b4f7303a8d0c9d323ae84df0d06799bea077bb301ace06a64fbf7"
       }
     ],
     "materials": {
       "china": {
         "tint": true,
+        "library": "materials/ceramic-glazed",
         "material": {
           "clearcoat": 0.8,
           "color": "#ebe6db",
@@ -94,8 +95,8 @@
     },
     "thumbnail": {
       "file": "teacup.png",
-      "sha256": "e867af0b0befc0c5917a4b8afca815b9e978ee534b5740e451ac5ab02d9f2616",
-      "key": "14a15db454038530267a0cbd7a957c890446acaa59190fd701141616b4ff02d3"
+      "sha256": "e6f1bd28aae9e075b3133c25650c3abfd4628a24daba2bfa8d330b1453ab1267",
+      "key": "a868150dccaad040306a89a0cebfa2a9e7fe768df3bd9ce368e7e6a371b1ccae"
     }
   }
 }

@@ -141,9 +141,23 @@ fn static_primitive(bin: &mut Bin, part: &Part) -> (Value, V3, f64) {
     let na = bin.accessor(json!({
         "bufferView": nv, "componentType": 5120, "normalized": true, "count": count, "type": "VEC3",
     }));
+    let ta = texcoords(bin, part);
     let ia = indices(bin, part);
-    let prim = json!({ "attributes": { "POSITION": pa, "NORMAL": na }, "indices": ia, "mode": 4 });
+    let prim = json!({
+        "attributes": { "POSITION": pa, "NORMAL": na, "TEXCOORD_0": ta }, "indices": ia, "mode": 4,
+    });
     (prim, center, scale)
+}
+
+fn texcoords(bin: &mut Bin, part: &Part) -> usize {
+    let uv = (0..part.pos.len()).flat_map(|i| {
+        let t = part.uv.get(i).copied().unwrap_or([0.0, 0.0]);
+        [t[0], t[1]].map(|x| if x.is_finite() { x } else { 0.0 })
+    });
+    let v = bin.view(&f32s(uv), None, Some(34962));
+    bin.accessor(json!({
+        "bufferView": v, "componentType": 5126, "count": part.pos.len(), "type": "VEC2",
+    }))
 }
 
 fn indices(bin: &mut Bin, part: &Part) -> usize {
@@ -216,9 +230,12 @@ fn skinned_primitive(bin: &mut Bin, part: &Part) -> Value {
     let wa = bin.accessor(json!({
         "bufferView": wv, "componentType": 5121, "normalized": true, "count": count, "type": "VEC4",
     }));
+    let ta = texcoords(bin, part);
     let ia = indices(bin, part);
     json!({
-        "attributes": { "POSITION": pa, "NORMAL": na, "JOINTS_0": ja, "WEIGHTS_0": wa },
+        "attributes": {
+            "POSITION": pa, "NORMAL": na, "TEXCOORD_0": ta, "JOINTS_0": ja, "WEIGHTS_0": wa,
+        },
         "indices": ia, "mode": 4,
     })
 }

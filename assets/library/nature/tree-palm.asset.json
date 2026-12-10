@@ -27,22 +27,22 @@
     }
   },
   "build": {
-    "sha256": "5a438e4d648e17c49fb4aa7f04b76dc41bbe8777f399d972ac07e51f3b5fb3d9",
-    "bytes": 162724,
+    "sha256": "4a6480ee6e208d65242fb1b1ab2f3c1ac5407075bd3da94e319a9ee60227bb6a",
+    "bytes": 108644,
     "pivot": "ground_center",
     "size": [
-      6.307,
+      6.296,
       10.983,
       6.993
     ],
     "bounds": {
       "min": [
-        -3.154,
+        -3.148,
         0.0,
         -3.496
       ],
       "max": [
-        3.154,
+        3.148,
         10.983,
         3.496
       ]
@@ -50,22 +50,23 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 7480,
-        "vertices": 9542,
-        "bytes": 162724,
-        "sha256": "5a438e4d648e17c49fb4aa7f04b76dc41bbe8777f399d972ac07e51f3b5fb3d9"
+        "triangles": 5080,
+        "vertices": 3712,
+        "bytes": 108644,
+        "sha256": "4a6480ee6e208d65242fb1b1ab2f3c1ac5407075bd3da94e319a9ee60227bb6a"
       },
       {
         "level": 1,
-        "triangles": 3360,
-        "vertices": 4682,
-        "bytes": 79664,
-        "sha256": "37b46abe67f505d140e8ce6cc3676c15a665c058ce5e6edd0d7b9769da34c6cc"
+        "triangles": 2760,
+        "vertices": 2374,
+        "bytes": 67948,
+        "sha256": "777ecd0498cf9a540c6c82685cad6581912c6a2117d3c8378b969575e612031f"
       }
     ],
     "materials": {
       "bark": {
         "preset": "bark",
+        "library": "materials/bark-pine",
         "material": {
           "color": "#8c7c61",
           "metalness": 0.0,
@@ -81,9 +82,11 @@
       },
       "frond": {
         "tint": true,
+        "library": "materials/frond-palm",
         "material": {
+          "alpha_cutoff": 0.5,
           "color": "#557f2e",
-          "double_sided": true,
+          "double_sided": false,
           "metalness": 0.0,
           "roughness": 0.85,
           "surface": {
@@ -123,8 +126,8 @@
     },
     "thumbnail": {
       "file": "tree-palm.png",
-      "sha256": "e540b1af9f5b02afb8056dd7378c80eccffdb4d121ad150296f1a69b574d4471",
-      "key": "a17e483eee703bb59aced159dc4314c720033f1d92d32051b940c71e6fef51ad"
+      "sha256": "8b45fe4e936b0a9beaa5db68bf1b4dc00c2444d676bab41b1964d093dcb73dfb",
+      "key": "2229424a2bd5143ddb1c08b92ffe19c4e34c36ee3bf4e1bd392e33fd14691894"
     }
   }
 }

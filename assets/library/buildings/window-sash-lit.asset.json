@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d",
-    "bytes": 11168,
+    "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811",
+    "bytes": 17144,
     "pivot": "ground_center",
     "size": [
       1.24,
@@ -51,21 +51,22 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 288,
-        "vertices": 576,
-        "bytes": 11168,
-        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+        "triangles": 290,
+        "vertices": 580,
+        "bytes": 17144,
+        "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811"
       },
       {
         "level": 1,
-        "triangles": 288,
-        "vertices": 576,
-        "bytes": 11168,
-        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+        "triangles": 290,
+        "vertices": 580,
+        "bytes": 17144,
+        "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811"
       }
     ],
     "materials": {
       "frame": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#eeebe3",
           "metalness": 0.0,
@@ -74,14 +75,29 @@
       },
       "glass": {
         "material": {
-          "color": "#ffe2b0",
-          "emissive": "#ffb257",
-          "emissive_intensity": 2.2,
-          "roughness": 0.4
+          "clearcoat": 1.0,
+          "color": "#2a2a2c",
+          "metalness": 0.3,
+          "opacity": 0.3,
+          "roughness": 0.04
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ffe1b8",
+          "emissive_intensity": 0.7,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "metalness": 0.0,
+          "roughness": 0.9
         }
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#cfc7b5",
           "metalness": 0.0,
@@ -104,8 +120,8 @@
     },
     "thumbnail": {
       "file": "window-sash-lit.png",
-      "sha256": "ad0ff176dc5cc75fe685f4257c45b7bcd0a39f61f77d136f5fb2688570df0cf0",
-      "key": "be87837028b8c0b0c8680f2f60d96d1a5d80d53e95bb8a3533a6c1d03afece65"
+      "sha256": "183722146d6e5ab35dcf2bfe5fac29dbce829c436a144ac53ad655b82efa72f0",
+      "key": "80810a99bab6339358e8db3b90f5031ddaf579a034b0673fba5fda34742c7e89"
     }
   }
 }

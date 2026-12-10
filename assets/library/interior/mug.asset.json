@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "d762c2f20eb6dbbc7d6b1f7d2c4c2f9298d6b34a63031a3f238d098f94f94c5b",
-    "bytes": 16880,
+    "sha256": "0e33fe48c8ada645a1bb86c7a3811325fa671961ed839e253253b24edb43466e",
+    "bytes": 24568,
     "pivot": "ground_center",
     "size": [
       0.117,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 916,
-        "vertices": 805,
-        "bytes": 16880,
-        "sha256": "d762c2f20eb6dbbc7d6b1f7d2c4c2f9298d6b34a63031a3f238d098f94f94c5b"
+        "vertices": 853,
+        "bytes": 24568,
+        "sha256": "0e33fe48c8ada645a1bb86c7a3811325fa671961ed839e253253b24edb43466e"
       },
       {
         "level": 1,
         "triangles": 378,
-        "vertices": 374,
-        "bytes": 8476,
-        "sha256": "a2062a29911bc484c25515c051d338fa327484f38bebf13ea800be887f69f10a"
+        "vertices": 414,
+        "bytes": 12556,
+        "sha256": "409ea9ef65865676ae023bf064c4ed833abdaf08a6eff58bfd162d9d7b20f0e0"
       }
     ],
     "materials": {
@@ -74,6 +74,7 @@
       },
       "glaze": {
         "tint": true,
+        "library": "materials/ceramic-glazed",
         "material": {
           "clearcoat": 0.6,
           "color": "#c8553d",
@@ -88,8 +89,8 @@
     },
     "thumbnail": {
       "file": "mug.png",
-      "sha256": "1d3f982bb629558e3eb3073840ac1f1346903df1e5eda5db50dfcf12fee5c77e",
-      "key": "dde8ef615286fd953238fd9c29be17cedb47d64077b2b8415a586f490d241d11"
+      "sha256": "e4cd3670165c68c1df1ac3d957afa25da5266e177fd53d223bd55d35575880fa",
+      "key": "5eeb897876fedf31ac8826fdab49b1480a0b21779c0f4ffcee9073461133c287"
     }
   }
 }

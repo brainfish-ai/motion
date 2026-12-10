@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "76b099cde969eb8ab3c0005cad0710d8f5012aae5c7af714d1d22d0acc254565",
-    "bytes": 23936,
+    "sha256": "637f6b7554ab272f095836a15d1fb195a94fba5569ac28727d1bf4674e45c34d",
+    "bytes": 36836,
     "pivot": "ground_center",
     "size": [
       0.17,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 1152,
-        "vertices": 1147,
-        "bytes": 23936,
-        "sha256": "76b099cde969eb8ab3c0005cad0710d8f5012aae5c7af714d1d22d0acc254565"
+        "vertices": 1304,
+        "bytes": 36836,
+        "sha256": "637f6b7554ab272f095836a15d1fb195a94fba5569ac28727d1bf4674e45c34d"
       },
       {
         "level": 1,
         "triangles": 528,
-        "vertices": 585,
-        "bytes": 13472,
-        "sha256": "55e71f5b020e8827e91155efbd135bc237dc3dc03dfa24ac8dca657d90ecd8ff"
+        "vertices": 691,
+        "bytes": 20860,
+        "sha256": "8e730018e2eaf19ffd8c6846fe4ef130148b1a119ac5299debff1ffa564548af"
       }
     ],
     "materials": {
@@ -118,7 +118,7 @@
     "thumbnail": {
       "file": "lamp-desk.png",
       "sha256": "1eb168d6b98c390c026267d294636d35649c214dc6f65fc2834a9b11e8e9f0aa",
-      "key": "e07e5aa4baba1d6c0f0f1a19e877f179b3ce47dbe07852b15d644f103d078d09"
+      "key": "30a7d7cba6f20a983f5ee25b8e17ba3c0bf6efe8f025629120992992a969a237"
     }
   }
 }

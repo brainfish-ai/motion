@@ -29,8 +29,8 @@
     }
   },
   "build": {
-    "sha256": "6ebbc671b781fc5668c9bf48694109379921ea76c106d09aaf432edb098be037",
-    "bytes": 42620,
+    "sha256": "71c0215480e6efccafe464864c52d3576e60f6e51b064150ef28cc3315c4e885",
+    "bytes": 63544,
     "pivot": "ground_center",
     "size": [
       1.02,
@@ -53,21 +53,22 @@
       {
         "level": 0,
         "triangles": 2688,
-        "vertices": 1869,
-        "bytes": 42620,
-        "sha256": "6ebbc671b781fc5668c9bf48694109379921ea76c106d09aaf432edb098be037"
+        "vertices": 2131,
+        "bytes": 63544,
+        "sha256": "71c0215480e6efccafe464864c52d3576e60f6e51b064150ef28cc3315c4e885"
       },
       {
         "level": 1,
         "triangles": 1788,
-        "vertices": 1374,
-        "bytes": 31268,
-        "sha256": "8356264ee472aff34b5ae0770db5b4bdc8b03ee438569b60f388cc22bea155c7"
+        "vertices": 1544,
+        "bytes": 46384,
+        "sha256": "d588430fdebd2ecd34bbaf6f6572d5fe239a3f6359712cc30a3ce2c04e036b23"
       }
     ],
     "materials": {
       "duvet": {
         "tint": true,
+        "library": "materials/fabric-linen",
         "material": {
           "color": "#b9645a",
           "metalness": 0.0,
@@ -76,6 +77,7 @@
         }
       },
       "mattress": {
+        "library": "materials/fabric-cotton",
         "material": {
           "color": "#e9e5dc",
           "metalness": 0.0,
@@ -84,6 +86,7 @@
         }
       },
       "pillow": {
+        "library": "materials/fabric-cotton",
         "material": {
           "color": "#f1eee6",
           "metalness": 0.0,
@@ -92,6 +95,7 @@
         }
       },
       "sheet": {
+        "library": "materials/fabric-cotton",
         "material": {
           "color": "#f3f1ea",
           "metalness": 0.0,
@@ -101,6 +105,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#8a6040",
           "metalness": 0.0,
@@ -116,8 +121,8 @@
     },
     "thumbnail": {
       "file": "bed-single.png",
-      "sha256": "8fdb42f41facb70c32bf7ead22c7468b51d72ef98dbdc9362825a8ebe1ee640f",
-      "key": "f315d096a8ea4adaeb0caeb13dadf01e23fe82a30671cde370dfc871489a462f"
+      "sha256": "59d0edfe0759560c5094d6a36a748c0a0105f7f4a2a4e4c99b8959fb4d7cc72f",
+      "key": "c1db5034ca7d361fca2b5e8671a42b8e57283023471827729cacf96b2905269d"
     }
   }
 }

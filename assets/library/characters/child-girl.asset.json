@@ -38,44 +38,45 @@
     }
   },
   "build": {
-    "sha256": "50d82f5adda64c084f87974c8f59ac7c7627e18b9a811202678e4ffab96b291f",
-    "bytes": 137152,
+    "sha256": "16d6f29a44411d36cef423b7db73ef33f454643741c9ead83f408659723037b0",
+    "bytes": 299188,
     "pivot": "ground_center",
     "size": [
-      0.585,
-      1.21,
+      0.625,
+      1.211,
       0.365
     ],
     "bounds": {
       "min": [
-        -0.292,
+        -0.313,
         0.0,
         -0.182
       ],
       "max": [
-        0.292,
-        1.21,
+        0.313,
+        1.211,
         0.182
       ]
     },
     "lods": [
       {
         "level": 0,
-        "triangles": 6016,
-        "vertices": 3813,
-        "bytes": 137152,
-        "sha256": "50d82f5adda64c084f87974c8f59ac7c7627e18b9a811202678e4ffab96b291f"
+        "triangles": 10076,
+        "vertices": 7060,
+        "bytes": 299188,
+        "sha256": "16d6f29a44411d36cef423b7db73ef33f454643741c9ead83f408659723037b0"
       },
       {
         "level": 1,
-        "triangles": 3280,
-        "vertices": 2261,
-        "bytes": 83468,
-        "sha256": "f247d71a056cb037864361d95a345b45f42d98cfeaf321b302ad718ec39b194c"
+        "triangles": 5388,
+        "vertices": 4268,
+        "bytes": 181696,
+        "sha256": "b76ec090a6298fdd584ef74a9d6ece81dbdb6cd67c2adbff32a6aec873222eef"
       }
     ],
     "materials": {
       "bottom": {
+        "library": "materials/fabric-twill",
         "material": {
           "color": "#6b3550",
           "roughness": 0.85,
@@ -90,13 +91,29 @@
         }
       },
       "hair": {
+        "library": "materials/hair-strands",
         "material": {
           "color": "#a8682a",
           "roughness": 0.55,
           "sheen": 0.5
         }
       },
+      "lips": {
+        "material": {
+          "color": "#a35f58",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "sclera": {
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#e9e4dc",
+          "roughness": 0.25
+        }
+      },
       "shoes": {
+        "library": "materials/leather",
         "material": {
           "color": "#1d1b1a",
           "metalness": 0.0,
@@ -104,6 +121,7 @@
         }
       },
       "skin": {
+        "library": "materials/skin",
         "material": {
           "color": "#f0c4a4",
           "roughness": 0.6,
@@ -112,6 +130,7 @@
       },
       "top": {
         "tint": true,
+        "library": "materials/fabric-cotton",
         "material": {
           "color": "#6c8f4e",
           "roughness": 0.8,
@@ -155,7 +174,7 @@
       "figure": "female",
       "hair": "ponytail",
       "hair_color": "#a8682a",
-      "heads": 5.8,
+      "heads": 5.4,
       "height": 1.2,
       "outfit": "skirt",
       "shoe_color": "#1d1b1a",
@@ -165,8 +184,8 @@
     },
     "thumbnail": {
       "file": "child-girl.png",
-      "sha256": "5dfe879716a5fbc84fa1b25efbf9adc2a06f3e7bac66a372e627bc2c40ca8f27",
-      "key": "991294d4f3cc47c1a25fdb52d0e6c339ccaa2e5d504ea862c3135d192f09d0f8"
+      "sha256": "53c9674dcdb555582fdf307a56f29da273a3f31b1ba32a0933ad3f69ffa0af61",
+      "key": "526e7ca7527ba179c3203f9b52717d9de33737bd5fd1cc5aeaf58801237b2cb5"
     }
   }
 }

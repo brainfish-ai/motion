@@ -30,8 +30,8 @@
     }
   },
   "build": {
-    "sha256": "726508b0250545e3f1a103cf5dd0721309d00f0a6a13bd86a82d0d3d349cabd5",
-    "bytes": 40244,
+    "sha256": "5b326573ec9d6008cc9ff040ff1591081685040d0360d4a81a9097ef2b7fcaea",
+    "bytes": 61212,
     "pivot": "ground_center",
     "size": [
       3.0,
@@ -53,21 +53,22 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 1208,
-        "vertices": 2412,
-        "bytes": 40244,
-        "sha256": "726508b0250545e3f1a103cf5dd0721309d00f0a6a13bd86a82d0d3d349cabd5"
+        "triangles": 1210,
+        "vertices": 2416,
+        "bytes": 61212,
+        "sha256": "5b326573ec9d6008cc9ff040ff1591081685040d0360d4a81a9097ef2b7fcaea"
       },
       {
         "level": 1,
-        "triangles": 896,
-        "vertices": 1788,
-        "bytes": 30880,
-        "sha256": "214543a58ef84e3c1be55ca1933f2a9ae831b53da206812cdbf65de18e2cb244"
+        "triangles": 898,
+        "vertices": 1792,
+        "bytes": 46852,
+        "sha256": "0911c20ebce683e92f3de000e22bcb7f554a44bccb9f03c94922ebbf00e30ea5"
       }
     ],
     "materials": {
       "frame": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#f4f1ea",
           "metalness": 0.0,
@@ -76,14 +77,29 @@
       },
       "glass": {
         "material": {
-          "color": "#ffe2b0",
-          "emissive": "#ffb257",
-          "emissive_intensity": 2.2,
-          "roughness": 0.4
+          "clearcoat": 1.0,
+          "color": "#2a2a2c",
+          "metalness": 0.3,
+          "opacity": 0.3,
+          "roughness": 0.04
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ffe1b8",
+          "emissive_intensity": 0.7,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "metalness": 0.0,
+          "roughness": 0.9
         }
       },
       "shutter": {
         "tint": true,
+        "library": "materials/paint-wood",
         "material": {
           "color": "#34503f",
           "metalness": 0.0,
@@ -92,17 +108,19 @@
       },
       "stucco": {
         "preset": "stucco",
+        "library": "materials/stucco-cream",
         "material": {
           "color": "#e4d8c0",
           "metalness": 0.0,
           "roughness": 0.9,
-          "surface": {
-            "pattern": "stucco",
-            "scale": 0.04
-          }
+          "tile": [
+            1.5,
+            1.6
+          ]
         }
       },
       "trim": {
+        "library": "materials/limestone",
         "material": {
           "color": "#f2ede2",
           "metalness": 0.0,
@@ -126,8 +144,8 @@
     },
     "thumbnail": {
       "file": "facade-stucco-lit.png",
-      "sha256": "ebf76f47adc15251684b3ab251ced664306790861d8bb89847ee620a64f02706",
-      "key": "4f44f8f8a1d3fc2be9c8044f08ede4fda603ee6b371afb423747492048077dda"
+      "sha256": "fe3d354c0495293fa41ec18dfd169274c29b10f173dd41e98d5ac3ec501ce743",
+      "key": "015de0ad217fbf262825300083bfb15558d898c6b732b46581c07a99febbfe5a"
     }
   }
 }

@@ -70,32 +70,39 @@ pub fn fetch(m: &Manifest, cache: Option<&Path>) -> Result<PathBuf, String> {
         ));
     }
     let dir = cache.map(Path::to_path_buf).unwrap_or_else(cache_dir);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let path = cache_path(m, &dir).ok_or("no cache path")?;
+    download(url, want, *bytes, &path).map_err(|e| format!("`{}`: {e}", m.id))?;
+    Ok(path)
+}
+
+/// Download `url` to `path` with `curl`, keeping it only when it has the
+/// pinned sha256 and size.
+pub fn download(url: &str, want: &str, bytes: u64, path: &Path) -> Result<(), String> {
+    if !url.starts_with("https://") {
+        return Err(format!("only https downloads are allowed ({url})"));
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
     let tmp = path.with_extension("part");
     let status = Command::new("curl")
         .args(["-fsSL", "--retry", "3", "--max-time", "300", "-o"])
         .arg(&tmp)
         .arg(url)
         .status()
-        .map_err(|e| format!("could not run curl to download `{}`: {e}", m.id))?;
+        .map_err(|e| format!("could not run curl to download {url}: {e}"))?;
     if !status.success() {
         let _ = std::fs::remove_file(&tmp);
-        return Err(format!(
-            "downloading `{}` from {url} failed ({status})",
-            m.id
-        ));
+        return Err(format!("downloading {url} failed ({status})"));
     }
     let data = std::fs::read(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
     let got = sha256::hex(&data);
-    if got != *want || data.len() as u64 != *bytes {
+    if got != want || data.len() as u64 != bytes {
         let _ = std::fs::remove_file(&tmp);
         return Err(format!(
-            "`{}`: {url} has sha256 {got} ({} bytes), the manifest pins {want} ({bytes} bytes)",
-            m.id,
+            "{url} has sha256 {got} ({} bytes), the manifest pins {want} ({bytes} bytes)",
             data.len()
         ));
     }
-    std::fs::rename(&tmp, &path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(path)
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }

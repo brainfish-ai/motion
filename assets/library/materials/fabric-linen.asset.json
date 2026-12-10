@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/fabric-linen",
+  "name": "Linen upholstery",
+  "category": "materials",
+  "kind": "material",
+  "description": "Natural flax woven linen upholstery; tint it with `color`.",
+  "tags": [
+    "fabric",
+    "linen",
+    "upholstery",
+    "sofa",
+    "cloth",
+    "woven"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Close-up of light grey woven linen upholstery fabric, visible slub weave, very light neutral colour. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (clean as generated), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.3,
+        0.3
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "fabric-linen.albedo.webp",
+          "sha256": "8170968d215bf0b55ac10a857a49e8cc5cc682b7390c24219c4324609758e307",
+          "bytes": 383838,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "fabric-linen.normal.webp",
+          "sha256": "fb3a1055c776076b81b8b711000c27f1af728dc99a1badbb0ac6b5e625410a67",
+          "bytes": 107902,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "fabric-linen.orm.webp",
+          "sha256": "4ebf2281c0a1065ef3e90322a2ba4257657a2d4367d4e4db8cb49c0b224cb0c7",
+          "bytes": 10586,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#b8ab93",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#c2c0b9",
+        "metalness": 0.0,
+        "roughness": 0.916
+      }
+    }
+  },
+  "build": {
+    "sha256": "49e4843f2980de03d5643e11ab14f29c5ae2baf5edd46d9310a8ee92d65d2bc6",
+    "bytes": 502326,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "fabric-linen.png",
+      "sha256": "b6e25783639e402bae4560b3c455eb43b9c5103684bb037763d6249131ab6f1a",
+      "key": "c2d28c92e28da9f8e6ae7952bbaca64cdc455ca9861abb744e41b0ba4980db09"
+    }
+  }
+}

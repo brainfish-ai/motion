@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "5bccd0e5e3c9afae3d1d511e499c62389271d287139cd05b672fc2df7da54b61",
-    "bytes": 47932,
+    "sha256": "39606601e653872ae0b93a2403f966ac9d882763d5548821c925df88ce00f7fb",
+    "bytes": 70732,
     "pivot": "ground_center",
     "size": [
       0.677,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 1976,
-        "vertices": 2674,
-        "bytes": 47932,
-        "sha256": "5bccd0e5e3c9afae3d1d511e499c62389271d287139cd05b672fc2df7da54b61"
+        "vertices": 2708,
+        "bytes": 70732,
+        "sha256": "39606601e653872ae0b93a2403f966ac9d882763d5548821c925df88ce00f7fb"
       },
       {
         "level": 1,
         "triangles": 628,
-        "vertices": 822,
-        "bytes": 17676,
-        "sha256": "a528b75b0d2d2c9a34b5749a2a4067fda4640427ec68f21000a854ef351ca741"
+        "vertices": 850,
+        "bytes": 25540,
+        "sha256": "ac90b44c41d72b7048c0ff1ae1a1ab13bec2aef89e59cfb6501e53b84a60b2ff"
       }
     ],
     "materials": {
@@ -116,7 +116,7 @@
     "thumbnail": {
       "file": "plant-pot.png",
       "sha256": "70f457c9fc23c7a5ceb5ad69463d18659f8a791862db95e2b34762ed3967e878",
-      "key": "e5c3632cf5743049aab876f74969014860f69a1d32a7d30393aec931ff3d5599"
+      "key": "dfb5c5308e41c8f25b7285b925f821ca672e600a58f4a43dcb67ed280f36f57a"
     }
   }
 }

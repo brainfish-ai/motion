@@ -491,7 +491,7 @@ fn raster(sample: impl Fn(f32, f32) -> [f32; 4]) -> Image {
 }
 
 /// Decode a texture `src` (data URI or file path relative to `base`) to
-/// RGBA8. PNG and JPEG. URLs are left to the browser loader.
+/// RGBA8. PNG, JPEG and WebP. URLs are left to the browser loader.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decode(src: &str, base: &std::path::Path) -> Result<Image, RenderError> {
     let src = src.trim();
@@ -511,7 +511,7 @@ pub fn decode(src: &str, base: &std::path::Path) -> Result<Image, RenderError> {
     decode_bytes(&bytes)
 }
 
-/// Decode PNG or JPEG bytes to RGBA8.
+/// Decode PNG, JPEG or WebP bytes to RGBA8.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decode_bytes(bytes: &[u8]) -> Result<Image, RenderError> {
     let err = |e: &dyn std::fmt::Display| RenderError::Texture(e.to_string());
@@ -559,7 +559,30 @@ pub fn decode_bytes(bytes: &[u8]) -> Result<Image, RenderError> {
             data,
         });
     }
-    Err(err(&"not a PNG or JPEG image"))
+    if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        let mut dec =
+            image_webp::WebPDecoder::new(std::io::Cursor::new(bytes)).map_err(|e| err(&e))?;
+        let (width, height) = dec.dimensions();
+        let mut buf = vec![
+            0;
+            dec.output_buffer_size()
+                .ok_or_else(|| err(&"WebP too large"))?
+        ];
+        dec.read_image(&mut buf).map_err(|e| err(&e))?;
+        let data = if dec.has_alpha() {
+            buf
+        } else {
+            buf.chunks_exact(3)
+                .flat_map(|p| [p[0], p[1], p[2], 255])
+                .collect()
+        };
+        return Ok(Image {
+            width,
+            height,
+            data,
+        });
+    }
+    Err(err(&"not a PNG, JPEG or WebP image"))
 }
 
 /// Decode standard or URL-safe base64 (padding and whitespace skipped).

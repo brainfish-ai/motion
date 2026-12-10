@@ -2334,6 +2334,10 @@ fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     if cx.scene.materials.contains_key(r) {
         return;
     }
+    #[cfg(feature = "assets")]
+    if library_material(cx, r, &path) {
+        return;
+    }
     let fix = if MaterialPreset::from_name(r).is_some() {
         format!("to use the built-in preset write \"preset:{r}\", or define it: {{\"op\":\"add\",\"path\":\"/materials/{r}\",\"value\":{{\"preset\":\"{r}\"}}}}")
     } else if let Some(s) = did_you_mean(r, cx.scene.materials.keys().map(String::as_str)) {
@@ -2518,6 +2522,25 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
             );
         }
     }
+}
+
+/// `materials/<name>` names a textured material in the asset library,
+/// added when the scene's assets are resolved; true when `r` is one
+/// (malformed names are reported).
+#[cfg(feature = "assets")]
+fn library_material(cx: &mut Ctx, r: &str, path: &str) -> bool {
+    if !r.starts_with("materials/") {
+        return false;
+    }
+    if let Some(fixed) = crate::asset_id_fix(r) {
+        cx.report.error(
+            "invalid_asset_id",
+            path.to_string(),
+            format!("library material `{r}` must be `materials/<name>` in lowercase letters, digits and dashes"),
+            format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"{fixed}\"}} (or find the name with `motion-sdk assets search --category materials`)"),
+        );
+    }
+    true
 }
 
 /// An `asset` reference: a well-formed id, on a node with no content of
@@ -4969,6 +4992,28 @@ mod tests {
         let f = validate_value(&doc, Mode::Final);
         assert!(!f.report.is_ok());
         assert!(f.renderable().is_none());
+    }
+
+    #[cfg(feature = "assets")]
+    #[test]
+    fn library_material_refs() {
+        let ok = issues(
+            json!({"nodes": {"road": {"mesh": {"geometry": {"plane": {}}, "material": "materials/asphalt-road"}}}}),
+            Mode::Final,
+        );
+        assert!(ok.is_empty(), "{ok:?}");
+        let bad = issues(
+            json!({"nodes": {"road": {"mesh": {"geometry": {"plane": {}}, "material": "materials/Asphalt Road"}}}}),
+            Mode::Final,
+        );
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        assert_eq!(bad[0].code, "invalid_asset_id");
+        assert_eq!(bad[0].path, "/nodes/road/mesh/material");
+        assert!(
+            bad[0].suggested_fix.contains("\"materials/asphalt-road\""),
+            "{}",
+            bad[0].suggested_fix
+        );
     }
 
     #[test]

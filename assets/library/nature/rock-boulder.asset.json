@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "aee99d2b12ce7480c0ca1297c34457f2f0bb0521740f9c0e7b23666ac18e467b",
-    "bytes": 17932,
+    "sha256": "6c7dd6425f96c594be8b941e9013ec5cc16f2d40a02b78e8900306cfad34e38c",
+    "bytes": 27012,
     "pivot": "ground_center",
     "size": [
       1.19,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 1280,
-        "vertices": 704,
-        "bytes": 17932,
-        "sha256": "aee99d2b12ce7480c0ca1297c34457f2f0bb0521740f9c0e7b23666ac18e467b"
+        "vertices": 862,
+        "bytes": 27012,
+        "sha256": "6c7dd6425f96c594be8b941e9013ec5cc16f2d40a02b78e8900306cfad34e38c"
       },
       {
         "level": 1,
         "triangles": 320,
-        "vertices": 184,
-        "bytes": 5916,
-        "sha256": "0e29bfb6375111c293efab9f908c1a4a87d8b3e09747079470d0cdd296254c27"
+        "vertices": 247,
+        "bytes": 8932,
+        "sha256": "391b1c3e9ce9c8af0d3320d4aa57ed7e0c52b97b9af1ba64ddcf5753351287ce"
       }
     ],
     "materials": {
@@ -102,7 +102,7 @@
     "thumbnail": {
       "file": "rock-boulder.png",
       "sha256": "dbbe9a28942734e3367eaaa66766206d839669ecaed0ad6951ab9715dcad08cb",
-      "key": "ea6b9f42fe2f774442786c68ce782967bf0084d097075dbc64955bfaf4264320"
+      "key": "ab657c316086637dd23170c267b70d0c6b00e2fd0b4ecb112b9188be9f76be51"
     }
   }
 }

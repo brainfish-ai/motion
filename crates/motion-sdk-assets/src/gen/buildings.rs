@@ -19,6 +19,58 @@ fn glass(lit: bool) -> Value {
     }
 }
 
+/// Window glass with a room behind it: see-through, so the `room` picture
+/// shows (dimmed by day, glowing when `lit`).
+fn pane(lit: bool) -> Value {
+    if lit {
+        json!({"color": "#2a2a2c", "roughness": 0.04, "metalness": 0.3, "clearcoat": 1.0, "opacity": 0.3})
+    } else {
+        json!({"color": "#1d2833", "roughness": 0.03, "metalness": 0.3, "clearcoat": 1.0, "opacity": 0.62})
+    }
+}
+
+/// The picture behind the glass (`materials/window-rooms` or
+/// `materials/shop-interiors`), lit from inside at night.
+fn room(lit: bool) -> Value {
+    if lit {
+        json!({"color": "#ffffff", "roughness": 0.9, "metalness": 0.0, "emissive": "#ffe1b8", "emissive_intensity": 0.7, "emissive_map": {"texture": "albedo"}})
+    } else {
+        json!({"color": "#ffffff", "roughness": 0.9, "metalness": 0.0})
+    }
+}
+
+/// Lit rooms on the `materials/window-rooms` sheet, cropped inside their
+/// own glazing bars.
+const ROOMS: [[f64; 4]; 2] = [[0.34, 0.05, 0.65, 0.43], [0.34, 0.52, 0.6, 0.93]];
+
+/// A flat picture facing +z over `rect` at `z`, showing `[u0, v0, u1, v1]`
+/// of its sheet.
+fn picture(
+    m: &mut Mesh,
+    slot: &str,
+    [x0, y0, x1, y1]: [f64; 4],
+    z: f64,
+    [u0, v0, u1, v1]: [f64; 4],
+) {
+    m.quad_uv(
+        slot,
+        [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]],
+        [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
+        false,
+    );
+}
+
+/// `tile` stretched a little so a whole number of repeats spans `span`.
+fn fit(tile: f64, span: f64) -> f64 {
+    span / (span / tile).round().max(1.0)
+}
+
+/// A slot material with its texture repeat fitted to a `w` by `h` panel.
+fn fitted(mut m: Value, tile: f64, w: f64, h: f64) -> Value {
+    m["tile"] = json!([fit(tile, w), fit(tile, h)].map(|v| (v * 1e4).round() / 1e4));
+    m
+}
+
 /// Dressed stone: soft blotches, little bump (the `rock` pattern reads as
 /// rubble at building scale).
 fn stone(color: &str) -> Value {
@@ -275,58 +327,6 @@ fn holed_wall(
     bx(m, slot, [hx1, hy0, z0], [x1, hy1, z1]);
 }
 
-/// Stretcher-bond brickwork filling `rect` with `nb` bricks per course and
-/// `nc` courses, face at `z`, leaving `holes` open. Bricks cut by the
-/// panel's edges carry on in the next panel, so panels tile.
-fn brick_wall(
-    m: &mut Mesh,
-    rng: &mut Rng,
-    [x0, y0, x1, y1]: [f64; 4],
-    (nb, nc): (usize, usize),
-    holes: &[[f64; 4]],
-    z: f64,
-) {
-    let (bl, ch) = ((x1 - x0) / nb as f64, (y1 - y0) / nc as f64);
-    let gap = 0.011;
-    for j in 0..nc {
-        let (yb, yt) = (y0 + ch * j as f64, y0 + ch * (j + 1) as f64);
-        let mut spans = vec![(x0, x1)];
-        for h in holes {
-            if h[1] < yt - 1e-6 && h[3] > yb + 1e-6 {
-                spans = spans
-                    .into_iter()
-                    .flat_map(|(a, b)| [(a, b.min(h[0])), (a.max(h[2]), b)])
-                    .filter(|(a, b)| b - a > 1e-6)
-                    .collect();
-            }
-        }
-        let off = if j % 2 == 1 { -bl * 0.5 } else { 0.0 };
-        for k in 0..=nb {
-            let (b0, b1) = (x0 + off + bl * k as f64, x0 + off + bl * (k + 1) as f64);
-            for &(a, b) in &spans {
-                let (c0, c1) = (b0.max(a), b1.min(b));
-                if c1 - c0 < 0.02 {
-                    continue;
-                }
-                let l = if c0 == b0 { c0 + gap * 0.5 } else { c0 };
-                let r = if c1 == b1 { c1 - gap * 0.5 } else { c1 };
-                let slot = if rng.f() < 0.22 {
-                    "brick_dark"
-                } else {
-                    "brick"
-                };
-                let dz = rng.jitter(0.004);
-                bx(
-                    m,
-                    slot,
-                    [l, yb + gap * 0.5, z - 0.1],
-                    [r, yt - gap * 0.5, z + dz],
-                );
-            }
-        }
-    }
-}
-
 /// Modular facade panel, one bay wide and one storey high, front face on
 /// z = 0, tiling side by side and stacking. `style`: `brick`, `stucco` or
 /// `shopfront`; `lit` makes the glass glow for night scenes.
@@ -342,7 +342,7 @@ pub fn facade(p: &Params) -> Output {
             "stucco"
         }
         "shopfront" => {
-            facade_shopfront(&mut o, w, h, lit);
+            facade_shopfront(p, &mut o, w, h, lit);
             "wall"
         }
         _ => {
@@ -367,26 +367,30 @@ pub fn facade(p: &Params) -> Output {
 const FACE: f64 = 0.12;
 
 fn facade_brick(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
+    let yellow = p.s("brick", "red") == "yellow";
     o.slot_like(
         "brick",
         "brick",
-        mat_surface("#8c4a34", 0.9, 0.0, "noise", 0.04),
+        fitted(mat("#8c4a34", 0.9, 0.0), 1.15, w, h),
     )
-    .slot_like(
-        "brick_dark",
-        "brick",
-        mat_surface("#6b3628", 0.9, 0.0, "noise", 0.04),
-    )
+    .textured(if yellow {
+        "materials/brick-yellow"
+    } else {
+        "materials/brick-red"
+    })
     .slot("mortar", mat_surface("#b3aa9c", 0.95, 0.0, "gravel", 0.01))
     .slot_like("stone", "stone", stone("#cdc5b3"))
+    .textured("materials/limestone")
     .slot("frame", mat("#ece8de", 0.45, 0.0))
-    .slot("glass", glass(lit));
+    .textured("materials/paint-wood")
+    .slot("glass", pane(lit))
+    .slot("room", room(lit))
+    .textured("materials/window-rooms");
     let mut rng = p.rng();
     let m = &mut o.mesh;
     let (x0, x1) = (-w * 0.5, w * 0.5);
-    let nc = p.count(((h / 0.075).round() as usize).max(12));
+    let nc = ((h / 0.075).round() as usize).max(12);
     let ch = h / nc as f64;
-    let nb = p.count(((w / 0.225).round() as usize).max(2));
     let course = |y: f64| (y / ch).round() * ch;
     let band = 2.0 * ch;
     let ww = p.f("window_width", 1.1).min(w - 0.6);
@@ -394,18 +398,12 @@ fn facade_brick(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
     let head = course(p.f("head", 2.6)).min(h - 4.0 * ch);
     let lintel = 3.0 * ch;
     let (hx0, hx1) = (-ww * 0.5, ww * 0.5);
-    let holes = [
-        [hx0, sill, hx1, head],
-        [hx0 - 0.08, sill - ch, hx1 + 0.08, sill],
-        [hx0 - 0.1, head, hx1 + 0.1, head + lintel],
-    ];
-    brick_wall(m, &mut rng, [x0, band, x1, h], (nb, nc - 2), &holes, 0.0);
     holed_wall(
         m,
-        "mortar",
-        [x0, 0.0, x1, h],
+        "brick",
+        [x0, band, x1, h],
         [hx0, sill, hx1, head],
-        (-0.3, -0.006),
+        (-0.3, 0.0),
     );
     bx(m, "stone", [x0, 0.0, -0.1], [x1, band - 0.004, 0.025]);
     bx(
@@ -414,18 +412,12 @@ fn facade_brick(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
         [x0, band - 0.035, -0.1],
         [x1, band - 0.004, 0.04],
     );
-    let n = ((ww + 0.2) / 0.075).round().max(1.0) as usize;
-    let sw = (ww + 0.2) / n as f64;
-    for i in 0..n {
-        let sx = hx0 - 0.1 + sw * i as f64;
-        let slot = if rng.f() < 0.5 { "brick_dark" } else { "brick" };
-        bx(
-            m,
-            slot,
-            [sx + 0.0055, head + 0.0055, -0.1],
-            [sx + sw - 0.0055, head + lintel - 0.0055, 0.006],
-        );
-    }
+    bx(
+        m,
+        "stone",
+        [hx0 - 0.1, head, -0.1],
+        [hx1 + 0.1, head + lintel, 0.02],
+    );
     bx(
         m,
         "stone",
@@ -433,18 +425,27 @@ fn facade_brick(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
         [hx1 + 0.08, sill, 0.06],
     );
     sash_window(m, [hx0, sill, hx1, head], -0.1, (3, 2));
+    let pick = ROOMS[rng.below(2)];
+    picture(m, "room", [hx0, sill, hx1, head], -0.29, pick);
 }
 
 fn facade_stucco(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
     o.slot_like(
         "stucco",
         "stucco",
-        mat_surface("#e4d8c0", 0.9, 0.0, "stucco", 0.04),
+        fitted(mat("#e4d8c0", 0.9, 0.0), 2.0, w, h),
     )
+    .textured("materials/stucco-cream")
     .slot("trim", mat_surface("#f2ede2", 0.7, 0.0, "stucco", 0.03))
+    .textured("materials/limestone")
     .slot("frame", mat("#f4f1ea", 0.45, 0.0))
-    .slot("glass", glass(lit))
-    .slot_tint("shutter", mat("#34503f", 0.55, 0.0));
+    .textured("materials/paint-wood")
+    .slot("glass", pane(lit))
+    .slot_tint("shutter", mat("#34503f", 0.55, 0.0))
+    .textured("materials/paint-wood")
+    .slot("room", room(lit))
+    .textured("materials/window-rooms");
+    let pick = ROOMS[p.rng().below(2)];
     let m = &mut o.mesh;
     let (x0, x1) = (-w * 0.5, w * 0.5);
     let ww = p.f("window_width", 1.05).min(w - 1.0);
@@ -501,6 +502,7 @@ fn facade_stucco(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
         side_profile(m, "trim", &console, (x - 0.045, 0.0), 0.09);
     }
     sash_window(m, [hx0, sill, hx1, head], -0.1, (3, 2));
+    picture(m, "room", [hx0, sill, hx1, head], -0.29, pick);
     if p.b("shutters", true) {
         let sw = ww * 0.5;
         let slats = p.count(((head - sill - 0.16) / 0.05) as usize);
@@ -553,19 +555,40 @@ fn facade_stucco(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
     }
 }
 
-fn facade_shopfront(o: &mut Output, w: f64, h: f64, lit: bool) {
+/// The trades on `materials/shop-signs` (one band each, top down) and the
+/// interior shown behind the glass on `materials/shop-interiors`.
+const SHOPS: [&str; 4] = ["bakery", "books", "flowers", "cafe"];
+
+fn facade_shopfront(p: &Params, o: &mut Output, w: f64, h: f64, lit: bool) {
+    let shop = p.s("shop", "bakery");
+    let k = SHOPS.iter().position(|s| *s == shop).unwrap_or(0);
+    let inside = if k == 1 {
+        [0.0, 0.52, 1.0, 1.0]
+    } else {
+        [0.08, 0.03, 0.92, 0.46]
+    };
     o.slot_tint(
         "paint",
         json!({"color": "#1f3a33", "roughness": 0.35, "metalness": 0.0, "clearcoat": 0.4}),
     )
+    .textured("materials/paint-wood")
     .slot("gilt", mat("#c9a352", 0.3, 0.9))
-    .slot("glass", glass(lit))
+    .slot("glass", pane(lit))
     .slot_like("stone", "stone", stone("#a9a397"))
+    .textured("materials/granite")
     .slot_like(
         "wall",
         "stucco",
-        mat_surface("#d9cfbd", 0.9, 0.0, "stucco", 0.04),
-    );
+        fitted(mat("#d9cfbd", 0.9, 0.0), 2.0, w, h),
+    )
+    .textured("materials/stucco-cream")
+    .slot(
+        "sign",
+        json!({"color": "#ffffff", "roughness": 0.45, "metalness": 0.0, "clearcoat": 0.5}),
+    )
+    .textured("materials/shop-signs")
+    .slot("room", room(lit))
+    .textured("materials/shop-interiors");
     let m = &mut o.mesh;
     let (x0, x1) = (-w * 0.5, w * 0.5);
     let pil = 0.26;
@@ -602,6 +625,16 @@ fn facade_shopfront(o: &mut Output, w: f64, h: f64, lit: bool) {
     for (y0, y1) in [(f0 + 0.05, f0 + 0.07), (f0 + 0.43, f0 + 0.45)] {
         bx(m, "gilt", [ox0 + 0.05, y0, 0.12], [ox1 - 0.05, y1, 0.13]);
     }
+    // The sign board keeps its sheet's 4:1 shape, centred on the fascia.
+    let (sh, sw) = (0.34, (0.34 * 4.0_f64).min(ox1 - ox0 - 0.2));
+    let kv = k as f64 * 0.25;
+    picture(
+        m,
+        "sign",
+        [-sw * 0.5, f0 + 0.08, sw * 0.5, f0 + 0.08 + sh],
+        0.123,
+        [0.0, kv + 0.006, 1.0, kv + 0.244],
+    );
     bx(m, "paint", [x0, f0 + 0.5, -0.2], [x1, f0 + 0.57, 0.16]);
     bx(m, "paint", [x0, f0 + 0.57, -0.2], [x1, f0 + 0.64, 0.2]);
     // Door on the right with its transom light, display window on the left.
@@ -632,6 +665,14 @@ fn facade_shopfront(o: &mut Output, w: f64, h: f64, lit: bool) {
         [dx0 + 0.1, 1.35, -0.04],
     );
     let (wx0, wx1) = (ox0, dx0 - 0.07);
+    picture(m, "room", [wx0, 0.58, wx1, f0], -0.19, inside);
+    let back = [
+        inside[2] - (inside[2] - inside[0]) * 0.3,
+        inside[1],
+        inside[2],
+        inside[3],
+    ];
+    picture(m, "room", [dx0, 0.95, dx1, f0], -0.19, back);
     bx(m, "paint", [wx0, 0.0, -0.12], [wx1, 0.58, 0.0]);
     let np = 2;
     for i in 0..np {
@@ -669,10 +710,13 @@ pub fn door(p: &Params) -> Output {
         "paint",
         json!({"color": paint, "roughness": 0.3, "metalness": 0.0, "clearcoat": 0.6}),
     )
+    .textured("materials/paint-wood")
     .slot("frame", mat("#eeebe3", 0.45, 0.0))
+    .textured("materials/paint-wood")
     .slot("glass", glass(lit))
     .slot("brass", mat("#c9a14a", 0.28, 1.0))
-    .slot_like("stone", "stone", stone("#bdb6a6"));
+    .slot_like("stone", "stone", stone("#bdb6a6"))
+    .textured("materials/limestone");
     let segs = p.seg(24);
     let m = &mut o.mesh;
     let rise = 0.17;
@@ -901,10 +945,21 @@ pub fn window(p: &Params) -> Output {
     let h = p.f("height", if style == "arched" { 1.9 } else { 1.6 });
     let mut o = Output::model();
     o.slot("frame", mat("#eeebe3", 0.45, 0.0))
-        .slot("glass", glass(lit))
-        .slot_like("stone", "stone", stone("#cfc7b5"));
+        .textured("materials/paint-wood")
+        .slot("glass", pane(lit))
+        .slot_like("stone", "stone", stone("#cfc7b5"))
+        .textured("materials/limestone")
+        .slot("room", room(lit))
+        .textured("materials/window-rooms");
+    let pick = ROOMS[p.rng().below(2)];
     let m = &mut o.mesh;
     let (x0, x1, y0) = (-w * 0.5, w * 0.5, 0.1);
+    let top = if style == "arched" {
+        y0 + h
+    } else {
+        y0 + h - 0.07
+    };
+    picture(m, "room", [x0 + 0.05, y0, x1 - 0.05, top], -0.15, pick);
     bx(m, "stone", [x0 - 0.1, 0.0, -0.18], [x1 + 0.1, y0, 0.07]);
     bx(m, "stone", [x0 - 0.12, 0.0, -0.18], [x1 + 0.12, 0.03, 0.09]);
     if style == "arched" {
@@ -955,51 +1010,40 @@ struct Slope {
     run: f64,
 }
 
-/// Overlapping tile courses up a slope; `half(r)` is the slope's half
+/// A tiled slope: the tile texture laid along the slope over the underlay,
+/// with a tile-thick edge at the eave; `half(r)` is the slope's half
 /// length at level distance `r` from the eave (constant for a gable,
 /// shrinking toward the hips).
-fn tile_slope(
-    m: &mut Mesh,
-    rng: &mut Rng,
-    s: &Slope,
-    pitch: f64,
-    half: &dyn Fn(f64) -> f64,
-    (tw, course): (f64, f64),
-) {
+fn tile_slope(m: &mut Mesh, s: &Slope, pitch: f64, half: &dyn Fn(f64) -> f64) {
     let (cp, sp) = (cos(rad(pitch)), sin(rad(pitch)));
     let a = cross(s.n, [0.0, 1.0, 0.0]);
     let d = add(mul(s.n, cp), [0.0, sp, 0.0]);
     let out = cross(a, d);
     let slen = s.run / cp;
-    let rows = (slen / course).ceil() as usize;
-    let course = slen / rows as f64;
-    let tl = course * 1.6;
-    for j in 0..rows {
-        let s0 = course * j as f64;
-        let hl = half((s0 + course * 0.5) * cp);
-        if hl < 0.03 {
-            break;
-        }
-        let off = if j % 2 == 1 { tw * 0.5 } else { 0.0 };
-        let k0 = ((-hl - off) / tw).floor() as i64;
-        let k1 = ((hl - off) / tw).ceil() as i64;
-        for k in k0..k1 {
-            let (u0, u1) = (
-                (off + tw * k as f64).max(-hl),
-                (off + tw * (k + 1) as f64).min(hl),
-            );
-            if u1 - u0 < 0.04 {
-                continue;
-            }
-            let uc = (u0 + u1) * 0.5;
-            let lift = 0.065 + rng.jitter(0.008);
-            let top = (s0 + tl).min(slen + 0.02);
-            let lo = add(add(s.o, mul(a, uc)), add(mul(d, s0), mul(out, lift)));
-            let hi = add(add(s.o, mul(a, uc)), add(mul(d, top), mul(out, 0.012)));
-            let slot = if rng.f() < 0.25 { "tile_dark" } else { "tile" };
-            beam(m, slot, lo, hi, a, (u1 - u0 - 0.008, 0.016));
-        }
+    let at =
+        |u: f64, along: f64, up: f64| add(add(s.o, mul(a, u)), add(mul(d, along), mul(out, up)));
+    let (h0, h1) = (half(0.0), half(s.run).max(0.0));
+    let lift = 0.045;
+    let mut q = [
+        at(-h0, 0.0, lift),
+        at(h0, 0.0, lift),
+        at(h1, slen, lift),
+        at(-h1, slen, lift),
+    ];
+    let mut uv = [[-h0, 0.0], [h0, 0.0], [h1, -slen], [-h1, -slen]];
+    if dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), out) < 0.0 {
+        q.swap(1, 3);
+        uv.swap(1, 3);
     }
+    m.quad_uv("tile", q, uv, false);
+    beam(
+        m,
+        "tile",
+        at(-h0, 0.04, 0.03),
+        at(h0, 0.04, 0.03),
+        d,
+        (0.08, 0.03),
+    );
     let (h0, h1) = (half(0.0), half(s.run).max(0.0));
     let mut outline = vec![[-h0, 0.0], [h0, 0.0]];
     if h1 > 1e-3 {
@@ -1022,28 +1066,33 @@ pub fn roof(p: &Params) -> Output {
     let ov = p.f("overhang", 0.3);
     let mut o = Output::model();
     let tile = |c: &str| json!({"color": c, "roughness": 0.7, "metalness": 0.0, "surface": {"pattern": "noise", "scale": 0.6, "contrast": 0.2, "bump": 0.1}});
+    let tiles = if p.s("tiles", "clay") == "slate" {
+        "materials/roof-slate"
+    } else {
+        "materials/roof-tiles-clay"
+    };
     o.slot("tile", tile("#a2513a"))
+        .textured(tiles)
         .slot("tile_dark", tile("#7c3b29"))
+        .textured(tiles)
         .slot("underlay", mat("#2a2420", 0.9, 0.0))
         .slot("trim", mat("#ebe6da", 0.55, 0.0))
+        .textured("materials/paint-wood")
         .slot_like(
             "brick",
             "brick",
             mat_surface("#8a4a35", 0.9, 0.0, "noise", 0.04),
         )
+        .textured("materials/brick-red")
         .slot("pot", mat_surface("#b0603c", 0.7, 0.0, "noise", 0.05))
-        .slot_like("stone", "stone", stone("#c3bba9"));
-    let mut rng = p.rng();
+        .slot_like("stone", "stone", stone("#c3bba9"))
+        .textured("materials/limestone");
     let m = &mut o.mesh;
     let t = rad(pitch);
     let tan = sin(t) / cos(t);
     let hh = d * 0.5 * tan;
     let ey = -ov * tan;
     let run = d * 0.5 + ov;
-    let tiles = (
-        if p.lod == 0 { 0.3 } else { 0.6 },
-        if p.lod == 0 { 0.2 } else { 0.4 },
-    );
     let (hw, hd) = (w * 0.5 + ov, d * 0.5 + ov);
     let fronts = [
         Slope {
@@ -1059,9 +1108,9 @@ pub fn roof(p: &Params) -> Output {
     ];
     for s in &fronts {
         if hipped {
-            tile_slope(m, &mut rng, s, pitch, &|r| hw - r, tiles);
+            tile_slope(m, s, pitch, &|r| hw - r);
         } else {
-            tile_slope(m, &mut rng, s, pitch, &|_| hw, tiles);
+            tile_slope(m, s, pitch, &|_| hw);
         }
     }
     let ridge_x = if hipped { (w - d) * 0.5 } else { hw };
@@ -1079,7 +1128,7 @@ pub fn roof(p: &Params) -> Output {
                 n: [-sx, 0.0, 0.0],
                 run,
             };
-            tile_slope(m, &mut rng, &s, pitch, &|r| hd - r, tiles);
+            tile_slope(m, &s, pitch, &|r| hd - r);
             for sz in [-1.0, 1.0] {
                 m.rod(
                     "tile_dark",
@@ -1213,10 +1262,14 @@ pub fn bridge(p: &Params) -> Output {
     let rise = p.f("rise", 1.8).min(span * 0.5);
     let wd = p.f("width", 2.6);
     o.slot_like("stone", "stone", stone("#a89f8c"))
+        .textured("materials/limestone")
         .slot_like("stone_dark", "stone", stone("#8f8676"))
+        .textured("materials/granite")
         .slot_like("stone_trim", "stone", stone("#c4bba7"))
+        .textured("materials/limestone")
         .slot("mortar", mat("#6c665c", 0.95, 0.0))
-        .slot("paving", mat_surface("#7c766d", 0.9, 0.0, "gravel", 0.03));
+        .slot("paving", mat_surface("#7c766d", 0.9, 0.0, "gravel", 0.03))
+        .textured("materials/cobbles");
     let mut rng = p.rng();
     let m = &mut o.mesh;
     let segs = p.seg(36);
@@ -1368,8 +1421,11 @@ fn bridge_iron(p: &Params, o: &mut Output) {
     let l = p.f("length", 10.0);
     let wd = p.f("width", 2.0);
     o.slot("iron", iron())
+        .textured("materials/iron-painted")
         .slot_like("wood", "wood", mat("#7b5534", 0.75, 0.0))
-        .slot_like("stone", "stone", stone("#a9a08e"));
+        .textured("materials/wood-weathered")
+        .slot_like("stone", "stone", stone("#a9a08e"))
+        .textured("materials/limestone");
     let m = &mut o.mesh;
     let segs = p.seg(28);
     let deck = |x: f64| 1.5 + 0.35 * (1.0 - pow(2.0 * x / l, 2.0));
@@ -1526,7 +1582,9 @@ pub fn fence(p: &Params) -> Output {
     if style == "iron" {
         let h = p.f("height", 1.0);
         o.slot("iron", iron())
-            .slot_like("stone", "stone", stone("#b9b1a0"));
+            .textured("materials/iron-painted")
+            .slot_like("stone", "stone", stone("#b9b1a0"))
+            .textured("materials/limestone");
         let m = &mut o.mesh;
         let (wall, cap) = (0.35, 0.07);
         bx(m, "stone", [-l * 0.5, 0.0, -0.15], [l * 0.5, wall, 0.15]);
@@ -1591,7 +1649,8 @@ pub fn fence(p: &Params) -> Output {
         return o;
     }
     let h = p.f("height", 1.0);
-    o.slot_tint("paint", mat("#f1eee6", 0.6, 0.0));
+    o.slot_tint("paint", mat("#f1eee6", 0.6, 0.0))
+        .textured("materials/paint-wood");
     let m = &mut o.mesh;
     let pw = 0.09;
     for x in [-l * 0.5 + pw * 0.5, l * 0.5 - pw * 0.5] {
@@ -1657,12 +1716,15 @@ pub fn stairs(p: &Params) -> Output {
         "wood",
         json!({"color": "#8a5a36", "roughness": 0.5, "metalness": 0.0, "clearcoat": 0.4}),
     )
+    .textured("materials/wood-oak")
     .slot("paint", mat("#ece8de", 0.55, 0.0))
+    .textured("materials/paint-wood")
     .slot_like(
         "rail",
         "wood",
         json!({"color": "#4e3020", "roughness": 0.45, "metalness": 0.0, "clearcoat": 0.5}),
-    );
+    )
+    .textured("materials/wood-walnut");
     let m = &mut o.mesh;
     let hw = w * 0.5;
     for i in 0..n {
@@ -1748,8 +1810,11 @@ fn stoop(p: &Params, o: &mut Output) {
     let w = p.f("width", 1.6);
     let (rise, going, landing) = (0.17, 0.3, p.f("landing", 1.1));
     o.slot_like("stone", "stone", stone("#bfb8a8"))
+        .textured("materials/limestone")
         .slot_like("cheek", "stone", stone("#a59d8d"))
-        .slot("iron", iron());
+        .textured("materials/granite")
+        .slot("iron", iron())
+        .textured("materials/iron-painted");
     let m = &mut o.mesh;
     let hw = w * 0.5;
     let ue = n as f64 * going + landing;

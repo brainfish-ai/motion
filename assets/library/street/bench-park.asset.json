@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "9fc4b043e26b29466ed1621636b1c316219186d3eecd8498a59c966645c68ea8",
-    "bytes": 22944,
+    "sha256": "852e0d7ba9049418b551d7cfbbc2b5d38c78ec43eb38bf67e7e94a48153bd10e",
+    "bytes": 32208,
     "pivot": "ground_center",
     "size": [
       1.8,
@@ -52,19 +52,20 @@
         "level": 0,
         "triangles": 1280,
         "vertices": 1122,
-        "bytes": 22944,
-        "sha256": "9fc4b043e26b29466ed1621636b1c316219186d3eecd8498a59c966645c68ea8"
+        "bytes": 32208,
+        "sha256": "852e0d7ba9049418b551d7cfbbc2b5d38c78ec43eb38bf67e7e94a48153bd10e"
       },
       {
         "level": 1,
         "triangles": 748,
         "vertices": 682,
-        "bytes": 14472,
-        "sha256": "b9e1653f5dec38af03ec61bde04456ededf0485f31dad9f3008f664579bffd3b"
+        "bytes": 20216,
+        "sha256": "10db504dee41caf8532315747adcf68ba75a8dd54c88f531efac4e99e4ba0ec0"
       }
     ],
     "materials": {
       "metal": {
+        "library": "materials/iron-painted",
         "material": {
           "color": "#202428",
           "metalness": 0.65,
@@ -77,6 +78,7 @@
       },
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#8a5a34",
           "metalness": 0.0,
@@ -90,8 +92,8 @@
     },
     "thumbnail": {
       "file": "bench-park.png",
-      "sha256": "065e7fede935c890d267a59906f5201a4c0780d96ef1bc374c4b2337bc7ca649",
-      "key": "5cff0f7e557e19d3f992e37a67da24fe98d157382fb6c28cebed5955cc089e5c"
+      "sha256": "0381d9a9e293522564631e82d105e4778f1e971b1c6d21f88d1482a656101225",
+      "key": "808f64561b8b944228b0b2bd6a3903cd57416324548fdc1e74ebbd9b808fc0b8"
     }
   }
 }

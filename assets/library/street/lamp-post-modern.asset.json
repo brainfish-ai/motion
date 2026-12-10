@@ -28,8 +28,8 @@
     }
   },
   "build": {
-    "sha256": "27560d7db2da1a72fb1358359569c2ec8769fb589a152cd8debdc76ced23183e",
-    "bytes": 11436,
+    "sha256": "ab8ee8f1628de83dc19ceedcaff98406572d1b64cbb10c344803290a1c677792",
+    "bytes": 16144,
     "pivot": "ground_center",
     "size": [
       1.73,
@@ -52,16 +52,16 @@
       {
         "level": 0,
         "triangles": 584,
-        "vertices": 512,
-        "bytes": 11436,
-        "sha256": "27560d7db2da1a72fb1358359569c2ec8769fb589a152cd8debdc76ced23183e"
+        "vertices": 528,
+        "bytes": 16144,
+        "sha256": "ab8ee8f1628de83dc19ceedcaff98406572d1b64cbb10c344803290a1c677792"
       },
       {
         "level": 1,
         "triangles": 448,
-        "vertices": 386,
-        "bytes": 9108,
-        "sha256": "542af0ed8c534ddaa1056a4ef8bf04bff666c6705f075d5b980a38b10b1348f0"
+        "vertices": 402,
+        "bytes": 12804,
+        "sha256": "99c53ba23624ebb4c239881fb484f0c80aeb45832ceff7ecde1e8f7f7586defd"
       }
     ],
     "materials": {
@@ -74,6 +74,7 @@
         }
       },
       "metal": {
+        "library": "materials/iron-painted",
         "material": {
           "color": "#202428",
           "metalness": 0.65,
@@ -107,8 +108,8 @@
     },
     "thumbnail": {
       "file": "lamp-post-modern.png",
-      "sha256": "dfc3256c5d6a7d93acdfbf31badfd1ec769867bdfc897dfd90d60ba7a771518f",
-      "key": "1193c32aca2410caa4e37f29c55ce7a4bef094f3f8120755ecce3879be95799e"
+      "sha256": "5ad3d7ba14a9d5b57e3a981495f7acf127ad267f59ff3c0438170868d72003a5",
+      "key": "fb99088b532070218b63fc58a93e49bd4bacacb8283efda94ac1a629cb04ac2d"
     }
   }
 }

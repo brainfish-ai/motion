@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "f60fff239a67f690141a16c4343a6bd33449365a5584993ba61effbe496bbe97",
-    "bytes": 87872,
+    "sha256": "119967d431bcb852598cb6ccdd2fe2e2dedf8a76d9b801f25742d8474ead3e77",
+    "bytes": 142632,
     "pivot": "ground_center",
     "size": [
       1.05,
@@ -51,16 +51,16 @@
       {
         "level": 0,
         "triangles": 3520,
-        "vertices": 5346,
-        "bytes": 87872,
-        "sha256": "f60fff239a67f690141a16c4343a6bd33449365a5584993ba61effbe496bbe97"
+        "vertices": 5923,
+        "bytes": 142632,
+        "sha256": "119967d431bcb852598cb6ccdd2fe2e2dedf8a76d9b801f25742d8474ead3e77"
       },
       {
         "level": 1,
         "triangles": 1188,
-        "vertices": 1936,
-        "bytes": 32952,
-        "sha256": "40022a11575a377e89a5c324f7f1a232e171307d806a6690ebd70acb93f360d9"
+        "vertices": 2080,
+        "bytes": 51756,
+        "sha256": "d4b4d7c1c8703a898444dd65e73d41f17d23b6c85e9fe71e368dd36a81b021fd"
       }
     ],
     "materials": {
@@ -102,7 +102,7 @@
     "thumbnail": {
       "file": "flowers-daisies.png",
       "sha256": "6bc9657dab8c118106c15221c285edb2c237948b8c2734790c0334d0755719ae",
-      "key": "66f1f449f5d1e38206d936ed910f3a5fcd8463d4d807d9918a565754716cff4e"
+      "key": "72c92d47ba66eb80f579f9339d6addaa73fe1204707d029b57423a7ec4601531"
     }
   }
 }

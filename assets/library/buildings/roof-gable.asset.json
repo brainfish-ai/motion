@@ -4,7 +4,7 @@
   "name": "Gable roof",
   "category": "buildings",
   "kind": "model",
-  "description": "Pitched clay tile roof with the ridge along its width, brick gable ends, white bargeboards and fascias, and a brick chimney stack with clay pots. Sits on top of a house's walls.",
+  "description": "Pitched clay tile roof (slate with `tiles`) with the ridge along its width, brick gable ends, white bargeboards and fascias, and a brick chimney stack with clay pots. Sits on top of a house's walls.",
   "tags": [
     "roof",
     "gable",
@@ -27,8 +27,8 @@
     }
   },
   "build": {
-    "sha256": "61bff17eeb3871852cfde9bde69c5e6935d1dc9963596ef85712c6b3c91ae048",
-    "bytes": 325976,
+    "sha256": "4e9495fadca7f98984e8df2d59a57f0ddf3e1792e401a85ecb18be47d57d31fb",
+    "bytes": 28752,
     "pivot": "ground_center",
     "size": [
       6.68,
@@ -50,22 +50,23 @@
     "lods": [
       {
         "level": 0,
-        "triangles": 10808,
-        "vertices": 21294,
-        "bytes": 325976,
-        "sha256": "61bff17eeb3871852cfde9bde69c5e6935d1dc9963596ef85712c6b3c91ae048"
+        "triangles": 588,
+        "vertices": 934,
+        "bytes": 28752,
+        "sha256": "4e9495fadca7f98984e8df2d59a57f0ddf3e1792e401a85ecb18be47d57d31fb"
       },
       {
         "level": 1,
-        "triangles": 3146,
-        "vertices": 6144,
-        "bytes": 98180,
-        "sha256": "0876a95d535d2020818f73c7950b80cd57dc6d4b187f9fdc6a6b1ed5724525cb"
+        "triangles": 414,
+        "vertices": 752,
+        "bytes": 24072,
+        "sha256": "9b253cd48093773706b5933c512f9b53080ee5d32e263e96986a294de0105e83"
       }
     ],
     "materials": {
       "brick": {
         "preset": "brick",
+        "library": "materials/brick-red",
         "material": {
           "color": "#8a4a35",
           "metalness": 0.0,
@@ -89,6 +90,7 @@
       },
       "stone": {
         "preset": "stone",
+        "library": "materials/limestone",
         "material": {
           "color": "#c3bba9",
           "metalness": 0.0,
@@ -103,6 +105,7 @@
         }
       },
       "tile": {
+        "library": "materials/roof-tiles-clay",
         "material": {
           "color": "#a2513a",
           "metalness": 0.0,
@@ -116,6 +119,7 @@
         }
       },
       "tile_dark": {
+        "library": "materials/roof-tiles-clay",
         "material": {
           "color": "#7c3b29",
           "metalness": 0.0,
@@ -129,6 +133,7 @@
         }
       },
       "trim": {
+        "library": "materials/paint-wood",
         "material": {
           "color": "#ebe6da",
           "metalness": 0.0,
@@ -149,12 +154,13 @@
       "overhang": 0.3,
       "pitch": 40.0,
       "style": "gable",
+      "tiles": "clay",
       "width": 6.0
     },
     "thumbnail": {
       "file": "roof-gable.png",
-      "sha256": "f2050f9e241a268e14cb8fdac32ed588f04af5fb3d2ff4b496a690e44616764e",
-      "key": "dfa7370d31d3035da960aaeb762c1a6acbcdd26959772d6574b1e5fde46718c3"
+      "sha256": "0d7cebcda22a36cd83f716e8e7422cdd0eb3c452e1f60f0096bdee9acc425623",
+      "key": "47954ce0f22c8935abfe8c709e5d78ab35d28fb2a89df6c8ef06e49642589d5e"
     }
   }
 }

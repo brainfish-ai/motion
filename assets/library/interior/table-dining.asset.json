@@ -26,8 +26,8 @@
     }
   },
   "build": {
-    "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79",
-    "bytes": 8312,
+    "sha256": "bf3efca1b03b87b627c3a61986a3c3d1b419f40bf3b1fc3676bfe435aad25ec6",
+    "bytes": 11720,
     "pivot": "ground_center",
     "size": [
       1.6,
@@ -51,20 +51,21 @@
         "level": 0,
         "triangles": 396,
         "vertices": 408,
-        "bytes": 8312,
-        "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79"
+        "bytes": 11720,
+        "sha256": "bf3efca1b03b87b627c3a61986a3c3d1b419f40bf3b1fc3676bfe435aad25ec6"
       },
       {
         "level": 1,
         "triangles": 396,
         "vertices": 408,
-        "bytes": 8312,
-        "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79"
+        "bytes": 11720,
+        "sha256": "bf3efca1b03b87b627c3a61986a3c3d1b419f40bf3b1fc3676bfe435aad25ec6"
       }
     ],
     "materials": {
       "wood": {
         "preset": "wood",
+        "library": "materials/wood-oak",
         "material": {
           "color": "#8a5f3a",
           "metalness": 0.0,
@@ -81,8 +82,8 @@
     },
     "thumbnail": {
       "file": "table-dining.png",
-      "sha256": "46a3da3175d911e1ead798e1fd974ccaf9ca1ab96d8827c0a3c31e5ddcf126dd",
-      "key": "2b243c7edd479a30f4cc11f4d1009308c11fea164696e6840335fbd1b6e18349"
+      "sha256": "be12b849a41739a7c9bfab262affa5158029ed55e0cb89946ee5282e38664a0f",
+      "key": "2ee607ac8a0a674968c7afeb38c96585a602961f11d94bef6f42a67878f762dc"
     }
   }
 }

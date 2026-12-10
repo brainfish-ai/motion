@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/limestone",
+  "name": "Dressed limestone",
+  "category": "materials",
+  "kind": "material",
+  "description": "Pale dressed limestone ashlar with fine pitting and faint weathering.",
+  "tags": [
+    "stone",
+    "limestone",
+    "sill",
+    "cornice",
+    "ashlar",
+    "trim",
+    "pale"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Pale beige dressed limestone ashlar blocks with thin joints, fine pitting and faint weathering. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.2,
+        1.2
+      ],
+      "files": {
+        "albedo": {
+          "file": "limestone.albedo.webp",
+          "sha256": "ad93ab2a71fae3434a7c277b551c4451f41b890e03bd7904106f57454e6d4bff",
+          "bytes": 129616,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "limestone.normal.webp",
+          "sha256": "9008a8c918bc65daaf5f82a5106660332f46a8ec5882a3fbd3c1dfc6b4cacde2",
+          "bytes": 35724,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "limestone.orm.webp",
+          "sha256": "6af58d85be56c8ff80aed25ba47469a1627abc3ebce67adca46962e3febb85f6",
+          "bytes": 5364,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#d2c4b2",
+        "metalness": 0.0,
+        "roughness": 0.788
+      }
+    }
+  },
+  "build": {
+    "sha256": "8d6b8d1f20e9aac7f1f940672d01c1d29a4baddc625f97f35e46e5330816b541",
+    "bytes": 170704,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "limestone.png",
+      "sha256": "135e1e3e33133334624cebf4326fdb5ce8347ab11d98bc225373a59baa640cb6",
+      "key": "9ea192f3e591a508bf123f44c5ea5ec5013860d42008b27d93f9688ab25bd4c2"
+    }
+  }
+}

@@ -120,7 +120,7 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 
 ## Asset library
 
-Before modelling a real-world thing from primitives, search the library: `motion-sdk assets search park bench` (or `assets list --category nature`, `assets info <id>`). Place what it finds by id: `{"asset": "street/lamp-post-iron", "transform": {"position": [2, 0, 0]}}`. Assets are real size in metres, stand on y = 0, cast shadows, and bring their materials (and lamps their lights). There are street props, building facades, trees and plants, furniture, rigged characters that play `library:` clips, skies and weather. `{"asset": {"id": "nature/tree-oak", "seed": 3, "params": {"height": 7}, "tint": "#4a7a3a"}}` varies one. Native tools resolve assets; browser hosts use `resolveAssets()` from `@motion-sdk/assets`. See the `motion-sdk-assets` skill.
+Before modelling a real-world thing from primitives, search the library: `motion-sdk assets search park bench` (or `assets list --category nature`, `assets info <id>`). Place what it finds by id: `{"asset": "street/lamp-post-iron", "transform": {"position": [2, 0, 0]}}`. Assets are real size in metres, stand on y = 0, cast shadows, and bring their materials (and lamps their lights). There are street props, building facades, trees and plants, furniture, rigged characters that play `library:` clips, skies and weather, and photoreal tileable materials for any mesh: `"material": "materials/brick-red"` (`asphalt-road`, `paving-slabs`, `wood-oak`, `limestone`, ...; `assets search --category materials`). `{"asset": {"id": "nature/tree-oak", "seed": 3, "params": {"height": 7}, "tint": "#4a7a3a"}}` varies one. Native tools resolve assets; browser hosts use `resolveAssets()` from `@motion-sdk/assets`. See the `motion-sdk-assets` skill.
 
 ## Outdoor scenes
 
@@ -227,7 +227,7 @@ By task:
 By craft:
 
 - `motion-sdk-scene-authoring`: write a scene from a brief, block it out and check it.
-- `motion-sdk-assets`: find and place library props, buildings, plants, characters, skies and weather by id.
+- `motion-sdk-assets`: find and place library props, buildings, plants, characters, skies and weather by id, and put library materials on meshes.
 - `motion-sdk-camera`: framing, lenses, move presets and edits with shots.
 - `motion-sdk-look-dev`: materials, light rigs, sky, fog, water and post.
 - `motion-sdk-motion`: tracks, easing, springs, loops, paths and state machines.

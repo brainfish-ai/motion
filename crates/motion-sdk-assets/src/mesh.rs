@@ -9,12 +9,23 @@ use crate::math::*;
 /// Four joints and their weights for a skinned vertex.
 pub type Bind = ([u16; 4], [f32; 4]);
 
+/// A vertex's texture coordinates before [`Mesh::unwrap`] projects them.
+pub const AUTO_UV: [f64; 2] = [f64::NAN, f64::NAN];
+
+/// Tubes wrap a whole number of these metres around, so a tiling texture
+/// whose tile divides it (bark, painted iron: 0.5 m) has no wrap seam.
+pub const TUBE_TILE: f64 = 0.5;
+
 /// One material slot's triangles.
 #[derive(Debug, Clone, Default)]
 pub struct Part {
     pub slot: String,
     pub pos: Vec<V3>,
     pub nrm: Vec<V3>,
+    /// One per vertex: metres along the surface for tiling materials (so a
+    /// material's `repeat` is 1 / its tile size), or 0..1 across a card or
+    /// decal. [`AUTO_UV`] until [`Mesh::unwrap`] box-projects it.
+    pub uv: Vec<[f64; 2]>,
     pub idx: Vec<u32>,
     /// Empty, or one bind per vertex (skinned characters).
     pub skin: Vec<Bind>,
@@ -22,8 +33,12 @@ pub struct Part {
 
 impl Part {
     pub fn vert(&mut self, p: V3, n: V3) -> u32 {
+        self.vert_uv(p, n, AUTO_UV)
+    }
+    pub fn vert_uv(&mut self, p: V3, n: V3, uv: [f64; 2]) -> u32 {
         self.pos.push(p);
         self.nrm.push(n);
+        self.uv.push(uv);
         (self.pos.len() - 1) as u32
     }
     pub fn tri(&mut self, a: u32, b: u32, c: u32) {
@@ -144,8 +159,67 @@ impl Mesh {
             let base = p.pos.len() as u32;
             p.pos.extend(&op.pos);
             p.nrm.extend(&op.nrm);
+            p.uv.extend(&op.uv);
+            p.uv.resize(p.pos.len(), AUTO_UV);
             p.idx.extend(op.idx.iter().map(|i| i + base));
             self.transform_since(m, xf);
+        }
+    }
+
+    /// Give every vertex still at [`AUTO_UV`] box-projected coordinates in
+    /// metres: each triangle takes the axis its face is closest to (walls
+    /// read upright, floors from above), and vertices shared by triangles
+    /// that chose different axes are split. Tiling textures then keep their
+    /// real size on every part and line up across neighbouring blocks.
+    pub fn unwrap(&mut self) {
+        for p in &mut self.parts {
+            p.uv.resize(p.pos.len(), AUTO_UV);
+            let n0 = p.pos.len();
+            let auto: Vec<bool> = p.uv.iter().map(|uv| uv[0].is_nan()).collect();
+            let mut axis_of: Vec<u8> = vec![u8::MAX; n0];
+            let mut split: std::collections::BTreeMap<(u32, u8), u32> =
+                std::collections::BTreeMap::new();
+            let skinned = p.skin.len() == n0;
+            for t in 0..p.idx.len() / 3 {
+                let tri = [p.idx[3 * t], p.idx[3 * t + 1], p.idx[3 * t + 2]];
+                if tri.iter().all(|&v| !auto[v as usize]) {
+                    continue;
+                }
+                let [a, b, c] = tri.map(|v| p.pos[v as usize]);
+                let mut f = cross(sub(b, a), sub(c, a));
+                if len(f) < 1e-14 {
+                    f = tri.iter().fold([0.0; 3], |s, &v| add(s, p.nrm[v as usize]));
+                }
+                let axis = box_axis(f);
+                for (k, &v) in tri.iter().enumerate() {
+                    let vi = v as usize;
+                    if !auto[vi] {
+                        continue;
+                    }
+                    if axis_of[vi] == u8::MAX {
+                        axis_of[vi] = axis;
+                        p.uv[vi] = box_uv(p.pos[vi], axis);
+                    } else if axis_of[vi] != axis {
+                        let ni = *split.entry((v, axis)).or_insert_with(|| {
+                            let (q, n) = (p.pos[vi], p.nrm[vi]);
+                            p.pos.push(q);
+                            p.nrm.push(n);
+                            p.uv.push(box_uv(q, axis));
+                            if skinned {
+                                let s = p.skin[vi];
+                                p.skin.push(s);
+                            }
+                            (p.pos.len() - 1) as u32
+                        });
+                        p.idx[3 * t + k] = ni;
+                    }
+                }
+            }
+            for uv in p.uv.iter_mut() {
+                if uv[0].is_nan() {
+                    *uv = [0.0, 0.0];
+                }
+            }
         }
     }
 
@@ -376,6 +450,10 @@ impl Mesh {
         let mut t_prev = tangent(0);
         let mut u = perp(t_prev);
         let base = p.pos.len() as u32;
+        // Around: a whole number of `TUBE_TILE`s so the wrap seam matches;
+        // along: metres.
+        let r0 = radius(0.0).max(1e-4);
+        let around = (TAU * r0 / TUBE_TILE).round().max(1.0) * TUBE_TILE;
         for i in 0..n {
             let t = tangent(i);
             // Rotate the frame from the previous tangent onto this one.
@@ -391,7 +469,8 @@ impl Mesh {
             for s in 0..=segs {
                 let a = TAU * s as f64 / segs as f64;
                 let d = add(mul(u, cos(a)), mul(v, sin(a)));
-                p.vert(add(path[i], mul(d, r)), d);
+                let uv = [around * s as f64 / segs as f64, -along[i]];
+                p.vert_uv(add(path[i], mul(d, r)), d, uv);
             }
         }
         let w = segs as u32 + 1;
@@ -615,9 +694,134 @@ impl Mesh {
         }
     }
 
+    /// A surface through the grid `pts[i][j]` (`wrap` closes each row).
+    /// Each quad takes the slot `slot(i, j)` gives, or is left open for
+    /// `None` (window openings); normals are smooth across the whole grid
+    /// and face along `dP/dj x dP/di` (reversed with `flip`).
+    pub fn grid(
+        &mut self,
+        pts: &[Vec<V3>],
+        wrap: bool,
+        flip: bool,
+        slot: &dyn Fn(usize, usize) -> Option<&'static str>,
+    ) {
+        let ni = pts.len();
+        let nj = pts.first().map_or(0, Vec::len);
+        if ni < 2 || nj < 2 {
+            return;
+        }
+        let at = |i: usize, j: usize| pts[i][j % nj];
+        let normal = |i: usize, j: usize| {
+            let ti = sub(at((i + 1).min(ni - 1), j), at(i.saturating_sub(1), j));
+            let (jp, jm) = if wrap {
+                ((j + 1) % nj, (j + nj - 1) % nj)
+            } else {
+                ((j + 1).min(nj - 1), j.saturating_sub(1))
+            };
+            let tj = sub(at(i, jp), at(i, jm));
+            let n = cross(tj, ti);
+            let n = if len(n) < 1e-12 {
+                [0.0, 1.0, 0.0]
+            } else {
+                norm(n)
+            };
+            if flip {
+                mul(n, -1.0)
+            } else {
+                n
+            }
+        };
+        let mut index: std::collections::BTreeMap<(usize, usize, &'static str), u32> =
+            std::collections::BTreeMap::new();
+        let cols = if wrap { nj } else { nj - 1 };
+        for i in 0..ni - 1 {
+            for j in 0..cols {
+                let Some(s) = slot(i, j) else {
+                    continue;
+                };
+                let mut v = |ii: usize, jj: usize, me: &mut Mesh| -> u32 {
+                    let jj = jj % nj;
+                    *index.entry((ii, jj, s)).or_insert_with(|| {
+                        let n = normal(ii, jj);
+                        me.part(s).vert(pts[ii][jj], n)
+                    })
+                };
+                let a = v(i, j, self);
+                let b = v(i, j + 1, self);
+                let c = v(i + 1, j + 1, self);
+                let d = v(i + 1, j, self);
+                let p = self.part(s);
+                if flip {
+                    p.tri(a, c, b);
+                    p.tri(a, d, c);
+                } else {
+                    p.tri(a, b, c);
+                    p.tri(a, c, d);
+                }
+            }
+        }
+    }
+
+    /// A flat quad `a b c d` with its own texture coordinates (cards,
+    /// decals, signs: 0..1 across the image), both sides when `two_sided`.
+    pub fn quad_uv(&mut self, slot: &str, q: [V3; 4], uv: [[f64; 2]; 4], two_sided: bool) {
+        let p = self.part(slot);
+        let n = norm(cross(sub(q[1], q[0]), sub(q[2], q[0])));
+        let i = p.vert_uv(q[0], n, uv[0]);
+        for k in 1..4 {
+            p.vert_uv(q[k], n, uv[k]);
+        }
+        p.tri(i, i + 1, i + 2);
+        p.tri(i, i + 2, i + 3);
+        if two_sided {
+            let b = mul(n, -1.0);
+            let j = p.vert_uv(q[0], b, uv[0]);
+            for k in 1..4 {
+                p.vert_uv(q[k], b, uv[k]);
+            }
+            p.tri(j, j + 2, j + 1);
+            p.tri(j, j + 3, j + 2);
+        }
+    }
+
     /// A disc of radius `r` facing +y under `xf`.
     pub fn disc(&mut self, slot: &str, xf: &Xf, r: f64, segs: usize) {
         self.lathe(slot, xf, &[(r, 0.0), (0.0, 0.0)], segs);
+    }
+}
+
+/// The box face (0..6: +x, -x, +y, -y, +z, -z) a face normal is closest to.
+fn box_axis(n: V3) -> u8 {
+    let a = n.map(f64::abs);
+    if a[1] >= a[0] && a[1] >= a[2] {
+        if n[1] >= 0.0 {
+            2
+        } else {
+            3
+        }
+    } else if a[2] >= a[0] {
+        if n[2] >= 0.0 {
+            4
+        } else {
+            5
+        }
+    } else if n[0] >= 0.0 {
+        0
+    } else {
+        1
+    }
+}
+
+/// Metres across the box face `axis`, as seen from outside with +y up
+/// (image rows run down, so v is minus the height).
+fn box_uv(q: V3, axis: u8) -> [f64; 2] {
+    match axis {
+        0 => [-q[2], -q[1]],
+        1 => [q[2], -q[1]],
+        2 => [q[0], q[2]],
+        3 => [q[0], -q[2]],
+        4 => [q[0], -q[1]],
+        _ => [-q[0], -q[1]],
     }
 }
 
