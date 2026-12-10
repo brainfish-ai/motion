@@ -364,6 +364,12 @@ enum DeformKind {
         /// bind offset, inverse rest)` (see [`bound_joints`]), and the
         /// per-frame deltas (reused). Boxed: most clips have none.
         bones: Option<Box<ClipBones>>,
+        /// Root motion: the clip's ground travel per play (fitted model
+        /// space; zero in place), and this frame's offset.
+        #[cfg(feature = "humanoid")]
+        travel: Vec3,
+        #[cfg(feature = "humanoid")]
+        root: Vec3,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -386,6 +392,49 @@ enum DeformKind {
 struct ClipBones {
     joints: Vec<(usize, u32, Mat4, Mat4)>,
     deltas: Vec<(usize, Mat4)>,
+}
+
+/// The model clip `animation.clip` names: the file's own, or the
+/// `library:` clip baked for this node's options (see
+/// `MeshPass::bake_library`).
+#[cfg(feature = "models")]
+fn clip_key<'a>(
+    m: &motion_sdk_spec::Model,
+    clip: Option<&'a str>,
+    a: &motion_sdk_spec::ModelAnimation,
+) -> Option<std::borrow::Cow<'a, str>> {
+    #[cfg(feature = "humanoid")]
+    if let Some(c) = clip.filter(|c| motion_sdk_spec::humanoid::library_clip(c).is_some()) {
+        return Some(std::borrow::Cow::Owned(library_key(m, c, a.plant_feet)));
+    }
+    let _ = (m, a);
+    clip.map(std::borrow::Cow::Borrowed)
+}
+
+/// `clip_key` for a layer's clip (layers never plant feet).
+#[cfg(feature = "models")]
+fn layer_key<'a>(m: &motion_sdk_spec::Model, clip: &'a str) -> std::borrow::Cow<'a, str> {
+    #[cfg(feature = "humanoid")]
+    if motion_sdk_spec::humanoid::library_clip(clip).is_some() {
+        return std::borrow::Cow::Owned(library_key(m, clip, false));
+    }
+    let _ = m;
+    std::borrow::Cow::Borrowed(clip)
+}
+
+#[cfg(feature = "humanoid")]
+fn library_key(m: &motion_sdk_spec::Model, clip: &str, plant_feet: bool) -> String {
+    let mut key = clip.to_string();
+    if plant_feet {
+        key.push_str("|plant_feet");
+    }
+    for (bone, node) in &m.humanoid {
+        key.push('|');
+        key.push_str(bone);
+        key.push('=');
+        key.push_str(node);
+    }
+    key
 }
 
 /// A `model.morph` weight for target `name` (or its index `k`).
@@ -739,6 +788,13 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "models")]
     models: Vec<(String, crate::model::Model)>,
     wanted_models: Vec<String>,
+    /// The bundled humanoid animation library and its bone map, parsed
+    /// the first time a scene plays a `library:` clip.
+    #[cfg(feature = "humanoid")]
+    library: Option<Option<(crate::model::Model, crate::humanoid::BoneMap)>>,
+    /// Some clip moves its model by root motion (see `DeformKind::Clip`).
+    #[cfg(feature = "humanoid")]
+    root_motion: bool,
     bind_layout: wgpu::BindGroupLayout,
     shadow_sampler: wgpu::Sampler,
     /// Some material has an outline: run the outline pass.
@@ -1167,6 +1223,10 @@ impl MeshPass {
             #[cfg(feature = "models")]
             models: Vec::new(),
             wanted_models: Vec::new(),
+            #[cfg(feature = "humanoid")]
+            library: None,
+            #[cfg(feature = "humanoid")]
+            root_motion: false,
             bind_layout: layout,
             shadow_sampler,
             has_outline: false,
@@ -1910,12 +1970,15 @@ impl MeshPass {
         if m.bones.is_empty() {
             return None;
         }
+        #[cfg(feature = "humanoid")]
+        self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
         // Playing a clip: the bones layer on it (see `deform_index`).
-        if m.animation
-            .as_ref()
-            .is_some_and(|a| model.clip(a.clip.as_deref()).is_some())
-        {
+        if m.animation.as_ref().is_some_and(|a| {
+            model
+                .clip(clip_key(m, a.clip.as_deref(), a).as_deref())
+                .is_some()
+        }) {
             return None;
         }
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
@@ -2002,11 +2065,15 @@ impl MeshPass {
         let Geometry::Model(m) = g else {
             return None;
         };
+        #[cfg(feature = "humanoid")]
+        self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
-        let playing = m
-            .animation
-            .as_ref()
-            .and_then(|a| Some((model.clip(a.clip.as_deref())?, a.clone())));
+        let playing = m.animation.as_ref().and_then(|a| {
+            Some((
+                model.clip(clip_key(m, a.clip.as_deref(), a).as_deref())?,
+                a.clone(),
+            ))
+        });
         let (clip, anim) = match playing {
             Some(p) => p,
             None if model.has_morph(m.mesh.as_deref()) => (
@@ -2027,7 +2094,7 @@ impl MeshPass {
         let layers = anim
             .layers
             .iter()
-            .filter_map(|l| Some((model.clip(Some(&l.clip))?, l.clone())))
+            .filter_map(|l| Some((model.clip(Some(&layer_key(m, &l.clip)))?, l.clone())))
             .collect();
         // The clip it played before a change: fade from it when asked to.
         let from = self
@@ -2056,6 +2123,18 @@ impl MeshPass {
                 joints,
             })
         });
+        #[cfg(feature = "humanoid")]
+        let travel = if anim.root_motion == motion_sdk_spec::humanoid::RootMotion::Apply {
+            model
+                .fit_matrix(m.mesh.as_deref(), m.fit)
+                .transform_vector3(model.clip_travel(clip))
+        } else {
+            Vec3::ZERO
+        };
+        #[cfg(feature = "humanoid")]
+        {
+            self.root_motion |= travel != Vec3::ZERO;
+        }
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
@@ -2099,12 +2178,77 @@ impl MeshPass {
                 last: 0.0,
                 mix: Vec::new(),
                 bones,
+                #[cfg(feature = "humanoid")]
+                travel,
+                #[cfg(feature = "humanoid")]
+                root: Vec3::ZERO,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
             ranges: Some(Vec::new()),
         });
         Some(mesh)
+    }
+
+    /// Retargets the `library:` clips `m` plays (main clip and layers) onto
+    /// its model, once per clip and option set.
+    #[cfg(feature = "humanoid")]
+    fn bake_library(&mut self, m: &motion_sdk_spec::Model) {
+        use motion_sdk_spec::humanoid::library_clip;
+        let Some(a) = &m.animation else {
+            return;
+        };
+        let mut wanted: Vec<(String, &str, bool)> = Vec::new();
+        if let Some(c) = a.clip.as_deref() {
+            if let Some(name) = library_clip(c) {
+                wanted.push((library_key(m, c, a.plant_feet), name, a.plant_feet));
+            }
+        }
+        for l in &a.layers {
+            if let Some(name) = library_clip(&l.clip) {
+                wanted.push((library_key(m, &l.clip, false), name, false));
+            }
+        }
+        let Some((_, model)) = self.models.iter_mut().find(|(s, _)| *s == m.src) else {
+            return;
+        };
+        if wanted.iter().all(|w| model.clip(Some(&w.0)).is_some()) {
+            return;
+        }
+        let library = self.library.get_or_insert_with(|| {
+            let lib =
+                crate::model::Model::parse(crate::humanoid::LIBRARY, &mut |_| Err(String::new()))
+                    .ok()?;
+            let map = crate::humanoid::BoneMap::detect(&lib);
+            Some((lib, map))
+        });
+        let Some((lib, lib_map)) = library.as_ref() else {
+            return;
+        };
+        let map = crate::humanoid::BoneMap::with_overrides(
+            model,
+            m.humanoid.iter().map(|(b, n)| (b.as_str(), n.as_str())),
+        );
+        for (key, name, plant_feet) in wanted {
+            if model.clip(Some(&key)).is_none() {
+                if let Some(c) = lib.clip(Some(name)) {
+                    let opts = crate::humanoid::Options { plant_feet };
+                    model.add_retargeted(&map, lib, lib_map, c, &key, opts);
+                }
+            }
+        }
+    }
+
+    /// This frame's root-motion offset of deforming mesh `mesh`, if any.
+    #[cfg(feature = "humanoid")]
+    fn root_offset(&self, mesh: u32) -> Option<Vec3> {
+        self.deforms
+            .iter()
+            .find(|d| d.mesh == mesh)
+            .and_then(|d| match &d.kind {
+                DeformKind::Clip { root, .. } if *root != Vec3::ZERO => Some(*root),
+                _ => None,
+            })
     }
 
     #[cfg(not(feature = "models"))]
@@ -2557,6 +2701,10 @@ impl MeshPass {
                     last,
                     mix,
                     bones,
+                    #[cfg(feature = "humanoid")]
+                    travel,
+                    #[cfg(feature = "humanoid")]
+                    root,
                 } => {
                     // Fades run on unwrapped scene time, so a looping
                     // timeline's wrap doesn't restart them.
@@ -2564,6 +2712,16 @@ impl MeshPass {
                     *last = now;
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
+                        #[cfg(feature = "humanoid")]
+                        if *travel != Vec3::ZERO {
+                            let length = model.clip_duration(*clip).max(1e-6);
+                            let plays = if anim.looped {
+                                t / length
+                            } else {
+                                (t / length).clamp(0.0, 1.0)
+                            };
+                            *root = *travel * plays;
+                        }
                         mix.clear();
                         mix.extend(layers.iter().map(|(c, l)| crate::model::Layer {
                             clip: *c,
@@ -3204,6 +3362,10 @@ impl MeshPass {
             }
         }
         self.deforms.clear();
+        #[cfg(feature = "humanoid")]
+        {
+            self.root_motion = false;
+        }
         // Bind pose of rigs: every node's world matrix from its `transform`.
         let mut rest: Vec<Mat4> = Vec::new();
         if graph.ids.iter().any(|id| {
@@ -3911,7 +4073,17 @@ impl MeshPass {
                 }
                 #[cfg(feature = "text3d")]
                 let (opacity, transparent) = (opacity * alpha, transparent || alpha < 1.0);
+                #[cfg(not(feature = "humanoid"))]
                 let model = world * *local;
+                #[cfg(feature = "humanoid")]
+                let model = match self
+                    .root_motion
+                    .then(|| self.root_offset(item.mesh))
+                    .flatten()
+                {
+                    Some(r) => world * *local * Mat4::from_translation(r),
+                    None => world * *local,
+                };
                 let center = model.w_axis.truncate();
                 let scale = model
                     .x_axis
