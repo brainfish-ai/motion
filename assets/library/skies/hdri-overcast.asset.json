@@ -1,0 +1,67 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "skies/hdri-overcast",
+  "name": "Overcast (HDRI)",
+  "category": "skies",
+  "kind": "hdri",
+  "description": "Photographed fully overcast sky with soft, even daylight: a real-world HDRI backdrop with matching shadow-soft sky lighting.",
+  "tags": [
+    "hdri",
+    "sky",
+    "overcast",
+    "cloudy",
+    "grey",
+    "soft light",
+    "photographic",
+    "outdoor",
+    "environment"
+  ],
+  "licence": "CC0-1.0",
+  "author": "Greg Zaal, Poly Haven",
+  "source_url": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+  "source": {
+    "download": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_overcast_puresky_2k.hdr",
+      "sha256": "312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd",
+      "bytes": 4335717,
+      "width": 2048,
+      "exposure": -0.5
+    }
+  },
+  "build": {
+    "sha256": "312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd",
+    "bytes": 4335717,
+    "pivot": "none",
+    "lights": [
+      {
+        "ambient": {
+          "color": "#dfebff",
+          "intensity": 0.971
+        }
+      }
+    ],
+    "environment": {
+      "reflections": "sky",
+      "sky": {
+        "clouds": null,
+        "ground": "#b8bcc5",
+        "haze": 0.0,
+        "horizon": "#c2c8d3",
+        "sun": null,
+        "zenith": "#cfdef7"
+      }
+    },
+    "derived": {
+      "file": "312b1b04b7f10057-2048.png",
+      "sha256": "5bd9b71e669b0fca5b9b5d1d27cc046b119ed0656bb66bc5b50120368a7d61e3",
+      "bytes": 964958,
+      "width": 2048,
+      "height": 1024
+    },
+    "thumbnail": {
+      "file": "hdri-overcast.png",
+      "sha256": "a8915abe45fe2950481a6fe16bccd8eee1a0506bd270948baaa998891b01d8d9",
+      "key": "e25c6d5a996bd5339f0f72913d531c2cfc053d9691f705a0dcb1ae80be7d8eaa"
+    }
+  }
+}

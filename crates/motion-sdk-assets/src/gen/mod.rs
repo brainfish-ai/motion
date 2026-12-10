@@ -18,6 +18,8 @@ use crate::math::Rng;
 use crate::mesh::Mesh;
 
 pub mod characters;
+pub mod fx;
+pub mod skies;
 pub mod street;
 
 /// A generator's parameters, seed and level of detail.
@@ -244,6 +246,14 @@ pub const GENERATORS: &[(&str, Generator, &str)] = &[
         characters::humanoid,
         "rigged humanoid (adult or child) that plays every library: clip",
     ),
+    (
+        "sky",
+        skies::sky,
+        "sky preset: day, dusk, night or overcast",
+    ),
+    ("lantern", fx::lantern, "hand lantern with a candle"),
+    ("candle", fx::candle, "candle with a flame"),
+    ("weather", fx::weather, "weather preset: rain, snow or mist"),
 ];
 
 pub fn find(name: &str) -> Option<Generator> {

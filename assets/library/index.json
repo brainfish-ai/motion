@@ -2,16 +2,20 @@
   "$schema": "../../schema/asset-index.schema.json",
   "version": 1,
   "generated_by": "motion-sdk assets build",
-  "count": 27,
+  "count": 46,
   "by_category": {
     "characters": 4,
+    "fx": 11,
+    "skies": 8,
     "street": 23
   },
   "by_source": {
-    "procedural": 27
+    "download": 4,
+    "procedural": 42
   },
   "by_licence": {
-    "MIT OR Apache-2.0": 27
+    "CC0-1.0": 4,
+    "MIT OR Apache-2.0": 42
   },
   "assets": [
     {
@@ -692,6 +696,1609 @@
           "file": "child-girl.png",
           "sha256": "5dfe879716a5fbc84fa1b25efbf9adc2a06f3e7bac66a372e627bc2c40ca8f27",
           "key": "991294d4f3cc47c1a25fdb52d0e6c339ccaa2e5d504ea862c3135d192f09d0f8"
+        }
+      }
+    },
+    {
+      "id": "fx/blizzard",
+      "name": "Blizzard",
+      "category": "fx",
+      "kind": "effect",
+      "description": "Dense wind-driven snow for a blizzard over the area around the node.",
+      "tags": [
+        "snow",
+        "blizzard",
+        "storm",
+        "weather",
+        "winter",
+        "wind",
+        "outdoor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "weather",
+          "seed": 0,
+          "params": {
+            "preset": "blizzard"
+          }
+        }
+      },
+      "build": {
+        "sha256": "62185f7eae9542b6abd687fc7c193e4d49a82272f57c81304c7290f5215d691e",
+        "bytes": 109,
+        "pivot": "none",
+        "weather": {
+          "snow": {
+            "area": [
+              24.0,
+              24.0
+            ],
+            "intensity": 2.0,
+            "wind": [
+              4.0,
+              0.0,
+              1.5
+            ]
+          }
+        },
+        "params": {
+          "area": 24.0,
+          "preset": "blizzard"
+        },
+        "thumbnail": {
+          "file": "blizzard.png",
+          "sha256": "6ed3047755c1876da55042f16257fd7dae716beeae37a08aaa63d5fa1190c79e",
+          "key": "97c83f453d2217128e92a19cc26311a25d4bdc28af68436e5ff60f1b4a88bb55"
+        }
+      }
+    },
+    {
+      "id": "fx/candle",
+      "name": "Candle",
+      "category": "fx",
+      "kind": "model",
+      "description": "Single pillar candle on a brass dish with a glowing flame and a small warm point light.",
+      "tags": [
+        "candle",
+        "flame",
+        "light",
+        "practical light",
+        "wax",
+        "warm",
+        "interior",
+        "night"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "candle",
+          "seed": 0,
+          "params": {
+            "holder": "dish"
+          }
+        }
+      },
+      "build": {
+        "sha256": "9e31a066bdff242af60037264fecc27d073e8d704e608ec17cd7a6412ba9a520",
+        "bytes": 14084,
+        "pivot": "ground_center",
+        "size": [
+          0.143,
+          0.215,
+          0.143
+        ],
+        "bounds": {
+          "min": [
+            -0.071,
+            0.0,
+            -0.071
+          ],
+          "max": [
+            0.071,
+            0.215,
+            0.071
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 574,
+            "vertices": 614,
+            "bytes": 14084,
+            "sha256": "9e31a066bdff242af60037264fecc27d073e8d704e608ec17cd7a6412ba9a520"
+          },
+          {
+            "level": 1,
+            "triangles": 302,
+            "vertices": 342,
+            "bytes": 9176,
+            "sha256": "3e437d0cc5533d4947954823467d77723f806806f2339334a7fa914a2cbe2e32"
+          }
+        ],
+        "materials": {
+          "flame": {
+            "material": {
+              "color": "#fff2c8",
+              "emissive": "#ffb347",
+              "emissive_intensity": 6.0,
+              "roughness": 0.4
+            }
+          },
+          "holder": {
+            "material": {
+              "color": "#a8834a",
+              "metalness": 0.85,
+              "roughness": 0.35
+            }
+          },
+          "wax": {
+            "tint": true,
+            "material": {
+              "color": "#f3ead8",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "wick": {
+            "material": {
+              "color": "#1a1612",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffae55",
+              "intensity": 0.9,
+              "position": [
+                0.0,
+                0.202,
+                0.0
+              ],
+              "range": 4.0
+            }
+          }
+        ],
+        "params": {
+          "color": "#f3ead8",
+          "count": 1,
+          "height": 0.16,
+          "holder": "dish",
+          "intensity": 0.9,
+          "light": "#ffae55",
+          "radius": 0.025
+        },
+        "thumbnail": {
+          "file": "candle.png",
+          "sha256": "85bf924d15bf2e58e89f79c129a227ef2638229b0ae48a8be4a8fb69b324b39a",
+          "key": "aa5a777e79dd5bed5ad2e3c54c882f00f0062bb607021aa79b87eb713c7489e2"
+        }
+      }
+    },
+    {
+      "id": "fx/candle-stick",
+      "name": "Candlestick",
+      "category": "fx",
+      "kind": "model",
+      "description": "Tall taper candle in a brass candlestick with a lit flame and its own point light.",
+      "tags": [
+        "candle",
+        "candlestick",
+        "taper",
+        "flame",
+        "brass",
+        "light",
+        "interior",
+        "dinner"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "candle",
+          "seed": 0,
+          "params": {
+            "height": 0.22,
+            "holder": "stick",
+            "radius": 0.012
+          }
+        }
+      },
+      "build": {
+        "sha256": "ef1c148bc01677ee58b5b85f7fe72d0947243011299209a783bcb2a2b6c1c10b",
+        "bytes": 16512,
+        "pivot": "ground_center",
+        "size": [
+          0.11,
+          0.398,
+          0.11
+        ],
+        "bounds": {
+          "min": [
+            -0.055,
+            0.0,
+            -0.055
+          ],
+          "max": [
+            0.055,
+            0.398,
+            0.055
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 702,
+            "vertices": 750,
+            "bytes": 16512,
+            "sha256": "ef1c148bc01677ee58b5b85f7fe72d0947243011299209a783bcb2a2b6c1c10b"
+          },
+          {
+            "level": 1,
+            "triangles": 366,
+            "vertices": 414,
+            "bytes": 10456,
+            "sha256": "5325d9b171225b50ac854ea4f4096442ac4a7979827c6b6b901275d840a3e08f"
+          }
+        ],
+        "materials": {
+          "flame": {
+            "material": {
+              "color": "#fff2c8",
+              "emissive": "#ffb347",
+              "emissive_intensity": 6.0,
+              "roughness": 0.4
+            }
+          },
+          "holder": {
+            "material": {
+              "color": "#a8834a",
+              "metalness": 0.85,
+              "roughness": 0.35
+            }
+          },
+          "wax": {
+            "tint": true,
+            "material": {
+              "color": "#f3ead8",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "wick": {
+            "material": {
+              "color": "#1a1612",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffae55",
+              "intensity": 0.9,
+              "position": [
+                0.0,
+                0.385,
+                0.0
+              ],
+              "range": 4.0
+            }
+          }
+        ],
+        "params": {
+          "color": "#f3ead8",
+          "count": 1,
+          "height": 0.22,
+          "holder": "stick",
+          "intensity": 0.9,
+          "light": "#ffae55",
+          "radius": 0.012
+        },
+        "thumbnail": {
+          "file": "candle-stick.png",
+          "sha256": "87d5510c633874f0b8b16d123093ae91344435f9d7aa5d046c18566438e7a296",
+          "key": "8521143a91e417ff0dea56ebcd4c36f327dced4007ea787a1409e0dad50b2a4e"
+        }
+      }
+    },
+    {
+      "id": "fx/candles-cluster",
+      "name": "Candle cluster",
+      "category": "fx",
+      "kind": "model",
+      "description": "A cluster of five candles of different heights on one brass tray, each with a flame, lighting the area around them.",
+      "tags": [
+        "candle",
+        "candles",
+        "cluster",
+        "flame",
+        "light",
+        "cosy",
+        "interior",
+        "ritual"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "candle",
+          "seed": 3,
+          "params": {
+            "count": 5
+          }
+        }
+      },
+      "build": {
+        "sha256": "e547d47b12eaaab45172a1b8900d3505f25694a608ad194691d2775d10a2cc4d",
+        "bytes": 47760,
+        "pivot": "ground_center",
+        "size": [
+          0.326,
+          0.25,
+          0.326
+        ],
+        "bounds": {
+          "min": [
+            -0.163,
+            0.0,
+            -0.163
+          ],
+          "max": [
+            0.163,
+            0.25,
+            0.163
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 2358,
+            "vertices": 2526,
+            "bytes": 47760,
+            "sha256": "e547d47b12eaaab45172a1b8900d3505f25694a608ad194691d2775d10a2cc4d"
+          },
+          {
+            "level": 1,
+            "triangles": 778,
+            "vertices": 882,
+            "bytes": 18532,
+            "sha256": "490fd9ac1ed07b28dd7c1887ab006cc4d470c46f1783caa91675dfd6ed6614d2"
+          }
+        ],
+        "materials": {
+          "flame": {
+            "material": {
+              "color": "#fff2c8",
+              "emissive": "#ffb347",
+              "emissive_intensity": 6.0,
+              "roughness": 0.4
+            }
+          },
+          "holder": {
+            "material": {
+              "color": "#a8834a",
+              "metalness": 0.85,
+              "roughness": 0.35
+            }
+          },
+          "wax": {
+            "tint": true,
+            "material": {
+              "color": "#f3ead8",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "wick": {
+            "material": {
+              "color": "#1a1612",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffae55",
+              "intensity": 2.012461179749811,
+              "position": [
+                0.0,
+                0.237,
+                0.0
+              ],
+              "range": 4.0
+            }
+          }
+        ],
+        "params": {
+          "color": "#f3ead8",
+          "count": 5,
+          "holder": "dish",
+          "intensity": 0.9,
+          "light": "#ffae55"
+        },
+        "thumbnail": {
+          "file": "candles-cluster.png",
+          "sha256": "1a2b577a9f66d414f4e8d4964dc27531a0db80904035eacf6dc50e41695040fb",
+          "key": "df0e890d826fbed70deced83baf3be54240346c109418f9a056ee752cdcecb57"
+        }
+      }
+    },
+    {
+      "id": "fx/lantern-iron",
+      "name": "Iron lantern",
+      "category": "fx",
+      "kind": "model",
+      "description": "Small black iron candle lantern with glass sides, a ring handle and a lit candle inside that casts its own warm point light.",
+      "tags": [
+        "lantern",
+        "candle",
+        "light",
+        "practical light",
+        "iron",
+        "glass",
+        "warm",
+        "night"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "lantern",
+          "seed": 0,
+          "params": {
+            "style": "iron"
+          }
+        }
+      },
+      "build": {
+        "sha256": "bb34bbd473ef43b1739b789421ae2455dda6d2f59c9218c83e313132b2fc11f7",
+        "bytes": 15496,
+        "pivot": "ground_center",
+        "size": [
+          0.192,
+          0.478,
+          0.192
+        ],
+        "bounds": {
+          "min": [
+            -0.096,
+            0.0,
+            -0.096
+          ],
+          "max": [
+            0.096,
+            0.478,
+            0.096
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 652,
+            "vertices": 691,
+            "bytes": 15496,
+            "sha256": "bb34bbd473ef43b1739b789421ae2455dda6d2f59c9218c83e313132b2fc11f7"
+          },
+          {
+            "level": 1,
+            "triangles": 380,
+            "vertices": 459,
+            "bytes": 11072,
+            "sha256": "b60d154f691b144e1bfc558fd68a3efeffcc7006dc2d725368daf300be0f9053"
+          }
+        ],
+        "materials": {
+          "flame": {
+            "material": {
+              "color": "#fff2c8",
+              "emissive": "#ffb347",
+              "emissive_intensity": 6.0,
+              "roughness": 0.4
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#fff3dc",
+              "emissive": "#ffb45a",
+              "emissive_intensity": 0.6,
+              "metalness": 0.0,
+              "opacity": 0.35,
+              "roughness": 0.05
+            }
+          },
+          "iron": {
+            "material": {
+              "color": "#1d1f22",
+              "metalness": 0.7,
+              "roughness": 0.5
+            }
+          },
+          "wax": {
+            "material": {
+              "color": "#f1e7d2",
+              "metalness": 0.0,
+              "roughness": 0.6
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffb45a",
+              "intensity": 1.6,
+              "position": [
+                0.0,
+                0.162,
+                0.0
+              ],
+              "range": 7.0
+            }
+          }
+        ],
+        "params": {
+          "intensity": 1.6,
+          "light": "#ffb45a",
+          "style": "iron",
+          "width": 0.16
+        },
+        "thumbnail": {
+          "file": "lantern-iron.png",
+          "sha256": "8c2220e7c0c710bb033df9c96de004681c671b2c22cc8929a6626cc8087763d3",
+          "key": "188a2c52feb482102f3bd8f6e2f0f7911f16d15a63483081755498e5284c2337"
+        }
+      }
+    },
+    {
+      "id": "fx/lantern-paper",
+      "name": "Paper lantern",
+      "category": "fx",
+      "kind": "model",
+      "description": "Round glowing paper lantern with a hanging loop; tint the paper, and it lights its surroundings.",
+      "tags": [
+        "lantern",
+        "paper lantern",
+        "light",
+        "practical light",
+        "festival",
+        "glow",
+        "hanging",
+        "night"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "lantern",
+          "seed": 0,
+          "params": {
+            "style": "paper"
+          }
+        }
+      },
+      "build": {
+        "sha256": "882b4175a151d5ebce32b0a4fa523168e42d6a60ce434a6ec6bf44007c32db2c",
+        "bytes": 14040,
+        "pivot": "ground_center",
+        "size": [
+          0.44,
+          0.61,
+          0.44
+        ],
+        "bounds": {
+          "min": [
+            -0.22,
+            0.0,
+            -0.22
+          ],
+          "max": [
+            0.22,
+            0.61,
+            0.22
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 692,
+            "vertices": 677,
+            "bytes": 14040,
+            "sha256": "882b4175a151d5ebce32b0a4fa523168e42d6a60ce434a6ec6bf44007c32db2c"
+          },
+          {
+            "level": 1,
+            "triangles": 356,
+            "vertices": 331,
+            "bytes": 7860,
+            "sha256": "48bad928bb9dd446591e535151cb6f20f5e91b829c8ad64ce76b30991d41b4ea"
+          }
+        ],
+        "materials": {
+          "frame": {
+            "material": {
+              "color": "#2a1d14",
+              "metalness": 0.0,
+              "roughness": 0.7
+            }
+          },
+          "paper": {
+            "tint": true,
+            "material": {
+              "color": "#ffe0b0",
+              "emissive": "#ff7a3a",
+              "emissive_intensity": 1.6,
+              "roughness": 0.4
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffb45a",
+              "intensity": 1.2800000000000002,
+              "position": [
+                0.0,
+                0.187,
+                0.0
+              ],
+              "range": 6.0
+            }
+          }
+        ],
+        "params": {
+          "color": "#ff7a3a",
+          "intensity": 1.6,
+          "light": "#ffb45a",
+          "radius": 0.22,
+          "style": "paper"
+        },
+        "thumbnail": {
+          "file": "lantern-paper.png",
+          "sha256": "d742e71b97167a3471e0dba32e913e1c5b223c79f2f3c9bc489ed9cd9c94b0f5",
+          "key": "a6db0dbc28b87dff89ceb0e0f3db7bab304f67c25aff857b26126dcada188c1b"
+        }
+      }
+    },
+    {
+      "id": "fx/mist",
+      "name": "Ground mist",
+      "category": "fx",
+      "kind": "effect",
+      "description": "Low soft mist banks drifting over the ground around the node; tint it to the scene's light.",
+      "tags": [
+        "mist",
+        "fog",
+        "ground fog",
+        "weather",
+        "haze",
+        "night",
+        "outdoor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "weather",
+          "seed": 0,
+          "params": {
+            "preset": "mist"
+          }
+        }
+      },
+      "build": {
+        "sha256": "23f1a3bae9ef9f1fa49feedcbdd190af2a74fe807af5fde31a56f685778b490f",
+        "bytes": 105,
+        "pivot": "none",
+        "weather": {
+          "fog": {
+            "area": [
+              24.0,
+              24.0
+            ],
+            "color": "#a8b4c8",
+            "intensity": 1.0
+          }
+        },
+        "params": {
+          "area": 24.0,
+          "color": "#a8b4c8",
+          "preset": "mist"
+        },
+        "thumbnail": {
+          "file": "mist.png",
+          "sha256": "f33d1e6eb79cebeb1b701d160e6b607e94a69d976051f225401e1bf1e71a2d94",
+          "key": "d65af1a75950e8a5e9efdbc576e4bd0530a86ab7c1cd38d217c489d3052cb945"
+        }
+      }
+    },
+    {
+      "id": "fx/rain",
+      "name": "Rain",
+      "category": "fx",
+      "kind": "effect",
+      "description": "Steady rain over the area around the node with splashes on the ground and wet, glossy surfaces nearby.",
+      "tags": [
+        "rain",
+        "weather",
+        "wet",
+        "storm",
+        "drops",
+        "splashes",
+        "outdoor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "weather",
+          "seed": 0,
+          "params": {
+            "preset": "rain"
+          }
+        }
+      },
+      "build": {
+        "sha256": "7c6ed7364bb49666a3f51be67b93111c6ef276c73670c2b2c99d6ad115f12832",
+        "bytes": 119,
+        "pivot": "none",
+        "weather": {
+          "rain": {
+            "area": [
+              24.0,
+              24.0
+            ],
+            "intensity": 1.0,
+            "wet": 0.8,
+            "wind": [
+              0.8,
+              0.0,
+              0.3
+            ]
+          }
+        },
+        "params": {
+          "area": 24.0,
+          "preset": "rain"
+        },
+        "thumbnail": {
+          "file": "rain.png",
+          "sha256": "d6ac6609c89014f439430fdfa45978176110dc7daccdf6a01453e31167111a58",
+          "key": "0b3f16206add565cc69f51c6f6fb01c17794ee8bb1e17820eaa036472bef2fdb"
+        }
+      }
+    },
+    {
+      "id": "fx/rain-drizzle",
+      "name": "Drizzle",
+      "category": "fx",
+      "kind": "effect",
+      "description": "Light drizzle with a faint wet sheen on surfaces around the node.",
+      "tags": [
+        "rain",
+        "drizzle",
+        "weather",
+        "light rain",
+        "wet",
+        "mist",
+        "outdoor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "weather",
+          "seed": 0,
+          "params": {
+            "preset": "drizzle"
+          }
+        }
+      },
+      "build": {
+        "sha256": "36573e6860838e3965b3c31053f34b0adcac5da73a362df885d77b8c131a57a5",
+        "bytes": 120,
+        "pivot": "none",
+        "weather": {
+          "rain": {
+            "area": [
+              24.0,
+              24.0
+            ],
+            "intensity": 0.25,
+            "wet": 0.5,
+            "wind": [
+              0.3,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "params": {
+          "area": 24.0,
+          "preset": "drizzle"
+        },
+        "thumbnail": {
+          "file": "rain-drizzle.png",
+          "sha256": "30692f71cbfad689f23c774415dad7268a86d2fb0ce9a33de14d7ce743b73ee1",
+          "key": "5c75a9976a253dc5e7b99e89cae0129d5b272da1fc8afac704f5c60f95540cf2"
+        }
+      }
+    },
+    {
+      "id": "fx/rain-storm",
+      "name": "Rainstorm",
+      "category": "fx",
+      "kind": "effect",
+      "description": "Heavy wind-blown downpour with splashes and soaked surfaces around the node.",
+      "tags": [
+        "rain",
+        "storm",
+        "downpour",
+        "weather",
+        "wind",
+        "wet",
+        "outdoor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "weather",
+          "seed": 0,
+          "params": {
+            "preset": "storm"
+          }
+        }
+      },
+      "build": {
+        "sha256": "e47aea50d61e54df5e5745d1569f85c93d9774ebdea2de8411d9e0f8c785fb35",
+        "bytes": 119,
+        "pivot": "none",
+        "weather": {
+          "rain": {
+            "area": [
+              24.0,
+              24.0
+            ],
+            "intensity": 2.0,
+            "wet": 1.0,
+            "wind": [
+              3.5,
+              0.0,
+              1.0
+            ]
+          }
+        },
+        "params": {
+          "area": 24.0,
+          "preset": "storm"
+        },
+        "thumbnail": {
+          "file": "rain-storm.png",
+          "sha256": "47ee7d9c6001762176a87d64932e96b70e4ec5be486c0be75c68f83392461124",
+          "key": "814a83d43d8edc6e52036d9155b6bec004aef123b18eb29567c3c74cbe14cc1a"
+        }
+      }
+    },
+    {
+      "id": "fx/snow",
+      "name": "Snowfall",
+      "category": "fx",
+      "kind": "effect",
+      "description": "Steady drifting snowfall over the area around the node.",
+      "tags": [
+        "snow",
+        "snowfall",
+        "weather",
+        "winter",
+        "flakes",
+        "cold",
+        "outdoor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+      "source": {
+        "procedural": {
+          "generator": "weather",
+          "seed": 0,
+          "params": {
+            "preset": "snow"
+          }
+        }
+      },
+      "build": {
+        "sha256": "2350d56102b24b63e1cc8838d8bca4bd5a3a736942789cdc60ee5d673ec54463",
+        "bytes": 109,
+        "pivot": "none",
+        "weather": {
+          "snow": {
+            "area": [
+              24.0,
+              24.0
+            ],
+            "intensity": 1.0,
+            "wind": [
+              0.4,
+              0.0,
+              0.2
+            ]
+          }
+        },
+        "params": {
+          "area": 24.0,
+          "preset": "snow"
+        },
+        "thumbnail": {
+          "file": "snow.png",
+          "sha256": "2aa2dd99b1ed34fb3ea4627a7d96fc0d8b7ae97f7d9cb978f292c72ab43f01de",
+          "key": "a5d6fbf760db1631d3290cfc12ceb98ce5b0bd43b9491bd67f4ab82aa146840a"
+        }
+      }
+    },
+    {
+      "id": "skies/day-clear",
+      "name": "Clear day sky",
+      "category": "skies",
+      "kind": "environment",
+      "description": "Bright midday sky with a high sun and a few fair-weather clouds; sets the background, sky reflections and a matching sun and ambient light.",
+      "tags": [
+        "sky",
+        "day",
+        "sunny",
+        "clear",
+        "blue sky",
+        "daylight",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+      "source": {
+        "procedural": {
+          "generator": "sky",
+          "seed": 0,
+          "params": {
+            "preset": "day"
+          }
+        }
+      },
+      "build": {
+        "sha256": "8dafb2f7537ae1539aacb135c61709e2d63bfcdbe0bed5de32dfc9d264e5d54e",
+        "bytes": 530,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#bcd4ff",
+              "intensity": 0.42
+            }
+          },
+          {
+            "directional": {
+              "cast_shadows": true,
+              "color": "#fff3df",
+              "direction": [
+                -0.353,
+                -0.788,
+                0.504
+              ],
+              "intensity": 2.6
+            }
+          }
+        ],
+        "environment": {
+          "background": {
+            "sky": {
+              "clouds": {
+                "color": "#ffffff",
+                "coverage": 0.32,
+                "layers": 2,
+                "scale": 1.0,
+                "shade": "#aebdd2",
+                "speed": 0.004,
+                "underlight": "#f2efe8"
+              },
+              "ground": "#5a5850",
+              "haze": 0.3,
+              "horizon": "#a9cdf0",
+              "sun": {
+                "azimuth": 35.0,
+                "color": "#fff6e4",
+                "elevation": 52.0,
+                "glow": 0.35,
+                "intensity": 9.0,
+                "size": 1.4
+              },
+              "zenith": "#2a68c2"
+            }
+          },
+          "reflections": "sky"
+        },
+        "params": {
+          "azimuth": 35.0,
+          "clouds": -1.0,
+          "elevation": 52.0,
+          "preset": "day"
+        },
+        "thumbnail": {
+          "file": "day-clear.png",
+          "sha256": "740e3083952fd3950e722c3308c3418f84892a938ea9e24f9fd610c83723b245",
+          "key": "4991895df0e2ea9568ac0129bad8f28107869086e2e19f22adc63044b2ec72d9"
+        }
+      }
+    },
+    {
+      "id": "skies/dusk",
+      "name": "Dusk sky",
+      "category": "skies",
+      "kind": "environment",
+      "description": "Golden-to-violet sunset sky with a low warm sun and lit cloud undersides, plus a long, low key light.",
+      "tags": [
+        "sky",
+        "dusk",
+        "sunset",
+        "golden hour",
+        "evening",
+        "warm",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+      "source": {
+        "procedural": {
+          "generator": "sky",
+          "seed": 0,
+          "params": {
+            "preset": "dusk"
+          }
+        }
+      },
+      "build": {
+        "sha256": "17d008f68488ff5d0889b15bb6cdbfb06c8cff5484797171b6f35640f3d75042",
+        "bytes": 527,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#8c7fb0",
+              "intensity": 0.32
+            }
+          },
+          {
+            "directional": {
+              "cast_shadows": true,
+              "color": "#ffb27a",
+              "direction": [
+                -0.572,
+                -0.07,
+                0.817
+              ],
+              "intensity": 2.2
+            }
+          }
+        ],
+        "environment": {
+          "background": {
+            "sky": {
+              "clouds": {
+                "color": "#ffc9a8",
+                "coverage": 0.4,
+                "layers": 2,
+                "scale": 1.0,
+                "shade": "#5a4a6e",
+                "speed": 0.004,
+                "underlight": "#ff8a4a"
+              },
+              "ground": "#2a1f2c",
+              "haze": 0.5,
+              "horizon": "#ff8d5c",
+              "sun": {
+                "azimuth": 35.0,
+                "color": "#ffb36e",
+                "elevation": 3.0,
+                "glow": 1.3,
+                "intensity": 10.0,
+                "size": 3.0
+              },
+              "zenith": "#23285e"
+            }
+          },
+          "reflections": "sky"
+        },
+        "params": {
+          "azimuth": 35.0,
+          "clouds": -1.0,
+          "elevation": 3.0,
+          "preset": "dusk"
+        },
+        "thumbnail": {
+          "file": "dusk.png",
+          "sha256": "68dda6ae46f6b4d14e351d9fda21c857d9d8b73dc15c20ed176f510574424186",
+          "key": "b420419822fe5f6b83a41742a3dd42c340743dd93bd2308e6c99c62c605036cb"
+        }
+      }
+    },
+    {
+      "id": "skies/hdri-day-partly-cloudy",
+      "name": "Partly cloudy day (HDRI)",
+      "category": "skies",
+      "kind": "hdri",
+      "description": "Photographed midday sky over open country with scattered cumulus and a bright sun: a real-world HDRI backdrop with matching sky lighting and a sun light found from the image.",
+      "tags": [
+        "hdri",
+        "sky",
+        "day",
+        "partly cloudy",
+        "sunny",
+        "photographic",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "CC0-1.0",
+      "author": "Greg Zaal (original), Jarod Guest (sky edits), Poly Haven",
+      "source_url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "source": {
+        "download": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+          "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
+          "bytes": 5451493,
+          "width": 2048
+        }
+      },
+      "build": {
+        "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
+        "bytes": 5451493,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#dde6ff",
+              "intensity": 0.775
+            }
+          },
+          {
+            "directional": {
+              "cast_shadows": true,
+              "color": "#fcfffa",
+              "direction": [
+                0.555,
+                -0.742,
+                0.377
+              ],
+              "intensity": 2.5
+            }
+          }
+        ],
+        "environment": {
+          "reflections": "sky",
+          "sky": {
+            "clouds": null,
+            "ground": "#8893ac",
+            "haze": 0.0,
+            "horizon": "#b0b9cd",
+            "sun": null,
+            "zenith": "#bdc4d9"
+          }
+        },
+        "derived": {
+          "file": "5244534e9cf5b606-2048.png",
+          "sha256": "6b5cb94055962c8429d14db05b0852230dc214f90caa083e6452f05c065fa4ec",
+          "bytes": 1509009,
+          "width": 2048,
+          "height": 1024
+        },
+        "thumbnail": {
+          "file": "hdri-day-partly-cloudy.png",
+          "sha256": "4a3dc1db28e8119e3711a45862fc9f5bc7e29235b412ea37f21a52e8dbfb509e",
+          "key": "9d634bc31ea6d545be2c1c099ce1fda80e54f7f9c83b34c3495fbbb05d329b68"
+        }
+      }
+    },
+    {
+      "id": "skies/hdri-dusk",
+      "name": "Clear dusk (HDRI)",
+      "category": "skies",
+      "kind": "hdri",
+      "description": "Photographed clear dusk sky with the sun just down and a warm glow along the horizon: a real-world HDRI backdrop with matching sky lighting.",
+      "tags": [
+        "hdri",
+        "sky",
+        "dusk",
+        "sunset",
+        "evening",
+        "photographic",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "CC0-1.0",
+      "author": "Greg Zaal (photography), Jarod Guest (processing), Poly Haven",
+      "source_url": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+      "source": {
+        "download": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr",
+          "sha256": "440d1b5d29c79bea0985a13777642df6829e80399602a9d5f39bc20203ae6d1b",
+          "bytes": 4612798,
+          "width": 2048,
+          "exposure": -1.5
+        }
+      },
+      "build": {
+        "sha256": "440d1b5d29c79bea0985a13777642df6829e80399602a9d5f39bc20203ae6d1b",
+        "bytes": 4612798,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#ffdffe",
+              "intensity": 0.489
+            }
+          }
+        ],
+        "environment": {
+          "reflections": "sky",
+          "sky": {
+            "clouds": null,
+            "ground": "#b999a2",
+            "haze": 0.0,
+            "horizon": "#cda3a9",
+            "sun": null,
+            "zenith": "#7a83aa"
+          }
+        },
+        "derived": {
+          "file": "440d1b5d29c79bea-2048.png",
+          "sha256": "1e899db48100ca9ca391352cf19d54621ac02d4596e595dcf9c097ef49028e7a",
+          "bytes": 1182855,
+          "width": 2048,
+          "height": 1024
+        },
+        "thumbnail": {
+          "file": "hdri-dusk.png",
+          "sha256": "a0012aab41b664f0b6eea012bbfb6aff3d2af92e9c007f874279f9f5c47b5444",
+          "key": "faee554f494abd3409c68874bec3b8614c4768f363739f75be12fabfd9eb5ec2"
+        }
+      }
+    },
+    {
+      "id": "skies/hdri-night",
+      "name": "Clear night (HDRI)",
+      "category": "skies",
+      "kind": "hdri",
+      "description": "Photographed clear night sky full of stars over a dark horizon: a real-world HDRI backdrop with dim, cool sky lighting.",
+      "tags": [
+        "hdri",
+        "sky",
+        "night",
+        "stars",
+        "starry",
+        "dark",
+        "photographic",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "CC0-1.0",
+      "author": "Greg Zaal (photography), Jarod Guest (processing), Poly Haven",
+      "source_url": "https://polyhaven.com/a/qwantani_night_puresky",
+      "source": {
+        "download": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_night_puresky_2k.hdr",
+          "sha256": "d458fe7f20969d89eedbb7ae12d346abf68c86d844235696e7d70baad3e04cf0",
+          "bytes": 5461210,
+          "width": 2048,
+          "exposure": -3.0
+        }
+      },
+      "build": {
+        "sha256": "d458fe7f20969d89eedbb7ae12d346abf68c86d844235696e7d70baad3e04cf0",
+        "bytes": 5461210,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#eefffe",
+              "intensity": 0.205
+            }
+          }
+        ],
+        "environment": {
+          "reflections": "sky",
+          "sky": {
+            "clouds": null,
+            "ground": "#575d5c",
+            "haze": 0.0,
+            "horizon": "#768382",
+            "sun": null,
+            "zenith": "#454243"
+          }
+        },
+        "derived": {
+          "file": "d458fe7f20969d89-2048.png",
+          "sha256": "1f19d03576cb2d22d91677bcbf59c6e3c4f671ba056625a99af344af87457468",
+          "bytes": 1256903,
+          "width": 2048,
+          "height": 1024
+        },
+        "thumbnail": {
+          "file": "hdri-night.png",
+          "sha256": "eef662867679956f711ba6b81b6f15fb5cd5e0d5f3fd4353519aafdffa6de568",
+          "key": "17924ee8ca31753f5ff0a0e7b2e79bbf6951033293594fdf0f41a6bedfc22efd"
+        }
+      }
+    },
+    {
+      "id": "skies/hdri-overcast",
+      "name": "Overcast (HDRI)",
+      "category": "skies",
+      "kind": "hdri",
+      "description": "Photographed fully overcast sky with soft, even daylight: a real-world HDRI backdrop with matching shadow-soft sky lighting.",
+      "tags": [
+        "hdri",
+        "sky",
+        "overcast",
+        "cloudy",
+        "grey",
+        "soft light",
+        "photographic",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "CC0-1.0",
+      "author": "Greg Zaal, Poly Haven",
+      "source_url": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+      "source": {
+        "download": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_overcast_puresky_2k.hdr",
+          "sha256": "312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd",
+          "bytes": 4335717,
+          "width": 2048,
+          "exposure": -0.5
+        }
+      },
+      "build": {
+        "sha256": "312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd",
+        "bytes": 4335717,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#dfebff",
+              "intensity": 0.971
+            }
+          }
+        ],
+        "environment": {
+          "reflections": "sky",
+          "sky": {
+            "clouds": null,
+            "ground": "#b8bcc5",
+            "haze": 0.0,
+            "horizon": "#c2c8d3",
+            "sun": null,
+            "zenith": "#cfdef7"
+          }
+        },
+        "derived": {
+          "file": "312b1b04b7f10057-2048.png",
+          "sha256": "5bd9b71e669b0fca5b9b5d1d27cc046b119ed0656bb66bc5b50120368a7d61e3",
+          "bytes": 964958,
+          "width": 2048,
+          "height": 1024
+        },
+        "thumbnail": {
+          "file": "hdri-overcast.png",
+          "sha256": "a8915abe45fe2950481a6fe16bccd8eee1a0506bd270948baaa998891b01d8d9",
+          "key": "e25c6d5a996bd5339f0f72913d531c2cfc053d9691f705a0dcb1ae80be7d8eaa"
+        }
+      }
+    },
+    {
+      "id": "skies/night",
+      "name": "Night sky",
+      "category": "skies",
+      "kind": "environment",
+      "description": "Deep blue night sky with a moon, thin dark clouds and a warm city glow on the far horizon; cool moonlight and a faint ambient fill.",
+      "tags": [
+        "sky",
+        "night",
+        "moon",
+        "moonlight",
+        "dark",
+        "city glow",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+      "source": {
+        "procedural": {
+          "generator": "sky",
+          "seed": 0,
+          "params": {
+            "preset": "night"
+          }
+        }
+      },
+      "build": {
+        "sha256": "d69294372f89708251626de64991f309daa5603c7a7f001d3ab8e83e98acef9a",
+        "bytes": 618,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#3c4a78",
+              "intensity": 0.24
+            }
+          },
+          {
+            "directional": {
+              "cast_shadows": true,
+              "color": "#a9bcff",
+              "direction": [
+                -0.452,
+                -0.616,
+                0.646
+              ],
+              "intensity": 0.55
+            }
+          }
+        ],
+        "environment": {
+          "background": {
+            "sky": {
+              "clouds": {
+                "color": "#2c3550",
+                "coverage": 0.25,
+                "layers": 1,
+                "scale": 1.2,
+                "shade": "#0b1020",
+                "speed": 0.003,
+                "underlight": "#3a3040"
+              },
+              "glow": {
+                "azimuth": 215.0,
+                "color": "#ff9a52",
+                "height": 9.0,
+                "intensity": 0.5,
+                "width": 160.0
+              },
+              "ground": "#07080e",
+              "haze": 0.15,
+              "horizon": "#1f2d4e",
+              "sun": {
+                "azimuth": 35.0,
+                "color": "#dfe7ff",
+                "elevation": 38.0,
+                "glow": 0.15,
+                "intensity": 4.0,
+                "size": 1.6
+              },
+              "zenith": "#060c26"
+            }
+          },
+          "reflections": "sky"
+        },
+        "params": {
+          "azimuth": 35.0,
+          "city_glow": true,
+          "clouds": -1.0,
+          "elevation": 38.0,
+          "preset": "night"
+        },
+        "thumbnail": {
+          "file": "night.png",
+          "sha256": "1bd36727f0335b07c31e5ebcb9edb1235a49fb64daac58ba5795edd68694f8c1",
+          "key": "9d176d0ff97b1b24248e193d0792f9f7b659945970d2411cbc053cefd233d0d2"
+        }
+      }
+    },
+    {
+      "id": "skies/overcast",
+      "name": "Overcast sky",
+      "category": "skies",
+      "kind": "environment",
+      "description": "Flat grey overcast sky with full cloud cover, a soft high light and a little distance fog; even, shadow-soft daylight.",
+      "tags": [
+        "sky",
+        "overcast",
+        "cloudy",
+        "grey",
+        "soft light",
+        "gloomy",
+        "outdoor",
+        "environment"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+      "source": {
+        "procedural": {
+          "generator": "sky",
+          "seed": 0,
+          "params": {
+            "preset": "overcast"
+          }
+        }
+      },
+      "build": {
+        "sha256": "8ddcd6117d4f261c63a1f82d565d88d256b8fdccbec490fb9d9654e41d4e9199",
+        "bytes": 467,
+        "pivot": "none",
+        "lights": [
+          {
+            "ambient": {
+              "color": "#c4cad4",
+              "intensity": 0.75
+            }
+          },
+          {
+            "directional": {
+              "cast_shadows": true,
+              "color": "#e8ecf2",
+              "direction": [
+                -0.287,
+                -0.866,
+                0.41
+              ],
+              "intensity": 1.1
+            }
+          }
+        ],
+        "environment": {
+          "background": {
+            "sky": {
+              "clouds": {
+                "color": "#d6dade",
+                "coverage": 0.92,
+                "layers": 2,
+                "scale": 0.8,
+                "shade": "#8b9199",
+                "speed": 0.002,
+                "underlight": "#b8bcc2"
+              },
+              "ground": "#4b4e52",
+              "haze": 0.6,
+              "horizon": "#c6cbd0",
+              "sun": null,
+              "zenith": "#8a95a3"
+            }
+          },
+          "fog": {
+            "density": 0.012
+          },
+          "reflections": "sky"
+        },
+        "params": {
+          "azimuth": 35.0,
+          "clouds": -1.0,
+          "elevation": 60.0,
+          "preset": "overcast"
+        },
+        "thumbnail": {
+          "file": "overcast.png",
+          "sha256": "379dcbe24b84b71629db14b6d1872d816a79d5666e534a4f33ebfc058aa43e2f",
+          "key": "ea3b6494c059044e4250f3631639d2107302627c93bddf46b2b9e36d7826d8af"
         }
       }
     },

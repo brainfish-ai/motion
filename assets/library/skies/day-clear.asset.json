@@ -1,0 +1,94 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "skies/day-clear",
+  "name": "Clear day sky",
+  "category": "skies",
+  "kind": "environment",
+  "description": "Bright midday sky with a high sun and a few fair-weather clouds; sets the background, sky reflections and a matching sun and ambient light.",
+  "tags": [
+    "sky",
+    "day",
+    "sunny",
+    "clear",
+    "blue sky",
+    "daylight",
+    "outdoor",
+    "environment"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+  "source": {
+    "procedural": {
+      "generator": "sky",
+      "seed": 0,
+      "params": {
+        "preset": "day"
+      }
+    }
+  },
+  "build": {
+    "sha256": "8dafb2f7537ae1539aacb135c61709e2d63bfcdbe0bed5de32dfc9d264e5d54e",
+    "bytes": 530,
+    "pivot": "none",
+    "lights": [
+      {
+        "ambient": {
+          "color": "#bcd4ff",
+          "intensity": 0.42
+        }
+      },
+      {
+        "directional": {
+          "cast_shadows": true,
+          "color": "#fff3df",
+          "direction": [
+            -0.353,
+            -0.788,
+            0.504
+          ],
+          "intensity": 2.6
+        }
+      }
+    ],
+    "environment": {
+      "background": {
+        "sky": {
+          "clouds": {
+            "color": "#ffffff",
+            "coverage": 0.32,
+            "layers": 2,
+            "scale": 1.0,
+            "shade": "#aebdd2",
+            "speed": 0.004,
+            "underlight": "#f2efe8"
+          },
+          "ground": "#5a5850",
+          "haze": 0.3,
+          "horizon": "#a9cdf0",
+          "sun": {
+            "azimuth": 35.0,
+            "color": "#fff6e4",
+            "elevation": 52.0,
+            "glow": 0.35,
+            "intensity": 9.0,
+            "size": 1.4
+          },
+          "zenith": "#2a68c2"
+        }
+      },
+      "reflections": "sky"
+    },
+    "params": {
+      "azimuth": 35.0,
+      "clouds": -1.0,
+      "elevation": 52.0,
+      "preset": "day"
+    },
+    "thumbnail": {
+      "file": "day-clear.png",
+      "sha256": "740e3083952fd3950e722c3308c3418f84892a938ea9e24f9fd610c83723b245",
+      "key": "4991895df0e2ea9568ac0129bad8f28107869086e2e19f22adc63044b2ec72d9"
+    }
+  }
+}

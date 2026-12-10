@@ -1,0 +1,57 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/snow",
+  "name": "Snowfall",
+  "category": "fx",
+  "kind": "effect",
+  "description": "Steady drifting snowfall over the area around the node.",
+  "tags": [
+    "snow",
+    "snowfall",
+    "weather",
+    "winter",
+    "flakes",
+    "cold",
+    "outdoor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "weather",
+      "seed": 0,
+      "params": {
+        "preset": "snow"
+      }
+    }
+  },
+  "build": {
+    "sha256": "2350d56102b24b63e1cc8838d8bca4bd5a3a736942789cdc60ee5d673ec54463",
+    "bytes": 109,
+    "pivot": "none",
+    "weather": {
+      "snow": {
+        "area": [
+          24.0,
+          24.0
+        ],
+        "intensity": 1.0,
+        "wind": [
+          0.4,
+          0.0,
+          0.2
+        ]
+      }
+    },
+    "params": {
+      "area": 24.0,
+      "preset": "snow"
+    },
+    "thumbnail": {
+      "file": "snow.png",
+      "sha256": "2aa2dd99b1ed34fb3ea4627a7d96fc0d8b7ae97f7d9cb978f292c72ab43f01de",
+      "key": "a5d6fbf760db1631d3290cfc12ceb98ce5b0bd43b9491bd67f4ab82aa146840a"
+    }
+  }
+}

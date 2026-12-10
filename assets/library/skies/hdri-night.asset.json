@@ -1,0 +1,67 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "skies/hdri-night",
+  "name": "Clear night (HDRI)",
+  "category": "skies",
+  "kind": "hdri",
+  "description": "Photographed clear night sky full of stars over a dark horizon: a real-world HDRI backdrop with dim, cool sky lighting.",
+  "tags": [
+    "hdri",
+    "sky",
+    "night",
+    "stars",
+    "starry",
+    "dark",
+    "photographic",
+    "outdoor",
+    "environment"
+  ],
+  "licence": "CC0-1.0",
+  "author": "Greg Zaal (photography), Jarod Guest (processing), Poly Haven",
+  "source_url": "https://polyhaven.com/a/qwantani_night_puresky",
+  "source": {
+    "download": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_night_puresky_2k.hdr",
+      "sha256": "d458fe7f20969d89eedbb7ae12d346abf68c86d844235696e7d70baad3e04cf0",
+      "bytes": 5461210,
+      "width": 2048,
+      "exposure": -3.0
+    }
+  },
+  "build": {
+    "sha256": "d458fe7f20969d89eedbb7ae12d346abf68c86d844235696e7d70baad3e04cf0",
+    "bytes": 5461210,
+    "pivot": "none",
+    "lights": [
+      {
+        "ambient": {
+          "color": "#eefffe",
+          "intensity": 0.205
+        }
+      }
+    ],
+    "environment": {
+      "reflections": "sky",
+      "sky": {
+        "clouds": null,
+        "ground": "#575d5c",
+        "haze": 0.0,
+        "horizon": "#768382",
+        "sun": null,
+        "zenith": "#454243"
+      }
+    },
+    "derived": {
+      "file": "d458fe7f20969d89-2048.png",
+      "sha256": "1f19d03576cb2d22d91677bcbf59c6e3c4f671ba056625a99af344af87457468",
+      "bytes": 1256903,
+      "width": 2048,
+      "height": 1024
+    },
+    "thumbnail": {
+      "file": "hdri-night.png",
+      "sha256": "eef662867679956f711ba6b81b6f15fb5cd5e0d5f3fd4353519aafdffa6de568",
+      "key": "17924ee8ca31753f5ff0a0e7b2e79bbf6951033293594fdf0f41a6bedfc22efd"
+    }
+  }
+}
