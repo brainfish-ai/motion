@@ -1,0 +1,131 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/van",
+  "name": "Delivery van",
+  "category": "street",
+  "kind": "model",
+  "description": "Tall panel van for deliveries and traders; tint the paint.",
+  "tags": [
+    "van",
+    "delivery",
+    "vehicle",
+    "commercial",
+    "traffic",
+    "road",
+    "parked"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "car",
+      "seed": 0,
+      "params": {
+        "body": "van"
+      }
+    }
+  },
+  "build": {
+    "sha256": "59a49b118f74dcf1a0fb24e61fcf80b1592e4adc6a96d08e7c4bca7fd67d4687",
+    "bytes": 69792,
+    "pivot": "ground_center",
+    "size": [
+      4.98,
+      2.015,
+      2.23
+    ],
+    "bounds": {
+      "min": [
+        -2.49,
+        0.0,
+        -1.115
+      ],
+      "max": [
+        2.49,
+        2.015,
+        1.115
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 3608,
+        "vertices": 3546,
+        "bytes": 69792,
+        "sha256": "59a49b118f74dcf1a0fb24e61fcf80b1592e4adc6a96d08e7c4bca7fd67d4687"
+      },
+      {
+        "level": 1,
+        "triangles": 2768,
+        "vertices": 2706,
+        "bytes": 54672,
+        "sha256": "defeee302bdeb6a36707ffd791951231930109b87e694b2fd527cdfec11f6591"
+      }
+    ],
+    "materials": {
+      "chrome": {
+        "material": {
+          "color": "#c9ccd0",
+          "metalness": 1.0,
+          "roughness": 0.15
+        }
+      },
+      "glass": {
+        "material": {
+          "color": "#141a20",
+          "metalness": 0.6,
+          "roughness": 0.05
+        }
+      },
+      "lamp_front": {
+        "material": {
+          "color": "#fffaf0",
+          "emissive": "#fff4dc",
+          "emissive_intensity": 2.0,
+          "roughness": 0.4
+        }
+      },
+      "lamp_rear": {
+        "material": {
+          "color": "#5a0d0d",
+          "emissive": "#ff2a1a",
+          "emissive_intensity": 1.2,
+          "roughness": 0.4
+        }
+      },
+      "paint": {
+        "tint": true,
+        "material": {
+          "clearcoat": 1.0,
+          "clearcoat_roughness": 0.08,
+          "color": "#6d1f24",
+          "metalness": 0.5,
+          "roughness": 0.3
+        }
+      },
+      "rubber": {
+        "material": {
+          "color": "#131313",
+          "metalness": 0.0,
+          "roughness": 0.85
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#1d1f22",
+          "metalness": 0.1,
+          "roughness": 0.6
+        }
+      }
+    },
+    "params": {
+      "body": "van"
+    },
+    "thumbnail": {
+      "file": "van.png",
+      "sha256": "ec8c26dbf95841bc51958d4ba479e90e140925a442b41724a4f86230ce399468",
+      "key": "5b926f900738dd5656d712e2dddab59845d2a52aee970bb0ab7e11fbad3a416f"
+    }
+  }
+}

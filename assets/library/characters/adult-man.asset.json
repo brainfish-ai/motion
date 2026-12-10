@@ -1,0 +1,170 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "characters/adult-man",
+  "name": "Adult man",
+  "category": "characters",
+  "kind": "character",
+  "description": "Rigged adult man in a long-sleeved shirt and trousers with short hair. Humanoid joints, so every library clip (idle, walk, run, wave, sit, ...) plays on it; idles by default. Tint the shirt.",
+  "tags": [
+    "character",
+    "person",
+    "human",
+    "man",
+    "adult",
+    "rigged",
+    "animated",
+    "pedestrian",
+    "walk"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+  "source": {
+    "procedural": {
+      "generator": "humanoid",
+      "seed": 0,
+      "params": {
+        "bottom_color": "#2c3340",
+        "figure": "male",
+        "hair": "short",
+        "hair_color": "#2b1d14",
+        "outfit": "trousers",
+        "skin": "#c58c6a",
+        "sleeves": "long",
+        "top_color": "#3f6e8c"
+      }
+    }
+  },
+  "build": {
+    "sha256": "5fbb2163ab6328667734e4fb11763bf2cb78c6fe7ae745e7bf2759db9bc9660b",
+    "bytes": 127516,
+    "pivot": "ground_center",
+    "size": [
+      0.853,
+      1.762,
+      0.384
+    ],
+    "bounds": {
+      "min": [
+        -0.427,
+        0.0,
+        -0.166
+      ],
+      "max": [
+        0.427,
+        1.762,
+        0.218
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 5592,
+        "vertices": 3518,
+        "bytes": 127516,
+        "sha256": "5fbb2163ab6328667734e4fb11763bf2cb78c6fe7ae745e7bf2759db9bc9660b"
+      },
+      {
+        "level": 1,
+        "triangles": 3048,
+        "vertices": 2094,
+        "bytes": 78052,
+        "sha256": "9df9b01b60a61972170e34998894301bfe2e7bbc091ee3a874bba4d9641e8360"
+      }
+    ],
+    "materials": {
+      "bottom": {
+        "material": {
+          "color": "#2c3340",
+          "roughness": 0.85,
+          "sheen": 0.2
+        }
+      },
+      "eyes": {
+        "material": {
+          "color": "#141414",
+          "metalness": 0.0,
+          "roughness": 0.2
+        }
+      },
+      "hair": {
+        "material": {
+          "color": "#2b1d14",
+          "roughness": 0.55,
+          "sheen": 0.5
+        }
+      },
+      "shoes": {
+        "material": {
+          "color": "#1d1b1a",
+          "metalness": 0.0,
+          "roughness": 0.5
+        }
+      },
+      "skin": {
+        "material": {
+          "color": "#c58c6a",
+          "roughness": 0.6,
+          "sheen": 0.2
+        }
+      },
+      "top": {
+        "tint": true,
+        "material": {
+          "color": "#3f6e8c",
+          "roughness": 0.8,
+          "sheen": 0.3
+        }
+      }
+    },
+    "rig": {
+      "skeleton": "humanoid",
+      "joints": 21,
+      "humanoid": {
+        "chest": "Chest",
+        "head": "Head",
+        "hips": "Hips",
+        "left_foot": "LeftFoot",
+        "left_hand": "LeftHand",
+        "left_lower_arm": "LeftLowerArm",
+        "left_lower_leg": "LeftLowerLeg",
+        "left_shoulder": "LeftShoulder",
+        "left_toes": "LeftToes",
+        "left_upper_arm": "LeftUpperArm",
+        "left_upper_leg": "LeftUpperLeg",
+        "neck": "Neck",
+        "right_foot": "RightFoot",
+        "right_hand": "RightHand",
+        "right_lower_arm": "RightLowerArm",
+        "right_lower_leg": "RightLowerLeg",
+        "right_shoulder": "RightShoulder",
+        "right_toes": "RightToes",
+        "right_upper_arm": "RightUpperArm",
+        "right_upper_leg": "RightUpperLeg",
+        "spine": "Spine"
+      },
+      "default_clip": "library:idle"
+    },
+    "params": {
+      "bottom_color": "#2c3340",
+      "build": 1.0,
+      "child": false,
+      "clip": "library:idle",
+      "figure": "male",
+      "hair": "short",
+      "hair_color": "#2b1d14",
+      "heads": 7.4,
+      "height": 1.75,
+      "outfit": "trousers",
+      "shoe_color": "#1d1b1a",
+      "skin": "#c58c6a",
+      "sleeves": "long",
+      "top_color": "#3f6e8c"
+    },
+    "thumbnail": {
+      "file": "adult-man.png",
+      "sha256": "4d1e2c114e1ad0a59fe8e234a06a60462972a1fc135c8e822e7bed634176f7d4",
+      "key": "1283ea2949ba15e17d1cddb0836b4f6c381d0e84cf4912939cd31260a2daaf8e"
+    }
+  }
+}

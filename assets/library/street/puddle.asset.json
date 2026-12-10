@@ -1,0 +1,83 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/puddle",
+  "name": "Puddle",
+  "category": "street",
+  "kind": "model",
+  "description": "Irregular rain puddle, a thin mirror-like patch that catches street lights at night.",
+  "tags": [
+    "puddle",
+    "water",
+    "rain",
+    "wet",
+    "reflection",
+    "night",
+    "ground"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "puddle",
+      "seed": 0
+    }
+  },
+  "build": {
+    "sha256": "49a855d90dee7762ed0bd90de3592c6d4d222b2d71b1ffbd6e8a95620afd81f6",
+    "bytes": 4864,
+    "pivot": "ground_center",
+    "size": [
+      1.029,
+      0.004,
+      0.754
+    ],
+    "bounds": {
+      "min": [
+        -0.515,
+        0.0,
+        -0.377
+      ],
+      "max": [
+        0.515,
+        0.004,
+        0.377
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 156,
+        "vertices": 240,
+        "bytes": 4864,
+        "sha256": "49a855d90dee7762ed0bd90de3592c6d4d222b2d71b1ffbd6e8a95620afd81f6"
+      },
+      {
+        "level": 1,
+        "triangles": 76,
+        "vertices": 120,
+        "bytes": 2940,
+        "sha256": "b92a4c8bea1ea618ca92e7655aa217fb144c483d4db6d1d491580235908fee64"
+      }
+    ],
+    "materials": {
+      "water": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1a1f24",
+          "metalness": 0.0,
+          "roughness": 0.02,
+          "specular": 1.0
+        }
+      }
+    },
+    "params": {
+      "size": 1.4
+    },
+    "thumbnail": {
+      "file": "puddle.png",
+      "sha256": "9de95034dc83a6e5f5b083f4f99cb96cef966be313bcf2296ae58d35ad6e4c2a",
+      "key": "4a8807d2683acc950a3afccd5eca5e0724859ebae47fd562c4a38df110781c4a"
+    }
+  }
+}

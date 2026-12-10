@@ -1,0 +1,3061 @@
+{
+  "$schema": "../../schema/asset-index.schema.json",
+  "version": 1,
+  "generated_by": "motion-sdk assets build",
+  "count": 27,
+  "by_category": {
+    "characters": 4,
+    "street": 23
+  },
+  "by_source": {
+    "procedural": 27
+  },
+  "by_licence": {
+    "MIT OR Apache-2.0": 27
+  },
+  "assets": [
+    {
+      "id": "characters/adult-man",
+      "name": "Adult man",
+      "category": "characters",
+      "kind": "character",
+      "description": "Rigged adult man in a long-sleeved shirt and trousers with short hair. Humanoid joints, so every library clip (idle, walk, run, wave, sit, ...) plays on it; idles by default. Tint the shirt.",
+      "tags": [
+        "character",
+        "person",
+        "human",
+        "man",
+        "adult",
+        "rigged",
+        "animated",
+        "pedestrian",
+        "walk"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+      "source": {
+        "procedural": {
+          "generator": "humanoid",
+          "seed": 0,
+          "params": {
+            "bottom_color": "#2c3340",
+            "figure": "male",
+            "hair": "short",
+            "hair_color": "#2b1d14",
+            "outfit": "trousers",
+            "skin": "#c58c6a",
+            "sleeves": "long",
+            "top_color": "#3f6e8c"
+          }
+        }
+      },
+      "build": {
+        "sha256": "5fbb2163ab6328667734e4fb11763bf2cb78c6fe7ae745e7bf2759db9bc9660b",
+        "bytes": 127516,
+        "pivot": "ground_center",
+        "size": [
+          0.853,
+          1.762,
+          0.384
+        ],
+        "bounds": {
+          "min": [
+            -0.427,
+            0.0,
+            -0.166
+          ],
+          "max": [
+            0.427,
+            1.762,
+            0.218
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 5592,
+            "vertices": 3518,
+            "bytes": 127516,
+            "sha256": "5fbb2163ab6328667734e4fb11763bf2cb78c6fe7ae745e7bf2759db9bc9660b"
+          },
+          {
+            "level": 1,
+            "triangles": 3048,
+            "vertices": 2094,
+            "bytes": 78052,
+            "sha256": "9df9b01b60a61972170e34998894301bfe2e7bbc091ee3a874bba4d9641e8360"
+          }
+        ],
+        "materials": {
+          "bottom": {
+            "material": {
+              "color": "#2c3340",
+              "roughness": 0.85,
+              "sheen": 0.2
+            }
+          },
+          "eyes": {
+            "material": {
+              "color": "#141414",
+              "metalness": 0.0,
+              "roughness": 0.2
+            }
+          },
+          "hair": {
+            "material": {
+              "color": "#2b1d14",
+              "roughness": 0.55,
+              "sheen": 0.5
+            }
+          },
+          "shoes": {
+            "material": {
+              "color": "#1d1b1a",
+              "metalness": 0.0,
+              "roughness": 0.5
+            }
+          },
+          "skin": {
+            "material": {
+              "color": "#c58c6a",
+              "roughness": 0.6,
+              "sheen": 0.2
+            }
+          },
+          "top": {
+            "tint": true,
+            "material": {
+              "color": "#3f6e8c",
+              "roughness": 0.8,
+              "sheen": 0.3
+            }
+          }
+        },
+        "rig": {
+          "skeleton": "humanoid",
+          "joints": 21,
+          "humanoid": {
+            "chest": "Chest",
+            "head": "Head",
+            "hips": "Hips",
+            "left_foot": "LeftFoot",
+            "left_hand": "LeftHand",
+            "left_lower_arm": "LeftLowerArm",
+            "left_lower_leg": "LeftLowerLeg",
+            "left_shoulder": "LeftShoulder",
+            "left_toes": "LeftToes",
+            "left_upper_arm": "LeftUpperArm",
+            "left_upper_leg": "LeftUpperLeg",
+            "neck": "Neck",
+            "right_foot": "RightFoot",
+            "right_hand": "RightHand",
+            "right_lower_arm": "RightLowerArm",
+            "right_lower_leg": "RightLowerLeg",
+            "right_shoulder": "RightShoulder",
+            "right_toes": "RightToes",
+            "right_upper_arm": "RightUpperArm",
+            "right_upper_leg": "RightUpperLeg",
+            "spine": "Spine"
+          },
+          "default_clip": "library:idle"
+        },
+        "params": {
+          "bottom_color": "#2c3340",
+          "build": 1.0,
+          "child": false,
+          "clip": "library:idle",
+          "figure": "male",
+          "hair": "short",
+          "hair_color": "#2b1d14",
+          "heads": 7.4,
+          "height": 1.75,
+          "outfit": "trousers",
+          "shoe_color": "#1d1b1a",
+          "skin": "#c58c6a",
+          "sleeves": "long",
+          "top_color": "#3f6e8c"
+        },
+        "thumbnail": {
+          "file": "adult-man.png",
+          "sha256": "4d1e2c114e1ad0a59fe8e234a06a60462972a1fc135c8e822e7bed634176f7d4",
+          "key": "1283ea2949ba15e17d1cddb0836b4f6c381d0e84cf4912939cd31260a2daaf8e"
+        }
+      }
+    },
+    {
+      "id": "characters/adult-woman",
+      "name": "Adult woman",
+      "category": "characters",
+      "kind": "character",
+      "description": "Rigged adult woman in a short-sleeved top and a skirt with long hair. Humanoid joints, so every library clip plays on it; idles by default. Tint the top.",
+      "tags": [
+        "character",
+        "person",
+        "human",
+        "woman",
+        "adult",
+        "rigged",
+        "animated",
+        "pedestrian",
+        "walk"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+      "source": {
+        "procedural": {
+          "generator": "humanoid",
+          "seed": 0,
+          "params": {
+            "bottom_color": "#33302e",
+            "figure": "female",
+            "hair": "long",
+            "hair_color": "#5a3520",
+            "height": 1.66,
+            "outfit": "skirt",
+            "skin": "#e0ac8a",
+            "sleeves": "short",
+            "top_color": "#a0463c"
+          }
+        }
+      },
+      "build": {
+        "sha256": "e696b78bea633b15fed52bdab5ec6324bc68f665104df9685503c36d6a0fb52d",
+        "bytes": 143620,
+        "pivot": "ground_center",
+        "size": [
+          0.809,
+          1.671,
+          0.505
+        ],
+        "bounds": {
+          "min": [
+            -0.405,
+            0.0,
+            -0.252
+          ],
+          "max": [
+            0.405,
+            1.671,
+            0.252
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 6284,
+            "vertices": 4014,
+            "bytes": 143620,
+            "sha256": "e696b78bea633b15fed52bdab5ec6324bc68f665104df9685503c36d6a0fb52d"
+          },
+          {
+            "level": 1,
+            "triangles": 3564,
+            "vertices": 2470,
+            "bytes": 90224,
+            "sha256": "699de98d0489b8de45dda5bac2b1f0912f1a3aa43a09f9529d0e2370f2c15e36"
+          }
+        ],
+        "materials": {
+          "bottom": {
+            "material": {
+              "color": "#33302e",
+              "roughness": 0.85,
+              "sheen": 0.2
+            }
+          },
+          "eyes": {
+            "material": {
+              "color": "#141414",
+              "metalness": 0.0,
+              "roughness": 0.2
+            }
+          },
+          "hair": {
+            "material": {
+              "color": "#5a3520",
+              "roughness": 0.55,
+              "sheen": 0.5
+            }
+          },
+          "shoes": {
+            "material": {
+              "color": "#1d1b1a",
+              "metalness": 0.0,
+              "roughness": 0.5
+            }
+          },
+          "skin": {
+            "material": {
+              "color": "#e0ac8a",
+              "roughness": 0.6,
+              "sheen": 0.2
+            }
+          },
+          "top": {
+            "tint": true,
+            "material": {
+              "color": "#a0463c",
+              "roughness": 0.8,
+              "sheen": 0.3
+            }
+          }
+        },
+        "rig": {
+          "skeleton": "humanoid",
+          "joints": 21,
+          "humanoid": {
+            "chest": "Chest",
+            "head": "Head",
+            "hips": "Hips",
+            "left_foot": "LeftFoot",
+            "left_hand": "LeftHand",
+            "left_lower_arm": "LeftLowerArm",
+            "left_lower_leg": "LeftLowerLeg",
+            "left_shoulder": "LeftShoulder",
+            "left_toes": "LeftToes",
+            "left_upper_arm": "LeftUpperArm",
+            "left_upper_leg": "LeftUpperLeg",
+            "neck": "Neck",
+            "right_foot": "RightFoot",
+            "right_hand": "RightHand",
+            "right_lower_arm": "RightLowerArm",
+            "right_lower_leg": "RightLowerLeg",
+            "right_shoulder": "RightShoulder",
+            "right_toes": "RightToes",
+            "right_upper_arm": "RightUpperArm",
+            "right_upper_leg": "RightUpperLeg",
+            "spine": "Spine"
+          },
+          "default_clip": "library:idle"
+        },
+        "params": {
+          "bottom_color": "#33302e",
+          "build": 1.0,
+          "child": false,
+          "clip": "library:idle",
+          "figure": "female",
+          "hair": "long",
+          "hair_color": "#5a3520",
+          "heads": 7.4,
+          "height": 1.66,
+          "outfit": "skirt",
+          "shoe_color": "#1d1b1a",
+          "skin": "#e0ac8a",
+          "sleeves": "short",
+          "top_color": "#a0463c"
+        },
+        "thumbnail": {
+          "file": "adult-woman.png",
+          "sha256": "7252ac1d2109701c2666d3db3e516e69f445c26567558b6e3461ac2c9781fab1",
+          "key": "aa23281bed7c3f14e96238ac03efcc0ec9acca2340709e97d7f8a5900a5bb7bc"
+        }
+      }
+    },
+    {
+      "id": "characters/child-boy",
+      "name": "Child, boy",
+      "category": "characters",
+      "kind": "character",
+      "description": "Rigged child with child proportions (a larger head for the body), a T-shirt, shorts and short hair. Plays every library clip; idles by default. Tint the T-shirt.",
+      "tags": [
+        "character",
+        "person",
+        "human",
+        "child",
+        "kid",
+        "boy",
+        "rigged",
+        "animated",
+        "family"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+      "source": {
+        "procedural": {
+          "generator": "humanoid",
+          "seed": 0,
+          "params": {
+            "bottom_color": "#3a4a6a",
+            "child": true,
+            "figure": "male",
+            "hair": "short",
+            "hair_color": "#1a1410",
+            "height": 1.25,
+            "outfit": "shorts",
+            "skin": "#a8714f",
+            "sleeves": "short",
+            "top_color": "#e0a030"
+          }
+        }
+      },
+      "build": {
+        "sha256": "5218559f045d839b97cd987f329cec0070a92b367b01c06b8a7c9f5bbdb5d1da",
+        "bytes": 137348,
+        "pivot": "ground_center",
+        "size": [
+          0.609,
+          1.261,
+          0.274
+        ],
+        "bounds": {
+          "min": [
+            -0.305,
+            0.0,
+            -0.119
+          ],
+          "max": [
+            0.305,
+            1.261,
+            0.156
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 5976,
+            "vertices": 3832,
+            "bytes": 137348,
+            "sha256": "5218559f045d839b97cd987f329cec0070a92b367b01c06b8a7c9f5bbdb5d1da"
+          },
+          {
+            "level": 1,
+            "triangles": 3240,
+            "vertices": 2264,
+            "bytes": 83272,
+            "sha256": "b639b70ceb2409c80b33eb9b808a64e6ce8186f6bd9e807c0cd217053bdb383b"
+          }
+        ],
+        "materials": {
+          "bottom": {
+            "material": {
+              "color": "#3a4a6a",
+              "roughness": 0.85,
+              "sheen": 0.2
+            }
+          },
+          "eyes": {
+            "material": {
+              "color": "#141414",
+              "metalness": 0.0,
+              "roughness": 0.2
+            }
+          },
+          "hair": {
+            "material": {
+              "color": "#1a1410",
+              "roughness": 0.55,
+              "sheen": 0.5
+            }
+          },
+          "shoes": {
+            "material": {
+              "color": "#1d1b1a",
+              "metalness": 0.0,
+              "roughness": 0.5
+            }
+          },
+          "skin": {
+            "material": {
+              "color": "#a8714f",
+              "roughness": 0.6,
+              "sheen": 0.2
+            }
+          },
+          "top": {
+            "tint": true,
+            "material": {
+              "color": "#e0a030",
+              "roughness": 0.8,
+              "sheen": 0.3
+            }
+          }
+        },
+        "rig": {
+          "skeleton": "humanoid",
+          "joints": 21,
+          "humanoid": {
+            "chest": "Chest",
+            "head": "Head",
+            "hips": "Hips",
+            "left_foot": "LeftFoot",
+            "left_hand": "LeftHand",
+            "left_lower_arm": "LeftLowerArm",
+            "left_lower_leg": "LeftLowerLeg",
+            "left_shoulder": "LeftShoulder",
+            "left_toes": "LeftToes",
+            "left_upper_arm": "LeftUpperArm",
+            "left_upper_leg": "LeftUpperLeg",
+            "neck": "Neck",
+            "right_foot": "RightFoot",
+            "right_hand": "RightHand",
+            "right_lower_arm": "RightLowerArm",
+            "right_lower_leg": "RightLowerLeg",
+            "right_shoulder": "RightShoulder",
+            "right_toes": "RightToes",
+            "right_upper_arm": "RightUpperArm",
+            "right_upper_leg": "RightUpperLeg",
+            "spine": "Spine"
+          },
+          "default_clip": "library:idle"
+        },
+        "params": {
+          "bottom_color": "#3a4a6a",
+          "build": 1.0,
+          "child": true,
+          "clip": "library:idle",
+          "figure": "male",
+          "hair": "short",
+          "hair_color": "#1a1410",
+          "heads": 5.8,
+          "height": 1.25,
+          "outfit": "shorts",
+          "shoe_color": "#1d1b1a",
+          "skin": "#a8714f",
+          "sleeves": "short",
+          "top_color": "#e0a030"
+        },
+        "thumbnail": {
+          "file": "child-boy.png",
+          "sha256": "5f62b533c717d05ee41e074aace2de475b951d3e58de5c59f20796c4a33240bd",
+          "key": "0aab791e191652df1be74d919820e19a5c39d3927d4cf081130107a31779ec16"
+        }
+      }
+    },
+    {
+      "id": "characters/child-girl",
+      "name": "Child, girl",
+      "category": "characters",
+      "kind": "character",
+      "description": "Rigged child with child proportions, a long-sleeved top, a skirt and a ponytail. Plays every library clip; idles by default. Tint the top.",
+      "tags": [
+        "character",
+        "person",
+        "human",
+        "child",
+        "kid",
+        "girl",
+        "rigged",
+        "animated",
+        "family"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+      "source": {
+        "procedural": {
+          "generator": "humanoid",
+          "seed": 0,
+          "params": {
+            "bottom_color": "#6b3550",
+            "child": true,
+            "figure": "female",
+            "hair": "ponytail",
+            "hair_color": "#a8682a",
+            "height": 1.2,
+            "outfit": "skirt",
+            "skin": "#f0c4a4",
+            "sleeves": "long",
+            "top_color": "#6c8f4e"
+          }
+        }
+      },
+      "build": {
+        "sha256": "50d82f5adda64c084f87974c8f59ac7c7627e18b9a811202678e4ffab96b291f",
+        "bytes": 137152,
+        "pivot": "ground_center",
+        "size": [
+          0.585,
+          1.21,
+          0.365
+        ],
+        "bounds": {
+          "min": [
+            -0.292,
+            0.0,
+            -0.182
+          ],
+          "max": [
+            0.292,
+            1.21,
+            0.182
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 6016,
+            "vertices": 3813,
+            "bytes": 137152,
+            "sha256": "50d82f5adda64c084f87974c8f59ac7c7627e18b9a811202678e4ffab96b291f"
+          },
+          {
+            "level": 1,
+            "triangles": 3280,
+            "vertices": 2261,
+            "bytes": 83468,
+            "sha256": "f247d71a056cb037864361d95a345b45f42d98cfeaf321b302ad718ec39b194c"
+          }
+        ],
+        "materials": {
+          "bottom": {
+            "material": {
+              "color": "#6b3550",
+              "roughness": 0.85,
+              "sheen": 0.2
+            }
+          },
+          "eyes": {
+            "material": {
+              "color": "#141414",
+              "metalness": 0.0,
+              "roughness": 0.2
+            }
+          },
+          "hair": {
+            "material": {
+              "color": "#a8682a",
+              "roughness": 0.55,
+              "sheen": 0.5
+            }
+          },
+          "shoes": {
+            "material": {
+              "color": "#1d1b1a",
+              "metalness": 0.0,
+              "roughness": 0.5
+            }
+          },
+          "skin": {
+            "material": {
+              "color": "#f0c4a4",
+              "roughness": 0.6,
+              "sheen": 0.2
+            }
+          },
+          "top": {
+            "tint": true,
+            "material": {
+              "color": "#6c8f4e",
+              "roughness": 0.8,
+              "sheen": 0.3
+            }
+          }
+        },
+        "rig": {
+          "skeleton": "humanoid",
+          "joints": 21,
+          "humanoid": {
+            "chest": "Chest",
+            "head": "Head",
+            "hips": "Hips",
+            "left_foot": "LeftFoot",
+            "left_hand": "LeftHand",
+            "left_lower_arm": "LeftLowerArm",
+            "left_lower_leg": "LeftLowerLeg",
+            "left_shoulder": "LeftShoulder",
+            "left_toes": "LeftToes",
+            "left_upper_arm": "LeftUpperArm",
+            "left_upper_leg": "LeftUpperLeg",
+            "neck": "Neck",
+            "right_foot": "RightFoot",
+            "right_hand": "RightHand",
+            "right_lower_arm": "RightLowerArm",
+            "right_lower_leg": "RightLowerLeg",
+            "right_shoulder": "RightShoulder",
+            "right_toes": "RightToes",
+            "right_upper_arm": "RightUpperArm",
+            "right_upper_leg": "RightUpperLeg",
+            "spine": "Spine"
+          },
+          "default_clip": "library:idle"
+        },
+        "params": {
+          "bottom_color": "#6b3550",
+          "build": 1.0,
+          "child": true,
+          "clip": "library:idle",
+          "figure": "female",
+          "hair": "ponytail",
+          "hair_color": "#a8682a",
+          "heads": 5.8,
+          "height": 1.2,
+          "outfit": "skirt",
+          "shoe_color": "#1d1b1a",
+          "skin": "#f0c4a4",
+          "sleeves": "long",
+          "top_color": "#6c8f4e"
+        },
+        "thumbnail": {
+          "file": "child-girl.png",
+          "sha256": "5dfe879716a5fbc84fa1b25efbf9adc2a06f3e7bac66a372e627bc2c40ca8f27",
+          "key": "991294d4f3cc47c1a25fdb52d0e6c339ccaa2e5d504ea862c3135d192f09d0f8"
+        }
+      }
+    },
+    {
+      "id": "street/awning-striped",
+      "name": "Striped awning",
+      "category": "street",
+      "kind": "model",
+      "description": "Striped canvas shop awning on an iron frame with a scalloped valance; tint the dark stripes.",
+      "tags": [
+        "awning",
+        "canopy",
+        "shop",
+        "cafe",
+        "storefront",
+        "canvas",
+        "stripes"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "awning",
+          "seed": 0
+        }
+      },
+      "build": {
+        "sha256": "554aefbec950086a62b9e994eb20285fe6b81bb6ed47293ac90af18e220f28bc",
+        "bytes": 15476,
+        "pivot": "ground_center",
+        "size": [
+          3.0,
+          0.88,
+          1.25
+        ],
+        "bounds": {
+          "min": [
+            -1.5,
+            0.0,
+            -0.625
+          ],
+          "max": [
+            1.5,
+            0.88,
+            0.625
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 488,
+            "vertices": 832,
+            "bytes": 15476,
+            "sha256": "554aefbec950086a62b9e994eb20285fe6b81bb6ed47293ac90af18e220f28bc"
+          },
+          {
+            "level": 1,
+            "triangles": 368,
+            "vertices": 592,
+            "bytes": 11868,
+            "sha256": "7b5b9d6b51fe3ae7e3f03dfbb671bdc645e3b85f0481c09725e3a016d9116f4b"
+          }
+        ],
+        "materials": {
+          "canvas": {
+            "tint": true,
+            "material": {
+              "color": "#1f5e4a",
+              "double_sided": true,
+              "roughness": 0.85,
+              "sheen": 0.4
+            }
+          },
+          "canvas_light": {
+            "material": {
+              "color": "#efe8d6",
+              "double_sided": true,
+              "roughness": 0.85,
+              "sheen": 0.4
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#202428",
+              "metalness": 0.65,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          }
+        },
+        "params": {
+          "depth": 1.2,
+          "stripes": 10,
+          "width": 3.0
+        },
+        "thumbnail": {
+          "file": "awning-striped.png",
+          "sha256": "3a84aa92ebadd8763cb03c2609a2f928cac254a6713c4676038347789fc1c72b",
+          "key": "e0224835edd6f40e5b1c6b3df31ba9bb315a715354f3e6deedd132af0d6c3aa6"
+        }
+      }
+    },
+    {
+      "id": "street/bench-concrete",
+      "name": "Concrete bench",
+      "category": "street",
+      "kind": "model",
+      "description": "Minimal concrete block bench with a slatted wooden top, for plazas and modern streetscapes.",
+      "tags": [
+        "bench",
+        "seat",
+        "concrete",
+        "modern",
+        "plaza",
+        "street furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "bench",
+          "seed": 0,
+          "params": {
+            "style": "concrete"
+          }
+        }
+      },
+      "build": {
+        "sha256": "7711d4fd9f483eb3fba579fb88df439de21ecb0863fd774baaef261c0e7fa989",
+        "bytes": 21380,
+        "pivot": "ground_center",
+        "size": [
+          1.8,
+          0.455,
+          0.45
+        ],
+        "bounds": {
+          "min": [
+            -0.9,
+            0.0,
+            -0.225
+          ],
+          "max": [
+            0.9,
+            0.455,
+            0.225
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1248,
+            "vertices": 1008,
+            "bytes": 21380,
+            "sha256": "7711d4fd9f483eb3fba579fb88df439de21ecb0863fd774baaef261c0e7fa989"
+          },
+          {
+            "level": 1,
+            "triangles": 924,
+            "vertices": 720,
+            "bytes": 15980,
+            "sha256": "055d3cb1f4027f069c619ef3ef689f917faa83159862501a890bea716dd423a2"
+          }
+        ],
+        "materials": {
+          "stone": {
+            "preset": "stucco",
+            "material": {
+              "color": "#a7a49d",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "pattern": "stucco",
+                "scale": 0.05
+              }
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#8a5a34",
+              "metalness": 0.0,
+              "roughness": 0.7
+            }
+          }
+        },
+        "params": {
+          "length": 1.8,
+          "style": "concrete"
+        },
+        "thumbnail": {
+          "file": "bench-concrete.png",
+          "sha256": "9a2582d4fadc9062dfcbacef5e8c71908f6167752174999da0c69476ef68cda7",
+          "key": "0429881dac1218bdd8b9f6cd2f5cb29b23f200a273f73031f96049e3a9b4b7f4"
+        }
+      }
+    },
+    {
+      "id": "street/bench-park",
+      "name": "Park bench",
+      "category": "street",
+      "kind": "model",
+      "description": "Classic park bench: wooden slats on curved cast-iron ends.",
+      "tags": [
+        "bench",
+        "seat",
+        "park",
+        "wood",
+        "cast iron",
+        "street furniture",
+        "garden"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "bench",
+          "seed": 0,
+          "params": {
+            "style": "park"
+          }
+        }
+      },
+      "build": {
+        "sha256": "9fc4b043e26b29466ed1621636b1c316219186d3eecd8498a59c966645c68ea8",
+        "bytes": 22944,
+        "pivot": "ground_center",
+        "size": [
+          1.8,
+          0.866,
+          0.589
+        ],
+        "bounds": {
+          "min": [
+            -0.9,
+            0.0,
+            -0.295
+          ],
+          "max": [
+            0.9,
+            0.866,
+            0.295
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1280,
+            "vertices": 1122,
+            "bytes": 22944,
+            "sha256": "9fc4b043e26b29466ed1621636b1c316219186d3eecd8498a59c966645c68ea8"
+          },
+          {
+            "level": 1,
+            "triangles": 748,
+            "vertices": 682,
+            "bytes": 14472,
+            "sha256": "b9e1653f5dec38af03ec61bde04456ededf0485f31dad9f3008f664579bffd3b"
+          }
+        ],
+        "materials": {
+          "metal": {
+            "material": {
+              "color": "#202428",
+              "metalness": 0.65,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#8a5a34",
+              "metalness": 0.0,
+              "roughness": 0.65
+            }
+          }
+        },
+        "params": {
+          "length": 1.8,
+          "style": "park"
+        },
+        "thumbnail": {
+          "file": "bench-park.png",
+          "sha256": "065e7fede935c890d267a59906f5201a4c0780d96ef1bc374c4b2337bc7ca649",
+          "key": "5cff0f7e557e19d3f992e37a67da24fe98d157382fb6c28cebed5955cc089e5c"
+        }
+      }
+    },
+    {
+      "id": "street/bicycle",
+      "name": "City bicycle",
+      "category": "street",
+      "kind": "model",
+      "description": "Step-through city bicycle with a front basket, spoked wheels, chain-ring and saddle.",
+      "tags": [
+        "bicycle",
+        "bike",
+        "cycle",
+        "vehicle",
+        "city",
+        "commute",
+        "basket"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "bicycle",
+          "seed": 0
+        }
+      },
+      "build": {
+        "sha256": "2af07ed3444bda4f51ef97639fdd22eae439b1dc1f5727e7d0aa72ab02d15827",
+        "bytes": 64676,
+        "pivot": "ground_center",
+        "size": [
+          1.724,
+          1.082,
+          0.76
+        ],
+        "bounds": {
+          "min": [
+            -0.862,
+            0.0,
+            -0.38
+          ],
+          "max": [
+            0.862,
+            1.082,
+            0.38
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3904,
+            "vertices": 3161,
+            "bytes": 64676,
+            "sha256": "2af07ed3444bda4f51ef97639fdd22eae439b1dc1f5727e7d0aa72ab02d15827"
+          },
+          {
+            "level": 1,
+            "triangles": 2008,
+            "vertices": 1833,
+            "bytes": 37360,
+            "sha256": "0342b4a6ea525e0c73b86123666d28c8bd2cfa37eabe53fccf4efbb28d24207b"
+          }
+        ],
+        "materials": {
+          "frame": {
+            "tint": true,
+            "material": {
+              "color": "#2f6f8f",
+              "metalness": 0.3,
+              "roughness": 0.35
+            }
+          },
+          "leather": {
+            "material": {
+              "color": "#4a2c1a",
+              "metalness": 0.0,
+              "roughness": 0.6
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#b9bcc0",
+              "metalness": 0.95,
+              "roughness": 0.25
+            }
+          },
+          "rubber": {
+            "material": {
+              "color": "#141414",
+              "metalness": 0.0,
+              "roughness": 0.85
+            }
+          }
+        },
+        "thumbnail": {
+          "file": "bicycle.png",
+          "sha256": "56d0dd8ec45751be08a0064156fe8c4fd9e30d528c9fc5723b0cb7e3755ac6b6",
+          "key": "ed42a94af8ea1eda97172880395972cea64ca6ee38c725d7b78034c1ae18427b"
+        }
+      }
+    },
+    {
+      "id": "street/bin-litter",
+      "name": "Litter bin",
+      "category": "street",
+      "kind": "model",
+      "description": "Round slatted wooden litter bin with iron bands and a dark liner.",
+      "tags": [
+        "bin",
+        "trash",
+        "litter",
+        "waste",
+        "rubbish",
+        "park",
+        "street furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "bin",
+          "seed": 0,
+          "params": {
+            "style": "litter"
+          }
+        }
+      },
+      "build": {
+        "sha256": "4ddf56f1940dc69b2c35fbbc4ef21738d9dcd51546c4de311a0e359d3b0064df",
+        "bytes": 22208,
+        "pivot": "ground_center",
+        "size": [
+          0.6,
+          0.87,
+          0.6
+        ],
+        "bounds": {
+          "min": [
+            -0.3,
+            0.0,
+            -0.3
+          ],
+          "max": [
+            0.3,
+            0.87,
+            0.3
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1104,
+            "vertices": 1088,
+            "bytes": 22208,
+            "sha256": "4ddf56f1940dc69b2c35fbbc4ef21738d9dcd51546c4de311a0e359d3b0064df"
+          },
+          {
+            "level": 1,
+            "triangles": 552,
+            "vertices": 560,
+            "bytes": 12552,
+            "sha256": "1d2b6e3665d680d03ad5c9aa3b8791e7268dc27f72c431b73106062b4244241f"
+          }
+        ],
+        "materials": {
+          "liner": {
+            "material": {
+              "color": "#151515",
+              "metalness": 0.2,
+              "roughness": 0.8
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#202428",
+              "metalness": 0.65,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#7a5232",
+              "metalness": 0.0,
+              "roughness": 0.7
+            }
+          }
+        },
+        "params": {
+          "style": "litter"
+        },
+        "thumbnail": {
+          "file": "bin-litter.png",
+          "sha256": "cbd0cac0671d761dd8b8dbb899ad02658cd300502320e4349f7da8d495ed62ea",
+          "key": "23cd5570bddf3a0080f413adcc99c0cf3ed160d348b2d7dd169f3d492db256a8"
+        }
+      }
+    },
+    {
+      "id": "street/bin-wheelie",
+      "name": "Wheelie bin",
+      "category": "street",
+      "kind": "model",
+      "description": "Green two-wheeled household wheelie bin with a hinged lid; tint it for recycling colours.",
+      "tags": [
+        "bin",
+        "trash",
+        "wheelie",
+        "rubbish",
+        "recycling",
+        "alley",
+        "kerbside"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "bin",
+          "seed": 0,
+          "params": {
+            "style": "wheelie"
+          }
+        }
+      },
+      "build": {
+        "sha256": "e64143969152c5f1197ce6b306178cd54c326308aff3a399d110bf07c3c9778c",
+        "bytes": 15408,
+        "pivot": "ground_center",
+        "size": [
+          0.672,
+          1.025,
+          0.805
+        ],
+        "bounds": {
+          "min": [
+            -0.336,
+            0.0,
+            -0.403
+          ],
+          "max": [
+            0.336,
+            1.025,
+            0.403
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 852,
+            "vertices": 708,
+            "bytes": 15408,
+            "sha256": "e64143969152c5f1197ce6b306178cd54c326308aff3a399d110bf07c3c9778c"
+          },
+          {
+            "level": 1,
+            "triangles": 756,
+            "vertices": 612,
+            "bytes": 13680,
+            "sha256": "7b37bc25b2cd0c04d13333c5522c40ea8f0ca9a7837ff5772971276bd5e5fcde"
+          }
+        ],
+        "materials": {
+          "body": {
+            "tint": true,
+            "material": {
+              "color": "#2f5d3a",
+              "metalness": 0.0,
+              "roughness": 0.6
+            }
+          },
+          "rubber": {
+            "material": {
+              "color": "#161616",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "params": {
+          "style": "wheelie"
+        },
+        "thumbnail": {
+          "file": "bin-wheelie.png",
+          "sha256": "ddbcdb82c3bf619b8cab8bf5ff96099249a80bdd741c7afb213ae4dba45553c9",
+          "key": "7b748dec188578bcd115f4be4f364e8bf55339caaf0fe75f3f6f80829ec4191f"
+        }
+      }
+    },
+    {
+      "id": "street/bollard-iron",
+      "name": "Iron bollard",
+      "category": "street",
+      "kind": "model",
+      "description": "Cast-iron bollard with a domed cap and collar rings, for kerbs, plazas and old-town lanes.",
+      "tags": [
+        "bollard",
+        "post",
+        "iron",
+        "pavement",
+        "old town",
+        "street furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "bollard",
+          "seed": 0,
+          "params": {
+            "style": "iron"
+          }
+        }
+      },
+      "build": {
+        "sha256": "ad4473cbbc032dc1a4a5457b89f5d6994e50020c00d714108676fe4d43936d26",
+        "bytes": 7764,
+        "pivot": "ground_center",
+        "size": [
+          0.256,
+          0.9,
+          0.26
+        ],
+        "bounds": {
+          "min": [
+            -0.128,
+            0.0,
+            -0.13
+          ],
+          "max": [
+            0.128,
+            0.9,
+            0.13
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 360,
+            "vertices": 380,
+            "bytes": 7764,
+            "sha256": "ad4473cbbc032dc1a4a5457b89f5d6994e50020c00d714108676fe4d43936d26"
+          },
+          {
+            "level": 1,
+            "triangles": 180,
+            "vertices": 200,
+            "bytes": 4524,
+            "sha256": "b4dd5454e9540e185f5e7e55ae06d6d495959fe9d508b79c0612fc6ba10e67c1"
+          }
+        ],
+        "materials": {
+          "metal": {
+            "material": {
+              "color": "#202428",
+              "metalness": 0.65,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          }
+        },
+        "params": {
+          "style": "iron"
+        },
+        "thumbnail": {
+          "file": "bollard-iron.png",
+          "sha256": "32e54ab8dcef105a5d2c7e431135a487f03dd19bd95ef773a5bb0977f2ddeca2",
+          "key": "dab6ba312ed7a714b65e29cd1db6e2d3077184cf5a03d462b1b2588fb2e75f17"
+        }
+      }
+    },
+    {
+      "id": "street/car-hatchback",
+      "name": "Hatchback",
+      "category": "street",
+      "kind": "model",
+      "description": "Compact five-door hatchback; tint the paint.",
+      "tags": [
+        "car",
+        "hatchback",
+        "compact",
+        "vehicle",
+        "traffic",
+        "road",
+        "parked"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "car",
+          "seed": 0,
+          "params": {
+            "body": "hatch"
+          }
+        }
+      },
+      "build": {
+        "sha256": "2fb484bc99b2291da2da8c9b15df9eae75b9722c48daf77be3780c36a8d8cc9a",
+        "bytes": 69784,
+        "pivot": "ground_center",
+        "size": [
+          4.08,
+          1.545,
+          2.03
+        ],
+        "bounds": {
+          "min": [
+            -2.04,
+            0.0,
+            -1.015
+          ],
+          "max": [
+            2.04,
+            1.545,
+            1.015
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3608,
+            "vertices": 3546,
+            "bytes": 69784,
+            "sha256": "2fb484bc99b2291da2da8c9b15df9eae75b9722c48daf77be3780c36a8d8cc9a"
+          },
+          {
+            "level": 1,
+            "triangles": 2768,
+            "vertices": 2706,
+            "bytes": 54660,
+            "sha256": "5d0532865cf72a8ae512511ddd1bf0292b48c15606b9d23f3f9ae91c370cf3fe"
+          }
+        ],
+        "materials": {
+          "chrome": {
+            "material": {
+              "color": "#c9ccd0",
+              "metalness": 1.0,
+              "roughness": 0.15
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#141a20",
+              "metalness": 0.6,
+              "roughness": 0.05
+            }
+          },
+          "lamp_front": {
+            "material": {
+              "color": "#fffaf0",
+              "emissive": "#fff4dc",
+              "emissive_intensity": 2.0,
+              "roughness": 0.4
+            }
+          },
+          "lamp_rear": {
+            "material": {
+              "color": "#5a0d0d",
+              "emissive": "#ff2a1a",
+              "emissive_intensity": 1.2,
+              "roughness": 0.4
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 1.0,
+              "clearcoat_roughness": 0.08,
+              "color": "#6d1f24",
+              "metalness": 0.5,
+              "roughness": 0.3
+            }
+          },
+          "rubber": {
+            "material": {
+              "color": "#131313",
+              "metalness": 0.0,
+              "roughness": 0.85
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#1d1f22",
+              "metalness": 0.1,
+              "roughness": 0.6
+            }
+          }
+        },
+        "params": {
+          "body": "hatch"
+        },
+        "thumbnail": {
+          "file": "car-hatchback.png",
+          "sha256": "4bbb52f4dfb047dfd93b61711c758e1c5831ae9d3122816ef33b1a96a31ee9a6",
+          "key": "1354f50c37074f8c46fbf71bb55429a303927b5b266cd24bcc7dfa8398e5e45b"
+        }
+      }
+    },
+    {
+      "id": "street/car-sedan",
+      "name": "Sedan",
+      "category": "street",
+      "kind": "model",
+      "description": "Four-door saloon car with glazing, chrome trim, wheels and glowing head and tail lamps; tint the paint.",
+      "tags": [
+        "car",
+        "sedan",
+        "saloon",
+        "vehicle",
+        "traffic",
+        "road",
+        "parked"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "car",
+          "seed": 0,
+          "params": {
+            "body": "sedan"
+          }
+        }
+      },
+      "build": {
+        "sha256": "291f7b7226d2c2ae680a6c2f8ed188c856651ef4fe727d681040f101a1cc1dbc",
+        "bytes": 69780,
+        "pivot": "ground_center",
+        "size": [
+          4.68,
+          1.485,
+          2.08
+        ],
+        "bounds": {
+          "min": [
+            -2.34,
+            0.0,
+            -1.04
+          ],
+          "max": [
+            2.34,
+            1.485,
+            1.04
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3608,
+            "vertices": 3546,
+            "bytes": 69780,
+            "sha256": "291f7b7226d2c2ae680a6c2f8ed188c856651ef4fe727d681040f101a1cc1dbc"
+          },
+          {
+            "level": 1,
+            "triangles": 2768,
+            "vertices": 2706,
+            "bytes": 54664,
+            "sha256": "2c7f64885fcddb176abd18a04b08ba5f956c5e18a48dc4aa4230ff76a42486de"
+          }
+        ],
+        "materials": {
+          "chrome": {
+            "material": {
+              "color": "#c9ccd0",
+              "metalness": 1.0,
+              "roughness": 0.15
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#141a20",
+              "metalness": 0.6,
+              "roughness": 0.05
+            }
+          },
+          "lamp_front": {
+            "material": {
+              "color": "#fffaf0",
+              "emissive": "#fff4dc",
+              "emissive_intensity": 2.0,
+              "roughness": 0.4
+            }
+          },
+          "lamp_rear": {
+            "material": {
+              "color": "#5a0d0d",
+              "emissive": "#ff2a1a",
+              "emissive_intensity": 1.2,
+              "roughness": 0.4
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 1.0,
+              "clearcoat_roughness": 0.08,
+              "color": "#6d1f24",
+              "metalness": 0.5,
+              "roughness": 0.3
+            }
+          },
+          "rubber": {
+            "material": {
+              "color": "#131313",
+              "metalness": 0.0,
+              "roughness": 0.85
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#1d1f22",
+              "metalness": 0.1,
+              "roughness": 0.6
+            }
+          }
+        },
+        "params": {
+          "body": "sedan"
+        },
+        "thumbnail": {
+          "file": "car-sedan.png",
+          "sha256": "f0dcc8670a9afc19b201b09df8bd47ccf8f65feea2135d39b8730806d4794d2c",
+          "key": "1c19d946bc47ea0ab3fcdccb27e4f921c8f2d9848a9e2e949f9dab0c10e0d4fe"
+        }
+      }
+    },
+    {
+      "id": "street/hydrant",
+      "name": "Fire hydrant",
+      "category": "street",
+      "kind": "model",
+      "description": "Red cast fire hydrant with three outlets and a bolted cap; tint it for other colours.",
+      "tags": [
+        "hydrant",
+        "fire",
+        "pavement",
+        "sidewalk",
+        "american",
+        "street furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "hydrant",
+          "seed": 0
+        }
+      },
+      "build": {
+        "sha256": "3c1396c2269bda0a63f84eb0576404a9745931e6fd5ba13fa4b171dc9f9ce1cd",
+        "bytes": 21684,
+        "pivot": "ground_center",
+        "size": [
+          0.46,
+          0.78,
+          0.4
+        ],
+        "bounds": {
+          "min": [
+            -0.23,
+            0.0,
+            -0.2
+          ],
+          "max": [
+            0.23,
+            0.78,
+            0.2
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1058,
+            "vertices": 1128,
+            "bytes": 21684,
+            "sha256": "3c1396c2269bda0a63f84eb0576404a9745931e6fd5ba13fa4b171dc9f9ce1cd"
+          },
+          {
+            "level": 1,
+            "triangles": 598,
+            "vertices": 668,
+            "bytes": 13400,
+            "sha256": "5e215eb1db657fb9166eb172b326f57049f0f6418086348e173f31862a26e3d8"
+          }
+        ],
+        "materials": {
+          "metal": {
+            "material": {
+              "color": "#8d8d88",
+              "metalness": 0.9,
+              "roughness": 0.4
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "color": "#b8231c",
+              "metalness": 0.2,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "rust",
+                "scale": 0.15
+              }
+            }
+          }
+        },
+        "thumbnail": {
+          "file": "hydrant.png",
+          "sha256": "9274287481d7145bb21aaf00c2812e48ef037db5dbf8d605d6f48637564e9e88",
+          "key": "b158ea166be5053a3f7bc86e1c22b1ac7609cceff698609670ceee56e2df437e"
+        }
+      }
+    },
+    {
+      "id": "street/kerb-corner",
+      "name": "Kerb, corner",
+      "category": "street",
+      "kind": "model",
+      "description": "Quarter-circle kerb corner with its gutter, matching the straight kerb.",
+      "tags": [
+        "kerb",
+        "curb",
+        "corner",
+        "pavement",
+        "sidewalk",
+        "road",
+        "modular"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "kerb",
+          "seed": 0,
+          "params": {
+            "shape": "corner"
+          }
+        }
+      },
+      "build": {
+        "sha256": "a8f914eadb67f30862af8ef3a20f334aff4803b2b29074fcbe89a175dfebb70f",
+        "bytes": 10392,
+        "pivot": "ground_center",
+        "size": [
+          1.164,
+          0.15,
+          1.164
+        ],
+        "bounds": {
+          "min": [
+            -0.582,
+            0.0,
+            -0.582
+          ],
+          "max": [
+            0.582,
+            0.15,
+            0.582
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 288,
+            "vertices": 576,
+            "bytes": 10392,
+            "sha256": "a8f914eadb67f30862af8ef3a20f334aff4803b2b29074fcbe89a175dfebb70f"
+          },
+          {
+            "level": 1,
+            "triangles": 144,
+            "vertices": 288,
+            "bytes": 6068,
+            "sha256": "228e0f910abecfd4f5a7efa1558db3455ae8549b62880a36f7918b4577b67642"
+          }
+        ],
+        "materials": {
+          "asphalt": {
+            "preset": "asphalt",
+            "material": {
+              "color": "#2b2c2e",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.02
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#8f8d88",
+              "metalness": 0.0,
+              "roughness": 0.8,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.03
+              }
+            }
+          }
+        },
+        "params": {
+          "length": 2.0,
+          "shape": "corner"
+        },
+        "thumbnail": {
+          "file": "kerb-corner.png",
+          "sha256": "ea69bb7c7a5cf3b9d4ff44b57931b2c29721565df82cccfe1da1901e4d50bc16",
+          "key": "136ae3c15f81ac5ba6e4191b708a2fb144d4e52ddb397b8ee5de5a861481bafa"
+        }
+      }
+    },
+    {
+      "id": "street/kerb-straight",
+      "name": "Kerb, straight",
+      "category": "street",
+      "kind": "model",
+      "description": "A straight run of granite kerb stones with the asphalt gutter in front; tile along a street edge.",
+      "tags": [
+        "kerb",
+        "curb",
+        "pavement",
+        "sidewalk",
+        "edge",
+        "road",
+        "granite",
+        "modular"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "kerb",
+          "seed": 0,
+          "params": {
+            "shape": "straight"
+          }
+        }
+      },
+      "build": {
+        "sha256": "d6b6e5d33960c29b9f250e718a25bbe415965cfc0fd9a32417a784f9ae3fb879",
+        "bytes": 3052,
+        "pivot": "ground_center",
+        "size": [
+          2.0,
+          0.15,
+          0.45
+        ],
+        "bounds": {
+          "min": [
+            -1.0,
+            0.0,
+            -0.225
+          ],
+          "max": [
+            1.0,
+            0.15,
+            0.225
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 44,
+            "vertices": 84,
+            "bytes": 3052,
+            "sha256": "d6b6e5d33960c29b9f250e718a25bbe415965cfc0fd9a32417a784f9ae3fb879"
+          },
+          {
+            "level": 1,
+            "triangles": 28,
+            "vertices": 54,
+            "bytes": 2592,
+            "sha256": "96266b57a9d4375fad36af1c2aefebf9b2f3793b1303e2aeef03ae9018794f0e"
+          }
+        ],
+        "materials": {
+          "asphalt": {
+            "preset": "asphalt",
+            "material": {
+              "color": "#2b2c2e",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.02
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#8f8d88",
+              "metalness": 0.0,
+              "roughness": 0.8,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.03
+              }
+            }
+          }
+        },
+        "params": {
+          "length": 2.0,
+          "shape": "straight"
+        },
+        "thumbnail": {
+          "file": "kerb-straight.png",
+          "sha256": "2abf70d0375c8ac5bc929e96a7bca0870c4eb56e69081a1577292bb456cb53f8",
+          "key": "416b637a4e89114a6fdb02cfd3f787854e8184bfb187268579151bbe662261cb"
+        }
+      }
+    },
+    {
+      "id": "street/lamp-post-globe",
+      "name": "Globe lamp post",
+      "category": "street",
+      "kind": "model",
+      "description": "Slim park lamp with a frosted glowing globe on top, for paths, plazas and promenades.",
+      "tags": [
+        "lamp",
+        "street light",
+        "globe",
+        "park",
+        "path",
+        "plaza",
+        "night",
+        "lighting"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "lamp_post",
+          "seed": 0,
+          "params": {
+            "style": "globe"
+          }
+        }
+      },
+      "build": {
+        "sha256": "58ab7afcab57937d314df864714a1182ed72dbb766bafc62e85beebf9ba76965",
+        "bytes": 10692,
+        "pivot": "ground_center",
+        "size": [
+          0.52,
+          3.81,
+          0.52
+        ],
+        "bounds": {
+          "min": [
+            -0.26,
+            0.0,
+            -0.26
+          ],
+          "max": [
+            0.26,
+            3.81,
+            0.26
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 576,
+            "vertices": 459,
+            "bytes": 10692,
+            "sha256": "58ab7afcab57937d314df864714a1182ed72dbb766bafc62e85beebf9ba76965"
+          },
+          {
+            "level": 1,
+            "triangles": 208,
+            "vertices": 198,
+            "bytes": 5404,
+            "sha256": "25d4e9b6a69c99b7bdbd05d5643c40dcc7332e741b56f20d54669d9b9da03333"
+          }
+        ],
+        "materials": {
+          "glass": {
+            "material": {
+              "color": "#fff1d6",
+              "emissive": "#ffc27a",
+              "emissive_intensity": 5.0,
+              "roughness": 0.4
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#202428",
+              "metalness": 0.65,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffc27a",
+              "intensity": 18.0,
+              "position": [
+                0.0,
+                3.55,
+                0.0
+              ],
+              "range": 12.0
+            }
+          }
+        ],
+        "params": {
+          "height": 3.6,
+          "intensity": 18.0,
+          "light_color": "#ffc27a",
+          "style": "globe"
+        },
+        "thumbnail": {
+          "file": "lamp-post-globe.png",
+          "sha256": "0837a3729ec67d657a1cfa1a8365171759f0609ad1d250a9526e2c3cec816347",
+          "key": "12246e025aecff53db4c610e38b13b30a67c975b2f9cb01b963a52fe46590594"
+        }
+      }
+    },
+    {
+      "id": "street/lamp-post-iron",
+      "name": "Iron lamp post",
+      "category": "street",
+      "kind": "model",
+      "description": "Cast-iron Victorian street lamp with a four-sided glass lantern that glows warm and carries its own point light.",
+      "tags": [
+        "lamp",
+        "street light",
+        "lantern",
+        "victorian",
+        "cast iron",
+        "night",
+        "old town",
+        "lighting"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "lamp_post",
+          "seed": 0,
+          "params": {
+            "style": "lantern"
+          }
+        }
+      },
+      "build": {
+        "sha256": "dde476c83df29b18220d26cd0f9211e0618a902628e182a522b5d68e0202aa53",
+        "bytes": 12804,
+        "pivot": "ground_center",
+        "size": [
+          0.6,
+          3.82,
+          0.481
+        ],
+        "bounds": {
+          "min": [
+            -0.3,
+            0.0,
+            -0.24
+          ],
+          "max": [
+            0.3,
+            3.82,
+            0.24
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 540,
+            "vertices": 648,
+            "bytes": 12804,
+            "sha256": "dde476c83df29b18220d26cd0f9211e0618a902628e182a522b5d68e0202aa53"
+          },
+          {
+            "level": 1,
+            "triangles": 340,
+            "vertices": 448,
+            "bytes": 9200,
+            "sha256": "e58d3abf2f5291772fc5fb4d4391eb1cadc26447b2dc6bd156ba889390c9d2ca"
+          }
+        ],
+        "materials": {
+          "glass": {
+            "material": {
+              "color": "#fff1d6",
+              "emissive": "#ffc27a",
+              "emissive_intensity": 5.0,
+              "roughness": 0.4
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#202428",
+              "metalness": 0.65,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffc27a",
+              "intensity": 18.0,
+              "position": [
+                0.0,
+                3.27,
+                0.0
+              ],
+              "range": 10.0
+            }
+          }
+        ],
+        "params": {
+          "height": 3.6,
+          "intensity": 18.0,
+          "light_color": "#ffc27a",
+          "style": "lantern"
+        },
+        "thumbnail": {
+          "file": "lamp-post-iron.png",
+          "sha256": "19f8647f007767193b05985aed7ac7a2889b19b4d0762003ea2ae29afa49dc0f",
+          "key": "3fbe72fd0d50c07596ae0b88dbec362b2712e44d7bb236004082e08518e2105c"
+        }
+      }
+    },
+    {
+      "id": "street/lamp-post-modern",
+      "name": "Modern street light",
+      "category": "street",
+      "kind": "model",
+      "description": "Tapered steel pole with an LED arm head that lights the road below; a contemporary city street light.",
+      "tags": [
+        "lamp",
+        "street light",
+        "led",
+        "modern",
+        "road",
+        "city",
+        "night",
+        "lighting"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "lamp_post",
+          "seed": 0,
+          "params": {
+            "style": "modern"
+          }
+        }
+      },
+      "build": {
+        "sha256": "27560d7db2da1a72fb1358359569c2ec8769fb589a152cd8debdc76ced23183e",
+        "bytes": 11436,
+        "pivot": "ground_center",
+        "size": [
+          1.73,
+          6.163,
+          0.26
+        ],
+        "bounds": {
+          "min": [
+            -0.865,
+            0.0,
+            -0.13
+          ],
+          "max": [
+            0.865,
+            6.163,
+            0.13
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 584,
+            "vertices": 512,
+            "bytes": 11436,
+            "sha256": "27560d7db2da1a72fb1358359569c2ec8769fb589a152cd8debdc76ced23183e"
+          },
+          {
+            "level": 1,
+            "triangles": 448,
+            "vertices": 386,
+            "bytes": 9108,
+            "sha256": "542af0ed8c534ddaa1056a4ef8bf04bff666c6705f075d5b980a38b10b1348f0"
+          }
+        ],
+        "materials": {
+          "glass": {
+            "material": {
+              "color": "#fff1d6",
+              "emissive": "#ffe8c8",
+              "emissive_intensity": 5.0,
+              "roughness": 0.4
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#202428",
+              "metalness": 0.65,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffe8c8",
+              "intensity": 40.0,
+              "position": [
+                1.3,
+                5.95,
+                0.0
+              ],
+              "range": 18.0
+            }
+          }
+        ],
+        "params": {
+          "height": 6.0,
+          "intensity": 40.0,
+          "light_color": "#ffe8c8",
+          "style": "modern"
+        },
+        "thumbnail": {
+          "file": "lamp-post-modern.png",
+          "sha256": "dfc3256c5d6a7d93acdfbf31badfd1ec769867bdfc897dfd90d60ba7a771518f",
+          "key": "1193c32aca2410caa4e37f29c55ce7a4bef094f3f8120755ecce3879be95799e"
+        }
+      }
+    },
+    {
+      "id": "street/post-box",
+      "name": "Pillar post box",
+      "category": "street",
+      "kind": "model",
+      "description": "Red cylindrical pillar post box with a domed top, slot and brass plate.",
+      "tags": [
+        "post box",
+        "mailbox",
+        "letter box",
+        "british",
+        "pavement",
+        "street furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "post_box",
+          "seed": 0
+        }
+      },
+      "build": {
+        "sha256": "1b282adb7a46fe8fb0dff5c5ee5aba5428d7d3bd94ce2a4956f4d6ee79034602",
+        "bytes": 17676,
+        "pivot": "ground_center",
+        "size": [
+          0.61,
+          1.49,
+          0.61
+        ],
+        "bounds": {
+          "min": [
+            -0.305,
+            0.0,
+            -0.305
+          ],
+          "max": [
+            0.305,
+            1.49,
+            0.305
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 840,
+            "vertices": 842,
+            "bytes": 17676,
+            "sha256": "1b282adb7a46fe8fb0dff5c5ee5aba5428d7d3bd94ce2a4956f4d6ee79034602"
+          },
+          {
+            "level": 1,
+            "triangles": 528,
+            "vertices": 530,
+            "bytes": 12052,
+            "sha256": "053848613c5de11752493c26d01095a88488a1ad57791bb3806c7aebc2a27996"
+          }
+        ],
+        "materials": {
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.6,
+              "color": "#b01e1e",
+              "metalness": 0.1,
+              "roughness": 0.35
+            }
+          },
+          "plate": {
+            "material": {
+              "color": "#c9a24a",
+              "metalness": 0.9,
+              "roughness": 0.35
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#151515",
+              "metalness": 0.2,
+              "roughness": 0.5
+            }
+          }
+        },
+        "thumbnail": {
+          "file": "post-box.png",
+          "sha256": "0b07a9c443a15af14b8473d9a9b93ef9568dfea58543f7a17b6c636e142d9ffb",
+          "key": "1cd3787d10cecb21cc5db75e4392dc7e027058094ab0fa7332ce94ef1a335108"
+        }
+      }
+    },
+    {
+      "id": "street/puddle",
+      "name": "Puddle",
+      "category": "street",
+      "kind": "model",
+      "description": "Irregular rain puddle, a thin mirror-like patch that catches street lights at night.",
+      "tags": [
+        "puddle",
+        "water",
+        "rain",
+        "wet",
+        "reflection",
+        "night",
+        "ground"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "puddle",
+          "seed": 0
+        }
+      },
+      "build": {
+        "sha256": "49a855d90dee7762ed0bd90de3592c6d4d222b2d71b1ffbd6e8a95620afd81f6",
+        "bytes": 4864,
+        "pivot": "ground_center",
+        "size": [
+          1.029,
+          0.004,
+          0.754
+        ],
+        "bounds": {
+          "min": [
+            -0.515,
+            0.0,
+            -0.377
+          ],
+          "max": [
+            0.515,
+            0.004,
+            0.377
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 156,
+            "vertices": 240,
+            "bytes": 4864,
+            "sha256": "49a855d90dee7762ed0bd90de3592c6d4d222b2d71b1ffbd6e8a95620afd81f6"
+          },
+          {
+            "level": 1,
+            "triangles": 76,
+            "vertices": 120,
+            "bytes": 2940,
+            "sha256": "b92a4c8bea1ea618ca92e7655aa217fb144c483d4db6d1d491580235908fee64"
+          }
+        ],
+        "materials": {
+          "water": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1a1f24",
+              "metalness": 0.0,
+              "roughness": 0.02,
+              "specular": 1.0
+            }
+          }
+        },
+        "params": {
+          "size": 1.4
+        },
+        "thumbnail": {
+          "file": "puddle.png",
+          "sha256": "9de95034dc83a6e5f5b083f4f99cb96cef966be313bcf2296ae58d35ad6e4c2a",
+          "key": "4a8807d2683acc950a3afccd5eca5e0724859ebae47fd562c4a38df110781c4a"
+        }
+      }
+    },
+    {
+      "id": "street/sign-give-way",
+      "name": "Give way sign",
+      "category": "street",
+      "kind": "model",
+      "description": "Red-bordered inverted triangle give way (yield) sign on a pole.",
+      "tags": [
+        "sign",
+        "give way",
+        "yield",
+        "road sign",
+        "traffic",
+        "pole"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "sign",
+          "seed": 0,
+          "params": {
+            "kind": "give_way"
+          }
+        }
+      },
+      "build": {
+        "sha256": "3bcdeac3afb765374450a79c50e7e776e8f962699f62bf98bf0e8c65a6a962ec",
+        "bytes": 4980,
+        "pivot": "ground_center",
+        "size": [
+          0.866,
+          2.63,
+          0.087
+        ],
+        "bounds": {
+          "min": [
+            -0.433,
+            0.0,
+            -0.044
+          ],
+          "max": [
+            0.433,
+            2.63,
+            0.044
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 116,
+            "vertices": 146,
+            "bytes": 4980,
+            "sha256": "3bcdeac3afb765374450a79c50e7e776e8f962699f62bf98bf0e8c65a6a962ec"
+          },
+          {
+            "level": 1,
+            "triangles": 66,
+            "vertices": 96,
+            "bytes": 4084,
+            "sha256": "a44929b624eb86704effd75b0853bf53e5db4e8620802425cee8e23699524c48"
+          }
+        ],
+        "materials": {
+          "face": {
+            "material": {
+              "color": "#f4f1e8",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#9a9c9e",
+              "metalness": 0.85,
+              "roughness": 0.35
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#c4161c",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          }
+        },
+        "params": {
+          "kind": "give_way"
+        },
+        "thumbnail": {
+          "file": "sign-give-way.png",
+          "sha256": "b1303119c0e9d988aa9c7c6d895a5e0c5690125a1f73261d22e9621814f8dcc3",
+          "key": "3dc7955f248c926ce6d8302352a76a1256f9c917636b2e3d130675653430928c"
+        }
+      }
+    },
+    {
+      "id": "street/sign-round",
+      "name": "Round road sign",
+      "category": "street",
+      "kind": "model",
+      "description": "Blue round mandatory road sign with a white ahead arrow on a pole.",
+      "tags": [
+        "sign",
+        "road sign",
+        "arrow",
+        "round",
+        "traffic",
+        "pole"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "sign",
+          "seed": 0,
+          "params": {
+            "kind": "round"
+          }
+        }
+      },
+      "build": {
+        "sha256": "d7105d05f25ef246ee185612919fdec0beb669184fe8708c6266e23d652e3d38",
+        "bytes": 12104,
+        "pivot": "ground_center",
+        "size": [
+          0.66,
+          2.63,
+          0.101
+        ],
+        "bounds": {
+          "min": [
+            -0.33,
+            0.0,
+            -0.051
+          ],
+          "max": [
+            0.33,
+            2.63,
+            0.051
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 508,
+            "vertices": 548,
+            "bytes": 12104,
+            "sha256": "d7105d05f25ef246ee185612919fdec0beb669184fe8708c6266e23d652e3d38"
+          },
+          {
+            "level": 1,
+            "triangles": 266,
+            "vertices": 306,
+            "bytes": 7748,
+            "sha256": "c71915224f47447393253993f506a33462a7a069f124dce482f0053264d84550"
+          }
+        ],
+        "materials": {
+          "face": {
+            "material": {
+              "color": "#1f4e9c",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#9a9c9e",
+              "metalness": 0.85,
+              "roughness": 0.35
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#f4f1e8",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          }
+        },
+        "params": {
+          "kind": "round"
+        },
+        "thumbnail": {
+          "file": "sign-round.png",
+          "sha256": "a16c772a69e2dcc3f84bed65d92c1d8a59955fa1b1575ebd9dc047d1946e6d27",
+          "key": "7ac940c189eb2b136f4364d026ad43870aed0f1d71f0e447d4317b1eba9f79ff"
+        }
+      }
+    },
+    {
+      "id": "street/sign-stop",
+      "name": "Stop sign",
+      "category": "street",
+      "kind": "model",
+      "description": "Red octagonal stop sign on a galvanised pole.",
+      "tags": [
+        "sign",
+        "stop",
+        "road sign",
+        "traffic",
+        "junction",
+        "pole"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "sign",
+          "seed": 0,
+          "params": {
+            "kind": "stop"
+          }
+        }
+      },
+      "build": {
+        "sha256": "a0123f507832b6f6e4a1e49ccf989523634fd9b9e1c2727d5a081b1b6b1756b5",
+        "bytes": 6236,
+        "pivot": "ground_center",
+        "size": [
+          0.702,
+          2.63,
+          0.089
+        ],
+        "bounds": {
+          "min": [
+            -0.351,
+            0.0,
+            -0.045
+          ],
+          "max": [
+            0.351,
+            2.63,
+            0.045
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 168,
+            "vertices": 230,
+            "bytes": 6236,
+            "sha256": "a0123f507832b6f6e4a1e49ccf989523634fd9b9e1c2727d5a081b1b6b1756b5"
+          },
+          {
+            "level": 1,
+            "triangles": 118,
+            "vertices": 180,
+            "bytes": 5340,
+            "sha256": "5a84e1f73bea1555f1b0809bf8ac363fcb7976aaf824d90ed24aeb40bb92a4a0"
+          }
+        ],
+        "materials": {
+          "face": {
+            "material": {
+              "color": "#c4161c",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#9a9c9e",
+              "metalness": 0.85,
+              "roughness": 0.35
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#f4f1e8",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          }
+        },
+        "params": {
+          "kind": "stop"
+        },
+        "thumbnail": {
+          "file": "sign-stop.png",
+          "sha256": "e8195ac353d1adf0fd1d050b652849d792525ca3243121d9ee310fc214f054f9",
+          "key": "284b1f3fd7dc4d182e666a29908870b9f7fe590e2968e09907f316daa7db7e04"
+        }
+      }
+    },
+    {
+      "id": "street/sign-street-name",
+      "name": "Street name sign",
+      "category": "street",
+      "kind": "model",
+      "description": "Green street name plate on a pole, blank for a text node in front of it.",
+      "tags": [
+        "sign",
+        "street name",
+        "plate",
+        "road",
+        "pole",
+        "wayfinding"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "sign",
+          "seed": 0,
+          "params": {
+            "kind": "street_name"
+          }
+        }
+      },
+      "build": {
+        "sha256": "8261d86a2588d0eebc8a8f3506cdd0570ee3782463e81528425ac42e3932590f",
+        "bytes": 13244,
+        "pivot": "ground_center",
+        "size": [
+          0.9,
+          2.63,
+          0.102
+        ],
+        "bounds": {
+          "min": [
+            -0.45,
+            0.0,
+            -0.051
+          ],
+          "max": [
+            0.45,
+            2.63,
+            0.051
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 700,
+            "vertices": 542,
+            "bytes": 13244,
+            "sha256": "8261d86a2588d0eebc8a8f3506cdd0570ee3782463e81528425ac42e3932590f"
+          },
+          {
+            "level": 1,
+            "triangles": 650,
+            "vertices": 492,
+            "bytes": 12348,
+            "sha256": "df7fb6ecfbcd6d4b3642c4a818360dd65e0835eaa0bd18bb0e42f4681ae4c88c"
+          }
+        ],
+        "materials": {
+          "face": {
+            "material": {
+              "color": "#1c3d2b",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#9a9c9e",
+              "metalness": 0.85,
+              "roughness": 0.35
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#f4f1e8",
+              "metalness": 0.05,
+              "roughness": 0.5
+            }
+          }
+        },
+        "params": {
+          "kind": "street_name"
+        },
+        "thumbnail": {
+          "file": "sign-street-name.png",
+          "sha256": "4739d036d016d68d4dc320b267e56c3b80af91f088461d1ff2cad2ec5a8e7323",
+          "key": "f9b9959c8fff8126ef9f0898b3e7258c16283bf6c4ae0a245dfd9cf66f7f8916"
+        }
+      }
+    },
+    {
+      "id": "street/traffic-light",
+      "name": "Traffic light",
+      "category": "street",
+      "kind": "model",
+      "description": "Three-aspect traffic signal on a pole showing red, with a matching glow light; set the `state` param to red, amber or green.",
+      "tags": [
+        "traffic light",
+        "signal",
+        "junction",
+        "road",
+        "crossing",
+        "pole"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "traffic_light",
+          "seed": 0,
+          "params": {
+            "state": "red"
+          }
+        }
+      },
+      "build": {
+        "sha256": "121cf97cd796b3f2243d9bc7265d6396de76dd618a384b76daa40e5b51c61ca6",
+        "bytes": 18024,
+        "pivot": "ground_center",
+        "size": [
+          0.3,
+          3.054,
+          0.44
+        ],
+        "bounds": {
+          "min": [
+            -0.15,
+            0.0,
+            -0.22
+          ],
+          "max": [
+            0.15,
+            3.054,
+            0.22
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 888,
+            "vertices": 846,
+            "bytes": 18024,
+            "sha256": "121cf97cd796b3f2243d9bc7265d6396de76dd618a384b76daa40e5b51c61ca6"
+          },
+          {
+            "level": 1,
+            "triangles": 594,
+            "vertices": 552,
+            "bytes": 12724,
+            "sha256": "e292eaabaaa6686b0d6bed29532eff968dd851cebf8f3dd11cea0c97f6c23040"
+          }
+        ],
+        "materials": {
+          "lit": {
+            "material": {
+              "color": "#ffffff",
+              "emissive": "#ff2a1a",
+              "emissive_intensity": 6.0,
+              "roughness": 0.4
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#2a2d30",
+              "metalness": 0.6,
+              "roughness": 0.5
+            }
+          },
+          "off": {
+            "material": {
+              "color": "#1a1a1a",
+              "metalness": 0.0,
+              "roughness": 0.3
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ff2a1a",
+              "intensity": 1.5,
+              "position": [
+                0.0,
+                2.86,
+                0.35
+              ],
+              "range": 4.0
+            }
+          }
+        ],
+        "params": {
+          "state": "red"
+        },
+        "thumbnail": {
+          "file": "traffic-light.png",
+          "sha256": "2e914312d764d088b77ff682a7dd1f9e2d2d2373a289224c488bcef240aaf854",
+          "key": "cd8cf150559ab83425749670178bbabea325c2324d93c8865d1949d67490e3af"
+        }
+      }
+    },
+    {
+      "id": "street/van",
+      "name": "Delivery van",
+      "category": "street",
+      "kind": "model",
+      "description": "Tall panel van for deliveries and traders; tint the paint.",
+      "tags": [
+        "van",
+        "delivery",
+        "vehicle",
+        "commercial",
+        "traffic",
+        "road",
+        "parked"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+      "source": {
+        "procedural": {
+          "generator": "car",
+          "seed": 0,
+          "params": {
+            "body": "van"
+          }
+        }
+      },
+      "build": {
+        "sha256": "59a49b118f74dcf1a0fb24e61fcf80b1592e4adc6a96d08e7c4bca7fd67d4687",
+        "bytes": 69792,
+        "pivot": "ground_center",
+        "size": [
+          4.98,
+          2.015,
+          2.23
+        ],
+        "bounds": {
+          "min": [
+            -2.49,
+            0.0,
+            -1.115
+          ],
+          "max": [
+            2.49,
+            2.015,
+            1.115
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3608,
+            "vertices": 3546,
+            "bytes": 69792,
+            "sha256": "59a49b118f74dcf1a0fb24e61fcf80b1592e4adc6a96d08e7c4bca7fd67d4687"
+          },
+          {
+            "level": 1,
+            "triangles": 2768,
+            "vertices": 2706,
+            "bytes": 54672,
+            "sha256": "defeee302bdeb6a36707ffd791951231930109b87e694b2fd527cdfec11f6591"
+          }
+        ],
+        "materials": {
+          "chrome": {
+            "material": {
+              "color": "#c9ccd0",
+              "metalness": 1.0,
+              "roughness": 0.15
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#141a20",
+              "metalness": 0.6,
+              "roughness": 0.05
+            }
+          },
+          "lamp_front": {
+            "material": {
+              "color": "#fffaf0",
+              "emissive": "#fff4dc",
+              "emissive_intensity": 2.0,
+              "roughness": 0.4
+            }
+          },
+          "lamp_rear": {
+            "material": {
+              "color": "#5a0d0d",
+              "emissive": "#ff2a1a",
+              "emissive_intensity": 1.2,
+              "roughness": 0.4
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 1.0,
+              "clearcoat_roughness": 0.08,
+              "color": "#6d1f24",
+              "metalness": 0.5,
+              "roughness": 0.3
+            }
+          },
+          "rubber": {
+            "material": {
+              "color": "#131313",
+              "metalness": 0.0,
+              "roughness": 0.85
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#1d1f22",
+              "metalness": 0.1,
+              "roughness": 0.6
+            }
+          }
+        },
+        "params": {
+          "body": "van"
+        },
+        "thumbnail": {
+          "file": "van.png",
+          "sha256": "ec8c26dbf95841bc51958d4ba479e90e140925a442b41724a4f86230ce399468",
+          "key": "5b926f900738dd5656d712e2dddab59845d2a52aee970bb0ab7e11fbad3a416f"
+        }
+      }
+    }
+  ]
+}

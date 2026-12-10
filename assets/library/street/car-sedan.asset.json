@@ -1,0 +1,131 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/car-sedan",
+  "name": "Sedan",
+  "category": "street",
+  "kind": "model",
+  "description": "Four-door saloon car with glazing, chrome trim, wheels and glowing head and tail lamps; tint the paint.",
+  "tags": [
+    "car",
+    "sedan",
+    "saloon",
+    "vehicle",
+    "traffic",
+    "road",
+    "parked"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "car",
+      "seed": 0,
+      "params": {
+        "body": "sedan"
+      }
+    }
+  },
+  "build": {
+    "sha256": "291f7b7226d2c2ae680a6c2f8ed188c856651ef4fe727d681040f101a1cc1dbc",
+    "bytes": 69780,
+    "pivot": "ground_center",
+    "size": [
+      4.68,
+      1.485,
+      2.08
+    ],
+    "bounds": {
+      "min": [
+        -2.34,
+        0.0,
+        -1.04
+      ],
+      "max": [
+        2.34,
+        1.485,
+        1.04
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 3608,
+        "vertices": 3546,
+        "bytes": 69780,
+        "sha256": "291f7b7226d2c2ae680a6c2f8ed188c856651ef4fe727d681040f101a1cc1dbc"
+      },
+      {
+        "level": 1,
+        "triangles": 2768,
+        "vertices": 2706,
+        "bytes": 54664,
+        "sha256": "2c7f64885fcddb176abd18a04b08ba5f956c5e18a48dc4aa4230ff76a42486de"
+      }
+    ],
+    "materials": {
+      "chrome": {
+        "material": {
+          "color": "#c9ccd0",
+          "metalness": 1.0,
+          "roughness": 0.15
+        }
+      },
+      "glass": {
+        "material": {
+          "color": "#141a20",
+          "metalness": 0.6,
+          "roughness": 0.05
+        }
+      },
+      "lamp_front": {
+        "material": {
+          "color": "#fffaf0",
+          "emissive": "#fff4dc",
+          "emissive_intensity": 2.0,
+          "roughness": 0.4
+        }
+      },
+      "lamp_rear": {
+        "material": {
+          "color": "#5a0d0d",
+          "emissive": "#ff2a1a",
+          "emissive_intensity": 1.2,
+          "roughness": 0.4
+        }
+      },
+      "paint": {
+        "tint": true,
+        "material": {
+          "clearcoat": 1.0,
+          "clearcoat_roughness": 0.08,
+          "color": "#6d1f24",
+          "metalness": 0.5,
+          "roughness": 0.3
+        }
+      },
+      "rubber": {
+        "material": {
+          "color": "#131313",
+          "metalness": 0.0,
+          "roughness": 0.85
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#1d1f22",
+          "metalness": 0.1,
+          "roughness": 0.6
+        }
+      }
+    },
+    "params": {
+      "body": "sedan"
+    },
+    "thumbnail": {
+      "file": "car-sedan.png",
+      "sha256": "f0dcc8670a9afc19b201b09df8bd47ccf8f65feea2135d39b8730806d4794d2c",
+      "key": "1c19d946bc47ea0ab3fcdccb27e4f921c8f2d9848a9e2e949f9dab0c10e0d4fe"
+    }
+  }
+}

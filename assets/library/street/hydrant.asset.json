@@ -1,0 +1,89 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/hydrant",
+  "name": "Fire hydrant",
+  "category": "street",
+  "kind": "model",
+  "description": "Red cast fire hydrant with three outlets and a bolted cap; tint it for other colours.",
+  "tags": [
+    "hydrant",
+    "fire",
+    "pavement",
+    "sidewalk",
+    "american",
+    "street furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "hydrant",
+      "seed": 0
+    }
+  },
+  "build": {
+    "sha256": "3c1396c2269bda0a63f84eb0576404a9745931e6fd5ba13fa4b171dc9f9ce1cd",
+    "bytes": 21684,
+    "pivot": "ground_center",
+    "size": [
+      0.46,
+      0.78,
+      0.4
+    ],
+    "bounds": {
+      "min": [
+        -0.23,
+        0.0,
+        -0.2
+      ],
+      "max": [
+        0.23,
+        0.78,
+        0.2
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1058,
+        "vertices": 1128,
+        "bytes": 21684,
+        "sha256": "3c1396c2269bda0a63f84eb0576404a9745931e6fd5ba13fa4b171dc9f9ce1cd"
+      },
+      {
+        "level": 1,
+        "triangles": 598,
+        "vertices": 668,
+        "bytes": 13400,
+        "sha256": "5e215eb1db657fb9166eb172b326f57049f0f6418086348e173f31862a26e3d8"
+      }
+    ],
+    "materials": {
+      "metal": {
+        "material": {
+          "color": "#8d8d88",
+          "metalness": 0.9,
+          "roughness": 0.4
+        }
+      },
+      "paint": {
+        "tint": true,
+        "material": {
+          "color": "#b8231c",
+          "metalness": 0.2,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "rust",
+            "scale": 0.15
+          }
+        }
+      }
+    },
+    "thumbnail": {
+      "file": "hydrant.png",
+      "sha256": "9274287481d7145bb21aaf00c2812e48ef037db5dbf8d605d6f48637564e9e88",
+      "key": "b158ea166be5053a3f7bc86e1c22b1ac7609cceff698609670ceee56e2df437e"
+    }
+  }
+}

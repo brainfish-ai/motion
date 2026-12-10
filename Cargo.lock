@@ -778,6 +778,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-sdk-assets"
+version = "0.1.8"
+dependencies = [
+ "libm",
+ "motion-sdk-render",
+ "motion-sdk-spec",
+ "png",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "motion-sdk-cli"
 version = "0.1.8"
 dependencies = [

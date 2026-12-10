@@ -1,0 +1,171 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "characters/adult-woman",
+  "name": "Adult woman",
+  "category": "characters",
+  "kind": "character",
+  "description": "Rigged adult woman in a short-sleeved top and a skirt with long hair. Humanoid joints, so every library clip plays on it; idles by default. Tint the top.",
+  "tags": [
+    "character",
+    "person",
+    "human",
+    "woman",
+    "adult",
+    "rigged",
+    "animated",
+    "pedestrian",
+    "walk"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+  "source": {
+    "procedural": {
+      "generator": "humanoid",
+      "seed": 0,
+      "params": {
+        "bottom_color": "#33302e",
+        "figure": "female",
+        "hair": "long",
+        "hair_color": "#5a3520",
+        "height": 1.66,
+        "outfit": "skirt",
+        "skin": "#e0ac8a",
+        "sleeves": "short",
+        "top_color": "#a0463c"
+      }
+    }
+  },
+  "build": {
+    "sha256": "e696b78bea633b15fed52bdab5ec6324bc68f665104df9685503c36d6a0fb52d",
+    "bytes": 143620,
+    "pivot": "ground_center",
+    "size": [
+      0.809,
+      1.671,
+      0.505
+    ],
+    "bounds": {
+      "min": [
+        -0.405,
+        0.0,
+        -0.252
+      ],
+      "max": [
+        0.405,
+        1.671,
+        0.252
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 6284,
+        "vertices": 4014,
+        "bytes": 143620,
+        "sha256": "e696b78bea633b15fed52bdab5ec6324bc68f665104df9685503c36d6a0fb52d"
+      },
+      {
+        "level": 1,
+        "triangles": 3564,
+        "vertices": 2470,
+        "bytes": 90224,
+        "sha256": "699de98d0489b8de45dda5bac2b1f0912f1a3aa43a09f9529d0e2370f2c15e36"
+      }
+    ],
+    "materials": {
+      "bottom": {
+        "material": {
+          "color": "#33302e",
+          "roughness": 0.85,
+          "sheen": 0.2
+        }
+      },
+      "eyes": {
+        "material": {
+          "color": "#141414",
+          "metalness": 0.0,
+          "roughness": 0.2
+        }
+      },
+      "hair": {
+        "material": {
+          "color": "#5a3520",
+          "roughness": 0.55,
+          "sheen": 0.5
+        }
+      },
+      "shoes": {
+        "material": {
+          "color": "#1d1b1a",
+          "metalness": 0.0,
+          "roughness": 0.5
+        }
+      },
+      "skin": {
+        "material": {
+          "color": "#e0ac8a",
+          "roughness": 0.6,
+          "sheen": 0.2
+        }
+      },
+      "top": {
+        "tint": true,
+        "material": {
+          "color": "#a0463c",
+          "roughness": 0.8,
+          "sheen": 0.3
+        }
+      }
+    },
+    "rig": {
+      "skeleton": "humanoid",
+      "joints": 21,
+      "humanoid": {
+        "chest": "Chest",
+        "head": "Head",
+        "hips": "Hips",
+        "left_foot": "LeftFoot",
+        "left_hand": "LeftHand",
+        "left_lower_arm": "LeftLowerArm",
+        "left_lower_leg": "LeftLowerLeg",
+        "left_shoulder": "LeftShoulder",
+        "left_toes": "LeftToes",
+        "left_upper_arm": "LeftUpperArm",
+        "left_upper_leg": "LeftUpperLeg",
+        "neck": "Neck",
+        "right_foot": "RightFoot",
+        "right_hand": "RightHand",
+        "right_lower_arm": "RightLowerArm",
+        "right_lower_leg": "RightLowerLeg",
+        "right_shoulder": "RightShoulder",
+        "right_toes": "RightToes",
+        "right_upper_arm": "RightUpperArm",
+        "right_upper_leg": "RightUpperLeg",
+        "spine": "Spine"
+      },
+      "default_clip": "library:idle"
+    },
+    "params": {
+      "bottom_color": "#33302e",
+      "build": 1.0,
+      "child": false,
+      "clip": "library:idle",
+      "figure": "female",
+      "hair": "long",
+      "hair_color": "#5a3520",
+      "heads": 7.4,
+      "height": 1.66,
+      "outfit": "skirt",
+      "shoe_color": "#1d1b1a",
+      "skin": "#e0ac8a",
+      "sleeves": "short",
+      "top_color": "#a0463c"
+    },
+    "thumbnail": {
+      "file": "adult-woman.png",
+      "sha256": "7252ac1d2109701c2666d3db3e516e69f445c26567558b6e3461ac2c9781fab1",
+      "key": "aa23281bed7c3f14e96238ac03efcc0ec9acca2340709e97d7f8a5900a5bb7bc"
+    }
+  }
+}

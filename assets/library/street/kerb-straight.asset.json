@@ -1,0 +1,103 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/kerb-straight",
+  "name": "Kerb, straight",
+  "category": "street",
+  "kind": "model",
+  "description": "A straight run of granite kerb stones with the asphalt gutter in front; tile along a street edge.",
+  "tags": [
+    "kerb",
+    "curb",
+    "pavement",
+    "sidewalk",
+    "edge",
+    "road",
+    "granite",
+    "modular"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "kerb",
+      "seed": 0,
+      "params": {
+        "shape": "straight"
+      }
+    }
+  },
+  "build": {
+    "sha256": "d6b6e5d33960c29b9f250e718a25bbe415965cfc0fd9a32417a784f9ae3fb879",
+    "bytes": 3052,
+    "pivot": "ground_center",
+    "size": [
+      2.0,
+      0.15,
+      0.45
+    ],
+    "bounds": {
+      "min": [
+        -1.0,
+        0.0,
+        -0.225
+      ],
+      "max": [
+        1.0,
+        0.15,
+        0.225
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 44,
+        "vertices": 84,
+        "bytes": 3052,
+        "sha256": "d6b6e5d33960c29b9f250e718a25bbe415965cfc0fd9a32417a784f9ae3fb879"
+      },
+      {
+        "level": 1,
+        "triangles": 28,
+        "vertices": 54,
+        "bytes": 2592,
+        "sha256": "96266b57a9d4375fad36af1c2aefebf9b2f3793b1303e2aeef03ae9018794f0e"
+      }
+    ],
+    "materials": {
+      "asphalt": {
+        "preset": "asphalt",
+        "material": {
+          "color": "#2b2c2e",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "gravel",
+            "scale": 0.02
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#8f8d88",
+          "metalness": 0.0,
+          "roughness": 0.8,
+          "surface": {
+            "pattern": "gravel",
+            "scale": 0.03
+          }
+        }
+      }
+    },
+    "params": {
+      "length": 2.0,
+      "shape": "straight"
+    },
+    "thumbnail": {
+      "file": "kerb-straight.png",
+      "sha256": "2abf70d0375c8ac5bc929e96a7bca0870c4eb56e69081a1577292bb456cb53f8",
+      "key": "416b637a4e89114a6fdb02cfd3f787854e8184bfb187268579151bbe662261cb"
+    }
+  }
+}

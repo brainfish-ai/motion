@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bollard-iron",
+  "name": "Iron bollard",
+  "category": "street",
+  "kind": "model",
+  "description": "Cast-iron bollard with a domed cap and collar rings, for kerbs, plazas and old-town lanes.",
+  "tags": [
+    "bollard",
+    "post",
+    "iron",
+    "pavement",
+    "old town",
+    "street furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bollard",
+      "seed": 0,
+      "params": {
+        "style": "iron"
+      }
+    }
+  },
+  "build": {
+    "sha256": "ad4473cbbc032dc1a4a5457b89f5d6994e50020c00d714108676fe4d43936d26",
+    "bytes": 7764,
+    "pivot": "ground_center",
+    "size": [
+      0.256,
+      0.9,
+      0.26
+    ],
+    "bounds": {
+      "min": [
+        -0.128,
+        0.0,
+        -0.13
+      ],
+      "max": [
+        0.128,
+        0.9,
+        0.13
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 360,
+        "vertices": 380,
+        "bytes": 7764,
+        "sha256": "ad4473cbbc032dc1a4a5457b89f5d6994e50020c00d714108676fe4d43936d26"
+      },
+      {
+        "level": 1,
+        "triangles": 180,
+        "vertices": 200,
+        "bytes": 4524,
+        "sha256": "b4dd5454e9540e185f5e7e55ae06d6d495959fe9d508b79c0612fc6ba10e67c1"
+      }
+    ],
+    "materials": {
+      "metal": {
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      }
+    },
+    "params": {
+      "style": "iron"
+    },
+    "thumbnail": {
+      "file": "bollard-iron.png",
+      "sha256": "32e54ab8dcef105a5d2c7e431135a487f03dd19bd95ef773a5bb0977f2ddeca2",
+      "key": "dab6ba312ed7a714b65e29cd1db6e2d3077184cf5a03d462b1b2588fb2e75f17"
+    }
+  }
+}
