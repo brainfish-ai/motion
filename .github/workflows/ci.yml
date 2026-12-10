@@ -261,7 +261,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - if: matrix.part == 'gif + ffmpeg + slide + mcp'
+      - if: matrix.part == 'gif + ffmpeg + slide + mcp' || matrix.part == 'face eval'
         run: npm ci
       - name: Wait for nasm
         run: |
