@@ -25,6 +25,9 @@ layers = ["motion-sdk-spec/authoring"]
 # IK chains and constraints (`ik`, `constrain` on nodes); left out of the
 # lean player.
 rig = ["motion-sdk-spec/authoring"]
+# Film playback (time remaps, shot-owned nodes, rendering one shot for a
+# dissolve). Native tools only; no browser bundle has it.
+film = ["motion-sdk-spec/film", "layers"]
 
 [dev-dependencies]
 motion-sdk-spec = { workspace = true, features = ["authoring", "shader-graph"] }

@@ -134,6 +134,15 @@
     "severity": "error",
     "suggested_fix": "swap the corners or widen the block"
   },
+  "glow_without_emissive": {
+    "description": "A material's `glow` brightens its emissive colour, but the material emits nothing.",
+    "message": "material `heart` glows with its emissive colour, but it emits nothing",
+    "mode": "final",
+    "path": "/materials/heart/glow",
+    "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/materials/heart/emissive\",\"value\":\"#ff4d6d\"} and {\"op\":\"add\",\"path\":\"/materials/heart/emissive_intensity\",\"value\":2}"
+  },
   "ik_chain_too_long": {
     "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
     "message": "`ik.chain` is 2, but `hand` has no parent bones to turn",
@@ -653,6 +662,33 @@
     "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><text>hi</text><rect width='5' height='5'/></svg>\"}}}}",
     "severity": "warning",
     "suggested_fix": "draw it with paths, basic shapes and gradients instead"
+  },
+  "texture_budget": {
+    "description": "One frame holds 64 texture maps and 111 named materials. Give each shot the nodes it shows (`shots[].nodes`) so only the playing shot's textures are loaded, or share and atlas textures.",
+    "message": "the scene maps 66 textures with 11 materials, more than one frame holds (64 maps, 111 materials); the rest draw as plain colour",
+    "mode": "final",
+    "path": "/shots/0/nodes",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m0\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m1\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m2\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m3\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m4\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m5\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m6\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m7\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m8\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m9\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m10\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}}, \"shots\": [{\"duration\": 1}], \"timeline\": {\"duration\": 1}}",
+    "severity": "warning",
+    "suggested_fix": "let each shot own the nodes it shows, so only its textures load: {\"op\":\"add\",\"path\":\"/shots/0/nodes\",\"value\":[\"set\"]} (film() does this for sets and takes)"
+  },
+  "transition_too_long": {
+    "description": "A transition reaches further than the shorter of the two shots around its cut.",
+    "message": "the dissolve runs 1.500s each side of the cut, longer than the shorter of the two shots (0.500s)",
+    "mode": "final",
+    "path": "/shots/1/transition/dissolve/duration",
+    "scene": "{\"shots\": [{\"duration\": 0.5}, {\"duration\": 2, \"transition\": {\"dissolve\": {\"duration\": 3}}}], \"timeline\": {\"duration\": 2.5}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/shots/1/transition/dissolve/duration\",\"value\":1}"
+  },
+  "transition_without_cut": {
+    "description": "A dissolve on the first shot has nothing to dissolve from.",
+    "message": "the first shot has no shot before it to dissolve from",
+    "mode": "final",
+    "path": "/shots/0/transition",
+    "scene": "{\"shots\": [{\"duration\": 2, \"transition\": {\"dissolve\": {}}}], \"timeline\": {\"duration\": 2}}",
+    "severity": "warning",
+    "suggested_fix": "fade in from black instead: {\"op\":\"replace\",\"path\":\"/shots/0/transition\",\"value\":{\"dip\":{\"duration\":1}}}"
   },
   "type_mismatch": {
     "description": "A keyframe value of the wrong shape for its property.",

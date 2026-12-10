@@ -292,6 +292,9 @@ pub struct Evaluator {
     /// IK chains and constraints (empty without `ik` or `constrain`).
     #[cfg(feature = "rig")]
     rig: crate::rig::Rig,
+    /// Time remaps and shot-owned nodes.
+    #[cfg(feature = "film")]
+    film: crate::film::Film,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -337,6 +340,8 @@ impl Evaluator {
             physics: Default::default(),
             #[cfg(feature = "rig")]
             rig: Default::default(),
+            #[cfg(feature = "film")]
+            film: Default::default(),
         };
         e.sync(
             scene,
@@ -417,6 +422,12 @@ impl Evaluator {
                 .iter()
                 .map(|s| s.follow.as_deref().and_then(|id| self.graph.index_of(id)))
                 .collect();
+            #[cfg(feature = "film")]
+            {
+                let forced = self.film.forced;
+                self.film = crate::film::Film::compile(&self.shots, &self.graph);
+                self.film.forced = forced;
+            }
         }
         self.seed = scene.seed;
         let n = self.graph.len();
@@ -499,7 +510,30 @@ impl Evaluator {
     /// Evaluate at `t` seconds into `out`. Allocation-free once `out` has the
     /// right size.
     pub fn evaluate_into(&mut self, t: f64, out: &mut FrameState) {
+        #[cfg(feature = "film")]
+        let t = if self.shots.is_empty() {
+            t
+        } else {
+            let lt = self.timeline.local_time(t);
+            // Action past the timeline's end holds its last moment rather
+            // than wrapping to the first.
+            let end = (self.timeline.duration - 1e-6).max(0.0);
+            t + self.film.enter(&self.shots, lt).clamp(0.0, end) - lt
+        };
         self.evaluate_inner(t, out, true);
+    }
+
+    /// Evaluate shot `shot` whatever the time (each side of a dissolve is
+    /// rendered this way); `None` follows the edit again.
+    #[cfg(feature = "film")]
+    pub fn set_film_shot(&mut self, shot: Option<usize>) {
+        self.film.forced = shot;
+    }
+
+    /// The shot the last [`Evaluator::evaluate_into`] played.
+    #[cfg(feature = "film")]
+    pub fn film_active(&self) -> Option<crate::film::Active> {
+        self.film.active
     }
 
     /// Node transforms at an earlier time `t`, for particle trails. State
@@ -536,6 +570,8 @@ impl Evaluator {
         cam.apply_move(&self.camera, self.timeline.duration, self.seed, t);
         out.camera = Some(cam);
         self.scratch_vis.clone_from(&self.visible);
+        #[cfg(feature = "film")]
+        self.film.hide(&mut self.scratch_vis);
         if !self.traffic.is_empty() {
             let shape_ok = out.paths.len() == self.traffic.instanced_nodes().count()
                 && out
@@ -585,6 +621,12 @@ impl Evaluator {
 
     /// The shot list's camera at timeline time `lt`, if there are shots.
     fn shot_camera(&self, lt: f64, out: &FrameState) -> Option<CameraState> {
+        #[cfg(feature = "film")]
+        let (lt, (k, u)) = match self.film.active {
+            Some(a) if a.shot < self.shots.len() => (a.record, (a.shot, a.camera)),
+            _ => (lt, shot_at(&self.shots, lt)?),
+        };
+        #[cfg(not(feature = "film"))]
         let (k, u) = shot_at(&self.shots, lt)?;
         let shot = &self.shots[k];
         let a = shot.camera.resolve(&self.camera);

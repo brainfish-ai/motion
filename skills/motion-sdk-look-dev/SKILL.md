@@ -42,6 +42,7 @@ Dark floors: plain materials default to `specular` 0.5; for an ink-black floor u
 Start from a preset: `matte_clay`, `glossy_plastic`, `chrome`, `brushed_metal`, `gold`, `glass`, `frosted_glass`, `ceramic`, `velvet`, `neon`, `holographic`, `toon`, `gravel`, `rock`, `weathered_paint` or `stucco`. Then override `color`, `roughness`, `metalness`, `emissive` and `emissive_intensity`.
 
 - Glowing things: `emissive` with `emissive_intensity` 3 to 6, plus `post.bloom`.
+- Soft glow (a lantern, a glowing heart): add `"glow": {"rim": 3, "power": 2.5}` to the emissive material for a rim of its colour toward the silhouette, and `"pulse": {"bpm": 66, "depth": 0.5}` to make it beat (`shape`: `heartbeat`, `beat` or `breathe`; no `bpm` follows `timeline.beats`). Film builds (CLI and export).
 - Stylised: `"shading": "flat"` for low-poly, `"toon"` with `"bands": 3`. `"outline": {"color": "#111", "width": 0.04}` works best on convex shapes.
 - Dirt and wear: `"surface": {"pattern": "rust", "color": "#8a4a2a", "scale": 0.2}`. Patterns are `noise`, `gravel`, `rock`, `rust` and `stucco`. They need no UVs.
 - Flat colour for 2D: `"unlit": true`.
@@ -97,6 +98,8 @@ From `examples/viral-x-loop.json`: a dark gradient, a neon rim rig, an emissive 
 | Shallow focus | `dof`: `{"focus": "hero", "aperture": 1.8}` with a long lens, fov 15 to 30 |
 | Film | `grain`, `vignette`, `chromatic_aberration` |
 | An old Three.js look | `"color_management": "legacy"` and `"tone_mapping": "none"` |
+
+In a film, a sequence's `post` and a shot's `post` override these per shot (`exposure`, `grade`, `bloom`, `dof`, `vignette`, `grain`, ...), and transitions blend them. See [Films](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/films.mdx#a-look-per-sequence-and-per-shot).
 
 ## Common Fixes
 
