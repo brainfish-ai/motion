@@ -25,7 +25,7 @@ pollster.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
-default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "contact", "model-materials", "gpu-skin", "humanoid", "film"]
+default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -68,6 +68,9 @@ film = ["motion-sdk-spec/film", "motion-sdk-core/film", "motion-graphics"]
 # .ply/.splat loading and the splat pass. Opt-in: not in the default
 # browser bundles (see the `webgpu-splat` and `webgl-splat` bundles).
 splat = ["motion-sdk-spec/splat", "models"]
+# Lipsync mouths and `face` life driving glTF morph targets and bones.
+# Native renders and exports; no browser bundle has it.
+face = ["models", "rig", "motion-sdk-core/face"]
 # Material shader graphs (`shader_graph`), compiled to WGSL and spliced
 # into mesh.wgsl. Native tools and the authoring bundles; not the player.
 shader-graph = ["motion-sdk-spec/shader-graph"]

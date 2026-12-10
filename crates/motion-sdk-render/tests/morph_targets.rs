@@ -345,3 +345,38 @@ fn gpu_morph_targets_match_the_cpu() {
     }
     assert!(areas[0] < areas[1], "the clip opens it: {areas:?}");
 }
+
+#[cfg(feature = "face")]
+#[test]
+fn lipsync_drives_named_targets_over_time() {
+    let src = morph_quad(None, "LINEAR");
+    let mut s = scene(json!({}));
+    let extra: Scene = serde_json::from_value(json!({
+        "audio": [{"src": "line.wav"}],
+        "timeline": {"duration": 2, "lipsync": {"sing": {"target": "face", "audio": 0,
+            "shapes": {"D": {"lift": 1}},
+            "visemes": [{"t": 0, "v": "X"}, {"t": 0.5, "v": "D"}, {"t": 1.5, "v": "X"}]}}}
+    }))
+    .unwrap();
+    s.audio = extra.audio;
+    s.timeline = extra.timeline;
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    r.load_model(&s, "face.gltf", src.as_bytes()).unwrap();
+    let opts = RenderOptions::new(96, 96);
+    let shut = lit(&r.render(0.2, opts).unwrap());
+    let open = lit(&r.render(1.0, opts).unwrap());
+    let ratio = open as f32 / shut as f32;
+    assert!(
+        (1.8..2.2).contains(&ratio),
+        "{shut} -> {open}: ratio {ratio}"
+    );
+    let node = r.evaluator().graph().index_of("face").unwrap();
+    r.set_morph_weight(node, "lift", Some(0.0));
+    let live = lit(&r.render(1.0, opts).unwrap());
+    assert!(
+        live.abs_diff(shut) * 50 < shut,
+        "a live weight still wins: {live}"
+    );
+}

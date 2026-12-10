@@ -31,6 +31,14 @@ test("examples/ts/film-little-star.ts emits examples/film-little-star.json", asy
   assert.deepEqual(JSON.parse(JSON.stringify(filmLittleStar)), committed("examples/film-little-star.json"));
 });
 
+test("examples/ts/face-singer.ts emits examples/face-singer.json (cues come from the CLI)", async () => {
+  const { default: faceSinger } = await import("../../../examples/ts/face-singer.ts");
+  const file = committed("examples/face-singer.json");
+  assert.ok(file.timeline.lipsync.song.visemes.length > 8, "motion-sdk lipsync filled the cues");
+  file.timeline.lipsync.song.visemes = [];
+  assert.deepEqual(JSON.parse(JSON.stringify(faceSinger)), file);
+});
+
 test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.json", async () => {
   const { default: filmLanternHeart } = await import("../../../examples/ts/film-lantern-heart.ts");
   assert.deepEqual(JSON.parse(JSON.stringify(filmLanternHeart)), committed("examples/film-lantern-heart.json"));

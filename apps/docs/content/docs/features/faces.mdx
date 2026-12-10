@@ -1,0 +1,155 @@
+---
+title: Faces
+description: Lip sync to dialogue or song, plus blinks, eye darts, look-at and breathing, all from the scene.
+---
+
+A character's face is two things in the scene. A `timeline.lipsync` track moves the mouth to an audio clip from a list of mouth cues (visemes). `face` on the character's node adds the life around the mouth: blinks, eyes that dart about and look at something, a head that turns within limits, and breathing. Mouth and eyelid motion drive the glTF morph targets of every model under the character, using ARKit-style names (`jawOpen`, `mouthFunnel`, `eyeBlinkLeft`), and can also turn a jaw bone.
+
+<figure className="my-6">
+  <div className="overflow-hidden border border-border bg-black">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img
+      src="/renders/faces.jpg"
+      alt="Juno, a cartoon singer: lips closed on a hum, wide open on 'ah', rounded and looking up-left, then blinking on cue"
+      className="mx-auto block h-auto w-full"
+      loading="lazy"
+    />
+  </div>
+  <figcaption className="text-[13px] text-subtle">
+    Juno sings a short synthesized vocalise: a hum, an open "ah", a rounded vowel while her eyes and head follow a moving target, and a blink on cue.{" "}
+    <a href="https://github.com/brainfish-ai/motion/blob/main/examples/ts/face-singer.ts"><code>examples/ts/face-singer.ts</code></a>
+  </figcaption>
+</figure>
+
+Faces are native only, in the `face` feature: the CLI, exports and `motion-sdk verify` have it, and the browser bundles don't, so the player, XR and authoring bundles stay the same size. A browser validator doesn't know the `face` and `timeline.lipsync` fields. Validate face scenes with `motion-sdk validate`.
+
+```json
+{
+  "audio": [{ "src": "vo/line.wav", "start": 1 }],
+  "nodes": {
+    "hero": {
+      "mesh": { "geometry": { "model": { "src": "hero.glb" } } },
+      "face": {
+        "blink": {},
+        "eyes": { "nodes": ["eye_l", "eye_r"], "look_at": "$camera" },
+        "head": { "node": "hero", "look_at": "$camera", "range": [30, 15] },
+        "breathe": {}
+      }
+    },
+    "eye_l": { "parent": "hero", "transform": { "position": [0.03, 1.6, 0.1] } },
+    "eye_r": { "parent": "hero", "transform": { "position": [-0.03, 1.6, 0.1] } }
+  },
+  "timeline": {
+    "duration": 4,
+    "lipsync": {
+      "line": {
+        "target": "hero",
+        "audio": 0,
+        "visemes": [
+          { "t": 0, "v": "X" },
+          { "t": 0.2, "v": "B" },
+          { "t": 0.35, "v": "D" },
+          { "t": 0.7, "v": "F" },
+          { "t": 0.9, "v": "X" }
+        ]
+      }
+    }
+  }
+}
+```
+
+## Mouth cues
+
+A cue says "from this time on, make this shape". Times count from the start of the clip's sound file, so the mouth follows the clip's `start` and `offset`. There are nine shapes, the set used in classic hand-drawn lip sync:
+
+| Viseme | Mouth | Sounds |
+| --- | --- | --- |
+| `A` | Closed lips | M, B, P |
+| `B` | Slightly open, teeth together | most consonants (K, S, T), EE |
+| `C` | Open | EH, AE |
+| `D` | Wide open | AA |
+| `E` | Slightly rounded | AO, ER |
+| `F` | Puckered | UW, OW, W |
+| `G` | Upper teeth on the lower lip | F, V |
+| `H` | Tongue up behind the teeth | L |
+| `X` | Rest | silence |
+
+`w` (0 to 1) opens a cue less, for quiet syllables.
+
+You rarely write cues by hand. `motion-sdk lipsync` reads a WAV file and writes them:
+
+```bash title="Terminal"
+motion-sdk lipsync vo/line.wav                      # print the cues
+motion-sdk lipsync vo/line.wav --transcript "Hello there" --scene scene.json --target hero
+```
+
+With `--scene` it writes the cues into that scene's `timeline.lipsync` track (named after the file, or `--track`), and adds the clip to `audio` if it isn't there yet. When [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (MIT) is installed, the command runs it as an external program and passes the transcript, which helps it place the shapes. Otherwise a built-in estimator reads loudness, brightness and formants from the sound. The built-in one is deterministic and needs nothing installed, and it handles sung, held vowels well. `--engine builtin` or `--engine rhubarb` picks one. See [CLI](/docs/reference/cli#lipsync).
+
+## Shapes and smoothing
+
+Each viseme sets a handful of ARKit-style morph target weights. `D` is mostly `jawOpen` with the lips drawn apart, `F` is `mouthFunnel` and `mouthPucker`, and `A` presses the lips together. A model that lacks a shape ignores it, so a face with only `jawOpen` still talks. `shapes` replaces the table for the visemes you list:
+
+```jsonc
+"shapes": { "D": { "jawOpen": 0.9, "mouthFunnel": 0 }, "F": { "mouthPucker": 1 } }
+```
+
+`jaw` turns a bone with the `jawOpen` amount, for rigs with a jaw joint or a separate lower-teeth part: `{"node": "jaw", "angle": 20}` drops it 20 degrees about its own X axis at full open.
+
+The weights are smoothed so the mouth doesn't chatter:
+
+- `lead`: the mouth starts moving this many seconds before each cue, because lips anticipate the sound (default 0.04).
+- `blend`: coarticulation. Neighbouring shapes blend over this many seconds, so a quick cue between two open vowels doesn't snap shut (default 0.08).
+- `attack` and `release`: seconds a weight takes to rise and to fall (0.04 and 0.09). A longer release reads as natural speech. A held sung vowel stays open either way.
+- `strength`: scales every weight. Under 1 mumbles, over 1 exaggerates.
+
+Curves are baked once per scene at 100 samples a second, so evaluating a frame is a lookup and stays deterministic.
+
+## Blinks
+
+`"blink": {}` blinks about every 4 seconds with a natural irregularity (`every`, `jitter`). `at` adds blinks on cue, in main timeline seconds, such as a reaction or a cut. A blink drives the `eyeBlinkLeft` and `eyeBlinkRight` morph targets (or `shapes`) and turns any eyelid nodes in `lids` shut by `lid_angle` degrees about their own X axis. `every: 0` blinks only on cue.
+
+Timing is seeded from the scene's seed and the node's id, so two characters never blink in step and the same scene always blinks at the same times. `face.seed` sets it.
+
+## Eyes
+
+`eyes.nodes` lists the eye nodes, left eye first. Each one looks along its own +Z. `look_at` is a node id or `"$camera"`. Without one the eyes look ahead. Turns are clamped to `range` (`[sideways, up/down]` degrees, default `[30, 20]`) and ease into the limit rather than stopping dead.
+
+Saccades keep the eyes alive: small seeded jumps of up to `saccade.size` degrees about every `saccade.every` seconds. `size: 0` turns them off. With `shapes` on (the default), the eyes also drive the ARKit eye-look morph targets (`eyeLookOutLeft`, `eyeLookUpRight` and so on), so faces whose eyes are painted on or skinned move too. Leave `nodes` empty for those.
+
+## Head
+
+`head` turns the head node toward `look_at`, aiming from between the eyes so a target at eye height keeps the head level. `neck` takes `share` of the turn (default 0.35). `range` clamps the turn (default `[45, 25]`) with the same soft limit as the eyes. `influence` blends between the keyed pose (0) and the full turn (1). The eyes then make up the rest of the turn.
+
+## Breathing
+
+`"breathe": {}` tips the character's node back `angle` degrees and lifts it `lift` units on each breath, at `rate` breaths a minute (default 14). `node` picks a chest bone instead, so the head and arms ride on it.
+
+## Order of evaluation
+
+Each frame, after the timeline and state machines, the face sets the jaw, breathing and eyelids, then rig constraints and IK run, then the head turns and the eyes aim on the finished pose. Morph weights from lip sync and blinks are added to any keyed `model.morph` weights. A live morph override from the host wins.
+
+## Example
+
+`examples/face-singer.json` is Juno, a character modelled in TypeScript with the [modelling kit](/docs/features/modelling) (CC0), singing a short vocalise synthesized by the same script. There is no recording. Her head has ARKit-named mouth targets, a jaw part with the lower teeth and tongue, and eyelid parts that turn shut. Regenerate the model, the song and the scene, then the cues:
+
+```bash title="Terminal"
+node examples/ts/face-singer.ts > examples/face-singer.json
+motion-sdk lipsync examples/face/juno-song.wav --engine builtin --scene examples/face-singer.json --track song -o examples/face-singer.json
+motion-sdk render examples/face-singer.json --preset x_1x1 --duration 6.1 -o juno.mp4
+```
+
+The export test (`crates/motion-sdk-export/tests/lipsync.rs`) checks that her mouth follows the song. It logs the correlation between the song's loudness and `jawOpen`, and between the loudness and the open mouth measured in rendered frames. CI uploads the frames as the `lipsync-frames` artifact.
+
+## Reference
+
+<SchemaTable def="LipSync" />
+<SchemaTable def="AudioRef" />
+<SchemaTable def="Cue" />
+<SchemaTable def="Viseme" />
+<SchemaTable def="Jaw" />
+<SchemaTable def="Face" />
+<SchemaTable def="Blink" />
+<SchemaTable def="Eyes" />
+<SchemaTable def="Saccade" />
+<SchemaTable def="Head" />
+<SchemaTable def="Breathe" />

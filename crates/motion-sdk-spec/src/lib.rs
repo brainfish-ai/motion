@@ -18,6 +18,8 @@ pub mod color;
 pub mod easing;
 pub mod export;
 pub mod expr;
+#[cfg(feature = "face")]
+pub mod face;
 #[cfg(feature = "film")]
 pub mod film;
 #[cfg(feature = "authoring")]
@@ -71,6 +73,8 @@ pub use camera::*;
 pub use color::*;
 pub use easing::*;
 pub use export::*;
+#[cfg(feature = "face")]
+pub use face::{AudioRef, Blink, Breathe, Cue, Eyes, Face, Head, Jaw, LipSync, Saccade, Viseme};
 #[cfg(feature = "film")]
 pub use film::{
     Glow, GlowPulse, Mist, PostOverride, PulseShape, Rain, RemapKey, Sequence, Snow, TimeRemap,
