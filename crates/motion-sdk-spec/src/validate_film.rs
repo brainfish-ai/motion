@@ -379,9 +379,11 @@ mod tests {
             "glow_without_emissive",
             "/materials/m/glow",
         );
-        assert!(!codes(json!({"materials": {"m": {"emissive": "#ff3060", "glow": {"pulse": {"bpm": 72}}}}}))
-            .iter()
-            .any(|(c, _)| c == "glow_without_emissive"));
+        assert!(!codes(
+            json!({"materials": {"m": {"emissive": "#ff3060", "glow": {"pulse": {"bpm": 72}}}}})
+        )
+        .iter()
+        .any(|(c, _)| c == "glow_without_emissive"));
     }
 
     #[test]
@@ -393,7 +395,8 @@ mod tests {
         for i in 0..60 {
             textures[format!("t{i}")] = json!({"src": format!("t{i}.png")});
             materials[format!("m{i}")] = maps(i);
-            nodes[format!("n{i}")] = json!({"mesh": {"geometry": {"box": {}}, "material": format!("m{i}")}});
+            nodes[format!("n{i}")] =
+                json!({"mesh": {"geometry": {"box": {}}, "material": format!("m{i}")}});
         }
         let base = json!({"textures": textures, "materials": materials, "nodes": nodes, "timeline": {"duration": 2}});
         // 120 maps drawn together.
@@ -404,7 +407,9 @@ mod tests {
         let owned = |r: std::ops::Range<usize>| r.map(|i| format!("n{i}")).collect::<Vec<_>>();
         let mut split = base.clone();
         split["shots"] = json!([{"duration": 1, "nodes": owned(0..30)}, {"duration": 1, "nodes": owned(30..60)}]);
-        assert!(!codes(split.clone()).iter().any(|(c, _)| c == "texture_budget"));
+        assert!(!codes(split.clone())
+            .iter()
+            .any(|(c, _)| c == "texture_budget"));
         split["shots"][1]["transition"] = json!({"dissolve": {"duration": 0.5}});
         has(split, "texture_budget", "/shots/1/transition");
     }
