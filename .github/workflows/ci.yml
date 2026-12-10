@@ -297,6 +297,19 @@ jobs:
           for t in $(seq 0 25) 5.5 10.6 16.5 19.3 23.5; do
             $bin render examples/film-lantern-heart.json --t $t --width 640 --height 360 -o exports/film-frames/t$(printf '%05.2f' $t).png 2>&1 | tee -a exports/log.txt
           done
+      # Errors fail the step; warnings are listed in the summary. The baselines
+      # in crates/motion-sdk-cli/tests/films/ fail the test job on new ones.
+      - name: Film lint on every example film, with its low-res frames
+        if: matrix.part == 'film'
+        run: |
+          set -o pipefail
+          mkdir -p exports/film-lint
+          for f in examples/film-*.json; do
+            case "$f" in *.hq.*) continue ;; esac
+            n=$(basename "$f" .json)
+            target/release/motion-sdk film lint "$f" --render --frames exports/film-lint/$n 2>&1 | tee exports/film-lint/$n.txt
+            { echo "### film lint: $n"; echo '```'; cat exports/film-lint/$n.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
       - name: Check the files with ffprobe
         run: |
           for f in exports/*.mp4 exports/*.gif; do
@@ -351,6 +364,12 @@ jobs:
         with:
           name: film-frames
           path: exports/film-frames/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'film'
+        with:
+          name: film-lint
+          path: exports/film-lint/
           if-no-files-found: error
 
   # The nine browser bundles, one runner each (each is a single-threaded fat-LTO
