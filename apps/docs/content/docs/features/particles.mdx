@@ -26,8 +26,26 @@ A node with `particles` emits seeded, deterministic particles. Presets are tuned
 
 Fade a whole system in or out with an `opacity` track on its node. In a looping timeline, particle lifetimes are fitted so the loop is seamless.
 
+## Weather
+
+`weather` on a node is rain, snow or ground mist over an area around it, built from particle systems under the node (`<id>#rain`, `<id>#splashes`, ...). It's a film build (CLI and export).
+
+- `rain`: streaks from `height`, slanted by `wind`, with `splashes` on the ground at the node's height. `wet` (0..1) darkens and lacquers the materials of the meshes in the node's parent's subtree, like a street after rain.
+- `snow`: flakes of `size` drifting down at `speed`, blown by `wind`.
+- `fog`: ground mist, soft banks `height` deep and `size` across, rolling with `wind`.
+
+`intensity` runs from 0 (a drizzle, a few flakes, a wisp) to 2 (a storm, a blizzard, a pea-souper), and `area` is the box's width and depth in metres.
+
+```ts
+nodes: { rain: { weather: { rain: { intensity: 1, wind: [1.5, 0, 0], wet: 0.8 } } } }
+```
+
 ## API Reference
 
 <SchemaTable def="Particles" />
 <SchemaTable def="ParticlePreset" />
 <SchemaTable def="Emitter" />
+<SchemaTable def="Weather" />
+<SchemaTable def="Rain" />
+<SchemaTable def="Snow" />
+<SchemaTable def="Mist" />

@@ -21,6 +21,12 @@ materials: { glow: { preset: "neon", color: "#ff2ec4", emissive_intensity: 5 } }
 
 `emissive` and `emissive_intensity` make a material give off light. Above about 1, [bloom](/docs/features/post) picks it up. Neon tubes look best at `emissive_intensity` 4 or more with `bloom_radius` 0.6 to 0.8.
 
+`glow` softens an emissive material into a lantern or a beating heart: `rim` adds the emissive colour toward the silhouette (`power` sets how tight), and `pulse` beats it on a tempo (`bpm`, every `every` beats, falling `depth` between beats, `shape` `heartbeat`, `beat` or `breathe`) or on the music's beat grid. It's a film build (CLI and export); see [Films](/docs/guides/films#a-glowing-heart).
+
+```ts
+materials: { heart: { color: "#ff6f86", emissive: "#ff2d55", emissive_intensity: 6, glow: { rim: 3, pulse: { bpm: 66 } } } }
+```
+
 ## Layers: Clearcoat, Sheen and Specular
 
 <Example name="material-layers" caption="Felt and velvet (sheen), glaze and chalk (specular 0), lacquer and satin lacquer (clearcoat_roughness)." />
@@ -78,3 +84,6 @@ For images on materials see [Textures](/docs/features/textures). For water see [
 <SchemaTable def="Surface" />
 <SchemaTable def="SurfacePattern" />
 <SchemaTable def="Blend" />
+<SchemaTable def="Glow" />
+<SchemaTable def="GlowPulse" />
+<SchemaTable def="PulseShape" />

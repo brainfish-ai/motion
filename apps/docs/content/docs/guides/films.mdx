@@ -9,6 +9,8 @@ It compiles to the ordinary scene document, so the player, the CLI and `validate
 
 <Callout type="note">See it live: [Pip and the Little Star](/demos#film-little-star) is a one-minute short written with `film()`, starring Pip, a hand-authored little fox. The strip under the stage shows its sequences, shots, beats and clips; click any of them to jump there.</Callout>
 
+<Callout type="note">[The Lantern Heart](https://github.com/brainfish-ai/motion/blob/main/examples/ts/film-lantern-heart.ts) uses everything in [Finishing a Film](#finishing-a-film): dissolves and dips, slow motion, a freeze frame, a rewind and a speed ramp, a look per sequence, rain, snow and mist, and a glowing, beating heart. Render it with `motion-sdk render examples/film-lantern-heart.json`.</Callout>
+
 ## A Film
 
 ```ts title="film.ts"
@@ -105,6 +107,64 @@ Vertical framings use `framing: "cover"`, which crops the frame. Compose shots y
 
 `short.timeline` is the film's structure in master time: `sequences`, `scenes` (contiguous runs), `shots`, `beats` and `clips`, each with `start` and `end` (beats have `t`). The /demos page draws its shot and beat strip from it. `shotAt(timeline, t)` says which shot is on screen.
 
+## Finishing a Film
+
+These are film builds: the CLI, the exporter and `verify` read them, and the browser bundles do not (a scene that uses them doesn't load in the player). Preview with `motion-sdk render film.json -t <seconds>`.
+
+### Dissolves and Dips
+
+Two more transitions sit next to `flash`, `fade`, `wipe` and `whip`:
+
+- `{ dissolve: { duration } }` renders both shots and blends their pictures in linear light over `duration` seconds centred on the cut. Each side keeps its own camera, animation and post.
+- `{ dip: { color, duration, hold } }` fades out to `color`, holds it `hold` seconds, and fades in. `duration` covers all of it.
+
+`dissolve(1)` and `dip("#ffffff", 1.5, 0.2)` from `@motion-sdk/scene/film` write them. A transition can't be longer than the shorter of its two shots (`transition_too_long`), and the first shot has nothing to dissolve from (`transition_without_cut`).
+
+### Time Remaps
+
+A shot's `remap` decides which moment of its action plays at each moment of the cut. Animation, particles, weather and the shot's camera follow it; the cut points don't move.
+
+- `speed(0.5)`: half-speed slow motion (`{ speed: 0.5 }`).
+- `ramp([[0, 0], [1.5, 4, "ease_out_sine"], [4, 5.2]])`: a speed ramp. Each key plays action time `source` at shot time `t`, eased to the next key.
+- `freeze(1)`: the picture holds from 1 s into the shot (grain keeps running).
+- `reverse()`: the shot plays backwards.
+
+`freeze` and `reverse` take another remap to build on: `freeze(2, speed(0.5))`. Shot-local `tracks` and `beats` are in action time.
+
+### A Look per Sequence and per Shot
+
+`post` on a sequence grades every shot in it; `post` on a shot changes it further. Both take the same fields: `exposure`, `grade`, `bloom`, `bloom_threshold`, `bloom_radius`, `mist`, `dof`, `vignette`, `grain` and `chromatic_aberration`. Anything left out keeps the scene's `post`. Fades, wipes and dips blend the two looks across the cut, and a dissolve renders each side with its own.
+
+```ts
+{ name: "storm", post: { exposure: -0.2, grade: { temperature: -0.2, saturation: 0.8 }, vignette: 0.35 }, scenes: [...] }
+```
+
+`{ dof: { max_blur: 0 } }` turns depth of field off for one shot.
+
+### Weather
+
+A node with `weather` fills an area around it with `rain`, `snow` or ground mist (`fog`). Put it in a set so it only falls in that set's shots.
+
+```ts
+street_rain: { weather: { rain: { intensity: 1.1, wind: [1.6, 0, 0.3], area: [16, 12], wet: 0.85 } } },
+```
+
+Rain falls as streaks slanted by `wind`, with `splashes` where it lands (the node's height), and `wet` gives the meshes around it (the node's parent's subtree) a darker, glossier, lacquered copy of their materials. Snow drifts down in flakes of `size`; mist rolls in soft banks `height` deep. Pair mist with `environment.fog` for haze in the distance. See [Particles](/docs/features/particles#weather).
+
+### A Glowing Heart
+
+`glow` on an emissive material adds a soft rim of its emissive colour toward the silhouette, which bloom turns into a halo, and `pulse` makes it beat:
+
+```ts
+heart: { color: "#ff6f86", emissive: "#ff2d55", emissive_intensity: 6, glow: { rim: 3, power: 2.6, pulse: { bpm: 66, depth: 0.55 } } },
+```
+
+`shape` is `heartbeat` (lub-dub), `beat` (a kick that decays) or `breathe`. Leave `bpm` out to pulse on the music's beat grid (`timeline.beats`). Hand-keyed `emissive_intensity` tracks win over the pulse. See [Materials](/docs/features/materials#glow).
+
+### Shot-Owned Nodes and Textures
+
+One frame holds 64 texture maps and 111 materials. A film that dissolves, remaps time or maps more textures than that compiles in **owned mode**: each shot lists the set and take roots it shows in `shots[].nodes`, and only those nodes are drawn while it plays. The renderer keeps only the playing shots' materials and textures on the GPU (both shots during a dissolve) and loads the rest as the edit reaches them, so a film can use hundreds of textures as long as no single shot, or dissolve, needs more than one frame holds (`texture_budget` says which one does). `owned: true` or `false` on `film()` overrides the choice.
+
 ## Writing a Film with an Agent
 
 Work in reviewable stages, each a typed file the next one builds on:
@@ -119,5 +179,13 @@ Reuse keeps it small: one set serves every shot in its scenes, one character ser
 ## Limits
 
 - `film()` is TypeScript only. The scene JSON it writes is the format the engine reads.
-- Post settings (`grade`, `bloom`, `dof`) are scene-wide. To refocus per shot, point `dof.focus` at an empty and key its position on the cuts, as the demo does.
-- Hidden takes are scaled to zero, so a long film keeps every take in memory and lights are shared by every shot (up to 8).
+- A shot's `post` can't change `dof.focus` mid-shot. To refocus on the cuts, point `dof.focus` at an empty and key its position on the cuts, as both examples do.
+- Without owned mode, hidden takes are scaled to zero, so the film keeps every take in memory. Lights are shared by every shot (up to 8) either way.
+- Dissolves, remaps, per-shot post, weather, glow and owned shots render natively (CLI and export), not in the browser player.
+
+## API Reference
+
+<SchemaTable def="TimeRemap" />
+<SchemaTable def="RemapKey" />
+<SchemaTable def="PostOverride" />
+<SchemaTable def="Sequence" />

@@ -83,6 +83,24 @@ Fade a whole system in or out with an `opacity` track on its node.
 
 See `examples/physics-demolition.json` for a wall that shatters under a wrecking ball.
 
+## Weather
+
+For rain, snow or mist over a whole set, put `weather` on a node instead of tuning particles by hand. It's a film build (CLI and export, not the browser player).
+
+```jsonc
+"nodes": {
+  "street": {},
+  "road": {"parent": "street", "transform": {"rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [30, 30]}}, "material": "asphalt"}},
+  // Rain over the street: streaks blown by the wind, splashes on the road, and the road made wet.
+  "rain": {"parent": "street", "weather": {"rain": {"intensity": 1, "wind": [1.5, 0, 0], "area": [16, 12], "wet": 0.8}}},
+  // Or: {"snow": {"intensity": 0.9, "wind": [-0.8, 0, 0]}}, or ground mist {"fog": {"intensity": 0.8, "height": 1.2, "color": "#f6dcc8"}}
+}
+```
+
+- `intensity` 0..2 (drizzle to storm), `wind` in m/s, `area` `[x, z]` in metres, `height` to fall from (or the mist's depth).
+- `wet` darkens and lacquers the materials of the meshes under the weather node's parent. Unlit, water and glass materials stay as they are.
+- Weather follows a shot's time remap: slow motion slows the rain, and a freeze frame hangs it in the air.
+
 ## Checks
 
 - Too many particles slow every frame. Start at a few hundred.
@@ -92,4 +110,4 @@ See `examples/physics-demolition.json` for a wall that shatters under a wrecking
 ## Docs
 
 - [Particles](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/particles.mdx), [Physics](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/physics.mdx), [Post Effects](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/post.mdx)
-- Examples: `examples/viral-x-loop.json` (sparkles), `examples/physics-demolition.json`
+- Examples: `examples/viral-x-loop.json` (sparkles), `examples/physics-demolition.json`, `examples/film-lantern-heart.json` (rain, snow and mist)
