@@ -33730,15 +33730,15 @@
           "intensity": 0.02
         }
       },
-      "passage_torch_1": {
+      "t5_camera_fill": {
         "point": {
           "position": [
             0,
-            1.5,
-            -8
+            1.7,
+            10.8
           ],
-          "color": "#ffaa66",
-          "intensity": 0.8,
+          "color": "#2a1a10",
+          "intensity": 0.1,
           "range": 5
         }
       }

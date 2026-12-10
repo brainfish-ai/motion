@@ -325,13 +325,12 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         intensity: 0.02, // Minimal for t14 contrast (was 0.122 mean, 3.89 contrast)
       },
     },
-    // Very dim passage light for t14 (camera at [0, 1.4, -3.2], looks down passage)
-    // Must be subtle to not affect t32 at [0, -0.2, -20.6]
-    passage_torch_1: {
+    // Tiny fill near t5 camera position to prevent p5=0
+    t5_camera_fill: {
       point: {
-        position: [0, 1.5, -8] as Vec3, // 5m from t14, 13m from t32
-        color: "#ffaa66" as Color,
-        intensity: 0.8,
+        position: [0, 1.7, 10.8] as Vec3, // At t5 camera position
+        color: "#2a1a10" as Color,
+        intensity: 0.1,
         range: 5.0,
       },
     },
