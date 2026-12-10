@@ -520,13 +520,3 @@ fn topo_sort(graph: &ShaderGraph) -> Result<Vec<String>, String> {
     }
     Ok(res)
 }
-
-pub fn infer_node_type(graph: &ShaderGraph, id: &str) -> Option<NodeType> {
-    graph.nodes.get(id).map(|n| match type_of(n) {
-        F => NodeType::Float,
-        V2 => NodeType::Vec2,
-        V3 => NodeType::Vec3,
-        V4 => NodeType::Vec4,
-        _ => NodeType::Float,
-    })
-}
