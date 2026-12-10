@@ -2,8 +2,8 @@
  * Scarab beetle swarms for pyramid interior.
  * GPU instanced, boids steering, torch avoidance.
  */
-import type { Mesh, Poly } from "@motion-sdk/scene/model";
-import type { Node, Vec3 } from "@motion-sdk/scene";
+import { deform, ellipsoid, merge, sweep, toMesh, translate, type Mesh, type V3 } from "@motion-sdk/scene/model";
+import type { Vec3 } from "@motion-sdk/scene";
 
 export interface BeetleInstance {
   position: Vec3;
@@ -11,75 +11,46 @@ export interface BeetleInstance {
   scale: Vec3;
 }
 
+/** Body length of a scarab, head to tail, in metres: a big one. */
+export const SCARAB_LENGTH = 0.14;
+
 /**
- * Create low-poly procedural scarab beetle model.
- * CC0/own work - no Mummy film assets.
+ * Procedural scarab, own work: two domed wing cases split down the back, a
+ * rounded pronotum, a broad shovel head and six splayed legs, standing on
+ * y = 0 with the head towards -z. Closed shells, so the torch has a curved
+ * top to put its highlight on.
  */
-export function createScarabMesh(): Mesh {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const indices: number[] = [];
-  
-  // Simple beetle shape: oval body + head
-  const segments = 8;
-  const bodyLength = 0.012;
-  const bodyWidth = 0.008;
-  const headSize = 0.004;
-  
-  // Body (flattened ellipsoid)
-  for (let i = 0; i <= segments; i++) {
-    const u = i / segments;
-    const theta = u * Math.PI * 2;
-    const x = Math.cos(theta) * bodyWidth;
-    const z = Math.sin(theta) * bodyWidth;
-    
-    // Top shell
-    positions.push(x, bodyLength * 0.3, z);
-    normals.push(x, 1, z);
-    
-    // Bottom
-    positions.push(x, 0, z);
-    normals.push(x, -1, z);
-  }
-  
-  // Build shell indices
-  for (let i = 0; i < segments; i++) {
-    const top1 = i * 2;
-    const bot1 = i * 2 + 1;
-    const top2 = ((i + 1) % (segments + 1)) * 2;
-    const bot2 = ((i + 1) % (segments + 1)) * 2 + 1;
-    
-    // Top quad
-    indices.push(top1, top2, bot2);
-    indices.push(top1, bot2, bot1);
-  }
-  
-  // Head (small sphere)
-  const headOffset = bodyLength;
-  const headSegs = 6;
-  const headBase = positions.length / 3;
-  
-  for (let i = 0; i <= headSegs; i++) {
-    const u = i / headSegs;
-    const theta = u * Math.PI * 2;
-    const x = Math.cos(theta) * headSize;
-    const z = Math.sin(theta) * headSize;
-    
-    positions.push(x, headOffset + headSize * 0.5, z);
-    normals.push(x, 1, z);
-  }
-  
-  // Head indices (fan)
-  for (let i = 0; i < headSegs; i++) {
-    indices.push(headBase, headBase + i, headBase + i + 1);
-  }
-  
-  return {
-    positions: new Float32Array(positions),
-    normals: new Float32Array(normals),
-    uvs: new Float32Array(0),
-    indices: new Uint32Array(indices),
-  };
+export function createScarabMesh(length = SCARAB_LENGTH): Mesh {
+  const k = length / 0.11;
+  const shell = (rx: number, ry: number, rz: number, at: V3, belly: number, div: number) =>
+    translate(
+      deform(ellipsoid(rx * k, ry * k, rz * k, div), ([x, y, z]) => [x, y < 0 ? y * belly : y, z]),
+      [at[0] * k, at[1] * k, at[2] * k],
+    );
+  const elytra = [-1, 1].map((s) => shell(0.021, 0.022, 0.044, [s * 0.0122, 0.024, 0.016], 0.35, 4));
+  const pronotum = shell(0.029, 0.017, 0.02, [0, 0.023, -0.031], 0.4, 4);
+  const head = shell(0.024, 0.007, 0.015, [0, 0.014, -0.056], 0.5, 3);
+  // Short stout legs, coxa under the body and foot on the ground: the
+  // front pair are broad digging spades reaching forward, the back pair
+  // trail. [z at the hip, forward reach, sideways reach, half width, half depth]
+  const legs = [-1, 1].flatMap((s) =>
+    ([
+      [-0.032, -0.024, 0.044, 0.0055, 0.0028],
+      [-0.006, 0.006, 0.05, 0.0038, 0.003],
+      [0.016, 0.036, 0.048, 0.0038, 0.003],
+    ] as const).map(([z, reach, side, w, d]) =>
+      sweep(
+        [[w * k, 0], [0, d * k], [-w * k, 0], [0, -d * k]],
+        [
+          [s * 0.012 * k, 0.013 * k, z * k],
+          [s * side * 0.62 * k, 0.02 * k, (z + reach * 0.45) * k],
+          [s * side * k, 0.0025 * k, (z + reach) * k],
+        ],
+        { caps: true },
+      ),
+    ),
+  );
+  return toMesh(merge(...elytra, pronotum, head, ...legs), { crease: 70 });
 }
 
 /**
@@ -160,12 +131,21 @@ function seededRandom(seed: number): () => number {
  * Create beetle material (dark iridescent shell).
  */
 export function createBeetleMaterial() {
-  // Dark bronze with a glossy shell: the scene has no reflections to light a
-  // metal, so a dielectric sheen is what catches the torch on the floor.
+  // Near-black bronze under a clear lacquer: dark against the lit floor,
+  // with the torch's highlight riding along each wing case. A dielectric:
+  // a metal this dark would reflect even less.
   return {
-    color: "#4a3418" as const,
-    roughness: 0.3,
-    metalness: 0.2,
+    color: "#1c1209" as const,
+    roughness: 0.28,
+    metalness: 0,
+    specular: 1,
+    clearcoat: 1,
+    clearcoat_roughness: 0.18,
+    // A faint warm rim along the edge of the dome, outlining the shell
+    // against the floor without lifting it off black.
+    sheen: 0.25,
+    sheen_color: "#d9a066" as const,
+    sheen_roughness: 0.3,
   };
 }
 

@@ -243,15 +243,9 @@ const exterior = buildExterior();
 Object.assign(nodes, exterior.nodes);
 surfaceGroups.exterior.push(...Object.keys(exterior.nodes));
 
-// Scarab beetles scuttling in the torch pool ahead of the walk.
-// Seeded RNG for deterministic placement (from beetles.ts)
-function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
+// Scarab beetles scuttling in the torch pool ahead of the walk, feet just
+// clear of the floor so they never flicker into it.
+const BEETLE_LIFT = 0.004;
 
 // Floor height at `z` on the Descending Passage (and the platform outside it)
 // or on the Ascending Passage, which climbs back over the same z range.
@@ -270,46 +264,49 @@ const beetleGroups = [
   { ascending: false, from: passages[0].start, to: passages[0].end, along: [6.0, 9.0] },
   { ascending: true, from: passages[1].start, to: passages[1].end, along: [9.9, 12.0] },
 ];
-const beetleInstances: Array<{ position: Vec3; rotation: Vec3; ascending: boolean; axis: Vec3 }> = [];
-const rng = seededRandom(42);
+const beetleInstances: Array<{ position: Vec3; ascending: boolean; axis: Vec3 }> = [];
 for (const g of beetleGroups) {
   const axis = computeAxis(v3(g.from), v3(g.to));
   for (let i = 0; i < 6; i++) {
     const along = g.along[0] + ((g.along[1] - g.along[0]) * i) / 5;
     const z = g.from.z + axis[2] * along;
     const x = Math.sin(i * 2.1 + (g.ascending ? 1 : 0)) * 0.3;
-    beetleInstances.push({ position: [x, floorAt(z, g.ascending) + 0.015, z], rotation: [0, rng() * 360, 0], ascending: g.ascending, axis });
+    beetleInstances.push({ position: [x, floorAt(z, g.ascending) + BEETLE_LIFT, z], ascending: g.ascending, axis });
   }
 }
 
 // Beetle nodes; their scuttle tracks are built once the walk is known.
+const scarab = createScarabMesh();
 const beetleScuttles: Array<{ id: string; position: Vec3; loop: number; at: (u: number) => Vec3 }> = [];
 beetleInstances.forEach((beetle, i) => {
   const beetleId = `beetle_${i}`;
-  nodes[beetleId] = {
-    transform: {
-      position: beetle.position,
-      rotation: beetle.rotation,
-      scale: [15, 15, 15] as Vec3, // Scale up beetle mesh (original is ~1.2cm, scale to ~18cm)
-    },
-    mesh: modelMesh(createScarabMesh(), {
-      material: "beetle",
-      cast_shadows: true,
-      receive_shadows: true,
-    }),
-  };
-
   // Scuttle mostly along the passage and a little across it, staying on the
   // floor and clear of the walls: 0.35-0.6 m over 0.8-1.1 s.
   const run = (0.35 + (i % 3) * 0.12) * (i % 2 ? 1 : -1);
-  const across = Math.max(-0.38, Math.min(0.38, beetle.position[0] + Math.cos(i * 1.3) * 0.15)) - beetle.position[0];
+  const across = Math.max(-0.38, Math.min(0.38, beetle.position[0] + Math.cos(i * 1.3) * 0.3)) - beetle.position[0];
+  const dz = beetle.axis[2] * run;
+  // Head first along the run, body tilted flat onto the sloping floor.
+  const yaw = Math.atan2(-across, -dz) / D2R;
+  const slope = (floorAt(beetle.position[2] + 1, beetle.ascending) - floorAt(beetle.position[2], beetle.ascending)) / 1;
+  nodes[beetleId] = {
+    transform: {
+      position: beetle.position,
+      rotation: [Math.round(-Math.atan(slope) / D2R * 100) / 100, Math.round(yaw * 100) / 100, 0] as Vec3,
+    },
+    mesh: modelMesh(scarab, {
+      material: "beetle",
+      cast_shadows: true,
+      receive_shadows: true,
+      quantize: true,
+    }),
+  };
   beetleScuttles.push({
     id: beetleId,
     position: beetle.position,
     loop: 0.8 + (i % 4) * 0.1,
     at: (u: number): Vec3 => {
-      const z = beetle.position[2] + beetle.axis[2] * run * u;
-      return [beetle.position[0] + across * u, floorAt(z, beetle.ascending) + 0.015, z];
+      const z = beetle.position[2] + dz * u;
+      return [beetle.position[0] + across * u, floorAt(z, beetle.ascending) + BEETLE_LIFT, z];
     },
   });
 });
