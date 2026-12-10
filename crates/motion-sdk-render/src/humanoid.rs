@@ -1029,7 +1029,7 @@ mod tests {
 
     #[test]
     fn words_split_conventions() {
-        assert_eq!(words("mixamorig:LeftUpLeg"), ["left", "up", "leg"]);
+        assert_eq!(words("rig:LeftUpLeg"), ["left", "up", "leg"]);
         assert_eq!(words("thigh_l"), ["thigh", "l"]);
         assert_eq!(words("UpperArm.R"), ["upper", "arm", "r"]);
         assert_eq!(words("spine_03"), ["spine", "03"]);
@@ -1109,40 +1109,40 @@ mod tests {
     #[test]
     fn detects_prefixed_rig_and_plain_limbs() {
         let nodes = rig(&[
-            ("mixamorig:Hips", None),
-            ("mixamorig:Spine", Some(0)),
-            ("mixamorig:Spine1", Some(1)),
-            ("mixamorig:Neck", Some(2)),
-            ("mixamorig:Head", Some(3)),
-            ("mixamorig:LeftShoulder", Some(2)),
-            ("mixamorig:LeftArm", Some(5)),
-            ("mixamorig:LeftForeArm", Some(6)),
-            ("mixamorig:LeftHand", Some(7)),
-            ("mixamorig:LeftHandThumb1", Some(8)),
-            ("mixamorig:LeftUpLeg", Some(0)),
-            ("mixamorig:LeftLeg", Some(10)),
-            ("mixamorig:LeftFoot", Some(11)),
-            ("mixamorig:LeftToeBase", Some(12)),
-            ("mixamorig:RightUpLeg", Some(0)),
-            ("mixamorig:RightLeg", Some(14)),
-            ("mixamorig:RightArm", Some(2)),
+            ("rig:Hips", None),
+            ("rig:Spine", Some(0)),
+            ("rig:Spine1", Some(1)),
+            ("rig:Neck", Some(2)),
+            ("rig:Head", Some(3)),
+            ("rig:LeftShoulder", Some(2)),
+            ("rig:LeftArm", Some(5)),
+            ("rig:LeftForeArm", Some(6)),
+            ("rig:LeftHand", Some(7)),
+            ("rig:LeftHandThumb1", Some(8)),
+            ("rig:LeftUpLeg", Some(0)),
+            ("rig:LeftLeg", Some(10)),
+            ("rig:LeftFoot", Some(11)),
+            ("rig:LeftToeBase", Some(12)),
+            ("rig:RightUpLeg", Some(0)),
+            ("rig:RightLeg", Some(14)),
+            ("rig:RightArm", Some(2)),
         ]);
         let map = detect(&nodes);
         let at = |b: &str| {
             map.get(bone_index(b).unwrap())
                 .map(|n| nodes[n].name.as_str())
         };
-        assert_eq!(at("hips"), Some("mixamorig:Hips"));
-        assert_eq!(at("spine"), Some("mixamorig:Spine"));
-        assert_eq!(at("chest"), Some("mixamorig:Spine1"));
+        assert_eq!(at("hips"), Some("rig:Hips"));
+        assert_eq!(at("spine"), Some("rig:Spine"));
+        assert_eq!(at("chest"), Some("rig:Spine1"));
         assert_eq!(at("upper_chest"), None);
-        assert_eq!(at("left_upper_arm"), Some("mixamorig:LeftArm"));
-        assert_eq!(at("left_lower_arm"), Some("mixamorig:LeftForeArm"));
-        assert_eq!(at("left_upper_leg"), Some("mixamorig:LeftUpLeg"));
-        assert_eq!(at("left_lower_leg"), Some("mixamorig:LeftLeg"));
-        assert_eq!(at("left_toes"), Some("mixamorig:LeftToeBase"));
-        assert_eq!(at("left_thumb_proximal"), Some("mixamorig:LeftHandThumb1"));
-        assert_eq!(at("right_upper_arm"), Some("mixamorig:RightArm"));
+        assert_eq!(at("left_upper_arm"), Some("rig:LeftArm"));
+        assert_eq!(at("left_lower_arm"), Some("rig:LeftForeArm"));
+        assert_eq!(at("left_upper_leg"), Some("rig:LeftUpLeg"));
+        assert_eq!(at("left_lower_leg"), Some("rig:LeftLeg"));
+        assert_eq!(at("left_toes"), Some("rig:LeftToeBase"));
+        assert_eq!(at("left_thumb_proximal"), Some("rig:LeftHandThumb1"));
+        assert_eq!(at("right_upper_arm"), Some("rig:RightArm"));
         assert_eq!(at("right_shoulder"), None);
     }
 
