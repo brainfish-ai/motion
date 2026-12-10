@@ -9,6 +9,7 @@
 //! motion-sdk render scene.json --export x_square             # MP4/GIF/PNG sequence per the export
 //! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
+//! motion-sdk lipsync line.wav --scene scene.json --track line --target hero -o scene.json
 //! motion-sdk plugins                                         # installed plugins
 //! motion-sdk img2scene compare scene.json ref.png            # a plugin command
 //! ```
@@ -17,6 +18,8 @@
 //! on `PATH` (the way `cargo` and `git` find subcommands): `motion-sdk
 //! <name> ...` runs `motion-sdk-<name> ...` with the same arguments, stdio
 //! and exit code, and `MOTION_SDK_BIN` set to this binary.
+
+mod lipsync;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -93,6 +96,11 @@ enum Command {
     },
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
+    /// Mouth cues (visemes) for a voice recording, for `timeline.lipsync`:
+    /// printed as JSON, or written into a scene's track with `--scene`.
+    /// Runs Rhubarb Lip Sync when it is installed, else a built-in
+    /// estimator.
+    Lipsync(lipsync::LipsyncArgs),
     /// List installed plugins: `motion-sdk-<name>` executables next to this
     /// binary and on PATH, runnable as `motion-sdk <name> ...`.
     Plugins {
@@ -288,6 +296,7 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             })
         }
         Command::Render(args) => render(args),
+        Command::Lipsync(args) => lipsync::run(args),
         Command::Plugins { json } => {
             let found = plugins();
             if json {
@@ -397,7 +406,7 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
         // Exit 2 like any other usage error from clap.
         let installed: Vec<_> = plugins().into_iter().map(|(n, _)| n).collect();
         eprintln!(
-            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, render, plugins; plugins: {})",
+            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, render, lipsync, plugins; plugins: {})",
             if installed.is_empty() { "none".to_string() } else { installed.join(", ") }
         );
         return Ok(ExitCode::from(2));

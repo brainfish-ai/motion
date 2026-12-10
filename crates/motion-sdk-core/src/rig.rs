@@ -9,15 +9,26 @@
 //! world Z), which is what 2D rigs need.
 
 use glam::{Mat4, Quat, Vec2, Vec3};
-use motion_sdk_spec::{AimAxis, Bend, Constraint, Keep, Scene};
+use motion_sdk_spec::{AimAxis, Bend, Constraint, Dirty, Keep, Scene};
 
 use crate::eval::NodeAnim;
 use crate::graph::{trs, NodeIndex, SceneGraph};
+
+/// What a change must touch for the rig to compile again. Faces (lipsync
+/// tracks live in the timeline) compile with it.
+#[cfg(not(feature = "face"))]
+pub(crate) const DIRTY: Dirty = Dirty(Dirty::STRUCTURE.0 | Dirty::TRANSFORM.0 | Dirty::GEOMETRY.0);
+#[cfg(feature = "face")]
+pub(crate) const DIRTY: Dirty =
+    Dirty(Dirty::STRUCTURE.0 | Dirty::TRANSFORM.0 | Dirty::GEOMETRY.0 | Dirty::TIMELINE.0);
 
 /// Compiled rig operations in solve order.
 #[derive(Debug, Clone, Default)]
 pub struct Rig {
     ops: Vec<Op>,
+    /// Lipsync mouths and `face` life (empty without them).
+    #[cfg(feature = "face")]
+    pub(crate) faces: crate::face::Faces,
 }
 
 #[derive(Debug, Clone)]
@@ -290,6 +301,8 @@ impl Rig {
         let mut slots: Vec<Option<Op>> = ops.into_iter().map(Some).collect();
         Self {
             ops: order.into_iter().filter_map(|k| slots[k].take()).collect(),
+            #[cfg(feature = "face")]
+            faces: crate::face::Faces::compile(scene, graph),
         }
     }
 

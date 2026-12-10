@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "film"]
+default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "face", "film"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -35,6 +35,10 @@ shader-graph-validate = ["shader-graph"]
 # shapes, or loaded from .ply / .splat. Native tools and the opt-in splat
 # browser bundles keep it; the default bundles leave it out.
 splat = ["authoring"]
+# Faces that perform: `timeline.lipsync` tracks and `face` on nodes (blinks,
+# saccades, look-at, breathing). Native renders and exports have it; no
+# browser bundle does, so their sizes are unchanged.
+face = ["authoring"]
 # Film tools (dissolves, dips, time remaps, per-shot post, shot-owned nodes,
 # weather, glow). Native tools (CLI, export, verify) keep it; no browser
 # bundle has it.

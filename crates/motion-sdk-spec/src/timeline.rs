@@ -20,8 +20,7 @@ pub struct Timeline {
     /// What happens after `duration`.
     #[serde(rename = "loop")]
     pub loop_mode: LoopMode,
-    /// Start playing immediately (main timeline) / when the state is entered
-    /// (clips).
+    /// Start playing immediately (main timeline) / when the state is entered (clips).
     pub autoplay: bool,
     /// Tracks keyed by id (patch-friendly: `/timeline/tracks/<id>`).
     pub tracks: BTreeMap<String, Track>,
@@ -29,6 +28,10 @@ pub struct Timeline {
     #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beats: Option<crate::Beats>,
+    /// Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).
+    #[cfg(feature = "face")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub lipsync: BTreeMap<String, crate::LipSync>,
 }
 
 impl Default for Timeline {
@@ -40,6 +43,8 @@ impl Default for Timeline {
             tracks: BTreeMap::new(),
             #[cfg(feature = "authoring")]
             beats: None,
+            #[cfg(feature = "face")]
+            lipsync: BTreeMap::new(),
         }
     }
 }
@@ -57,8 +62,7 @@ pub enum LoopMode {
 }
 
 impl Timeline {
-    /// Map a global time in seconds to local timeline time, honoring the
-    /// loop mode.
+    /// Map a global time in seconds to local timeline time, honoring the loop mode.
     pub fn local_time(&self, t: f64) -> f64 {
         let d = self.duration;
         if d <= 0.0 || t <= 0.0 {
@@ -102,11 +106,10 @@ pub struct Track {
     #[cfg(all(feature = "authoring", feature = "stylise"))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wiggle: Option<crate::Wiggle>,
-    /// How the value travels between keys. `linear` (default) goes from key
-    /// to key, each key's `easing` shaping the timing. `smooth` draws one
-    /// flowing curve through every key with no corners or stops in between
-    /// (it eases in at the first key and out at the last; when the first
-    /// and last values match it loops seamlessly). Keys' easings are ignored.
+    /// How the value travels between keys. `linear` (default) goes from key to key, each key's
+    /// `easing` shaping the timing. `smooth` draws one flowing curve through every key with no
+    /// corners or stops in between (it eases in at the first key and out at the last; when the
+    /// first and last values match it loops seamlessly). Keys' easings are ignored.
     #[serde(default, skip_serializing_if = "Curve::is_linear")]
     pub curve: Curve,
     /// Follow-through: the value chases the keyed curve like a mass on a
@@ -152,18 +155,16 @@ pub enum Property {
     LookAt,
     /// Number, degrees (camera only).
     Fov,
-    /// Number: blend a shape through its `morph` outlines (0 is the shape's
-    /// own points, 1 the first morph, 1.5 halfway to the second, ...).
-    /// Authoring builds.
+    /// Number: blend a shape through its `morph` outlines (0 is the shape's own points, 1 the first
+    /// morph, 1.5 halfway to the second, ...). Authoring builds.
     #[cfg(feature = "authoring")]
     Morph,
     /// Number 0..1: where a shape's stroke starts, as a fraction of its
     /// length (overrides `trim[0]`). Authoring builds.
     #[cfg(feature = "authoring")]
     TrimStart,
-    /// Number 0..1: where a shape's stroke ends, as a fraction of its length
-    /// (overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring
-    /// builds.
+    /// Number 0..1: where a shape's stroke ends, as a fraction of its length (overrides `trim[1]`);
+    /// animate 0 to 1 to draw a stroke on. Authoring builds.
     #[cfg(feature = "authoring")]
     TrimEnd,
     /// Number, degrees: curl a skinned limb. On a bone in a mesh's
@@ -173,9 +174,8 @@ pub enum Property {
     /// those bones when the scene expands. Authoring builds.
     #[cfg(feature = "authoring")]
     Bend,
-    /// Number 0..1: how much a node's `ik` wins over its keyed pose
-    /// (overrides `ik.mix`): 0 is keyed (FK) motion, 1 the full solve.
-    /// Authoring builds.
+    /// Number 0..1: how much a node's `ik` wins over its keyed pose (overrides `ik.mix`): 0 is
+    /// keyed (FK) motion, 1 the full solve. Authoring builds.
     #[cfg(feature = "authoring")]
     IkMix,
 }

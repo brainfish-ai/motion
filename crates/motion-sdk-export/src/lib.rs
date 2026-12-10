@@ -12,6 +12,7 @@ pub mod captions;
 mod error;
 pub mod frames;
 pub mod gif;
+pub mod lipsync;
 pub mod loop_check;
 pub mod mp4;
 pub mod png_seq;

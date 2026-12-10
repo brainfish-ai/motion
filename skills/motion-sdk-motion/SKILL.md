@@ -134,6 +134,23 @@ Don't key knees, elbows and feet. Key goals and let IK do the joints:
 
 In TypeScript, `walk()` keys a whole walk (side, front or three-quarter): the foot goals with their plant windows, the body's travel, bob and sway, and arm swing, plus a `planted` check per contact. `limb(drawing, "leg-l", { target: "foot-l" })` wires an SVG leg, `crowd()` puts several walkers out of step, `lag(track, { delay, overshoot })` adds follow-through, and `hand.tracks(rig, [hand.pose("fist", 0)])` poses fingers. Front views need more `lift` than side views to read under an orthographic camera (the defaults handle it; a march wants more), and `footScale` grows the swing foot toward the camera. Verify with `expect(ankle).planted({ during })`, `expect(ankle).lifts({ during, min })` over each of `walk().swings`, `expect(wrist).reaches(goal)` and `expect(spear).attachedTo(hand)`. See `examples/ts/rig-walk.ts`.
 
+## Faces: Lip Sync, Blinks and Gaze
+
+Native renders and exports only (the CLI; browser bundles don't read these fields). A face is a glTF model with ARKit-named morph targets (`jawOpen`, `mouthFunnel`, `mouthPucker`, `mouthClose`, `eyeBlinkLeft`, ...); shapes a model lacks are skipped.
+
+- Mouth: put the voice in `audio`, run `motion-sdk lipsync vo/line.wav --transcript "the words" --scene scene.json --target hero` (Rhubarb Lip Sync when installed, else a built-in estimator that also handles sung vowels), and it writes `timeline.lipsync.<track>`: `{"target": "hero", "audio": 0, "visemes": [{"t": 0.2, "v": "D"}, ...]}`. Visemes are `A`-`H` and `X` (rest); cue times count from the start of the sound file. `jaw: {"node": "jaw", "angle": 20}` also turns a jaw bone; `shapes` overrides the morph table per viseme; `strength` under 1 mumbles; `blend`, `lead`, `attack`, `release` tune smoothing (the defaults don't chatter).
+- Life: `"face"` on the character node. `"blink": {}` (about every 4 s, seeded; `"at": [3.05]` on cue; `lids` turns eyelid nodes), `"eyes": {"nodes": ["eye_l", "eye_r"], "look_at": "$camera"}` (eyes face +Z; seeded saccades), `"head": {"node": "head", "neck": "neck", "look_at": "target", "range": [35, 20]}` (soft-clamped), `"breathe": {"node": "chest"}`. Key the `look_at` node to direct the gaze.
+
+```jsonc
+"nodes": {
+  "head": { "mesh": { "geometry": { "model": { "src": "hero.glb" } } },
+    "face": { "blink": {}, "eyes": { "nodes": ["eye_l", "eye_r"], "look_at": "$camera" }, "breathe": {} } }
+},
+"timeline": { "lipsync": { "line": { "target": "head", "audio": 0, "visemes": [{ "t": 0, "v": "X" }, { "t": 0.3, "v": "D" }, { "t": 0.8, "v": "X" }] } } }
+```
+
+See `examples/ts/face-singer.ts` (a singer modelled and voiced in TypeScript). Check frames at the open vowels and the closed consonants: `motion-sdk render scene.json --t 1.4 -o ah.png`.
+
 ## Interaction
 
 `state_machines` switch between states on triggers: `hover_enter`, `hover_leave`, `click`, `scroll`, `in_view`, `after`, `key`, `event`, `clip_end`, and the collision triggers `overlap` and `contact` (`{"overlap": {"a": "player", "b": "crates"}}`: fires when the two nodes' mesh or `body.shape` colliders meet on an evaluated frame; path copies need `instances.path.collider`; `contact` adds a `distance` and suits baked rigid bodies). No simulation, so it stays deterministic and scrubbable. A state plays a `clip` (a named set of tracks in `clips`), applies property values with `set`, or maps scroll to a clip with `scrub`. See `examples/interactive-state-machine.json`.
@@ -147,6 +164,6 @@ In TypeScript, `walk()` keys a whole walk (side, front or three-quarter): the fo
 ## Docs
 
 - [Timeline](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/timeline.mdx), [Easing and Springs](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/easing.mdx), [Paths and Signals](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/paths.mdx)
-- [Rigging](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/rigging.mdx), [Walk Cycles](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/walk-cycle.mdx)
+- [Rigging](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/rigging.mdx), [Faces](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/faces.mdx), [Walk Cycles](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/walk-cycle.mdx)
 - [Expressions](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/expressions.mdx), [Prefabs](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/prefabs.mdx), [State Machines](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/state-machines.mdx)
 - Examples: `examples/viral-x-loop.json`, `examples/interactive-state-machine.json`, `examples/rig-octopus.json` (smooth tracks and skinning), `examples/rig-walk.json` (IK legs on planted feet, from `examples/ts/rig-walk.ts`)

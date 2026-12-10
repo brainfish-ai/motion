@@ -125,6 +125,15 @@
     "severity": "warning",
     "suggested_fix": "add keyframes: {\"op\":\"add\",\"path\":\"/timeline/tracks/t/keyframes/-\",\"value\":{\"t\":0,\"value\":...}}"
   },
+  "face_bad_neck": {
+    "description": "`face.head.neck` is not an ancestor of `face.head.node`, so turning it would not carry the head.",
+    "message": "neck `neck` is not above head `head`, so turning it would not carry the head",
+    "mode": "final",
+    "path": "/nodes/head/face/head/neck",
+    "scene": "{\"nodes\": {\"neck\": {}, \"head\": {\"face\": {\"head\": {\"node\": \"head\", \"look_at\": \"$camera\", \"neck\": \"neck\"}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/head/parent\",\"value\":\"neck\"}"
+  },
   "fill_empty": {
     "description": "A flood `fill` block whose `to` corner isn't past `from` on both axes, so it holds no water.",
     "message": "a fill block needs `to` past `from` on both axes",
@@ -367,6 +376,33 @@
     "severity": "error",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/c/joint\"}"
   },
+  "lipsync_bad_audio": {
+    "description": "A `lipsync` track's `audio` names no clip in `audio` (by index or by `src`).",
+    "message": "audio 2 is not a clip (the scene has 1)",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/audio",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 2, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/lipsync/sing/audio\",\"value\":0}"
+  },
+  "lipsync_in_clip": {
+    "description": "A `lipsync` track inside a clip. Mouths follow the main timeline's audio, so the track moves there.",
+    "message": "lipsync tracks play on the main timeline only (they follow its audio clips)",
+    "mode": "final",
+    "path": "/clips/talk/lipsync/sing",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"clips\": {\"talk\": {\"duration\": 2, \"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"move\",\"from\":\"/clips/talk/lipsync/sing\",\"path\":\"/timeline/lipsync/sing\"}"
+  },
+  "lipsync_no_visemes": {
+    "description": "A `lipsync` track with no mouth cues yet. The fix is the CLI command that writes them from the sound.",
+    "message": "this lipsync track has no mouth cues, so the mouth stays at rest",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/visemes",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0}}}}",
+    "severity": "warning",
+    "suggested_fix": "write them from the sound: motion-sdk lipsync line.wav --scene scene.json --track sing -o scene.json"
+  },
   "loop_seam": {
     "description": "A looping export that would visibly jump.",
     "message": "track `t` ends at a different value than it starts, so the loop visibly jumps",
@@ -529,7 +565,7 @@
     "suggested_fix": "e.g. {\"op\":\"replace\",\"path\":\"/nodes/r/repeat\",\"value\":{\"count\":3,\"step\":[2,0,0]}}"
   },
   "rig_bad_target": {
-    "description": "An `ik` target or pole, or an `attach`/`aim` node, is the node itself or moves with the bones it would turn, so the solve would chase itself.",
+    "description": "An `ik` target or pole, an `attach`/`aim` node, or a `face` look target is the node itself or moves with the bones it would turn, so the solve would chase itself.",
     "message": "IK target `arm` moves with `hand`, so it could never be reached",
     "mode": "final",
     "path": "/nodes/hand/ik/target",
@@ -726,6 +762,15 @@
     "severity": "error",
     "suggested_fix": "did you mean `sphere`?"
   },
+  "unknown_viseme": {
+    "description": "A `shapes` key that isn't a mouth shape letter (A to H, or X for rest).",
+    "message": "`d` is not a viseme (A, B, C, D, E, F, G, H or X)",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/shapes/d",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}], \"shapes\": {\"d\": {\"jawOpen\": 0.9}}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"move\",\"from\":\"/timeline/lipsync/sing/shapes/d\",\"path\":\"/timeline/lipsync/sing/shapes/D\"}"
+  },
   "unreachable_state": {
     "description": "A state no transition leads to.",
     "message": "state `b` can never be entered",
@@ -779,6 +824,15 @@
     "scene": "{\"version\": \"9.0\"}",
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/version\",\"value\":\"0.1\"}"
+  },
+  "visemes_unsorted": {
+    "description": "Mouth cues out of time order. The fix replaces them with the sorted list.",
+    "message": "mouth cues must be in time order",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/visemes",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0.4, \"v\": \"D\"}, {\"t\": 0.1, \"v\": \"B\"}]}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/lipsync/sing/visemes\",\"value\":[{\"t\":0.1,\"v\":\"B\"},{\"t\":0.4,\"v\":\"D\"}]}"
   },
   "wind_direction_zero": {
     "description": "A cloth wind has non-zero `strength` with a zero `direction` vector.",

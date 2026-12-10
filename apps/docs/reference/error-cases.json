@@ -248,7 +248,7 @@
     "scene": "{\"prefabs\": {\"p\": {\"nodes\": {\"a\": {}}}}, \"nodes\": {\"r\": {\"use\": \"p\", \"repeat\": {}}}}"
   },
   "rig_bad_target": {
-    "description": "An `ik` target or pole, or an `attach`/`aim` node, is the node itself or moves with the bones it would turn, so the solve would chase itself.",
+    "description": "An `ik` target or pole, an `attach`/`aim` node, or a `face` look target is the node itself or moves with the bones it would turn, so the solve would chase itself.",
     "mode": "final",
     "scene": "{\"nodes\": {\"arm\": {}, \"hand\": {\"parent\": \"arm\", \"ik\": {\"target\": \"arm\", \"chain\": 1}}}}"
   },
@@ -426,6 +426,36 @@
     "description": "A joint cannot attach a node to itself.",
     "mode": "final",
     "scene": "{\"nodes\": {\"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"c\"}}}}"
+  },
+  "face_bad_neck": {
+    "description": "`face.head.neck` is not an ancestor of `face.head.node`, so turning it would not carry the head.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"neck\": {}, \"head\": {\"face\": {\"head\": {\"node\": \"head\", \"look_at\": \"$camera\", \"neck\": \"neck\"}}}}}"
+  },
+  "lipsync_bad_audio": {
+    "description": "A `lipsync` track's `audio` names no clip in `audio` (by index or by `src`).",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 2, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}"
+  },
+  "lipsync_in_clip": {
+    "description": "A `lipsync` track inside a clip. Mouths follow the main timeline's audio, so the track moves there.",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"clips\": {\"talk\": {\"duration\": 2, \"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}}"
+  },
+  "lipsync_no_visemes": {
+    "description": "A `lipsync` track with no mouth cues yet. The fix is the CLI command that writes them from the sound.",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0}}}}"
+  },
+  "unknown_viseme": {
+    "description": "A `shapes` key that isn't a mouth shape letter (A to H, or X for rest).",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}], \"shapes\": {\"d\": {\"jawOpen\": 0.9}}}}}}"
+  },
+  "visemes_unsorted": {
+    "description": "Mouth cues out of time order. The fix replaces them with the sorted list.",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0.4, \"v\": \"D\"}, {\"t\": 0.1, \"v\": \"B\"}]}}}}"
   },
   "texture_budget": {
     "description": "One frame holds 64 texture maps and 111 named materials. Give each shot the nodes it shows (`shots[].nodes`) so only the playing shot's textures are loaded, or share and atlas textures.",

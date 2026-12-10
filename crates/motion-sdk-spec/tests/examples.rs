@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use motion_sdk_spec::{validate_str, Mode, PatchOp, Scene, SceneStream};
 use serde_json::{json, Map, Value};
 
-const EXAMPLES: [&str; 10] = [
+const EXAMPLES: [&str; 11] = [
     "viral-x-loop.json",
     "interactive-state-machine.json",
     "slide-hero.json",
@@ -18,6 +18,7 @@ const EXAMPLES: [&str; 10] = [
     "svg-painter.json",
     "rig-walk.json",
     "film-little-star.json",
+    "face-singer.json",
     "film-lantern-heart.json",
 ];
 
@@ -68,6 +69,7 @@ fn agent_style_patches(doc: &Map<String, Value>) -> Vec<PatchOp> {
         "textures",
         "materials",
         "timeline",
+        "audio",
         "clips",
         "state_machines",
         "exports",
