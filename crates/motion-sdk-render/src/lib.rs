@@ -86,6 +86,8 @@ mod dof;
 mod fill;
 pub mod geometry;
 pub mod gpu;
+#[cfg(feature = "humanoid")]
+pub mod humanoid;
 pub mod image;
 mod mesh_pass;
 #[cfg(feature = "models")]

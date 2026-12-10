@@ -16,9 +16,9 @@ use crate::geometry::{MeshData, Vertex};
 #[derive(Debug, Clone, Default)]
 pub struct Model {
     parts: Vec<Part>,
-    nodes: Vec<Joint>,
+    pub(crate) nodes: Vec<Joint>,
     skins: Vec<Skin>,
-    clips: Vec<Clip>,
+    pub(crate) clips: Vec<Clip>,
 }
 
 #[derive(Debug, Clone)]
@@ -112,12 +112,12 @@ pub fn no_morph(_: &str, _: usize) -> Option<f32> {
 
 /// A glTF node's name, parent and rest transform (what clips animate).
 #[derive(Debug, Clone)]
-struct Joint {
-    name: String,
-    parent: Option<usize>,
-    t: Vec3,
-    r: Quat,
-    s: Vec3,
+pub(crate) struct Joint {
+    pub(crate) name: String,
+    pub(crate) parent: Option<usize>,
+    pub(crate) t: Vec3,
+    pub(crate) r: Quat,
+    pub(crate) s: Vec3,
 }
 
 #[derive(Debug, Clone)]
@@ -129,23 +129,26 @@ struct Skin {
 /// An animation clip: channels that key one node's translation, rotation or
 /// scale.
 #[derive(Debug, Clone)]
-struct Clip {
-    name: String,
-    duration: f32,
-    channels: Vec<Channel>,
+pub(crate) struct Clip {
+    pub(crate) name: String,
+    pub(crate) duration: f32,
+    pub(crate) channels: Vec<Channel>,
+    /// Ground travel over one play of the clip (model space), taken out of
+    /// its hips by retargeting; root motion moves the node by it.
+    pub(crate) travel: Vec3,
 }
 
 #[derive(Debug, Clone)]
-struct Channel {
-    node: usize,
+pub(crate) struct Channel {
+    pub(crate) node: usize,
     /// 0 translation, 1 rotation, 2 scale, 3 morph weights.
-    path: u8,
+    pub(crate) path: u8,
     /// Values per key for `weights` (the mesh's target count), else 0.
-    width: usize,
+    pub(crate) width: usize,
     /// 0 linear, 1 step, 2 cubic spline (three values per key).
-    interp: u8,
-    times: Vec<f32>,
-    values: Vec<f32>,
+    pub(crate) interp: u8,
+    pub(crate) times: Vec<f32>,
+    pub(crate) values: Vec<f32>,
 }
 
 type Resolve<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
@@ -225,6 +228,7 @@ impl Model {
                     .map_or_else(|| format!("{k}"), Into::into),
                 duration: 0.0,
                 channels: Vec::new(),
+                travel: Vec3::ZERO,
             };
             let samplers = arr(a, "samplers");
             for c in arr(a, "channels") {
@@ -425,6 +429,71 @@ impl Model {
         self.clips.get(clip).map_or(0.0, |c| c.duration)
     }
 
+    /// Ground travel over one play of clip `clip` (model space, before
+    /// `fit`): zero unless retargeting took root motion out of it.
+    pub fn clip_travel(&self, clip: usize) -> Vec3 {
+        self.clips.get(clip).map_or(Vec3::ZERO, |c| c.travel)
+    }
+
+    /// For every glTF node, the rest-pose centroid of the vertices it moves
+    /// most (their largest skin weight is its, above one half): a bone's
+    /// direction when it has no child joint to point at.
+    pub(crate) fn joint_centroids(&self) -> Vec<Option<Vec3>> {
+        let world = world_from(&self.nodes);
+        let mut sum = vec![(Vec3::ZERO, 0u32); self.nodes.len()];
+        for p in &self.parts {
+            let Some(skin) = p.skin.and_then(|k| self.skins.get(k)) else {
+                continue;
+            };
+            for (v, (j, w)) in p.local.iter().zip(&p.weights) {
+                let k = (0..4).fold(0, |b, k| if w[k] > w[b] { k } else { b });
+                let Some(&n) = skin.joints.get(j[k] as usize) else {
+                    continue;
+                };
+                if w[k] > 0.5 && n < sum.len() {
+                    let ib = skin
+                        .inverse_bind
+                        .get(j[k] as usize)
+                        .copied()
+                        .unwrap_or(Mat4::IDENTITY);
+                    sum[n].0 += (world[n] * ib).transform_point3(v.position.into());
+                    sum[n].1 += 1;
+                }
+            }
+        }
+        sum.into_iter()
+            .map(|(p, n)| (n > 0).then(|| p / n as f32))
+            .collect()
+    }
+
+    /// The lowest rest-pose vertex along `dir` (model space), if the model
+    /// has any.
+    pub(crate) fn rest_lowest(&self, dir: Vec3) -> Option<f32> {
+        self.parts
+            .iter()
+            .flat_map(|p| &p.vertices)
+            .map(|v| Vec3::from(v.position).dot(dir))
+            .reduce(f32::min)
+    }
+
+    /// Every node's local transform with clip `clip` sampled at clip time
+    /// `t` (no looping) over the rest pose, into `out`.
+    pub(crate) fn local_pose(&self, clip: usize, t: f32, out: &mut Vec<Joint>) {
+        out.clone_from(&self.nodes);
+        let Some(c) = self.clips.get(clip) else {
+            return;
+        };
+        for ch in c.channels.iter().filter(|ch| ch.path != 3) {
+            let v = ch.sample(t);
+            let j = &mut out[ch.node];
+            match ch.path {
+                0 => j.t = Vec3::new(v[0], v[1], v[2]),
+                1 => j.r = Quat::from_array(v).normalize(),
+                _ => j.s = Vec3::new(v[0], v[1], v[2]),
+            }
+        }
+    }
+
     /// Write the vertices of [`Model::select`] posed by clip `clip` at
     /// `time` seconds (looped when `looped`, else held at the ends) into
     /// `out`. Skinned parts follow their joints; others follow their node.
@@ -528,6 +597,11 @@ impl Model {
             at += n;
         }
         cache.mats = world;
+    }
+
+    /// Name of glTF node `i` (empty when out of range or unnamed).
+    pub fn node_name(&self, i: usize) -> &str {
+        self.nodes.get(i).map_or("", |n| n.name.as_str())
     }
 
     /// Index of the first glTF node with the given name.
@@ -746,7 +820,7 @@ impl Part {
     }
 }
 
-fn world_from(nodes: &[Joint]) -> Vec<Mat4> {
+pub(crate) fn world_from(nodes: &[Joint]) -> Vec<Mat4> {
     let mut world: Vec<Option<Mat4>> = vec![None; nodes.len()];
     for i in 0..nodes.len() {
         // Walk up to the first placed ancestor, then back down.
