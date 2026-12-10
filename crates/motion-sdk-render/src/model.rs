@@ -481,6 +481,7 @@ impl Model {
     /// For every glTF node, the rest-pose centroid of the vertices it moves
     /// most (their largest skin weight is its, above one half): a bone's
     /// direction when it has no child joint to point at.
+    #[cfg(feature = "humanoid")]
     pub(crate) fn joint_centroids(&self) -> Vec<Option<Vec3>> {
         let world = world_from(&self.nodes);
         let mut sum = vec![(Vec3::ZERO, 0u32); self.nodes.len()];
@@ -511,6 +512,7 @@ impl Model {
 
     /// The lowest rest-pose vertex along `dir` (model space), if the model
     /// has any.
+    #[cfg(feature = "humanoid")]
     pub(crate) fn rest_lowest(&self, dir: Vec3) -> Option<f32> {
         self.parts
             .iter()
@@ -521,6 +523,7 @@ impl Model {
 
     /// Every node's local transform with clip `clip` sampled at clip time
     /// `t` (no looping) over the rest pose, into `out`.
+    #[cfg(feature = "humanoid")]
     pub(crate) fn local_pose(&self, clip: usize, t: f32, out: &mut Vec<Joint>) {
         out.clone_from(&self.nodes);
         let Some(c) = self.clips.get(clip) else {
