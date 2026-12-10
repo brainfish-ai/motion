@@ -113,28 +113,25 @@ struct Shaped {
     release: f32,
 }
 
-/// How strongly a viseme holds the lips against its neighbours, and the
-/// jaw. Dominance functions after Cohen and Massaro (1993), "Modeling
-/// coarticulation in synthetic visual speech", in Models and Techniques in
-/// Computer Animation, pp. 139-156: closures and labiodentals barely give
-/// way, so lips still meet for M/B/P and touch the teeth for F/V, while
-/// teeth-apart consonants and rest yield to the vowels around them.
-fn dominance(v: Viseme) -> (f32, f32) {
+/// How strongly a viseme holds the lips against its neighbours. Dominance
+/// functions after Cohen and Massaro (1993), "Modeling coarticulation in
+/// synthetic visual speech", in Models and Techniques in Computer
+/// Animation, pp. 139-156: closures and labiodentals barely give way, so
+/// lips still meet for M/B/P and touch the teeth for F/V, while teeth-apart
+/// consonants and rest yield to the vowels around them.
+fn dominance(v: Viseme) -> f32 {
     match v {
-        Viseme::A => (1.0, 1.0),
-        Viseme::G => (0.9, 0.7),
-        Viseme::F => (0.8, 0.6),
-        Viseme::E => (0.6, 0.7),
-        Viseme::D => (0.5, 1.0),
-        Viseme::C => (0.45, 0.8),
-        Viseme::X => (0.4, 0.5),
-        Viseme::H => (0.35, 0.4),
-        Viseme::B => (0.3, 0.3),
+        Viseme::A => 1.0,
+        Viseme::G => 0.9,
+        Viseme::F => 0.8,
+        Viseme::E => 0.6,
+        Viseme::D => 0.5,
+        Viseme::C => 0.45,
+        Viseme::X => 0.4,
+        Viseme::H => 0.35,
+        Viseme::B => 0.3,
     }
 }
-
-/// The jaw moves more slowly than the lips (JALI, Edwards et al. 2016).
-const JAW_SLOW: f32 = 1.4;
 
 /// How much a viseme crowds out the others as it comes near: the lips must
 /// meet for M/B/P and touch the teeth for F/V however short the sound.
@@ -163,7 +160,7 @@ impl Bake<'_> {
 
     /// One cue at a time, blurred over `blend`, then eased by each cue's
     /// attack and release.
-    fn crossfade(&self, l: &LipSync, curves: &mut [f32]) {
+    fn crossfade(&self, l: &LipSync, only: Option<usize>, curves: &mut [f32]) {
         let (cues, len, n) = (self.cues, self.len, self.n);
         let mut active: Vec<Option<usize>> = Vec::with_capacity(len);
         let mut k = 0;
@@ -201,6 +198,9 @@ impl Bake<'_> {
         let mut step = vec![0.0f32; len];
         let mut blur = vec![0.0f32; len];
         for (c, curve) in curves.chunks_mut(len).enumerate() {
+            if only.is_some_and(|o| o != c) {
+                continue;
+            }
             for (s, a) in step.iter_mut().zip(&active) {
                 *s = a.map_or(0.0, |k| self.targets[k * n + c]);
             }
@@ -228,18 +228,25 @@ impl Bake<'_> {
         }
     }
 
-    /// Every cue pulls the mouth toward its target with a dominance that is
+    /// Every cue pulls the lips toward its target with a dominance that is
     /// full over its own stretch and falls off as `exp(-d)` before it (in
-    /// units of its attack) and after it (of its release); the mouth is the
+    /// units of its attack) and after it (of its release); the lips are the
     /// dominance-weighted mean (Cohen and Massaro 1993). Rounding cues with
     /// a long attack therefore round the consonants before them, and lips
-    /// shut early for a closure. The jaw mixes on its own, more slowly.
+    /// shut early for a closure. The jaw follows each sound more closely,
+    /// as [`Bake::crossfade`] mixes it, because long dominance tails would
+    /// smear it across the loudness of the syllables (JALI, Edwards et al.
+    /// 2016, drives the jaw apart from the lips); closures and F/V still
+    /// pull it to their own opening as the lips get there.
     fn dominate(&self, l: &LipSync, jaw_open: Option<usize>, curves: &mut [f32]) {
         let (cues, len, n) = (self.cues, self.len, self.n);
+        if jaw_open.is_some() {
+            self.crossfade(l, jaw_open, curves);
+        }
         let ends: Vec<f64> = (0..cues.len())
             .map(|k| cues.get(k + 1).map_or(f64::INFINITY, |c| c.at))
             .collect();
-        let reach = |w: f32| (6.0 * JAW_SLOW * w) as f64;
+        let reach = |w: f32| (6.0 * w) as f64;
         let pre = cues.iter().map(|c| reach(c.attack)).fold(0.0, f64::max);
         let post = cues.iter().map(|c| reach(c.release)).fold(0.0, f64::max);
         // Distance outside cue `k`'s stretch in units of its attack or
@@ -266,20 +273,22 @@ impl Bake<'_> {
             let mut hi = lo;
             // Lips about to close (or touch the teeth) crowd out the other
             // shapes, so they get there.
-            let mut seal = 0.0f32;
+            let (mut seal, mut sealer) = (0.0f32, 0);
             while hi < cues.len() && cues[hi].at - pre <= s {
                 let c = crowd(cues[hi].v);
                 if c > 0.0 {
                     if let Some(x) = outside(hi, s, 0.5) {
-                        seal = seal.max(c * (-x * x).exp());
+                        let v = c * (-x * x).exp();
+                        if v > seal {
+                            (seal, sealer) = (v, hi);
+                        }
                     }
                 }
                 hi += 1;
             }
             num.fill(0.0);
-            let (mut den, mut jaw, mut jaw_den) = (0.0f32, 0.0f32, 0.0f32);
+            let mut den = 0.0f32;
             for k in lo..hi {
-                let (lips, chin) = dominance(cues[k].v);
                 let give = if crowd(cues[k].v) > 0.0 {
                     1.0
                 } else {
@@ -287,31 +296,23 @@ impl Bake<'_> {
                 };
                 let row = &self.targets[k * n..(k + 1) * n];
                 if let Some(x) = outside(k, s, 1.0) {
-                    let d = lips * (-x).exp() * give;
+                    let d = dominance(cues[k].v) * (-x).exp() * give;
                     den += d;
                     for (c, t) in row.iter().enumerate() {
                         num[c] += d * t;
                     }
                 }
-                if let (Some(j), Some(x)) = (jaw_open, outside(k, s, JAW_SLOW)) {
-                    let d = chin * (-x).exp() * give;
-                    jaw_den += d;
-                    jaw += d * row[j];
-                }
             }
             for c in 0..n {
-                let v = if Some(c) == jaw_open {
-                    if jaw_den > 1e-6 {
-                        jaw / jaw_den
-                    } else {
-                        0.0
-                    }
+                let at = c * len + i;
+                curves[at] = if Some(c) == jaw_open {
+                    let to = self.targets[sealer * n + c] * l.strength;
+                    (curves[at] * (1.0 - seal) + to * seal).clamp(-1.0, 1.0)
                 } else if den > 1e-6 {
-                    num[c] / den
+                    (num[c] / den * l.strength).clamp(-1.0, 1.0)
                 } else {
                     0.0
                 };
-                curves[c * len + i] = (v * l.strength).clamp(-1.0, 1.0);
             }
         }
     }
@@ -387,7 +388,7 @@ impl Mouth {
             .iter()
             .map(|c| c.attack.max(c.release))
             .fold(l.attack.max(l.release), f32::max);
-        let pad = (l.blend + max_lead + 4.0 * JAW_SLOW * tail) as f64 + 0.1;
+        let pad = (l.blend + max_lead + 6.0 * tail) as f64 + 0.1;
         let (first, last) = match (raw.first(), raw.last()) {
             (Some(a), Some(b)) => (a.t, b.t),
             _ => (0.0, 0.0),
@@ -405,7 +406,7 @@ impl Mouth {
             len,
         };
         match l.coarticulation {
-            motion_sdk_spec::Coarticulation::Blend => bake.crossfade(l, &mut curves),
+            motion_sdk_spec::Coarticulation::Blend => bake.crossfade(l, None, &mut curves),
             motion_sdk_spec::Coarticulation::Dominance => bake.dominate(l, jaw_open, &mut curves),
         }
         let jaw = l.jaw.as_ref().and_then(|j| {

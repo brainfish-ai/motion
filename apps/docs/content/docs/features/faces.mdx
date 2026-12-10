@@ -114,7 +114,7 @@ The weights are smoothed so the mouth doesn't chatter:
 - `blend`: coarticulation. Neighbouring shapes blend over this many seconds, so a quick cue between two open vowels doesn't snap shut (default 0.08).
 - `attack` and `release`: seconds a weight takes to rise and to fall (0.04 and 0.09). A longer release reads as natural speech. A held sung vowel stays open either way.
 - `strength`: scales every weight. Under 1 mumbles, over 1 exaggerates.
-- `coarticulation`: `"blend"` (the default) cross-fades neighbouring cues as above. `"dominance"` mixes every nearby cue by a dominance that falls off exponentially before and after it (Cohen and Massaro 1993), with weights per viseme: the lips close for M/B/P and reach the teeth for F/V however short the sound, while rounding spreads early into the consonants before it. The jaw mixes separately and more slowly.
+- `coarticulation`: `"blend"` (the default) cross-fades neighbouring cues as above. `"dominance"` mixes every nearby cue by a dominance that falls off exponentially before and after it (Cohen and Massaro 1993), with weights per viseme: the lips close for M/B/P and reach the teeth for F/V however short the sound, while rounding spreads early into the consonants before it. The jaw follows each sound the way `"blend"` would, so it opens and closes with the voice, and closures and F/V still pull it to their own opening.
 
 A cue can carry its own `jaw` (0 to 1, the jaw opening apart from the lips) and its own `lead`, `attack` and `release`, which override the track's.
 
