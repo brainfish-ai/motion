@@ -501,10 +501,15 @@ pub struct Model {
     /// `left_index_proximal`) -> glTF node name. Most rigs need none: bones
     /// are found from common naming conventions and the skeleton's shape.
     /// `library:` clips retarget through this map. Native renders (the CLI
-    /// and video export); authoring builds keep the field.
-    #[cfg(feature = "authoring")]
+    /// and video export).
+    #[cfg(feature = "humanoid")]
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub humanoid: BTreeMap<String, String>,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub humanoid: serde::de::IgnoredAny,
 }
 
 /// Which glTF clip a model plays, and how fast.
@@ -547,15 +552,25 @@ pub struct ModelAnimation {
     /// (default) moves the model forward from its node as it plays, a
     /// stride further every loop; `in_place` keeps it over the node, for
     /// moving it with the timeline or a path. Native renders.
-    #[cfg(feature = "authoring")]
+    #[cfg(feature = "humanoid")]
     #[serde(default, skip_serializing_if = "is_default")]
     pub root_motion: crate::humanoid::RootMotion,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub root_motion: serde::de::IgnoredAny,
     /// Keep a `library:` clip's feet still while they're on the ground:
     /// each planted foot holds its spot and the leg bends to reach it, so
     /// retargeted walks don't slide. Native renders.
-    #[cfg(feature = "authoring")]
+    #[cfg(feature = "humanoid")]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plant_feet: bool,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub plant_feet: serde::de::IgnoredAny,
 }
 
 /// A clip mixed over a model's main clip.
@@ -587,7 +602,7 @@ pub struct ClipLayer {
     pub looped: bool,
 }
 
-#[cfg(feature = "authoring")]
+#[cfg(feature = "humanoid")]
 fn is_default<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
 }

@@ -86,7 +86,7 @@ gpu-skin = ["models"]
 # Humanoid bone maps, clip retargeting between rigs, root motion, foot
 # planting and the bundled CC0 animation library (`library:` clips).
 # Native builds; not in the browser bundles.
-humanoid = ["models", "motion-sdk-spec/humanoid-validate"]
+humanoid = ["models", "motion-sdk-spec/humanoid"]
 
 [lints]
 workspace = true

@@ -2197,7 +2197,7 @@ impl MeshPass {
                     fade: 0.0,
                     layers: Vec::new(),
                     root_motion: Default::default(),
-                    plant_feet: false,
+                    plant_feet: Default::default(),
                 },
             ),
             None => return None,

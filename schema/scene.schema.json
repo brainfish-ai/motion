@@ -4689,7 +4689,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Humanoid bones the automatic detection gets wrong or misses:\ncanonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,\n`head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,\n`left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,\n`left_toes`, the `right_` ones, and optional fingers such as\n`left_index_proximal`) -> glTF node name. Most rigs need none: bones\nare found from common naming conventions and the skeleton's shape.\n`library:` clips retarget through this map. Native renders (the CLI\nand video export); authoring builds keep the field.",
+          "description": "Humanoid bones the automatic detection gets wrong or misses:\ncanonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,\n`head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,\n`left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,\n`left_toes`, the `right_` ones, and optional fingers such as\n`left_index_proximal`) -> glTF node name. Most rigs need none: bones\nare found from common naming conventions and the skeleton's shape.\n`library:` clips retarget through this map. Native renders (the CLI\nand video export).",
           "type": "object"
         },
         "mesh": {

@@ -2289,7 +2289,7 @@ fn check_soft(cx: &mut Ctx, s: &crate::SoftTissue, base: String) {
     }
 }
 
-#[cfg(feature = "humanoid-validate")]
+#[cfg(feature = "humanoid")]
 fn check_library_clip(cx: &mut Ctx, clip: &str, path: String) {
     use crate::humanoid::{LIBRARY_CLIPS, LIBRARY_PREFIX};
     let Some(name) = clip.strip_prefix(LIBRARY_PREFIX) else {
@@ -3335,7 +3335,7 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 #[cfg(feature = "authoring")]
                 {
                     let b = format!("{base}/model/animation");
-                    #[cfg(feature = "humanoid-validate")]
+                    #[cfg(feature = "humanoid")]
                     if let Some(c) = &a.clip {
                         check_library_clip(cx, c, format!("{b}/clip"));
                     }
@@ -3362,7 +3362,7 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                             -100.0,
                             100.0,
                         );
-                        #[cfg(feature = "humanoid-validate")]
+                        #[cfg(feature = "humanoid")]
                         check_library_clip(cx, &l.clip, format!("{lb}/clip"));
                         if l.clip.trim().is_empty() {
                             cx.report.error(
@@ -3375,7 +3375,7 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                     }
                 }
             }
-            #[cfg(feature = "humanoid-validate")]
+            #[cfg(feature = "humanoid")]
             for bone in m.humanoid.keys() {
                 if crate::humanoid::HUMANOID_BONES.contains(&bone.as_str()) {
                     continue;
@@ -4253,7 +4253,7 @@ mod tests {
         assert!(issues(ok, Mode::Final).is_empty());
     }
 
-    #[cfg(feature = "humanoid-validate")]
+    #[cfg(feature = "humanoid")]
     #[test]
     fn library_clips_and_humanoid_bones_are_checked() {
         let model =

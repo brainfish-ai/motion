@@ -3160,7 +3160,7 @@ export interface Model {
    * `left_index_proximal`) -> glTF node name. Most rigs need none: bones
    * are found from common naming conventions and the skeleton's shape.
    * `library:` clips retarget through this map. Native renders (the CLI
-   * and video export); authoring builds keep the field.
+   * and video export).
    */
   humanoid?: { [id: string]: string };
   /**
