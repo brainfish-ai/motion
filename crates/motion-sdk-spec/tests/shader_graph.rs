@@ -2,7 +2,9 @@
 #![cfg(feature = "shader-graph")]
 
 use motion_sdk_spec::material::*;
-use motion_sdk_spec::shader_graph_compiler::{compile_glsl, compile_wgsl, validate_shader_graph};
+#[cfg(feature = "webgl")]
+use motion_sdk_spec::shader_graph_compiler::compile_glsl;
+use motion_sdk_spec::shader_graph_compiler::{compile_wgsl, validate_shader_graph};
 use motion_sdk_spec::validate::Report;
 use std::collections::BTreeMap;
 
@@ -123,6 +125,7 @@ fn cycle_detected() {
     };
     // Cycles are caught at compile time by topological sort, not validation
     assert!(compile_wgsl(&graph).is_err());
+    #[cfg(feature = "webgl")]
     assert!(compile_glsl(&graph).is_err());
 }
 
@@ -208,6 +211,7 @@ fn wgsl_compilation() {
 }
 
 #[test]
+#[cfg(feature = "webgl")]
 fn glsl_compilation() {
     let mut nodes = BTreeMap::new();
     nodes.insert(
