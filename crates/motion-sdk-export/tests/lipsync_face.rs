@@ -5,9 +5,10 @@
 //! For each scene (`MOTION_SDK_FACE_SCENES=label=path,...`, default the
 //! example before and after phoneme timing and speech-driven life) it logs
 //! the correlation between the voice's RMS energy and `jawOpen`, checks the
-//! mouth shape in the middle of every sound of the line
-//! (`MOTION_SDK_FACE_PHONES`, default `examples/face/talk.phones.json`, the
-//! synthesized line's exact timings) per viseme class, times each lip
+//! mouth shape in the middle of every sound of the line per viseme class
+//! (the reference sounds are `<audio>.phones.json` beside the scene's sound
+//! file, else `MOTION_SDK_FACE_PHONES`, else
+//! `examples/face/talk.phones.json`, the synthesized line's), times each lip
 //! closure against its M, B or P, and measures blinks (count and length
 //! spread), saccades, looking away, brows and head motion (range and
 //! speed). With `MOTION_SDK_FACE_TABLE=1` a scene with its own `shapes` is
@@ -75,10 +76,17 @@ struct Phone {
     viseme: Option<String>,
 }
 
-fn phones() -> Vec<Phone> {
-    let path = std::env::var_os("MOTION_SDK_FACE_PHONES")
-        .map(|p| at_root(p.into()))
-        .unwrap_or_else(|| root().join("examples/face/talk.phones.json"));
+/// The reference sounds for a scene: `<audio>.phones.json` beside its sound
+/// file, else `MOTION_SDK_FACE_PHONES`, else the synthesized line's.
+fn phones(scene: &Scene, base: &Path) -> Vec<Phone> {
+    let beside = base.join(&scene.audio[0].src).with_extension("phones.json");
+    let path = if beside.exists() {
+        beside
+    } else {
+        std::env::var_os("MOTION_SDK_FACE_PHONES")
+            .map(|p| at_root(p.into()))
+            .unwrap_or_else(|| root().join("examples/face/talk.phones.json"))
+    };
     let v: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     v.as_array()
@@ -120,7 +128,7 @@ fn best_lag(mouth: &[f64], sound: &[f64]) -> (f64, f64) {
     for lag in -max..=max {
         let (x, y): (Vec<f64>, Vec<f64>) = (0..mouth.len() as isize)
             .filter_map(|i| {
-                let j = i - lag;
+                let j = i + lag;
                 (j >= 0 && (j as usize) < sound.len())
                     .then(|| (mouth[i as usize], sound[j as usize]))
             })
@@ -384,19 +392,60 @@ fn motion(e: &mut Evaluator, scene: &Scene, rig: &Rig) -> Motion {
     m
 }
 
-/// When the lips first close for each M, B or P, against its start (ms;
-/// negative is early), or `None` when they never close.
-fn closures(e: &mut Evaluator, rig: &Rig, phones: &[Phone]) -> Vec<(Phone, Option<f64>)> {
+/// When the lips close for one M, B or P.
+#[derive(Debug, Clone, Copy)]
+enum Closure {
+    /// They close this many ms from its start (negative is early).
+    At(f64),
+    /// They were already shut, at rest in the pause before it or still from
+    /// the M, B or P before, so there is no closing to time.
+    Held,
+    Never,
+}
+
+impl Closure {
+    fn ms(self) -> Option<f64> {
+        match self {
+            Closure::At(ms) => Some(ms),
+            _ => None,
+        }
+    }
+}
+
+/// When the lips first close for each M, B or P, searched from 150 ms
+/// before it but not before the previous one ends: a closure still held
+/// from that one is not this one's.
+fn closures(e: &mut Evaluator, rig: &Rig, phones: &[Phone]) -> Vec<(Phone, Closure)> {
+    let pause = |t: f64| {
+        phones
+            .iter()
+            .any(|q| q.phone == "_" && q.start <= t && t < q.end)
+    };
+    let mut prev_end = f64::NEG_INFINITY;
     phones
         .iter()
         .filter(|p| p.viseme.as_deref() == Some("M/B/P"))
         .map(|p| {
-            let a = p.start - 0.15;
+            let after_prev = prev_end > p.start - 0.15;
+            let a = if after_prev { prev_end } else { p.start - 0.15 };
+            prev_end = p.end;
             let n = ((p.end - a) * CLOSURE_HZ).ceil() as usize;
-            let onset = (0..=n)
+            let shut: Vec<(f64, bool)> = (0..=n)
                 .map(|i| a + i as f64 / CLOSURE_HZ)
-                .find(|&t| Shape::read(&e.evaluate(t), rig.morphs).fits("M/B/P"));
-            (p.clone(), onset.map(|t| (t - p.start) * 1000.0))
+                .map(|t| (t, Shape::read(&e.evaluate(t), rig.morphs).fits("M/B/P")))
+                .collect();
+            let held = if after_prev {
+                shut.iter().take_while(|s| s.1).count()
+            } else {
+                0
+            };
+            let at = match shut[held..].iter().find(|s| s.1) {
+                _ if held == shut.len() => Closure::Held,
+                None => Closure::Never,
+                Some(&(t, _)) if t < p.start && pause(t) => Closure::Held,
+                Some(&(t, _)) => Closure::At((t - p.start) * 1000.0),
+            };
+            (p.clone(), at)
         })
         .collect()
 }
@@ -434,7 +483,6 @@ fn json_str(s: &str) -> String {
 
 #[test]
 fn realistic_face_follows_the_voice() {
-    let phones = phones();
     let frames_to = std::env::var_os("MOTION_SDK_FACE_EVAL").map(|p| at_root(p.into()));
     let out = frames_to
         .clone()
@@ -476,6 +524,7 @@ fn realistic_face_follows_the_voice() {
     for (label, path, scene) in runs {
         let base = path.parent().unwrap().to_path_buf();
         let energy = voice_energy(&scene, &base);
+        let phones = phones(&scene, &base);
         let mut e = Evaluator::new(&scene);
         let rig = Rig::of(&mut e, &scene);
         let head = rig.morphs;
@@ -488,14 +537,29 @@ fn realistic_face_follows_the_voice() {
         let samples = samples(&mut e, head, &phones);
         let motion = motion(&mut e, &scene, &rig);
         let closures = closures(&mut e, &rig, &phones);
-        let onsets: Vec<f64> = closures.iter().filter_map(|c| c.1).collect();
+        let onsets: Vec<f64> = closures.iter().filter_map(|c| c.1.ms()).collect();
+        let resting = closures
+            .iter()
+            .filter(|c| matches!(c.1, Closure::Held))
+            .count();
+        let closed = onsets.len() + resting;
         let (closure_ms, _) = mean_sd(&onsets);
         let (closure_abs_ms, _) = mean_sd(&onsets.iter().map(|x| x.abs()).collect::<Vec<_>>());
-        let closure_text = if onsets.is_empty() {
-            "none closed".to_string()
+        let mut closure_text = if onsets.is_empty() {
+            "none closed on cue".to_string()
         } else {
-            format!("{closure_ms:+.0} ms from its start (mean |error| {closure_abs_ms:.0} ms)")
+            format!(
+                "{closure_ms:+.0} ms from its start (mean |error| {closure_abs_ms:.0} ms: {})",
+                onsets
+                    .iter()
+                    .map(|o| format!("{o:+.0}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
         };
+        if resting > 0 {
+            closure_text += &format!(", {resting} already shut before it");
+        }
         let json_ms = |x: f64| {
             if onsets.is_empty() {
                 "null".to_string()
@@ -527,7 +591,7 @@ fn realistic_face_follows_the_voice() {
             "face eval [{label}]: jawOpen vs RMS energy r = {r0:.3} at lag 0, best r = {r:.3} at {:+.0} ms; visemes {}; lips close {}/{} m/b/p, {closure_text}; {} blinks, {blink_ms:.0} +/- {blink_sd_ms:.0} ms ({}); {} saccades (mean {sacc_mean:.1} deg, eyes still {:.0} ms between); {} looks away; head within {:.1} deg of its mean (pitch range {:.1} deg), mean {:.1} deg/s, peak {:.1} deg/s; brows up to {:.2}, cheeks up to {:.2}",
             lag * 1000.0,
             rates.join(", "),
-            onsets.len(),
+            closed,
             closures.len(),
             motion.blinks.len(),
             motion.blinks.iter().map(|b| format!("{:.2}s for {:.0} ms", b.0, b.1 * 1000.0)).collect::<Vec<_>>().join(", "),
@@ -547,7 +611,11 @@ fn realistic_face_follows_the_voice() {
                 p.phone,
                 p.word,
                 p.start,
-                at.map_or("never".into(), |ms| format!("{ms:+.0} ms"))
+                match at {
+                    Closure::At(ms) => format!("{ms:+.0} ms"),
+                    Closure::Held => "already shut before it".into(),
+                    Closure::Never => "never".into(),
+                }
             );
         }
         for s in &samples {
@@ -616,11 +684,12 @@ fn realistic_face_follows_the_voice() {
             .iter()
             .map(|(p, at)| {
                 format!(
-                    "{{\"phone\": {}, \"word\": {}, \"start\": {:.3}, \"onset_ms\": {}}}",
+                    "{{\"phone\": {}, \"word\": {}, \"start\": {:.3}, \"onset_ms\": {}, \"held\": {}}}",
                     json_str(&p.phone),
                     json_str(&p.word),
                     p.start,
-                    at.map_or("null".into(), |ms| format!("{ms:.0}"))
+                    at.ms().map_or("null".into(), |ms| format!("{ms:.0}")),
+                    matches!(at, Closure::Held)
                 )
             })
             .collect();
@@ -674,7 +743,8 @@ fn realistic_face_follows_the_voice() {
             let (ok, n) = rate("O/U");
             assert!(ok * 5 >= n * 4, "[{label}] rounds on only {ok} of {n}");
             assert!(
-                closures.iter().all(|(_, at)| at.is_some()) && closure_abs_ms <= 35.0,
+                closures.iter().all(|(_, at)| !matches!(at, Closure::Never))
+                    && closure_abs_ms <= 35.0,
                 "[{label}] lips close off time: mean |error| {closure_abs_ms:.0} ms"
             );
             assert!(
