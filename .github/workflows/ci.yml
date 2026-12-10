@@ -416,6 +416,58 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The asset library: manifests, the licence allow-list, every hash
+  # (generated files and the pinned downloads, fetched here), the index and
+  # thumbnail keys; then the contact sheet, the example street and the
+  # @motion-sdk/assets prebuild, uploaded to look at.
+  assets:
+    name: asset library
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    env:
+      WGPU_BACKEND: vulkan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install software Vulkan in the background
+        run: |
+          (scripts/ci-apt-install.sh mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: export
+          save-if: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: cargo build --release -p motion-sdk-cli --locked
+      - name: Check the library, fetching every pinned download
+        run: target/release/motion-sdk assets check --fetch
+      - name: Wait for lavapipe
+        run: |
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
+      - name: Contact sheet and example street
+        run: |
+          mkdir -p target/assets
+          target/release/motion-sdk assets thumbnails --sheet target/assets/contact-sheet.png
+          git diff --exit-code -- assets/library
+          target/release/motion-sdk render examples/night-street.json --t 3 -o target/assets/night-street.png
+      - name: "@motion-sdk/assets: tests and prebuild"
+        run: |
+          node --test packages/assets/test/*.test.mjs
+          MOTION_SDK_BIN=target/release/motion-sdk node packages/assets/scripts/build.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: asset-library
+          path: target/assets/
+          if-no-files-found: error
+          retention-days: 14
+
   # The nine browser bundles, one runner each (each is a single-threaded fat-LTO
   # link, so building them side by side is ~9x faster than in a row). A bundle
   # is cached by the hash of everything that goes into it (crates, Cargo.lock,
@@ -682,7 +734,7 @@ jobs:
   # skipped for a docs-only change.
   ci-ok:
     name: ci ok
-    needs: [changes, fmt, clippy, clippy-wasm, test, test-lean, export, characters, web, docs, ts-sdk]
+    needs: [changes, fmt, clippy, clippy-wasm, test, test-lean, export, characters, assets, web, docs, ts-sdk]
     if: always()
     runs-on: ubuntu-latest
     steps:
