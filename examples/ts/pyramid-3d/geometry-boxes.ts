@@ -1,13 +1,13 @@
-import type { Node, Vec3, Color } from "@motion-sdk/scene";
+/**
+ * Convert block instances to individual box nodes using the built-in box primitive.
+ * This ensures correct UVs and textures (unlike baked GLB geometry).
+ */
+import type { Node } from "@motion-sdk/scene";
 import type { BlockInstance } from "./geometry-instanced.ts";
 
-/**
- * Convert block instances to built-in box primitive nodes.
- * Built-in primitives correctly sample material texture maps in WebGL2.
- */
 export function instancesToBoxNodes(
   instances: BlockInstance[],
-  material: string,
+  material: string | ((index: number) => string),
   idPrefix: string
 ): Record<string, Node> {
   const nodes: Record<string, Node> = {};
@@ -22,7 +22,7 @@ export function instancesToBoxNodes(
       },
       mesh: {
         geometry: { box: {} }, // Built-in box with correct UVs
-        material,
+        material: typeof material === "string" ? material : material(i),
         cast_shadows: true,
         receive_shadows: true,
       },

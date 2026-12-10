@@ -39,7 +39,7 @@ export interface PyramidLookContext {
   /** Torches on stands at the entrance (flame positions). */
   entranceTorches: Vec3[];
   /** Wall sconces inside: flame position and the direction the flame faces. */
-  sconces: Array<{ id: string; position: Vec3; yaw: number }>;
+  sconces: Array<{ id: string; position: Vec3; yaw: number; intensity: number }>;
 }
 
 // Texture loading is now data-driven via texture-manifest.ts
@@ -96,29 +96,39 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
   
   // Create materials from loaded textures. Box faces map one whole texture
   // across each block face, so the block textures carry their own joints.
-  const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number, repeat?: [number, number]): Material => ({
-    color: baseColor,
-    map: { texture: `${name}_albedo`, ...(repeat ? { repeat } : {}) },
-    normal_map: { texture: `${name}_normal`, ...(repeat ? { repeat } : {}) },
-    normal_scale: normalScale,
-    roughness,
-    metallic_roughness_map: { texture: `${name}_roughness`, ...(repeat ? { repeat } : {}) },
-    metalness: 0,
-  });
+  const createMaterial = (name: string, baseColor: Color, normalScale: number, roughness: number, repeat?: [number, number], offset?: [number, number]): Material => {
+    const uv = { ...(repeat ? { repeat } : {}), ...(offset ? { offset } : {}) };
+    return {
+      color: baseColor,
+      map: { texture: `${name}_albedo`, ...uv },
+      normal_map: { texture: `${name}_normal`, ...uv },
+      normal_scale: normalScale,
+      roughness,
+      metallic_roughness_map: { texture: `${name}_roughness`, ...uv },
+      metalness: 0,
+    };
+  };
   const courses = manifest.materials.courses ? "courses" : "limestone";
+  // The limestone image holds four block faces (2x2); each variant shows one
+  // across a whole block face.
+  const quadrants: Array<[number, number]> = [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]];
+  const blockVariants: Record<string, Material> = {};
+  quadrants.forEach((offset, k) => {
+    // Tura limestone lining the passages and the Grand Gallery
+    blockVariants[`limestone_${k}`] = createMaterial("limestone", "#ece4d6" as Color, 1.6, 1.0, [0.5, 0.5], offset);
+    // Floors: the same stone, worn darker by dust and feet
+    blockVariants[`floor_${k}`] = createMaterial("limestone", "#c4b8a6" as Color, 1.3, 1.0, [0.5, 0.5], offset);
+  });
   
   scene.materials = {
     ...scene.materials,
-    
-    // Tura limestone blocks lining the passages and the Grand Gallery
-    limestone: createMaterial("limestone", "#9c8d7a" as Color, 1.0, 1.0),
-    // Floors: the same stone, worn darker by dust and feet
-    floor: createMaterial("limestone", "#7d6f60" as Color, 0.8, 1.0),
+    ...blockVariants,
+    // Exterior blocks (entrance, rubble): the first block face
+    limestone: blockVariants.limestone_0,
     // Aswan red granite (Antechamber, King's Chamber, coffer), polished
     granite: createMaterial("granite", "#ffffff" as Color, 0.8, 1.0),
     // The exterior faces: weathered core courses tiled across each face
     pyramid_face: createMaterial(courses, "#ffffff" as Color, 1.0, 1.0, faceRepeat),
-    sand: createMaterial("sand", "#ffffff" as Color, 0.8, 1.0),
     // The open desert: sand ripples about 4 m per tile
     sand_ground: createMaterial("sand", "#8794a6" as Color, 0.7, 1.0, [350, 350]),
     star: { color: "#000000" as Color, emissive: "#dfe8ff" as Color, emissive_intensity: 6, unlit: true },
@@ -167,7 +177,7 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
     
     // Pitch-soaked linen wrapping, charred, glowing only in its folds
     torch_wrap: {
-      color: "#1c120c",
+      color: "#0b0705",
       roughness: 1.0,
       metalness: 0,
       emissive: "#ff5a10",
@@ -301,15 +311,24 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       },
     },
     // Hand torch: an open flame lights all around it, walls beside and
-    // behind the eye included. The engine's falloff is gentle up close, so
-    // a short range is what fades a single flame into the dark a few metres
-    // down a passage.
+    // behind the eye included. Point lights fall off gently up close, so a
+    // bright short-range light and a faint long-range one together give a
+    // flame's falloff: a hot pool on the nearest stone, spill a few metres on.
     torch: {
       point: {
         parent: "torch_light_node",
         position: [0, 0, 0] as Vec3,
-        color: "#ffa257" as Color,
-        intensity: 1.2,
+        color: "#ffd0a3" as Color,
+        intensity: 0.75,
+        range: 0.85,
+      },
+    },
+    torch_spill: {
+      point: {
+        parent: "torch_light_node",
+        position: [0, 0, 0] as Vec3,
+        color: "#ffd0a3" as Color,
+        intensity: 0.09,
         range: 3,
       },
     },
@@ -317,7 +336,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     ambient: {
       ambient: {
         color: "#6a6070" as Color,
-        intensity: 0.35,
+        intensity: 0.28,
       },
     },
   };
@@ -400,19 +419,19 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
   
   // Torch wrap (glow around flame) emissive intensity flicker
   const torchWrapIntensityKeys: Array<[number, number]> = [
-    [0.0, 0.12],
-    [0.07, 0.2],
-    [0.15, 0.1],
-    [0.23, 0.17],
-    [0.31, 0.11],
-    [0.39, 0.2],
-    [0.47, 0.14],
-    [0.55, 0.1],
-    [0.63, 0.18],
-    [0.71, 0.12],
-    [0.79, 0.2],
-    [0.87, 0.11],
-    [0.95, 0.16],
+    [0.0, 0.03],
+    [0.07, 0.05],
+    [0.15, 0.025],
+    [0.23, 0.043],
+    [0.31, 0.028],
+    [0.39, 0.05],
+    [0.47, 0.035],
+    [0.55, 0.025],
+    [0.63, 0.045],
+    [0.71, 0.03],
+    [0.79, 0.05],
+    [0.87, 0.028],
+    [0.95, 0.04],
   ];
   
   const torchWrapIntensityTrack = track(
@@ -443,13 +462,14 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
  * Torches on stands at the entrance and iron sconces in the passages: a
  * flickering flame card with embers and a warm point light each.
  */
-function addFixedFlames(scene: Scene, entrance: Vec3[], sconces: Array<{ id: string; position: Vec3; yaw: number }>): void {
+function addFixedFlames(scene: Scene, entrance: Vec3[], sconces: Array<{ id: string; position: Vec3; yaw: number; intensity: number }>): void {
   const lights = scene.lighting!.lights!;
-  entrance.forEach((p, i) => {
-    lights[`entrance_torch_${i}`] = {
-      point: { position: [p[0], p[1] + 0.25, p[2] + 0.2] as Vec3, color: "#ff9a4a" as Color, intensity: 6.0, range: 6 },
-    };
-  });
+  // One light between the entrance torches: from the approach it lights
+  // the doorway as both would, and leaves a light free for the passages.
+  const mid = [0, 1, 2].map((k) => entrance.reduce((sum, p) => sum + p[k], 0) / entrance.length);
+  lights.entrance_torches = {
+    point: { position: [mid[0], mid[1] + 0.25, mid[2] + 0.2] as Vec3, color: "#ffab66" as Color, intensity: 3.0, range: 7 },
+  };
   const tracks = scene.timeline!.tracks!;
   for (const s of sconces) {
     const [x, y, z] = s.position;
@@ -462,7 +482,7 @@ function addFixedFlames(scene: Scene, entrance: Vec3[], sconces: Array<{ id: str
       mesh: { geometry: { plane: { size: [0.3, 0.42] } }, material: "torch_flame", cast_shadows: false },
     };
     lights[s.id] = {
-      point: { position: [x + Math.sin(s.yaw * Math.PI / 180) * 0.25, y + 0.15, z + Math.cos(s.yaw * Math.PI / 180) * 0.25] as Vec3, color: "#ff9a4a" as Color, intensity: 1.5, range: 6 },
+      point: { position: [x + Math.sin(s.yaw * Math.PI / 180) * 0.25, y + 0.15, z + Math.cos(s.yaw * Math.PI / 180) * 0.25] as Vec3, color: "#ffc58f" as Color, intensity: s.intensity, range: 6 },
     };
     tracks[`${s.id}_flicker`] = track(`${s.id}_flame`, "scale", [
       key(0, [1, 1, 1] as Vec3),
@@ -523,7 +543,8 @@ function setupPostEffects(scene: Scene, quality: "high" | "low"): void {
     tone_mapping: "aces",
     grade: {
       contrast: 1.3,
-      saturation: 0.9,
+      // Torchlight on pale stone reads as stone, not orange plaster.
+      saturation: 0.8,
       temperature: 0,
       tint: 0,
       split: 0,

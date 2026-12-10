@@ -222,8 +222,12 @@ Object.entries(batches).forEach(([batchName, instances]) => {
     : batchName.includes("floor") ? "floor"
     : "limestone";
   
-  // Use built-in box primitives instead of batched GLB (textures work correctly)
-  const boxNodes = instancesToBoxNodes(instances, material, batchName);
+  // Limestone and floor blocks each take one of the four block faces in the
+  // limestone atlas, so neighbouring blocks never repeat.
+  const variant = (i: number) => (Math.imul(i + 1, 2654435761) >>> 0) >>> 30;
+  const boxNodes = material === "granite"
+    ? instancesToBoxNodes(instances, material, batchName)
+    : instancesToBoxNodes(instances, (i) => `${material}_${variant(i)}`, batchName);
   Object.assign(nodes, boxNodes);
   
   // Track for surface groups (add all individual box node IDs)
@@ -518,9 +522,6 @@ let scene: Scene = defineScene({
     // Stub materials - look system will enhance
     limestone: { color: "#c8b89a", roughness: 0.85, metalness: 0 },
     granite: { color: "#6b5248", roughness: 0.7, metalness: 0 },
-    floor: { color: "#d4a874", roughness: 0.9, metalness: 0 },
-    ceiling: { color: "#c8b89a", roughness: 0.85, metalness: 0 },
-    exterior: { color: "#1a1612", roughness: 1, metalness: 0 },
     beetle: createBeetleMaterial(),
   },
   nodes,
@@ -531,7 +532,7 @@ let scene: Scene = defineScene({
   camera: {
     position: eyeKeys[0].value,
     target: lookKeys[0].value,
-    fov: 70,
+    fov: 60,
     near: 0.05,
     far: 600,
   },
@@ -563,12 +564,15 @@ const ctx: PyramidLookContext = {
   faceRepeat: exterior.faceRepeat,
   entranceTorches: ENTRANCE_TORCHES,
   sconces: [
-    // Where the Descending Passage meets the Ascending Passage
-    { id: "sconce_junction", position: floorPoint(passages[1], 1.2, -0.42, 1.0), yaw: 90 },
+    // At the foot of the Grand Gallery, so the top of the Ascending Passage
+    // opens onto lit stone instead of a fragment floating in the dark
+    { id: "sconce_gallery_foot", position: floorPoint(passages[2], 2.2, 0.95, 1.7), yaw: -90, intensity: 0.8 },
     // Halfway up the Grand Gallery, on the west wall
-    { id: "sconce_gallery", position: floorPoint(passages[2], 18, -0.95, 1.9), yaw: 90 },
-    // Beside the coffer, on the King's Chamber south wall
-    { id: "sconce_kings", position: [kingsCenter[0] - kingsRoom.width / 2 + 0.12, kingsFloor + 1.9, kingsCenter[2] + 1.3], yaw: 90 },
+    { id: "sconce_gallery", position: floorPoint(passages[2], 18, -0.95, 1.9), yaw: 90, intensity: 0.45 },
+    // Dark granite needs more light than pale limestone to read at all.
+    { id: "sconce_ante", position: floorPoint(passages[3], 1.6, -(passages[3].width / 2 - 0.12), 1.9), yaw: 90, intensity: 0.7 },
+    // Behind the coffer, on the King's Chamber west wall
+    { id: "sconce_kings", position: [kingsCenter[0] - kingsRoom.width / 2 + 0.12, kingsFloor + 1.9, kingsCenter[2] + 1.3], yaw: 90, intensity: 1.1 },
   ],
 };
 
