@@ -29,7 +29,7 @@
   },
   "materials": {
     "limestone": {
-      "color": "#a89880",
+      "color": "#887860",
       "map": {
         "texture": "limestone_albedo"
       },
@@ -37,7 +37,7 @@
         "texture": "limestone_normal"
       },
       "normal_scale": 2,
-      "roughness": 0.9,
+      "roughness": 0.95,
       "metallic_roughness_map": {
         "texture": "limestone_roughness"
       },
@@ -35190,8 +35190,8 @@
             -0.5,
             -0.2
           ],
-          "color": "#8090a0",
-          "intensity": 0.012,
+          "color": "#707080",
+          "intensity": 0.005,
           "cast_shadows": true
         }
       },

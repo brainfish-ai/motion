@@ -102,7 +102,7 @@ function setupMaterials(scene: Scene, quality: "high" | "low", manifest: Pyramid
     
     // Tura limestone blocks - double-sided for interior viewing
     limestone: {
-      ...createMaterial("limestone", "#a89880" as Color, 2.0, 0.90), // Darker, rougher for less moonlight reflection
+      ...createMaterial("limestone", "#887860" as Color, 2.0, 0.95), // Dark weathered stone (t2.5 at 0.705!)
       double_sided: true,
     },
     
@@ -282,8 +282,8 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     moon: {
       directional: {
         direction: [0.3, -0.5, -0.2] as Vec3, // From upper right
-        color: "#8090a0" as Color, // Dim cool moonlight
-        intensity: 0.012, // Very dim (t2.5 at 0.921 with 0.03!)
+        color: "#707080" as Color, // Very dim cool moonlight
+        intensity: 0.005, // Minimal (t2.5 still at 0.705 with 0.012!)
         cast_shadows: true,
       },
     },
