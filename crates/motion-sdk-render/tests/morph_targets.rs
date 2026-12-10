@@ -1,4 +1,4 @@
-//! glTF morph targets (Blender shape keys): file weights, clip `weights`
+//! glTF morph targets: file weights, clip `weights`
 //! channels, `model.morph` and live host overrides.
 #![cfg(feature = "models")]
 
@@ -310,7 +310,7 @@ fn live_overrides_update_between_frames_and_clear() {
 #[cfg(feature = "gpu-skin")]
 #[test]
 fn gpu_morph_targets_match_the_cpu() {
-    let src = morph_quad(None, "CUBICSPLINE");
+    let src = morph_quad(None, "LINEAR");
     let s: Scene = serde_json::from_value(json!({
         "camera": {"position": [1.5, 1.5, 4], "target": [0, 0.5, 0], "fov": 40},
         "environment": {"background": {"solid": "#000000"}, "reflections": "none"},

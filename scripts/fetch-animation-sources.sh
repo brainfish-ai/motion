@@ -47,9 +47,9 @@ cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724  ual1.zip
 add348e98ab9e23d9973c4740ef2c5cceb229c742106aca2d56b30a8f1241bb7  mini-characters.zip
 EOF
 
-unzip -o -j -q ual1.zip 'Universal Animation Library\[Standard\]/Unreal-Godot/UAL1_Standard*.glb'
-unzip -o -j -q ual2.zip 'Universal Animation Library 2\[Standard\]/Unreal-Godot/UAL2_Standard_RM.glb' \
-  'Universal Animation Library 2\[Standard\]/Female Mannequin/Unreal-Godot/Mannequin_F.glb'
+# Each file name is unique in its (hash-checked) zip, so match by name alone.
+unzip -o -j -q ual1.zip '*/UAL1_Standard.glb' '*/UAL1_Standard_RM.glb'
+unzip -o -j -q ual2.zip '*/UAL2_Standard_RM.glb' '*/Mannequin_F.glb'
 unzip -o -j -q mini-characters.zip 'Models/GLB format/character-female-b.glb' 'Models/GLB format/Textures/colormap.png'
 
 build="node $root/scripts/build-animation-library.mjs"

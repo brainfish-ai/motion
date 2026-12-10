@@ -72,11 +72,11 @@ hero: {
 - Morph target weights come from the main clip only.
 - For IK and constraints (two-bone and chain IK, attach, aim, limits) see [Rigging](/docs/features/rigging). They pose scene nodes, and `bones` maps glTF joints to scene nodes so they follow.
 
-### Morph Targets (Shape Keys)
+### Morph Targets
 
-glTF morph targets, which Blender exports from shape keys, are imported with their position and normal offsets. A model draws at the file's own weights (node `weights`, else mesh `weights`), and a playing clip's `weights` channels animate them, with linear, step and cubic-spline keys.
+glTF morph targets (alternative vertex positions and normals that a weight blends in, for faces, blinks and squash) are imported with their position and normal offsets. A model draws at the file's own weights (node `weights`, else mesh `weights`), and a playing clip's `weights` channels animate them, with linear, step and cubic (Hermite) keys.
 
-`morph` sets weights by target name (Blender writes the shape key names to `extras.targetNames`) or by index as a string. These weights win over the clip and the file, and targets you leave out keep theirs:
+`morph` sets weights by target name (the mesh's `extras.targetNames`) or by index as a string. These weights win over the clip and the file, and targets you leave out keep theirs:
 
 ```ts
 face: { mesh: { geometry: { model: { src: "face.glb", morph: { smile: 0.8, blink_L: 1 } } }, material: "skin" } },
