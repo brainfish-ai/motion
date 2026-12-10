@@ -17,9 +17,9 @@ export default defineScene({
 });
 ```
 
-<img src="/renders/characters.jpg" alt="Three characters on one set: one sits on a bench, one waves, and a blocky character walks past" className="my-0 block h-auto w-full border border-border" />
+<img src="/renders/characters.jpg" alt="Three characters on one set: one sits on a bench, one walks past in front, and a blocky character waves" className="my-0 block h-auto w-full border border-border" />
 
-[`examples/characters-on-set.json`](https://github.com/brainfish-ai/motion/blob/main/examples/characters-on-set.json) puts three characters on one set: two mannequins with different proportions sitting and waving, and a blocky character with a large head and short legs walking across. Render it with:
+[`examples/characters-on-set.json`](https://github.com/brainfish-ai/motion/blob/main/examples/characters-on-set.json) puts three characters on one set: two mannequins with different proportions, one sitting on a bench and one walking across in front with planted feet, and a blocky character with a large head and no knees or elbows waving. Render it with:
 
 ```sh
 motion-sdk render examples/characters-on-set.json --export film
@@ -45,7 +45,7 @@ motion-sdk render examples/characters-on-set.json --export film
 
 Looping clips loop seamlessly. `sit_down`, `stand_up`, `jump_start`, `jump_land`, `get_up`, `death`, `hit_*`, `punch_*`, `pick_up`, `interact`, `throw`, `climb_up` and `roll` are one-shots: set `loop: false`, and chain them with `offset`s or state machine patches (`sit_down`, then `sit`).
 
-The clips ship inside the renderer (776 KB) and are retargeted once per model and clip, the first time a frame needs them. The licence note is in `crates/motion-sdk-render/assets/animations/LICENSE.md`, and `scripts/fetch-animation-sources.sh` rebuilds them from the published downloads.
+The clips ship inside the renderer (867 KB) and are retargeted once per model and clip, the first time a frame needs them. The licence note is in `crates/motion-sdk-render/assets/animations/LICENSE.md`, and `scripts/fetch-animation-sources.sh` rebuilds them from the published downloads.
 
 ## Bone Detection
 
@@ -70,6 +70,7 @@ Each rig computes a character frame from its own rest pose: up from the hips to 
 
 - Rigs in a T-pose, an A-pose or a relaxed pose play the same clip the same way, whatever axes their bones use.
 - Proportions carry over: a character with long arms or short legs keeps them, and the hips move by the clip's hip offset scaled by the ratio of the two hip heights, so a short character takes short steps and a sitting character's hips land on the seat at its own height.
+- A leg without a knee (a single bone from hip to foot) swings as one piece, so the hips are lifted each frame to keep its lowest point as high above the ground as the clip's lowest foot.
 - A character modelled with its head tilted (common in stylised characters) gets the clip's head carriage, measured against the clip's `idle`, rather than its modelled tilt.
 
 ## Root Motion
