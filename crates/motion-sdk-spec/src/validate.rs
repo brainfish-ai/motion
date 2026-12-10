@@ -2272,9 +2272,9 @@ fn check_library_clip(cx: &mut Ctx, clip: &str, path: String) {
     if LIBRARY_CLIPS.contains(&name) {
         return;
     }
-    let fix = match did_you_mean(name, LIBRARY_CLIPS) {
+    let fix = match did_you_mean(name, LIBRARY_CLIPS.iter().copied()) {
         Some(s) => format!("did you mean \"{LIBRARY_PREFIX}{s}\"? {{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"{LIBRARY_PREFIX}{s}\"}}"),
-        None => format!("use one of: {}", LIBRARY_CLIPS.map(|n| format!("{LIBRARY_PREFIX}{n}")).join(", ")),
+        None => format!("use one of: {LIBRARY_PREFIX}{}", LIBRARY_CLIPS.join(", library:")),
     };
     cx.report.error(
         "unknown_library_clip",
@@ -3352,7 +3352,7 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 if crate::humanoid::HUMANOID_BONES.contains(&bone.as_str()) {
                     continue;
                 }
-                let fix = match did_you_mean(bone, crate::humanoid::HUMANOID_BONES) {
+                let fix = match did_you_mean(bone, crate::humanoid::HUMANOID_BONES.iter().copied()) {
                     Some(s) => format!(
                         "did you mean `{s}`? rename the key: {{\"op\":\"move\",\"from\":\"{base}/model/humanoid/{}\",\"path\":\"{base}/model/humanoid/{s}\"}}",
                         escape_pointer(bone)
