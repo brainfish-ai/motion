@@ -176,6 +176,20 @@ pub struct Material {
     #[cfg(feature = "film")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glow: Option<crate::Glow>,
+    /// A built-in surface (`{"brick": {}}`, stucco, stone, planks, bark,
+    /// asphalt, snow, grass, water): generated colour, normal and
+    /// roughness maps tiled in world metres (maps set here win over the
+    /// generated ones). Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish: Option<crate::Finish>,
+    /// Rain-wet, 0 to 1: surfaces facing up darken, turn glossy and lose
+    /// their bumps as water fills them; walls and undersides stay dry.
+    /// Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub wet: Option<f32>,
     /// Procedural shader node graph that generates material properties
     /// at runtime. Overrides color, roughness, metalness, emissive and
     /// alpha when connected.

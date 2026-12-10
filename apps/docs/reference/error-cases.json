@@ -467,6 +467,16 @@
     "mode": "final",
     "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}"
   },
+  "wet_everywhere": {
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so bumpy walls sparkle with specks.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}"
+  },
+  "finish_option_ignored": {
+    "description": "A finish option that the finish cannot use: puddles on anything but asphalt and stone, or world tiling on an outlined material.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"wall\": {\"finish\": {\"brick\": {\"puddles\": 0.3}}}}, \"nodes\": {\"w\": {\"mesh\": {\"geometry\": {\"box\": {}}, \"material\": \"wall\"}}}}"
+  },
   "transition_too_long": {
     "description": "A transition reaches further than the shorter of the two shots around its cut.",
     "mode": "final",

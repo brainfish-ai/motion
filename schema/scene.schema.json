@@ -2066,6 +2066,206 @@
       },
       "type": "object"
     },
+    "Finish": {
+      "description": "A ready-made surface for set dressing. Every option has a default:\n`{\"brick\": {}}` is a good brick wall.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Running-bond brick courses with recessed mortar.",
+          "properties": {
+            "brick": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "brick"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rendered plaster with soft trowel bumps and faint stains.",
+          "properties": {
+            "stucco": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "stucco"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Irregular flagstones or setts with dark joints.",
+          "properties": {
+            "stone": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "stone"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Wooden boards with grain, gaps and staggered butt joints.",
+          "properties": {
+            "planks": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "planks"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Ridged tree bark running along the surface's V.",
+          "properties": {
+            "bark": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "bark"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Road tarmac with aggregate grains and hairline cracks; `puddles`\nadds smooth dark patches that break up reflections.",
+          "properties": {
+            "asphalt": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "asphalt"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Soft drifted snow with cool shadows in the hollows.",
+          "properties": {
+            "snow": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "snow"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Short turf with clumps and dry patches.",
+          "properties": {
+            "grass": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "grass"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Open water: sets the material's `water` waves and deep colour.",
+          "properties": {
+            "water": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "water"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FinishOptions": {
+      "additionalProperties": false,
+      "description": "Options shared by every finish.",
+      "properties": {
+        "accent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Second colour: mortar, stains, joints, grain, cracks, aggregate,\nshadowed snow or dry grass. Default per finish."
+        },
+        "bump": {
+          "description": "Relief strength, 0 (flat) to 2 (default 1).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Main colour: bricks, plaster, stones, boards, bark, tar, snow,\nblades or deep water. Default per finish."
+        },
+        "puddles": {
+          "description": "Share of the surface under standing water, 0 to 1 (asphalt and\nstone): smooth, dark patches that reflect in broken pieces.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "repeat": {
+          "description": "Map with the geometry's own UVs, tiling this many times across U\nand V, instead of by world position. Use it on curved shapes\n(trunks, rocks) and moving props. Bark defaults to `[3, 2]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "scale": {
+          "description": "World metres one tile of the pattern covers (default per finish:\nbrick 1.2, stucco 2, stone 1.6, planks 2.4, asphalt 4, snow 3,\ngrass 2).",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.05,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "seed": {
+          "description": "Variation seed: same seed, same pattern.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "FlatArea": {
       "additionalProperties": false,
       "description": "A flat region in a [`Terrain`].",
@@ -4362,6 +4562,17 @@
           ],
           "description": "Image multiplied into `emissive` (signs, screens, lit windows).\nSet `emissive` (white is fine) for it to glow."
         },
+        "finish": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Finish"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A built-in surface (`{\"brick\": {}}`, stucco, stone, planks, bark,\nasphalt, snow, grass, water): generated colour, normal and\nroughness maps tiled in world metres (maps set here win over the\ngenerated ones). Film builds."
+        },
         "glow": {
           "anyOf": [
             {
@@ -4611,6 +4822,16 @@
             }
           ],
           "description": "Water: moving waves and a mirror reflection of the scene above it.\nPut it on a flat, horizontal plane (one water level per scene);\n`color` is the deep water colour."
+        },
+        "wet": {
+          "description": "Rain-wet, 0 to 1: surfaces facing up darken, turn glossy and lose\ntheir bumps as water fills them; walls and undersides stay dry.\nFilm builds.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "wireframe": {
           "description": "Render as wireframe.",
@@ -6683,11 +6904,22 @@
         },
         "wet": {
           "default": 0.0,
-          "description": "Wet sheen on the meshes around the weather node (its parent's\nsubtree, or every mesh for a root node), 0..1: darker, glossier\nsurfaces with a clear lacquer.",
+          "description": "How wet the meshes around the weather node get, 0..1 (its parent's\nsubtree, or every mesh for a root node; see `wet_target`): their\nmaterials get `wet`, so ground and other up-facing surfaces darken\nand turn glossy while walls stay dry.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "wet_surfaces": {
+          "$ref": "#/$defs/WetSurfaces",
+          "description": "Which surfaces `wet` reaches: `up` (default: those facing the sky)\nor `all` (every surface gets a darker, glossy clear lacquer, the\nold look; bumpy walls sparkle with it)."
+        },
+        "wet_target": {
+          "description": "Wet only this node's subtree (a `street_ground` group) instead of\nthe weather node's parent's.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "wind": {
           "default": [
@@ -10435,6 +10667,21 @@
             "fog"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "WetSurfaces": {
+      "description": "Which surfaces rain wets.",
+      "oneOf": [
+        {
+          "const": "up",
+          "description": "Surfaces facing up (the material `wet` field).",
+          "type": "string"
+        },
+        {
+          "const": "all",
+          "description": "Every surface, with a clear lacquer.",
+          "type": "string"
         }
       ]
     },

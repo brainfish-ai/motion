@@ -257,6 +257,26 @@ fn vs_mesh(v: VsIn) -> VsOut {
     let mirrored = dot(m3[0], cross(m3[1], m3[2])) < 0.0;
     out.tangent = vec4<f32>(m3 * v.tangent.xyz, select(v.tangent.w, -v.tangent.w, mirrored));
     /*#endif*/
+// #if film
+    // A world-mapped finish (`outline.x` = 1 / tile metres on a material
+    // without an outline): UVs from world position on the plane the normal
+    // faces most, so walls of any size share one brick scale. The normal
+    // map's frame then comes from screen derivatives, not the tangents.
+    let fm = materials.m[u32(v.params.x + 0.5)];
+    if (fm.outline.w <= 0.0 && fm.outline.x > 0.0) {
+        let an = abs(n);
+        var wuv = world.xz;
+        if (an.x >= an.y && an.x >= an.z) {
+            wuv = vec2<f32>(world.z, -world.y);
+        } else if (an.z >= an.y) {
+            wuv = vec2<f32>(world.x, -world.y);
+        }
+        out.uv = wuv * fm.outline.x;
+        /*#if pbrmaps*/
+        out.tangent = vec4<f32>(0.0);
+        /*#endif*/
+    }
+// #endif
     out.tint = v.tint;
     out.params = v.params;
     /*#if flipbook*/
@@ -812,6 +832,18 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         }
     }
     /*#endif*/
+// #if film
+    // Rain-wet (`outline.y` on a material without an outline): faces that
+    // look up darken, gloss over and lose their bumps as water fills them;
+    // walls stay dry, so no clear-coat sparkle on bumpy plaster.
+    if (mat.outline.w <= 0.0 && mat.outline.y > 0.0 && !is_water) {
+        let gn = select(-normalize(in.normal), normalize(in.normal), front);
+        let w = mat.outline.y * smoothstep(0.55, 0.9, gn.y);
+        base = base * (1.0 - 0.45 * w);
+        pm_rough = pm_rough * (1.0 - 0.6 * w);
+        n = normalize(mix(n, gn, 0.7 * w));
+    }
+// #endif
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
     let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);

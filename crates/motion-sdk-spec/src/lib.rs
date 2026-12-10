@@ -22,6 +22,8 @@ pub mod expr;
 pub mod face;
 #[cfg(feature = "film")]
 pub mod film;
+#[cfg(feature = "film")]
+pub mod finish;
 #[cfg(feature = "authoring")]
 pub mod gradient;
 #[cfg(feature = "html")]
@@ -76,8 +78,10 @@ pub use face::{AudioRef, Blink, Breathe, Cue, Eyes, Face, Head, Jaw, LipSync, Sa
 #[cfg(feature = "film")]
 pub use film::{
     Glow, GlowPulse, Mist, PostOverride, PulseShape, Rain, RemapKey, Sequence, Snow, TimeRemap,
-    Weather,
+    Weather, WetSurfaces,
 };
+#[cfg(feature = "film")]
+pub use finish::{Finish, FinishOptions};
 #[cfg(feature = "authoring")]
 pub use gradient::Gradient;
 #[cfg(feature = "html")]

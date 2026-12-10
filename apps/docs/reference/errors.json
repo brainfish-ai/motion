@@ -143,6 +143,15 @@
     "severity": "error",
     "suggested_fix": "swap the corners or widen the block"
   },
+  "finish_option_ignored": {
+    "description": "A finish option that the finish cannot use: puddles on anything but asphalt and stone, or world tiling on an outlined material.",
+    "message": "only asphalt and stone hold puddles, not brick",
+    "mode": "final",
+    "path": "/materials/wall/finish/brick/puddles",
+    "scene": "{\"materials\": {\"wall\": {\"finish\": {\"brick\": {\"puddles\": 0.3}}}}, \"nodes\": {\"w\": {\"mesh\": {\"geometry\": {\"box\": {}}, \"material\": \"wall\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/wall/finish/brick/puddles\"}"
+  },
   "glow_without_emissive": {
     "description": "A material's `glow` brightens its emissive colour, but the material emits nothing.",
     "message": "material `heart` glows with its emissive colour, but it emits nothing",
@@ -833,6 +842,15 @@
     "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0.4, \"v\": \"D\"}, {\"t\": 0.1, \"v\": \"B\"}]}}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/lipsync/sing/visemes\",\"value\":[{\"t\":0.1,\"v\":\"B\"},{\"t\":0.4,\"v\":\"D\"}]}"
+  },
+  "wet_everywhere": {
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so bumpy walls sparkle with specks.",
+    "message": "rain puts a glossy clear lacquer on every surface, walls included: bumpy walls sparkle with specks and the street looks varnished",
+    "mode": "final",
+    "path": "/nodes/rain/weather/rain/wet_surfaces",
+    "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}",
+    "severity": "warning",
+    "suggested_fix": "wet only what faces the sky: {\"op\":\"remove\",\"path\":\"/nodes/rain/weather/rain/wet_surfaces\"}"
   },
   "wind_direction_zero": {
     "description": "A cloth wind has non-zero `strength` with a zero `direction` vector.",

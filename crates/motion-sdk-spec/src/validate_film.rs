@@ -176,7 +176,72 @@ pub(super) fn check(cx: &mut Ctx) {
         }
         if let Weather::Rain(r) = w {
             cx.range(format!("{path}/wet"), "wet sheen", r.wet as f64, 0.0, 1.0);
+            if let Some(t) = &r.wet_target {
+                if !scene.nodes.contains_key(t) {
+                    let fix = cx.suggest_node(t);
+                    cx.dangling(
+                        format!("{path}/wet_target"),
+                        format!("rain wets node `{t}`, which does not exist"),
+                        fix,
+                    );
+                }
+            }
+            if r.wet > 0.0 && r.wet_surfaces == crate::WetSurfaces::All {
+                cx.report.warn(
+                    "wet_everywhere",
+                    format!("{path}/wet_surfaces"),
+                    "rain puts a glossy clear lacquer on every surface, walls included: bumpy walls sparkle with specks and the street looks varnished",
+                    format!("wet only what faces the sky: {{\"op\":\"remove\",\"path\":\"{path}/wet_surfaces\"}}"),
+                );
+            }
         }
+    }
+    for (name, m) in &scene.materials {
+        let path = pointer(["materials", name]);
+        if let Some(w) = m.wet {
+            cx.range(format!("{path}/wet"), "wet", w as f64, 0.0, 1.0);
+        }
+        if let Some(f) = &m.finish {
+            check_finish(cx, f, m, &path);
+        }
+    }
+}
+
+fn check_finish(cx: &mut Ctx, f: &crate::Finish, m: &crate::Material, path: &str) {
+    let o = f.options();
+    let fp = format!("{path}/finish/{}", f.name());
+    if let Some(v) = o.scale {
+        cx.range(format!("{fp}/scale"), "finish scale", v as f64, 0.05, 100.0);
+    }
+    if let Some(v) = o.bump {
+        cx.range(format!("{fp}/bump"), "finish bump", v as f64, 0.0, 2.0);
+    }
+    if let Some(r) = o.repeat {
+        for (i, v) in r.iter().enumerate() {
+            cx.positive(format!("{fp}/repeat/{i}"), "finish repeat", *v as f64);
+        }
+    }
+    if let Some(v) = o.puddles {
+        cx.range(format!("{fp}/puddles"), "puddles", v as f64, 0.0, 1.0);
+        if !matches!(f, crate::Finish::Asphalt(_) | crate::Finish::Stone(_)) {
+            cx.report.warn(
+                "finish_option_ignored",
+                format!("{fp}/puddles"),
+                format!("only asphalt and stone hold puddles, not {}", f.name()),
+                format!("{{\"op\":\"remove\",\"path\":\"{fp}/puddles\"}}"),
+            );
+        }
+    }
+    if m.outline.is_some() && f.world_scale().is_some() {
+        cx.report.warn(
+            "finish_option_ignored",
+            fp,
+            "an outlined material maps its finish with the geometry's UVs, not in world metres",
+            format!(
+                "{{\"op\":\"add\",\"path\":\"{path}/finish/{}/repeat\",\"value\":[2,2]}}",
+                f.name()
+            ),
+        );
     }
 }
 
@@ -399,6 +464,63 @@ mod tests {
         )
         .iter()
         .any(|(c, _)| c == "glow_without_emissive"));
+    }
+
+    #[test]
+    fn finishes_and_wetness_are_checked() {
+        has(
+            json!({"materials": {"m": {"finish": {"brick": {"puddles": 0.3}}}}}),
+            "finish_option_ignored",
+            "/materials/m/finish/brick/puddles",
+        );
+        has(
+            json!({"materials": {"m": {"finish": {"stone": {"scale": 0}}}}}),
+            "out_of_range",
+            "/materials/m/finish/stone/scale",
+        );
+        has(
+            json!({"materials": {"m": {"wet": 2}}}),
+            "out_of_range",
+            "/materials/m/wet",
+        );
+        has(
+            json!({"nodes": {"r": {"weather": {"rain": {"wet": 0.8, "wet_surfaces": "all"}}}}}),
+            "wet_everywhere",
+            "/nodes/r/weather/rain/wet_surfaces",
+        );
+        has(
+            json!({"nodes": {"r": {"weather": {"rain": {"wet": 0.8, "wet_target": "ground"}}}}}),
+            "dangling_ref",
+            "/nodes/r/weather/rain/wet_target",
+        );
+    }
+
+    #[test]
+    fn rain_wets_up_facing_surfaces_of_its_target() {
+        let scene: crate::Scene = serde_json::from_value(json!({
+            "materials": {"road": {"color": "#303030"}, "wall": {"color": "#a08070"}},
+            "nodes": {
+                "street": {},
+                "ground": {}, 
+                "road": {"parent": "ground", "mesh": {"geometry": {"plane": {}}, "material": "road"}},
+                "wall": {"parent": "street", "mesh": {"geometry": {"box": {}}, "material": "wall"}},
+                "rain": {"parent": "street", "weather": {"rain": {"wet": 0.8, "wet_target": "ground"}}}
+            }
+        }))
+        .unwrap();
+        let s = scene.expanded();
+        assert_eq!(
+            s.nodes["road"].mesh.as_ref().unwrap().material.as_deref(),
+            Some("road_wet80")
+        );
+        assert_eq!(
+            s.nodes["wall"].mesh.as_ref().unwrap().material.as_deref(),
+            Some("wall")
+        );
+        let wet = &s.materials["road_wet80"];
+        assert_eq!(wet.wet, Some(0.8));
+        assert_eq!(wet.clearcoat, None, "no lacquer by default");
+        assert_eq!(s.expanded(), s, "expanding again changes nothing");
     }
 
     #[test]

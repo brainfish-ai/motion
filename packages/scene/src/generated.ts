@@ -1351,6 +1351,180 @@ export interface Face {
 }
 
 /**
+ * A ready-made surface for set dressing. Every option has a default:
+ * `{"brick": {}}` is a good brick wall.
+ */
+export type Finish = {
+  /**
+   * Running-bond brick courses with recessed mortar.
+   */
+  brick: FinishOptions;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Rendered plaster with soft trowel bumps and faint stains.
+   */
+  stucco: FinishOptions;
+  brick?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Irregular flagstones or setts with dark joints.
+   */
+  stone: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Wooden boards with grain, gaps and staggered butt joints.
+   */
+  planks: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Ridged tree bark running along the surface's V.
+   */
+  bark: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Road tarmac with aggregate grains and hairline cracks; `puddles`
+   * adds smooth dark patches that break up reflections.
+   */
+  asphalt: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Soft drifted snow with cool shadows in the hollows.
+   */
+  snow: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Short turf with clumps and dry patches.
+   */
+  grass: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  water?: never;
+} | {
+  /**
+   * Open water: sets the material's `water` waves and deep colour.
+   */
+  water: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+};
+
+/**
+ * Options shared by every finish.
+ */
+export interface FinishOptions {
+  /**
+   * Second colour: mortar, stains, joints, grain, cracks, aggregate,
+   * shadowed snow or dry grass. Default per finish.
+   */
+  accent?: Color | null;
+  /**
+   * Relief strength, 0 (flat) to 2 (default 1).
+   *
+   * Range: min 0, max 2.
+   */
+  bump?: number | null;
+  /**
+   * Main colour: bricks, plaster, stones, boards, bark, tar, snow,
+   * blades or deep water. Default per finish.
+   */
+  color?: Color | null;
+  /**
+   * Share of the surface under standing water, 0 to 1 (asphalt and
+   * stone): smooth, dark patches that reflect in broken pieces.
+   *
+   * Range: min 0, max 1.
+   */
+  puddles?: number | null;
+  /**
+   * Map with the geometry's own UVs, tiling this many times across U
+   * and V, instead of by world position. Use it on curved shapes
+   * (trunks, rocks) and moving props. Bark defaults to `[3, 2]`.
+   */
+  repeat?: Vec2 | null;
+  /**
+   * World metres one tile of the pattern covers (default per finish:
+   * brick 1.2, stucco 2, stone 1.6, planks 2.4, asphalt 4, snow 3,
+   * grass 2).
+   *
+   * Range: min 0.05, max 100.
+   */
+  scale?: number | null;
+  /**
+   * Variation seed: same seed, same pattern.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number;
+}
+
+/**
  * A flat region in a [`Terrain`].
  */
 export interface FlatArea {
@@ -2948,6 +3122,13 @@ export interface Material {
    */
   emissive_map?: TextureMap | null;
   /**
+   * A built-in surface (`{"brick": {}}`, stucco, stone, planks, bark,
+   * asphalt, snow, grass, water): generated colour, normal and
+   * roughness maps tiled in world metres (maps set here win over the
+   * generated ones). Film builds.
+   */
+  finish?: Finish | null;
+  /**
    * Soft glow for emissive materials: a rim of the emissive colour
    * toward the silhouette, optionally pulsing on a beat (see `Glow`).
    * Needs `emissive`. Film builds.
@@ -3090,6 +3271,14 @@ export interface Material {
    * `color` is the deep water colour.
    */
   water?: Water | null;
+  /**
+   * Rain-wet, 0 to 1: surfaces facing up darken, turn glossy and lose
+   * their bumps as water fills them; walls and undersides stay dry.
+   * Film builds.
+   *
+   * Range: min 0, max 1.
+   */
+  wet?: number | null;
   /**
    * Render as wireframe.
    */
@@ -4458,14 +4647,26 @@ export interface Rain {
    */
   splashes?: boolean;
   /**
-   * Wet sheen on the meshes around the weather node (its parent's
-   * subtree, or every mesh for a root node), 0..1: darker, glossier
-   * surfaces with a clear lacquer.
+   * How wet the meshes around the weather node get, 0..1 (its parent's
+   * subtree, or every mesh for a root node; see `wet_target`): their
+   * materials get `wet`, so ground and other up-facing surfaces darken
+   * and turn glossy while walls stay dry.
    *
    * Range: min 0, max 1.
    * @default 0
    */
   wet?: number;
+  /**
+   * Which surfaces `wet` reaches: `up` (default: those facing the sky)
+   * or `all` (every surface gets a darker, glossy clear lacquer, the
+   * old look; bumpy walls sparkle with it).
+   */
+  wet_surfaces?: WetSurfaces;
+  /**
+   * Wet only this node's subtree (a `street_ground` group) instead of
+   * the weather node's parent's.
+   */
+  wet_target?: string | null;
   /**
    * Wind in metres per second `[x, y, z]`: slants the streaks.
    * @default [0, 0, 0]
@@ -6961,6 +7162,14 @@ export type Weather = {
   rain?: never;
   snow?: never;
 };
+
+/**
+ * Which surfaces rain wets.
+ *
+ * - `"up"`: Surfaces facing up (the material `wet` field).
+ * - `"all"`: Every surface, with a clear lacquer.
+ */
+export type WetSurfaces = "up" | "all";
 
 /**
  * Noise added to a track's value.

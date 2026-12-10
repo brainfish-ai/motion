@@ -429,6 +429,33 @@ pub fn pattern_image(p: &motion_sdk_spec::Pattern) -> Image {
     raster(|u, v| p.sample(u, v))
 }
 
+/// Generate one map of a material `finish` (`finish:<channel>:<json>`).
+/// The three maps of a finish come from one generation, kept for the next
+/// call.
+#[cfg(feature = "film")]
+pub fn finish_image(src: &str) -> Option<Image> {
+    use motion_sdk_spec::finish::{FinishMaps, MAP_SIZE};
+    use motion_sdk_spec::Finish;
+    use std::cell::RefCell;
+    thread_local! {
+        static LAST: RefCell<Option<(Finish, FinishMaps)>> = const { RefCell::new(None) };
+    }
+    let (finish, channel) = Finish::parse_src(src)?.ok()?;
+    LAST.with(|last| {
+        let mut last = last.borrow_mut();
+        if last.as_ref().is_none_or(|(f, _)| *f != finish) {
+            let maps = finish.maps(MAP_SIZE)?;
+            *last = Some((finish, maps));
+        }
+        let (_, maps) = last.as_ref()?;
+        Some(Image {
+            width: maps.size,
+            height: maps.size,
+            data: maps.channel(channel).to_vec(),
+        })
+    })
+}
+
 #[cfg(feature = "motion-graphics")]
 fn raster(sample: impl Fn(f32, f32) -> [f32; 4]) -> Image {
     let n = LAYER as usize;
