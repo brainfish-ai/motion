@@ -89,68 +89,72 @@ struct Mouth {
     jaw_open: Option<usize>,
 }
 
-impl Mouth {
-    fn compile(l: &LipSync, scene: &Scene, graph: &SceneGraph) -> Option<Mouth> {
-        let target = graph.index_of(&l.target)?;
-        let (_, clip) = l.audio.resolve(&scene.audio)?;
-        let (start, length) = clip.span(scene.timeline.beats.as_ref());
-        let mut cues: Vec<(f64, Viseme, f32)> = l
-            .visemes
-            .iter()
-            .filter(|c| c.t.is_finite())
-            .map(|c| (c.t, c.v, c.w.clamp(0.0, 1.0)))
-            .collect();
-        cues.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let end = length.map(|d| clip.offset + d);
-        if let Some(e) = end {
-            cues.retain(|c| c.0 < e);
-            cues.push((e, Viseme::X, 1.0));
-        }
-        let mut names: Vec<Arc<str>> = Vec::new();
-        let mut table: Vec<Vec<(usize, f32)>> = Vec::with_capacity(Viseme::ALL.len());
-        for v in Viseme::ALL {
-            let row = l
-                .shape(v)
-                .into_iter()
-                .map(|(n, w)| {
-                    let k = names.iter().position(|m| &**m == n).unwrap_or_else(|| {
-                        names.push(n.into());
-                        names.len() - 1
-                    });
-                    (k, w)
-                })
-                .collect();
-            table.push(row);
-        }
-        if l.jaw.is_some() && !names.iter().any(|n| &**n == "jawOpen") {
-            names.push("jawOpen".into());
-        }
-        let jaw_open = names.iter().position(|n| &**n == "jawOpen");
-        let row = |v: Viseme| &table[Viseme::ALL.iter().position(|x| *x == v).unwrap_or(8)];
+/// A cue with the track's defaults filled in.
+#[derive(Debug, Clone, Copy)]
+struct Shaped {
+    /// Sound-file time it starts to show (`t - lead`).
+    at: f64,
+    v: Viseme,
+    w: f32,
+    jaw: Option<f32>,
+    attack: f32,
+    release: f32,
+}
 
-        let pad = (l.blend + l.lead + 4.0 * l.release.max(l.attack)) as f64 + 0.1;
-        let (first, last) = match (cues.first(), cues.last()) {
-            (Some(a), Some(b)) => (a.0, b.0),
-            _ => (0.0, 0.0),
-        };
-        let t0 = first - pad;
-        let len = (((last - first) + 2.0 * pad) * RATE)
-            .ceil()
-            .clamp(2.0, 3.6e6) as usize;
-        let lead = l.lead as f64;
-        // The cue each sample shows (shifted earlier by `lead`).
+/// How strongly a viseme holds the lips against its neighbours, and the
+/// jaw. Dominance functions after Cohen and Massaro (1993), "Modeling
+/// coarticulation in synthetic visual speech", in Models and Techniques in
+/// Computer Animation, pp. 139-156: closures and labiodentals barely give
+/// way, so lips still meet for M/B/P and touch the teeth for F/V, while
+/// teeth-apart consonants and rest yield to the vowels around them.
+fn dominance(v: Viseme) -> (f32, f32) {
+    match v {
+        Viseme::A => (1.0, 1.0),
+        Viseme::G => (0.9, 0.7),
+        Viseme::F => (0.8, 0.6),
+        Viseme::E => (0.6, 0.7),
+        Viseme::D => (0.5, 1.0),
+        Viseme::C => (0.45, 0.8),
+        Viseme::X => (0.4, 0.5),
+        Viseme::H => (0.35, 0.4),
+        Viseme::B => (0.3, 0.3),
+    }
+}
+
+/// The jaw moves more slowly than the lips (JALI, Edwards et al. 2016).
+const JAW_SLOW: f32 = 1.4;
+
+/// One track's cues on their way to curves.
+struct Bake<'a> {
+    cues: &'a [Shaped],
+    /// `n` channel targets per cue.
+    targets: &'a [f32],
+    n: usize,
+    t0: f64,
+    len: usize,
+}
+
+impl Bake<'_> {
+    fn time(&self, i: usize) -> f64 {
+        self.t0 + i as f64 / RATE
+    }
+
+    /// One cue at a time, blurred over `blend`, then eased by each cue's
+    /// attack and release.
+    fn crossfade(&self, l: &LipSync, curves: &mut [f32]) {
+        let (cues, len, n) = (self.cues, self.len, self.n);
         let mut active: Vec<Option<usize>> = Vec::with_capacity(len);
         let mut k = 0;
         for i in 0..len {
-            let at = t0 + i as f64 / RATE + lead;
-            while k < cues.len() && cues[k].0 <= at {
+            let at = self.time(i);
+            while k < cues.len() && cues[k].at <= at {
                 k += 1;
             }
             active.push(k.checked_sub(1));
         }
         let closed: Vec<bool> = active
             .iter()
-            .map(|a| a.is_some_and(|k| cues[k].1 == Viseme::A))
+            .map(|a| a.is_some_and(|k| cues[k].v == Viseme::A))
             .collect();
         let half = ((l.blend as f64 * RATE * 0.5).round() as usize).min(len);
         let kernel: Vec<f32> = (0..=2 * half)
@@ -167,19 +171,16 @@ impl Mouth {
                 1.0 - (-(1.0 / RATE as f32) / tau).exp()
             }
         };
-        let (rise, fall) = (alpha(l.attack), alpha(l.release));
-        let mut curves = vec![0.0f32; names.len() * len];
+        let rates: Vec<(f32, f32)> = cues
+            .iter()
+            .map(|c| (alpha(c.attack), alpha(c.release)))
+            .collect();
+        let rest = (alpha(l.attack), alpha(l.release));
         let mut step = vec![0.0f32; len];
         let mut blur = vec![0.0f32; len];
         for (c, curve) in curves.chunks_mut(len).enumerate() {
             for (s, a) in step.iter_mut().zip(&active) {
-                *s = a.map_or(0.0, |k| {
-                    let (_, v, w) = cues[k];
-                    row(v)
-                        .iter()
-                        .find(|(n, _)| *n == c)
-                        .map_or(0.0, |(_, x)| x * w)
-                });
+                *s = a.map_or(0.0, |k| self.targets[k * n + c]);
             }
             // Coarticulation: each shape bleeds into its neighbours, except
             // closed lips, which must still meet.
@@ -197,10 +198,191 @@ impl Mouth {
             }
             let mut y = blur[0];
             for i in 0..len {
+                let (rise, fall) = active[i].map_or(rest, |k| rates[k]);
                 let a = if blur[i] > y || closed[i] { rise } else { fall };
                 y += (blur[i] - y) * a;
                 curve[i] = (y * l.strength).clamp(-1.0, 1.0);
             }
+        }
+    }
+
+    /// Every cue pulls the mouth toward its target with a dominance that is
+    /// full over its own stretch and falls off as `exp(-d²)` before it (in
+    /// units of its attack) and after it (of its release); the mouth is the
+    /// dominance-weighted mean (Cohen and Massaro 1993). Rounding cues with
+    /// a long attack therefore round the consonants before them, and lips
+    /// shut early for a closure. The jaw mixes on its own, more slowly.
+    fn dominate(&self, l: &LipSync, jaw_open: Option<usize>, curves: &mut [f32]) {
+        let (cues, len, n) = (self.cues, self.len, self.n);
+        let ends: Vec<f64> = (0..cues.len())
+            .map(|k| cues.get(k + 1).map_or(f64::INFINITY, |c| c.at))
+            .collect();
+        let reach = |w: f32| (3.0 * JAW_SLOW * w) as f64;
+        let pre = cues.iter().map(|c| reach(c.attack)).fold(0.0, f64::max);
+        let post = cues.iter().map(|c| reach(c.release)).fold(0.0, f64::max);
+        // Distance outside cue `k`'s stretch in units of its attack or
+        // release (stretched by `slow`); `None` once a zero-width edge is
+        // passed.
+        let outside = |k: usize, s: f64, slow: f32| -> Option<f32> {
+            let c = &cues[k];
+            let (gap, width) = if s < c.at {
+                (c.at - s, c.attack)
+            } else if s > ends[k] {
+                (s - ends[k], c.release)
+            } else {
+                return Some(0.0);
+            };
+            (width > 1e-4).then(|| gap as f32 / (width * slow))
+        };
+        let mut num = vec![0.0f32; n];
+        let mut lo = 0;
+        for i in 0..len {
+            let s = self.time(i);
+            while lo < cues.len() && ends[lo] + post < s {
+                lo += 1;
+            }
+            let mut hi = lo;
+            // Lips about to close crowd out every other shape, so they meet.
+            let mut seal = 0.0f32;
+            while hi < cues.len() && cues[hi].at - pre <= s {
+                if cues[hi].v == Viseme::A {
+                    if let Some(x) = outside(hi, s, 0.5) {
+                        seal = seal.max((-x * x).exp());
+                    }
+                }
+                hi += 1;
+            }
+            num.fill(0.0);
+            let (mut den, mut jaw, mut jaw_den) = (0.0f32, 0.0f32, 0.0f32);
+            for k in lo..hi {
+                let (lips, chin) = dominance(cues[k].v);
+                let give = if cues[k].v == Viseme::A {
+                    1.0
+                } else {
+                    1.0 - 0.9 * seal
+                };
+                let row = &self.targets[k * n..(k + 1) * n];
+                if let Some(x) = outside(k, s, 1.0) {
+                    let d = lips * (-x * x).exp() * give;
+                    den += d;
+                    for (c, t) in row.iter().enumerate() {
+                        num[c] += d * t;
+                    }
+                }
+                if let (Some(j), Some(x)) = (jaw_open, outside(k, s, JAW_SLOW)) {
+                    let d = chin * (-x * x).exp() * give;
+                    jaw_den += d;
+                    jaw += d * row[j];
+                }
+            }
+            for c in 0..n {
+                let v = if Some(c) == jaw_open {
+                    if jaw_den > 1e-6 {
+                        jaw / jaw_den
+                    } else {
+                        0.0
+                    }
+                } else if den > 1e-6 {
+                    num[c] / den
+                } else {
+                    0.0
+                };
+                curves[c * len + i] = (v * l.strength).clamp(-1.0, 1.0);
+            }
+        }
+    }
+}
+
+impl Mouth {
+    fn compile(l: &LipSync, scene: &Scene, graph: &SceneGraph) -> Option<Mouth> {
+        let target = graph.index_of(&l.target)?;
+        let (_, clip) = l.audio.resolve(&scene.audio)?;
+        let (start, length) = clip.span(scene.timeline.beats.as_ref());
+        let mut raw: Vec<motion_sdk_spec::Cue> = l
+            .visemes
+            .iter()
+            .filter(|c| c.t.is_finite())
+            .copied()
+            .collect();
+        raw.sort_by(|a, b| a.t.total_cmp(&b.t));
+        let end = length.map(|d| clip.offset + d);
+        if let Some(e) = end {
+            raw.retain(|c| c.t < e);
+            raw.push(motion_sdk_spec::Cue::new(e, Viseme::X, 1.0));
+        }
+        let mut cues: Vec<Shaped> = Vec::with_capacity(raw.len());
+        let mut max_lead = 0.0f32;
+        for c in &raw {
+            let lead = c.lead.unwrap_or(l.lead).max(0.0);
+            max_lead = max_lead.max(lead);
+            let prev = cues.last().map_or(f64::MIN, |p| p.at);
+            cues.push(Shaped {
+                at: (c.t - lead as f64).max(prev),
+                v: c.v,
+                w: c.w.clamp(0.0, 1.0),
+                jaw: c.jaw.map(|j| j.clamp(0.0, 1.0)),
+                attack: c.attack.unwrap_or(l.attack).max(0.0),
+                release: c.release.unwrap_or(l.release).max(0.0),
+            });
+        }
+        let mut names: Vec<Arc<str>> = Vec::new();
+        let mut table: Vec<Vec<(usize, f32)>> = Vec::with_capacity(Viseme::ALL.len());
+        for v in Viseme::ALL {
+            let row = l
+                .shape(v)
+                .into_iter()
+                .map(|(n, w)| {
+                    let k = names.iter().position(|m| &**m == n).unwrap_or_else(|| {
+                        names.push(n.into());
+                        names.len() - 1
+                    });
+                    (k, w)
+                })
+                .collect();
+            table.push(row);
+        }
+        if (l.jaw.is_some() || cues.iter().any(|c| c.jaw.is_some()))
+            && !names.iter().any(|n| &**n == "jawOpen")
+        {
+            names.push("jawOpen".into());
+        }
+        let jaw_open = names.iter().position(|n| &**n == "jawOpen");
+        let row = |v: Viseme| &table[Viseme::ALL.iter().position(|x| *x == v).unwrap_or(8)];
+        // Each cue's target per channel: its own jaw, else the shape times `w`.
+        let n = names.len();
+        let mut targets = vec![0.0f32; cues.len() * n];
+        for (k, c) in cues.iter().enumerate() {
+            for &(j, x) in row(c.v) {
+                targets[k * n + j] = x * c.w;
+            }
+            if let (Some(j), Some(v)) = (jaw_open, c.jaw) {
+                targets[k * n + j] = v;
+            }
+        }
+        let tail = cues
+            .iter()
+            .map(|c| c.attack.max(c.release))
+            .fold(l.attack.max(l.release), f32::max);
+        let pad = (l.blend + max_lead + 4.0 * JAW_SLOW * tail) as f64 + 0.1;
+        let (first, last) = match (raw.first(), raw.last()) {
+            (Some(a), Some(b)) => (a.t, b.t),
+            _ => (0.0, 0.0),
+        };
+        let t0 = first - pad;
+        let len = (((last - first) + 2.0 * pad) * RATE)
+            .ceil()
+            .clamp(2.0, 3.6e6) as usize;
+        let mut curves = vec![0.0f32; n * len];
+        let bake = Bake {
+            cues: &cues,
+            targets: &targets,
+            n,
+            t0,
+            len,
+        };
+        match l.coarticulation {
+            motion_sdk_spec::Coarticulation::Blend => bake.crossfade(l, &mut curves),
+            motion_sdk_spec::Coarticulation::Dominance => bake.dominate(l, jaw_open, &mut curves),
         }
         let jaw = l.jaw.as_ref().and_then(|j| {
             let axis = Vec3::from(j.axis).try_normalize()?;

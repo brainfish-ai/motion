@@ -1,5 +1,35 @@
 {
   "$defs": {
+    "Accent": {
+      "additionalProperties": false,
+      "description": "A stressed syllable in the voice.",
+      "properties": {
+        "rise": {
+          "description": "How far the pitch rises into it, 0..1 (lifts the brows).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "t": {
+          "description": "Seconds from the start of the sound file.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "w": {
+          "description": "How strong the stress is, 0..1 (scales the nod).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "t"
+      ],
+      "type": "object"
+    },
     "Aim": {
       "additionalProperties": false,
       "description": "Turn in the screen plane so `axis` points at `at` (Blender's Damped\nTrack).",
@@ -344,7 +374,7 @@
           "type": "array"
         },
         "duration": {
-          "description": "Seconds one blink takes, shut and open again.",
+          "description": "Average seconds one blink takes, shut and open again.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.05,
@@ -358,7 +388,7 @@
           "type": "number"
         },
         "jitter": {
-          "description": "How irregular the gaps are, 0 (metronome) to 1.",
+          "description": "How irregular the gaps and the blinks' lengths are, 0 (metronome)\nto 1.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
@@ -1217,6 +1247,21 @@
       },
       "type": "object"
     },
+    "Coarticulation": {
+      "description": "How a lipsync track mixes neighbouring cues.",
+      "oneOf": [
+        {
+          "const": "blend",
+          "description": "One cue at a time, crossfaded.",
+          "type": "string"
+        },
+        {
+          "const": "dominance",
+          "description": "Overlapping dominance functions (Cohen and Massaro), jaw and lips\napart.",
+          "type": "string"
+        }
+      ]
+    },
     "Color": {
       "description": "sRGB hex color: #rgb, #rrggbb or #rrggbbaa.",
       "examples": [
@@ -1420,6 +1465,46 @@
       "additionalProperties": false,
       "description": "One mouth cue.",
       "properties": {
+        "attack": {
+          "description": "This cue's `attack`, instead of the track's.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "jaw": {
+          "description": "How far the jaw opens, 0..1, apart from the lips: replaces the\nshape's own `jawOpen`, which `w` then leaves alone (loud, stressed\nvowels open the jaw wider; the lip shape stays the same).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lead": {
+          "description": "This cue's `lead`, instead of the track's.",
+          "format": "float",
+          "maximum": 0.3,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "release": {
+          "description": "This cue's `release`, instead of the track's.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "t": {
           "description": "Seconds from the start of the sound file.",
           "format": "double",
@@ -2062,6 +2147,17 @@
             "integer",
             "null"
           ]
+        },
+        "speech": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Speech"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Life driven by the voice of the lipsync tracks that target this\nnode: the head nods on stressed syllables and drifts slowly, the\neyes look away as a phrase starts and come back to the listener,\nblinks fall at phrase ends and with large gaze shifts, and the brows\nlift when the pitch rises."
         }
       },
       "type": "object"
@@ -4088,6 +4184,13 @@
       "additionalProperties": false,
       "description": "Moves a character's mouth to one audio clip.",
       "properties": {
+        "accents": {
+          "description": "Stressed syllables and pitch rises of the voice, in sound-file\nseconds, for a `face.speech` on the target: the head nods on them\nand the brows lift on rises. `motion-sdk lipsync` writes them.",
+          "items": {
+            "$ref": "#/$defs/Accent"
+          },
+          "type": "array"
+        },
         "attack": {
           "description": "Seconds a shape takes to open (rise).",
           "format": "float",
@@ -4105,6 +4208,10 @@
           "maximum": 0.5,
           "minimum": 0.0,
           "type": "number"
+        },
+        "coarticulation": {
+          "$ref": "#/$defs/Coarticulation",
+          "description": "How neighbouring cues mix: `blend` shows one cue at a time and\ncrossfades over `blend`; `dominance` lets every cue pull the mouth\nwith a strength that fades out before (`attack`) and after\n(`release`) it, so shapes overlap the way speech does: lips round\nduring the consonant before a rounded vowel, short syllables fall\nshort of their full shape, and lips still seal for M, B and P. The\njaw and the lips mix separately, the jaw more slowly."
         },
         "jaw": {
           "anyOf": [
@@ -8227,6 +8334,48 @@
             "number",
             "null"
           ]
+        }
+      },
+      "type": "object"
+    },
+    "Speech": {
+      "additionalProperties": false,
+      "description": "Speech-driven head, eyes, brows and blinks (see [`Face::speech`]).",
+      "properties": {
+        "brow_shapes": {
+          "description": "Morph targets that lift the brows.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "brows": {
+          "description": "Brow lift on a full pitch rise, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "drift": {
+          "description": "Degrees of slow, seeded head drift while it talks or listens.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "look_away": {
+          "description": "Degrees the eyes look away from `eyes.look_at` as a phrase starts\n(0 keeps them on it).",
+          "format": "float",
+          "maximum": 30.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "nod": {
+          "description": "Degrees the head (`face.head`) nods on a full-strength accent.",
+          "format": "float",
+          "maximum": 20.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"

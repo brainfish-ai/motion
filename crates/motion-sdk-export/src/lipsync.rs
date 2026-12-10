@@ -185,11 +185,7 @@ pub fn estimate(wav: &Wav) -> Vec<Cue> {
     let x = mono(wav);
     let frames = analyse(&x, wav.rate);
     if frames.is_empty() {
-        return vec![Cue {
-            t: 0.0,
-            v: Viseme::X,
-            w: 1.0,
-        }];
+        return vec![Cue::new(0.0, Viseme::X, 1.0)];
     }
     let peak = frames.iter().map(|f| f.db).fold(f32::MIN, f32::max);
     let floor = (peak - 38.0).max(-62.0);
@@ -268,22 +264,11 @@ pub fn estimate(wav: &Wav) -> Vec<Cue> {
                 let mean = labels[a..b].iter().map(|l| l.1).sum::<f32>() / (b - a) as f32;
                 ((mean * 20.0).round() / 20.0).clamp(0.35, 1.0)
             };
-            Cue {
-                t: (a as f64 / FRAMES * 100.0).round() / 100.0,
-                v,
-                w,
-            }
+            Cue::new((a as f64 / FRAMES * 100.0).round() / 100.0, v, w)
         })
         .collect();
     if cues.first().is_none_or(|c| c.t > 0.0) {
-        cues.insert(
-            0,
-            Cue {
-                t: 0.0,
-                v: Viseme::X,
-                w: 1.0,
-            },
-        );
+        cues.insert(0, Cue::new(0.0, Viseme::X, 1.0));
     }
     cues
 }

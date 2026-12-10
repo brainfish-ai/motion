@@ -69,6 +69,55 @@ pub struct LipSync {
     #[serde(default = "release", skip_serializing_if = "is_release")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub release: f32,
+    /// How neighbouring cues mix: `blend` shows one cue at a time and
+    /// crossfades over `blend`; `dominance` lets every cue pull the mouth
+    /// with a strength that fades out before (`attack`) and after
+    /// (`release`) it, so shapes overlap the way speech does: lips round
+    /// during the consonant before a rounded vowel, short syllables fall
+    /// short of their full shape, and lips still seal for M, B and P. The
+    /// jaw and the lips mix separately, the jaw more slowly.
+    #[serde(default, skip_serializing_if = "Coarticulation::is_blend")]
+    pub coarticulation: Coarticulation,
+    /// Stressed syllables and pitch rises of the voice, in sound-file
+    /// seconds, for a `face.speech` on the target: the head nods on them
+    /// and the brows lift on rises. `motion-sdk lipsync` writes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accents: Vec<Accent>,
+}
+
+/// How a lipsync track mixes neighbouring cues.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Coarticulation {
+    /// One cue at a time, crossfaded.
+    #[default]
+    Blend,
+    /// Overlapping dominance functions (Cohen and Massaro), jaw and lips
+    /// apart.
+    Dominance,
+}
+
+impl Coarticulation {
+    fn is_blend(&self) -> bool {
+        *self == Coarticulation::Blend
+    }
+}
+
+/// A stressed syllable in the voice.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Accent {
+    /// Seconds from the start of the sound file.
+    #[schemars(range(min = 0.0))]
+    pub t: f64,
+    /// How strong the stress is, 0..1 (scales the nod).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub w: f32,
+    /// How far the pitch rises into it, 0..1 (lifts the brows).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub rise: f32,
 }
 
 /// Which `audio` clip a lipsync track follows.
@@ -107,6 +156,39 @@ pub struct Cue {
     #[serde(default = "one", skip_serializing_if = "is_one")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub w: f32,
+    /// How far the jaw opens, 0..1, apart from the lips: replaces the
+    /// shape's own `jawOpen`, which `w` then leaves alone (loud, stressed
+    /// vowels open the jaw wider; the lip shape stays the same).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub jaw: Option<f32>,
+    /// This cue's `lead`, instead of the track's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 0.3))]
+    pub lead: Option<f32>,
+    /// This cue's `attack`, instead of the track's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub attack: Option<f32>,
+    /// This cue's `release`, instead of the track's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub release: Option<f32>,
+}
+
+impl Cue {
+    /// A cue with no overrides.
+    pub fn new(t: f64, v: Viseme, w: f32) -> Cue {
+        Cue {
+            t,
+            v,
+            w,
+            jaw: None,
+            lead: None,
+            attack: None,
+            release: None,
+        }
+    }
 }
 
 /// The nine mouth shapes of classic hand-drawn lip sync (the set Rhubarb
@@ -268,6 +350,13 @@ pub struct Face {
     /// Breathing: a chest bone (or the character) rises and falls.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub breathe: Option<Breathe>,
+    /// Life driven by the voice of the lipsync tracks that target this
+    /// node: the head nods on stressed syllables and drifts slowly, the
+    /// eyes look away as a phrase starts and come back to the listener,
+    /// blinks fall at phrase ends and with large gaze shifts, and the brows
+    /// lift when the pitch rises.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speech: Option<Speech>,
     /// Seed for blink and saccade timing (default: the scene's seed and
     /// the node's id, so two characters never blink in step).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -282,11 +371,12 @@ pub struct Blink {
     #[serde(default = "blink_every", skip_serializing_if = "is_blink_every")]
     #[schemars(range(min = 0.0, max = 60.0))]
     pub every: f32,
-    /// How irregular the gaps are, 0 (metronome) to 1.
+    /// How irregular the gaps and the blinks' lengths are, 0 (metronome)
+    /// to 1.
     #[serde(default = "jitter", skip_serializing_if = "is_jitter")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub jitter: f32,
-    /// Seconds one blink takes, shut and open again.
+    /// Average seconds one blink takes, shut and open again.
     #[serde(default = "blink_duration", skip_serializing_if = "is_blink_duration")]
     #[schemars(range(min = 0.05, max = 1.0))]
     pub duration: f32,
@@ -406,6 +496,44 @@ pub struct Breathe {
     #[serde(default, skip_serializing_if = "is_zero")]
     #[schemars(range(min = 0.0, max = 10.0))]
     pub lift: f32,
+}
+
+/// Speech-driven head, eyes, brows and blinks (see [`Face::speech`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Speech {
+    /// Degrees the head (`face.head`) nods on a full-strength accent.
+    #[serde(default = "nod", skip_serializing_if = "is_nod")]
+    #[schemars(range(min = 0.0, max = 20.0))]
+    pub nod: f32,
+    /// Degrees of slow, seeded head drift while it talks or listens.
+    #[serde(default = "drift", skip_serializing_if = "is_drift")]
+    #[schemars(range(min = 0.0, max = 10.0))]
+    pub drift: f32,
+    /// Degrees the eyes look away from `eyes.look_at` as a phrase starts
+    /// (0 keeps them on it).
+    #[serde(default = "look_away", skip_serializing_if = "is_look_away")]
+    #[schemars(range(min = 0.0, max = 30.0))]
+    pub look_away: f32,
+    /// Brow lift on a full pitch rise, 0..1.
+    #[serde(default = "brows", skip_serializing_if = "is_brows")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub brows: f32,
+    /// Morph targets that lift the brows.
+    #[serde(default = "brow_shapes", skip_serializing_if = "is_brow_shapes")]
+    pub brow_shapes: Vec<String>,
+}
+
+impl Default for Speech {
+    fn default() -> Self {
+        Speech {
+            nod: nod(),
+            drift: drift(),
+            look_away: look_away(),
+            brows: brows(),
+            brow_shapes: brow_shapes(),
+        }
+    }
 }
 
 impl Face {
@@ -555,6 +683,40 @@ fn breath_angle() -> f32 {
 }
 fn is_breath_angle(v: &f32) -> bool {
     *v == breath_angle()
+}
+fn nod() -> f32 {
+    6.0
+}
+fn is_nod(v: &f32) -> bool {
+    *v == nod()
+}
+fn drift() -> f32 {
+    1.5
+}
+fn is_drift(v: &f32) -> bool {
+    *v == drift()
+}
+fn look_away() -> f32 {
+    9.0
+}
+fn is_look_away(v: &f32) -> bool {
+    *v == look_away()
+}
+fn brows() -> f32 {
+    0.5
+}
+fn is_brows(v: &f32) -> bool {
+    *v == brows()
+}
+fn brow_shapes() -> Vec<String> {
+    vec![
+        "browInnerUp".into(),
+        "browOuterUpLeft".into(),
+        "browOuterUpRight".into(),
+    ]
+}
+fn is_brow_shapes(v: &[String]) -> bool {
+    v == brow_shapes()
 }
 
 #[cfg(test)]

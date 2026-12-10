@@ -105,7 +105,7 @@ fn from_rhubarb(json: &str) -> Result<Vec<Cue>, String> {
             let s = c["value"].as_str().ok_or("cue without `value`")?;
             let v = motion_sdk_spec::Viseme::from_letter(s)
                 .ok_or_else(|| format!("unknown mouth shape `{s}`"))?;
-            Ok(Cue { t, v, w: 1.0 })
+            Ok(Cue::new(t, v, 1.0))
         })
         .collect()
 }

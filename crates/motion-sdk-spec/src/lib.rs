@@ -72,7 +72,10 @@ pub use color::*;
 pub use easing::*;
 pub use export::*;
 #[cfg(feature = "face")]
-pub use face::{AudioRef, Blink, Breathe, Cue, Eyes, Face, Head, Jaw, LipSync, Saccade, Viseme};
+pub use face::{
+    Accent, AudioRef, Blink, Breathe, Coarticulation, Cue, Eyes, Face, Head, Jaw, LipSync, Saccade,
+    Speech, Viseme,
+};
 #[cfg(feature = "film")]
 pub use film::{
     Glow, GlowPulse, Mist, PostOverride, PulseShape, Rain, RemapKey, Sequence, Snow, TimeRemap,
