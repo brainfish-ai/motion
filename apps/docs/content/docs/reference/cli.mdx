@@ -130,12 +130,16 @@ Write mouth cues (visemes) for a voice or singing recording, for a `timeline.lip
 ```bash title="Terminal"
 motion-sdk lipsync vo/line.wav
 motion-sdk lipsync vo/line.wav --transcript script.txt --scene scene.json --target hero
+motion-sdk lipsync vo/line.wav --phonemes vo/line.phones.json --scene scene.json --target hero
+motion-sdk lipsync vo/line.wav --align rhubarb --transcript script.txt --scene scene.json --target hero
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--transcript <TEXT>` | none | What is said or sung, as text or a text file. It helps Rhubarb Lip Sync place the shapes; the built-in estimator ignores it. |
 | `--engine <ENGINE>` | `auto` | `auto` runs Rhubarb Lip Sync when it is found, else the built-in estimator. `rhubarb` fails when it isn't installed. `builtin` reads loudness, brightness and formants and needs nothing installed. |
+| `--phonemes <FILE>` | none | Drive the mouth from phone timings instead: a JSON list of `{"phone", "start", "end"}` (ARPABET or a TTS voice's symbols, as a TTS engine reports them), a TextGrid with a `phones` tier, or a Rhubarb log. Each phone becomes a cue with its own jaw and timing, the track switches to `coarticulation: "dominance"`, and stressed syllables become `accents` (with the recording's pitch) for `face.speech`. |
+| `--align <TOOL>` | none | Find the phone timings by aligning `--transcript` to the recording: `rhubarb` (Rhubarb Lip Sync's recognizer) or `mfa` (the Montreal Forced Aligner, `$MFA` or `mfa` on `PATH`, with its `english_us_arpa` models). Both run as separate programs. Spans the aligner heard as noise follow the recording's loudness instead, and a warning says when Rhubarb recognised under half the transcript's words. |
 | `--rhubarb <PATH>` | `$RHUBARB`, then `rhubarb` on `PATH` | The Rhubarb Lip Sync executable. It runs as a separate program; nothing of it is built in. |
 | `--scene <FILE>` | none | Write the cues into this scene's `timeline.lipsync` track instead of printing them, adding the clip to `audio` when it isn't there. |
 | `--track <ID>` | the audio file's name | With `--scene`, the track to write. |
