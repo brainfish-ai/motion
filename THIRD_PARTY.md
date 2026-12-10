@@ -72,6 +72,14 @@ No code is copied verbatim. three.js is under the MIT License:
   C2RMF scan. Used by the Mona Lisa demo (`apps/docs/public/showcase/mona-lisa/`).
   Derived: eye-socket openings cut into the painting plane, eyeball textures
   projected from the painting. See the LICENSE.md next to the files.
+- **Humanoid animation library and example characters**: Universal Animation
+  Library 1 and 2 (free editions) by [Quaternius](https://quaternius.com) and
+  Mini Characters by [Kenney](https://kenney.nl), all
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Used for
+  `library:` clips (`crates/motion-sdk-render/assets/animations/`) and the
+  character examples (`examples/assets/characters/`). Skeleton-only, renamed
+  and key-reduced clips; characters without their animations. See the
+  LICENSE.md next to the files and `scripts/fetch-animation-sources.sh`.
 - **Original showcase assets** (Pip, the Pip fox, the launch sticker scene and the
   img2scene mug and desk-lamp demos) are made in code or rendered by Motion SDK
   itself, with no scanned, traced or third-party source, and are MIT OR
