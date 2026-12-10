@@ -2,7 +2,7 @@
 //! uses, and the clips in the bundled animation library (`library:<name>`).
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// Canonical humanoid bones, in the order the renderer indexes them. Spine
 /// bones run hips to neck: `spine`, `chest`, `upper_chest`. Fingers are
@@ -112,7 +112,7 @@ pub const LIBRARY_CLIPS: [&str; 38] = [
 ];
 
 /// What happens to the ground travel in a clip (a walk's forward motion).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RootMotion {
     /// The clip moves the model: it walks forward from where its transform
@@ -125,7 +125,44 @@ pub enum RootMotion {
     InPlace,
 }
 
+// By hand from a string: the derived enum visitor costs about 3 kB in the
+// authoring wasm.
+impl<'de> Deserialize<'de> for RootMotion {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        match String::deserialize(d)?.as_str() {
+            "apply" => Ok(Self::Apply),
+            "in_place" => Ok(Self::InPlace),
+            other => Err(serde::de::Error::unknown_variant(
+                other,
+                &["apply", "in_place"],
+            )),
+        }
+    }
+}
+
 /// Whether `clip` names a bundled library clip; returns the bare name.
 pub fn library_clip(clip: &str) -> Option<&str> {
     clip.strip_prefix(LIBRARY_PREFIX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RootMotion;
+
+    #[test]
+    fn root_motion_reads_its_names() {
+        for (json, want) in [
+            ("\"apply\"", RootMotion::Apply),
+            ("\"in_place\"", RootMotion::InPlace),
+        ] {
+            let got: RootMotion = serde_json::from_str(json).unwrap();
+            assert_eq!(got, want);
+            assert_eq!(serde_json::to_string(&got).unwrap(), json);
+        }
+        let err = serde_json::from_str::<RootMotion>("\"inplace\"").unwrap_err();
+        assert!(
+            err.to_string().contains("expected `apply` or `in_place`"),
+            "{err}"
+        );
+    }
 }
