@@ -25,7 +25,7 @@ pollster.workspace = true
 jpeg-decoder = { version = "0.3", default-features = false }
 
 [features]
-default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "contact"]
+default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "contact", "model-materials", "gpu-skin", "humanoid"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -69,6 +69,18 @@ splat = ["motion-sdk-spec/splat", "models"]
 # global illumination, refraction, and realistic materials. Native/CLI only;
 # never included in browser bundles due to size and compute requirements.
 path-trace = ["models"]
+# A glTF model's own materials and textures (base colour, normal,
+# metal/rough, emissive, occlusion, `KHR_texture_transform`) shade it when
+# its node sets no `material`. Native builds; not in the browser bundles.
+model-materials = ["models"]
+# Skinning and morph targets on the GPU (a compute pre-pass) where the
+# device runs compute shaders; the CPU path stays as the fallback. Native
+# builds; not in the browser bundles.
+gpu-skin = ["models"]
+# Humanoid bone maps, clip retargeting between rigs, root motion, foot
+# planting and the bundled CC0 animation library (`library:` clips).
+# Native builds; not in the browser bundles.
+humanoid = ["models"]
 
 [lints]
 workspace = true
