@@ -12,18 +12,26 @@
 //!   rewound film.
 //! - `ramp_inside_dip`: a speed ramp spends its fastest motion while a dip
 //!   hides the frame.
+//! - `rushed_ending`: a film of three shots or more ends on a shot under
+//!   3.5 s.
 //! - `dissolve_same_subject`: a dissolve between two shots of the same
 //!   actor (or set) shows two heads, or two suns, at once.
 //! - `landmark_jump`: a glowing landmark (sun, lamp) jumps across the frame
 //!   at a cut although the camera looks the same way.
 //! - `continuity_pop`, `pose_pop`: an actor jumps place or pose at a hard
 //!   cut inside one set.
+//! - `jump_cut`: a hard cut inside one set that turns the view of an actor
+//!   by under 30° and changes its size by under 2x.
 //! - `void_in_frame`: camera rays that hit no geometry against a dark
 //!   background (the black void past the set).
 //! - `dof_misses_subject`: depth of field focuses far from the subject.
 //! - `glide`: an actor travels with nothing in it moving like a walk.
 //! - `subject_cropped`: an actor cut by the left, right or top edge.
+//! - `headroom`: the top of an actor (its head) cut off short of an
+//!   extreme close-up.
 //! - `static_shot`: a near-static shot (no camera or subject motion).
+//! - `parts_intersect`: rim-glowing parts of one rigid shape cut through each
+//!   other, so the seam shows.
 //! - `tinted_reflections`: the neon `night` reflection map tints grazing
 //!   surfaces magenta and cyan.
 //! - `no_shadow_key`: a shot no light shadows (no direction, floating
@@ -206,7 +214,7 @@ pub fn subjects(scene: &Scene) -> Vec<Subject> {
                 });
             if glows && p != *id {
                 let part = p.rsplit("__").next().unwrap_or(&p);
-                let stem = part.split('_').next().unwrap_or(part);
+                let stem = part.split(['_', '.']).next().unwrap_or(part);
                 let stem = stem.trim_end_matches(|c: char| c.is_ascii_digit());
                 let stem = if stem.is_empty() { part } else { stem }.to_string();
                 glowing.entry(stem).or_default().push(p.clone());
@@ -297,18 +305,20 @@ impl Ctx<'_> {
             .map(|(i, id)| (id.clone(), i as NodeIndex))
             .collect();
         let node = |i: usize| graph.node(&expanded, i as NodeIndex);
-        let bounds = (0..graph.len())
+        let bounds: Vec<Option<[Vec3; 2]>> = (0..graph.len())
             .map(|i| {
                 node(i)
                     .filter(|n| n.particles.is_none())
                     .and_then(local_bounds)
             })
             .collect();
+        // Models whose size is unknown until loaded.
         let model = (0..graph.len())
             .map(|i| {
                 node(i)
                     .and_then(|n| n.mesh.as_ref())
                     .is_some_and(|m| matches!(m.geometry, motion_sdk_spec::Geometry::Model(_)))
+                    && bounds[i].is_none()
             })
             .collect();
         let aspect = scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32;
@@ -626,8 +636,38 @@ pub fn lint(scene: &Scene) -> FilmLint {
         }
     }
     within(&cx, &mut issues);
+    clearance(&cx, &mut issues);
     lighting(scene, &mut issues);
+    ending(scene, &mut issues);
     FilmLint { shots, issues }
+}
+
+/// Shortest final shot that lets a film's last image land.
+const FINAL_HOLD: f64 = 3.5;
+
+/// A film (three shots or more) that ends on a short shot.
+fn ending(scene: &Scene, issues: &mut Vec<LintIssue>) {
+    let n = scene.shots.len();
+    let Some(last) = scene
+        .shots
+        .last()
+        .filter(|s| n >= 3 && s.duration < FINAL_HOLD)
+    else {
+        return;
+    };
+    issues.push(LintIssue::warn(
+        "rushed_ending",
+        Some(n - 1),
+        format!("/shots/{}/duration", n - 1),
+        format!(
+            "the film ends on a {:.1}s shot: the last image goes by before it lands",
+            last.duration
+        ),
+        format!(
+            "hold the final shot for {FINAL_HOLD}s or more with a slow push or drift, let its action settle before the end, and give the climax its own beats before it: {{\"op\":\"replace\",\"path\":\"/shots/{}/duration\",\"value\":{FINAL_HOLD}}}",
+            n - 1
+        ),
+    ));
 }
 
 /// The neon reflection map and shots that no light shadows.
@@ -952,8 +992,55 @@ fn cuts(cx: &Ctx, issues: &mut Vec<LintIssue>) {
                 }
             }
         }
+        if hard && same_set {
+            jump(cx, k, &both, a, b, issues);
+        }
         if !dip {
             landmarks(cx, k, a, b, issues);
+        }
+    }
+}
+
+/// A hard cut that changes the angle on a subject by under 30° and its
+/// size by under 2x: too little to read as a new shot, so the picture
+/// jumps.
+fn jump(
+    cx: &Ctx,
+    k: usize,
+    both: &[(&Subject, &Subject)],
+    a: &[Snap],
+    b: &[Snap],
+    issues: &mut Vec<LintIssue>,
+) {
+    let (Some(ea), Some(sb)) = (a.last(), b.first()) else {
+        return;
+    };
+    for (x, y) in both.iter().filter(|(x, _)| x.take) {
+        let (Some(p), Some(q)) = (centre(cx, x, ea), centre(cx, y, sb)) else {
+            continue;
+        };
+        let (Some((a0, a1)), Some((b0, b1))) = (cx.rect(x, ea), cx.rect(y, sb)) else {
+            continue;
+        };
+        let va = (ea.cam.position - p).normalize_or_zero();
+        let vb = (sb.cam.position - q).normalize_or_zero();
+        let angle = va.dot(vb).clamp(-1.0, 1.0).acos().to_degrees();
+        let size = ((b1.y - b0.y) / (a1.y - a0.y).max(1e-4)).max(1e-4);
+        let size = size.max(1.0 / size);
+        if angle < 30.0 && size < 2.0 {
+            issues.push(LintIssue::warn(
+                "jump_cut",
+                Some(k),
+                format!("/shots/{k}/camera"),
+                format!(
+                    "the cut into shot {k} turns the view of `{}` by only {angle:.0}° and changes its size {size:.1}x: \
+                     too little to read as a new shot, so the picture jumps",
+                    x.actor
+                ),
+                "move the camera 30° or more around the subject, change the size at least 2x (a wide to a \
+                 close-up), cut on an action, or put a cutaway to something else between the two shots"
+                    .into(),
+            ));
         }
     }
 }
@@ -1034,6 +1121,84 @@ fn within(cx: &Ctx, issues: &mut Vec<LintIssue>) {
             cropped(cx, k, s, snaps, issues);
         }
         still(cx, k, snaps, issues);
+    }
+}
+
+/// Rim-glowing parts of one rigid shape (siblings in one `glow` material
+/// that keep their places) whose surfaces cut through each other. A lit
+/// crease reads as a joint and flat emission hides it, but each part's rim
+/// brightens toward its own outline, so the seam lights up.
+fn clearance(cx: &Ctx, issues: &mut Vec<LintIssue>) {
+    let glows = |m: &str| {
+        cx.expanded
+            .materials
+            .get(m)
+            .and_then(|m| m.glow.as_ref())
+            .is_some_and(|g| g.rim > 0.0)
+    };
+    type Part<'a> = (usize, &'a str, &'a motion_sdk_spec::Geometry);
+    let mut groups: BTreeMap<(Option<NodeIndex>, &str), Vec<Part>> = BTreeMap::new();
+    for (id, n) in &cx.expanded.nodes {
+        let (Some(&i), Some(mesh), Some(m)) = (cx.index.get(id), &n.mesh, n.material()) else {
+            continue;
+        };
+        let i = i as usize;
+        if glows(m)
+            && mesh.instances.is_none()
+            && cx.bounds[i].is_some()
+            && crate::sdf::distance(&mesh.geometry).is_some()
+        {
+            groups
+                .entry((cx.parents[i], m))
+                .or_default()
+                .push((i, id, &mesh.geometry));
+        }
+    }
+    for parts in groups.values() {
+        for (x, &(i, a_id, a)) in parts.iter().enumerate() {
+            for &(j, b_id, b) in &parts[x + 1..] {
+                // The first shot that shows both.
+                let Some((k, shown)) = cx.shots.iter().enumerate().find_map(|(k, snaps)| {
+                    let shown: Vec<&Snap> = snaps
+                        .iter()
+                        .filter(|s| s.visible[i] && s.visible[j])
+                        .collect();
+                    (!shown.is_empty()).then_some((k, shown))
+                }) else {
+                    continue;
+                };
+                let rel = |s: &Snap| s.world[j].inverse() * s.world[i];
+                let r0 = rel(shown[0]);
+                if !shown.iter().all(|s| rel(s).abs_diff_eq(r0, 1e-3)) {
+                    continue;
+                }
+                let (Some(da), Some(db)) = (crate::sdf::distance(a), crate::sdf::distance(b))
+                else {
+                    continue;
+                };
+                let (Some(ba), Some(bb)) = (cx.bounds[i], cx.bounds[j]) else {
+                    continue;
+                };
+                if crate::sdf::crosses(&da, ba, &db, r0)
+                    || crate::sdf::crosses(&db, bb, &da, r0.inverse())
+                {
+                    issues.push(LintIssue::warn(
+                        "parts_intersect",
+                        Some(k),
+                        format!("/nodes/{a_id}"),
+                        format!(
+                            "`{a_id}` and `{b_id}` share a rim-glowing material and cut through \
+                             each other: the seam where their surfaces cross shows, lit by \
+                             each part's rim"
+                        ),
+                        "model them as one surface (`sdUnion` and `surfaceNets` in \
+                         @motion-sdk/scene/model, then `modelGeometry`), or move them apart \
+                         so they only touch"
+                            .into(),
+                    ));
+                }
+            }
+        }
     }
 }
 
@@ -1194,11 +1359,14 @@ fn cropped(cx: &Ctx, k: usize, s: &Subject, snaps: &[Snap], issues: &mut Vec<Lin
     let mut hits = 0;
     let mut total = 0;
     let mut worst = 0.0f32;
+    let (mut tops, mut worst_top, mut gone) = (0, 0.0f32, false);
     for x in snaps {
         let Some((a, b)) = cx.rect(s, x) else {
+            gone = true;
             continue;
         };
         if !(a.x < 1.0 && b.x > 0.0 && a.y < 1.0 && b.y > 0.0) {
+            gone = true;
             continue;
         }
         total += 1;
@@ -1221,6 +1389,27 @@ fn cropped(cx: &Ctx, k: usize, s: &Subject, snaps: &[Snap], issues: &mut Vec<Lin
             hits += 1;
             worst = worst.max(cut);
         }
+        gone |= outside > 0.5;
+        // Short of an extreme close-up, the top of a figure is its head.
+        let top = (-a.y).max(0.0) / h;
+        if h < 2.5 && top > 0.03 {
+            tops += 1;
+            worst_top = worst_top.max(top);
+        }
+    }
+    // A subject that leaves the frame is entering or exiting, not framed.
+    if total > 0 && !gone && hits * 10 <= total * 3 && tops * 10 > total * 3 {
+        issues.push(LintIssue::warn(
+            "headroom",
+            Some(k),
+            format!("/shots/{k}/camera"),
+            format!(
+                "the top edge cuts off the top of `{}` (its head) in {tops} of {total} samples, up to {:.0}% of its height",
+                s.actor,
+                worst_top * 100.0
+            ),
+            "tilt up or raise the camera so the head stays in frame with a little room above it, or go in much tighter on purpose (an extreme close-up)".into(),
+        ));
     }
     if total > 0 && hits * 10 > total * 3 {
         issues.push(LintIssue::warn(
@@ -1308,6 +1497,42 @@ mod tests {
         nodes
     }
 
+    /// The lantern film's first heart: two lobes and a diamond, glowing,
+    /// `gap` apart (0: the lobes sit on the diamond's upper edges).
+    fn heart(gap: f32, material: serde_json::Value) -> Vec<String> {
+        let o = 0.0707 + gap;
+        let part = |p: [f32; 3], g: serde_json::Value, r: f32| {
+            serde_json::json!({"parent": "heart__a_1", "transform": {"position": p, "rotation": [0, 0, r]},
+                "mesh": {"geometry": g, "material": "heart"}})
+        };
+        codes(serde_json::json!({
+            "timeline": {"duration": 1},
+            "materials": {"heart": material},
+            "nodes": {
+                "heart__a_1": {"transform": {"position": [0, 1, 0], "scale": [1, 1, 0.78]}},
+                "heart__a_1__l": part([-o, o, 0.0], serde_json::json!({"sphere": {"radius": 0.1}}), 0.0),
+                "heart__a_1__r": part([o, o, 0.0], serde_json::json!({"sphere": {"radius": 0.1}}), 0.0),
+                "heart__a_1__tip": part([0.0, 0.0, 0.0],
+                    serde_json::json!({"rounded_box": {"size": [0.2, 0.2, 0.17], "radius": 0.06}}), 45.0)
+            },
+            "shots": [{"duration": 1, "camera": {"position": [0, 1, 1.5], "target": [0, 1, 0]}, "nodes": ["heart__a_1"]}]
+        }))
+    }
+
+    #[test]
+    fn crossing_glowing_parts_are_flagged() {
+        let glow = serde_json::json!({"emissive": "#ff2d55", "emissive_intensity": 6, "glow": {"rim": 3, "power": 2.6}});
+        let n = |c: &[String]| c.iter().filter(|c| *c == "parts_intersect").count();
+        assert_eq!(
+            n(&heart(0.0, glow.clone())),
+            3,
+            "lobes cross each other and the diamond"
+        );
+        assert_eq!(n(&heart(0.2, glow)), 0, "apart");
+        let lit = serde_json::json!({"color": "#8c9186"});
+        assert_eq!(n(&heart(0.0, lit)), 0, "a lit crease reads as a joint");
+    }
+
     #[test]
     fn remaps_and_dissolves_are_flagged() {
         let nodes = walker(
@@ -1393,6 +1618,23 @@ mod tests {
     }
 
     #[test]
+    fn a_short_last_shot_is_a_rushed_ending() {
+        let film = |last: f32| {
+            codes(serde_json::json!({
+                "timeline": {"duration": 4.0 + last},
+                "nodes": {"a": {"mesh": {"geometry": {"box": {}}}}},
+                "shots": [
+                    {"duration": 2, "camera": {"position": [0, 1, 5], "target": [0, 0, 0]}},
+                    {"duration": 2, "camera": {"position": [4, 1, 3], "target": [0, 0, 0]}},
+                    {"duration": last, "camera": {"position": [-4, 1, 3], "target": [0, 0, 0]}}
+                ]
+            }))
+        };
+        assert!(film(2.0).iter().any(|c| c == "rushed_ending"));
+        assert!(!film(4.0).iter().any(|c| c == "rushed_ending"));
+    }
+
+    #[test]
     fn a_ramp_spent_inside_a_dip_is_flagged() {
         let got = codes(serde_json::json!({
             "timeline": {"duration": 6},
@@ -1438,6 +1680,45 @@ mod tests {
         ] {
             assert!(got.iter().any(|g| g == c), "{c} in {got:?}");
         }
+    }
+
+    #[test]
+    fn small_changes_at_a_cut_are_jump_cuts() {
+        let cut = |second: [f32; 3]| {
+            let nodes = walker(
+                "moss__a_1",
+                0.0,
+                0.0,
+                serde_json::json!({"set_a": {"mesh": {"geometry": {"box": {"size": [40, 0.1, 40]}}}}}),
+            );
+            let got = codes(serde_json::json!({
+                "timeline": {"duration": 4},
+                "nodes": nodes,
+                "shots": [
+                    {"duration": 2, "camera": {"position": [0, 1, 5], "target": [0, 0.5, 0]}, "nodes": ["set_a", "moss__a_1"]},
+                    {"duration": 2, "camera": {"position": second, "target": [0, 0.5, 0]}, "nodes": ["set_a", "moss__a_1"]}
+                ]
+            }));
+            got.iter().any(|c| c == "jump_cut")
+        };
+        assert!(cut([0.4, 1.0, 4.6]), "a nudge");
+        assert!(cut([0.0, 0.9, 3.0]), "a 1.7x punch-in on the axis");
+        assert!(!cut([3.6, 1.0, 3.6]), "45° around");
+        assert!(!cut([0.0, 0.7, 1.6]), "a wide to a close-up");
+    }
+
+    #[test]
+    fn a_close_up_that_cuts_off_the_head_is_flagged() {
+        let shot = |target_y: f32| {
+            let got = codes(serde_json::json!({
+                "timeline": {"duration": 2},
+                "nodes": walker("moss__a_1", 0.0, 0.0, serde_json::json!({})),
+                "shots": [{"duration": 2, "camera": {"position": [0, 0.5, 1.4], "target": [0, target_y, 0]}}]
+            }));
+            got.iter().any(|c| c == "headroom")
+        };
+        assert!(shot(0.3), "head out of frame");
+        assert!(!shot(0.62), "head in frame, feet cut");
     }
 
     #[test]

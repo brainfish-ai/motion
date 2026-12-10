@@ -22,8 +22,10 @@
 
 pub mod checks;
 pub mod film_lint;
+mod glb;
 pub mod report;
 mod sample;
+mod sdf;
 pub mod trace;
 
 pub use checks::*;

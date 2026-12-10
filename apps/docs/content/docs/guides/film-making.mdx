@@ -20,6 +20,8 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 
 **Ground everything.** Shadow maps lose the thin dark line under a foot or a bench at film distances, so objects look like they hover. Add `contact_shadow: {}` to characters and props instead of faking it with decals.
 
+**Shade the creases.** Ambient light alone lights a wall evenly from its foot to its eaves, so it reads as a flat card stood on the pavement. `post: { occlusion: {} }` darkens creases, corners, door reveals and the foot of every wall where little ambient light reaches. It's measured from the depth of the opaque surfaces before glows, rain and glass draw, so those stay bright. `strength` sets how dark the creases get, `radius` how far in metres a surface shades its neighbours (default 0.6), and `distance` where it fades out so fog stays even.
+
 ## The Light
 
 **Let the practicals light the scene.** A lamp head with a bright bulb and no light under it looks painted on. Use `practical: { lamp: {} }`: a soft cone straight down that paints a pool on the ground and moves with the lamp. A glowing prop (a lantern, a heart) should light whoever carries it: `practical: { glow: {} }` adds a point light coloured like its emissive. `practical_without_emissive` flags a glow on a material that emits nothing.
@@ -50,17 +52,27 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 
 **Match across cuts.** In one set, a hard cut shouldn't move the subject more than 0.2 m (`continuity_pop`) or turn any part of it more than 10° (`pose_pop`), and a glowing landmark like the sun shouldn't jump across the frame while the camera looks the same way (`landmark_jump`). Start each take where and how the last one ended, or dip if time passes.
 
+**Make every cut a new shot.** A hard cut inside one set that turns the camera less than 30° around the subject and changes its size less than 2x reads as a skip in the film, not a new angle (`jump_cut`). Move the camera 30° or more, go from a wide to a close-up, cut on an action, or put a cutaway to something else between the two.
+
+**Give the climax room.** The moment the film builds to needs more than one shot and time to land: a beat before it (a look, a breath), the action itself, a reaction or a cutaway, and a final image held long enough to read. A film of three shots or more that ends on a shot under 3.5 s is reported as `rushed_ending`. Keep the held shot alive with a slow drift and let its action settle before the end.
+
 ## Framing
 
 **Show the subject.** A subject or a key prop hidden behind a railing, a cap or a wall is lost. `--render` renders each subject alone and with the set and reports `subject_occluded` when more than half of it is hidden on average.
 
-**Keep it in frame.** A subject cut by the left, right or top edge by more than 15% in a third of a shot's samples, or more than half outside the frame, looks like a framing accident unless it's a close-up (`subject_cropped`). Pull back, widen the lens or pan.
+**Keep it in frame.** A subject cut by the left, right or top edge by more than 15% in a third of a shot's samples, or more than half outside the frame, looks like a framing accident unless it's a close-up (`subject_cropped`). Pull back, widen the lens or pan. A close-up may lose the feet but not the head: short of an extreme close-up (more than 2.5 frames tall), a subject whose top leaves the frame by more than 3% of its height in a third of the samples is flagged (`headroom`). Subjects entering or leaving the frame are left alone.
 
 **Focus on the subject.** Depth of field focused well past or in front of the subject (by more than 30% of its distance, and at least 0.75 m) blurs the one thing the shot is about (`dof_misses_subject`). Point `dof.focus` at an empty and key it on the cuts.
+
+## Props
+
+**Model glowing props as one surface.** A glowing shape built from overlapping primitives (two spheres and a box for a heart) shows every seam: each part's `glow` rim brightens toward its own outline, so the crease where the surfaces cross lights up. Build it as one mesh instead: blend the shapes with `sdUnion` and mesh them with `surfaceNets` from `@motion-sdk/scene/model`, then put `modelGeometry(...)` in a prefab so every take shares one copy. The lint reports `parts_intersect` for sibling parts in one rim-glowing material that keep their places and cut through each other. Lit parts that cross (an arm into a body) read as joints and aren't flagged.
 
 ## Performance
 
 **Walk, don't glide.** A character that travels more than 0.6 m at walking pace with nothing in it swinging or stepping glides (`glide`). A vertical bob alone isn't a walk: give it legs or feet that swing and plant in time with the travel and arms that counter-swing. See [Walk Cycle](/docs/guides/walk-cycle).
+
+**Let loose parts follow through.** A figure whose every part starts and stops together moves like a puppet on one string. Ease every move, and stagger the parts: the arms rise a beat apart, the head settles a little past each look, and the body leans into a stop and rocks back. `lag(track, { delay, overshoot })` from `@motion-sdk/scene` trails a track and springs it past each key; its `scale` and `offset` map the source onto another node's rest pose. For a loose part that rides on what moves it (a sprout on a head, an antenna on a body), use `drag(track, { target, rest, amount })`: it bends against each move and springs back past rest, where a `lag` on a child would add the move twice.
 
 ## Every Lesson and Its Check
 
@@ -69,6 +81,8 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 | Black void past the set | `dome` | `void_in_frame` (static and `--render`) |
 | Untextured boxes and cones | material `finish` | `finish_option_ignored` |
 | No contact shadows | `contact_shadow` | |
+| Walls lit evenly, with no dark creases | `post.occlusion` | |
+| Seams on a glowing prop made of primitives | one `model` mesh from the modelling kit | `parts_intersect` |
 | Lamps without pools | `practical: { lamp }` | |
 | A glowing prop that lights nothing | `practical: { glow }` | `practical_without_emissive` |
 | Flat dawn, no rim or long shadows | one shadow-casting key per set | `no_shadow_key` |
@@ -81,8 +95,12 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 | A speed ramp spent inside a dip | | `ramp_inside_dip` |
 | Near-static shots | | `static_shot` (static and `--render`) |
 | Pops at cuts | | `continuity_pop`, `pose_pop`, `landmark_jump` |
+| Cuts that barely change the angle or size | | `jump_cut` |
+| A rushed climax that ends on a short shot | more beats, a held final shot | `rushed_ending` |
+| Stiff motion, every part moving together | `lag`, `drag`, spring easing | |
 | The subject hidden behind geometry | | `subject_occluded` (`--render`) |
 | The subject cropped at the edge | | `subject_cropped` |
+| The head cut off in a close-up | | `headroom` |
 | Focus past the subject | | `dof_misses_subject` |
 | A gliding character | walk cycles | `glide` |
 | Lights dropped over the limit | per-shot lights in owned mode | `too_many_lights` |

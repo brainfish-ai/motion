@@ -77,6 +77,8 @@ mod specialize_tests {
     }
 }
 
+#[cfg(feature = "film")]
+mod ao;
 mod bloom;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod bvh;

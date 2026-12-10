@@ -679,22 +679,78 @@ export function limit(rotation: [number, number], options: Omit<Limit, "rotation
   return { limit: { rotation, ...options } };
 }
 
+/** Options for {@link lag}. */
+export interface LagOptions {
+  /** Seconds it trails the source (default 0.08). */
+  delay?: number;
+  /** How far it swings past each key before settling, 0..0.9 (default 0.2). */
+  overshoot?: number;
+  /** Node it moves (default the source's). */
+  target?: string;
+  /**
+   * Multiplies the source's values: above 1 a loose part swings further
+   * than what drives it, below 0 it swings against it (a tuft dragging
+   * behind a sway).
+   */
+  scale?: number;
+  /** Added after `scale`: the part's own rest value. */
+  offset?: number | number[];
+}
+
 /**
  * Follow-through: a copy of `track` that trails it by `delay` seconds and
  * overshoots by about `overshoot` (0..0.9) before settling. Point it at
- * another node with `target` (a spear tip, a plume, a sleeve).
+ * another node with `target` (a spear tip, a plume, a sleeve); `scale` and
+ * `offset` map the source's values onto the part's own rest pose.
  */
-export function lag(track: Track, options: { delay?: number; overshoot?: number; target?: string } = {}): Track {
+export function lag(track: Track, options: LagOptions = {}): Track {
   const delay = options.delay ?? 0.08;
   const os = Math.min(Math.max(options.overshoot ?? 0.2, 1e-3), 0.9);
   const zeta = -Math.log(os) / Math.sqrt(Math.PI ** 2 + Math.log(os) ** 2);
   const stiffness = 170;
+  const { scale = 1, offset } = options;
+  const at = (o: number | number[] | undefined, i: number) => (Array.isArray(o) ? (o[i] ?? 0) : (o ?? 0));
+  const map = (v: unknown): unknown => {
+    if (scale === 1 && offset === undefined) return v;
+    if (typeof v === "number") return v * scale + at(offset, 0);
+    if (Array.isArray(v) && v.every((x) => typeof x === "number")) return v.map((x, i) => +(x * scale + at(offset, i)).toFixed(4));
+    throw new Error(`lag: scale and offset need number or vector values, got ${JSON.stringify(v)}`);
+  };
   return {
     ...track,
     target: options.target ?? track.target,
-    keyframes: (track.keyframes ?? []).map((k) => ({ ...k, t: k.t + delay })),
+    keyframes: (track.keyframes ?? []).map((k) => ({ ...k, t: +(k.t + delay).toFixed(4), value: map(k.value) as typeof k.value })),
     spring: { stiffness, damping: Math.round(2 * zeta * Math.sqrt(stiffness) * 100) / 100 },
   };
+}
+
+/**
+ * Secondary motion for a loose part riding on whatever `track` moves (a
+ * sprout on a head, an antenna on a body): it bends against each move by
+ * `amount` times the change, back to `rest` as the move ends, and springs
+ * past rest by about `overshoot` before settling. Use it for a child,
+ * where {@link lag} would add the move twice.
+ */
+export function drag(track: Track, options: { target: string; rest?: number[]; amount?: number; overshoot?: number }): Track {
+  const keys = (track.keyframes ?? []) as { t: number; value: unknown }[];
+  const vec = (v: unknown): number[] => {
+    if (typeof v === "number") return [v];
+    if (Array.isArray(v) && v.every((x) => typeof x === "number")) return v;
+    throw new Error(`drag: needs number or vector values, got ${JSON.stringify(v)}`);
+  };
+  const n = keys.length ? vec(keys[0]!.value).length : 0;
+  const rest = options.rest ?? Array(n).fill(0);
+  const amount = options.amount ?? 0.5;
+  const out = (v: number[]) => (n === 1 && typeof keys[0]!.value === "number" ? v[0] : v.map((x) => +x.toFixed(4)));
+  const frames: { t: number; value: unknown; easing: Easing }[] = keys.length ? [{ t: keys[0]!.t, value: out(rest), easing: "ease_in_out_sine" }] : [];
+  for (let i = 1; i < keys.length; i++) {
+    const [a, b] = [keys[i - 1]!, keys[i]!];
+    const d = vec(b.value).map((x, j) => x - vec(a.value)[j]!);
+    if (d.every((x) => Math.abs(x) < 1e-6)) continue;
+    frames.push({ t: +((a.t + b.t) / 2).toFixed(4), value: out(rest.map((r, j) => r - amount * d[j]!)), easing: "ease_in_out_sine" });
+    frames.push({ t: b.t, value: out(rest), easing: "ease_in_out_sine" });
+  }
+  return { ...lag({ ...track, keyframes: frames as Track["keyframes"] }, { delay: 0, overshoot: options.overshoot ?? 0.35 }), target: options.target, property: track.property };
 }
 
 /** Which way a walk is seen. */

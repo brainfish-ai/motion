@@ -4189,6 +4189,38 @@ export type NoiseKind = {
 };
 
 /**
+ * Screen-space ambient occlusion, measured from the depth of the opaque
+ * surfaces before see-through ones draw, so glows, rain and glass are
+ * never darkened by it. Every option has a default: `{}` suits a street.
+ */
+export interface Occlusion {
+  /**
+   * Metres from the camera where it has faded out (default 40), so a
+   * fogged distance stays even.
+   *
+   * Range: min 1.
+   * @default 40
+   */
+  distance?: number;
+  /**
+   * Metres around a point that can shade it (default 0.6): a door's
+   * reveal, the foot of a wall, the gap under a bench.
+   *
+   * Range: min 0.02, max 10.
+   * @default 0.6
+   */
+  radius?: number;
+  /**
+   * How dark the creases get, 0 to 1 (default 0.7; 1 takes a tight
+   * corner near black).
+   *
+   * Range: min 0, max 1.
+   * @default 0.7
+   */
+  strength?: number;
+}
+
+/**
  * A silhouette outline (inverted hull), in world units.
  */
 export interface Outline {
@@ -4612,6 +4644,12 @@ export interface PostFx {
    * @default 4
    */
   msaa?: number;
+  /**
+   * Ambient occlusion: creases, corners and the foot of every wall
+   * darken where little ambient light reaches, so walls sit on the
+   * pavement instead of looking evenly lit. Film builds.
+   */
+  occlusion?: Occlusion | null;
   /**
    * Pixel-art look: low-resolution rendering drawn as crisp squares,
    * with palette snapping, ordered dither and outlines.
