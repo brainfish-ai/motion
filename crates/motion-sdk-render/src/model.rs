@@ -2,7 +2,7 @@
 //! applied, kept per (node, mesh) so a scene node can pick parts by name.
 //! Reads `.glb` and `.gltf` (buffers embedded as data URIs, or files that
 //! `resolve` loads). Skins and animation clips are kept so a node can play
-//! a clip ([`Model::posed`]). Morph targets (Blender shape keys) are kept
+//! a clip ([`Model::posed`]). Morph targets are kept
 //! too: their position and normal offsets blend by the mesh's default
 //! weights, a clip's `weights` channels and per-name overrides. With the
 //! `model-materials` feature the file's materials and images are read too
@@ -184,7 +184,7 @@ pub(crate) struct Channel {
     pub(crate) path: u8,
     /// Values per key for `weights` (the mesh's target count), else 0.
     pub(crate) width: usize,
-    /// 0 linear, 1 step, 2 cubic spline (three values per key).
+    /// 0 linear, 1 step, 2 cubic Hermite (three values per key).
     pub(crate) interp: u8,
     pub(crate) times: Vec<f32>,
     pub(crate) values: Vec<f32>,
@@ -483,8 +483,23 @@ impl Model {
     /// direction when it has no child joint to point at.
     #[cfg(feature = "humanoid")]
     pub(crate) fn joint_centroids(&self) -> Vec<Option<Vec3>> {
-        let world = world_from(&self.nodes);
         let mut sum = vec![(Vec3::ZERO, 0u32); self.nodes.len()];
+        self.joint_vertices(|n, p| {
+            if let Some(s) = sum.get_mut(n) {
+                s.0 += p;
+                s.1 += 1;
+            }
+        });
+        sum.into_iter()
+            .map(|(p, n)| (n > 0).then(|| p / n as f32))
+            .collect()
+    }
+
+    /// Calls `f(node, rest position)` (model space) for every skinned
+    /// vertex whose largest weight, above one half, is node `node`'s.
+    #[cfg(feature = "humanoid")]
+    pub(crate) fn joint_vertices(&self, mut f: impl FnMut(usize, Vec3)) {
+        let world = world_from(&self.nodes);
         for p in &self.parts {
             let Some(skin) = p.skin.and_then(|k| self.skins.get(k)) else {
                 continue;
@@ -494,20 +509,16 @@ impl Model {
                 let Some(&n) = skin.joints.get(j[k] as usize) else {
                     continue;
                 };
-                if w[k] > 0.5 && n < sum.len() {
+                if w[k] > 0.5 && n < world.len() {
                     let ib = skin
                         .inverse_bind
                         .get(j[k] as usize)
                         .copied()
                         .unwrap_or(Mat4::IDENTITY);
-                    sum[n].0 += (world[n] * ib).transform_point3(v.position.into());
-                    sum[n].1 += 1;
+                    f(n, (world[n] * ib).transform_point3(v.position.into()));
                 }
             }
         }
-        sum.into_iter()
-            .map(|(p, n)| (n > 0).then(|| p / n as f32))
-            .collect()
     }
 
     /// The lowest rest-pose vertex along `dir` (model space), if the model

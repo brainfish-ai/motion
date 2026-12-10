@@ -771,6 +771,7 @@ pub(crate) fn retarget(
     if opts.plant_feet {
         plant(&rt, &order, &times, travel, &mut poses);
     }
+    ground_rigid_legs(src, sm, &rs, clip, dst, &rt, &order, &times, k, &mut poses);
 
     let mut channels = Vec::new();
     let mut keyed: Vec<usize> = pairs.iter().map(|p| p.dst).collect();
@@ -963,6 +964,72 @@ fn plant(rig: &Rig, order: &[usize], times: &[f32], travel: Vec3, poses: &mut [V
             two_bone(pose, u, l, f, goal, hint);
             set_world_rot(pose, f, wf);
         }
+    }
+}
+
+/// A leg with no knee swings as one block about the hip, so the source's
+/// hip dip and the swing itself push it through the floor. Where the
+/// target has such legs, the hips move along `up` every frame so the
+/// legs' lowest vertex is as high above the rest ground as the source's
+/// lowest foot joint is above its own (scaled by `k`).
+#[allow(clippy::too_many_arguments)]
+fn ground_rigid_legs(
+    src: &Model,
+    sm: &BoneMap,
+    rs: &Rig,
+    clip: usize,
+    dst: &Model,
+    rt: &Rig,
+    order: &[usize],
+    times: &[f32],
+    k: f32,
+    poses: &mut [Vec<Joint>],
+) {
+    let rigid: Vec<usize> = (0..2)
+        .filter(|&s| rt.map.get(leg(s, SHIN)).is_none())
+        .filter_map(|s| rt.map.get(leg(s, THIGH)))
+        .collect();
+    let Some(ht) = rt.map.get(HIPS) else {
+        return;
+    };
+    if rigid.is_empty() {
+        return;
+    }
+    let mut points: Vec<(usize, Vec3)> = Vec::new();
+    dst.joint_vertices(|n, p| {
+        if rigid.contains(&n) {
+            points.push((n, rt.world[n].inverse().transform_point3(p)));
+        }
+    });
+    let lowest = |w: &[Mat4]| {
+        points
+            .iter()
+            .map(|&(n, p)| w[n].transform_point3(p).dot(rt.up))
+            .reduce(f32::min)
+    };
+    let Some(rest_low) = lowest(&rt.world) else {
+        return;
+    };
+    let feet: Vec<usize> = (0..2)
+        .flat_map(|s| [leg(s, FOOT), leg(s, TOES)])
+        .filter_map(|b| sm.get(b))
+        .collect();
+    let foot_low = |w: &[Mat4]| feet.iter().map(|&f| pos(&w[f]).dot(rs.up)).reduce(f32::min);
+    let src_rest = foot_low(&rs.world);
+    let mut sl = Vec::new();
+    for (pose, &t) in poses.iter_mut().zip(times) {
+        src.local_pose(clip, t, &mut sl);
+        let lift = match (foot_low(&world_from(&sl)), src_rest) {
+            (Some(a), Some(b)) => (a - b).max(0.0) * k,
+            _ => 0.0,
+        };
+        let w = fk(pose, order);
+        let Some(low) = lowest(&w) else {
+            continue;
+        };
+        let parent = pose[ht].parent.map_or(Mat4::IDENTITY, |p| w[p]);
+        let hip = pos(&w[ht]) + rt.up * (rest_low + lift - low);
+        pose[ht].t = parent.inverse().transform_point3(hip);
     }
 }
 
@@ -1406,6 +1473,58 @@ mod tests {
                     "planting changed nothing for foot {s}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn rigid_legs_stay_on_the_ground() {
+        let (lib, lm) = library();
+        let mut k = character("kenney-mini.glb");
+        let map = BoneMap::detect(&k);
+        assert!(
+            map.get(leg(0, SHIN)).is_none(),
+            "the blocky rig has no knees"
+        );
+        let walk = lib.clip(Some("walk")).unwrap();
+        let c = k
+            .add_retargeted(&map, &lib, &lm, walk, "walk", Options::default())
+            .unwrap();
+        let rest = crate::model::world_from(&k.nodes);
+        let legs: Vec<usize> = (0..2).filter_map(|s| map.get(leg(s, THIGH))).collect();
+        let mut points = Vec::new();
+        k.joint_vertices(|n, p| {
+            if legs.contains(&n) {
+                points.push((n, rest[n].inverse().transform_point3(p)));
+            }
+        });
+        let dur = k.clip_duration(c);
+        for i in 0..16 {
+            let t = dur * i as f32 / 16.0;
+            let w = world_at(&k, c, t);
+            let low = points
+                .iter()
+                .map(|&(n, p)| w[n].transform_point3(p).y)
+                .fold(f32::INFINITY, f32::min);
+            assert!(low.abs() < 0.002, "lowest leg point at {t}: {low}");
+        }
+    }
+
+    #[test]
+    fn library_hands_hold_still_when_seated() {
+        let (lib, lm) = library();
+        let sit = lib.clip(Some("sit")).unwrap();
+        let n = (lib.clip_duration(sit) * FPS) as usize;
+        for s in 0..2 {
+            let hand = lm.get(arm(s, END)).unwrap();
+            let p: Vec<Vec3> = (0..n)
+                .map(|f| pos(&world_at(&lib, sit, f as f32 / FPS)[hand]))
+                .collect();
+            // Largest change of velocity from one frame to the next: a kink
+            // the clip's simplified keys put into an almost still hand.
+            let kink = (1..n - 1)
+                .map(|i| (p[i + 1] - 2.0 * p[i] + p[i - 1]).length())
+                .fold(0.0f32, f32::max);
+            assert!(kink < 1.5e-4, "hand {s} jerks {:.2} mm", kink * 1e3);
         }
     }
 }
