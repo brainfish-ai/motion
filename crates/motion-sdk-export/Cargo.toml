@@ -23,7 +23,7 @@ default = ["openh264"]
 # Built-in H.264 encoder. Without it MP4 export needs `ffmpeg` on PATH.
 openh264 = ["dep:openh264"]
 # Progressive path tracing for physically accurate global illumination.
-path-trace = ["motion-sdk-spec/path-trace", "motion-sdk-render/path-trace"]
+path-trace = ["motion-sdk-render/path-trace"]
 
 [dev-dependencies]
 serde_json.workspace = true

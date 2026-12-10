@@ -29,9 +29,6 @@ stylise = []
 # shapes, or loaded from .ply / .splat. Native tools and the opt-in splat
 # browser bundles keep it; the default bundles leave it out.
 splat = ["authoring"]
-# Progressive path tracing for physically accurate global illumination.
-# Native tools opt in; browser bundles never include it.
-path-trace = []
 
 [dependencies]
 serde.workspace = true

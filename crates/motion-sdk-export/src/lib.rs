@@ -52,7 +52,7 @@ pub struct ExportOptions {
     pub asset_dir: Option<PathBuf>,
     /// Path tracing config (native-only, ignored without path-trace feature).
     #[cfg(feature = "path-trace")]
-    pub path_trace: Option<motion_sdk_spec::PathTrace>,
+    pub path_trace: Option<motion_sdk_render::PathTraceConfig>,
 }
 
 /// What an export produced and how long it took.

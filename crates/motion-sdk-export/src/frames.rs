@@ -13,7 +13,7 @@ pub struct FrameRenderer<'a> {
     captions: Option<CaptionBurner>,
     accum: Vec<f32>,
     #[cfg(feature = "path-trace")]
-    path_trace: Option<motion_sdk_spec::PathTrace>,
+    path_trace: Option<motion_sdk_render::PathTraceConfig>,
 }
 
 impl<'a> FrameRenderer<'a> {
@@ -30,7 +30,7 @@ impl<'a> FrameRenderer<'a> {
 
     /// Enable path tracing for this export (native-only feature).
     #[cfg(feature = "path-trace")]
-    pub fn with_path_trace(mut self, pt: motion_sdk_spec::PathTrace) -> Self {
+    pub fn with_path_trace(mut self, pt: motion_sdk_render::PathTraceConfig) -> Self {
         self.path_trace = Some(pt);
         self
     }

@@ -463,7 +463,14 @@ fn parse_format(s: &str) -> Result<ExportFormat, BoxError> {
 /// The export target from `--export`/`--preset` plus overrides, and a name
 /// for default output files.
 #[cfg(feature = "path-trace")]
-type TargetResult = Result<(ExportTarget, String, Option<motion_sdk_spec::PathTrace>), BoxError>;
+type TargetResult = Result<
+    (
+        ExportTarget,
+        String,
+        Option<motion_sdk_render::PathTraceConfig>,
+    ),
+    BoxError,
+>;
 #[cfg(not(feature = "path-trace"))]
 type TargetResult = Result<(ExportTarget, String), BoxError>;
 
@@ -524,7 +531,7 @@ fn target(scene: &Scene, args: &RenderArgs) -> TargetResult {
     }
     #[cfg(feature = "path-trace")]
     let path_trace_cfg = if args.path_trace {
-        Some(motion_sdk_spec::PathTrace {
+        Some(motion_sdk_render::PathTraceConfig {
             samples: args.pt_samples.clamp(1, 8192),
             max_bounces: args.pt_bounces.clamp(1, 32),
             denoise: false,
