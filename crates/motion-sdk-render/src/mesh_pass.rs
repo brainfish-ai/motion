@@ -413,6 +413,20 @@ fn live_weight(live: &[(u32, String, f32)], node: u32, name: &str, k: usize) -> 
         .map(|(_, _, w)| *w)
 }
 
+/// Lipsync and `face` weights add to the node's `model.morph` value.
+#[cfg(all(feature = "models", feature = "face"))]
+fn face_weight(frame: &FrameState, node: u32, name: &str, base: Option<f32>) -> Option<f32> {
+    match frame.morph(node, name).filter(|_| !name.is_empty()) {
+        Some(w) => Some((w + base.unwrap_or(0.0)).clamp(-1.0, 1.0)),
+        None => base,
+    }
+}
+
+#[cfg(all(feature = "models", not(feature = "face")))]
+fn face_weight(_: &FrameState, _: u32, _: &str, base: Option<f32>) -> Option<f32> {
+    base
+}
+
 // Keep the body-center -> glTF joint-origin bridge explicit and independently
 // testable. These are the same products used by ModelBones before extraction.
 #[cfg(feature = "models")]
@@ -2602,7 +2616,8 @@ impl MeshPass {
                         ranges.clear();
                         let live = &self.morph_live;
                         let weight = |n: &str, k: usize| {
-                            live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
+                            live_weight(live, *node, n, k)
+                                .or_else(|| face_weight(frame, *node, n, morph_weight(morph, n, k)))
                         };
                         model.posed_changed(
                             name.as_deref(),
@@ -2643,7 +2658,8 @@ impl MeshPass {
                         }
                         let live = &self.morph_live;
                         let weight = |n: &str, k: usize| {
-                            live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
+                            live_weight(live, *node, n, k)
+                                .or_else(|| face_weight(frame, *node, n, morph_weight(morph, n, k)))
                         };
                         model.posed_with_fitted_world(
                             name.as_deref(),

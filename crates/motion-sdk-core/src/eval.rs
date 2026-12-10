@@ -209,6 +209,13 @@ pub struct FrameState {
     pub cloths: Vec<ClothFrame>,
     /// Deformed vertex positions of `soft` tissue pads (with the `physics` feature).
     pub softs: Vec<SoftFrame>,
+    /// Morph target weights from lipsync and `face` (with the `face`
+    /// feature): `(model node, target name, weight)`, sorted by node then
+    /// name.
+    #[cfg(feature = "face")]
+    pub morphs: Vec<(NodeIndex, std::sync::Arc<str>, f32)>,
+    #[cfg(feature = "face")]
+    pub(crate) morph_generation: u64,
 }
 
 /// A `soft` tissue pad's deformed surface vertices this frame, in the node's
@@ -257,6 +264,15 @@ impl FrameState {
         }
     }
 
+    /// This frame's lipsync / `face` weight for a model node's morph target.
+    #[cfg(feature = "face")]
+    pub fn morph(&self, node: NodeIndex, name: &str) -> Option<f32> {
+        self.morphs
+            .binary_search_by(|(n, s, _)| n.cmp(&node).then_with(|| (**s).cmp(name)))
+            .ok()
+            .map(|i| self.morphs[i].2)
+    }
+
     /// This frame's copy transforms for a path-instanced node.
     pub fn path_instances(&self, node: NodeIndex) -> Option<&[Mat4]> {
         self.paths
@@ -292,6 +308,9 @@ pub struct Evaluator {
     /// IK chains and constraints (empty without `ik` or `constrain`).
     #[cfg(feature = "rig")]
     rig: crate::rig::Rig,
+    /// Lipsync mouths and `face` life (empty without them).
+    #[cfg(feature = "face")]
+    faces: crate::face::Faces,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -337,6 +356,8 @@ impl Evaluator {
             physics: Default::default(),
             #[cfg(feature = "rig")]
             rig: Default::default(),
+            #[cfg(feature = "face")]
+            faces: Default::default(),
         };
         e.sync(
             scene,
@@ -426,6 +447,11 @@ impl Evaluator {
         #[cfg(feature = "rig")]
         if d.intersects(Dirty::STRUCTURE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
             self.rig = crate::rig::Rig::compile(scene, &self.graph, &self.base);
+        }
+        #[cfg(feature = "face")]
+        if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
+            let generation = self.faces.generation() + 1;
+            self.faces = crate::face::Faces::compile(scene, &self.graph, generation);
         }
         #[cfg(feature = "physics")]
         if d.intersects(Dirty::STRUCTURE | Dirty::TIMELINE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
@@ -555,6 +581,12 @@ impl Evaluator {
         } else {
             out.paths.clear();
         }
+        #[cfg(feature = "face")]
+        let faces = !self.faces.is_empty();
+        #[cfg(feature = "face")]
+        if faces {
+            self.faces.apply_local(t, lt, &mut out.local);
+        }
         self.overrides.apply_nodes(&mut out.local);
         self.compose_world(out, lt);
         #[cfg(feature = "rig")]
@@ -563,6 +595,10 @@ impl Evaluator {
                 .apply(&mut out.world, &out.local, &self.graph.parents);
         }
         if !now {
+            #[cfg(feature = "face")]
+            if faces {
+                self.faces.apply_world(lt, out);
+            }
             return;
         }
         #[cfg(feature = "contact")]
@@ -581,6 +617,12 @@ impl Evaluator {
         if let Some(cam) = out.camera.as_mut() {
             self.overrides.apply_camera(cam);
         }
+        #[cfg(feature = "face")]
+        if faces {
+            self.faces.apply_world(lt, out);
+        }
+        #[cfg(feature = "face")]
+        self.faces.write_morphs(lt, out);
     }
 
     /// The shot list's camera at timeline time `lt`, if there are shots.

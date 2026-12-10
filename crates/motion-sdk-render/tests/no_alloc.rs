@@ -125,3 +125,39 @@ fn rig_frames_are_allocation_free() {
     });
     assert_eq!(n, 0, "{n} allocations in 120 prepared rig frames");
 }
+
+#[cfg(feature = "face")]
+#[test]
+fn face_frames_are_allocation_free() {
+    // Lipsync curves, blinks, saccades, head and eye look-at, breathing,
+    // jaw and lid bones, and the morph weights they write.
+    let scene: Scene = serde_json::from_str(
+        r#"{"audio": [{"src": "line.wav"}], "nodes": {
+            "body": {"mesh": {"geometry": {"model": {"src": "hero.glb"}}}},
+            "neck": {"parent": "body", "transform": {"position": [0, 1.5, 0]}},
+            "head": {"parent": "neck", "transform": {"position": [0, 0.2, 0]},
+                "mesh": {"geometry": {"sphere": {"radius": 0.2}}},
+                "face": {"blink": {"lids": ["lid"], "at": [1]}, "breathe": {"node": "body", "lift": 0.01},
+                         "eyes": {"nodes": ["eye_l", "eye_r"], "look_at": "$camera"},
+                         "head": {"node": "head", "look_at": "fly", "neck": "neck"}}},
+            "eye_l": {"parent": "head", "transform": {"position": [0.06, 0.05, 0.15]}},
+            "eye_r": {"parent": "head", "transform": {"position": [-0.06, 0.05, 0.15]}},
+            "lid": {"parent": "head"},
+            "jaw": {"parent": "head"},
+            "fly": {"transform": {"position": [2, 2, 3]}}
+        }, "timeline": {"duration": 4, "lipsync": {"sing": {"target": "body", "audio": 0, "jaw": {"node": "jaw"},
+            "visemes": [{"t": 0, "v": "X"}, {"t": 0.3, "v": "D"}, {"t": 1, "v": "A"}, {"t": 1.1, "v": "F"}, {"t": 2, "v": "X"}]}}}}"#,
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let opts = RenderOptions::new(320, 180);
+    r.prepare(0.0, opts);
+    let n = allocations(|| {
+        for i in 0..120 {
+            r.prepare_cpu(i as f64 / 30.0, opts);
+        }
+    });
+    assert_eq!(n, 0, "{n} allocations in 120 prepared face frames");
+}

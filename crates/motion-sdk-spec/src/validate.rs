@@ -3971,7 +3971,7 @@ fn check_lipsync(cx: &mut Ctx, tl: &Timeline, base: &str) {
                 let letters = crate::Viseme::ALL.map(|v| v.letter());
                 let fix = match crate::Viseme::from_letter(&key.to_ascii_uppercase())
                     .map(|v| v.letter())
-                    .or_else(|| did_you_mean(key, letters.into_iter()))
+                    .or_else(|| did_you_mean(key, letters))
                 {
                     Some(v) => {
                         format!("{{\"op\":\"move\",\"from\":\"{kb}\",\"path\":\"{b}/shapes/{v}\"}}")
