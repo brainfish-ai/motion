@@ -149,7 +149,49 @@ A node with `weather` fills an area around it with `rain`, `snow` or ground mist
 street_rain: { weather: { rain: { intensity: 1.1, wind: [1.6, 0, 0.3], area: [16, 12], wet: 0.85 } } },
 ```
 
-Rain falls as streaks slanted by `wind`, with `splashes` where it lands (the node's height), and `wet` gives the meshes around it (the node's parent's subtree) a darker, glossier, lacquered copy of their materials. Snow drifts down in flakes of `size`; mist rolls in soft banks `height` deep. Pair mist with `environment.fog` for haze in the distance. See [Particles](/docs/features/particles#weather).
+Rain falls as streaks slanted by `wind`, with `splashes` where it lands (the node's height). `wet` soaks the meshes around it (the node's parent's subtree, or `wet_target`'s): surfaces that face the sky darken, turn glossy and lose their bumps as water fills them, while walls and undersides stay dry. That is the material's `wet` field, which you can also set by hand. `wet_surfaces: "all"` brings back the old look, a clear lacquer on every surface; on bumpy walls it glitters with specks (`wet_everywhere`). Snow drifts down in flakes of `size`; mist rolls in soft banks `height` deep. Pair mist with `environment.fog` for haze in the distance. See [Particles](/docs/features/particles#weather).
+
+### Surface Finishes
+
+A material's `finish` is a ready-made surface for set dressing: `brick`, `stucco`, `stone`, `planks`, `bark`, `asphalt`, `snow`, `grass` or `water`. Each one generates colour, normal and roughness maps from the material's seed, so the same scene always gets the same pattern, and tiles them by world position, so a long wall and a short one share the same brick size. Maps you set by hand win over the generated ones.
+
+```ts
+materials: {
+  wall: { finish: { brick: {} } },
+  render: { finish: { stucco: { color: "#cdb89a", bump: 0.6 } } },
+  road: { finish: { asphalt: { puddles: 0.35 } } },
+  trunk: { finish: { bark: { repeat: [3, 2] } } },
+  pond: { finish: { water: {} } },
+}
+```
+
+Every option has a default: `color` and `accent` (bricks and mortar, tar and cracks...), `scale` (metres per tile), `bump` (0 to 2), `seed`, `repeat` (tile with the geometry's own UVs instead of world position, for trunks, rocks and props that move) and `puddles` (asphalt and stone: smooth, dark patches that break the road's reflection into pieces instead of a black mirror). `water` sets the material's `water` waves and colour instead of maps. With rain, pair `asphalt` and `puddles` with `wet`.
+
+### Staging
+
+Three node fields stage a set so it reads on camera:
+
+- `contact_shadow: {}` puts a soft dark ellipse on the ground under the node (`<id>#contact`), sized from its meshes, so characters and props sit on the floor. Shadow maps lose these at film distances. `size`, `opacity` and `ground` override the defaults.
+- `practical` gives a prop its own light, which moves with it. `{ lamp: {} }` hangs a soft cone straight down from a lamp head, painting a pool of light on the ground (`color`, `intensity`, `angle`, `penumbra`, `cast_shadows`, `offset`). `{ glow: {} }` puts a point light in a glowing prop, coloured like its material's emissive, so a lantern or a heart lights whoever carries it (`practical_without_emissive` if the material emits nothing).
+- `dome: {}` closes the set off with a big unlit sphere, its inside a gradient from the scene's sky (`zenith`, `horizon`, `ground`, `radius`). The horizon defaults to the fog colour, so distant set pieces melt into it and no camera angle looks past the set into black.
+
+```ts
+const street = set("street", {
+  street: { dome: {} },
+  lamp_head: { parent: "street", transform: { position: [2, 3.2, 0] }, practical: { lamp: { intensity: 60 } }, mesh: { geometry: { sphere: { radius: 0.15 } }, material: "bulb" } },
+  bench: { parent: "street", contact_shadow: {}, mesh: { geometry: { box: { size: [1.6, 0.5, 0.5] } }, material: "wood" } },
+});
+```
+
+Image-based light fills the shadows evenly, so a lamp's pool only shows when the environment is dark: keep `environment.reflections` on a dark `sky` for night scenes. The neon `night` map tints every surface seen at a grazing angle magenta and cyan.
+
+### Lights
+
+At most 8 lights render in a frame, not counting ambient ones; a rig's lights count too. In owned mode each shot gets its own 8: a light parented to a node only shines in the shots that show that node, so each set can carry its own key, practicals and rim. `too_many_lights` names the shot that has more and the lights that would be dropped.
+
+### Lint the Film
+
+`motion-sdk film lint film.json` checks the edit and the staging: screen-direction flips across cuts, freeze frames and rewinds, dissolves between two shots of the same subject, speed ramps spent inside a dip, pose and position pops at cuts, the void past the set, depth of field off the subject, characters that glide without a walk, subjects cropped by the frame edge and static shots. `--render` adds measurements from low-resolution renders: the void share, sparkle count, how much of each subject is hidden and how much each shot moves. Every issue names the shot and gives a fix. See [Making Films](/docs/guides/film-making) for the lessons behind each check.
 
 ### A Glowing Heart
 
@@ -173,6 +215,7 @@ Work in reviewable stages, each a typed file the next one builds on:
 2. **Beat sheet**: setup, inciting moment, rising action, climax, button, with a duration for each.
 3. **Shot list**: each beat becomes one to four shots with a set, cast, lens and move. `film()` checks the names, the references and frame-aligned cuts.
 4. **Scenes**: fill in sets, characters and animation. Render a still per shot (`motion-sdk render film.json -t <mid-shot>`) and fix what's off.
+5. **Lint**: run `motion-sdk film lint film.json --render --frames review/`, fix every issue or say why it stays, and look at the frames it wrote. The [Making Films](/docs/guides/film-making) checklist says what each issue means.
 
 Reuse keeps it small: one set serves every shot in its scenes, one character serves every take, and loops (fireflies, snow, an idle clip) fill time without new keyframes.
 
@@ -180,8 +223,8 @@ Reuse keeps it small: one set serves every shot in its scenes, one character ser
 
 - `film()` is TypeScript only. The scene JSON it writes is the format the engine reads.
 - A shot's `post` can't change `dof.focus` mid-shot. To refocus on the cuts, point `dof.focus` at an empty and key its position on the cuts, as both examples do.
-- Without owned mode, hidden takes are scaled to zero, so the film keeps every take in memory. Lights are shared by every shot (up to 8) either way.
-- Dissolves, remaps, per-shot post, weather, glow and owned shots render natively (CLI and export), not in the browser player.
+- Without owned mode, hidden takes are scaled to zero, so the film keeps every take in memory, and every shot shares one set of up to 8 lights. Owned mode gives each shot its own 8.
+- Dissolves, remaps, per-shot post, weather, glow, finishes, staging helpers and owned shots render natively (CLI and export), not in the browser player.
 
 ## API Reference
 
@@ -189,3 +232,11 @@ Reuse keeps it small: one set serves every shot in its scenes, one character ser
 <SchemaTable def="RemapKey" />
 <SchemaTable def="PostOverride" />
 <SchemaTable def="Sequence" />
+<SchemaTable def="Finish" />
+<SchemaTable def="FinishOptions" />
+<SchemaTable def="ContactShadow" />
+<SchemaTable def="Practical" />
+<SchemaTable def="Lamp" />
+<SchemaTable def="PracticalGlow" />
+<SchemaTable def="Dome" />
+<SchemaTable def="WetSurfaces" />

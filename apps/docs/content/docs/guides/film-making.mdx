@@ -1,0 +1,94 @@
+---
+title: Making Films
+description: The lessons from reviewing a short film, each with the feature that fixes it and the lint that catches it. A checklist for people and agents writing films.
+---
+
+These rules come from review rounds on [The Lantern Heart](https://github.com/brainfish-ai/motion/blob/main/examples/ts/film-lantern-heart.ts). Each mistake was easy to make and hard to spot in a single still, so each one now has a feature that makes the right thing the easy thing, a check in `motion-sdk film lint` that catches it, or both. Read [Films](/docs/guides/films) first for `film()`, shots and the finishing tools.
+
+```bash title="Terminal"
+motion-sdk film lint film.json                            # edit and staging, no GPU
+motion-sdk film lint film.json --render --frames review/  # plus measured frames
+```
+
+Fix every issue, or say in the shot's `note` why it stays. Then look at the frames: the lint catches the mistakes below, not every mistake.
+
+## The Set
+
+**Close the set off.** A camera that sees past the last wall shows the background, and a dark background reads as a black void. Put `dome: {}` on each set's root node, add a backdrop wall, or aim the camera at the set. The lint casts rays through each shot's frame and reports `void_in_frame` when more than 10% of them hit nothing against a dark background; `--render` measures the same share in the rendered frames.
+
+**Dress surfaces with finishes.** Flat-coloured boxes and cones read as placeholders. Give walls, roads, trunks and ground a material `finish` (`brick`, `stucco`, `stone`, `planks`, `bark`, `asphalt`, `snow`, `grass`, `water`) instead of writing textures by hand. Finishes tile by world position, so neighbouring pieces match. A finish option it can't use is reported as `finish_option_ignored`.
+
+**Ground everything.** Shadow maps lose the thin dark line under a foot or a bench at film distances, so objects look like they hover. Add `contact_shadow: {}` to characters and props instead of faking it with decals.
+
+## The Light
+
+**Let the practicals light the scene.** A lamp head with a bright bulb and no light under it looks painted on. Use `practical: { lamp: {} }`: a soft cone straight down that paints a pool on the ground and moves with the lamp. A glowing prop (a lantern, a heart) should light whoever carries it: `practical: { glow: {} }` adds a point light coloured like its emissive. `practical_without_emissive` flags a glow on a material that emits nothing.
+
+**Keep image-based light dark at night.** An environment map fills every shadow evenly and washes out light pools. Use a dark `sky` for `environment.reflections` in night scenes. The `night` map is neon city light that tints every surface seen at a grazing angle magenta and cyan (`tinted_reflections`).
+
+**Give each scene one shadow-casting key.** Moonlight at night; a low sun at dawn or dusk, which casts long shadows, with a warm rim light behind the subject. A shot no light shadows has no direction and floating subjects (`no_shadow_key`).
+
+**Count the lights.** At most 8 lights render in a frame, rig included; the rest used to drop without a word. `too_many_lights` names the shot and the lights that would be dropped. In owned mode each shot gets its own 8, so parent each set's lights to the set.
+
+## Weather
+
+**Wet the ground, not the walls.** Rain `wet` darkens and glosses surfaces that face the sky; walls and undersides stay dry. A glossy lacquer on bumpy walls glitters with single-pixel specks: `wet_surfaces: "all"` is reported as `wet_everywhere`, and `--render` counts the specks as `sparkles` (more than 250 per megapixel in a frame), comparing each frame with a fully rough copy of the scene so lit windows and grass blades don't count. Aim `wet_target` at the ground group when the weather node's parent holds the whole set.
+
+**Make wet roads wet asphalt.** A perfectly smooth dark road becomes a black mirror. Use `finish: { asphalt: { puddles: 0.35 } }`: rough tarmac with smooth puddles that break reflections into pieces.
+
+## The Edit
+
+**Keep screen direction.** If the subject travels or faces screen right at the end of a shot, it should still at the start of the next. Keep every camera on one side of the line of action (`screen_direction_flip`).
+
+**Let the action play.** A freeze frame reads as a stall and a reversed shot as a rewind or a glitch (`freeze_frame`, `reverse_action`). Hold on a slow push-in or a reaction instead.
+
+**Dissolve only between places or times.** A dissolve between two shots of the same subject shows both copies at once: two heads, two suns (`dissolve_same_subject`). Cut instead.
+
+**Spend speed ramps where they show.** A ramp whose fast part plays while a dip covers the frame is wasted (`ramp_inside_dip`: more than 25% of the action in the dip's hidden half, and more than 1.75 times its share of the shot). Start the fast part after the dip clears.
+
+**Keep shots alive.** A shot where nothing moves more than 1.5% of the frame and the camera holds still for 1.5 s or more reads as a stall (`static_shot`; `--render` measures frame-to-frame motion too). Add a slow push-in or an action, or shorten it.
+
+**Match across cuts.** In one set, a hard cut shouldn't move the subject more than 0.2 m (`continuity_pop`) or turn any part of it more than 10° (`pose_pop`), and a glowing landmark like the sun shouldn't jump across the frame while the camera looks the same way (`landmark_jump`). Start each take where and how the last one ended, or dip if time passes.
+
+## Framing
+
+**Show the subject.** A subject or a key prop hidden behind a railing, a cap or a wall is lost. `--render` renders each subject alone and with the set and reports `subject_occluded` when more than half of it is hidden on average.
+
+**Keep it in frame.** A subject cut by the left, right or top edge by more than 15% in a third of a shot's samples, or more than half outside the frame, looks like a framing accident unless it's a close-up (`subject_cropped`). Pull back, widen the lens or pan.
+
+**Focus on the subject.** Depth of field focused well past or in front of the subject (by more than 30% of its distance, and at least 0.75 m) blurs the one thing the shot is about (`dof_misses_subject`). Point `dof.focus` at an empty and key it on the cuts.
+
+## Performance
+
+**Walk, don't glide.** A character that travels more than 0.6 m at walking pace with nothing in it swinging or stepping glides (`glide`). A vertical bob alone isn't a walk: give it legs or feet that swing and plant in time with the travel and arms that counter-swing. See [Walk Cycle](/docs/guides/walk-cycle).
+
+## Every Lesson and Its Check
+
+| Lesson | Feature | Lint |
+| --- | --- | --- |
+| Black void past the set | `dome` | `void_in_frame` (static and `--render`) |
+| Untextured boxes and cones | material `finish` | `finish_option_ignored` |
+| No contact shadows | `contact_shadow` | |
+| Lamps without pools | `practical: { lamp }` | |
+| A glowing prop that lights nothing | `practical: { glow }` | `practical_without_emissive` |
+| Flat dawn, no rim or long shadows | one shadow-casting key per set | `no_shadow_key` |
+| Neon reflections on grazing surfaces | `reflections: "sky"` with a dark sky | `tinted_reflections` |
+| Wet lacquer sparkling on walls | `wet` on up-facing surfaces only, `wet_target` | `wet_everywhere`, `sparkles` (`--render`) |
+| A black mirror road | `finish: { asphalt: { puddles } }` | |
+| Screen-direction flips | | `screen_direction_flip` |
+| Freeze frames and rewinds | | `freeze_frame`, `reverse_action` |
+| Dissolves ghosting two heads or suns | | `dissolve_same_subject` |
+| A speed ramp spent inside a dip | | `ramp_inside_dip` |
+| Near-static shots | | `static_shot` (static and `--render`) |
+| Pops at cuts | | `continuity_pop`, `pose_pop`, `landmark_jump` |
+| The subject hidden behind geometry | | `subject_occluded` (`--render`) |
+| The subject cropped at the edge | | `subject_cropped` |
+| Focus past the subject | | `dof_misses_subject` |
+| A gliding character | walk cycles | `glide` |
+| Lights dropped over the limit | per-shot lights in owned mode | `too_many_lights` |
+
+## In CI
+
+Every example film is linted with `--render` on each push; the frames and the report are uploaded as the `film-lint` artifact. `crates/motion-sdk-cli/tests/films/` holds each film's baseline: per-shot void share, sparkles, mean brightness, contrast and occlusion, plus the lint's issues. The test fails when a film gets worse or gains an issue; after an intentional change, regenerate the baselines with `UPDATE_GOLDEN=1 cargo test -p motion-sdk-cli --test film_golden` and look at the diff.
+
+`node scripts/film-review.mjs review/ --lint lint.json` asks a vision model to review the frames `--frames` wrote, against the same lessons, through an AI gateway (`AI_GATEWAY_API_KEY`; `AI_GATEWAY_URL` and `FILM_REVIEW_MODEL` override the endpoint and model). Without a key it skips and exits `0`. It's advice, not a gate: read the frames yourself too.
