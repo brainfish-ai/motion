@@ -12,6 +12,8 @@ pub enum RenderError {
     Font(String),
     Texture(String),
     Model(String),
+    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+    PathTrace(String),
     #[cfg(feature = "splat")]
     Splat(String),
     Io(std::io::Error),
@@ -31,6 +33,8 @@ impl fmt::Display for RenderError {
             RenderError::Model(e) => write!(f, "model: {e}"),
             #[cfg(feature = "splat")]
             RenderError::Splat(e) => write!(f, "splats: {e}"),
+            #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+            RenderError::PathTrace(e) => write!(f, "path trace: {e}"),
             RenderError::Io(e) => write!(f, "{e}"),
         }
     }
@@ -114,7 +118,36 @@ impl Gpu {
                 .await
                 .map_err(|e2| RenderError::NoAdapter(format!("{e}; fallback: {e2}")))?,
         };
+        // Native path tracing needs compute-capable storage buffer/texture limits
+        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+        let limits = {
+            let adapter_limits = adapter.limits();
+            // Save compute limits before adapter_limits is moved
+            let max_storage_buffers = adapter_limits.max_storage_buffers_per_shader_stage;
+            let max_storage_size = adapter_limits.max_storage_buffer_binding_size;
+            let max_storage_textures = adapter_limits.max_storage_textures_per_shader_stage;
+            let max_wg_x = adapter_limits.max_compute_workgroup_size_x;
+            let max_wg_y = adapter_limits.max_compute_workgroup_size_y;
+            let max_wg_z = adapter_limits.max_compute_workgroup_size_z;
+            let max_wg_inv = adapter_limits.max_compute_invocations_per_workgroup;
+            let max_wg_dim = adapter_limits.max_compute_workgroups_per_dimension;
+            let mut base =
+                wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits);
+            // Request adapter's compute limits for path tracing
+            base.max_storage_buffers_per_shader_stage = max_storage_buffers;
+            base.max_storage_buffer_binding_size = max_storage_size;
+            base.max_storage_textures_per_shader_stage = max_storage_textures;
+            base.max_compute_workgroup_size_x = max_wg_x;
+            base.max_compute_workgroup_size_y = max_wg_y;
+            base.max_compute_workgroup_size_z = max_wg_z;
+            base.max_compute_invocations_per_workgroup = max_wg_inv;
+            base.max_compute_workgroups_per_dimension = max_wg_dim;
+            base
+        };
+
+        #[cfg(not(all(not(target_arch = "wasm32"), feature = "path-trace")))]
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("motion-sdk"),

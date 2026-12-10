@@ -34,6 +34,10 @@ export default defineConfig({
     target: "es2022",
     chunkSizeWarningLimit: 4096,
     // The WebXR demo (xr.html) is its own page so the playground never loads the XR bundles.
-    rollupOptions: { input: { main: fileURLToPath(new URL("index.html", import.meta.url)), xr: fileURLToPath(new URL("xr.html", import.meta.url)) } },
+    rollupOptions: { input: { 
+      main: fileURLToPath(new URL("index.html", import.meta.url)), 
+      xr: fileURLToPath(new URL("xr.html", import.meta.url)),
+      "vr-panoramas": fileURLToPath(new URL("vr-panoramas.html", import.meta.url))
+    } },
   },
 });
