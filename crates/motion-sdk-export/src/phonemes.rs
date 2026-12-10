@@ -219,8 +219,8 @@ fn glide(p: &str) -> Option<(&'static str, &'static str, f64)> {
 /// upper lip protrusion in French", Phonetica 30:41-55).
 fn timing(v: Viseme, vowel: bool) -> (f32, f32, f32) {
     match v {
-        Viseme::A => (0.02, 0.05, 0.06),
-        Viseme::G => (0.02, 0.06, 0.06),
+        Viseme::A => (0.0, 0.035, 0.06),
+        Viseme::G => (0.01, 0.06, 0.06),
         Viseme::E | Viseme::F => (0.04, 0.15, 0.1),
         Viseme::X => (LEAD, ATTACK, RELEASE),
         _ if vowel => (0.03, 0.07, 0.09),

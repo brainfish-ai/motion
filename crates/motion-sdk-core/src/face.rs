@@ -136,6 +136,16 @@ fn dominance(v: Viseme) -> (f32, f32) {
 /// The jaw moves more slowly than the lips (JALI, Edwards et al. 2016).
 const JAW_SLOW: f32 = 1.4;
 
+/// How much a viseme crowds out the others as it comes near: the lips must
+/// meet for M/B/P and touch the teeth for F/V however short the sound.
+fn crowd(v: Viseme) -> f32 {
+    match v {
+        Viseme::A => 0.9,
+        Viseme::G => 0.75,
+        _ => 0.0,
+    }
+}
+
 /// One track's cues on their way to curves.
 struct Bake<'a> {
     cues: &'a [Shaped],
@@ -219,7 +229,7 @@ impl Bake<'_> {
     }
 
     /// Every cue pulls the mouth toward its target with a dominance that is
-    /// full over its own stretch and falls off as `exp(-d²)` before it (in
+    /// full over its own stretch and falls off as `exp(-d)` before it (in
     /// units of its attack) and after it (of its release); the mouth is the
     /// dominance-weighted mean (Cohen and Massaro 1993). Rounding cues with
     /// a long attack therefore round the consonants before them, and lips
@@ -229,7 +239,7 @@ impl Bake<'_> {
         let ends: Vec<f64> = (0..cues.len())
             .map(|k| cues.get(k + 1).map_or(f64::INFINITY, |c| c.at))
             .collect();
-        let reach = |w: f32| (3.0 * JAW_SLOW * w) as f64;
+        let reach = |w: f32| (6.0 * JAW_SLOW * w) as f64;
         let pre = cues.iter().map(|c| reach(c.attack)).fold(0.0, f64::max);
         let post = cues.iter().map(|c| reach(c.release)).fold(0.0, f64::max);
         // Distance outside cue `k`'s stretch in units of its attack or
@@ -254,12 +264,14 @@ impl Bake<'_> {
                 lo += 1;
             }
             let mut hi = lo;
-            // Lips about to close crowd out every other shape, so they meet.
+            // Lips about to close (or touch the teeth) crowd out the other
+            // shapes, so they get there.
             let mut seal = 0.0f32;
             while hi < cues.len() && cues[hi].at - pre <= s {
-                if cues[hi].v == Viseme::A {
+                let c = crowd(cues[hi].v);
+                if c > 0.0 {
                     if let Some(x) = outside(hi, s, 0.5) {
-                        seal = seal.max((-x * x).exp());
+                        seal = seal.max(c * (-x * x).exp());
                     }
                 }
                 hi += 1;
@@ -268,21 +280,21 @@ impl Bake<'_> {
             let (mut den, mut jaw, mut jaw_den) = (0.0f32, 0.0f32, 0.0f32);
             for k in lo..hi {
                 let (lips, chin) = dominance(cues[k].v);
-                let give = if cues[k].v == Viseme::A {
+                let give = if crowd(cues[k].v) > 0.0 {
                     1.0
                 } else {
-                    1.0 - 0.9 * seal
+                    1.0 - seal
                 };
                 let row = &self.targets[k * n..(k + 1) * n];
                 if let Some(x) = outside(k, s, 1.0) {
-                    let d = lips * (-x * x).exp() * give;
+                    let d = lips * (-x).exp() * give;
                     den += d;
                     for (c, t) in row.iter().enumerate() {
                         num[c] += d * t;
                     }
                 }
                 if let (Some(j), Some(x)) = (jaw_open, outside(k, s, JAW_SLOW)) {
-                    let d = chin * (-x * x).exp() * give;
+                    let d = chin * (-x).exp() * give;
                     jaw_den += d;
                     jaw += d * row[j];
                 }
@@ -853,7 +865,10 @@ impl Life {
                 .iter()
                 .map(|&(t, w, rise)| {
                     let side = 2.0 * rng.next() - 1.0;
-                    (t, sp.nod * w, sp.brows * rise, side, sp.cheeks * w)
+                    // Brows mark the most prominent words a little even
+                    // on flat pitch (Granström and House 2005).
+                    let lift = rise.max(if w >= 0.8 { 0.3 * w } else { 0.0 });
+                    (t, sp.nod * w, sp.brows * lift, side, sp.cheeks * w)
                 })
                 .collect();
             // Slow drift: two waves per axis, whole cycles per loop when
@@ -1566,7 +1581,7 @@ mod tests {
         // The jaw follows the cue's own jaw, apart from the lips.
         e.evaluate_into(1.2, &mut out);
         let jaw = morph(&out, "hero", &e, "jawOpen");
-        assert!((jaw - 0.4).abs() < 0.08, "cue jaw: {jaw}");
+        assert!((0.3..0.45).contains(&jaw), "cue jaw: {jaw}");
         let mut blend = s.clone();
         blend
             .timeline
