@@ -151,7 +151,8 @@ fn dfs(
 fn check_types(graph: &ShaderGraph, id: &str, node: &ShaderNode, path: &str, report: &mut Report) {
     fn chk(graph: &ShaderGraph, id: &str, r: &str, t: u8, path: &str, report: &mut Report) {
         if let Some(n) = graph.nodes.get(r) {
-            if type_of(n) != t {
+            let actual = type_of(n);
+            if actual != t && !(t == V3 && actual == V4) && !(t == V2 && actual == V3) {
                 report.error(
                     "shader_graph_type_mismatch",
                     path.to_string() + "/nodes/" + id,
