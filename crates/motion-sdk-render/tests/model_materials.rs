@@ -545,3 +545,58 @@ fn external_images_load_through_the_resolver() {
     let img = r.render(0.0, RenderOptions::new(SIZE, SIZE)).unwrap();
     assert!(is_white(at(&img, 0.0, 0.0)), "{:?}", at(&img, 0.0, 0.0));
 }
+
+/// Root motion carries a model drawn with several materials as one: the
+/// mannequin's orange body and purple joints are separate draws.
+#[cfg(feature = "humanoid")]
+#[test]
+fn root_motion_moves_every_material() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/assets/characters/mannequin.glb"
+    );
+    let bytes = std::fs::read(path).unwrap();
+    let s: Scene = serde_json::from_value(json!({
+        "camera": {"position": [0, 0.9, 6], "target": [0, 0.9, 0], "fov": 40},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "post": {"vignette": 0, "grain": 0, "bloom": 0},
+        "nodes": {"walker": {
+            "transform": {"position": [-1, 0, 0], "rotation": [0, 90, 0]},
+            "mesh": {"geometry": {"model": {"src": "mannequin.glb",
+                "animation": {"clip": "library:walk"}}}}
+        }}
+    }))
+    .unwrap();
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    r.load_model(&s, "mannequin.glb", &bytes).unwrap();
+    // Mean x of the orange and of the purple pixels.
+    let mut centres = |t: f64| {
+        let img = r.render(t, RenderOptions::new(240, 135)).unwrap();
+        let mut sum = [(0.0f32, 0u32); 2];
+        for y in 0..img.height {
+            for x in 0..img.width {
+                let [r, g, b, _] = img.pixel(x, y);
+                let k = if r > 120 && g > 40 && b < 40 {
+                    0
+                } else if b > 90 && r > 50 && g < r && g < b {
+                    1
+                } else {
+                    continue;
+                };
+                sum[k].0 += x as f32;
+                sum[k].1 += 1;
+            }
+        }
+        assert!(sum.iter().all(|s| s.1 > 20), "{sum:?}");
+        sum.map(|(x, n)| x / n as f32)
+    };
+    let (a, b) = (centres(0.0), centres(2.0));
+    let (body, joints) = (b[0] - a[0], b[1] - a[1]);
+    assert!(body > 20.0, "the walker should travel: {body} px");
+    assert!(
+        (body - joints).abs() < 6.0,
+        "body moved {body} px, joints {joints} px"
+    );
+}

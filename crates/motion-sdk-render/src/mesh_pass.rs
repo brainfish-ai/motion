@@ -4140,7 +4140,7 @@ impl MeshPass {
                 #[cfg(feature = "humanoid")]
                 let model = match self
                     .root_motion
-                    .then(|| self.root_offset(item.mesh))
+                    .then(|| self.root_offset(item.node))
                     .flatten()
                 {
                     Some(r) => world * *local * Mat4::from_translation(r),

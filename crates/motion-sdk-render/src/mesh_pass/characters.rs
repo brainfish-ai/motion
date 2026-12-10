@@ -332,15 +332,15 @@ impl MeshPass {
         }
     }
 
-    /// This frame's root-motion offset of deforming mesh `mesh`, if any.
+    /// This frame's root-motion offset of scene node `node`'s clip, if any:
+    /// by node, so every material group of a split model moves with it.
     #[cfg(feature = "humanoid")]
-    pub(super) fn root_offset(&self, mesh: u32) -> Option<Vec3> {
-        self.deforms
-            .iter()
-            .find(|d| d.mesh == mesh)
-            .and_then(|d| match &d.kind {
-                DeformKind::Clip { root, .. } if *root != Vec3::ZERO => Some(*root),
-                _ => None,
-            })
+    pub(super) fn root_offset(&self, node: u32) -> Option<Vec3> {
+        self.deforms.iter().find_map(|d| match &d.kind {
+            DeformKind::Clip { node: n, root, .. } if *n == node && *root != Vec3::ZERO => {
+                Some(*root)
+            }
+            _ => None,
+        })
     }
 }
