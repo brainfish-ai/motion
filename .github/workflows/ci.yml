@@ -124,7 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install software Vulkan (mesa lavapipe) in the background
         run: |
-          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (scripts/ci-apt-install.sh mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       # Same tests, same debug assertions and overflow checks; dependencies
       # (cached) and the spec crate are built with light optimisation, so the
       # spec's patch-streaming test over every example takes ~18 s, not ~90 s.
@@ -152,10 +152,10 @@ jobs:
         run: cargo nextest run --workspace --locked --no-run
       - name: Wait for lavapipe
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
           cat "$RUNNER_TEMP/apt.log"
-          # If the background install failed or hung, try once more in the foreground.
-          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; }
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
       # nextest runs every test binary's tests in parallel (cargo test runs the
       # binaries one after another).
       - run: cargo nextest run --workspace --locked --no-fail-fast --partition hash:${{ matrix.partition }}/3
@@ -199,7 +199,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install software Vulkan (mesa lavapipe) in the background
         run: |
-          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (scripts/ci-apt-install.sh mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -210,9 +210,10 @@ jobs:
         run: cargo test -p motion-sdk-render --features path-trace --test path_trace_smoke --locked --no-run
       - name: Wait for lavapipe
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
           cat "$RUNNER_TEMP/apt.log"
-          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; }
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
       - name: Test path tracing on lavapipe
         run: cargo test -p motion-sdk-render --features path-trace --test path_trace_smoke --locked -- --nocapture
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -244,9 +245,8 @@ jobs:
       # ffmpeg (needed only by the renders and ffprobe).
       - name: Install nasm, software Vulkan and ffmpeg in the background
         run: |
-          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq \
-            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends nasm && touch "$RUNNER_TEMP/nasm.done" \
-            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (scripts/ci-apt-install.sh nasm && touch "$RUNNER_TEMP/nasm.done" \
+            && scripts/ci-apt-install.sh mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -263,15 +263,15 @@ jobs:
         run: npm ci
       - name: Wait for nasm
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
           test -f "$RUNNER_TEMP/nasm.done" || { cat "$RUNNER_TEMP/apt.log"; exit 1; }
       - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
       - name: Wait for lavapipe and ffmpeg
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
-          tail -n 20 "$RUNNER_TEMP/apt.log"
-          # If the background install failed or hung, try once more in the foreground.
-          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; }
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
       - name: Export the viral loop as MP4 (OpenH264), failing on a loop seam
         if: matrix.part == 'viral loop mp4'
         run: |
@@ -329,9 +329,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install nasm, software Vulkan and ffmpeg in the background
         run: |
-          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq \
-            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends nasm && touch "$RUNNER_TEMP/nasm.done" \
-            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (scripts/ci-apt-install.sh nasm && touch "$RUNNER_TEMP/nasm.done" \
+            && scripts/ci-apt-install.sh mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -341,14 +340,15 @@ jobs:
           save-if: false
       - name: Wait for nasm
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
           test -f "$RUNNER_TEMP/nasm.done" || { cat "$RUNNER_TEMP/apt.log"; exit 1; }
       - run: cargo test --release -p motion-sdk-cli --test characters --locked --no-run
       - name: Wait for lavapipe and ffmpeg
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
-          tail -n 20 "$RUNNER_TEMP/apt.log"
-          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; }
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
       - name: Characters are visible and move
         run: cargo test --release -p motion-sdk-cli --test characters --locked -- --ignored --nocapture
       - name: Export the film
