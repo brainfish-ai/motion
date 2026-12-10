@@ -441,7 +441,8 @@ pub fn generated_image(src: &str) -> Option<Image> {
     }
 }
 
-/// Generate one map of a material `finish` (`finish:<channel>:<json>`).
+/// Generate one map of a material `finish` (`finish:<channel>:<json>`, or
+/// `finish:<channel>:wet<pct>:<json>` for wet puddles).
 /// The three maps of a finish come from one generation, kept for the next
 /// call.
 #[cfg(feature = "film")]
@@ -450,16 +451,19 @@ pub fn finish_image(src: &str) -> Option<Image> {
     use motion_sdk_spec::Finish;
     use std::cell::RefCell;
     thread_local! {
-        static LAST: RefCell<Option<(Finish, FinishMaps)>> = const { RefCell::new(None) };
+        static LAST: RefCell<Option<(Finish, f32, FinishMaps)>> = const { RefCell::new(None) };
     }
-    let (finish, channel) = Finish::parse_src(src)?.ok()?;
+    let (finish, channel, wet) = Finish::parse_src(src)?.ok()?;
     LAST.with(|last| {
         let mut last = last.borrow_mut();
-        if last.as_ref().is_none_or(|(f, _)| *f != finish) {
-            let maps = finish.maps(MAP_SIZE)?;
-            *last = Some((finish, maps));
+        if last
+            .as_ref()
+            .is_none_or(|(f, w, _)| *f != finish || *w != wet)
+        {
+            let maps = finish.maps(MAP_SIZE, wet)?;
+            *last = Some((finish, wet, maps));
         }
-        let (_, maps) = last.as_ref()?;
+        let (_, _, maps) = last.as_ref()?;
         Some(Image {
             width: maps.size,
             height: maps.size,

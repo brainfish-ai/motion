@@ -1550,7 +1550,9 @@ export interface FinishOptions {
   color?: Color | null;
   /**
    * Share of the surface under standing water, 0 to 1 (asphalt and
-   * stone): smooth, dark patches that reflect in broken pieces.
+   * stone): smooth, dark patches that reflect in broken pieces once
+   * the material is wet (rain `wet`), and faint damp patches while
+   * it is dry.
    *
    * Range: min 0, max 1.
    */

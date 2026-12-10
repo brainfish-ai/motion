@@ -938,6 +938,17 @@ fn weather_nodes(id: &str, w: &Weather) -> Vec<(&'static str, Node)> {
     }
 }
 
+/// How wet a rain-darkened copy (`<name>_wet<pct>`) is, 0 to 1; 0 for any
+/// other material.
+pub(crate) fn wet_amount(material: &str) -> f32 {
+    match wet_source(material) {
+        Some(name) => material[name.len() + 4..]
+            .parse::<f32>()
+            .map_or(0.0, |p| (p / 100.0).min(1.0)),
+        None => 0.0,
+    }
+}
+
 /// The material a rain-darkened copy (`<name>_wet<pct>`) was made from.
 pub(crate) fn wet_source(material: &str) -> Option<&str> {
     let (name, pct) = material.rsplit_once("_wet")?;

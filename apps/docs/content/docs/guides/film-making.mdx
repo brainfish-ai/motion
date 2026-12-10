@@ -34,7 +34,7 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 
 **Wet the ground, not the walls.** Rain `wet` darkens and glosses surfaces that face the sky; walls and undersides stay dry. A glossy lacquer on bumpy walls glitters with single-pixel specks: `wet_surfaces: "all"` is reported as `wet_everywhere`, and `--render` counts the specks as `sparkles` (more than 250 per megapixel in a frame), comparing each frame with a fully rough copy of the scene so lit windows and grass blades don't count. Aim `wet_target` at the ground group when the weather node's parent holds the whole set.
 
-**Make wet roads wet asphalt.** A perfectly smooth dark road becomes a black mirror. Use `finish: { asphalt: { puddles: 0.35 } }`: rough tarmac with smooth puddles that break reflections into pieces.
+**Make wet roads wet asphalt.** A perfectly smooth dark road becomes a black mirror. Use `finish: { asphalt: { puddles: 0.35 } }`: rough tarmac with smooth puddles that break reflections into pieces. The puddles stand only where rain `wet` reaches; a dry road keeps faint damp stains instead.
 
 ## The Edit
 

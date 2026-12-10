@@ -2312,7 +2312,7 @@
           "description": "Main colour: bricks, plaster, stones, boards, bark, tar, snow,\nblades or deep water. Default per finish."
         },
         "puddles": {
-          "description": "Share of the surface under standing water, 0 to 1 (asphalt and\nstone): smooth, dark patches that reflect in broken pieces.",
+          "description": "Share of the surface under standing water, 0 to 1 (asphalt and\nstone): smooth, dark patches that reflect in broken pieces once\nthe material is wet (rain `wet`), and faint damp patches while\nit is dry.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,

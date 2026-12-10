@@ -67,7 +67,9 @@ pub struct FinishOptions {
     #[schemars(range(min = 0.0, max = 2.0))]
     pub bump: Option<f32>,
     /// Share of the surface under standing water, 0 to 1 (asphalt and
-    /// stone): smooth, dark patches that reflect in broken pieces.
+    /// stone): smooth, dark patches that reflect in broken pieces once
+    /// the material is wet (rain `wet`), and faint damp patches while
+    /// it is dry.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub puddles: Option<f32>,
@@ -198,41 +200,70 @@ impl Finish {
         }
     }
 
-    /// The `src` of one generated map.
-    pub fn src(&self, c: Channel) -> String {
+    /// How wet the maps of a material this wet are drawn, in percent:
+    /// only puddles change with it, between 10% (dry) and 60% (standing
+    /// water), in steps of 5 so near-equal wetness shares maps.
+    fn wet_pct(&self, wet: f32) -> u32 {
+        let puddles = self.options().puddles.unwrap_or(0.0) > 0.0
+            && matches!(self, Finish::Asphalt(_) | Finish::Stone(_));
+        if !puddles || wet <= 0.1 {
+            return 0;
+        }
+        ((wet.min(0.6) * 20.0).round() * 5.0) as u32
+    }
+
+    /// The `src` of one generated map for a material `wet` (0 to 1) wet.
+    pub fn src(&self, c: Channel, wet: f32) -> String {
         let json = serde_json::to_string(self).unwrap_or_default();
-        format!("finish:{}:{json}", c.name())
+        match self.wet_pct(wet) {
+            0 => format!("finish:{}:{json}", c.name()),
+            pct => format!("finish:{}:wet{pct}:{json}", c.name()),
+        }
     }
 
     /// Scene texture name of one map (shared by identical finishes).
-    pub fn texture_name(&self, c: Channel) -> String {
+    pub fn texture_name(&self, c: Channel, wet: f32) -> String {
         let json = serde_json::to_string(self).unwrap_or_default();
         let mut h: u32 = 0x811c_9dc5;
         for b in json.bytes() {
             h = (h ^ b as u32).wrapping_mul(0x0100_0193);
         }
-        format!("finish_{}_{h:08x}_{}", self.name(), c.name())
+        let wet = match self.wet_pct(wet) {
+            0 => String::new(),
+            pct => format!("_wet{pct}"),
+        };
+        format!("finish_{}_{h:08x}{wet}_{}", self.name(), c.name())
     }
 
-    /// `None` when `src` is not a finish map; `Some(Err)` explains a bad one.
-    pub fn parse_src(src: &str) -> Option<Result<(Finish, Channel), String>> {
+    /// `None` when `src` is not a finish map; `Some(Err)` explains a bad
+    /// one. Returns the finish, the map and how wet it is drawn (0 to 1).
+    pub fn parse_src(src: &str) -> Option<Result<(Finish, Channel, f32), String>> {
         let rest = src.trim().strip_prefix("finish:")?;
-        let (c, json) = rest.split_once(':')?;
+        let (c, mut json) = rest.split_once(':')?;
         let c = match c {
             "albedo" => Channel::Albedo,
             "normal" => Channel::Normal,
             "rough" => Channel::Rough,
             other => return Some(Err(format!("unknown finish map `{other}`"))),
         };
+        let mut wet = 0.0;
+        if let Some((pct, rest)) = json.strip_prefix("wet").and_then(|r| r.split_once(':')) {
+            match pct.parse::<u32>() {
+                Ok(p) if p <= 100 => wet = p as f32 / 100.0,
+                _ => return Some(Err(format!("bad finish wetness `wet{pct}`"))),
+            }
+            json = rest;
+        }
         Some(
             serde_json::from_str::<Finish>(json)
-                .map(|f| (f, c))
+                .map(|f| (f, c, wet))
                 .map_err(|e| format!("bad finish: {e}")),
         )
     }
 
-    /// Generate the maps (`None` for water, which needs none).
-    pub fn maps(&self, size: u32) -> Option<FinishMaps> {
+    /// Generate the maps for a material `wet` (0 to 1) wet; `None` for
+    /// water, which needs none.
+    pub fn maps(&self, size: u32, wet: f32) -> Option<FinishMaps> {
         if matches!(self, Finish::Water(_)) {
             return None;
         }
@@ -254,7 +285,16 @@ impl Finish {
         }
         if let Some(p) = self.options().puddles.filter(|p| *p > 0.0) {
             if matches!(self, Finish::Asphalt(_) | Finish::Stone(_)) {
-                flood(n, p.min(1.0), seed, &mut height, &mut color, &mut rough);
+                let wet = self.wet_pct(wet) as f32 / 100.0;
+                flood(
+                    n,
+                    p.min(1.0),
+                    wet,
+                    seed,
+                    &mut height,
+                    &mut color,
+                    &mut rough,
+                );
             }
         }
         let strength = look.relief * self.options().bump.unwrap_or(1.0).clamp(0.0, 2.0);
@@ -471,11 +511,14 @@ fn cells(u: f32, v: f32, g: i32, seed: u32) -> (f32, f32, f32) {
     (d1, d2, id)
 }
 
-/// Standing water over the lowest-lying `share` of a low-frequency field:
-/// flat, darker, near-mirror patches with soft shores.
+/// Water over the lowest-lying `share` of a low-frequency field. Wet, it
+/// stands in flat, darker, near-mirror patches with soft shores; dry, the
+/// hollows are only a little darker, keeping their grain and roughness,
+/// so a dry road shows damp stains rather than smooth blotches.
 fn flood(
     n: usize,
     share: f32,
+    wet: f32,
     seed: u32,
     height: &mut [f32],
     color: &mut [[f32; 3]],
@@ -495,14 +538,18 @@ fn flood(
     let level = sorted[((share * (n * n - 1) as f32) as usize).min(n * n - 1)];
     let mean = height.iter().sum::<f32>() / height.len() as f32;
     let surface = mean - 0.05;
+    let standing = smoothstep(0.1, 0.6, wet);
+    let dark = 0.06 + 0.39 * standing;
+    let gloss = 1.0 + (0.04 - 1.0) * standing;
+    let shore = 0.02 + 0.08 * (1.0 - standing);
     for i in 0..n * n {
-        let w = smoothstep(level + 0.02, level - 0.01, field[i]);
+        let w = smoothstep(level + shore, level - 0.01, field[i]);
         if w <= 0.0 {
             continue;
         }
-        height[i] += (surface - height[i]) * w;
-        color[i] = color[i].map(|c| c * (1.0 - 0.45 * w));
-        rough[i] += (0.04 - rough[i]) * w;
+        height[i] += (surface - height[i]) * w * standing;
+        color[i] = color[i].map(|c| c * (1.0 - dark * w));
+        rough[i] += (gloss.min(rough[i]) - rough[i]) * w;
     }
 }
 
@@ -516,8 +563,9 @@ pub fn expand(scene: &mut Scene) {
         textures,
         ..
     } = scene;
-    for m in materials.values_mut() {
+    for (name, m) in materials.iter_mut() {
         let Some(f) = m.finish.clone() else { continue };
+        let wet = crate::film::wet_amount(name).max(m.wet.unwrap_or(0.0));
         if let Finish::Water(_) = f {
             let look = f.look();
             m.water.get_or_insert_with(|| Water {
@@ -535,9 +583,9 @@ pub fn expand(scene: &mut Scene) {
             if slot.is_none() {
                 let texture = crate::staging::place(
                     textures,
-                    &f.texture_name(c),
+                    &f.texture_name(c, wet),
                     Texture {
-                        src: f.src(c),
+                        src: f.src(c, wet),
                         size: None,
                     },
                 );
@@ -570,7 +618,7 @@ mod tests {
             "brick", "stucco", "stone", "planks", "bark", "asphalt", "snow", "grass",
         ] {
             let f = finish(&format!("{{\"{k}\": {{}}}}"));
-            let m = f.maps(64).unwrap();
+            let m = f.maps(64, 0.0).unwrap();
             assert_eq!(m.albedo.len(), 64 * 64 * 4, "{k}");
             assert!(
                 m.normal.chunks(4).all(|p| p[2] > 128),
@@ -590,37 +638,97 @@ mod tests {
                 );
             }
         }
-        assert!(finish(r#"{"water": {}}"#).maps(64).is_none());
+        assert!(finish(r#"{"water": {}}"#).maps(64, 0.0).is_none());
     }
 
     #[test]
     fn same_seed_same_pixels_and_seed_changes_them() {
-        let a = finish(r#"{"stone": {"seed": 3}}"#).maps(32).unwrap();
-        let b = finish(r#"{"stone": {"seed": 3}}"#).maps(32).unwrap();
-        let c = finish(r#"{"stone": {"seed": 4}}"#).maps(32).unwrap();
+        let a = finish(r#"{"stone": {"seed": 3}}"#).maps(32, 0.0).unwrap();
+        let b = finish(r#"{"stone": {"seed": 3}}"#).maps(32, 0.0).unwrap();
+        let c = finish(r#"{"stone": {"seed": 4}}"#).maps(32, 0.0).unwrap();
         assert_eq!(a.albedo, b.albedo);
         assert_ne!(a.albedo, c.albedo);
     }
 
     #[test]
     fn puddles_cover_about_the_share_asked_for() {
-        let m = finish(r#"{"asphalt": {"puddles": 0.3}}"#)
-            .maps(128)
-            .unwrap();
+        let f = finish(r#"{"asphalt": {"puddles": 0.3}}"#);
+        let m = f.maps(128, 0.8).unwrap();
         let wet = m.rough.chunks(4).filter(|p| p[1] < 40).count() as f32 / (128.0 * 128.0);
         assert!((0.2..0.4).contains(&wet), "{wet}");
-        let dry = finish(r#"{"asphalt": {}}"#).maps(128).unwrap();
-        assert!(dry.rough.chunks(4).all(|p| p[1] > 100));
+        let none = finish(r#"{"asphalt": {}}"#).maps(128, 0.8).unwrap();
+        assert!(none.rough.chunks(4).all(|p| p[1] > 100));
+    }
+
+    #[test]
+    fn dry_puddles_are_only_damp() {
+        let f = finish(r#"{"asphalt": {"puddles": 0.3}}"#);
+        let plain = finish(r#"{"asphalt": {}}"#).maps(128, 0.0).unwrap();
+        let dry = f.maps(128, 0.0).unwrap();
+        let wet = f.maps(128, 0.8).unwrap();
+        assert!(
+            dry.rough.chunks(4).all(|p| p[1] >= 170),
+            "no mirror patches"
+        );
+        let darkest = |m: &FinishMaps| {
+            m.albedo
+                .chunks(4)
+                .zip(plain.albedo.chunks(4))
+                .map(|(a, b)| b[1] as f32 / a[1].max(1) as f32)
+                .fold(0.0f32, f32::max)
+        };
+        assert!(darkest(&dry) < 1.2, "dry {}", darkest(&dry));
+        assert!(darkest(&wet) > 1.6, "wet {}", darkest(&wet));
+        let pools: Vec<usize> = (0..128 * 128)
+            .filter(|i| wet.rough[i * 4 + 1] < 40)
+            .collect();
+        let tilt = |m: &FinishMaps| {
+            let t = |v: u8| (v as f32 - 127.5).abs();
+            pools
+                .iter()
+                .map(|i| t(m.normal[i * 4]) + t(m.normal[i * 4 + 1]))
+                .sum::<f32>()
+        };
+        assert!(
+            tilt(&wet) * 2.0 < tilt(&dry),
+            "{} {}",
+            tilt(&wet),
+            tilt(&dry)
+        );
+        assert_eq!(
+            f.texture_name(Channel::Rough, 0.0),
+            f.texture_name(Channel::Rough, 0.04)
+        );
+        assert_ne!(
+            f.texture_name(Channel::Rough, 0.0),
+            f.texture_name(Channel::Rough, 0.8)
+        );
+        let plain = finish(r#"{"brick": {}}"#);
+        assert_eq!(
+            plain.src(Channel::Albedo, 0.8),
+            plain.src(Channel::Albedo, 0.0)
+        );
     }
 
     #[test]
     fn src_round_trips() {
         let f = finish(r##"{"brick": {"color": "#aa5533", "seed": 2}}"##);
-        let src = f.src(Channel::Normal);
+        let src = f.src(Channel::Normal, 0.0);
         assert_eq!(
             Finish::parse_src(&src).unwrap().unwrap(),
-            (f, Channel::Normal)
+            (f, Channel::Normal, 0.0)
         );
+        let f = finish(r#"{"asphalt": {"puddles": 0.25}}"#);
+        let src = f.src(Channel::Rough, 0.6);
+        assert!(src.starts_with("finish:rough:wet60:{"), "{src}");
+        assert_eq!(f.src(Channel::Rough, 0.9), src);
+        assert_eq!(
+            Finish::parse_src(&src).unwrap().unwrap(),
+            (f, Channel::Rough, 0.6)
+        );
+        assert!(Finish::parse_src("finish:rough:wet300:{\"asphalt\":{}}")
+            .unwrap()
+            .is_err());
         assert!(Finish::parse_src("paper(0.2)").is_none());
         assert!(Finish::parse_src("finish:albedo:{\"tiles\":{}}")
             .unwrap()
