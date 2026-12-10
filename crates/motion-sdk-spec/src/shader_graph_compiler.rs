@@ -15,8 +15,8 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
         report.error(
             "shader_graph_empty",
             path.to_string() + "/nodes",
-            "needs output".to_string(),
-            "add output".to_string(),
+            "empty",
+            "add out",
         );
         return;
     }
@@ -24,8 +24,8 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
         report.error(
             "shader_graph_no_output",
             path.to_string() + "/nodes",
-            "needs 'out'".to_string(),
-            "add 'out'".to_string(),
+            "no out",
+            "add out",
         );
         return;
     }
@@ -33,36 +33,30 @@ pub fn validate_shader_graph(graph: &ShaderGraph, path: &str, report: &mut Repor
         report.error(
             "shader_graph_out_not_output",
             path.to_string() + "/nodes/out",
-            "'out' wrong type".to_string(),
-            "make output".to_string(),
+            "bad type",
+            "use output",
         );
     }
-
-    // Check dangling refs
     for (id, node) in &graph.nodes {
         for r in refs(node) {
             if !graph.nodes.contains_key(&r) {
                 report.error(
                     "shader_graph_dangling_ref",
                     path.to_string() + "/nodes/" + id,
-                    "missing ref".to_string(),
-                    "add node".to_string(),
+                    "bad ref",
+                    "add node",
                 );
             }
         }
     }
-
-    // Cycle check
     if has_cycle(graph) {
         report.error(
             "shader_graph_cycle",
             path.to_string() + "/nodes",
-            "cycle detected".to_string(),
-            "remove cycle".to_string(),
+            "cycle",
+            "remove",
         );
     }
-
-    // Type check (compact)
     for (id, node) in &graph.nodes {
         check_types(graph, id, node, path, report);
     }
@@ -153,12 +147,12 @@ fn dfs(
 fn check_types(graph: &ShaderGraph, id: &str, node: &ShaderNode, path: &str, report: &mut Report) {
     fn chk(graph: &ShaderGraph, id: &str, r: &str, t: u8, path: &str, report: &mut Report) {
         if let Some(n) = graph.nodes.get(r) {
-            if type_of(n) != t && !(t == V3 && type_of(n) == V4) && !(t == V2 && type_of(n) == V3) {
+            if type_of(n) != t {
                 report.error(
                     "shader_graph_type_mismatch",
                     path.to_string() + "/nodes/" + id,
-                    "type".to_string(),
-                    "fix".to_string(),
+                    "type",
+                    "fix",
                 );
             }
         }
