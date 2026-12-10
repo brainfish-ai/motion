@@ -60,6 +60,10 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 
 **Focus on the subject.** Depth of field focused well past or in front of the subject (by more than 30% of its distance, and at least 0.75 m) blurs the one thing the shot is about (`dof_misses_subject`). Point `dof.focus` at an empty and key it on the cuts.
 
+## Props
+
+**Model glowing props as one surface.** A glowing shape built from overlapping primitives (two spheres and a box for a heart) shows every seam: each part's `glow` rim brightens toward its own outline, so the crease where the surfaces cross lights up. Build it as one mesh instead: blend the shapes with `sdUnion` and mesh them with `surfaceNets` from `@motion-sdk/scene/model`, then put `modelGeometry(...)` in a prefab so every take shares one copy. The lint reports `parts_intersect` for sibling parts in one rim-glowing material that keep their places and cut through each other. Lit parts that cross (an arm into a body) read as joints and aren't flagged.
+
 ## Performance
 
 **Walk, don't glide.** A character that travels more than 0.6 m at walking pace with nothing in it swinging or stepping glides (`glide`). A vertical bob alone isn't a walk: give it legs or feet that swing and plant in time with the travel and arms that counter-swing. See [Walk Cycle](/docs/guides/walk-cycle).
@@ -72,6 +76,7 @@ Fix every issue, or say in the shot's `note` why it stays. Then look at the fram
 | Untextured boxes and cones | material `finish` | `finish_option_ignored` |
 | No contact shadows | `contact_shadow` | |
 | Walls lit evenly, with no dark creases | `post.occlusion` | |
+| Seams on a glowing prop made of primitives | one `model` mesh from the modelling kit | `parts_intersect` |
 | Lamps without pools | `practical: { lamp }` | |
 | A glowing prop that lights nothing | `practical: { glow }` | `practical_without_emissive` |
 | Flat dawn, no rim or long shadows | one shadow-casting key per set | `no_shadow_key` |

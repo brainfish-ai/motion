@@ -324,8 +324,9 @@ fn base_color(scene: &Scene, node: &Node) -> Color {
 }
 
 /// Local axis-aligned box of a node's own content (not its children).
-/// Text is estimated from its size and character count; models and
-/// particles count as points.
+/// Text is estimated from its size and character count; inline (`data:`)
+/// models are read from their accessors; other models and particles count
+/// as points.
 pub fn local_bounds(node: &Node) -> Option<[Vec3; 2]> {
     if let Some(mesh) = &node.mesh {
         let b = |x: f32, y: f32, z: f32| Some([Vec3::new(-x, -y, -z), Vec3::new(x, y, z)]);
@@ -352,7 +353,7 @@ pub fn local_bounds(node: &Node) -> Option<[Vec3; 2]> {
                 Vec3::new(t.size[0] / 2.0, t.height, t.size[1] / 2.0),
             ]),
             Geometry::Shape(s) => shape_bounds(s),
-            Geometry::Model(_) => None,
+            Geometry::Model(m) => crate::glb::model_bounds(m),
         };
     }
     if let Some(text) = &node.text {
