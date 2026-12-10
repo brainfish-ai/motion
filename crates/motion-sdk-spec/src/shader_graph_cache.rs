@@ -3,7 +3,10 @@
 use crate::{Material, Scene};
 
 #[cfg(feature = "authoring")]
-use crate::shader_graph_compiler::{compile_glsl, compile_wgsl};
+use crate::shader_graph_compiler::compile_wgsl;
+
+#[cfg(all(feature = "authoring", feature = "webgl"))]
+use crate::shader_graph_compiler::compile_glsl;
 
 /// Compile all shader graphs in a scene and populate their cached code fields.
 /// This runs at authoring/export time to prepare scenes for the player.
@@ -24,6 +27,7 @@ pub fn compile_material_shader_graph(material: &mut Material) {
                 graph._wgsl = Some(wgsl);
             }
         }
+        #[cfg(feature = "webgl")]
         if graph._glsl.is_none() {
             if let Ok(glsl) = compile_glsl(graph) {
                 graph._glsl = Some(glsl);

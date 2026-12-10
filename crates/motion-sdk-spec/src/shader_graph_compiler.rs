@@ -249,6 +249,7 @@ pub fn compile_wgsl(graph: &ShaderGraph) -> Result<String, String> {
     compile(graph, true)
 }
 
+#[cfg(feature = "webgl")]
 pub fn compile_glsl(graph: &ShaderGraph) -> Result<String, String> {
     compile(graph, false)
 }
@@ -332,9 +333,12 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
                 code.push_str("clamp(n_");
                 code.push_str(value);
                 code.push(',');
-                code.push_str(&min.to_string());
+                ryu::Buffer::new()
+                    .format(*min)
+                    .clone_into(&mut String::new());
+                code.push_str(ryu::Buffer::new().format(*min));
                 code.push(',');
-                code.push_str(&max.to_string());
+                code.push_str(ryu::Buffer::new().format(*max));
                 code.push(')');
             }
             MathOp::Sin { value } => {
@@ -349,19 +353,19 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
                 to_min,
                 to_max,
             } => {
-                code.push_str(&to_min.to_string());
+                code.push_str(ryu::Buffer::new().format(*to_min));
                 code.push_str("+(");
-                code.push_str(&to_max.to_string());
+                code.push_str(ryu::Buffer::new().format(*to_max));
                 code.push('-');
-                code.push_str(&to_min.to_string());
+                code.push_str(ryu::Buffer::new().format(*to_min));
                 code.push_str(")*(n_");
                 code.push_str(value);
                 code.push('-');
-                code.push_str(&from_min.to_string());
+                code.push_str(ryu::Buffer::new().format(*from_min));
                 code.push_str(")/(");
-                code.push_str(&from_max.to_string());
+                code.push_str(ryu::Buffer::new().format(*from_max));
                 code.push('-');
-                code.push_str(&from_min.to_string());
+                code.push_str(ryu::Buffer::new().format(*from_min));
                 code.push(')');
             }
             MathOp::Smoothstep { edge0, edge1, x } => {
@@ -379,27 +383,27 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
                 code.push_str("value_noise(n_");
                 code.push_str(coord);
                 code.push('*');
-                code.push_str(&scale.to_string());
+                code.push_str(ryu::Buffer::new().format(*scale));
                 code.push(',');
-                code.push_str(&seed.to_string());
+                code.push_str(itoa::Buffer::new().format(*seed));
                 code.push_str("u)");
             }
             NoiseKind::Perlin { coord, scale, seed } => {
                 code.push_str("perlin_noise(n_");
                 code.push_str(coord);
                 code.push('*');
-                code.push_str(&scale.to_string());
+                code.push_str(ryu::Buffer::new().format(*scale));
                 code.push(',');
-                code.push_str(&seed.to_string());
+                code.push_str(itoa::Buffer::new().format(*seed));
                 code.push_str("u)");
             }
             NoiseKind::Voronoi { coord, scale, seed } => {
                 code.push_str("voronoi_noise(n_");
                 code.push_str(coord);
                 code.push('*');
-                code.push_str(&scale.to_string());
+                code.push_str(ryu::Buffer::new().format(*scale));
                 code.push(',');
-                code.push_str(&seed.to_string());
+                code.push_str(itoa::Buffer::new().format(*seed));
                 code.push_str("u)");
             }
             NoiseKind::Fbm {
@@ -411,11 +415,11 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
                 code.push_str("fbm_noise(n_");
                 code.push_str(coord);
                 code.push('*');
-                code.push_str(&scale.to_string());
+                code.push_str(ryu::Buffer::new().format(*scale));
                 code.push(',');
-                code.push_str(&octaves.to_string());
+                code.push_str(itoa::Buffer::new().format(*octaves));
                 code.push_str("u,");
-                code.push_str(&seed.to_string());
+                code.push_str(itoa::Buffer::new().format(*seed));
                 code.push_str("u)");
             }
         },
@@ -425,16 +429,16 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
                     code.push_str(if wgsl { "vec3<f32>(1.0)" } else { "vec3(1.0)" });
                 } else {
                     code.push_str("color_ramp_");
-                    code.push_str(&colors.len().to_string());
+                    code.push_str(itoa::Buffer::new().format(colors.len()));
                     code.push_str("(n_");
                     code.push_str(t);
                     for c in colors {
                         code.push_str(if wgsl { ",vec3<f32>(" } else { ",vec3(" });
-                        code.push_str(&c.r.to_string());
+                        code.push_str(ryu::Buffer::new().format(c.r));
                         code.push(',');
-                        code.push_str(&c.g.to_string());
+                        code.push_str(ryu::Buffer::new().format(c.g));
                         code.push(',');
-                        code.push_str(&c.b.to_string());
+                        code.push_str(ryu::Buffer::new().format(c.b));
                         code.push(')');
                     }
                     code.push(')');
@@ -477,7 +481,7 @@ fn emit_expr(code: &mut String, node: &ShaderNode, wgsl: bool) {
             code.push_str("),normalize(n_");
             code.push_str(&f.fresnel.view_dir);
             code.push_str(")),0.0),");
-            code.push_str(&f.fresnel.power.to_string());
+            code.push_str(ryu::Buffer::new().format(f.fresnel.power));
             code.push(')');
         }
         ShaderNode::Output(_) => {}

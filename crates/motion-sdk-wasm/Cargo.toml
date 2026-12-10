@@ -17,8 +17,8 @@ default = ["webgpu", "authoring", "svg", "html", "stylise"]
 # Browser backends. Each build gets one: the small WebGPU player, a WebGPU
 # authoring bundle, and a WebGL2 fallback bundle (wgpu-core + naga, with
 # authoring); the loader fetches only the one it needs.
-webgpu = ["wgpu/webgpu"]
-webgl = ["wgpu/webgl"]
+webgpu = ["wgpu/webgpu", "motion-sdk-spec/webgpu"]
+webgl = ["wgpu/webgl", "motion-sdk-spec/webgl"]
 # Prefabs, repeats, glTF import and full validation (the lazily loaded
 # authoring bundle). Physics and HTML are separate features: together they
 # add ~100 kB brotli, which does not fit in the authoring (475 kB) or
