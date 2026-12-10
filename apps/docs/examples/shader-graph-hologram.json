@@ -1,11 +1,11 @@
 {
-  "camera": { "position": [0, 1.2, 3.5], "target": [0, 0.8, 0], "fov": 45 },
+  "camera": { "position": [0, 0.4, 3.2], "target": [0, 0, 0], "fov": 45 },
   "lighting": { "rig": "moonlight" },
   "environment": { "background": { "solid": "#050510" }, "reflections": "none" },
   "post": { "bloom": 0.8, "bloom_radius": 0.7 },
   "materials": {
     "hologram": {
-      "preset": "glass",
+      "preset": "neon",
       "color": "#00ffff",
       "emissive": "#00ffff",
       "emissive_intensity": 2,

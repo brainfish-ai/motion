@@ -1,7 +1,7 @@
 {
   "camera": {
-    "position": [0, 1.2, 3.5],
-    "target": [0, 0.8, 0],
+    "position": [0, 0.4, 3.2],
+    "target": [0, 0, 0],
     "fov": 45
   },
   "lighting": {
@@ -17,7 +17,7 @@
   },
   "materials": {
     "hologram": {
-      "preset": "glass",
+      "preset": "neon",
       "color": "#00ffff",
       "emissive": "#00ffff",
       "emissive_intensity": 2,
