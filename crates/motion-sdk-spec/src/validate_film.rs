@@ -176,9 +176,200 @@ pub(super) fn check(cx: &mut Ctx) {
         }
         if let Weather::Rain(r) = w {
             cx.range(format!("{path}/wet"), "wet sheen", r.wet as f64, 0.0, 1.0);
+            if let Some(t) = &r.wet_target {
+                if !scene.nodes.contains_key(t) {
+                    let fix = cx.suggest_node(t);
+                    cx.dangling(
+                        format!("{path}/wet_target"),
+                        format!("rain wets node `{t}`, which does not exist"),
+                        fix,
+                    );
+                }
+            }
+            if r.wet > 0.0 && r.wet_surfaces == crate::WetSurfaces::All {
+                cx.report.warn(
+                    "wet_everywhere",
+                    format!("{path}/wet_surfaces"),
+                    "rain puts a glossy clear lacquer on every surface, walls included: the street looks varnished and bumpy walls can glint with specks",
+                    format!("wet only what faces the sky: {{\"op\":\"remove\",\"path\":\"{path}/wet_surfaces\"}}"),
+                );
+            }
+        }
+    }
+    for (name, m) in &scene.materials {
+        let path = pointer(["materials", name]);
+        if let Some(w) = m.wet {
+            cx.range(format!("{path}/wet"), "wet", w as f64, 0.0, 1.0);
+        }
+        if let Some(f) = &m.finish {
+            check_finish(cx, f, m, &path);
+        }
+    }
+    check_staging(cx);
+    check_lights(cx);
+}
+
+fn check_finish(cx: &mut Ctx, f: &crate::Finish, m: &crate::Material, path: &str) {
+    let o = f.options();
+    let fp = format!("{path}/finish/{}", f.name());
+    if let Some(v) = o.scale {
+        cx.range(format!("{fp}/scale"), "finish scale", v as f64, 0.05, 100.0);
+    }
+    if let Some(v) = o.bump {
+        cx.range(format!("{fp}/bump"), "finish bump", v as f64, 0.0, 2.0);
+    }
+    if let Some(r) = o.repeat {
+        for (i, v) in r.iter().enumerate() {
+            cx.positive(format!("{fp}/repeat/{i}"), "finish repeat", *v as f64);
+        }
+    }
+    if let Some(v) = o.puddles {
+        cx.range(format!("{fp}/puddles"), "puddles", v as f64, 0.0, 1.0);
+        if !matches!(f, crate::Finish::Asphalt(_) | crate::Finish::Stone(_)) {
+            cx.report.warn(
+                "finish_option_ignored",
+                format!("{fp}/puddles"),
+                format!("only asphalt and stone hold puddles, not {}", f.name()),
+                format!("{{\"op\":\"remove\",\"path\":\"{fp}/puddles\"}}"),
+            );
+        }
+    }
+    if m.outline.is_some() && f.world_scale().is_some() {
+        cx.report.warn(
+            "finish_option_ignored",
+            fp,
+            "an outlined material maps its finish with the geometry's UVs, not in world metres",
+            format!(
+                "{{\"op\":\"add\",\"path\":\"{path}/finish/{}/repeat\",\"value\":[2,2]}}",
+                f.name()
+            ),
+        );
+    }
+}
+
+fn check_staging(cx: &mut Ctx) {
+    let scene = cx.scene;
+    for (id, node) in &scene.nodes {
+        let path = pointer(["nodes", id]);
+        if let Some(c) = &node.contact_shadow {
+            if let Some(o) = c.opacity {
+                cx.range(
+                    format!("{path}/contact_shadow/opacity"),
+                    "contact shadow opacity",
+                    o as f64,
+                    0.0,
+                    1.0,
+                );
+            }
+            for (i, v) in c.size.iter().flatten().enumerate() {
+                cx.positive(
+                    format!("{path}/contact_shadow/size/{i}"),
+                    "contact shadow size",
+                    *v as f64,
+                );
+            }
+        }
+        match &node.practical {
+            Some(crate::Practical::Lamp(l)) => {
+                cx.range(
+                    format!("{path}/practical/lamp/angle"),
+                    "lamp angle",
+                    l.angle as f64,
+                    1.0,
+                    89.0,
+                );
+                cx.range(
+                    format!("{path}/practical/lamp/penumbra"),
+                    "lamp penumbra",
+                    l.penumbra as f64,
+                    0.0,
+                    1.0,
+                );
+            }
+            Some(crate::Practical::Glow(g)) => {
+                cx.positive(
+                    format!("{path}/practical/glow/range"),
+                    "glow range",
+                    g.range as f64,
+                );
+                let emits = node
+                    .mesh
+                    .as_ref()
+                    .and_then(|m| m.material.as_deref())
+                    .and_then(|m| scene.materials.get(m))
+                    .is_some_and(|m| m.emissive.is_some());
+                if g.color.is_none() && !emits {
+                    cx.report.warn(
+                        "practical_without_emissive",
+                        format!("{path}/practical/glow"),
+                        format!("node `{id}` casts glow light but its material emits nothing, so the light comes from nowhere"),
+                        format!("give the light a colour: {{\"op\":\"add\",\"path\":\"{path}/practical/glow/color\",\"value\":\"#ffd29a\"}}, and its material an `emissive`"),
+                    );
+                }
+            }
+            None => {}
+        }
+        if let Some(r) = node.dome.as_ref().and_then(|d| d.radius) {
+            cx.positive(format!("{path}/dome/radius"), "dome radius", r as f64);
         }
     }
 }
+
+/// The renderer draws 8 non-ambient lights; the rest are dropped. With
+/// shots owning nodes, lights riding on another shot's nodes don't count.
+fn check_lights(cx: &mut Ctx) {
+    let scene = cx.scene;
+    let owned = scene.shots.iter().any(|s| !s.nodes.is_empty());
+    let sets: Vec<(String, Vec<usize>)> = if owned {
+        (0..scene.shots.len())
+            .map(|k| (format!("shot {k}"), vec![k]))
+            .collect()
+    } else {
+        vec![("the scene".to_string(), Vec::new())]
+    };
+    for (what, active) in sets {
+        let view = if active.is_empty() {
+            scene.clone()
+        } else {
+            film::view(scene, &active)
+        };
+        let rig = view.lighting.effective_rig().map_or(0, |r| {
+            r.lights()
+                .iter()
+                .filter(|l| !matches!(l, crate::Light::Ambient { .. }))
+                .count()
+        });
+        let named: Vec<&String> = view
+            .lighting
+            .lights
+            .iter()
+            .filter(|(_, l)| !matches!(l, crate::Light::Ambient { .. }))
+            .map(|(k, _)| k)
+            .collect();
+        let total = rig + named.len();
+        if total > MAX_LIGHTS {
+            let dropped: Vec<&str> = named
+                .iter()
+                .skip(MAX_LIGHTS.saturating_sub(rig))
+                .map(|k| k.as_str())
+                .collect();
+            cx.report.warn(
+                "too_many_lights",
+                "/lighting/lights".into(),
+                format!("{what} has {total} lights ({rig} from the rig); only {MAX_LIGHTS} render, so {} are dropped", dropped.join(", ")),
+                if owned || scene.shots.is_empty() {
+                    "remove some, or set `\"rig\": null` and light with your own".to_string()
+                } else {
+                    "let each shot own its set (`shots[].nodes`) and put each set's lights on a node it owns (`parent`), so only the playing shot's lights count".to_string()
+                },
+            );
+            return;
+        }
+    }
+}
+
+/// Non-ambient lights one frame draws.
+pub const MAX_LIGHTS: usize = 8;
 
 fn check_remap(cx: &mut Ctx, r: &crate::TimeRemap, duration: f64, base: &str) {
     if r.speed < 0.0 {
@@ -399,6 +590,152 @@ mod tests {
         )
         .iter()
         .any(|(c, _)| c == "glow_without_emissive"));
+    }
+
+    #[test]
+    fn finishes_and_wetness_are_checked() {
+        has(
+            json!({"materials": {"m": {"finish": {"brick": {"puddles": 0.3}}}}}),
+            "finish_option_ignored",
+            "/materials/m/finish/brick/puddles",
+        );
+        has(
+            json!({"materials": {"m": {"finish": {"stone": {"scale": 0}}}}}),
+            "out_of_range",
+            "/materials/m/finish/stone/scale",
+        );
+        has(
+            json!({"materials": {"m": {"wet": 2}}}),
+            "out_of_range",
+            "/materials/m/wet",
+        );
+        has(
+            json!({"nodes": {"r": {"weather": {"rain": {"wet": 0.8, "wet_surfaces": "all"}}}}}),
+            "wet_everywhere",
+            "/nodes/r/weather/rain/wet_surfaces",
+        );
+        has(
+            json!({"nodes": {"r": {"weather": {"rain": {"wet": 0.8, "wet_target": "ground"}}}}}),
+            "dangling_ref",
+            "/nodes/r/weather/rain/wet_target",
+        );
+    }
+
+    #[test]
+    fn rain_wets_up_facing_surfaces_of_its_target() {
+        let scene: crate::Scene = serde_json::from_value(json!({
+            "materials": {"road": {"color": "#303030"}, "wall": {"color": "#a08070"}},
+            "nodes": {
+                "street": {},
+                "ground": {}, 
+                "road": {"parent": "ground", "mesh": {"geometry": {"plane": {}}, "material": "road"}},
+                "wall": {"parent": "street", "mesh": {"geometry": {"box": {}}, "material": "wall"}},
+                "rain": {"parent": "street", "weather": {"rain": {"wet": 0.8, "wet_target": "ground"}}}
+            }
+        }))
+        .unwrap();
+        let s = scene.expanded();
+        assert_eq!(
+            s.nodes["road"].mesh.as_ref().unwrap().material.as_deref(),
+            Some("road_wet80")
+        );
+        assert_eq!(
+            s.nodes["wall"].mesh.as_ref().unwrap().material.as_deref(),
+            Some("wall")
+        );
+        let wet = &s.materials["road_wet80"];
+        assert_eq!(wet.wet, Some(0.8));
+        assert_eq!(wet.clearcoat, None, "no lacquer by default");
+        assert_eq!(s.expanded(), s, "expanding again changes nothing");
+    }
+
+    #[test]
+    fn generated_staging_ids_are_valid_and_never_clash() {
+        let long = "a".repeat(64);
+        let v = json!({
+            "materials": {
+                "set_dome": {"color": "#c03020"},
+                "hot": {"emissive": "#ff6040"},
+                "wood": {"finish": {"planks": {}}},
+                "shade": {"color": "#202020", "map": {"texture": "contact_shadow"}}
+            },
+            "textures": {"contact_shadow": {"src": "linear-gradient(#ffffff, #000000)"}},
+            "lighting": {"lights": {"lamp_practical": {"point": {"position": [0, 3, 0]}}}},
+            "nodes": {
+                "set": {"dome": {}},
+                "city.block": {"dome": {}},
+                "lamp": {"practical": {"lamp": {}}},
+                long.clone(): {"practical": {"lamp": {}}},
+                "heart": {"mesh": {"geometry": {"sphere": {}}, "material": "hot"}, "practical": {"glow": {}}},
+                "crate": {"mesh": {"geometry": {"box": {}}, "material": "wood"}, "contact_shadow": {}},
+                "red": {"mesh": {"geometry": {"box": {}}, "material": "set_dome"}},
+                "rug": {"mesh": {"geometry": {"box": {}}, "material": "shade"}}
+            }
+        });
+        let got = codes(v.clone());
+        assert!(got.is_empty(), "{got:?}");
+        let s = serde_json::from_value::<crate::Scene>(v)
+            .unwrap()
+            .expanded()
+            .into_owned();
+        let plain = |k: &String| {
+            !k.is_empty()
+                && k.len() <= 64
+                && k.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        };
+        assert!(s.materials.keys().all(plain), "{:?}", s.materials.keys());
+        assert!(s.textures.keys().all(plain), "{:?}", s.textures.keys());
+        assert!(
+            s.lighting.lights.keys().all(plain),
+            "{:?}",
+            s.lighting.lights.keys()
+        );
+        let mat = |n: &str| s.nodes[n].mesh.as_ref().unwrap().material.clone().unwrap();
+        assert_eq!(mat("set#dome"), "set_dome_2");
+        assert_eq!(s.materials["set_dome"].color.unwrap().to_hex(), "#c03020");
+        assert_eq!(mat("city.block#dome"), "city_block_dome");
+        assert!(s.lighting.lights.contains_key("lamp_practical_2"));
+        assert_eq!(
+            s.textures["contact_shadow"].src,
+            "linear-gradient(#ffffff, #000000)"
+        );
+        let contact = &s.materials[&mat("crate#contact")];
+        assert_eq!(contact.map.as_ref().unwrap().texture, "contact_shadow_2");
+        assert_eq!(*s.expanded(), s, "expanding again changes nothing");
+    }
+
+    #[test]
+    fn staging_helpers_are_checked() {
+        has(
+            json!({"nodes": {"n": {"contact_shadow": {"opacity": 3}}}}),
+            "out_of_range",
+            "/nodes/n/contact_shadow/opacity",
+        );
+        has(
+            json!({"nodes": {"n": {"practical": {"glow": {}}}}}),
+            "practical_without_emissive",
+            "/nodes/n/practical/glow",
+        );
+        has(
+            json!({"nodes": {"n": {"practical": {"lamp": {"angle": 120}}}}}),
+            "out_of_range",
+            "/nodes/n/practical/lamp/angle",
+        );
+    }
+
+    #[test]
+    fn lights_over_the_limit_are_reported_per_shot() {
+        let mut lights = json!({});
+        for i in 0..10 {
+            lights[format!("l{i}")] =
+                json!({"point": {"position": [i, 1, 0], "parent": if i < 5 { "a" } else { "b" }}});
+        }
+        let scene = json!({"lighting": {"rig": null, "lights": lights}, "nodes": {"a": {}, "b": {}}, "timeline": {"duration": 2}});
+        has(scene.clone(), "too_many_lights", "/lighting/lights");
+        let mut owned = scene;
+        owned["shots"] = json!([{"duration": 1, "nodes": ["a"]}, {"duration": 1, "nodes": ["b"]}]);
+        assert!(!codes(owned).iter().any(|(c, _)| c == "too_many_lights"));
     }
 
     #[test]

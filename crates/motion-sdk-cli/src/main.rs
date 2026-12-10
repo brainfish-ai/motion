@@ -21,6 +21,7 @@
 //! and exit code, and `MOTION_SDK_BIN` set to this binary.
 
 mod assets;
+mod film;
 mod lipsync;
 
 use std::ffi::OsString;
@@ -96,6 +97,12 @@ enum Command {
         #[arg(long, value_delimiter = ',')]
         nodes: Vec<String>,
     },
+    /// Film tools: `film lint scene.json [--render]` checks a film's edit
+    /// and staging (screen direction, remaps, dissolves, continuity, void,
+    /// depth of field, gliding, cropping, static shots, sparkles,
+    /// occlusion) and prints each issue with a fix.
+    #[command(subcommand)]
+    Film(film::FilmCommand),
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
     /// Mouth cues (visemes) for a voice recording, for `timeline.lipsync`:
@@ -305,6 +312,7 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
                 ExitCode::FAILURE
             })
         }
+        Command::Film(cmd) => film::run(cmd),
         Command::Render(args) => render(args),
         Command::Lipsync(args) => lipsync::run(args),
         Command::Assets { command } => assets::run(command),
@@ -417,7 +425,7 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
         // Exit 2 like any other usage error from clap.
         let installed: Vec<_> = plugins().into_iter().map(|(n, _)| n).collect();
         eprintln!(
-            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, render, lipsync, plugins; plugins: {})",
+            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, lipsync, plugins; plugins: {})",
             if installed.is_empty() { "none".to_string() } else { installed.join(", ") }
         );
         return Ok(ExitCode::from(2));

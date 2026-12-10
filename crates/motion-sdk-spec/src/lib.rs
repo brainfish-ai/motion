@@ -22,6 +22,8 @@ pub mod expr;
 pub mod face;
 #[cfg(feature = "film")]
 pub mod film;
+#[cfg(feature = "film")]
+pub mod finish;
 #[cfg(feature = "authoring")]
 pub mod gradient;
 #[cfg(feature = "html")]
@@ -52,6 +54,8 @@ pub mod shape;
 pub mod shot;
 #[cfg(feature = "splat")]
 pub mod splat;
+#[cfg(feature = "film")]
+pub mod staging;
 pub mod state_machine;
 #[cfg(feature = "stylise")]
 pub mod stylise;
@@ -78,8 +82,10 @@ pub use face::{AudioRef, Blink, Breathe, Cue, Eyes, Face, Head, Jaw, LipSync, Sa
 #[cfg(feature = "film")]
 pub use film::{
     Glow, GlowPulse, Mist, PostOverride, PulseShape, Rain, RemapKey, Sequence, Snow, TimeRemap,
-    Weather,
+    Weather, WetSurfaces,
 };
+#[cfg(feature = "film")]
+pub use finish::{Finish, FinishOptions};
 #[cfg(feature = "authoring")]
 pub use gradient::Gradient;
 #[cfg(feature = "html")]
@@ -106,6 +112,8 @@ pub use shape::Shape;
 pub use shot::*;
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
+#[cfg(feature = "film")]
+pub use staging::{ContactShadow, Dome, Lamp, Practical, PracticalGlow};
 pub use state_machine::*;
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};

@@ -47,6 +47,27 @@ motion-sdk verify scene.json --trace --fps 30 --nodes arm,head
 
 The scene is validated in final mode first. Validation errors come back as one `invalid_scene` failure. The exit code is `1` when any check fails. See [Verify Motion](/docs/agents/verify) for every check and failure code, and for custom checks that read the trace.
 
+## `film lint`
+
+Check a film's edit and staging for the mistakes that make a short read as broken: screen-direction flips, freeze frames and rewinds, dissolves between two shots of one subject, speed ramps hidden by a dip, continuity and pose pops at cuts, the void past the set, depth of field off the subject, gliding characters, cropped subjects, static shots, the neon reflection map, shots without a shadow-casting light and light limits. It samples the evaluated timeline natively, with no GPU, and includes the scene's validation warnings.
+
+```bash title="Terminal"
+motion-sdk film lint film.json
+motion-sdk film lint film.json --render --frames review/
+motion-sdk film lint film.json --render --json --deny
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--render` | off | Also render each shot at low resolution and measure it: the void share, sparkles (bright single-pixel specks that a fully rough copy of the scene doesn't have), how much of each subject other geometry hides, frame-to-frame motion, mean brightness and contrast. |
+| `--width <PX>` | `320` | Render width. The height follows the canvas. |
+| `--fps <N>` | `2` | Rendered samples per second of each shot. |
+| `--frames <DIR>` | none | With `--render`, write the frames as `shot<k>-<i>.png` for review. |
+| `--json` | off | Print `{"shots": [...], "issues": [...]}`. |
+| `--deny` | off | Exit `1` on any issue, not only errors. |
+
+Each issue prints as `warning[code] shot k path: message (fix: ...)`. See [Making Films](/docs/guides/film-making) for every code and the lesson behind it.
+
 ## `expand`
 
 Expand prefabs, repeats, shatter and SVG drawings into plain nodes. Prefab output is the scene the lean browser player loads without the authoring bundle. Expanded SVG drawings are 2D shapes, which still need the authoring bundle. The authoring and WebGL2 bundles also read SVG drawings directly.

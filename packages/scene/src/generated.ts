@@ -1039,6 +1039,33 @@ export type Constraint = {
 };
 
 /**
+ * A soft dark patch on the ground under a node, so it sits on the floor
+ * instead of floating. Shadow maps miss this at film distances. It is
+ * darkest out to the edge of the node's footprint and fades to nothing
+ * past it, with no hard edge.
+ */
+export interface ContactShadow {
+  /**
+   * Height of the ground in the node's space (default: the bottom of
+   * its meshes).
+   */
+  ground?: number | null;
+  /**
+   * Darkness at the centre, 0 to 1. Default: from the node's height and
+   * footprint, up to 0.9 for a tall body standing on the ground and
+   * about 0.5 for a flat slab, paler as it rises above `ground`.
+   *
+   * Range: min 0, max 1.
+   */
+  opacity?: number | null;
+  /**
+   * Width and depth in metres `[x, z]` (default: 1.9 times the node's
+   * footprint, wider when the node floats above `ground`).
+   */
+  size?: Vec2 | null;
+}
+
+/**
  * A number counting from `from` to `to`.
  */
 export interface Counter {
@@ -1154,6 +1181,32 @@ export interface Dof {
    * Range: min 0.
    */
   range?: number;
+}
+
+/**
+ * A big unlit sphere around the node with a sky gradient on its inside,
+ * so no camera angle looks past the set into empty black.
+ */
+export interface Dome {
+  /**
+   * Below the horizon. Default: the sky's ground, or near black.
+   */
+  ground?: Color | null;
+  /**
+   * Default: the fog colour, else the sky's horizon, so distant set
+   * pieces melt into it.
+   */
+  horizon?: Color | null;
+  /**
+   * Metres (default 90, kept inside the camera's far plane).
+   *
+   * Range: min 1.
+   */
+  radius?: number | null;
+  /**
+   * Default: the scene sky's zenith, or a deep blue.
+   */
+  zenith?: Color | null;
 }
 
 /**
@@ -1405,6 +1458,184 @@ export interface Face {
    * Integer.
    */
   seed?: number | null;
+}
+
+/**
+ * A ready-made surface for set dressing. Every option has a default:
+ * `{"brick": {}}` is a good brick wall.
+ */
+export type Finish = {
+  /**
+   * Running-bond brick courses with recessed mortar.
+   */
+  brick: FinishOptions;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Rendered plaster with trowel bumps, sandy grit, pits and faint
+   * stains.
+   */
+  stucco: FinishOptions;
+  brick?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Irregular flagstones or setts with dark joints.
+   */
+  stone: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Wooden boards with grain, gaps and staggered butt joints.
+   */
+  planks: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Ridged tree bark running along the surface's V.
+   */
+  bark: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Road tarmac with aggregate grains and hairline cracks; `puddles`
+   * adds smooth dark patches that break up reflections.
+   */
+  asphalt: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  snow?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Soft drifted snow with cool shadows in the hollows.
+   */
+  snow: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  grass?: never;
+  water?: never;
+} | {
+  /**
+   * Short turf: fine blades over tufts of varied shade, with dry
+   * patches.
+   */
+  grass: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  water?: never;
+} | {
+  /**
+   * Open water: sets the material's `water` waves and deep colour.
+   */
+  water: FinishOptions;
+  brick?: never;
+  stucco?: never;
+  stone?: never;
+  planks?: never;
+  bark?: never;
+  asphalt?: never;
+  snow?: never;
+  grass?: never;
+};
+
+/**
+ * Options shared by every finish.
+ */
+export interface FinishOptions {
+  /**
+   * Second colour: mortar, stains, joints, grain, cracks, aggregate,
+   * shadowed snow or dry grass. Default per finish.
+   */
+  accent?: Color | null;
+  /**
+   * Relief strength, 0 (flat) to 2 (default 1).
+   *
+   * Range: min 0, max 2.
+   */
+  bump?: number | null;
+  /**
+   * Main colour: bricks, plaster, stones, boards, bark, tar, snow,
+   * blades or deep water. Default per finish.
+   */
+  color?: Color | null;
+  /**
+   * Share of the surface under standing water, 0 to 1 (asphalt and
+   * stone): smooth, dark patches that reflect in broken pieces once
+   * the material is wet (rain `wet`), and faint damp patches while
+   * it is dry.
+   *
+   * Range: min 0, max 1.
+   */
+  puddles?: number | null;
+  /**
+   * Map with the geometry's own UVs, tiling this many times across U
+   * and V, instead of by world position. Use it on curved shapes
+   * (trunks, rocks) and moving props. Bark defaults to `[3, 2]`.
+   */
+  repeat?: Vec2 | null;
+  /**
+   * World metres one tile of the pattern covers (default per finish:
+   * brick 1.2, stucco 2, stone 1.6, planks 2.4, asphalt 4, snow 3,
+   * grass 2).
+   *
+   * Range: min 0.05, max 100.
+   */
+  scale?: number | null;
+  /**
+   * Variation seed: same seed, same pattern.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number;
 }
 
 /**
@@ -2637,6 +2868,46 @@ export interface Keyframe {
 }
 
 /**
+ * A lamp's light pool.
+ */
+export interface Lamp {
+  /**
+   * Cone half-angle in degrees.
+   *
+   * Range: min 1, max 89.
+   * @default 32
+   */
+  angle?: number;
+  /**
+   * Shadows from the lamp (off by default: the scene's key casts them).
+   * @default false
+   */
+  cast_shadows?: boolean;
+  /**
+   * Light colour (default warm tungsten).
+   * @default "#ffc27a"
+   */
+  color?: Color;
+  /**
+   * Brightness of the pool (default 60).
+   * @default 60
+   */
+  intensity?: number;
+  /**
+   * Where the bulb is, in the node's space.
+   * @default [0, 0, 0]
+   */
+  offset?: Vec3;
+  /**
+   * Edge softness 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.4
+   */
+  penumbra?: number;
+}
+
+/**
  * A single light. Written as `{"directional": {...}}`, `{"point": {...}}`, ...
  */
 export type Light = {
@@ -3005,6 +3276,13 @@ export interface Material {
    */
   emissive_map?: TextureMap | null;
   /**
+   * A built-in surface (`{"brick": {}}`, stucco, stone, planks, bark,
+   * asphalt, snow, grass, water): generated colour, normal and
+   * roughness maps tiled in world metres (maps set here win over the
+   * generated ones). Film builds.
+   */
+  finish?: Finish | null;
+  /**
    * Soft glow for emissive materials: a rim of the emissive colour
    * toward the silhouette, optionally pulsing on a beat (see `Glow`).
    * Needs `emissive`. Film builds.
@@ -3147,6 +3425,14 @@ export interface Material {
    * `color` is the deep water colour.
    */
   water?: Water | null;
+  /**
+   * Rain-wet, 0 to 1: surfaces facing up darken, turn glossy and lose
+   * their bumps as water fills them; walls and undersides stay dry.
+   * Film builds.
+   *
+   * Range: min 0, max 1.
+   */
+  wet?: number | null;
   /**
    * Render as wireframe.
    */
@@ -3644,6 +3930,16 @@ export interface Node {
    */
   constrain?: Constraint[];
   /**
+   * A soft shadow on the ground under this node (`<id>#contact`), so it
+   * sits on the floor. Film builds.
+   */
+  contact_shadow?: ContactShadow | null;
+  /**
+   * A sky dome around this node (node `<id>#dome`, material and texture
+   * `<id>_dome`) so no shot looks past the set into the void. Film builds.
+   */
+  dome?: Dome | null;
+  /**
    * Face life for a character: blinks, eye saccades, eyes and head
    * that look at something, breathing (see `Face`). Mouths move with
    * `timeline.lipsync`. Native renders and exports.
@@ -3718,6 +4014,12 @@ export interface Node {
    * expands. Authoring builds.
    */
   plant?: Vec2[];
+  /**
+   * A light that belongs to this prop and moves with it: a lamp's pool
+   * or a glowing prop's spill (`lighting.lights["<id>_practical"]`).
+   * Film builds.
+   */
+  practical?: Practical | null;
   /**
    * Stamp out copies of this node (and its prefab) as `<id>.<k>`.
    */
@@ -4402,6 +4704,52 @@ export interface PostOverride {
 }
 
 /**
+ * A light that belongs to a prop and moves with it.
+ */
+export type Practical = {
+  /**
+   * A lamp head: a soft cone straight down from the node that paints a
+   * pool of light on the ground.
+   */
+  lamp: Lamp;
+  glow?: never;
+} | {
+  /**
+   * A glowing prop: a point light at the node, coloured like its
+   * material's emissive, that lights whoever carries it.
+   */
+  glow: PracticalGlow;
+  lamp?: never;
+};
+
+/**
+ * Light spilling from a glowing prop.
+ */
+export interface PracticalGlow {
+  /**
+   * Default: the node's material emissive colour.
+   */
+  color?: Color | null;
+  /**
+   * Brightness of the spill (default 2.6).
+   * @default 2.6
+   */
+  intensity?: number;
+  /**
+   * Where the light sits, in the node's space.
+   * @default [0, 0, 0]
+   */
+  offset?: Vec3;
+  /**
+   * Distance where the light fades out, in metres.
+   *
+   * Range: min 0.1, max 100.
+   * @default 3.2
+   */
+  range?: number;
+}
+
+/**
  * A reusable group of nodes with parameters.
  */
 export interface Prefab {
@@ -4556,14 +4904,26 @@ export interface Rain {
    */
   splashes?: boolean;
   /**
-   * Wet sheen on the meshes around the weather node (its parent's
-   * subtree, or every mesh for a root node), 0..1: darker, glossier
-   * surfaces with a clear lacquer.
+   * How wet the meshes around the weather node get, 0..1 (its parent's
+   * subtree, or every mesh for a root node; see `wet_target`): their
+   * materials get `wet`, so ground and other up-facing surfaces darken
+   * and turn glossy while walls stay dry.
    *
    * Range: min 0, max 1.
    * @default 0
    */
   wet?: number;
+  /**
+   * Which surfaces `wet` reaches: `up` (default: those facing the sky)
+   * or `all` (every surface gets a darker, glossy clear lacquer over
+   * softened bumps, the old look; the street looks varnished).
+   */
+  wet_surfaces?: WetSurfaces;
+  /**
+   * Wet only this node's subtree (a `street_ground` group) instead of
+   * the weather node's parent's.
+   */
+  wet_target?: string | null;
   /**
    * Wind in metres per second `[x, y, z]`: slants the streaks.
    * @default [0, 0, 0]
@@ -7067,6 +7427,14 @@ export type Weather = {
   rain?: never;
   snow?: never;
 };
+
+/**
+ * Which surfaces rain wets.
+ *
+ * - `"up"`: Surfaces facing up (the material `wet` field).
+ * - `"all"`: Every surface, with a clear lacquer.
+ */
+export type WetSurfaces = "up" | "all";
 
 /**
  * Noise added to a track's value.

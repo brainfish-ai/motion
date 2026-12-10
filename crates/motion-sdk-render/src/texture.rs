@@ -429,6 +429,49 @@ pub fn pattern_image(p: &motion_sdk_spec::Pattern) -> Image {
     raster(|u, v| p.sample(u, v))
 }
 
+/// The image of a generated texture `src`: a pattern, or in film builds a
+/// finish map. `None` when `src` is neither, or is malformed.
+#[cfg(feature = "motion-graphics")]
+pub fn generated_image(src: &str) -> Option<Image> {
+    match motion_sdk_spec::Pattern::parse(src) {
+        Some(Ok(p)) => Some(pattern_image(&p)),
+        #[cfg(feature = "film")]
+        None => finish_image(src),
+        _ => None,
+    }
+}
+
+/// Generate one map of a material `finish` (`finish:<channel>:<json>`, or
+/// `finish:<channel>:wet<pct>:<json>` for wet puddles).
+/// The three maps of a finish come from one generation, kept for the next
+/// call.
+#[cfg(feature = "film")]
+pub fn finish_image(src: &str) -> Option<Image> {
+    use motion_sdk_spec::finish::{FinishMaps, MAP_SIZE};
+    use motion_sdk_spec::Finish;
+    use std::cell::RefCell;
+    thread_local! {
+        static LAST: RefCell<Option<(Finish, f32, FinishMaps)>> = const { RefCell::new(None) };
+    }
+    let (finish, channel, wet) = Finish::parse_src(src)?.ok()?;
+    LAST.with(|last| {
+        let mut last = last.borrow_mut();
+        if last
+            .as_ref()
+            .is_none_or(|(f, w, _)| *f != finish || *w != wet)
+        {
+            let maps = finish.maps(MAP_SIZE, wet)?;
+            *last = Some((finish, wet, maps));
+        }
+        let (_, _, maps) = last.as_ref()?;
+        Some(Image {
+            width: maps.size,
+            height: maps.size,
+            data: maps.channel(channel).to_vec(),
+        })
+    })
+}
+
 #[cfg(feature = "motion-graphics")]
 fn raster(sample: impl Fn(f32, f32) -> [f32; 4]) -> Image {
     let n = LAYER as usize;

@@ -1379,9 +1379,9 @@ impl MeshPass {
             let image = match motion_sdk_spec::Gradient::parse(&t.src) {
                 Some(Ok(g)) => texture::gradient_image(&g),
                 Some(Err(_)) => continue,
-                None => match motion_sdk_spec::Pattern::parse(&t.src) {
-                    Some(Ok(p)) => texture::pattern_image(&p),
-                    _ => continue,
+                None => match texture::generated_image(&t.src) {
+                    Some(image) => image,
+                    None => continue,
                 },
             };
             // Sizes are always valid, so insertion cannot fail.
@@ -1919,8 +1919,8 @@ impl MeshPass {
                 },
             });
             #[cfg(feature = "film")]
-            if let (Some(g), None, Some(raw)) = (&m.glow, &m.water, materials.last_mut()) {
-                raw.water[3] = pack_pair(g.rim / 4.0, g.power / 8.0);
+            if let Some(raw) = materials.last_mut() {
+                film::pack(raw, m);
             }
         };
         push(String::new(), &Material::default(), &mut self.materials);
@@ -5162,6 +5162,8 @@ fn view_slices(
 
 #[cfg(feature = "models")]
 mod characters;
+#[cfg(feature = "film")]
+mod film;
 #[cfg(feature = "models")]
 use characters::*;
 
