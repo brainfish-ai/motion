@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/fence-picket",
+  "name": "Picket fence",
+  "category": "buildings",
+  "kind": "model",
+  "description": "White painted picket fence section with pointed pickets on two rails between capped posts; tile along a garden edge and tint the paint.",
+  "tags": [
+    "fence",
+    "picket",
+    "garden",
+    "white",
+    "wood",
+    "cottage",
+    "suburban",
+    "modular"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "fence",
+      "seed": 0,
+      "params": {
+        "style": "picket"
+      }
+    }
+  },
+  "build": {
+    "sha256": "f8c542aeeb59221b94e08accbef32fada043c79c3aeb9bc57f0f8b002e6a9b92",
+    "bytes": 12092,
+    "pivot": "ground_center",
+    "size": [
+      2.43,
+      1.15,
+      0.12
+    ],
+    "bounds": {
+      "min": [
+        -1.215,
+        0.0,
+        -0.06
+      ],
+      "max": [
+        1.215,
+        1.15,
+        0.06
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 392,
+        "vertices": 724,
+        "bytes": 12092,
+        "sha256": "f8c542aeeb59221b94e08accbef32fada043c79c3aeb9bc57f0f8b002e6a9b92"
+      },
+      {
+        "level": 1,
+        "triangles": 248,
+        "vertices": 454,
+        "bytes": 7984,
+        "sha256": "f475045fbadb7b937655437aa36525e9d031b62c88e6f60143800aacb6bff9fe"
+      }
+    ],
+    "materials": {
+      "paint": {
+        "tint": true,
+        "material": {
+          "color": "#f1eee6",
+          "metalness": 0.0,
+          "roughness": 0.6
+        }
+      }
+    },
+    "params": {
+      "height": 1.0,
+      "length": 2.4,
+      "style": "picket"
+    },
+    "thumbnail": {
+      "file": "fence-picket.png",
+      "sha256": "ffd7be41223233bd31ed9ec26fea763351df12a6d602898431ac2d105e8fb1b5",
+      "key": "abdda2ec95c9483637b01eb60c81af74204726821fbf56f8319259911b1be473"
+    }
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/book-stack",
+  "name": "Stack of books",
+  "category": "interior",
+  "kind": "model",
+  "description": "Loose pile of hardcover books of different sizes and colours, largest at the bottom, slightly askew.",
+  "tags": [
+    "books",
+    "book stack",
+    "pile",
+    "reading",
+    "library",
+    "desk",
+    "study",
+    "prop"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "book",
+      "seed": 3,
+      "params": {
+        "count": 5,
+        "style": "stack"
+      }
+    }
+  },
+  "build": {
+    "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f",
+    "bytes": 35900,
+    "pivot": "ground_center",
+    "size": [
+      0.263,
+      0.178,
+      0.212
+    ],
+    "bounds": {
+      "min": [
+        -0.132,
+        0.0,
+        -0.106
+      ],
+      "max": [
+        0.132,
+        0.178,
+        0.106
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1776,
+        "vertices": 1632,
+        "bytes": 35900,
+        "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f"
+      },
+      {
+        "level": 1,
+        "triangles": 1776,
+        "vertices": 1632,
+        "bytes": 35900,
+        "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f"
+      }
+    ],
+    "materials": {
+      "book_black": {
+        "material": {
+          "color": "#232326",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_navy": {
+        "material": {
+          "color": "#22345a",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_ochre": {
+        "material": {
+          "color": "#b8862f",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_red": {
+        "material": {
+          "color": "#8c2b2b",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_teal": {
+        "material": {
+          "color": "#2a6b6e",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "gilt": {
+        "material": {
+          "color": "#c9a24a",
+          "metalness": 0.9,
+          "roughness": 0.35
+        }
+      },
+      "pages": {
+        "material": {
+          "color": "#efe6d0",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "count": 5,
+      "style": "stack"
+    },
+    "thumbnail": {
+      "file": "book-stack.png",
+      "sha256": "132a36a30333255225c92807388f86ecabe8a03f1fa5e2dd8fd6b26ae4d1a0b2",
+      "key": "08f95e9df72d11a35c664850b19f925bc4c19eefa54a887dbbe01b53acac88fd"
+    }
+  }
+}

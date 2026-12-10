@@ -1,0 +1,130 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/tree-palm",
+  "name": "Palm tree",
+  "category": "nature",
+  "kind": "model",
+  "description": "Coconut palm with a ringed, gently curving trunk, a crown of arching feathery fronds and a cluster of coconuts.",
+  "tags": [
+    "tree",
+    "palm",
+    "coconut",
+    "tropical",
+    "beach",
+    "island",
+    "resort"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "tree",
+      "seed": 4,
+      "params": {
+        "species": "palm"
+      }
+    }
+  },
+  "build": {
+    "sha256": "5a438e4d648e17c49fb4aa7f04b76dc41bbe8777f399d972ac07e51f3b5fb3d9",
+    "bytes": 162724,
+    "pivot": "ground_center",
+    "size": [
+      6.307,
+      10.983,
+      6.993
+    ],
+    "bounds": {
+      "min": [
+        -3.154,
+        0.0,
+        -3.496
+      ],
+      "max": [
+        3.154,
+        10.983,
+        3.496
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 7480,
+        "vertices": 9542,
+        "bytes": 162724,
+        "sha256": "5a438e4d648e17c49fb4aa7f04b76dc41bbe8777f399d972ac07e51f3b5fb3d9"
+      },
+      {
+        "level": 1,
+        "triangles": 3360,
+        "vertices": 4682,
+        "bytes": 79664,
+        "sha256": "37b46abe67f505d140e8ce6cc3676c15a665c058ce5e6edd0d7b9769da34c6cc"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "material": {
+          "color": "#8c7c61",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "surface": {
+            "bump": 1.3,
+            "color": "#5a4e3c",
+            "contrast": 0.6,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      },
+      "frond": {
+        "tint": true,
+        "material": {
+          "color": "#557f2e",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.0,
+            "color": "#3a5d1f",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "fruit": {
+        "material": {
+          "color": "#5f5126",
+          "metalness": 0.0,
+          "roughness": 0.6
+        }
+      },
+      "husk": {
+        "material": {
+          "color": "#6e5a3a",
+          "metalness": 0.0,
+          "roughness": 0.95,
+          "surface": {
+            "bump": 1.2,
+            "color": "#3f3222",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.05
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 10.0,
+      "species": "palm"
+    },
+    "thumbnail": {
+      "file": "tree-palm.png",
+      "sha256": "e540b1af9f5b02afb8056dd7378c80eccffdb4d121ad150296f1a69b574d4471",
+      "key": "a17e483eee703bb59aced159dc4314c720033f1d92d32051b940c71e6fef51ad"
+    }
+  }
+}

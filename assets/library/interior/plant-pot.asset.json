@@ -1,0 +1,122 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/plant-pot",
+  "name": "Potted house plant",
+  "category": "interior",
+  "kind": "model",
+  "description": "Leafy house plant with broad pointed leaves on arching stems, in a terracotta pot.",
+  "tags": [
+    "plant",
+    "house plant",
+    "pot",
+    "leaves",
+    "green",
+    "terracotta",
+    "indoor",
+    "decor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "plant_pot",
+      "seed": 2,
+      "params": {
+        "species": "leafy"
+      }
+    }
+  },
+  "build": {
+    "sha256": "5bccd0e5e3c9afae3d1d511e499c62389271d287139cd05b672fc2df7da54b61",
+    "bytes": 47932,
+    "pivot": "ground_center",
+    "size": [
+      0.677,
+      0.648,
+      0.706
+    ],
+    "bounds": {
+      "min": [
+        -0.339,
+        0.0,
+        -0.353
+      ],
+      "max": [
+        0.339,
+        0.648,
+        0.353
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1976,
+        "vertices": 2674,
+        "bytes": 47932,
+        "sha256": "5bccd0e5e3c9afae3d1d511e499c62389271d287139cd05b672fc2df7da54b61"
+      },
+      {
+        "level": 1,
+        "triangles": 628,
+        "vertices": 822,
+        "bytes": 17676,
+        "sha256": "a528b75b0d2d2c9a34b5749a2a4067fda4640427ec68f21000a854ef351ca741"
+      }
+    ],
+    "materials": {
+      "leaf": {
+        "material": {
+          "color": "#2f6b2c",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.55,
+          "sheen": 0.2
+        }
+      },
+      "leaf_light": {
+        "material": {
+          "color": "#4a8a35",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.55,
+          "sheen": 0.2
+        }
+      },
+      "pot": {
+        "tint": true,
+        "material": {
+          "color": "#b3633d",
+          "metalness": 0.0,
+          "roughness": 0.85
+        }
+      },
+      "soil": {
+        "material": {
+          "color": "#3a2a1e",
+          "metalness": 0.0,
+          "roughness": 1.0,
+          "surface": {
+            "pattern": "gravel",
+            "scale": 0.01
+          }
+        }
+      },
+      "stem": {
+        "material": {
+          "color": "#4f6b2e",
+          "metalness": 0.0,
+          "roughness": 0.7
+        }
+      }
+    },
+    "params": {
+      "species": "leafy"
+    },
+    "thumbnail": {
+      "file": "plant-pot.png",
+      "sha256": "70f457c9fc23c7a5ceb5ad69463d18659f8a791862db95e2b34762ed3967e878",
+      "key": "e5c3632cf5743049aab876f74969014860f69a1d32a7d30393aec931ff3d5599"
+    }
+  }
+}

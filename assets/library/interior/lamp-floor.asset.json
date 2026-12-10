@@ -1,0 +1,121 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/lamp-floor",
+  "name": "Floor lamp",
+  "category": "interior",
+  "kind": "model",
+  "description": "Brass floor lamp on a round weighted base with a glowing cream fabric drum shade and a warm point light at the bulb.",
+  "tags": [
+    "lamp",
+    "floor lamp",
+    "standard lamp",
+    "light",
+    "brass",
+    "shade",
+    "living room",
+    "lighting"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "lamp",
+      "seed": 0,
+      "params": {
+        "style": "floor"
+      }
+    }
+  },
+  "build": {
+    "sha256": "3efa3483eac1936742c6aa7b3cca32872988ee9cc88c7d15401b21c8de39814b",
+    "bytes": 26900,
+    "pivot": "ground_center",
+    "size": [
+      0.426,
+      1.583,
+      0.426
+    ],
+    "bounds": {
+      "min": [
+        -0.213,
+        0.0,
+        -0.213
+      ],
+      "max": [
+        0.213,
+        1.583,
+        0.213
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1580,
+        "vertices": 1244,
+        "bytes": 26900,
+        "sha256": "3efa3483eac1936742c6aa7b3cca32872988ee9cc88c7d15401b21c8de39814b"
+      },
+      {
+        "level": 1,
+        "triangles": 778,
+        "vertices": 663,
+        "bytes": 15112,
+        "sha256": "dead35ff3dac0bc309eb40c44da539de28bc4d61d60cd6d0133c34659d016aad"
+      }
+    ],
+    "materials": {
+      "bulb": {
+        "material": {
+          "color": "#fff6e0",
+          "emissive": "#ffd49a",
+          "emissive_intensity": 6.0,
+          "roughness": 0.4
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#b08d57",
+          "metalness": 1.0,
+          "roughness": 0.3
+        }
+      },
+      "shade": {
+        "tint": true,
+        "material": {
+          "color": "#efe3c8",
+          "double_sided": true,
+          "emissive": "#ffd49a",
+          "emissive_intensity": 0.6,
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffd49a",
+          "intensity": 5.0,
+          "position": [
+            0.0,
+            1.41,
+            0.0
+          ],
+          "range": 6.0
+        }
+      }
+    ],
+    "params": {
+      "height": 1.6,
+      "intensity": 5.0,
+      "light_color": "#ffd49a",
+      "style": "floor"
+    },
+    "thumbnail": {
+      "file": "lamp-floor.png",
+      "sha256": "7d3a10012865a313a154b5676baf7e0f9d4e58a47f6d19ae00db1632bf8c5cfd",
+      "key": "07b13c769525cd47bd04c426acc83afd3a4911ac6e2ef8481ede888f01a6ba68"
+    }
+  }
+}

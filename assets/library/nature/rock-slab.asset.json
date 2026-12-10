@@ -1,0 +1,94 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/rock-slab",
+  "name": "Flat rock slab",
+  "category": "nature",
+  "kind": "model",
+  "description": "Low, wide flat stone slab with a broken outline, for stepping stones, ledges and riverbanks.",
+  "tags": [
+    "rock",
+    "slab",
+    "flat stone",
+    "stepping stone",
+    "ledge",
+    "river",
+    "landscape"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "rock",
+      "seed": 12,
+      "params": {
+        "style": "slab"
+      }
+    }
+  },
+  "build": {
+    "sha256": "41a410c01ebeb9b56fc1611f2ada279f99c4312f7dbb68ed7120a0c09546ca4f",
+    "bytes": 16432,
+    "pivot": "ground_center",
+    "size": [
+      1.753,
+      0.388,
+      1.192
+    ],
+    "bounds": {
+      "min": [
+        -0.876,
+        0.0,
+        -0.596
+      ],
+      "max": [
+        0.876,
+        0.388,
+        0.596
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1280,
+        "vertices": 642,
+        "bytes": 16432,
+        "sha256": "41a410c01ebeb9b56fc1611f2ada279f99c4312f7dbb68ed7120a0c09546ca4f"
+      },
+      {
+        "level": 1,
+        "triangles": 320,
+        "vertices": 162,
+        "bytes": 4912,
+        "sha256": "7f4487f7b340986526425c733afc20da6dd868eb0bf4582bf6149f7d7f186972"
+      }
+    ],
+    "materials": {
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#6c6861",
+          "metalness": 0.0,
+          "roughness": 0.88,
+          "surface": {
+            "bump": 1.0,
+            "color": "#45423d",
+            "contrast": 0.55,
+            "pattern": "rock",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "moss": false,
+      "size": 1.8,
+      "style": "slab"
+    },
+    "thumbnail": {
+      "file": "rock-slab.png",
+      "sha256": "0cfeb8c546e1e979feb4d4ac85e350f8d8e35024e9cd95c99c94cf66a3eef0e0",
+      "key": "f5d1464993a65be397a9997f2d2d75234798c411e3ffb7156259eef17a674215"
+    }
+  }
+}

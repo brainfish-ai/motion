@@ -1,0 +1,99 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/sofa-loveseat",
+  "name": "Loveseat sofa",
+  "category": "interior",
+  "kind": "model",
+  "description": "Compact two-seat sofa with loose cushions and short wooden feet, for small living rooms and reading corners; tint the fabric.",
+  "tags": [
+    "sofa",
+    "loveseat",
+    "couch",
+    "settee",
+    "seat",
+    "upholstered",
+    "living room",
+    "furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "sofa",
+      "seed": 0,
+      "params": {
+        "fabric": "#8c6a52",
+        "seats": 2
+      }
+    }
+  },
+  "build": {
+    "sha256": "33308a82a8b2fbc286c992c41b86d0345fca208fc38c1866fe67ff984dc7ca89",
+    "bytes": 40588,
+    "pivot": "ground_center",
+    "size": [
+      1.599,
+      0.89,
+      0.943
+    ],
+    "bounds": {
+      "min": [
+        -0.8,
+        0.0,
+        -0.471
+      ],
+      "max": [
+        0.8,
+        0.89,
+        0.471
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 2928,
+        "vertices": 1768,
+        "bytes": 40588,
+        "sha256": "33308a82a8b2fbc286c992c41b86d0345fca208fc38c1866fe67ff984dc7ca89"
+      },
+      {
+        "level": 1,
+        "triangles": 768,
+        "vertices": 576,
+        "bytes": 13316,
+        "sha256": "9a486ec2a5496309dcbb17693872b35af92064970e340023cb77ee45a3b952f3"
+      }
+    ],
+    "materials": {
+      "fabric": {
+        "tint": true,
+        "material": {
+          "color": "#8c6a52",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#4a3020",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "depth": 0.92,
+      "fabric": "#8c6a52",
+      "seat_width": 0.6,
+      "seats": 2
+    },
+    "thumbnail": {
+      "file": "sofa-loveseat.png",
+      "sha256": "df799510f160140fe071a9f40d3f7b4ffe01f3658c6819ea4ec4000edaedf938",
+      "key": "dd1d577507fef9cb3a347ef807678d4d681b23da466f1a5009e08e5f5b72f20a"
+    }
+  }
+}

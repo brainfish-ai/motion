@@ -1,0 +1,127 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/door-glazed",
+  "name": "Glazed door",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Half-glazed timber door with small glass lights over a raised panel, a rectangular transom light and a cornice head, on a stone step. Tint the door paint.",
+  "tags": [
+    "door",
+    "entrance",
+    "glazed",
+    "glass",
+    "transom",
+    "cottage",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "door",
+      "seed": 0,
+      "params": {
+        "style": "glazed"
+      }
+    }
+  },
+  "build": {
+    "sha256": "a1cd92a1c5298724ead2370ee9f8633945bf59ba0ddf9146ab3e8464c93e2d5b",
+    "bytes": 21292,
+    "pivot": "ground_center",
+    "size": [
+      1.64,
+      3.01,
+      0.54
+    ],
+    "bounds": {
+      "min": [
+        -0.82,
+        0.0,
+        -0.27
+      ],
+      "max": [
+        0.82,
+        3.01,
+        0.27
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 708,
+        "vertices": 1083,
+        "bytes": 21292,
+        "sha256": "a1cd92a1c5298724ead2370ee9f8633945bf59ba0ddf9146ab3e8464c93e2d5b"
+      },
+      {
+        "level": 1,
+        "triangles": 528,
+        "vertices": 965,
+        "bytes": 18796,
+        "sha256": "d7abf0c0224f0a6de2f21e6911d69aae503fe2ee083abdcf7f1d1fa46d0052f7"
+      }
+    ],
+    "materials": {
+      "brass": {
+        "material": {
+          "color": "#c9a14a",
+          "metalness": 1.0,
+          "roughness": 0.28
+        }
+      },
+      "frame": {
+        "material": {
+          "color": "#eeebe3",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.35,
+          "roughness": 0.04
+        }
+      },
+      "paint": {
+        "tint": true,
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#7a2320",
+          "metalness": 0.0,
+          "roughness": 0.3
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#bdb6a6",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#9b9588",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 2.1,
+      "lit": false,
+      "steps": 1,
+      "style": "glazed",
+      "width": 0.92
+    },
+    "thumbnail": {
+      "file": "door-glazed.png",
+      "sha256": "2bc1d65c7f36ed7e94e6dd88b2036da1ac204a195f37e5edbe9c4688d68d5e39",
+      "key": "2a55ffcacf978e35950c94dc222902c41811241ff2c5db55796f392a5a0f2e37"
+    }
+  }
+}

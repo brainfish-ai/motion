@@ -1,0 +1,108 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/flowers-daisies",
+  "name": "Daisy patch",
+  "category": "nature",
+  "kind": "model",
+  "description": "Patch of white daisies with golden centres on slender stems over small leaf rosettes.",
+  "tags": [
+    "flowers",
+    "daisies",
+    "meadow",
+    "lawn",
+    "spring",
+    "summer",
+    "wildflowers"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "flowers",
+      "seed": 14,
+      "params": {
+        "kind": "daisies"
+      }
+    }
+  },
+  "build": {
+    "sha256": "f60fff239a67f690141a16c4343a6bd33449365a5584993ba61effbe496bbe97",
+    "bytes": 87872,
+    "pivot": "ground_center",
+    "size": [
+      1.05,
+      0.337,
+      0.956
+    ],
+    "bounds": {
+      "min": [
+        -0.525,
+        0.0,
+        -0.478
+      ],
+      "max": [
+        0.525,
+        0.337,
+        0.478
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 3520,
+        "vertices": 5346,
+        "bytes": 87872,
+        "sha256": "f60fff239a67f690141a16c4343a6bd33449365a5584993ba61effbe496bbe97"
+      },
+      {
+        "level": 1,
+        "triangles": 1188,
+        "vertices": 1936,
+        "bytes": 32952,
+        "sha256": "40022a11575a377e89a5c324f7f1a232e171307d806a6690ebd70acb93f360d9"
+      }
+    ],
+    "materials": {
+      "centre": {
+        "material": {
+          "color": "#e5a91a",
+          "metalness": 0.0,
+          "roughness": 0.8,
+          "surface": {
+            "bump": 1.0,
+            "color": "#b77a10",
+            "contrast": 0.6,
+            "pattern": "gravel",
+            "scale": 0.004
+          }
+        }
+      },
+      "petal_white": {
+        "material": {
+          "color": "#f4f2ea",
+          "double_sided": true,
+          "roughness": 0.6,
+          "sheen": 0.4
+        }
+      },
+      "stem": {
+        "material": {
+          "color": "#4a7a2b",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.7
+        }
+      }
+    },
+    "params": {
+      "kind": "daisies",
+      "size": 0.9
+    },
+    "thumbnail": {
+      "file": "flowers-daisies.png",
+      "sha256": "6bc9657dab8c118106c15221c285edb2c237948b8c2734790c0334d0755719ae",
+      "key": "66f1f449f5d1e38206d936ed910f3a5fcd8463d4d807d9918a565754716cff4e"
+    }
+  }
+}

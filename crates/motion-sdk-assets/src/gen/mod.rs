@@ -17,8 +17,11 @@ use crate::manifest::Slot;
 use crate::math::Rng;
 use crate::mesh::Mesh;
 
+pub mod buildings;
 pub mod characters;
 pub mod fx;
+pub mod interior;
+pub mod nature;
 pub mod skies;
 pub mod street;
 
@@ -241,6 +244,52 @@ pub const GENERATORS: &[(&str, Generator, &str)] = &[
         "traffic light on a pole",
     ),
     ("post_box", street::post_box, "pillar post box"),
+    (
+        "facade",
+        buildings::facade,
+        "modular building facade: brick, stucco or shopfront",
+    ),
+    (
+        "door",
+        buildings::door,
+        "door in its frame: panelled or glazed",
+    ),
+    ("window", buildings::window, "window: sash or arched"),
+    ("roof", buildings::roof, "roof: gable or hipped"),
+    ("bridge", buildings::bridge, "arched footbridge"),
+    ("fence", buildings::fence, "fence: picket or iron railing"),
+    (
+        "stairs",
+        buildings::stairs,
+        "stairs: straight flight or front stoop",
+    ),
+    (
+        "tree",
+        nature::tree,
+        "tree: oak, birch, pine, palm, maple or willow",
+    ),
+    ("bush", nature::bush, "bush: round shrub or clipped hedge"),
+    ("grass", nature::grass, "grass clump"),
+    ("rock", nature::rock, "rock: boulder, cluster or slab"),
+    (
+        "flowers",
+        nature::flowers,
+        "flower patch: tulips or daisies",
+    ),
+    (
+        "terrain_tile",
+        nature::terrain_tile,
+        "terrain tile: meadow or hills",
+    ),
+    ("chair", interior::chair, "chair: wooden, armchair or stool"),
+    ("table", interior::table, "table: dining, coffee or desk"),
+    ("bed", interior::bed, "bed with mattress, pillows and duvet"),
+    ("shelf", interior::shelf, "bookcase with books"),
+    ("lamp", interior::lamp, "lamp: floor or desk"),
+    ("cup", interior::cup, "cup: mug or teacup"),
+    ("book", interior::book, "book: single or a stack"),
+    ("sofa", interior::sofa, "sofa"),
+    ("plant_pot", interior::plant_pot, "house plant in a pot"),
     (
         "humanoid",
         characters::humanoid,

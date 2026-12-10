@@ -1,0 +1,95 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/mug",
+  "name": "Coffee mug",
+  "category": "interior",
+  "kind": "model",
+  "description": "Glazed ceramic mug with a loop handle, filled with black coffee; tint the glaze.",
+  "tags": [
+    "mug",
+    "cup",
+    "coffee",
+    "tea",
+    "kitchen",
+    "drink",
+    "ceramic",
+    "breakfast"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "cup",
+      "seed": 0,
+      "params": {
+        "style": "mug"
+      }
+    }
+  },
+  "build": {
+    "sha256": "d762c2f20eb6dbbc7d6b1f7d2c4c2f9298d6b34a63031a3f238d098f94f94c5b",
+    "bytes": 16880,
+    "pivot": "ground_center",
+    "size": [
+      0.117,
+      0.096,
+      0.082
+    ],
+    "bounds": {
+      "min": [
+        -0.059,
+        0.0,
+        -0.041
+      ],
+      "max": [
+        0.059,
+        0.096,
+        0.041
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 916,
+        "vertices": 805,
+        "bytes": 16880,
+        "sha256": "d762c2f20eb6dbbc7d6b1f7d2c4c2f9298d6b34a63031a3f238d098f94f94c5b"
+      },
+      {
+        "level": 1,
+        "triangles": 378,
+        "vertices": 374,
+        "bytes": 8476,
+        "sha256": "a2062a29911bc484c25515c051d338fa327484f38bebf13ea800be887f69f10a"
+      }
+    ],
+    "materials": {
+      "coffee": {
+        "material": {
+          "color": "#2e1a10",
+          "metalness": 0.0,
+          "roughness": 0.1
+        }
+      },
+      "glaze": {
+        "tint": true,
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#c8553d",
+          "metalness": 0.0,
+          "roughness": 0.25
+        }
+      }
+    },
+    "params": {
+      "color": "#c8553d",
+      "style": "mug"
+    },
+    "thumbnail": {
+      "file": "mug.png",
+      "sha256": "1d3f982bb629558e3eb3073840ac1f1346903df1e5eda5db50dfcf12fee5c77e",
+      "key": "dde8ef615286fd953238fd9c29be17cedb47d64077b2b8415a586f490d241d11"
+    }
+  }
+}

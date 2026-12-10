@@ -2,22 +2,2426 @@
   "$schema": "../../schema/asset-index.schema.json",
   "version": 1,
   "generated_by": "motion-sdk assets build",
-  "count": 46,
+  "count": 100,
   "by_category": {
+    "buildings": 19,
     "characters": 4,
     "fx": 11,
+    "interior": 19,
+    "nature": 16,
     "skies": 8,
     "street": 23
   },
   "by_source": {
     "download": 4,
-    "procedural": 42
+    "procedural": 96
   },
   "by_licence": {
     "CC0-1.0": 4,
-    "MIT OR Apache-2.0": 42
+    "MIT OR Apache-2.0": 96
   },
   "assets": [
+    {
+      "id": "buildings/bridge-arched",
+      "name": "Stone arch footbridge",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Humpbacked stone footbridge over a single segmental arch, with dressed voussoirs and a keystone, solid parapets with coping and end piers, and a gravel walkway.",
+      "tags": [
+        "bridge",
+        "footbridge",
+        "arch",
+        "stone",
+        "humpback",
+        "river",
+        "canal",
+        "park"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "bridge",
+          "seed": 0,
+          "params": {
+            "style": "stone"
+          }
+        }
+      },
+      "build": {
+        "sha256": "5e0212452ee5b025c8be67ef80878f5660f7fa35e72a8492cbda78c73021514a",
+        "bytes": 183268,
+        "pivot": "ground_center",
+        "size": [
+          12.08,
+          3.47,
+          2.86
+        ],
+        "bounds": {
+          "min": [
+            -6.04,
+            0.0,
+            -1.43
+          ],
+          "max": [
+            6.04,
+            3.47,
+            1.43
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 6632,
+            "vertices": 11616,
+            "bytes": 183268,
+            "sha256": "5e0212452ee5b025c8be67ef80878f5660f7fa35e72a8492cbda78c73021514a"
+          },
+          {
+            "level": 1,
+            "triangles": 4324,
+            "vertices": 7464,
+            "bytes": 119592,
+            "sha256": "9974f6ccd3ff91de92439cf14649dd5d8237b8b7508c76b4c45f6c782ff7eed3"
+          }
+        ],
+        "materials": {
+          "mortar": {
+            "material": {
+              "color": "#6c665c",
+              "metalness": 0.0,
+              "roughness": 0.95
+            }
+          },
+          "paving": {
+            "material": {
+              "color": "#7c766d",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.03
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#a89f8c",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#8a8273",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "stone_dark": {
+            "preset": "stone",
+            "material": {
+              "color": "#8f8676",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#756e61",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "stone_trim": {
+            "preset": "stone",
+            "material": {
+              "color": "#c4bba7",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#a19989",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "length": 12.0,
+          "rise": 1.8,
+          "span": 6.0,
+          "style": "stone",
+          "width": 2.6
+        },
+        "thumbnail": {
+          "file": "bridge-arched.png",
+          "sha256": "bfb7f7054fd2cf80f38777018f819c5b1973ecec7dee267a8c7cabfa5efc1063",
+          "key": "f9e74cac40757303aa536784e0e6806e65759272422c17508fd089a83dde547a"
+        }
+      }
+    },
+    {
+      "id": "buildings/bridge-iron",
+      "name": "Iron footbridge",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Victorian cast-iron park footbridge: arched ribs with decorative rings, a timber plank deck and iron railings with a wooden handrail, on stone abutments.",
+      "tags": [
+        "bridge",
+        "footbridge",
+        "iron",
+        "victorian",
+        "park",
+        "railings",
+        "river",
+        "canal"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "bridge",
+          "seed": 0,
+          "params": {
+            "style": "iron"
+          }
+        }
+      },
+      "build": {
+        "sha256": "5da9478c8fbeec384966a53dfc24b02e68b3476cb8b05e1eff263ac8c0d0f68c",
+        "bytes": 214644,
+        "pivot": "ground_center",
+        "size": [
+          11.48,
+          3.02,
+          2.58
+        ],
+        "bounds": {
+          "min": [
+            -5.74,
+            0.0,
+            -1.29
+          ],
+          "max": [
+            5.74,
+            3.02,
+            1.29
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 8696,
+            "vertices": 13326,
+            "bytes": 214644,
+            "sha256": "5da9478c8fbeec384966a53dfc24b02e68b3476cb8b05e1eff263ac8c0d0f68c"
+          },
+          {
+            "level": 1,
+            "triangles": 4184,
+            "vertices": 6654,
+            "bytes": 107496,
+            "sha256": "6be7afbc87c571da76d13e72db6e272eda090f401f94ec3e46f65ba18cb03b94"
+          }
+        ],
+        "materials": {
+          "iron": {
+            "material": {
+              "color": "#1d2124",
+              "metalness": 0.6,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#a9a08e",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#8b8374",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#7b5534",
+              "metalness": 0.0,
+              "roughness": 0.75
+            }
+          }
+        },
+        "params": {
+          "length": 10.0,
+          "style": "iron",
+          "width": 2.0
+        },
+        "thumbnail": {
+          "file": "bridge-iron.png",
+          "sha256": "bdb6c4c0e3f26ace7cbea31a7c16c6a15b8d1938cbbf64953eb39068a69df01b",
+          "key": "5e47c735714564aaccca38a46f3fd4d1789c650c84775d381ce7f04faa2f4be5"
+        }
+      }
+    },
+    {
+      "id": "buildings/door-glazed",
+      "name": "Glazed door",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Half-glazed timber door with small glass lights over a raised panel, a rectangular transom light and a cornice head, on a stone step. Tint the door paint.",
+      "tags": [
+        "door",
+        "entrance",
+        "glazed",
+        "glass",
+        "transom",
+        "cottage",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "door",
+          "seed": 0,
+          "params": {
+            "style": "glazed"
+          }
+        }
+      },
+      "build": {
+        "sha256": "a1cd92a1c5298724ead2370ee9f8633945bf59ba0ddf9146ab3e8464c93e2d5b",
+        "bytes": 21292,
+        "pivot": "ground_center",
+        "size": [
+          1.64,
+          3.01,
+          0.54
+        ],
+        "bounds": {
+          "min": [
+            -0.82,
+            0.0,
+            -0.27
+          ],
+          "max": [
+            0.82,
+            3.01,
+            0.27
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 708,
+            "vertices": 1083,
+            "bytes": 21292,
+            "sha256": "a1cd92a1c5298724ead2370ee9f8633945bf59ba0ddf9146ab3e8464c93e2d5b"
+          },
+          {
+            "level": 1,
+            "triangles": 528,
+            "vertices": 965,
+            "bytes": 18796,
+            "sha256": "d7abf0c0224f0a6de2f21e6911d69aae503fe2ee083abdcf7f1d1fa46d0052f7"
+          }
+        ],
+        "materials": {
+          "brass": {
+            "material": {
+              "color": "#c9a14a",
+              "metalness": 1.0,
+              "roughness": 0.28
+            }
+          },
+          "frame": {
+            "material": {
+              "color": "#eeebe3",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1d2833",
+              "metalness": 0.35,
+              "roughness": 0.04
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.6,
+              "color": "#7a2320",
+              "metalness": 0.0,
+              "roughness": 0.3
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#bdb6a6",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#9b9588",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 2.1,
+          "lit": false,
+          "steps": 1,
+          "style": "glazed",
+          "width": 0.92
+        },
+        "thumbnail": {
+          "file": "door-glazed.png",
+          "sha256": "2bc1d65c7f36ed7e94e6dd88b2036da1ac204a195f37e5edbe9c4688d68d5e39",
+          "key": "2a55ffcacf978e35950c94dc222902c41811241ff2c5db55796f392a5a0f2e37"
+        }
+      }
+    },
+    {
+      "id": "buildings/door-panelled",
+      "name": "Panelled front door",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Georgian six-panel front door with brass knob, knocker and letter plate, under a semicircular fanlight in a white architrave, on a stone step. Tint the door paint.",
+      "tags": [
+        "door",
+        "front door",
+        "entrance",
+        "georgian",
+        "panelled",
+        "fanlight",
+        "townhouse",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "door",
+          "seed": 0,
+          "params": {
+            "style": "panelled"
+          }
+        }
+      },
+      "build": {
+        "sha256": "af889e6215f0f9d631da4ffe30badaeff684ad384a82a321f76437b119e2a5f8",
+        "bytes": 43988,
+        "pivot": "ground_center",
+        "size": [
+          1.64,
+          3.03,
+          0.54
+        ],
+        "bounds": {
+          "min": [
+            -0.82,
+            0.0,
+            -0.27
+          ],
+          "max": [
+            0.82,
+            3.03,
+            0.27
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1760,
+            "vertices": 2447,
+            "bytes": 43988,
+            "sha256": "af889e6215f0f9d631da4ffe30badaeff684ad384a82a321f76437b119e2a5f8"
+          },
+          {
+            "level": 1,
+            "triangles": 1148,
+            "vertices": 1769,
+            "bytes": 32172,
+            "sha256": "7f845803062160e35eb6b21d0bbba178ffde6d76be137d6b632435492fd637b1"
+          }
+        ],
+        "materials": {
+          "brass": {
+            "material": {
+              "color": "#c9a14a",
+              "metalness": 1.0,
+              "roughness": 0.28
+            }
+          },
+          "frame": {
+            "material": {
+              "color": "#eeebe3",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1d2833",
+              "metalness": 0.35,
+              "roughness": 0.04
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.6,
+              "color": "#1e3554",
+              "metalness": 0.0,
+              "roughness": 0.3
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#bdb6a6",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#9b9588",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 2.1,
+          "lit": false,
+          "steps": 1,
+          "style": "panelled",
+          "width": 0.92
+        },
+        "thumbnail": {
+          "file": "door-panelled.png",
+          "sha256": "ff8fb3959a7ab49b3a0ac67d3517ef3ba219a0244557c2f84ed0a9de1958da5f",
+          "key": "5a8b7690496175a91a1fbf8718ad9365c82d7aade8ff755e02ce473d6ef23ddf"
+        }
+      }
+    },
+    {
+      "id": "buildings/facade-brick",
+      "name": "Brick facade bay",
+      "category": "buildings",
+      "kind": "model",
+      "description": "One storey, one bay of red brick terrace frontage: stretcher-bond brickwork with a stone string course, a six-over-six sash window with a soldier-course lintel and stone sill. Tiles side by side and stacks into a building.",
+      "tags": [
+        "facade",
+        "wall",
+        "brick",
+        "terrace",
+        "townhouse",
+        "window",
+        "modular",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "facade",
+          "seed": 0,
+          "params": {
+            "style": "brick"
+          }
+        }
+      },
+      "build": {
+        "sha256": "78ab03c8fa8e3f0433bd817f0662e307c37ffda2ac782b020264fd5103575f10",
+        "bytes": 184860,
+        "pivot": "ground_center",
+        "size": [
+          3.0,
+          3.2,
+          0.36
+        ],
+        "bounds": {
+          "min": [
+            -1.5,
+            0.0,
+            -0.18
+          ],
+          "max": [
+            1.5,
+            3.2,
+            0.18
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 6000,
+            "vertices": 12000,
+            "bytes": 184860,
+            "sha256": "78ab03c8fa8e3f0433bd817f0662e307c37ffda2ac782b020264fd5103575f10"
+          },
+          {
+            "level": 1,
+            "triangles": 1992,
+            "vertices": 3984,
+            "bytes": 64600,
+            "sha256": "b3c8ec4852ea5cdd489e4d9d2dbb2e322984c57d45daf01b095e663023b6a1d8"
+          }
+        ],
+        "materials": {
+          "brick": {
+            "preset": "brick",
+            "material": {
+              "color": "#8c4a34",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.04
+              }
+            }
+          },
+          "brick_dark": {
+            "preset": "brick",
+            "material": {
+              "color": "#6b3628",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.04
+              }
+            }
+          },
+          "frame": {
+            "material": {
+              "color": "#ece8de",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1d2833",
+              "metalness": 0.35,
+              "roughness": 0.04
+            }
+          },
+          "mortar": {
+            "material": {
+              "color": "#b3aa9c",
+              "metalness": 0.0,
+              "roughness": 0.95,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.01
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#cdc5b3",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#a8a293",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "head": 2.6,
+          "height": 3.2,
+          "lit": false,
+          "sill": 0.9,
+          "style": "brick",
+          "width": 3.0,
+          "window_width": 1.1
+        },
+        "thumbnail": {
+          "file": "facade-brick.png",
+          "sha256": "06ed6367a66de5c099d2d80c8c00638668ee7eebfed02a18cba8d20838d95979",
+          "key": "d62f290e9b08ac72881b2b39f8ca697c3d26d1fa9dbf18a970a833812327f9f9"
+        }
+      }
+    },
+    {
+      "id": "buildings/facade-brick-lit",
+      "name": "Brick facade bay, lit",
+      "category": "buildings",
+      "kind": "model",
+      "description": "The red brick facade bay with its sash window glowing warm from inside, for night streets. Tiles and stacks with the unlit bay.",
+      "tags": [
+        "facade",
+        "wall",
+        "brick",
+        "terrace",
+        "window",
+        "lit",
+        "night",
+        "modular",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "facade",
+          "seed": 0,
+          "params": {
+            "lit": true,
+            "style": "brick"
+          }
+        }
+      },
+      "build": {
+        "sha256": "78ab03c8fa8e3f0433bd817f0662e307c37ffda2ac782b020264fd5103575f10",
+        "bytes": 184860,
+        "pivot": "ground_center",
+        "size": [
+          3.0,
+          3.2,
+          0.36
+        ],
+        "bounds": {
+          "min": [
+            -1.5,
+            0.0,
+            -0.18
+          ],
+          "max": [
+            1.5,
+            3.2,
+            0.18
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 6000,
+            "vertices": 12000,
+            "bytes": 184860,
+            "sha256": "78ab03c8fa8e3f0433bd817f0662e307c37ffda2ac782b020264fd5103575f10"
+          },
+          {
+            "level": 1,
+            "triangles": 1992,
+            "vertices": 3984,
+            "bytes": 64600,
+            "sha256": "b3c8ec4852ea5cdd489e4d9d2dbb2e322984c57d45daf01b095e663023b6a1d8"
+          }
+        ],
+        "materials": {
+          "brick": {
+            "preset": "brick",
+            "material": {
+              "color": "#8c4a34",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.04
+              }
+            }
+          },
+          "brick_dark": {
+            "preset": "brick",
+            "material": {
+              "color": "#6b3628",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.04
+              }
+            }
+          },
+          "frame": {
+            "material": {
+              "color": "#ece8de",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#ffe2b0",
+              "emissive": "#ffb257",
+              "emissive_intensity": 2.2,
+              "roughness": 0.4
+            }
+          },
+          "mortar": {
+            "material": {
+              "color": "#b3aa9c",
+              "metalness": 0.0,
+              "roughness": 0.95,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.01
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#cdc5b3",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#a8a293",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "head": 2.6,
+          "height": 3.2,
+          "lit": true,
+          "sill": 0.9,
+          "style": "brick",
+          "width": 3.0,
+          "window_width": 1.1
+        },
+        "thumbnail": {
+          "file": "facade-brick-lit.png",
+          "sha256": "38ac3b4c52fe88b1402dd417d5fc972b425454f068c176f5da46cd4f35071afd",
+          "key": "386c58c6c52d370a0398a0d28470558edcfcdf68a28e39205705f3c7b96d0181"
+        }
+      }
+    },
+    {
+      "id": "buildings/facade-shopfront",
+      "name": "Shopfront",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Traditional painted timber shopfront for a ground floor: pilasters with console brackets, a blank fascia with gilt edging for a sign, display window over a panelled stall riser, and a glazed shop door with a transom light. Tint the paintwork.",
+      "tags": [
+        "shopfront",
+        "shop",
+        "storefront",
+        "facade",
+        "high street",
+        "fascia",
+        "window",
+        "modular",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "facade",
+          "seed": 0,
+          "params": {
+            "style": "shopfront"
+          }
+        }
+      },
+      "build": {
+        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc",
+        "bytes": 25128,
+        "pivot": "ground_center",
+        "size": [
+          3.0,
+          3.6,
+          0.64
+        ],
+        "bounds": {
+          "min": [
+            -1.5,
+            0.0,
+            -0.32
+          ],
+          "max": [
+            1.5,
+            3.6,
+            0.32
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 756,
+            "vertices": 1380,
+            "bytes": 25128,
+            "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+          },
+          {
+            "level": 1,
+            "triangles": 756,
+            "vertices": 1380,
+            "bytes": 25128,
+            "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+          }
+        ],
+        "materials": {
+          "gilt": {
+            "material": {
+              "color": "#c9a352",
+              "metalness": 0.9,
+              "roughness": 0.3
+            }
+          },
+          "glass": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1d2833",
+              "metalness": 0.35,
+              "roughness": 0.04
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.4,
+              "color": "#1f3a33",
+              "metalness": 0.0,
+              "roughness": 0.35
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#a9a397",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#8b867c",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "wall": {
+            "preset": "stucco",
+            "material": {
+              "color": "#d9cfbd",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "stucco",
+                "scale": 0.04
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 3.6,
+          "lit": false,
+          "style": "shopfront",
+          "width": 3.0
+        },
+        "thumbnail": {
+          "file": "facade-shopfront.png",
+          "sha256": "d3457c65dc33eeb20ebf7f35041bb2217766aebae7ff98238dc1a4cb5e66cf04",
+          "key": "bed2cb3cf7bfc9d49655b21a795b079f1ac837d432fb5e879884bd8e6e99fcff"
+        }
+      }
+    },
+    {
+      "id": "buildings/facade-shopfront-lit",
+      "name": "Shopfront, lit",
+      "category": "buildings",
+      "kind": "model",
+      "description": "The painted timber shopfront with its display window and door glowing warm from inside, for a high street at night.",
+      "tags": [
+        "shopfront",
+        "shop",
+        "storefront",
+        "facade",
+        "lit",
+        "night",
+        "window",
+        "modular",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "facade",
+          "seed": 0,
+          "params": {
+            "lit": true,
+            "style": "shopfront"
+          }
+        }
+      },
+      "build": {
+        "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc",
+        "bytes": 25128,
+        "pivot": "ground_center",
+        "size": [
+          3.0,
+          3.6,
+          0.64
+        ],
+        "bounds": {
+          "min": [
+            -1.5,
+            0.0,
+            -0.32
+          ],
+          "max": [
+            1.5,
+            3.6,
+            0.32
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 756,
+            "vertices": 1380,
+            "bytes": 25128,
+            "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+          },
+          {
+            "level": 1,
+            "triangles": 756,
+            "vertices": 1380,
+            "bytes": 25128,
+            "sha256": "b2e0f4a63b69803088378456588bfd68de9853843548d1431dc04e03acc482bc"
+          }
+        ],
+        "materials": {
+          "gilt": {
+            "material": {
+              "color": "#c9a352",
+              "metalness": 0.9,
+              "roughness": 0.3
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#ffe2b0",
+              "emissive": "#ffb257",
+              "emissive_intensity": 2.2,
+              "roughness": 0.4
+            }
+          },
+          "paint": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.4,
+              "color": "#1f3a33",
+              "metalness": 0.0,
+              "roughness": 0.35
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#a9a397",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#8b867c",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "wall": {
+            "preset": "stucco",
+            "material": {
+              "color": "#d9cfbd",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "stucco",
+                "scale": 0.04
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 3.6,
+          "lit": true,
+          "style": "shopfront",
+          "width": 3.0
+        },
+        "thumbnail": {
+          "file": "facade-shopfront-lit.png",
+          "sha256": "2c0637c17b774115312dde5ba9889b3e86a3671d5ff3778796cfccec1babee6d",
+          "key": "c89d2a94fe97d6d8af9c857ad53a18ef7924b53a109279cb609be469301ca2b7"
+        }
+      }
+    },
+    {
+      "id": "buildings/facade-stucco",
+      "name": "Stucco facade bay",
+      "category": "buildings",
+      "kind": "model",
+      "description": "One storey, one bay of cream rendered stucco frontage with a moulded window surround, cornice hood, sill on consoles and louvred shutters; tint the shutters. Tiles side by side and stacks.",
+      "tags": [
+        "facade",
+        "wall",
+        "stucco",
+        "render",
+        "shutters",
+        "townhouse",
+        "window",
+        "modular",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "facade",
+          "seed": 0,
+          "params": {
+            "style": "stucco"
+          }
+        }
+      },
+      "build": {
+        "sha256": "726508b0250545e3f1a103cf5dd0721309d00f0a6a13bd86a82d0d3d349cabd5",
+        "bytes": 40244,
+        "pivot": "ground_center",
+        "size": [
+          3.0,
+          3.2,
+          0.48
+        ],
+        "bounds": {
+          "min": [
+            -1.5,
+            0.0,
+            -0.24
+          ],
+          "max": [
+            1.5,
+            3.2,
+            0.24
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1208,
+            "vertices": 2412,
+            "bytes": 40244,
+            "sha256": "726508b0250545e3f1a103cf5dd0721309d00f0a6a13bd86a82d0d3d349cabd5"
+          },
+          {
+            "level": 1,
+            "triangles": 896,
+            "vertices": 1788,
+            "bytes": 30880,
+            "sha256": "214543a58ef84e3c1be55ca1933f2a9ae831b53da206812cdbf65de18e2cb244"
+          }
+        ],
+        "materials": {
+          "frame": {
+            "material": {
+              "color": "#f4f1ea",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1d2833",
+              "metalness": 0.35,
+              "roughness": 0.04
+            }
+          },
+          "shutter": {
+            "tint": true,
+            "material": {
+              "color": "#34503f",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "stucco": {
+            "preset": "stucco",
+            "material": {
+              "color": "#e4d8c0",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "stucco",
+                "scale": 0.04
+              }
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#f2ede2",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "pattern": "stucco",
+                "scale": 0.03
+              }
+            }
+          }
+        },
+        "params": {
+          "head": 2.55,
+          "height": 3.2,
+          "lit": false,
+          "shutters": true,
+          "sill": 0.95,
+          "style": "stucco",
+          "width": 3.0,
+          "window_width": 1.05
+        },
+        "thumbnail": {
+          "file": "facade-stucco.png",
+          "sha256": "43b13275499802ce98e1c45f2b8e8baa57c6923bc81d8c948af9eb48041700e1",
+          "key": "ae6b3654d885de690f69aad9cd61096ae95ac320e3092a7811e4f506d5e54d35"
+        }
+      }
+    },
+    {
+      "id": "buildings/facade-stucco-lit",
+      "name": "Stucco facade bay, lit",
+      "category": "buildings",
+      "kind": "model",
+      "description": "The cream stucco facade bay with shutters and a warmly lit window, for evening and night scenes.",
+      "tags": [
+        "facade",
+        "wall",
+        "stucco",
+        "shutters",
+        "window",
+        "lit",
+        "night",
+        "modular",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "facade",
+          "seed": 0,
+          "params": {
+            "lit": true,
+            "style": "stucco"
+          }
+        }
+      },
+      "build": {
+        "sha256": "726508b0250545e3f1a103cf5dd0721309d00f0a6a13bd86a82d0d3d349cabd5",
+        "bytes": 40244,
+        "pivot": "ground_center",
+        "size": [
+          3.0,
+          3.2,
+          0.48
+        ],
+        "bounds": {
+          "min": [
+            -1.5,
+            0.0,
+            -0.24
+          ],
+          "max": [
+            1.5,
+            3.2,
+            0.24
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1208,
+            "vertices": 2412,
+            "bytes": 40244,
+            "sha256": "726508b0250545e3f1a103cf5dd0721309d00f0a6a13bd86a82d0d3d349cabd5"
+          },
+          {
+            "level": 1,
+            "triangles": 896,
+            "vertices": 1788,
+            "bytes": 30880,
+            "sha256": "214543a58ef84e3c1be55ca1933f2a9ae831b53da206812cdbf65de18e2cb244"
+          }
+        ],
+        "materials": {
+          "frame": {
+            "material": {
+              "color": "#f4f1ea",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#ffe2b0",
+              "emissive": "#ffb257",
+              "emissive_intensity": 2.2,
+              "roughness": 0.4
+            }
+          },
+          "shutter": {
+            "tint": true,
+            "material": {
+              "color": "#34503f",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "stucco": {
+            "preset": "stucco",
+            "material": {
+              "color": "#e4d8c0",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "stucco",
+                "scale": 0.04
+              }
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#f2ede2",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "pattern": "stucco",
+                "scale": 0.03
+              }
+            }
+          }
+        },
+        "params": {
+          "head": 2.55,
+          "height": 3.2,
+          "lit": true,
+          "shutters": true,
+          "sill": 0.95,
+          "style": "stucco",
+          "width": 3.0,
+          "window_width": 1.05
+        },
+        "thumbnail": {
+          "file": "facade-stucco-lit.png",
+          "sha256": "ebf76f47adc15251684b3ab251ced664306790861d8bb89847ee620a64f02706",
+          "key": "4f44f8f8a1d3fc2be9c8044f08ede4fda603ee6b371afb423747492048077dda"
+        }
+      }
+    },
+    {
+      "id": "buildings/fence-picket",
+      "name": "Picket fence",
+      "category": "buildings",
+      "kind": "model",
+      "description": "White painted picket fence section with pointed pickets on two rails between capped posts; tile along a garden edge and tint the paint.",
+      "tags": [
+        "fence",
+        "picket",
+        "garden",
+        "white",
+        "wood",
+        "cottage",
+        "suburban",
+        "modular"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "fence",
+          "seed": 0,
+          "params": {
+            "style": "picket"
+          }
+        }
+      },
+      "build": {
+        "sha256": "f8c542aeeb59221b94e08accbef32fada043c79c3aeb9bc57f0f8b002e6a9b92",
+        "bytes": 12092,
+        "pivot": "ground_center",
+        "size": [
+          2.43,
+          1.15,
+          0.12
+        ],
+        "bounds": {
+          "min": [
+            -1.215,
+            0.0,
+            -0.06
+          ],
+          "max": [
+            1.215,
+            1.15,
+            0.06
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 392,
+            "vertices": 724,
+            "bytes": 12092,
+            "sha256": "f8c542aeeb59221b94e08accbef32fada043c79c3aeb9bc57f0f8b002e6a9b92"
+          },
+          {
+            "level": 1,
+            "triangles": 248,
+            "vertices": 454,
+            "bytes": 7984,
+            "sha256": "f475045fbadb7b937655437aa36525e9d031b62c88e6f60143800aacb6bff9fe"
+          }
+        ],
+        "materials": {
+          "paint": {
+            "tint": true,
+            "material": {
+              "color": "#f1eee6",
+              "metalness": 0.0,
+              "roughness": 0.6
+            }
+          }
+        },
+        "params": {
+          "height": 1.0,
+          "length": 2.4,
+          "style": "picket"
+        },
+        "thumbnail": {
+          "file": "fence-picket.png",
+          "sha256": "ffd7be41223233bd31ed9ec26fea763351df12a6d602898431ac2d105e8fb1b5",
+          "key": "abdda2ec95c9483637b01eb60c81af74204726821fbf56f8319259911b1be473"
+        }
+      }
+    },
+    {
+      "id": "buildings/railing-iron",
+      "name": "Iron railing",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Black spear-topped iron railing on a low stone wall with coping, with finialed end posts, for townhouse fronts, squares and parks; tiles along a street.",
+      "tags": [
+        "railing",
+        "fence",
+        "iron",
+        "spear",
+        "stone wall",
+        "townhouse",
+        "park",
+        "modular"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "fence",
+          "seed": 0,
+          "params": {
+            "style": "iron"
+          }
+        }
+      },
+      "build": {
+        "sha256": "d050aaaae41e58317ee31016b42b1e7b0f958de32761f76a50ee288e06730683",
+        "bytes": 24104,
+        "pivot": "ground_center",
+        "size": [
+          2.4,
+          1.62,
+          0.36
+        ],
+        "bounds": {
+          "min": [
+            -1.2,
+            0.0,
+            -0.18
+          ],
+          "max": [
+            1.2,
+            1.62,
+            0.18
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 960,
+            "vertices": 1380,
+            "bytes": 24104,
+            "sha256": "d050aaaae41e58317ee31016b42b1e7b0f958de32761f76a50ee288e06730683"
+          },
+          {
+            "level": 1,
+            "triangles": 516,
+            "vertices": 774,
+            "bytes": 14168,
+            "sha256": "700d4d0cf15cc7a50f0677a85c524aeaae5972d301efff6d8de67059607baf0a"
+          }
+        ],
+        "materials": {
+          "iron": {
+            "material": {
+              "color": "#1d2124",
+              "metalness": 0.6,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#b9b1a0",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#989183",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 1.0,
+          "length": 2.4,
+          "style": "iron"
+        },
+        "thumbnail": {
+          "file": "railing-iron.png",
+          "sha256": "8e86f151dbbe91ce0a2d5766e34aacd92c69e132ac358ee5e5a09fa11dbb7a9c",
+          "key": "4754800737cf600e38763c989bf3bc5baea93efe0fcdc40bc583be08d9f2996f"
+        }
+      }
+    },
+    {
+      "id": "buildings/roof-gable",
+      "name": "Gable roof",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Pitched clay tile roof with the ridge along its width, brick gable ends, white bargeboards and fascias, and a brick chimney stack with clay pots. Sits on top of a house's walls.",
+      "tags": [
+        "roof",
+        "gable",
+        "tiles",
+        "pitched",
+        "chimney",
+        "house",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "roof",
+          "seed": 0,
+          "params": {
+            "style": "gable"
+          }
+        }
+      },
+      "build": {
+        "sha256": "61bff17eeb3871852cfde9bde69c5e6935d1dc9963596ef85712c6b3c91ae048",
+        "bytes": 325976,
+        "pivot": "ground_center",
+        "size": [
+          6.68,
+          3.929,
+          5.756
+        ],
+        "bounds": {
+          "min": [
+            -3.34,
+            0.0,
+            -2.878
+          ],
+          "max": [
+            3.34,
+            3.929,
+            2.878
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 10808,
+            "vertices": 21294,
+            "bytes": 325976,
+            "sha256": "61bff17eeb3871852cfde9bde69c5e6935d1dc9963596ef85712c6b3c91ae048"
+          },
+          {
+            "level": 1,
+            "triangles": 3146,
+            "vertices": 6144,
+            "bytes": 98180,
+            "sha256": "0876a95d535d2020818f73c7950b80cd57dc6d4b187f9fdc6a6b1ed5724525cb"
+          }
+        ],
+        "materials": {
+          "brick": {
+            "preset": "brick",
+            "material": {
+              "color": "#8a4a35",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.04
+              }
+            }
+          },
+          "pot": {
+            "material": {
+              "color": "#b0603c",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.05
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#c3bba9",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#a0998b",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "tile": {
+            "material": {
+              "color": "#a2513a",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "bump": 0.1,
+                "contrast": 0.2,
+                "pattern": "noise",
+                "scale": 0.6
+              }
+            }
+          },
+          "tile_dark": {
+            "material": {
+              "color": "#7c3b29",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "bump": 0.1,
+                "contrast": 0.2,
+                "pattern": "noise",
+                "scale": 0.6
+              }
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#ebe6da",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "underlay": {
+            "material": {
+              "color": "#2a2420",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "params": {
+          "chimney": true,
+          "depth": 5.0,
+          "overhang": 0.3,
+          "pitch": 40.0,
+          "style": "gable",
+          "width": 6.0
+        },
+        "thumbnail": {
+          "file": "roof-gable.png",
+          "sha256": "f2050f9e241a268e14cb8fdac32ed588f04af5fb3d2ff4b496a690e44616764e",
+          "key": "dfa7370d31d3035da960aaeb762c1a6acbcdd26959772d6574b1e5fde46718c3"
+        }
+      }
+    },
+    {
+      "id": "buildings/roof-hipped",
+      "name": "Hipped roof",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Clay tile roof sloping on all four sides to a short ridge, with hip caps, white fascias and a brick chimney. Sits on top of a house's walls.",
+      "tags": [
+        "roof",
+        "hipped",
+        "tiles",
+        "pitched",
+        "chimney",
+        "house",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "roof",
+          "seed": 0,
+          "params": {
+            "style": "hipped"
+          }
+        }
+      },
+      "build": {
+        "sha256": "52b81bf71349246b57474906661a32475c6e591eccfb6c0322cbc8660215960e",
+        "bytes": 318180,
+        "pivot": "ground_center",
+        "size": [
+          6.73,
+          3.541,
+          5.73
+        ],
+        "bounds": {
+          "min": [
+            -3.365,
+            0.0,
+            -2.865
+          ],
+          "max": [
+            3.365,
+            3.541,
+            2.865
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 10612,
+            "vertices": 20742,
+            "bytes": 318180,
+            "sha256": "52b81bf71349246b57474906661a32475c6e591eccfb6c0322cbc8660215960e"
+          },
+          {
+            "level": 1,
+            "triangles": 3430,
+            "vertices": 6648,
+            "bytes": 105932,
+            "sha256": "79a663789a6c7ff748f3271cac5cf04527e2dee76b15354576a44c35d2a4712d"
+          }
+        ],
+        "materials": {
+          "brick": {
+            "preset": "brick",
+            "material": {
+              "color": "#8a4a35",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.04
+              }
+            }
+          },
+          "pot": {
+            "material": {
+              "color": "#b0603c",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.05
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#c3bba9",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#a0998b",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "tile": {
+            "material": {
+              "color": "#a2513a",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "bump": 0.1,
+                "contrast": 0.2,
+                "pattern": "noise",
+                "scale": 0.6
+              }
+            }
+          },
+          "tile_dark": {
+            "material": {
+              "color": "#7c3b29",
+              "metalness": 0.0,
+              "roughness": 0.7,
+              "surface": {
+                "bump": 0.1,
+                "contrast": 0.2,
+                "pattern": "noise",
+                "scale": 0.6
+              }
+            }
+          },
+          "trim": {
+            "material": {
+              "color": "#ebe6da",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "underlay": {
+            "material": {
+              "color": "#2a2420",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "params": {
+          "chimney": true,
+          "depth": 5.0,
+          "overhang": 0.3,
+          "pitch": 35.0,
+          "style": "hipped",
+          "width": 6.0
+        },
+        "thumbnail": {
+          "file": "roof-hipped.png",
+          "sha256": "85c94b9a5fcc49991963d7fbb358f6c8189b45847069f30614f679382f2cd9c8",
+          "key": "f2f1d218675d085e6ab16c845ed2cb92d4aa58b6bed24907f93951051d858d7b"
+        }
+      }
+    },
+    {
+      "id": "buildings/stairs-straight",
+      "name": "Straight staircase",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Straight flight of polished timber stairs between white closed strings, with newel posts, balusters and handrails on both sides.",
+      "tags": [
+        "stairs",
+        "staircase",
+        "steps",
+        "flight",
+        "wood",
+        "handrail",
+        "balusters",
+        "interior"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "stairs",
+          "seed": 0,
+          "params": {
+            "style": "straight"
+          }
+        }
+      },
+      "build": {
+        "sha256": "43619e17c1176052fbd20dfefaed6dad4056c357e8894bd33e49d813baeb359e",
+        "bytes": 33888,
+        "pivot": "ground_center",
+        "size": [
+          1.175,
+          3.4,
+          3.425
+        ],
+        "bounds": {
+          "min": [
+            -0.588,
+            0.0,
+            -1.713
+          ],
+          "max": [
+            0.588,
+            3.4,
+            1.713
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1048,
+            "vertices": 2088,
+            "bytes": 33888,
+            "sha256": "43619e17c1176052fbd20dfefaed6dad4056c357e8894bd33e49d813baeb359e"
+          },
+          {
+            "level": 1,
+            "triangles": 760,
+            "vertices": 1512,
+            "bytes": 25248,
+            "sha256": "7f74ca0134d7c851d395135178d52438d729f6480eae3ac789d6bc3ed7551887"
+          }
+        ],
+        "materials": {
+          "paint": {
+            "material": {
+              "color": "#ece8de",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          },
+          "rail": {
+            "preset": "wood",
+            "material": {
+              "clearcoat": 0.5,
+              "color": "#4e3020",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "clearcoat": 0.4,
+              "color": "#8a5a36",
+              "metalness": 0.0,
+              "roughness": 0.5
+            }
+          }
+        },
+        "params": {
+          "going": 0.26,
+          "rise": 0.18,
+          "steps": 13,
+          "style": "straight",
+          "width": 1.0
+        },
+        "thumbnail": {
+          "file": "stairs-straight.png",
+          "sha256": "3d587e3efa5926395b96ce76ec5e9bf92b8b9333af7111c2b9f660ef111e557c",
+          "key": "2655d5d90b80e6ecea810db50486230d5146d831b1a52cf847702bf25c262598"
+        }
+      }
+    },
+    {
+      "id": "buildings/stoop",
+      "name": "Front stoop",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Stone front steps rising to a landing between sloping cheek walls with coping and black iron railings, for the entrance of a townhouse or brownstone.",
+      "tags": [
+        "stoop",
+        "steps",
+        "stairs",
+        "stone",
+        "entrance",
+        "railings",
+        "townhouse",
+        "brownstone"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "stairs",
+          "seed": 0,
+          "params": {
+            "style": "stoop"
+          }
+        }
+      },
+      "build": {
+        "sha256": "2aefb6b78614e5ed353420d5085d26715d60a9709ad9155f523d551991ea0d09",
+        "bytes": 31512,
+        "pivot": "ground_center",
+        "size": [
+          2.22,
+          2.1,
+          2.646
+        ],
+        "bounds": {
+          "min": [
+            -1.11,
+            0.0,
+            -1.323
+          ],
+          "max": [
+            1.11,
+            2.1,
+            1.323
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1144,
+            "vertices": 1842,
+            "bytes": 31512,
+            "sha256": "2aefb6b78614e5ed353420d5085d26715d60a9709ad9155f523d551991ea0d09"
+          },
+          {
+            "level": 1,
+            "triangles": 928,
+            "vertices": 1410,
+            "bytes": 25032,
+            "sha256": "e07c41d1b4cddd39421489898f23d2c77da040cdaacdf7743a3043d4e88317de"
+          }
+        ],
+        "materials": {
+          "cheek": {
+            "preset": "stone",
+            "material": {
+              "color": "#a59d8d",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#878174",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "iron": {
+            "material": {
+              "color": "#1d2124",
+              "metalness": 0.6,
+              "roughness": 0.45,
+              "surface": {
+                "pattern": "noise",
+                "scale": 0.25
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#bfb8a8",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#9d978a",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "landing": 1.1,
+          "steps": 5,
+          "style": "stoop",
+          "width": 1.6
+        },
+        "thumbnail": {
+          "file": "stoop.png",
+          "sha256": "0172f132ba411df5e03eebbd646848b085402019f756bc6cf5dc084dfca7083a",
+          "key": "b4c5f49abad1582f2625a8c0641d9ec5fcdc9a3e8ae28b6b49d207a2557b1b98"
+        }
+      }
+    },
+    {
+      "id": "buildings/window-arched",
+      "name": "Arched window",
+      "category": "buildings",
+      "kind": "model",
+      "description": "Round-headed window with a fan of glazing bars in the arch, set in stone voussoirs with a keystone, imposts and a sill.",
+      "tags": [
+        "window",
+        "arched",
+        "round head",
+        "fanlight",
+        "stone",
+        "glazing",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "window",
+          "seed": 0,
+          "params": {
+            "style": "arched"
+          }
+        }
+      },
+      "build": {
+        "sha256": "3eff7dc2d9c0d5e403a340fe47fb906e324dd55b201aad06d44c3d66f3dd74c6",
+        "bytes": 24144,
+        "pivot": "ground_center",
+        "size": [
+          1.4,
+          2.221,
+          0.27
+        ],
+        "bounds": {
+          "min": [
+            -0.7,
+            0.0,
+            -0.135
+          ],
+          "max": [
+            0.7,
+            2.221,
+            0.135
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 804,
+            "vertices": 1398,
+            "bytes": 24144,
+            "sha256": "3eff7dc2d9c0d5e403a340fe47fb906e324dd55b201aad06d44c3d66f3dd74c6"
+          },
+          {
+            "level": 1,
+            "triangles": 580,
+            "vertices": 1038,
+            "bytes": 18480,
+            "sha256": "755f9c6f2800b8db78aec3c327ccbdbe4021db64800e64a9af5fa4e3ea5339fa"
+          }
+        ],
+        "materials": {
+          "frame": {
+            "material": {
+              "color": "#eeebe3",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1d2833",
+              "metalness": 0.35,
+              "roughness": 0.04
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#cfc7b5",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#aaa394",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 1.9,
+          "lit": false,
+          "style": "arched",
+          "width": 1.0
+        },
+        "thumbnail": {
+          "file": "window-arched.png",
+          "sha256": "3fdc646b4b24f9519e024e9fc2af6b56b41ae02f94085259787e88ae264debfd",
+          "key": "e9684858d7e47afcf87e788977bfa24e6b4362f4c5d9e04aa2009a961a04aeb6"
+        }
+      }
+    },
+    {
+      "id": "buildings/window-sash",
+      "name": "Sash window",
+      "category": "buildings",
+      "kind": "model",
+      "description": "White six-over-six sliding sash window in its box frame with a stone sill and keystone lintel, to set into any wall.",
+      "tags": [
+        "window",
+        "sash",
+        "georgian",
+        "victorian",
+        "glazing",
+        "frame",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "window",
+          "seed": 0,
+          "params": {
+            "style": "sash"
+          }
+        }
+      },
+      "build": {
+        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d",
+        "bytes": 11168,
+        "pivot": "ground_center",
+        "size": [
+          1.24,
+          1.94,
+          0.27
+        ],
+        "bounds": {
+          "min": [
+            -0.62,
+            0.0,
+            -0.135
+          ],
+          "max": [
+            0.62,
+            1.94,
+            0.135
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 288,
+            "vertices": 576,
+            "bytes": 11168,
+            "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+          },
+          {
+            "level": 1,
+            "triangles": 288,
+            "vertices": 576,
+            "bytes": 11168,
+            "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+          }
+        ],
+        "materials": {
+          "frame": {
+            "material": {
+              "color": "#eeebe3",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "clearcoat": 1.0,
+              "color": "#1d2833",
+              "metalness": 0.35,
+              "roughness": 0.04
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#cfc7b5",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#aaa394",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 1.6,
+          "lit": false,
+          "style": "sash",
+          "width": 1.0
+        },
+        "thumbnail": {
+          "file": "window-sash.png",
+          "sha256": "f740c94049064c42e213be41baa19557e0212c6a5670bdd075ae53ca50743816",
+          "key": "e9159dd29570f0f2d953d44b08e92be8e13e335b88a918cc273e2c579a00fb31"
+        }
+      }
+    },
+    {
+      "id": "buildings/window-sash-lit",
+      "name": "Sash window, lit",
+      "category": "buildings",
+      "kind": "model",
+      "description": "The white sash window glowing warm from inside, for night scenes.",
+      "tags": [
+        "window",
+        "sash",
+        "lit",
+        "night",
+        "glazing",
+        "frame",
+        "building"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+      "source": {
+        "procedural": {
+          "generator": "window",
+          "seed": 0,
+          "params": {
+            "lit": true,
+            "style": "sash"
+          }
+        }
+      },
+      "build": {
+        "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d",
+        "bytes": 11168,
+        "pivot": "ground_center",
+        "size": [
+          1.24,
+          1.94,
+          0.27
+        ],
+        "bounds": {
+          "min": [
+            -0.62,
+            0.0,
+            -0.135
+          ],
+          "max": [
+            0.62,
+            1.94,
+            0.135
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 288,
+            "vertices": 576,
+            "bytes": 11168,
+            "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+          },
+          {
+            "level": 1,
+            "triangles": 288,
+            "vertices": 576,
+            "bytes": 11168,
+            "sha256": "4ea0791fe178e74651f3ab618adc34f6e8358ceee2e04f86c42171f04659ed7d"
+          }
+        ],
+        "materials": {
+          "frame": {
+            "material": {
+              "color": "#eeebe3",
+              "metalness": 0.0,
+              "roughness": 0.45
+            }
+          },
+          "glass": {
+            "material": {
+              "color": "#ffe2b0",
+              "emissive": "#ffb257",
+              "emissive_intensity": 2.2,
+              "roughness": 0.4
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#cfc7b5",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 0.2,
+                "color": "#aaa394",
+                "contrast": 0.3,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 1.6,
+          "lit": true,
+          "style": "sash",
+          "width": 1.0
+        },
+        "thumbnail": {
+          "file": "window-sash-lit.png",
+          "sha256": "ad0ff176dc5cc75fe685f4257c45b7bcd0a39f61f77d136f5fb2688570df0cf0",
+          "key": "be87837028b8c0b0c8680f2f60d96d1a5d80d53e95bb8a3533a6c1d03afece65"
+        }
+      }
+    },
     {
       "id": "characters/adult-man",
       "name": "Adult man",
@@ -1650,6 +4054,3730 @@
           "file": "snow.png",
           "sha256": "2aa2dd99b1ed34fb3ea4627a7d96fc0d8b7ae97f7d9cb978f292c72ab43f01de",
           "key": "a5d6fbf760db1631d3290cfc12ceb98ce5b0bd43b9491bd67f4ab82aa146840a"
+        }
+      }
+    },
+    {
+      "id": "interior/armchair",
+      "name": "Upholstered armchair",
+      "category": "interior",
+      "kind": "model",
+      "description": "Soft upholstered armchair with padded arms, a loose seat cushion and back cushion on short wooden feet; tint the fabric.",
+      "tags": [
+        "armchair",
+        "chair",
+        "seat",
+        "upholstered",
+        "fabric",
+        "living room",
+        "furniture",
+        "cosy"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "chair",
+          "seed": 0,
+          "params": {
+            "style": "armchair"
+          }
+        }
+      },
+      "build": {
+        "sha256": "71bf0f3817e5621923a0dcc99ddb99d110629e2f386df68526093204ce2eccbe",
+        "bytes": 31220,
+        "pivot": "ground_center",
+        "size": [
+          0.86,
+          0.89,
+          0.883
+        ],
+        "bounds": {
+          "min": [
+            -0.43,
+            0.0,
+            -0.441
+          ],
+          "max": [
+            0.43,
+            0.89,
+            0.441
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 2208,
+            "vertices": 1350,
+            "bytes": 31220,
+            "sha256": "71bf0f3817e5621923a0dcc99ddb99d110629e2f386df68526093204ce2eccbe"
+          },
+          {
+            "level": 1,
+            "triangles": 588,
+            "vertices": 456,
+            "bytes": 10760,
+            "sha256": "1049629a0f1b0350c447cd50efbbbfb6ea93e434bdc069108c76187b2999b906"
+          }
+        ],
+        "materials": {
+          "fabric": {
+            "tint": true,
+            "material": {
+              "color": "#7d8f6e",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#4a3020",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "depth": 0.86,
+          "fabric": "#7d8f6e",
+          "seat_width": 0.52,
+          "seats": 1,
+          "style": "armchair"
+        },
+        "thumbnail": {
+          "file": "armchair.png",
+          "sha256": "734506c770081bd11f46ae3fc4dcbd26a7ffb7abf7d5cb9e320d7821eec6e6ef",
+          "key": "b32b3a0d912a8673b5ab2f2473fda02bca06a59a2aae315b08a3fc8336044d2b"
+        }
+      }
+    },
+    {
+      "id": "interior/bed-double",
+      "name": "Double bed",
+      "category": "interior",
+      "kind": "model",
+      "description": "Double bed with a tall wooden headboard and low footboard, a mattress, two pillows and a duvet over a turned-down sheet; tint the duvet.",
+      "tags": [
+        "bed",
+        "double bed",
+        "bedroom",
+        "duvet",
+        "pillows",
+        "mattress",
+        "furniture",
+        "sleep"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "bed",
+          "seed": 0,
+          "params": {
+            "width": 1.4
+          }
+        }
+      },
+      "build": {
+        "sha256": "d42274f7e56ecd21e50c4e7ea595b7cc9b0094e0069511b8dc33cad6c86fa869",
+        "bytes": 47796,
+        "pivot": "ground_center",
+        "size": [
+          1.52,
+          1.145,
+          2.155
+        ],
+        "bounds": {
+          "min": [
+            -0.76,
+            0.0,
+            -1.078
+          ],
+          "max": [
+            0.76,
+            1.145,
+            1.078
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3088,
+            "vertices": 2100,
+            "bytes": 47796,
+            "sha256": "d42274f7e56ecd21e50c4e7ea595b7cc9b0094e0069511b8dc33cad6c86fa869"
+          },
+          {
+            "level": 1,
+            "triangles": 1888,
+            "vertices": 1440,
+            "bytes": 32664,
+            "sha256": "868c6f5fe0d4f32c1d96e1c22fd549fd1e2a89a5d97cdd0732008977392b70e2"
+          }
+        ],
+        "materials": {
+          "duvet": {
+            "tint": true,
+            "material": {
+              "color": "#7d93ad",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "mattress": {
+            "material": {
+              "color": "#e9e5dc",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "pillow": {
+            "material": {
+              "color": "#f1eee6",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "sheet": {
+            "material": {
+              "color": "#f3f1ea",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#8a6040",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "duvet": "#7d93ad",
+          "length": 2.0,
+          "width": 1.4,
+          "wood": "#8a6040"
+        },
+        "thumbnail": {
+          "file": "bed-double.png",
+          "sha256": "69946167ff309907f96b80f6b9c1bb459c8b0a8314ffd72fe39b045e466f1442",
+          "key": "e270b59ea4eb9521e19e04bc533f2f4e43ef88195f509d6c61de171fa8c97fb3"
+        }
+      }
+    },
+    {
+      "id": "interior/bed-single",
+      "name": "Single bed",
+      "category": "interior",
+      "kind": "model",
+      "description": "Single bed with a wooden headboard and footboard, a mattress, one pillow and a duvet; for children's rooms, guest rooms and dormitories.",
+      "tags": [
+        "bed",
+        "single bed",
+        "bedroom",
+        "duvet",
+        "pillow",
+        "mattress",
+        "furniture",
+        "sleep"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "bed",
+          "seed": 1,
+          "params": {
+            "duvet": "#b9645a",
+            "width": 0.9
+          }
+        }
+      },
+      "build": {
+        "sha256": "6ebbc671b781fc5668c9bf48694109379921ea76c106d09aaf432edb098be037",
+        "bytes": 42620,
+        "pivot": "ground_center",
+        "size": [
+          1.02,
+          1.145,
+          2.155
+        ],
+        "bounds": {
+          "min": [
+            -0.51,
+            0.0,
+            -1.078
+          ],
+          "max": [
+            0.51,
+            1.145,
+            1.078
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 2688,
+            "vertices": 1869,
+            "bytes": 42620,
+            "sha256": "6ebbc671b781fc5668c9bf48694109379921ea76c106d09aaf432edb098be037"
+          },
+          {
+            "level": 1,
+            "triangles": 1788,
+            "vertices": 1374,
+            "bytes": 31268,
+            "sha256": "8356264ee472aff34b5ae0770db5b4bdc8b03ee438569b60f388cc22bea155c7"
+          }
+        ],
+        "materials": {
+          "duvet": {
+            "tint": true,
+            "material": {
+              "color": "#b9645a",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "mattress": {
+            "material": {
+              "color": "#e9e5dc",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "pillow": {
+            "material": {
+              "color": "#f1eee6",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "sheet": {
+            "material": {
+              "color": "#f3f1ea",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#8a6040",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "duvet": "#b9645a",
+          "length": 2.0,
+          "width": 0.9,
+          "wood": "#8a6040"
+        },
+        "thumbnail": {
+          "file": "bed-single.png",
+          "sha256": "8fdb42f41facb70c32bf7ead22c7468b51d72ef98dbdc9362825a8ebe1ee640f",
+          "key": "f315d096a8ea4adaeb0caeb13dadf01e23fe82a30671cde370dfc871489a462f"
+        }
+      }
+    },
+    {
+      "id": "interior/book",
+      "name": "Hardcover book",
+      "category": "interior",
+      "kind": "model",
+      "description": "Closed cloth-bound hardcover book lying flat, spine to the front with gilt bands; tint the cover.",
+      "tags": [
+        "book",
+        "hardcover",
+        "novel",
+        "reading",
+        "library",
+        "desk",
+        "prop"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "book",
+          "seed": 0,
+          "params": {
+            "style": "single"
+          }
+        }
+      },
+      "build": {
+        "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b",
+        "bytes": 8728,
+        "pivot": "ground_center",
+        "size": [
+          0.235,
+          0.03,
+          0.156
+        ],
+        "bounds": {
+          "min": [
+            -0.118,
+            0.0,
+            -0.078
+          ],
+          "max": [
+            0.118,
+            0.03,
+            0.078
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 360,
+            "vertices": 336,
+            "bytes": 8728,
+            "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b"
+          },
+          {
+            "level": 1,
+            "triangles": 360,
+            "vertices": 336,
+            "bytes": 8728,
+            "sha256": "30c3260e14e452da3c0f5cce6f0b61baf1327e2d0bfec22f1efa0fda4c71619b"
+          }
+        ],
+        "materials": {
+          "cover": {
+            "tint": true,
+            "material": {
+              "color": "#5e1c24",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "gilt": {
+            "material": {
+              "color": "#c9a24a",
+              "metalness": 0.9,
+              "roughness": 0.35
+            }
+          },
+          "pages": {
+            "material": {
+              "color": "#efe6d0",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "params": {
+          "color": "#5e1c24",
+          "style": "single"
+        },
+        "thumbnail": {
+          "file": "book.png",
+          "sha256": "a42c0136c8ef8882681285c7381393ea6b35ed71cee633c030f07594b356e1d6",
+          "key": "e00df882758469ef3bb79d599291b3c12926f3074201d7a30a56c547bb628d7c"
+        }
+      }
+    },
+    {
+      "id": "interior/book-stack",
+      "name": "Stack of books",
+      "category": "interior",
+      "kind": "model",
+      "description": "Loose pile of hardcover books of different sizes and colours, largest at the bottom, slightly askew.",
+      "tags": [
+        "books",
+        "book stack",
+        "pile",
+        "reading",
+        "library",
+        "desk",
+        "study",
+        "prop"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "book",
+          "seed": 3,
+          "params": {
+            "count": 5,
+            "style": "stack"
+          }
+        }
+      },
+      "build": {
+        "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f",
+        "bytes": 35900,
+        "pivot": "ground_center",
+        "size": [
+          0.263,
+          0.178,
+          0.212
+        ],
+        "bounds": {
+          "min": [
+            -0.132,
+            0.0,
+            -0.106
+          ],
+          "max": [
+            0.132,
+            0.178,
+            0.106
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1776,
+            "vertices": 1632,
+            "bytes": 35900,
+            "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f"
+          },
+          {
+            "level": 1,
+            "triangles": 1776,
+            "vertices": 1632,
+            "bytes": 35900,
+            "sha256": "693fe13f68ef3174bcd1ef1468687d1f6204187fbd0613f679b2190af08fbd6f"
+          }
+        ],
+        "materials": {
+          "book_black": {
+            "material": {
+              "color": "#232326",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_navy": {
+            "material": {
+              "color": "#22345a",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_ochre": {
+            "material": {
+              "color": "#b8862f",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_red": {
+            "material": {
+              "color": "#8c2b2b",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_teal": {
+            "material": {
+              "color": "#2a6b6e",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "gilt": {
+            "material": {
+              "color": "#c9a24a",
+              "metalness": 0.9,
+              "roughness": 0.35
+            }
+          },
+          "pages": {
+            "material": {
+              "color": "#efe6d0",
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "params": {
+          "count": 5,
+          "style": "stack"
+        },
+        "thumbnail": {
+          "file": "book-stack.png",
+          "sha256": "132a36a30333255225c92807388f86ecabe8a03f1fa5e2dd8fd6b26ae4d1a0b2",
+          "key": "08f95e9df72d11a35c664850b19f925bc4c19eefa54a887dbbe01b53acac88fd"
+        }
+      }
+    },
+    {
+      "id": "interior/bookcase",
+      "name": "Bookcase",
+      "category": "interior",
+      "kind": "model",
+      "description": "Tall dark wood bookcase with five shelves filled with books of varied heights and colours, some leaning and some lying in small stacks.",
+      "tags": [
+        "bookcase",
+        "bookshelf",
+        "shelf",
+        "books",
+        "library",
+        "study",
+        "living room",
+        "furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "shelf",
+          "seed": 0
+        }
+      },
+      "build": {
+        "sha256": "8d6012be7b7034f489f09e0db4d6a9f923893ce132d7e5f183889836e1a3908b",
+        "bytes": 53732,
+        "pivot": "ground_center",
+        "size": [
+          0.924,
+          1.85,
+          0.332
+        ],
+        "bounds": {
+          "min": [
+            -0.462,
+            0.0,
+            -0.166
+          ],
+          "max": [
+            0.462,
+            1.85,
+            0.166
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1572,
+            "vertices": 3024,
+            "bytes": 53732,
+            "sha256": "8d6012be7b7034f489f09e0db4d6a9f923893ce132d7e5f183889836e1a3908b"
+          },
+          {
+            "level": 1,
+            "triangles": 1584,
+            "vertices": 3048,
+            "bytes": 54084,
+            "sha256": "1ac3d95b5f1a35635cca299807cc27e18757ae081ac7e090548f19c5cc7b33a5"
+          }
+        ],
+        "materials": {
+          "book_black": {
+            "material": {
+              "color": "#232326",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_cream": {
+            "material": {
+              "color": "#d6cab0",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_green": {
+            "material": {
+              "color": "#2f5a3c",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_navy": {
+            "material": {
+              "color": "#22345a",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_ochre": {
+            "material": {
+              "color": "#b8862f",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_plum": {
+            "material": {
+              "color": "#5a2e4a",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_red": {
+            "material": {
+              "color": "#8c2b2b",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "book_teal": {
+            "material": {
+              "color": "#2a6b6e",
+              "metalness": 0.0,
+              "roughness": 0.75,
+              "sheen": 0.3
+            }
+          },
+          "gilt": {
+            "material": {
+              "color": "#c9a24a",
+              "metalness": 0.9,
+              "roughness": 0.35
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#6e4a2e",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "depth": 0.32,
+          "fill": 0.85,
+          "height": 1.85,
+          "shelves": 5,
+          "width": 0.9,
+          "wood": "#6e4a2e"
+        },
+        "thumbnail": {
+          "file": "bookcase.png",
+          "sha256": "cafe87818d0f2fb608ca2ab48999ddc3f64e4d8cd97513d0fed98cf7f5888171",
+          "key": "f5f5c57886d06e284ca338f4220ba6867f94dde03b4279d68049f547e85d0a02"
+        }
+      }
+    },
+    {
+      "id": "interior/chair-wooden",
+      "name": "Wooden dining chair",
+      "category": "interior",
+      "kind": "model",
+      "description": "Solid wood dining chair with tapered legs, side stretchers and a gently raked back of vertical slats under a broad top rail.",
+      "tags": [
+        "chair",
+        "dining chair",
+        "seat",
+        "wood",
+        "furniture",
+        "kitchen",
+        "dining room"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "chair",
+          "seed": 0,
+          "params": {
+            "style": "wooden"
+          }
+        }
+      },
+      "build": {
+        "sha256": "0046970b271a195c81589ce456b5e2ea7a6f5b0ac87d91c457b7eb6e6212be66",
+        "bytes": 17392,
+        "pivot": "ground_center",
+        "size": [
+          0.46,
+          0.923,
+          0.503
+        ],
+        "bounds": {
+          "min": [
+            -0.23,
+            0.0,
+            -0.251
+          ],
+          "max": [
+            0.23,
+            0.923,
+            0.251
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 900,
+            "vertices": 912,
+            "bytes": 17392,
+            "sha256": "0046970b271a195c81589ce456b5e2ea7a6f5b0ac87d91c457b7eb6e6212be66"
+          },
+          {
+            "level": 1,
+            "triangles": 888,
+            "vertices": 888,
+            "bytes": 17032,
+            "sha256": "a94a6db957cedb2a601fe2289f225df5a979a341ce6eb312a4d8aef9507b8b83"
+          }
+        ],
+        "materials": {
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#7b5232",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "seat_height": 0.46,
+          "style": "wooden",
+          "wood": "#7b5232"
+        },
+        "thumbnail": {
+          "file": "chair-wooden.png",
+          "sha256": "1dfd565676615be149fc07605a6f148a82575260566650e0f8ddba61f2c97376",
+          "key": "aef46b49d8cdd4d14cc8fe31485f33f0e7d63a0a20205a9dba519105be6b1cd3"
+        }
+      }
+    },
+    {
+      "id": "interior/desk",
+      "name": "Writing desk",
+      "category": "interior",
+      "kind": "model",
+      "description": "Wooden writing desk with a three-drawer pedestal on the right, a pencil drawer, a side panel and a modesty panel, with brushed metal handles.",
+      "tags": [
+        "desk",
+        "table",
+        "office",
+        "study",
+        "drawers",
+        "wood",
+        "furniture",
+        "work"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "table",
+          "seed": 0,
+          "params": {
+            "style": "desk"
+          }
+        }
+      },
+      "build": {
+        "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f",
+        "bytes": 19144,
+        "pivot": "ground_center",
+        "size": [
+          1.4,
+          0.75,
+          0.7
+        ],
+        "bounds": {
+          "min": [
+            -0.7,
+            0.0,
+            -0.35
+          ],
+          "max": [
+            0.7,
+            0.75,
+            0.35
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 924,
+            "vertices": 984,
+            "bytes": 19144,
+            "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f"
+          },
+          {
+            "level": 1,
+            "triangles": 924,
+            "vertices": 984,
+            "bytes": 19144,
+            "sha256": "d7eb15b11399132c6c89c3a76fa2d7808496b7df0ea8eae70636bb50124dc12f"
+          }
+        ],
+        "materials": {
+          "metal": {
+            "material": {
+              "color": "#b9bcc0",
+              "metalness": 0.9,
+              "roughness": 0.3
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#9b7650",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "height": 0.75,
+          "length": 1.4,
+          "style": "desk",
+          "width": 0.7,
+          "wood": "#9b7650"
+        },
+        "thumbnail": {
+          "file": "desk.png",
+          "sha256": "dc00a8a177685da492d5891d8e5bb1e3b08c7181ffccb752197408325633a058",
+          "key": "485c86126bacb54c2e1b2aeb9951a83367bcee5a69d514850ebf91d982c0af52"
+        }
+      }
+    },
+    {
+      "id": "interior/lamp-desk",
+      "name": "Desk lamp",
+      "category": "interior",
+      "kind": "model",
+      "description": "Articulated desk lamp in teal enamel with a cone shade angled down at the desk and a warm point light; tint the enamel.",
+      "tags": [
+        "lamp",
+        "desk lamp",
+        "task light",
+        "light",
+        "office",
+        "study",
+        "lighting"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "lamp",
+          "seed": 0,
+          "params": {
+            "style": "desk"
+          }
+        }
+      },
+      "build": {
+        "sha256": "76b099cde969eb8ab3c0005cad0710d8f5012aae5c7af714d1d22d0acc254565",
+        "bytes": 23936,
+        "pivot": "ground_center",
+        "size": [
+          0.17,
+          0.472,
+          0.4
+        ],
+        "bounds": {
+          "min": [
+            -0.085,
+            0.0,
+            -0.2
+          ],
+          "max": [
+            0.085,
+            0.472,
+            0.2
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1152,
+            "vertices": 1147,
+            "bytes": 23936,
+            "sha256": "76b099cde969eb8ab3c0005cad0710d8f5012aae5c7af714d1d22d0acc254565"
+          },
+          {
+            "level": 1,
+            "triangles": 528,
+            "vertices": 585,
+            "bytes": 13472,
+            "sha256": "55e71f5b020e8827e91155efbd135bc237dc3dc03dfa24ac8dca657d90ecd8ff"
+          }
+        ],
+        "materials": {
+          "bulb": {
+            "material": {
+              "color": "#fff6e0",
+              "emissive": "#ffd49a",
+              "emissive_intensity": 6.0,
+              "roughness": 0.4
+            }
+          },
+          "enamel": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.5,
+              "color": "#2d5f6e",
+              "metalness": 0.3,
+              "roughness": 0.35
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#c9ccd0",
+              "metalness": 1.0,
+              "roughness": 0.2
+            }
+          },
+          "reflector": {
+            "material": {
+              "color": "#e8e6e0",
+              "metalness": 0.6,
+              "roughness": 0.3
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffd49a",
+              "intensity": 2.5,
+              "position": [
+                0.0,
+                0.343,
+                0.204
+              ],
+              "range": 3.5
+            }
+          }
+        ],
+        "params": {
+          "intensity": 2.5,
+          "light_color": "#ffd49a",
+          "style": "desk"
+        },
+        "thumbnail": {
+          "file": "lamp-desk.png",
+          "sha256": "1eb168d6b98c390c026267d294636d35649c214dc6f65fc2834a9b11e8e9f0aa",
+          "key": "e07e5aa4baba1d6c0f0f1a19e877f179b3ce47dbe07852b15d644f103d078d09"
+        }
+      }
+    },
+    {
+      "id": "interior/lamp-floor",
+      "name": "Floor lamp",
+      "category": "interior",
+      "kind": "model",
+      "description": "Brass floor lamp on a round weighted base with a glowing cream fabric drum shade and a warm point light at the bulb.",
+      "tags": [
+        "lamp",
+        "floor lamp",
+        "standard lamp",
+        "light",
+        "brass",
+        "shade",
+        "living room",
+        "lighting"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "lamp",
+          "seed": 0,
+          "params": {
+            "style": "floor"
+          }
+        }
+      },
+      "build": {
+        "sha256": "3efa3483eac1936742c6aa7b3cca32872988ee9cc88c7d15401b21c8de39814b",
+        "bytes": 26900,
+        "pivot": "ground_center",
+        "size": [
+          0.426,
+          1.583,
+          0.426
+        ],
+        "bounds": {
+          "min": [
+            -0.213,
+            0.0,
+            -0.213
+          ],
+          "max": [
+            0.213,
+            1.583,
+            0.213
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1580,
+            "vertices": 1244,
+            "bytes": 26900,
+            "sha256": "3efa3483eac1936742c6aa7b3cca32872988ee9cc88c7d15401b21c8de39814b"
+          },
+          {
+            "level": 1,
+            "triangles": 778,
+            "vertices": 663,
+            "bytes": 15112,
+            "sha256": "dead35ff3dac0bc309eb40c44da539de28bc4d61d60cd6d0133c34659d016aad"
+          }
+        ],
+        "materials": {
+          "bulb": {
+            "material": {
+              "color": "#fff6e0",
+              "emissive": "#ffd49a",
+              "emissive_intensity": 6.0,
+              "roughness": 0.4
+            }
+          },
+          "metal": {
+            "material": {
+              "color": "#b08d57",
+              "metalness": 1.0,
+              "roughness": 0.3
+            }
+          },
+          "shade": {
+            "tint": true,
+            "material": {
+              "color": "#efe3c8",
+              "double_sided": true,
+              "emissive": "#ffd49a",
+              "emissive_intensity": 0.6,
+              "metalness": 0.0,
+              "roughness": 0.9
+            }
+          }
+        },
+        "lights": [
+          {
+            "point": {
+              "color": "#ffd49a",
+              "intensity": 5.0,
+              "position": [
+                0.0,
+                1.41,
+                0.0
+              ],
+              "range": 6.0
+            }
+          }
+        ],
+        "params": {
+          "height": 1.6,
+          "intensity": 5.0,
+          "light_color": "#ffd49a",
+          "style": "floor"
+        },
+        "thumbnail": {
+          "file": "lamp-floor.png",
+          "sha256": "7d3a10012865a313a154b5676baf7e0f9d4e58a47f6d19ae00db1632bf8c5cfd",
+          "key": "07b13c769525cd47bd04c426acc83afd3a4911ac6e2ef8481ede888f01a6ba68"
+        }
+      }
+    },
+    {
+      "id": "interior/mug",
+      "name": "Coffee mug",
+      "category": "interior",
+      "kind": "model",
+      "description": "Glazed ceramic mug with a loop handle, filled with black coffee; tint the glaze.",
+      "tags": [
+        "mug",
+        "cup",
+        "coffee",
+        "tea",
+        "kitchen",
+        "drink",
+        "ceramic",
+        "breakfast"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "cup",
+          "seed": 0,
+          "params": {
+            "style": "mug"
+          }
+        }
+      },
+      "build": {
+        "sha256": "d762c2f20eb6dbbc7d6b1f7d2c4c2f9298d6b34a63031a3f238d098f94f94c5b",
+        "bytes": 16880,
+        "pivot": "ground_center",
+        "size": [
+          0.117,
+          0.096,
+          0.082
+        ],
+        "bounds": {
+          "min": [
+            -0.059,
+            0.0,
+            -0.041
+          ],
+          "max": [
+            0.059,
+            0.096,
+            0.041
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 916,
+            "vertices": 805,
+            "bytes": 16880,
+            "sha256": "d762c2f20eb6dbbc7d6b1f7d2c4c2f9298d6b34a63031a3f238d098f94f94c5b"
+          },
+          {
+            "level": 1,
+            "triangles": 378,
+            "vertices": 374,
+            "bytes": 8476,
+            "sha256": "a2062a29911bc484c25515c051d338fa327484f38bebf13ea800be887f69f10a"
+          }
+        ],
+        "materials": {
+          "coffee": {
+            "material": {
+              "color": "#2e1a10",
+              "metalness": 0.0,
+              "roughness": 0.1
+            }
+          },
+          "glaze": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.6,
+              "color": "#c8553d",
+              "metalness": 0.0,
+              "roughness": 0.25
+            }
+          }
+        },
+        "params": {
+          "color": "#c8553d",
+          "style": "mug"
+        },
+        "thumbnail": {
+          "file": "mug.png",
+          "sha256": "1d3f982bb629558e3eb3073840ac1f1346903df1e5eda5db50dfcf12fee5c77e",
+          "key": "dde8ef615286fd953238fd9c29be17cedb47d64077b2b8415a586f490d241d11"
+        }
+      }
+    },
+    {
+      "id": "interior/plant-pot",
+      "name": "Potted house plant",
+      "category": "interior",
+      "kind": "model",
+      "description": "Leafy house plant with broad pointed leaves on arching stems, in a terracotta pot.",
+      "tags": [
+        "plant",
+        "house plant",
+        "pot",
+        "leaves",
+        "green",
+        "terracotta",
+        "indoor",
+        "decor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "plant_pot",
+          "seed": 2,
+          "params": {
+            "species": "leafy"
+          }
+        }
+      },
+      "build": {
+        "sha256": "5bccd0e5e3c9afae3d1d511e499c62389271d287139cd05b672fc2df7da54b61",
+        "bytes": 47932,
+        "pivot": "ground_center",
+        "size": [
+          0.677,
+          0.648,
+          0.706
+        ],
+        "bounds": {
+          "min": [
+            -0.339,
+            0.0,
+            -0.353
+          ],
+          "max": [
+            0.339,
+            0.648,
+            0.353
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1976,
+            "vertices": 2674,
+            "bytes": 47932,
+            "sha256": "5bccd0e5e3c9afae3d1d511e499c62389271d287139cd05b672fc2df7da54b61"
+          },
+          {
+            "level": 1,
+            "triangles": 628,
+            "vertices": 822,
+            "bytes": 17676,
+            "sha256": "a528b75b0d2d2c9a34b5749a2a4067fda4640427ec68f21000a854ef351ca741"
+          }
+        ],
+        "materials": {
+          "leaf": {
+            "material": {
+              "color": "#2f6b2c",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.55,
+              "sheen": 0.2
+            }
+          },
+          "leaf_light": {
+            "material": {
+              "color": "#4a8a35",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.55,
+              "sheen": 0.2
+            }
+          },
+          "pot": {
+            "tint": true,
+            "material": {
+              "color": "#b3633d",
+              "metalness": 0.0,
+              "roughness": 0.85
+            }
+          },
+          "soil": {
+            "material": {
+              "color": "#3a2a1e",
+              "metalness": 0.0,
+              "roughness": 1.0,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.01
+              }
+            }
+          },
+          "stem": {
+            "material": {
+              "color": "#4f6b2e",
+              "metalness": 0.0,
+              "roughness": 0.7
+            }
+          }
+        },
+        "params": {
+          "species": "leafy"
+        },
+        "thumbnail": {
+          "file": "plant-pot.png",
+          "sha256": "70f457c9fc23c7a5ceb5ad69463d18659f8a791862db95e2b34762ed3967e878",
+          "key": "e5c3632cf5743049aab876f74969014860f69a1d32a7d30393aec931ff3d5599"
+        }
+      }
+    },
+    {
+      "id": "interior/plant-snake",
+      "name": "Snake plant",
+      "category": "interior",
+      "kind": "model",
+      "description": "Snake plant with tall upright sword-shaped leaves in a white ceramic pot.",
+      "tags": [
+        "plant",
+        "snake plant",
+        "house plant",
+        "pot",
+        "leaves",
+        "succulent",
+        "indoor",
+        "decor"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "plant_pot",
+          "seed": 4,
+          "params": {
+            "species": "snake"
+          }
+        }
+      },
+      "build": {
+        "sha256": "4b62e9532a0011a06ad1fc1181b9dcf2d91d6ff3be43c425c153b06ffb8a129a",
+        "bytes": 27288,
+        "pivot": "ground_center",
+        "size": [
+          0.324,
+          0.962,
+          0.326
+        ],
+        "bounds": {
+          "min": [
+            -0.162,
+            0.0,
+            -0.163
+          ],
+          "max": [
+            0.162,
+            0.962,
+            0.163
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 952,
+            "vertices": 1526,
+            "bytes": 27288,
+            "sha256": "4b62e9532a0011a06ad1fc1181b9dcf2d91d6ff3be43c425c153b06ffb8a129a"
+          },
+          {
+            "level": 1,
+            "triangles": 316,
+            "vertices": 450,
+            "bytes": 10576,
+            "sha256": "6a8ebbb6ba72370b016015f79a5677ef0f38ea34dd62f9a8fdfd54f883f74995"
+          }
+        ],
+        "materials": {
+          "leaf": {
+            "material": {
+              "color": "#2e5a2f",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.55,
+              "sheen": 0.2
+            }
+          },
+          "leaf_light": {
+            "material": {
+              "color": "#5b7f35",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.55,
+              "sheen": 0.2
+            }
+          },
+          "pot": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.4,
+              "color": "#e8e4dc",
+              "metalness": 0.0,
+              "roughness": 0.35
+            }
+          },
+          "soil": {
+            "material": {
+              "color": "#3a2a1e",
+              "metalness": 0.0,
+              "roughness": 1.0,
+              "surface": {
+                "pattern": "gravel",
+                "scale": 0.01
+              }
+            }
+          }
+        },
+        "params": {
+          "species": "snake"
+        },
+        "thumbnail": {
+          "file": "plant-snake.png",
+          "sha256": "b51386a65cc73ce75e07efa093500e86d865149cd1f9a918deb2216a27cbde43",
+          "key": "fb9a97037772b44a1714555e1db6f1cb963c9ed1b2b0b7d8bb50ccaeec54ae00"
+        }
+      }
+    },
+    {
+      "id": "interior/sofa",
+      "name": "Three-seat sofa",
+      "category": "interior",
+      "kind": "model",
+      "description": "Three-seat upholstered sofa with padded arms, loose seat and back cushions and short wooden feet; tint the fabric.",
+      "tags": [
+        "sofa",
+        "couch",
+        "settee",
+        "seat",
+        "upholstered",
+        "living room",
+        "furniture",
+        "lounge"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "sofa",
+          "seed": 0,
+          "params": {
+            "seats": 3
+          }
+        }
+      },
+      "build": {
+        "sha256": "828e2f95a0bd656bc265f81194e778f44fe167808b832e211bd42930095ebb91",
+        "bytes": 49924,
+        "pivot": "ground_center",
+        "size": [
+          2.199,
+          0.89,
+          0.943
+        ],
+        "bounds": {
+          "min": [
+            -1.1,
+            0.0,
+            -0.471
+          ],
+          "max": [
+            1.1,
+            0.89,
+            0.471
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3648,
+            "vertices": 2186,
+            "bytes": 49924,
+            "sha256": "828e2f95a0bd656bc265f81194e778f44fe167808b832e211bd42930095ebb91"
+          },
+          {
+            "level": 1,
+            "triangles": 948,
+            "vertices": 696,
+            "bytes": 15836,
+            "sha256": "bed1dc802002e72a608589cce7f21c58af7061751efc05027604109496a459ad"
+          }
+        ],
+        "materials": {
+          "fabric": {
+            "tint": true,
+            "material": {
+              "color": "#4f5d73",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#4a3020",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "depth": 0.92,
+          "fabric": "#4f5d73",
+          "seat_width": 0.6,
+          "seats": 3
+        },
+        "thumbnail": {
+          "file": "sofa.png",
+          "sha256": "44b3ba82f6fb72777dab895a9f927680b4c4199dfebbb5f57d764a75da761f7a",
+          "key": "93505e381799414b2ec3c711259adfef4bf09ee3b6a63bdb3c90ef509f9a9e08"
+        }
+      }
+    },
+    {
+      "id": "interior/sofa-loveseat",
+      "name": "Loveseat sofa",
+      "category": "interior",
+      "kind": "model",
+      "description": "Compact two-seat sofa with loose cushions and short wooden feet, for small living rooms and reading corners; tint the fabric.",
+      "tags": [
+        "sofa",
+        "loveseat",
+        "couch",
+        "settee",
+        "seat",
+        "upholstered",
+        "living room",
+        "furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "sofa",
+          "seed": 0,
+          "params": {
+            "fabric": "#8c6a52",
+            "seats": 2
+          }
+        }
+      },
+      "build": {
+        "sha256": "33308a82a8b2fbc286c992c41b86d0345fca208fc38c1866fe67ff984dc7ca89",
+        "bytes": 40588,
+        "pivot": "ground_center",
+        "size": [
+          1.599,
+          0.89,
+          0.943
+        ],
+        "bounds": {
+          "min": [
+            -0.8,
+            0.0,
+            -0.471
+          ],
+          "max": [
+            0.8,
+            0.89,
+            0.471
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 2928,
+            "vertices": 1768,
+            "bytes": 40588,
+            "sha256": "33308a82a8b2fbc286c992c41b86d0345fca208fc38c1866fe67ff984dc7ca89"
+          },
+          {
+            "level": 1,
+            "triangles": 768,
+            "vertices": 576,
+            "bytes": 13316,
+            "sha256": "9a486ec2a5496309dcbb17693872b35af92064970e340023cb77ee45a3b952f3"
+          }
+        ],
+        "materials": {
+          "fabric": {
+            "tint": true,
+            "material": {
+              "color": "#8c6a52",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "sheen": 0.6
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#4a3020",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "depth": 0.92,
+          "fabric": "#8c6a52",
+          "seat_width": 0.6,
+          "seats": 2
+        },
+        "thumbnail": {
+          "file": "sofa-loveseat.png",
+          "sha256": "df799510f160140fe071a9f40d3f7b4ffe01f3658c6819ea4ec4000edaedf938",
+          "key": "dd1d577507fef9cb3a347ef807678d4d681b23da466f1a5009e08e5f5b72f20a"
+        }
+      }
+    },
+    {
+      "id": "interior/stool-bar",
+      "name": "Bar stool",
+      "category": "interior",
+      "kind": "model",
+      "description": "Tall bar stool with a round wooden seat on four splayed black metal legs joined by a footrest ring.",
+      "tags": [
+        "stool",
+        "bar stool",
+        "seat",
+        "kitchen",
+        "counter",
+        "bar",
+        "furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "chair",
+          "seed": 0,
+          "params": {
+            "style": "stool"
+          }
+        }
+      },
+      "build": {
+        "sha256": "b10a1eda58b12be266de37af0eb8d4e6a7db1a7161efcfb7564b50d5227df6a9",
+        "bytes": 25720,
+        "pivot": "ground_center",
+        "size": [
+          0.364,
+          0.751,
+          0.364
+        ],
+        "bounds": {
+          "min": [
+            -0.182,
+            0.0,
+            -0.182
+          ],
+          "max": [
+            0.182,
+            0.751,
+            0.182
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1504,
+            "vertices": 1244,
+            "bytes": 25720,
+            "sha256": "b10a1eda58b12be266de37af0eb8d4e6a7db1a7161efcfb7564b50d5227df6a9"
+          },
+          {
+            "level": 1,
+            "triangles": 556,
+            "vertices": 555,
+            "bytes": 11788,
+            "sha256": "18380d5635fcf915167106409b740cb897f1dcace46bd70be47b275bf22a72e1"
+          }
+        ],
+        "materials": {
+          "metal": {
+            "material": {
+              "color": "#1d1f22",
+              "metalness": 0.8,
+              "roughness": 0.4
+            }
+          },
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#8a5a34",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "seat_height": 0.75,
+          "style": "stool",
+          "wood": "#8a5a34"
+        },
+        "thumbnail": {
+          "file": "stool-bar.png",
+          "sha256": "836214f866eb57f956f5a992d6c9e82e1683c3f0071fb833d543b46235b2012a",
+          "key": "f57eddede427ee441785ac8b4baee868d8682b0287c41a5757c60904755b65cf"
+        }
+      }
+    },
+    {
+      "id": "interior/table-coffee",
+      "name": "Coffee table",
+      "category": "interior",
+      "kind": "model",
+      "description": "Low light-oak coffee table with a thick top and a lower shelf for magazines.",
+      "tags": [
+        "table",
+        "coffee table",
+        "low table",
+        "wood",
+        "living room",
+        "furniture"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "table",
+          "seed": 0,
+          "params": {
+            "style": "coffee"
+          }
+        }
+      },
+      "build": {
+        "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96",
+        "bytes": 8676,
+        "pivot": "ground_center",
+        "size": [
+          1.1,
+          0.42,
+          0.6
+        ],
+        "bounds": {
+          "min": [
+            -0.55,
+            0.0,
+            -0.3
+          ],
+          "max": [
+            0.55,
+            0.42,
+            0.3
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 456,
+            "vertices": 408,
+            "bytes": 8676,
+            "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96"
+          },
+          {
+            "level": 1,
+            "triangles": 456,
+            "vertices": 408,
+            "bytes": 8676,
+            "sha256": "f8e5526dbe0fda63129c380335c440329da5b39714eeb8ffbef6d668e24b8f96"
+          }
+        ],
+        "materials": {
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#a77b50",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "height": 0.42,
+          "length": 1.1,
+          "style": "coffee",
+          "width": 0.6,
+          "wood": "#a77b50"
+        },
+        "thumbnail": {
+          "file": "table-coffee.png",
+          "sha256": "887c747d3c367d3278e080233d84523786835426416afc96bda6e6b5ee8d9d6e",
+          "key": "cefeed48042e1336e9dc7fb10de8d90cdf60f3807e0b88d7ed712ae5993ebcc8"
+        }
+      }
+    },
+    {
+      "id": "interior/table-dining",
+      "name": "Dining table",
+      "category": "interior",
+      "kind": "model",
+      "description": "Rectangular wooden dining table for six, with tapered square legs and a deep apron under the top.",
+      "tags": [
+        "table",
+        "dining table",
+        "wood",
+        "furniture",
+        "dining room",
+        "kitchen"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "table",
+          "seed": 0,
+          "params": {
+            "style": "dining"
+          }
+        }
+      },
+      "build": {
+        "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79",
+        "bytes": 8312,
+        "pivot": "ground_center",
+        "size": [
+          1.6,
+          0.75,
+          0.9
+        ],
+        "bounds": {
+          "min": [
+            -0.8,
+            0.0,
+            -0.45
+          ],
+          "max": [
+            0.8,
+            0.75,
+            0.45
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 396,
+            "vertices": 408,
+            "bytes": 8312,
+            "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79"
+          },
+          {
+            "level": 1,
+            "triangles": 396,
+            "vertices": 408,
+            "bytes": 8312,
+            "sha256": "3c628f5a9c33d8ae10c801012fc37516b6fd1f13ebd0904ee38a97a66bc9ba79"
+          }
+        ],
+        "materials": {
+          "wood": {
+            "preset": "wood",
+            "material": {
+              "color": "#8a5f3a",
+              "metalness": 0.0,
+              "roughness": 0.55
+            }
+          }
+        },
+        "params": {
+          "height": 0.75,
+          "length": 1.6,
+          "style": "dining",
+          "width": 0.9,
+          "wood": "#8a5f3a"
+        },
+        "thumbnail": {
+          "file": "table-dining.png",
+          "sha256": "46a3da3175d911e1ead798e1fd974ccaf9ca1ab96d8827c0a3c31e5ddcf126dd",
+          "key": "2b243c7edd479a30f4cc11f4d1009308c11fea164696e6840335fbd1b6e18349"
+        }
+      }
+    },
+    {
+      "id": "interior/teacup",
+      "name": "Teacup and saucer",
+      "category": "interior",
+      "kind": "model",
+      "description": "Fine white china teacup with a gilt rim, full of tea, standing on its saucer.",
+      "tags": [
+        "teacup",
+        "cup",
+        "saucer",
+        "tea",
+        "china",
+        "porcelain",
+        "drink",
+        "afternoon tea"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+      "source": {
+        "procedural": {
+          "generator": "cup",
+          "seed": 0,
+          "params": {
+            "style": "teacup"
+          }
+        }
+      },
+      "build": {
+        "sha256": "e2e2067aec014492de63c23cc115e43fa1c09401a93cc24a9d7ac8cc1cbfa998",
+        "bytes": 36784,
+        "pivot": "ground_center",
+        "size": [
+          0.15,
+          0.066,
+          0.15
+        ],
+        "bounds": {
+          "min": [
+            -0.075,
+            0.0,
+            -0.075
+          ],
+          "max": [
+            0.075,
+            0.066,
+            0.075
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1968,
+            "vertices": 1880,
+            "bytes": 36784,
+            "sha256": "e2e2067aec014492de63c23cc115e43fa1c09401a93cc24a9d7ac8cc1cbfa998"
+          },
+          {
+            "level": 1,
+            "triangles": 736,
+            "vertices": 741,
+            "bytes": 15712,
+            "sha256": "acbad9bd591324b4d0543468f4e7790739225257eadd2f44ae951af5099c59bf"
+          }
+        ],
+        "materials": {
+          "china": {
+            "tint": true,
+            "material": {
+              "clearcoat": 0.8,
+              "color": "#ebe6db",
+              "metalness": 0.0,
+              "roughness": 0.18
+            }
+          },
+          "gilt": {
+            "material": {
+              "color": "#c9a24a",
+              "metalness": 1.0,
+              "roughness": 0.3
+            }
+          },
+          "tea": {
+            "material": {
+              "color": "#7a3c14",
+              "metalness": 0.0,
+              "roughness": 0.06
+            }
+          }
+        },
+        "params": {
+          "style": "teacup"
+        },
+        "thumbnail": {
+          "file": "teacup.png",
+          "sha256": "e867af0b0befc0c5917a4b8afca815b9e978ee534b5740e451ac5ab02d9f2616",
+          "key": "14a15db454038530267a0cbd7a957c890446acaa59190fd701141616b4ff02d3"
+        }
+      }
+    },
+    {
+      "id": "nature/bush-round",
+      "name": "Round bush",
+      "category": "nature",
+      "kind": "model",
+      "description": "Round leafy garden shrub made of overlapping lumpy clumps on a few woody stems.",
+      "tags": [
+        "bush",
+        "shrub",
+        "garden",
+        "park",
+        "plant",
+        "foliage",
+        "landscaping"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "bush",
+          "seed": 7,
+          "params": {
+            "style": "round"
+          }
+        }
+      },
+      "build": {
+        "sha256": "94c70a17872d8c72f9d189071d8e0c15c9f087f7d3b3c09768f68cb320882683",
+        "bytes": 45924,
+        "pivot": "ground_center",
+        "size": [
+          1.527,
+          1.195,
+          1.459
+        ],
+        "bounds": {
+          "min": [
+            -0.764,
+            0.0,
+            -0.73
+          ],
+          "max": [
+            0.764,
+            1.195,
+            0.73
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3620,
+            "vertices": 1866,
+            "bytes": 45924,
+            "sha256": "94c70a17872d8c72f9d189071d8e0c15c9f087f7d3b3c09768f68cb320882683"
+          },
+          {
+            "level": 1,
+            "triangles": 940,
+            "vertices": 516,
+            "bytes": 13636,
+            "sha256": "1e2b1c1b4e1a0ad3e43b3631c966277a66e23c68fb31529c0e7571cc70970ee1"
+          }
+        ],
+        "materials": {
+          "bark": {
+            "preset": "bark",
+            "material": {
+              "color": "#4a3c2e",
+              "metalness": 0.0,
+              "roughness": 0.95,
+              "surface": {
+                "bump": 1.0,
+                "color": "#2b2219",
+                "contrast": 0.5,
+                "pattern": "noise",
+                "scale": 0.05
+              }
+            }
+          },
+          "leaves": {
+            "tint": true,
+            "material": {
+              "color": "#3f6a2a",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.4,
+                "color": "#284a1b",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.12
+              }
+            }
+          }
+        },
+        "params": {
+          "size": 1.2,
+          "style": "round"
+        },
+        "thumbnail": {
+          "file": "bush-round.png",
+          "sha256": "d4f6908018a4fc09daca69aa31373b10fe5fa5440ca4bc744ca00191a6af824a",
+          "key": "2ad21e05e7b31a53caf167d6f8e136b65f36702de24bc6c08730a2a49430a601"
+        }
+      }
+    },
+    {
+      "id": "nature/flowers-daisies",
+      "name": "Daisy patch",
+      "category": "nature",
+      "kind": "model",
+      "description": "Patch of white daisies with golden centres on slender stems over small leaf rosettes.",
+      "tags": [
+        "flowers",
+        "daisies",
+        "meadow",
+        "lawn",
+        "spring",
+        "summer",
+        "wildflowers"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "flowers",
+          "seed": 14,
+          "params": {
+            "kind": "daisies"
+          }
+        }
+      },
+      "build": {
+        "sha256": "f60fff239a67f690141a16c4343a6bd33449365a5584993ba61effbe496bbe97",
+        "bytes": 87872,
+        "pivot": "ground_center",
+        "size": [
+          1.05,
+          0.337,
+          0.956
+        ],
+        "bounds": {
+          "min": [
+            -0.525,
+            0.0,
+            -0.478
+          ],
+          "max": [
+            0.525,
+            0.337,
+            0.478
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 3520,
+            "vertices": 5346,
+            "bytes": 87872,
+            "sha256": "f60fff239a67f690141a16c4343a6bd33449365a5584993ba61effbe496bbe97"
+          },
+          {
+            "level": 1,
+            "triangles": 1188,
+            "vertices": 1936,
+            "bytes": 32952,
+            "sha256": "40022a11575a377e89a5c324f7f1a232e171307d806a6690ebd70acb93f360d9"
+          }
+        ],
+        "materials": {
+          "centre": {
+            "material": {
+              "color": "#e5a91a",
+              "metalness": 0.0,
+              "roughness": 0.8,
+              "surface": {
+                "bump": 1.0,
+                "color": "#b77a10",
+                "contrast": 0.6,
+                "pattern": "gravel",
+                "scale": 0.004
+              }
+            }
+          },
+          "petal_white": {
+            "material": {
+              "color": "#f4f2ea",
+              "double_sided": true,
+              "roughness": 0.6,
+              "sheen": 0.4
+            }
+          },
+          "stem": {
+            "material": {
+              "color": "#4a7a2b",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.7
+            }
+          }
+        },
+        "params": {
+          "kind": "daisies",
+          "size": 0.9
+        },
+        "thumbnail": {
+          "file": "flowers-daisies.png",
+          "sha256": "6bc9657dab8c118106c15221c285edb2c237948b8c2734790c0334d0755719ae",
+          "key": "66f1f449f5d1e38206d936ed910f3a5fcd8463d4d807d9918a565754716cff4e"
+        }
+      }
+    },
+    {
+      "id": "nature/flowers-tulips",
+      "name": "Tulip patch",
+      "category": "nature",
+      "kind": "model",
+      "description": "Patch of tulips in red, yellow and pink on tall stems with broad strap leaves.",
+      "tags": [
+        "flowers",
+        "tulips",
+        "spring",
+        "garden",
+        "flower bed",
+        "colourful",
+        "plant"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "flowers",
+          "seed": 13,
+          "params": {
+            "kind": "tulips"
+          }
+        }
+      },
+      "build": {
+        "sha256": "b8d2aec432636b2927948071bcc5c900581897c8f389bb2b8e1e5dd9f50d8832",
+        "bytes": 47220,
+        "pivot": "ground_center",
+        "size": [
+          1.127,
+          0.514,
+          1.223
+        ],
+        "bounds": {
+          "min": [
+            -0.563,
+            0.0,
+            -0.611
+          ],
+          "max": [
+            0.563,
+            0.514,
+            0.611
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1944,
+            "vertices": 2682,
+            "bytes": 47220,
+            "sha256": "b8d2aec432636b2927948071bcc5c900581897c8f389bb2b8e1e5dd9f50d8832"
+          },
+          {
+            "level": 1,
+            "triangles": 666,
+            "vertices": 1044,
+            "bytes": 19896,
+            "sha256": "6f2b70b73500b812e79ece41bfc7045ea8d2f2056bada48a64c0d36690b2634d"
+          }
+        ],
+        "materials": {
+          "petal_pink": {
+            "material": {
+              "color": "#e7689a",
+              "double_sided": true,
+              "roughness": 0.5,
+              "sheen": 0.5
+            }
+          },
+          "petal_red": {
+            "material": {
+              "color": "#c41f2b",
+              "double_sided": true,
+              "roughness": 0.5,
+              "sheen": 0.5
+            }
+          },
+          "petal_yellow": {
+            "material": {
+              "color": "#f0bf2a",
+              "double_sided": true,
+              "roughness": 0.5,
+              "sheen": 0.5
+            }
+          },
+          "stem": {
+            "material": {
+              "color": "#4a7a2b",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.7
+            }
+          }
+        },
+        "params": {
+          "kind": "tulips",
+          "size": 0.9
+        },
+        "thumbnail": {
+          "file": "flowers-tulips.png",
+          "sha256": "21de7b28e072a0541469214cf7c727e5c228126b75265d512b76fce75987775c",
+          "key": "5a393f38b2435f315e1dc3676348a8fdb0f55611361539ac1f80b176ead1c0d0"
+        }
+      }
+    },
+    {
+      "id": "nature/grass-clump",
+      "name": "Grass clump",
+      "category": "nature",
+      "kind": "model",
+      "description": "Tuft of long grass blades in mixed greens with a few dry straw blades, arching outward; scatter over ground.",
+      "tags": [
+        "grass",
+        "tuft",
+        "clump",
+        "meadow",
+        "lawn",
+        "ground cover",
+        "scatter"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "grass",
+          "seed": 9
+        }
+      },
+      "build": {
+        "sha256": "b5d0289c2d3a64fad18e3b7a0ad0959e36eacc3d3b9ed7e8489bb015b93c1f71",
+        "bytes": 45796,
+        "pivot": "ground_center",
+        "size": [
+          0.809,
+          0.474,
+          0.717
+        ],
+        "bounds": {
+          "min": [
+            -0.404,
+            0.0,
+            -0.359
+          ],
+          "max": [
+            0.404,
+            0.474,
+            0.359
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1440,
+            "vertices": 2880,
+            "bytes": 45796,
+            "sha256": "b5d0289c2d3a64fad18e3b7a0ad0959e36eacc3d3b9ed7e8489bb015b93c1f71"
+          },
+          {
+            "level": 1,
+            "triangles": 720,
+            "vertices": 1440,
+            "bytes": 24192,
+            "sha256": "73348e2fcb5a723ea2b71fa524261624b8fc5a6753ca5013961f33198be5961c"
+          }
+        ],
+        "materials": {
+          "blade": {
+            "material": {
+              "color": "#4f7f2a",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.8
+            }
+          },
+          "blade_dry": {
+            "material": {
+              "color": "#b0a063",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.85
+            }
+          },
+          "blade_light": {
+            "material": {
+              "color": "#86a83f",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.8
+            }
+          }
+        },
+        "params": {
+          "height": 0.5
+        },
+        "thumbnail": {
+          "file": "grass-clump.png",
+          "sha256": "86865511d3523083be67582cae89e64aeb9521a28dfc523528155fd611ec5881",
+          "key": "05a22a272857ea4865022eb5eb618fe0643fc48cf3e85c907b0ed73494120d32"
+        }
+      }
+    },
+    {
+      "id": "nature/hedge",
+      "name": "Clipped hedge",
+      "category": "nature",
+      "kind": "model",
+      "description": "Neatly clipped box hedge section with soft rounded edges and a leafy surface; tile in a row along a garden edge.",
+      "tags": [
+        "hedge",
+        "hedgerow",
+        "box",
+        "garden",
+        "border",
+        "modular",
+        "landscaping"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "bush",
+          "seed": 8,
+          "params": {
+            "style": "hedge"
+          }
+        }
+      },
+      "build": {
+        "sha256": "eeafcc9c565a6b7dd94b3cba2b9c20bd19935e5afc2f261f0bb5dfe47a5c97cb",
+        "bytes": 16432,
+        "pivot": "ground_center",
+        "size": [
+          2.033,
+          1.218,
+          0.825
+        ],
+        "bounds": {
+          "min": [
+            -1.017,
+            0.0,
+            -0.413
+          ],
+          "max": [
+            1.017,
+            1.218,
+            0.413
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1280,
+            "vertices": 642,
+            "bytes": 16432,
+            "sha256": "eeafcc9c565a6b7dd94b3cba2b9c20bd19935e5afc2f261f0bb5dfe47a5c97cb"
+          },
+          {
+            "level": 1,
+            "triangles": 320,
+            "vertices": 162,
+            "bytes": 4912,
+            "sha256": "066eb8e5ec55ecc549578ea4f5edeb82b67cb291bf1557df12e99012663529f7"
+          }
+        ],
+        "materials": {
+          "leaves": {
+            "tint": true,
+            "material": {
+              "color": "#3f6a2a",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.4,
+                "color": "#284a1b",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.12
+              }
+            }
+          }
+        },
+        "params": {
+          "depth": 0.8,
+          "height": 1.2,
+          "length": 2.0,
+          "style": "hedge"
+        },
+        "thumbnail": {
+          "file": "hedge.png",
+          "sha256": "4e0741299fbb91f33a26a556dab950ab0f6afb46d4707440eb13de52759fc689",
+          "key": "0b6ae64a547bedb843a9ed3495332b23790bfde2beedd66ef207ecfdd37bb105"
+        }
+      }
+    },
+    {
+      "id": "nature/rock-boulder",
+      "name": "Mossy boulder",
+      "category": "nature",
+      "kind": "model",
+      "description": "Weathered rounded boulder with fractured faces and moss on its upper surfaces.",
+      "tags": [
+        "rock",
+        "boulder",
+        "stone",
+        "moss",
+        "forest",
+        "landscape",
+        "natural"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "rock",
+          "seed": 10,
+          "params": {
+            "style": "boulder"
+          }
+        }
+      },
+      "build": {
+        "sha256": "aee99d2b12ce7480c0ca1297c34457f2f0bb0521740f9c0e7b23666ac18e467b",
+        "bytes": 17932,
+        "pivot": "ground_center",
+        "size": [
+          1.19,
+          1.043,
+          1.074
+        ],
+        "bounds": {
+          "min": [
+            -0.595,
+            0.0,
+            -0.537
+          ],
+          "max": [
+            0.595,
+            1.043,
+            0.537
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1280,
+            "vertices": 704,
+            "bytes": 17932,
+            "sha256": "aee99d2b12ce7480c0ca1297c34457f2f0bb0521740f9c0e7b23666ac18e467b"
+          },
+          {
+            "level": 1,
+            "triangles": 320,
+            "vertices": 184,
+            "bytes": 5916,
+            "sha256": "0e29bfb6375111c293efab9f908c1a4a87d8b3e09747079470d0cdd296254c27"
+          }
+        ],
+        "materials": {
+          "moss": {
+            "material": {
+              "color": "#4a5a26",
+              "metalness": 0.0,
+              "roughness": 1.0,
+              "surface": {
+                "bump": 1.5,
+                "color": "#323f19",
+                "contrast": 0.6,
+                "pattern": "noise",
+                "scale": 0.08
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#6c6861",
+              "metalness": 0.0,
+              "roughness": 0.88,
+              "surface": {
+                "bump": 1.0,
+                "color": "#45423d",
+                "contrast": 0.55,
+                "pattern": "rock",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "moss": true,
+          "size": 1.3,
+          "style": "boulder"
+        },
+        "thumbnail": {
+          "file": "rock-boulder.png",
+          "sha256": "dbbe9a28942734e3367eaaa66766206d839669ecaed0ad6951ab9715dcad08cb",
+          "key": "ea6b9f42fe2f774442786c68ce782967bf0084d097075dbc64955bfaf4264320"
+        }
+      }
+    },
+    {
+      "id": "nature/rock-cluster",
+      "name": "Rock cluster",
+      "category": "nature",
+      "kind": "model",
+      "description": "Group of faceted grey stones, a large rock with smaller stones and pebbles around it.",
+      "tags": [
+        "rock",
+        "stones",
+        "pebbles",
+        "cluster",
+        "landscape",
+        "path edge",
+        "scatter"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "rock",
+          "seed": 11,
+          "params": {
+            "style": "cluster"
+          }
+        }
+      },
+      "build": {
+        "sha256": "784f6d751adab4ec8ac8fada4f95903cfda3f996e9a2baf117435d6b65b604cb",
+        "bytes": 122020,
+        "pivot": "ground_center",
+        "size": [
+          1.421,
+          0.573,
+          1.428
+        ],
+        "bounds": {
+          "min": [
+            -0.711,
+            0.0,
+            -0.714
+          ],
+          "max": [
+            0.711,
+            0.573,
+            0.714
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 2880,
+            "vertices": 8640,
+            "bytes": 122020,
+            "sha256": "784f6d751adab4ec8ac8fada4f95903cfda3f996e9a2baf117435d6b65b604cb"
+          },
+          {
+            "level": 1,
+            "triangles": 720,
+            "vertices": 2160,
+            "bytes": 31292,
+            "sha256": "63cc0fddcdd06def5b050a34692b813c58be589c5520a5b477288bac5e2ede13"
+          }
+        ],
+        "materials": {
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#6c6861",
+              "metalness": 0.0,
+              "roughness": 0.88,
+              "surface": {
+                "bump": 1.0,
+                "color": "#45423d",
+                "contrast": 0.55,
+                "pattern": "rock",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "moss": false,
+          "size": 1.4,
+          "style": "cluster"
+        },
+        "thumbnail": {
+          "file": "rock-cluster.png",
+          "sha256": "6fd0824e1e02294483c22746f0906e98bea7bebf6afb6a1791224d980c4e41ee",
+          "key": "e42117adb8f6548e50ae4db2c818f3693f90c18340a22eaf317f43edf0a31477"
+        }
+      }
+    },
+    {
+      "id": "nature/rock-slab",
+      "name": "Flat rock slab",
+      "category": "nature",
+      "kind": "model",
+      "description": "Low, wide flat stone slab with a broken outline, for stepping stones, ledges and riverbanks.",
+      "tags": [
+        "rock",
+        "slab",
+        "flat stone",
+        "stepping stone",
+        "ledge",
+        "river",
+        "landscape"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "rock",
+          "seed": 12,
+          "params": {
+            "style": "slab"
+          }
+        }
+      },
+      "build": {
+        "sha256": "41a410c01ebeb9b56fc1611f2ada279f99c4312f7dbb68ed7120a0c09546ca4f",
+        "bytes": 16432,
+        "pivot": "ground_center",
+        "size": [
+          1.753,
+          0.388,
+          1.192
+        ],
+        "bounds": {
+          "min": [
+            -0.876,
+            0.0,
+            -0.596
+          ],
+          "max": [
+            0.876,
+            0.388,
+            0.596
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 1280,
+            "vertices": 642,
+            "bytes": 16432,
+            "sha256": "41a410c01ebeb9b56fc1611f2ada279f99c4312f7dbb68ed7120a0c09546ca4f"
+          },
+          {
+            "level": 1,
+            "triangles": 320,
+            "vertices": 162,
+            "bytes": 4912,
+            "sha256": "7f4487f7b340986526425c733afc20da6dd868eb0bf4582bf6149f7d7f186972"
+          }
+        ],
+        "materials": {
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#6c6861",
+              "metalness": 0.0,
+              "roughness": 0.88,
+              "surface": {
+                "bump": 1.0,
+                "color": "#45423d",
+                "contrast": 0.55,
+                "pattern": "rock",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "moss": false,
+          "size": 1.8,
+          "style": "slab"
+        },
+        "thumbnail": {
+          "file": "rock-slab.png",
+          "sha256": "0cfeb8c546e1e979feb4d4ac85e350f8d8e35024e9cd95c99c94cf66a3eef0e0",
+          "key": "f5d1464993a65be397a9997f2d2d75234798c411e3ffb7156259eef17a674215"
+        }
+      }
+    },
+    {
+      "id": "nature/terrain-hills",
+      "name": "Hills terrain tile",
+      "category": "nature",
+      "kind": "model",
+      "description": "Square terrain tile of rolling grassy hills with stone showing on the steep slopes; edges flat at ground level so tiles join.",
+      "tags": [
+        "terrain",
+        "ground",
+        "hills",
+        "grass",
+        "tile",
+        "landscape",
+        "modular"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "terrain_tile",
+          "seed": 16,
+          "params": {
+            "style": "hills"
+          }
+        }
+      },
+      "build": {
+        "sha256": "6efd3c4cd4e7ffc51ef741238f57719107498671fda278ea3a87b35eeb7e81a8",
+        "bytes": 133516,
+        "pivot": "ground_center",
+        "size": [
+          10.0,
+          2.897,
+          10.0
+        ],
+        "bounds": {
+          "min": [
+            -5.0,
+            0.0,
+            -5.0
+          ],
+          "max": [
+            5.0,
+            2.897,
+            5.0
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 10368,
+            "vertices": 5793,
+            "bytes": 133516,
+            "sha256": "6efd3c4cd4e7ffc51ef741238f57719107498671fda278ea3a87b35eeb7e81a8"
+          },
+          {
+            "level": 1,
+            "triangles": 2592,
+            "vertices": 1588,
+            "bytes": 36396,
+            "sha256": "7d99642ae645168353a3445d915411bd12abf4e284f274e6088bcbfe7ccbf5e9"
+          }
+        ],
+        "materials": {
+          "grass": {
+            "preset": "grass",
+            "material": {
+              "color": "#45612a",
+              "metalness": 0.0,
+              "roughness": 0.95,
+              "surface": {
+                "bump": 0.5,
+                "color": "#30441c",
+                "contrast": 0.55,
+                "pattern": "noise",
+                "scale": 1.6
+              }
+            }
+          },
+          "stone": {
+            "preset": "stone",
+            "material": {
+              "color": "#6e695f",
+              "metalness": 0.0,
+              "roughness": 0.9,
+              "surface": {
+                "bump": 1.0,
+                "color": "#4a463e",
+                "contrast": 0.5,
+                "pattern": "rock",
+                "scale": 0.8
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 4.5,
+          "size": 10.0,
+          "style": "hills"
+        },
+        "thumbnail": {
+          "file": "terrain-hills.png",
+          "sha256": "3122287876134fcdbe16dbea807cb9bd69cb585d3ad7655bf1af7783c4976c76",
+          "key": "808a854f0fc7670bd44d23399d7b3a17a65cf496e3cb788d1e4e0402df899d7b"
+        }
+      }
+    },
+    {
+      "id": "nature/terrain-meadow",
+      "name": "Meadow terrain tile",
+      "category": "nature",
+      "kind": "model",
+      "description": "Square grassy ground tile with gentle swells; its edges sit flat at ground level so tiles join seamlessly.",
+      "tags": [
+        "terrain",
+        "ground",
+        "meadow",
+        "grass",
+        "tile",
+        "landscape",
+        "modular"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "terrain_tile",
+          "seed": 15,
+          "params": {
+            "style": "meadow"
+          }
+        }
+      },
+      "build": {
+        "sha256": "e8b37b07d7a996fc00fd5ae0ec279695688fe980dfd8477775042cae04f4778a",
+        "bytes": 77644,
+        "pivot": "ground_center",
+        "size": [
+          10.0,
+          0.674,
+          10.0
+        ],
+        "bounds": {
+          "min": [
+            -5.0,
+            0.0,
+            -5.0
+          ],
+          "max": [
+            5.0,
+            0.674,
+            5.0
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 6272,
+            "vertices": 3249,
+            "bytes": 77644,
+            "sha256": "e8b37b07d7a996fc00fd5ae0ec279695688fe980dfd8477775042cae04f4778a"
+          },
+          {
+            "level": 1,
+            "triangles": 1568,
+            "vertices": 841,
+            "bytes": 20516,
+            "sha256": "e40571db51bdf23750ad81b38404cae545b6002154c3d3fa2fd5ecd0dd1d47bf"
+          }
+        ],
+        "materials": {
+          "grass": {
+            "preset": "grass",
+            "material": {
+              "color": "#45612a",
+              "metalness": 0.0,
+              "roughness": 0.95,
+              "surface": {
+                "bump": 0.5,
+                "color": "#30441c",
+                "contrast": 0.55,
+                "pattern": "noise",
+                "scale": 1.6
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 0.8,
+          "size": 10.0,
+          "style": "meadow"
+        },
+        "thumbnail": {
+          "file": "terrain-meadow.png",
+          "sha256": "a6a0d8f7a5d9d6d230540b2d3386ab384805e8f8556dc276735e8d421c73ea35",
+          "key": "757c5b3046c676088fc3084c28aab107db0cceb1701085c5baca4c609be4b6ed"
+        }
+      }
+    },
+    {
+      "id": "nature/tree-birch",
+      "name": "Birch tree",
+      "category": "nature",
+      "kind": "model",
+      "description": "Slender silver birch with a pale, dark-flecked trunk and a light, airy crown of small leaf clusters.",
+      "tags": [
+        "tree",
+        "birch",
+        "silver birch",
+        "deciduous",
+        "forest",
+        "woodland",
+        "park"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "tree",
+          "seed": 2,
+          "params": {
+            "species": "birch"
+          }
+        }
+      },
+      "build": {
+        "sha256": "1277e7bcf70fb0cf644c68cae0a25683cc73f5901a34faa3f062693edde0d4d2",
+        "bytes": 198064,
+        "pivot": "ground_center",
+        "size": [
+          5.228,
+          13.537,
+          5.734
+        ],
+        "bounds": {
+          "min": [
+            -2.614,
+            0.0,
+            -2.867
+          ],
+          "max": [
+            2.614,
+            13.537,
+            2.867
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 15796,
+            "vertices": 8455,
+            "bytes": 198064,
+            "sha256": "1277e7bcf70fb0cf644c68cae0a25683cc73f5901a34faa3f062693edde0d4d2"
+          },
+          {
+            "level": 1,
+            "triangles": 4472,
+            "vertices": 2669,
+            "bytes": 60676,
+            "sha256": "5ee9f104b8af9a181781da261af47cbd94385f1e915e1fc15304ec78b716a808"
+          }
+        ],
+        "materials": {
+          "bark": {
+            "preset": "bark",
+            "material": {
+              "color": "#e4dfd3",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "surface": {
+                "bump": 0.4,
+                "color": "#2a2622",
+                "contrast": 0.95,
+                "pattern": "noise",
+                "scale": 0.08
+              }
+            }
+          },
+          "leaves": {
+            "tint": true,
+            "material": {
+              "color": "#6c9134",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.0,
+                "color": "#4b6b24",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 13.0,
+          "species": "birch"
+        },
+        "thumbnail": {
+          "file": "tree-birch.png",
+          "sha256": "e0a7467be2a1e66922f00c27d76902c1dfae7747176acfc1dd2eb762da3b8ec4",
+          "key": "d0e4474f6fe75d2cb0e0f7c9561e0fd5ad8e233614077b320c2e25c7d7d66def"
+        }
+      }
+    },
+    {
+      "id": "nature/tree-maple",
+      "name": "Maple tree",
+      "category": "nature",
+      "kind": "model",
+      "description": "Maple in autumn colour: a sturdy trunk under a dense, rounded crown of orange and red leaves; tint it green for summer.",
+      "tags": [
+        "tree",
+        "maple",
+        "deciduous",
+        "autumn",
+        "fall",
+        "park",
+        "street tree"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "tree",
+          "seed": 5,
+          "params": {
+            "species": "maple"
+          }
+        }
+      },
+      "build": {
+        "sha256": "b175bdf937400602440b4d4783603c2794e5cbee83c94581622900f495dc5245",
+        "bytes": 205140,
+        "pivot": "ground_center",
+        "size": [
+          7.888,
+          9.76,
+          7.869
+        ],
+        "bounds": {
+          "min": [
+            -3.944,
+            0.0,
+            -3.934
+          ],
+          "max": [
+            3.944,
+            9.76,
+            3.934
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 16376,
+            "vertices": 8755,
+            "bytes": 205140,
+            "sha256": "b175bdf937400602440b4d4783603c2794e5cbee83c94581622900f495dc5245"
+          },
+          {
+            "level": 1,
+            "triangles": 4632,
+            "vertices": 2761,
+            "bytes": 62740,
+            "sha256": "1dde7a6a468aabd7369f861ef313fc00a29d26ebf75a4153434dd41d657bab47"
+          }
+        ],
+        "materials": {
+          "bark": {
+            "preset": "bark",
+            "material": {
+              "color": "#5b4d42",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "surface": {
+                "bump": 1.3,
+                "color": "#352c25",
+                "contrast": 0.6,
+                "pattern": "noise",
+                "scale": 0.12
+              }
+            }
+          },
+          "leaves": {
+            "tint": true,
+            "material": {
+              "color": "#c5521f",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.0,
+                "color": "#8c2c12",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 11.0,
+          "species": "maple"
+        },
+        "thumbnail": {
+          "file": "tree-maple.png",
+          "sha256": "25dc4236ebdda43e5de53bfeaa3715ffa7abb08ff105d98e9bee0d5cd71d5c91",
+          "key": "b169b7dc06d0774709783ff496e3da795862c3baed975cf479ce7e87021b9602"
+        }
+      }
+    },
+    {
+      "id": "nature/tree-oak",
+      "name": "Oak tree",
+      "category": "nature",
+      "kind": "model",
+      "description": "Broad deciduous oak with a stout gnarled trunk, spreading limbs and a wide, lumpy summer crown; tint the leaves for other seasons.",
+      "tags": [
+        "tree",
+        "oak",
+        "deciduous",
+        "park",
+        "forest",
+        "countryside",
+        "summer",
+        "shade"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "tree",
+          "seed": 1,
+          "params": {
+            "species": "oak"
+          }
+        }
+      },
+      "build": {
+        "sha256": "ca60f48d40c15a9487757f3a66c0d4278cc5464adc77e1aac40cc2226cbacdeb",
+        "bytes": 187284,
+        "pivot": "ground_center",
+        "size": [
+          9.865,
+          9.647,
+          9.985
+        ],
+        "bounds": {
+          "min": [
+            -4.932,
+            0.0,
+            -4.992
+          ],
+          "max": [
+            4.932,
+            9.647,
+            4.992
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 14936,
+            "vertices": 7987,
+            "bytes": 187284,
+            "sha256": "ca60f48d40c15a9487757f3a66c0d4278cc5464adc77e1aac40cc2226cbacdeb"
+          },
+          {
+            "level": 1,
+            "triangles": 4228,
+            "vertices": 2521,
+            "bytes": 57432,
+            "sha256": "5987ffebf275a36305b5708adeab100baa0148571af88ee3a214cd9f2dc420d3"
+          }
+        ],
+        "materials": {
+          "bark": {
+            "preset": "bark",
+            "material": {
+              "color": "#4d3f31",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "surface": {
+                "bump": 1.3,
+                "color": "#2c231b",
+                "contrast": 0.6,
+                "pattern": "noise",
+                "scale": 0.12
+              }
+            }
+          },
+          "leaves": {
+            "tint": true,
+            "material": {
+              "color": "#43612a",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.0,
+                "color": "#2b4319",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 12.0,
+          "species": "oak"
+        },
+        "thumbnail": {
+          "file": "tree-oak.png",
+          "sha256": "2364bd9774fb7f3a5ef4a24dba8feddcfe40ea3435df3e0ecb81e1fbdb6296d8",
+          "key": "da08c75ea242e8041621a865b7d356c0cb1fbb493b0b25d47757811f4b53c91a"
+        }
+      }
+    },
+    {
+      "id": "nature/tree-palm",
+      "name": "Palm tree",
+      "category": "nature",
+      "kind": "model",
+      "description": "Coconut palm with a ringed, gently curving trunk, a crown of arching feathery fronds and a cluster of coconuts.",
+      "tags": [
+        "tree",
+        "palm",
+        "coconut",
+        "tropical",
+        "beach",
+        "island",
+        "resort"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "tree",
+          "seed": 4,
+          "params": {
+            "species": "palm"
+          }
+        }
+      },
+      "build": {
+        "sha256": "5a438e4d648e17c49fb4aa7f04b76dc41bbe8777f399d972ac07e51f3b5fb3d9",
+        "bytes": 162724,
+        "pivot": "ground_center",
+        "size": [
+          6.307,
+          10.983,
+          6.993
+        ],
+        "bounds": {
+          "min": [
+            -3.154,
+            0.0,
+            -3.496
+          ],
+          "max": [
+            3.154,
+            10.983,
+            3.496
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 7480,
+            "vertices": 9542,
+            "bytes": 162724,
+            "sha256": "5a438e4d648e17c49fb4aa7f04b76dc41bbe8777f399d972ac07e51f3b5fb3d9"
+          },
+          {
+            "level": 1,
+            "triangles": 3360,
+            "vertices": 4682,
+            "bytes": 79664,
+            "sha256": "37b46abe67f505d140e8ce6cc3676c15a665c058ce5e6edd0d7b9769da34c6cc"
+          }
+        ],
+        "materials": {
+          "bark": {
+            "preset": "bark",
+            "material": {
+              "color": "#8c7c61",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "surface": {
+                "bump": 1.3,
+                "color": "#5a4e3c",
+                "contrast": 0.6,
+                "pattern": "noise",
+                "scale": 0.12
+              }
+            }
+          },
+          "frond": {
+            "tint": true,
+            "material": {
+              "color": "#557f2e",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.0,
+                "color": "#3a5d1f",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          },
+          "fruit": {
+            "material": {
+              "color": "#5f5126",
+              "metalness": 0.0,
+              "roughness": 0.6
+            }
+          },
+          "husk": {
+            "material": {
+              "color": "#6e5a3a",
+              "metalness": 0.0,
+              "roughness": 0.95,
+              "surface": {
+                "bump": 1.2,
+                "color": "#3f3222",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.05
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 10.0,
+          "species": "palm"
+        },
+        "thumbnail": {
+          "file": "tree-palm.png",
+          "sha256": "e540b1af9f5b02afb8056dd7378c80eccffdb4d121ad150296f1a69b574d4471",
+          "key": "a17e483eee703bb59aced159dc4314c720033f1d92d32051b940c71e6fef51ad"
+        }
+      }
+    },
+    {
+      "id": "nature/tree-pine",
+      "name": "Pine tree",
+      "category": "nature",
+      "kind": "model",
+      "description": "Tall evergreen conifer with a straight trunk and tiers of drooping needle boughs that narrow to a pointed top.",
+      "tags": [
+        "tree",
+        "pine",
+        "conifer",
+        "evergreen",
+        "fir",
+        "forest",
+        "mountain",
+        "winter"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "tree",
+          "seed": 3,
+          "params": {
+            "species": "pine"
+          }
+        }
+      },
+      "build": {
+        "sha256": "639656079f1579ea7c096ff06b77c37c916ac57d0bc00205034632a57e3df6f1",
+        "bytes": 208976,
+        "pivot": "ground_center",
+        "size": [
+          7.896,
+          14.257,
+          7.899
+        ],
+        "bounds": {
+          "min": [
+            -3.948,
+            0.0,
+            -3.949
+          ],
+          "max": [
+            3.948,
+            14.257,
+            3.949
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 16752,
+            "vertices": 8887,
+            "bytes": 208976,
+            "sha256": "639656079f1579ea7c096ff06b77c37c916ac57d0bc00205034632a57e3df6f1"
+          },
+          {
+            "level": 1,
+            "triangles": 4818,
+            "vertices": 2861,
+            "bytes": 65060,
+            "sha256": "439f1a911db85a6294b3192b61f098d27b443e76cc69eeb50b80e10f7488a30a"
+          }
+        ],
+        "materials": {
+          "bark": {
+            "preset": "bark",
+            "material": {
+              "color": "#6b4631",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "surface": {
+                "bump": 1.3,
+                "color": "#3a2618",
+                "contrast": 0.6,
+                "pattern": "noise",
+                "scale": 0.12
+              }
+            }
+          },
+          "leaves": {
+            "tint": true,
+            "material": {
+              "color": "#2d4c2f",
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.0,
+                "color": "#1d3420",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 14.0,
+          "species": "pine"
+        },
+        "thumbnail": {
+          "file": "tree-pine.png",
+          "sha256": "4de9427c7fc7428a2330862f7c2ea6ab02e55f92254f62f5143cc3813ba02949",
+          "key": "4c9b1b6871fb6caf4bbb87baae4c2848368afd3e8c035807097e1e760a758851"
+        }
+      }
+    },
+    {
+      "id": "nature/tree-willow",
+      "name": "Weeping willow",
+      "category": "nature",
+      "kind": "model",
+      "description": "Weeping willow with a short leaning trunk and long curtains of trailing leaves that hang almost to the ground.",
+      "tags": [
+        "tree",
+        "willow",
+        "weeping willow",
+        "deciduous",
+        "pond",
+        "river",
+        "park"
+      ],
+      "licence": "MIT OR Apache-2.0",
+      "author": "Motion SDK contributors",
+      "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+      "source": {
+        "procedural": {
+          "generator": "tree",
+          "seed": 6,
+          "params": {
+            "species": "willow"
+          }
+        }
+      },
+      "build": {
+        "sha256": "2ec75ed9735cff758eb8ff70c41c3447d6379cb7c1e3447af387ef5f76d9b18f",
+        "bytes": 353804,
+        "pivot": "ground_center",
+        "size": [
+          9.664,
+          10.2,
+          10.137
+        ],
+        "bounds": {
+          "min": [
+            -4.832,
+            0.0,
+            -5.068
+          ],
+          "max": [
+            4.832,
+            10.2,
+            5.068
+          ]
+        },
+        "lods": [
+          {
+            "level": 0,
+            "triangles": 16908,
+            "vertices": 20878,
+            "bytes": 353804,
+            "sha256": "2ec75ed9735cff758eb8ff70c41c3447d6379cb7c1e3447af387ef5f76d9b18f"
+          },
+          {
+            "level": 1,
+            "triangles": 6588,
+            "vertices": 9598,
+            "bytes": 156520,
+            "sha256": "5604d73a52a23a476166befa992f5dfc9a03572c9f311f3300ff6e1cce4f3fe6"
+          }
+        ],
+        "materials": {
+          "bark": {
+            "preset": "bark",
+            "material": {
+              "color": "#4d4136",
+              "metalness": 0.0,
+              "roughness": 0.92,
+              "surface": {
+                "bump": 1.3,
+                "color": "#2c241d",
+                "contrast": 0.6,
+                "pattern": "noise",
+                "scale": 0.12
+              }
+            }
+          },
+          "leaves": {
+            "tint": true,
+            "material": {
+              "color": "#718f3a",
+              "double_sided": true,
+              "metalness": 0.0,
+              "roughness": 0.85,
+              "surface": {
+                "bump": 1.0,
+                "color": "#4d6a26",
+                "contrast": 0.7,
+                "pattern": "noise",
+                "scale": 0.35
+              }
+            }
+          }
+        },
+        "params": {
+          "height": 10.0,
+          "species": "willow"
+        },
+        "thumbnail": {
+          "file": "tree-willow.png",
+          "sha256": "8f3dfc1a0184ff4f06df048bff07b8ee540bfecbb09e0ac0f0e689a0d304eb4e",
+          "key": "acbb78696cdb1f48e92649d403b4ee5a396f6c2aa7652bf82c8d45b89869827b"
         }
       }
     },

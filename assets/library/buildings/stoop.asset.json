@@ -1,0 +1,122 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/stoop",
+  "name": "Front stoop",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Stone front steps rising to a landing between sloping cheek walls with coping and black iron railings, for the entrance of a townhouse or brownstone.",
+  "tags": [
+    "stoop",
+    "steps",
+    "stairs",
+    "stone",
+    "entrance",
+    "railings",
+    "townhouse",
+    "brownstone"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "stairs",
+      "seed": 0,
+      "params": {
+        "style": "stoop"
+      }
+    }
+  },
+  "build": {
+    "sha256": "2aefb6b78614e5ed353420d5085d26715d60a9709ad9155f523d551991ea0d09",
+    "bytes": 31512,
+    "pivot": "ground_center",
+    "size": [
+      2.22,
+      2.1,
+      2.646
+    ],
+    "bounds": {
+      "min": [
+        -1.11,
+        0.0,
+        -1.323
+      ],
+      "max": [
+        1.11,
+        2.1,
+        1.323
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1144,
+        "vertices": 1842,
+        "bytes": 31512,
+        "sha256": "2aefb6b78614e5ed353420d5085d26715d60a9709ad9155f523d551991ea0d09"
+      },
+      {
+        "level": 1,
+        "triangles": 928,
+        "vertices": 1410,
+        "bytes": 25032,
+        "sha256": "e07c41d1b4cddd39421489898f23d2c77da040cdaacdf7743a3043d4e88317de"
+      }
+    ],
+    "materials": {
+      "cheek": {
+        "preset": "stone",
+        "material": {
+          "color": "#a59d8d",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#878174",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "iron": {
+        "material": {
+          "color": "#1d2124",
+          "metalness": 0.6,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#bfb8a8",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#9d978a",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "landing": 1.1,
+      "steps": 5,
+      "style": "stoop",
+      "width": 1.6
+    },
+    "thumbnail": {
+      "file": "stoop.png",
+      "sha256": "0172f132ba411df5e03eebbd646848b085402019f756bc6cf5dc084dfca7083a",
+      "key": "b4c5f49abad1582f2625a8c0641d9ec5fcdc9a3e8ae28b6b49d207a2557b1b98"
+    }
+  }
+}

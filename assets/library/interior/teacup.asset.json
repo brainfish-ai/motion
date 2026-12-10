@@ -1,0 +1,101 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/teacup",
+  "name": "Teacup and saucer",
+  "category": "interior",
+  "kind": "model",
+  "description": "Fine white china teacup with a gilt rim, full of tea, standing on its saucer.",
+  "tags": [
+    "teacup",
+    "cup",
+    "saucer",
+    "tea",
+    "china",
+    "porcelain",
+    "drink",
+    "afternoon tea"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "cup",
+      "seed": 0,
+      "params": {
+        "style": "teacup"
+      }
+    }
+  },
+  "build": {
+    "sha256": "e2e2067aec014492de63c23cc115e43fa1c09401a93cc24a9d7ac8cc1cbfa998",
+    "bytes": 36784,
+    "pivot": "ground_center",
+    "size": [
+      0.15,
+      0.066,
+      0.15
+    ],
+    "bounds": {
+      "min": [
+        -0.075,
+        0.0,
+        -0.075
+      ],
+      "max": [
+        0.075,
+        0.066,
+        0.075
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1968,
+        "vertices": 1880,
+        "bytes": 36784,
+        "sha256": "e2e2067aec014492de63c23cc115e43fa1c09401a93cc24a9d7ac8cc1cbfa998"
+      },
+      {
+        "level": 1,
+        "triangles": 736,
+        "vertices": 741,
+        "bytes": 15712,
+        "sha256": "acbad9bd591324b4d0543468f4e7790739225257eadd2f44ae951af5099c59bf"
+      }
+    ],
+    "materials": {
+      "china": {
+        "tint": true,
+        "material": {
+          "clearcoat": 0.8,
+          "color": "#ebe6db",
+          "metalness": 0.0,
+          "roughness": 0.18
+        }
+      },
+      "gilt": {
+        "material": {
+          "color": "#c9a24a",
+          "metalness": 1.0,
+          "roughness": 0.3
+        }
+      },
+      "tea": {
+        "material": {
+          "color": "#7a3c14",
+          "metalness": 0.0,
+          "roughness": 0.06
+        }
+      }
+    },
+    "params": {
+      "style": "teacup"
+    },
+    "thumbnail": {
+      "file": "teacup.png",
+      "sha256": "e867af0b0befc0c5917a4b8afca815b9e978ee534b5740e451ac5ab02d9f2616",
+      "key": "14a15db454038530267a0cbd7a957c890446acaa59190fd701141616b4ff02d3"
+    }
+  }
+}

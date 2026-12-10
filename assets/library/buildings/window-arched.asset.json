@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/window-arched",
+  "name": "Arched window",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Round-headed window with a fan of glazing bars in the arch, set in stone voussoirs with a keystone, imposts and a sill.",
+  "tags": [
+    "window",
+    "arched",
+    "round head",
+    "fanlight",
+    "stone",
+    "glazing",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "window",
+      "seed": 0,
+      "params": {
+        "style": "arched"
+      }
+    }
+  },
+  "build": {
+    "sha256": "3eff7dc2d9c0d5e403a340fe47fb906e324dd55b201aad06d44c3d66f3dd74c6",
+    "bytes": 24144,
+    "pivot": "ground_center",
+    "size": [
+      1.4,
+      2.221,
+      0.27
+    ],
+    "bounds": {
+      "min": [
+        -0.7,
+        0.0,
+        -0.135
+      ],
+      "max": [
+        0.7,
+        2.221,
+        0.135
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 804,
+        "vertices": 1398,
+        "bytes": 24144,
+        "sha256": "3eff7dc2d9c0d5e403a340fe47fb906e324dd55b201aad06d44c3d66f3dd74c6"
+      },
+      {
+        "level": 1,
+        "triangles": 580,
+        "vertices": 1038,
+        "bytes": 18480,
+        "sha256": "755f9c6f2800b8db78aec3c327ccbdbe4021db64800e64a9af5fa4e3ea5339fa"
+      }
+    ],
+    "materials": {
+      "frame": {
+        "material": {
+          "color": "#eeebe3",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.35,
+          "roughness": 0.04
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#cfc7b5",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#aaa394",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 1.9,
+      "lit": false,
+      "style": "arched",
+      "width": 1.0
+    },
+    "thumbnail": {
+      "file": "window-arched.png",
+      "sha256": "3fdc646b4b24f9519e024e9fc2af6b56b41ae02f94085259787e88ae264debfd",
+      "key": "e9684858d7e47afcf87e788977bfa24e6b4362f4c5d9e04aa2009a961a04aeb6"
+    }
+  }
+}

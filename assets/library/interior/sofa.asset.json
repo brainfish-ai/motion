@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/sofa",
+  "name": "Three-seat sofa",
+  "category": "interior",
+  "kind": "model",
+  "description": "Three-seat upholstered sofa with padded arms, loose seat and back cushions and short wooden feet; tint the fabric.",
+  "tags": [
+    "sofa",
+    "couch",
+    "settee",
+    "seat",
+    "upholstered",
+    "living room",
+    "furniture",
+    "lounge"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "sofa",
+      "seed": 0,
+      "params": {
+        "seats": 3
+      }
+    }
+  },
+  "build": {
+    "sha256": "828e2f95a0bd656bc265f81194e778f44fe167808b832e211bd42930095ebb91",
+    "bytes": 49924,
+    "pivot": "ground_center",
+    "size": [
+      2.199,
+      0.89,
+      0.943
+    ],
+    "bounds": {
+      "min": [
+        -1.1,
+        0.0,
+        -0.471
+      ],
+      "max": [
+        1.1,
+        0.89,
+        0.471
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 3648,
+        "vertices": 2186,
+        "bytes": 49924,
+        "sha256": "828e2f95a0bd656bc265f81194e778f44fe167808b832e211bd42930095ebb91"
+      },
+      {
+        "level": 1,
+        "triangles": 948,
+        "vertices": 696,
+        "bytes": 15836,
+        "sha256": "bed1dc802002e72a608589cce7f21c58af7061751efc05027604109496a459ad"
+      }
+    ],
+    "materials": {
+      "fabric": {
+        "tint": true,
+        "material": {
+          "color": "#4f5d73",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#4a3020",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "depth": 0.92,
+      "fabric": "#4f5d73",
+      "seat_width": 0.6,
+      "seats": 3
+    },
+    "thumbnail": {
+      "file": "sofa.png",
+      "sha256": "44b3ba82f6fb72777dab895a9f927680b4c4199dfebbb5f57d764a75da761f7a",
+      "key": "93505e381799414b2ec3c711259adfef4bf09ee3b6a63bdb3c90ef509f9a9e08"
+    }
+  }
+}
