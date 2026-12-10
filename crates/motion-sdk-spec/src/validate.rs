@@ -2574,6 +2574,10 @@ fn check_nodes(cx: &mut Ctx) {
         }
         #[cfg(feature = "authoring")]
         check_rig(cx, id, node, &base);
+        #[cfg(feature = "face")]
+        if let Some(f) = &node.face {
+            check_face(cx, f, &format!("{base}/face"));
+        }
         #[cfg(feature = "authoring")]
         if let Some(c) = &node.cloth {
             check_cloth(cx, c, format!("{base}/cloth"));
@@ -3503,6 +3507,8 @@ fn check_value(cx: &mut Ctx, property: Property, value: &AnimValue, path: String
 }
 
 fn check_timeline(cx: &mut Ctx, tl: &Timeline, base: String) {
+    #[cfg(feature = "face")]
+    check_lipsync(cx, tl, &base);
     if tl.duration <= 0.0 && !tl.tracks.is_empty() {
         cx.report.error(
             "out_of_range",
@@ -3889,6 +3895,365 @@ fn check_exports(cx: &mut Ctx) {
                 );
             }
         }
+    }
+}
+
+/// `timeline.lipsync` tracks: target, audio clip, cue order and ranges.
+#[cfg(feature = "face")]
+fn check_lipsync(cx: &mut Ctx, tl: &Timeline, base: &str) {
+    let scene = cx.scene;
+    for (id, l) in &tl.lipsync {
+        let b = format!("{base}/lipsync/{}", escape_pointer(id));
+        check_id(cx, id, &b, "lipsync track");
+        if base != "/timeline" {
+            cx.report.error(
+                "lipsync_in_clip",
+                b.clone(),
+                "lipsync tracks play on the main timeline only (they follow its audio clips)",
+                format!(
+                    "{{\"op\":\"move\",\"from\":\"{b}\",\"path\":\"/timeline/lipsync/{}\"}}",
+                    escape_pointer(id)
+                ),
+            );
+        }
+        face_node(
+            cx,
+            &l.target,
+            format!("{b}/target"),
+            "lipsync target",
+            false,
+        );
+        match l.audio.resolve(&scene.audio) {
+            Some(_) => {}
+            None => {
+                let (what, fix) = match (&l.audio, scene.audio.len()) {
+                    (_, 0) => (
+                        "the scene has no audio clips".to_string(),
+                        "add the clip it speaks first: {\"op\":\"add\",\"path\":\"/audio/-\",\"value\":{\"src\":\"line.wav\"}}".to_string(),
+                    ),
+                    (crate::AudioRef::Index(i), n) => (
+                        format!("audio {i} is not a clip (the scene has {n})"),
+                        format!("{{\"op\":\"replace\",\"path\":\"{b}/audio\",\"value\":{}}}", n - 1),
+                    ),
+                    (crate::AudioRef::Src(s), _) => {
+                        let srcs = scene.audio.iter().map(|c| c.src.as_str());
+                        let near = did_you_mean(s, srcs).unwrap_or(&scene.audio[0].src);
+                        (
+                            format!("no audio clip has src `{s}`"),
+                            format!("{{\"op\":\"replace\",\"path\":\"{b}/audio\",\"value\":{}}}", serde_json::Value::from(near)),
+                        )
+                    }
+                };
+                // A clip still to come while streaming, like any dangling reference.
+                let sev = match cx.mode {
+                    Mode::Streaming => Severity::Warning,
+                    Mode::Final => Severity::Error,
+                };
+                cx.report
+                    .push(sev, "lipsync_bad_audio", format!("{b}/audio"), what, fix);
+            }
+        }
+        if l.visemes.is_empty() {
+            let src = l
+                .audio
+                .resolve(&scene.audio)
+                .map_or("line.wav", |(_, c)| c.src.as_str());
+            cx.report.warn(
+                "lipsync_no_visemes",
+                format!("{b}/visemes"),
+                "this lipsync track has no mouth cues, so the mouth stays at rest",
+                format!("write them from the sound: motion-sdk lipsync {src} --scene scene.json --track {id} -o scene.json"),
+            );
+        }
+        let sorted = l.visemes.windows(2).all(|w| w[0].t <= w[1].t);
+        if !sorted {
+            let mut cues = l.visemes.clone();
+            cues.sort_by(|a, b| a.t.total_cmp(&b.t));
+            cx.report.error(
+                "visemes_unsorted",
+                format!("{b}/visemes"),
+                "mouth cues must be in time order",
+                format!(
+                    "{{\"op\":\"replace\",\"path\":\"{b}/visemes\",\"value\":{}}}",
+                    serde_json::to_string(&cues).unwrap_or_default()
+                ),
+            );
+        }
+        for (k, c) in l.visemes.iter().enumerate() {
+            if !(c.t >= 0.0 && c.t.is_finite()) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{b}/visemes/{k}/t"),
+                    format!("cue time must be zero or more seconds (got {})", c.t),
+                    format!("{{\"op\":\"replace\",\"path\":\"{b}/visemes/{k}/t\",\"value\":0}}"),
+                );
+            }
+            cx.range(
+                format!("{b}/visemes/{k}/w"),
+                "cue weight",
+                c.w as f64,
+                0.0,
+                1.0,
+            );
+        }
+        for (key, shapes) in &l.shapes {
+            let kb = format!("{b}/shapes/{}", escape_pointer(key));
+            if crate::Viseme::from_letter(key).is_none() {
+                let letters = crate::Viseme::ALL.map(|v| v.letter());
+                let fix = match crate::Viseme::from_letter(&key.to_ascii_uppercase())
+                    .map(|v| v.letter())
+                    .or_else(|| did_you_mean(key, letters))
+                {
+                    Some(v) => {
+                        format!("{{\"op\":\"move\",\"from\":\"{kb}\",\"path\":\"{b}/shapes/{v}\"}}")
+                    }
+                    None => format!("{{\"op\":\"remove\",\"path\":\"{kb}\"}}"),
+                };
+                cx.report.error(
+                    "unknown_viseme",
+                    kb.clone(),
+                    format!("`{key}` is not a viseme (A, B, C, D, E, F, G, H or X)"),
+                    fix,
+                );
+            }
+            for (shape, w) in shapes {
+                cx.range(
+                    format!("{kb}/{}", escape_pointer(shape)),
+                    "shape weight",
+                    *w as f64,
+                    -1.0,
+                    2.0,
+                );
+            }
+        }
+        if let Some(j) = &l.jaw {
+            face_node(cx, &j.node, format!("{b}/jaw/node"), "jaw", false);
+            cx.range(
+                format!("{b}/jaw/angle"),
+                "jaw angle",
+                j.angle as f64,
+                -90.0,
+                90.0,
+            );
+            nonzero_axis(cx, j.axis, format!("{b}/jaw/axis"));
+        }
+        cx.range(
+            format!("{b}/strength"),
+            "lipsync strength",
+            l.strength as f64,
+            0.0,
+            2.0,
+        );
+        cx.range(
+            format!("{b}/blend"),
+            "lipsync blend",
+            l.blend as f64,
+            0.0,
+            0.5,
+        );
+        cx.range(format!("{b}/lead"), "lipsync lead", l.lead as f64, 0.0, 0.3);
+        cx.range(
+            format!("{b}/attack"),
+            "lipsync attack",
+            l.attack as f64,
+            0.0,
+            1.0,
+        );
+        cx.range(
+            format!("{b}/release"),
+            "lipsync release",
+            l.release as f64,
+            0.0,
+            1.0,
+        );
+    }
+}
+
+/// A node a face option names (`"$camera"` allowed where `camera`).
+#[cfg(feature = "face")]
+fn face_node(cx: &mut Ctx, r: &str, path: String, what: &str, camera: bool) -> bool {
+    if camera && r == CAMERA_TARGET {
+        return true;
+    }
+    if cx.scene.nodes.contains_key(r) {
+        return true;
+    }
+    let fix = if camera && r.eq_ignore_ascii_case("camera") {
+        format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"$camera\"}}")
+    } else {
+        cx.suggest_node(r)
+    };
+    cx.dangling(path, format!("{what} `{r}` is not a node"), fix);
+    false
+}
+
+#[cfg(feature = "face")]
+fn nonzero_axis(cx: &mut Ctx, a: crate::Vec3, path: String) {
+    if !(a.iter().all(|c| c.is_finite()) && a.iter().any(|c| *c != 0.0)) {
+        cx.report.error(
+            "out_of_range",
+            path.clone(),
+            "axis must be a non-zero direction",
+            format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":[1, 0, 0]}}"),
+        );
+    }
+}
+
+/// `face` on a node: references and ranges.
+#[cfg(feature = "face")]
+fn check_face(cx: &mut Ctx, f: &crate::Face, base: &str) {
+    let scene = cx.scene;
+    // A look target that moves with the node turning toward it.
+    let chases = |cx: &mut Ctx, at: &str, owner: &str, path: String| {
+        if at != CAMERA_TARGET && (at == owner || scene.ancestors(at).contains(&owner)) {
+            cx.report.error(
+                "rig_bad_target",
+                path,
+                format!("look target `{at}` moves with `{owner}`, so it could never be reached"),
+                "look at a node outside the head (a root-level empty, another character) or \"$camera\"",
+            );
+        }
+    };
+    let pair = |cx: &mut Ctx, v: [f32; 2], path: String, what: &str, max: f64| {
+        cx.range(format!("{path}/0"), what, v[0] as f64, 0.0, max);
+        cx.range(format!("{path}/1"), what, v[1] as f64, 0.0, max);
+    };
+    if let Some(b) = &f.blink {
+        let bb = format!("{base}/blink");
+        cx.range(
+            format!("{bb}/every"),
+            "blink every",
+            b.every as f64,
+            0.0,
+            60.0,
+        );
+        cx.range(
+            format!("{bb}/jitter"),
+            "blink jitter",
+            b.jitter as f64,
+            0.0,
+            1.0,
+        );
+        cx.range(
+            format!("{bb}/duration"),
+            "blink duration",
+            b.duration as f64,
+            0.05,
+            1.0,
+        );
+        cx.range(
+            format!("{bb}/lid_angle"),
+            "lid angle",
+            b.lid_angle as f64,
+            -180.0,
+            180.0,
+        );
+        for (k, t) in b.at.iter().enumerate() {
+            if !(*t >= 0.0 && t.is_finite()) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{bb}/at/{k}"),
+                    format!("blink cue must be zero or more seconds (got {t})"),
+                    format!("{{\"op\":\"remove\",\"path\":\"{bb}/at/{k}\"}}"),
+                );
+            }
+        }
+        for (k, lid) in b.lids.iter().enumerate() {
+            face_node(cx, lid, format!("{bb}/lids/{k}"), "eyelid", false);
+        }
+    }
+    if let Some(e) = &f.eyes {
+        let eb = format!("{base}/eyes");
+        for (k, eye) in e.nodes.iter().enumerate() {
+            if face_node(cx, eye, format!("{eb}/nodes/{k}"), "eye", false) {
+                if let Some(at) = &e.look_at {
+                    chases(cx, at, eye, format!("{eb}/look_at"));
+                }
+            }
+        }
+        if let Some(at) = &e.look_at {
+            face_node(cx, at, format!("{eb}/look_at"), "look target", true);
+        }
+        pair(cx, e.range, format!("{eb}/range"), "eye range", 90.0);
+        cx.range(
+            format!("{eb}/saccade/every"),
+            "saccade every",
+            e.saccade.every as f64,
+            0.05,
+            30.0,
+        );
+        cx.range(
+            format!("{eb}/saccade/size"),
+            "saccade size",
+            e.saccade.size as f64,
+            0.0,
+            30.0,
+        );
+    }
+    if let Some(h) = &f.head {
+        let hb = format!("{base}/head");
+        if face_node(cx, &h.node, format!("{hb}/node"), "head", false) {
+            chases(cx, &h.look_at, &h.node, format!("{hb}/look_at"));
+            if let Some(n) = &h.neck {
+                if face_node(cx, n, format!("{hb}/neck"), "neck", false)
+                    && !scene.ancestors(&h.node).contains(&n.as_str())
+                {
+                    cx.report.error(
+                        "face_bad_neck",
+                        format!("{hb}/neck"),
+                        format!("neck `{n}` is not above head `{}`, so turning it would not carry the head", h.node),
+                        format!(
+                            "{{\"op\":\"add\",\"path\":\"/nodes/{}/parent\",\"value\":{}}}",
+                            escape_pointer(&h.node),
+                            serde_json::Value::from(n.as_str())
+                        ),
+                    );
+                }
+            }
+        }
+        face_node(cx, &h.look_at, format!("{hb}/look_at"), "look target", true);
+        pair(cx, h.range, format!("{hb}/range"), "head range", 180.0);
+        cx.range(
+            format!("{hb}/share"),
+            "neck share",
+            h.share as f64,
+            0.0,
+            1.0,
+        );
+        cx.range(
+            format!("{hb}/influence"),
+            "head influence",
+            h.influence as f64,
+            0.0,
+            1.0,
+        );
+    }
+    if let Some(b) = &f.breathe {
+        let bb = format!("{base}/breathe");
+        if let Some(n) = &b.node {
+            face_node(cx, n, format!("{bb}/node"), "chest", false);
+        }
+        cx.range(
+            format!("{bb}/rate"),
+            "breaths per minute",
+            b.rate as f64,
+            1.0,
+            60.0,
+        );
+        cx.range(
+            format!("{bb}/angle"),
+            "breath angle",
+            b.angle as f64,
+            0.0,
+            20.0,
+        );
+        cx.range(
+            format!("{bb}/lift"),
+            "breath lift",
+            b.lift as f64,
+            0.0,
+            10.0,
+        );
     }
 }
 
@@ -4936,5 +5301,188 @@ mod tests {
             assert!(codes.contains(&want), "{want:?} not in {codes:?}");
         }
         assert!(bad.iter().all(|x| !x.suggested_fix.is_empty()));
+    }
+}
+
+#[cfg(all(test, feature = "face"))]
+mod face_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn singer(lipsync: Value, face: Value) -> Value {
+        json!({
+            "audio": [{"src": "line.wav"}],
+            "nodes": {
+                "rig": {},
+                "neck": {"parent": "rig"},
+                "head": {"parent": "neck", "face": face},
+                "jaw": {"parent": "head"},
+                "eye_l": {"parent": "head"},
+                "eye_r": {"parent": "head"},
+                "mic": {"transform": {"position": [0, 1, 2]}}
+            },
+            "timeline": {"duration": 4, "lipsync": {"sing": lipsync}}
+        })
+    }
+
+    fn issues(v: &Value) -> Vec<Issue> {
+        validate_value(v, Mode::Final).report.issues
+    }
+
+    /// Applies an issue's fix (a JSON patch op) and returns the new issues.
+    fn fixed(mut v: Value, issue: &Issue) -> Vec<Issue> {
+        let op: PatchOp = serde_json::from_str(&issue.suggested_fix)
+            .unwrap_or_else(|e| panic!("fix is not a patch: {} ({e})", issue.suggested_fix));
+        apply_patch(&mut v, &[op]).unwrap();
+        issues(&v)
+    }
+
+    fn good() -> Value {
+        singer(
+            json!({"target": "head", "audio": 0, "jaw": {"node": "jaw"},
+                "visemes": [{"t": 0, "v": "X"}, {"t": 0.2, "v": "D"}, {"t": 0.5, "v": "B"}]}),
+            json!({"blink": {}, "eyes": {"nodes": ["eye_l", "eye_r"], "look_at": "$camera"},
+                "head": {"node": "head", "look_at": "mic", "neck": "neck"}, "breathe": {"node": "rig"}}),
+        )
+    }
+
+    #[test]
+    fn a_complete_face_is_clean() {
+        let v = good();
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        let s: Scene = serde_json::from_value(v).unwrap();
+        assert_eq!(s.timeline.lipsync["sing"].visemes[1].v, crate::Viseme::D);
+    }
+
+    #[test]
+    fn missing_audio_names_the_last_clip() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["audio"] = json!(3);
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "lipsync_bad_audio");
+        assert!(fixed(v.clone(), &i[0]).is_empty());
+        v["timeline"]["lipsync"]["sing"]["audio"] = json!("lnie.wav");
+        let i = issues(&v);
+        assert_eq!(i[0].code, "lipsync_bad_audio");
+        assert!(i[0].suggested_fix.contains("line.wav"));
+        assert!(fixed(v.clone(), &i[0]).is_empty());
+        // While streaming the clip may still be on its way.
+        v.as_object_mut().unwrap().remove("audio");
+        let s = validate_value(&v, Mode::Streaming).report.issues;
+        assert_eq!(s[0].code, "lipsync_bad_audio");
+        assert_eq!(s[0].severity, Severity::Warning);
+    }
+
+    #[test]
+    fn src_refs_resolve() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["audio"] = json!("line.wav");
+        assert!(issues(&v).is_empty());
+    }
+
+    #[test]
+    fn unsorted_cues_get_a_sorted_replacement() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["visemes"] =
+            json!([{"t": 0.5, "v": "B"}, {"t": 0.1, "v": "E"}]);
+        let i = issues(&v);
+        assert_eq!(i[0].code, "visemes_unsorted");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn unknown_viseme_keys_move_to_the_letter() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["shapes"] = json!({"d": {"jawOpen": 0.9}});
+        let i = issues(&v);
+        assert_eq!(i[0].code, "unknown_viseme");
+        assert!(i[0].suggested_fix.contains("/shapes/D"));
+        assert!(fixed(v.clone(), &i[0]).is_empty());
+        v["timeline"]["lipsync"]["sing"]["shapes"] = json!({"open": {"jawOpen": 0.9}});
+        let i = issues(&v);
+        assert_eq!(i[0].code, "unknown_viseme");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn lipsync_in_a_clip_moves_to_the_main_timeline() {
+        let mut v = good();
+        let track = v["timeline"]["lipsync"]["sing"].take();
+        v["timeline"]["lipsync"] = json!({});
+        v["clips"] = json!({"talk": {"duration": 2, "lipsync": {"sing": track}}});
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "lipsync_in_clip");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn no_cues_warns_with_the_cli_command() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["visemes"] = json!([]);
+        let i = issues(&v);
+        assert_eq!(i[0].code, "lipsync_no_visemes");
+        assert_eq!(i[0].severity, Severity::Warning);
+        assert!(i[0].suggested_fix.contains("motion-sdk lipsync line.wav"));
+    }
+
+    #[test]
+    fn dangling_face_refs() {
+        let v = singer(
+            json!({"target": "hed", "audio": 0, "visemes": [{"t": 0, "v": "A"}]}),
+            json!({"eyes": {"nodes": ["eye_l", "eye_x"], "look_at": "camera"},
+                "head": {"node": "head", "look_at": "mike"}}),
+        );
+        let i = issues(&v);
+        let paths: Vec<&str> = i.iter().map(|i| i.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "/nodes/head/face/eyes/nodes/1",
+                "/nodes/head/face/eyes/look_at",
+                "/nodes/head/face/head/look_at",
+                "/timeline/lipsync/sing/target"
+            ]
+        );
+        assert!(i.iter().all(|i| i.code == "dangling_ref"));
+        assert!(i[1].suggested_fix.contains("$camera"));
+        assert!(fixed(v.clone(), &i[1]).len() == 3);
+        assert!(i[3].suggested_fix.contains("`head`"));
+    }
+
+    #[test]
+    fn a_neck_below_the_head_is_reparented() {
+        let mut v = good();
+        v["nodes"]["head"]["face"]["head"]["neck"] = json!("mic");
+        let i = issues(&v);
+        assert_eq!(i[0].code, "face_bad_neck");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn looking_at_your_own_child_is_flagged() {
+        let mut v = good();
+        v["nodes"]["head"]["face"]["head"]["look_at"] = json!("jaw");
+        let i = issues(&v);
+        assert_eq!(i[0].code, "rig_bad_target");
+    }
+
+    #[test]
+    fn ranges_clamp() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["blend"] = json!(2);
+        v["timeline"]["lipsync"]["sing"]["jaw"]["axis"] = json!([0, 0, 0]);
+        v["nodes"]["head"]["face"]["blink"]["duration"] = json!(0);
+        v["nodes"]["head"]["face"]["eyes"]["range"] = json!([120, 20]);
+        let i = issues(&v);
+        assert_eq!(i.len(), 4, "{i:?}");
+        assert!(i.iter().all(|i| i.code == "out_of_range"));
+        let mut v2 = v.clone();
+        for issue in &i {
+            let op: PatchOp = serde_json::from_str(&issue.suggested_fix).unwrap();
+            apply_patch(&mut v2, &[op]).unwrap();
+        }
+        assert!(issues(&v2).is_empty(), "{:?}", issues(&v2));
     }
 }

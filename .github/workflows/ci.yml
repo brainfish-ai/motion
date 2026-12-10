@@ -316,6 +316,25 @@ jobs:
             test -s exports/viral-x-loop-tiktok-ffmpeg.mp4.probe.txt
             test -s exports/slide-hero.mp4.probe.txt
           fi
+      # Logs how closely the singer's mouth follows the song (jawOpen and the
+      # rendered mouth against RMS energy) and keeps the frames for review.
+      - name: Lip sync against the song, frames and an MP4 with its audio
+        if: matrix.part == 'gif + ffmpeg + slide + mcp'
+        env:
+          MOTION_SDK_REQUIRE_GPU: "1"
+        run: |
+          cargo test --release -p motion-sdk-export --test lipsync --locked -- --nocapture --test-threads 1 2>&1 | tee target/lipsync-sync.txt
+          grep "lipsync sync:" target/lipsync-sync.txt >> "$GITHUB_STEP_SUMMARY"
+          cp target/lipsync-sync.txt target/lipsync-frames/
+          target/release/motion-sdk lipsync examples/face/juno-song.wav --engine builtin -o target/lipsync-frames/cues.json
+          target/release/motion-sdk render examples/face-singer.json --preset x_1x1 --width 540 --height 540 --duration 6.1 --no-loop-check -o target/lipsync-frames/juno-sings.mp4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'gif + ffmpeg + slide + mcp'
+        with:
+          name: lipsync-frames
+          path: target/lipsync-frames/
+          if-no-files-found: error
+          retention-days: 14
       - name: MCP server render, video and img2scene tools on the CLI (validate falls back to the CLI here)
         if: matrix.part == 'gif + ffmpeg + slide + mcp'
         env:

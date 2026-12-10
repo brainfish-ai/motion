@@ -90,3 +90,12 @@ screen-space derivatives). A test compares that with the
 of Morten S. Mikkelsen's MikkTSpace reference implementation (Zlib AND
 (MIT OR Apache-2.0)), as a dev-dependency. It is not part of any shipped
 binary or bundle, and none of its code is copied.
+
+## Rhubarb Lip Sync (external tool)
+
+`motion-sdk lipsync` runs [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync)
+(MIT License, Copyright (c) 2015-2016 Daniel Wolf) as a separate executable
+when it is installed, and reads its JSON output. It is not bundled, linked or
+built into any Motion SDK binary or bundle, and none of its code is copied.
+The viseme letters `A`-`H` and `X` follow its mouth-shape set. Without it, the
+command uses an original built-in estimator.

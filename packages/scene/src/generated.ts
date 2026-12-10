@@ -245,6 +245,11 @@ export interface AudioClip {
 }
 
 /**
+ * Which `audio` clip a lipsync track follows.
+ */
+export type AudioRef = number | string;
+
+/**
  * Scene background. `{"solid": "#000"}`, `{"linear_gradient": {...}}`, ...
  *
  * - `"transparent"`: Fully transparent (for web embeds and overlays).
@@ -342,6 +347,49 @@ export type Billboard = "spherical" | "cylindrical";
 export type Blend = "normal" | "add";
 
 /**
+ * Blinks on the eyelid morph targets (and optional eyelid bones).
+ */
+export interface Blink {
+  /**
+   * Blinks on cue: main timeline seconds (a reaction, a cut).
+   */
+  at?: number[];
+  /**
+   * Seconds one blink takes, shut and open again.
+   *
+   * Range: min 0.05, max 1.
+   */
+  duration?: number;
+  /**
+   * Average seconds between automatic blinks; 0 blinks only at `at`.
+   *
+   * Range: min 0, max 60.
+   */
+  every?: number;
+  /**
+   * How irregular the gaps are, 0 (metronome) to 1.
+   *
+   * Range: min 0, max 1.
+   */
+  jitter?: number;
+  /**
+   * Degrees the `lids` turn when shut.
+   *
+   * Range: min -180, max 180.
+   */
+  lid_angle?: number;
+  /**
+   * Eyelid nodes that turn shut about their own X axis.
+   */
+  lids?: string[];
+  /**
+   * Morph targets that close the eyes (default `eyeBlinkLeft`,
+   * `eyeBlinkRight`).
+   */
+  shapes?: string[];
+}
+
+/**
  * Makes a node a rigid body. Its collision shape comes from its mesh (a
  * sphere for spheres and icosahedra, else the box around it) unless
  * `shape` says otherwise. Until `start` it follows its keyframes; then it
@@ -426,6 +474,35 @@ export type BodyShape = {
  * - `"kinematic"`: Moves only by its keyframes and pushes dynamic bodies out of the way (a wrecking ball, a bulldozer blade).
  */
 export type BodyType = "dynamic" | "static" | "kinematic";
+
+/**
+ * Breathing.
+ */
+export interface Breathe {
+  /**
+   * Degrees the chest tips back on each breath.
+   *
+   * Range: min 0, max 20.
+   */
+  angle?: number;
+  /**
+   * How far it lifts on each breath, in scene units (added to its
+   * position).
+   *
+   * Range: min 0, max 10.
+   */
+  lift?: number;
+  /**
+   * The chest bone that rises (default: the character's node).
+   */
+  node?: string | null;
+  /**
+   * Breaths per minute.
+   *
+   * Range: min 1, max 60.
+   */
+  rate?: number;
+}
 
 /**
  * The scene camera.
@@ -954,6 +1031,28 @@ export interface Counter {
 }
 
 /**
+ * One mouth cue.
+ */
+export interface Cue {
+  /**
+   * Seconds from the start of the sound file.
+   *
+   * Range: min 0.
+   */
+  t: number;
+  /**
+   * The mouth shape.
+   */
+  v: Viseme;
+  /**
+   * How far the shape opens, 0..1 (quiet syllables lower; default 1).
+   *
+   * Range: min 0, max 1.
+   */
+  w?: number;
+}
+
+/**
  * Interpolation between keyframes.
  */
 export type Curve = "linear" | "smooth";
@@ -1187,6 +1286,68 @@ export interface ExportTarget {
    * Integer.
    */
   width?: number | null;
+}
+
+/**
+ * Eye motion: look-at, saccades and eye-look morph targets.
+ */
+export interface Eyes {
+  /**
+   * What they look at: a node id or `"$camera"`. Without it they look
+   * ahead, still darting about.
+   */
+  look_at?: string | null;
+  /**
+   * Eye nodes, the character's left eye first; each looks along its
+   * own +Z. Leave empty for faces whose eyes move only by morph
+   * targets (`shapes`).
+   */
+  nodes?: string[];
+  /**
+   * Furthest the eyes turn from straight ahead, `[sideways, up/down]`
+   * degrees.
+   */
+  range?: Vec2;
+  /**
+   * Small quick jumps of gaze that keep eyes alive.
+   */
+  saccade?: Saccade;
+  /**
+   * Also drive the ARKit eye-look morph targets (`eyeLookOutLeft`,
+   * `eyeLookUpRight`, ...) from where the eyes point.
+   */
+  shapes?: boolean;
+}
+
+/**
+ * Procedural life for a character's face. Mouth shapes come from
+ * `timeline.lipsync`; this adds everything around them.
+ */
+export interface Face {
+  /**
+   * Blinks: every few seconds at random, and on cue.
+   */
+  blink?: Blink | null;
+  /**
+   * Breathing: a chest bone (or the character) rises and falls.
+   */
+  breathe?: Breathe | null;
+  /**
+   * Eyes that look at something and dart about (saccades).
+   */
+  eyes?: Eyes | null;
+  /**
+   * A head (and neck) that turns toward something, within limits.
+   */
+  head?: Head | null;
+  /**
+   * Seed for blink and saccade timing (default: the scene's seed and
+   * the node's id, so two characters never blink in step).
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  seed?: number | null;
 }
 
 /**
@@ -1920,6 +2081,41 @@ export interface Ground {
 }
 
 /**
+ * Head look-at, shared with the neck and clamped.
+ */
+export interface Head {
+  /**
+   * How far it turns toward the target, 0..1.
+   *
+   * Range: min 0, max 1.
+   */
+  influence?: number;
+  /**
+   * What it turns toward: a node id or `"$camera"`.
+   */
+  look_at: string;
+  /**
+   * A neck node above the head that takes `share` of the turn.
+   */
+  neck?: string | null;
+  /**
+   * The head node; it faces its own +Z.
+   */
+  node: string;
+  /**
+   * Furthest the head turns, `[sideways, up/down]` degrees; the turn
+   * eases into the limit instead of stopping dead.
+   */
+  range?: Vec2;
+  /**
+   * Fraction of the turn the neck takes, 0..1.
+   *
+   * Range: min 0, max 1.
+   */
+  share?: number;
+}
+
+/**
  * Emissive light hugging the horizon, brightest at `azimuth`.
  */
 export interface HorizonGlow {
@@ -2246,6 +2442,27 @@ export type Instances = {
 };
 
 /**
+ * A bone that turns as the jaw opens.
+ */
+export interface Jaw {
+  /**
+   * Degrees it turns about `axis` at `jawOpen` 1.
+   *
+   * Range: min -90, max 90.
+   */
+  angle?: number;
+  /**
+   * The node's own axis it turns about (default `[1, 0, 0]`: positive
+   * angles drop a jaw that faces +Z).
+   */
+  axis?: Vec3;
+  /**
+   * The jaw node (map it onto a glTF joint with `model.bones`).
+   */
+  node: string;
+}
+
+/**
  * Articulated rigid-body joint constraint (XPBD) connecting this node's
  * `body` to `parent`'s `body`. Supports angular limits, compliant PD motors,
  * half-physics keyframe tracking, and anatomical tendon coupling.
@@ -2543,6 +2760,75 @@ export interface Limit {
    * counter-clockwise).
    */
   rotation: Vec2;
+}
+
+/**
+ * Moves a character's mouth to one audio clip.
+ */
+export interface LipSync {
+  /**
+   * Seconds a shape takes to open (rise).
+   *
+   * Range: min 0, max 1.
+   */
+  attack?: number;
+  /**
+   * The clip it speaks or sings: its index in `audio`, or its `src`.
+   * Cue times count from the start of the clip's sound file, so the
+   * mouth follows the clip's `start` and `offset`.
+   */
+  audio: AudioRef;
+  /**
+   * Coarticulation: seconds over which neighbouring visemes blend into
+   * each other, so quick cues don't chatter.
+   *
+   * Range: min 0, max 0.5.
+   */
+  blend?: number;
+  /**
+   * A jaw bone that opens with the `jawOpen` amount (for rigs with a
+   * jaw joint, or a lower-teeth part).
+   */
+  jaw?: Jaw | null;
+  /**
+   * Seconds the mouth starts moving before each cue (lips anticipate
+   * the sound).
+   *
+   * Range: min 0, max 0.3.
+   */
+  lead?: number;
+  /**
+   * Seconds a shape takes to relax (fall). Longer than `attack` reads
+   * as natural speech; held sung vowels stay open either way.
+   *
+   * Range: min 0, max 1.
+   */
+  release?: number;
+  /**
+   * Morph target weights per viseme, replacing the built-in ARKit-style
+   * table for the visemes listed: `{"D": {"jawOpen": 0.9, "mouthFunnel": 0}}`.
+   * Keys are viseme letters (`A`-`H`, `X`).
+   */
+  shapes?: { [id: string]: { [id: string]: number } };
+  /**
+   * Scales every mouth weight (0..2): under 1 mumbles, over 1
+   * exaggerates.
+   *
+   * Range: min 0, max 2.
+   */
+  strength?: number;
+  /**
+   * The character's node. It and every glTF model under it get the
+   * mouth shapes (models without a shape of that name ignore it).
+   */
+  target: string;
+  /**
+   * Mouth cues in time order: from that time on the mouth makes that
+   * shape. Write them from `motion-sdk lipsync <clip.wav>`, which reads
+   * the sound (with Rhubarb Lip Sync when it is installed).
+   * @default []
+   */
+  visemes?: Cue[];
 }
 
 /**
@@ -3259,6 +3545,12 @@ export interface Node {
    * `aim`, `limit` (see `Constraint`). Authoring builds.
    */
   constrain?: Constraint[];
+  /**
+   * Face life for a character: blinks, eye saccades, eyes and head
+   * that look at something, breathing (see `Face`). Mouths move with
+   * `timeline.lipsync`. Native renders and exports.
+   */
+  face?: Face | null;
   /**
    * Simulated water over an area around this node (see `Flood`).
    */
@@ -4267,6 +4559,24 @@ export interface Repeat {
    * Position offset per copy for `count` and `each`.
    */
   step?: Vec3;
+}
+
+/**
+ * Saccades: random small gaze jumps, seeded.
+ */
+export interface Saccade {
+  /**
+   * Average seconds between jumps.
+   *
+   * Range: min 0.05, max 30.
+   */
+  every?: number;
+  /**
+   * Largest jump from the look direction, degrees (0 turns them off).
+   *
+   * Range: min 0, max 30.
+   */
+  size?: number;
 }
 
 /**
@@ -6268,8 +6578,7 @@ export interface TimeRemap {
  */
 export interface Timeline {
   /**
-   * Start playing immediately (main timeline) / when the state is entered
-   * (clips).
+   * Start playing immediately (main timeline) / when the state is entered (clips).
    * @default true
    */
   autoplay?: boolean;
@@ -6284,6 +6593,10 @@ export interface Timeline {
    * @default 5
    */
   duration?: number;
+  /**
+   * Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).
+   */
+  lipsync?: { [id: string]: LipSync };
   /**
    * What happens after `duration`.
    * @default "loop"
@@ -6309,11 +6622,10 @@ export type ToneMapping = "none" | "neutral" | "aces" | "agx";
  */
 export interface Track {
   /**
-   * How the value travels between keys. `linear` (default) goes from key
-   * to key, each key's `easing` shaping the timing. `smooth` draws one
-   * flowing curve through every key with no corners or stops in between
-   * (it eases in at the first key and out at the last; when the first
-   * and last values match it loops seamlessly). Keys' easings are ignored.
+   * How the value travels between keys. `linear` (default) goes from key to key, each key's
+   * `easing` shaping the timing. `smooth` draws one flowing curve through every key with no
+   * corners or stops in between (it eases in at the first key and out at the last; when the
+   * first and last values match it loops seamlessly). Keys' easings are ignored.
    */
   curve?: Curve;
   /**
@@ -6571,6 +6883,22 @@ export type Trigger = {
  * A vector component.
  */
 export type VectorAxis = "x" | "y" | "z" | "w";
+
+/**
+ * The nine mouth shapes of classic hand-drawn lip sync (the set Rhubarb
+ * Lip Sync writes).
+ *
+ * - `"A"`: Closed lips: M, B, P.
+ * - `"B"`: Slightly open, teeth together: most consonants (K, S, T) and EE.
+ * - `"C"`: Open: EH, AE.
+ * - `"D"`: Wide open: AA.
+ * - `"E"`: Slightly rounded: AO, ER.
+ * - `"F"`: Puckered: UW, OW, W.
+ * - `"G"`: Upper teeth on the lower lip: F, V.
+ * - `"H"`: Tongue up behind the teeth: L.
+ * - `"X"`: Rest: silence between words.
+ */
+export type Viseme = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "X";
 
 /**
  * Waves and reflections for a water (or wet, mirror-like) surface.

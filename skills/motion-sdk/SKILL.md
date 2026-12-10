@@ -140,6 +140,8 @@ Write repeated things once. A city, a crowd or a product grid should be a few pr
 
 Walks, reaches and held props: put `ik` on a limb's end and key a goal instead of every joint, `plant` the foot goals, and `attach` what the hands carry. `walk()` in `@motion-sdk/scene` keys a whole walk with planted feet. See the `motion-sdk-motion` skill.
 
+Faces (native renders and exports): `timeline.lipsync` moves a glTF face's ARKit-named mouth targets (and a jaw bone) to an `audio` clip from viseme cues that `motion-sdk lipsync voice.wav --scene scene.json` writes; `face` on the character adds seeded blinks, eye saccades, eye and head look-at and breathing. See the `motion-sdk-motion` skill.
+
 ## 2D motion graphics
 
 Flat promos, launch videos and UI animation (orthographic camera, gradients, vector shapes, layers, dynamic text, clip masks, shot transitions): see the `motion-sdk-motion-graphics` skill.

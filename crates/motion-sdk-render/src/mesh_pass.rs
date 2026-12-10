@@ -433,11 +433,11 @@ fn morph_weight(map: &BTreeMap<String, f32>, name: &str, k: usize) -> Option<f32
 
 /// A live (host-set) weight for node `node`'s target `name` or index `k`.
 #[cfg(feature = "models")]
-fn live_weight(live: &[(u32, String, f32)], node: u32, name: &str, k: usize) -> Option<f32> {
+fn live_weight((live, frame, map): Live, node: u32, name: &str, k: usize) -> Option<f32> {
     live.iter()
         .filter(|(n, _, _)| *n == node)
         .find(|(_, t, _)| (!name.is_empty() && t == name) || t.parse::<usize>() == Ok(k))
-        .map(|(_, _, w)| *w)
+        .map_or_else(|| face_weight(frame, map, node, name, k), |r| Some(r.2))
 }
 
 // Keep the body-center -> glTF joint-origin bridge explicit and independently
@@ -2711,7 +2711,7 @@ impl MeshPass {
                         }
                         let ranges = d.ranges.get_or_insert_with(Vec::new);
                         ranges.clear();
-                        let live = &self.morph_live;
+                        let live = (&self.morph_live[..], frame, &*morph);
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
@@ -2752,7 +2752,7 @@ impl MeshPass {
                                 *slot = model_bone_fitted_world(inv, get(scene_idx), bind_offset);
                             }
                         }
-                        let live = &self.morph_live;
+                        let live = (&self.morph_live[..], frame, &*morph);
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
@@ -5006,6 +5006,42 @@ fn view_slices(
         *o = (c, (r * 16.0).ceil() / 16.0);
     }
     Some(out)
+}
+
+/// Host-set weights, this frame's lipsync and `face` weights, and the
+/// model's own `morph` map, in that order of precedence.
+#[cfg(feature = "models")]
+type Live<'a> = (
+    &'a [(u32, String, f32)],
+    &'a FrameState,
+    &'a BTreeMap<String, f32>,
+);
+
+/// Lipsync and `face` weights add to the node's `model.morph` value.
+#[cfg(all(feature = "models", feature = "face"))]
+fn face_weight(
+    frame: &FrameState,
+    map: &BTreeMap<String, f32>,
+    node: u32,
+    name: &str,
+    k: usize,
+) -> Option<f32> {
+    let base = morph_weight(map, name, k).unwrap_or(0.0);
+    frame
+        .morph(node, name)
+        .filter(|_| !name.is_empty())
+        .map(|w| (w + base).clamp(-1.0, 1.0))
+}
+
+#[cfg(all(feature = "models", not(feature = "face")))]
+fn face_weight(
+    _: &FrameState,
+    _: &BTreeMap<String, f32>,
+    _: u32,
+    _: &str,
+    _: usize,
+) -> Option<f32> {
+    None
 }
 
 #[cfg(test)]
