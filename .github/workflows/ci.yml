@@ -319,7 +319,7 @@ jobs:
       # Logs how closely the singer's mouth follows the song (jawOpen and the
       # rendered mouth against RMS energy) and keeps the frames for review.
       - name: Lip sync against the song, frames and an MP4 with its audio
-        if: matrix.part != 'viral loop mp4'
+        if: matrix.part == 'gif + ffmpeg + slide + mcp'
         env:
           MOTION_SDK_REQUIRE_GPU: "1"
         run: |
@@ -329,7 +329,7 @@ jobs:
           target/release/motion-sdk lipsync examples/face/juno-song.wav --engine builtin -o target/lipsync-frames/cues.json
           target/release/motion-sdk render examples/face-singer.json --preset x_1x1 --width 540 --height 540 --duration 6.1 --no-loop-check -o target/lipsync-frames/juno-sings.mp4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.part != 'viral loop mp4'
+        if: always() && matrix.part == 'gif + ffmpeg + slide + mcp'
         with:
           name: lipsync-frames
           path: target/lipsync-frames/
