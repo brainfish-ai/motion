@@ -283,7 +283,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
       directional: {
         direction: [0.3, -0.5, -0.2] as Vec3, // From upper right
         color: "#a0b8d0" as Color, // Cool moonlight
-        intensity: 0.25, // Subtle but visible
+        intensity: 0.03, // Very subtle (was 0.25 -> 0.979 brightness!)
         cast_shadows: true,
       },
     },
@@ -294,9 +294,9 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         position: [0, 0, 0] as Vec3,
         target: [0, -0.2, -1] as Vec3, // Points forward down passage
         color: "#ffaa66" as Color,
-        intensity: 15.0, // Strong for interior visibility and contrast
-        angle: 60, // Narrower cone for defined edge
-        penumbra: 0.70, // Strong falloff creates dark passage ends
+        intensity: 10.0, // Moderate for interior (was 15.0 -> t14 too bright)
+        angle: 55, // Narrower cone for defined edge and darker ends
+        penumbra: 0.75, // Strong falloff creates dark passage ends
         cast_shadows: true,
       },
     },
@@ -331,7 +331,7 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     ambient: {
       ambient: {
         color: "#1a1410" as Color,
-        intensity: 0.03, // Minimal but enough for deep passages
+        intensity: 0.015, // Minimal for deep shadows and contrast
       },
     },
   };

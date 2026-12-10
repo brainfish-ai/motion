@@ -35191,7 +35191,7 @@
             -0.2
           ],
           "color": "#a0b8d0",
-          "intensity": 0.25,
+          "intensity": 0.03,
           "cast_shadows": true
         }
       },
@@ -35209,9 +35209,9 @@
             -1
           ],
           "color": "#ffaa66",
-          "intensity": 15,
-          "angle": 60,
-          "penumbra": 0.7,
+          "intensity": 10,
+          "angle": 55,
+          "penumbra": 0.75,
           "cast_shadows": true
         }
       },
@@ -35254,7 +35254,7 @@
       "ambient": {
         "ambient": {
           "color": "#1a1410",
-          "intensity": 0.03
+          "intensity": 0.015
         }
       }
     },
