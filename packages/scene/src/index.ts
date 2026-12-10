@@ -724,6 +724,35 @@ export function lag(track: Track, options: LagOptions = {}): Track {
   };
 }
 
+/**
+ * Secondary motion for a loose part riding on whatever `track` moves (a
+ * sprout on a head, an antenna on a body): it bends against each move by
+ * `amount` times the change, back to `rest` as the move ends, and springs
+ * past rest by about `overshoot` before settling. Use it for a child,
+ * where {@link lag} would add the move twice.
+ */
+export function drag(track: Track, options: { target: string; rest?: number[]; amount?: number; overshoot?: number }): Track {
+  const keys = (track.keyframes ?? []) as { t: number; value: unknown }[];
+  const vec = (v: unknown): number[] => {
+    if (typeof v === "number") return [v];
+    if (Array.isArray(v) && v.every((x) => typeof x === "number")) return v;
+    throw new Error(`drag: needs number or vector values, got ${JSON.stringify(v)}`);
+  };
+  const n = keys.length ? vec(keys[0]!.value).length : 0;
+  const rest = options.rest ?? Array(n).fill(0);
+  const amount = options.amount ?? 0.5;
+  const out = (v: number[]) => (n === 1 && typeof keys[0]!.value === "number" ? v[0] : v.map((x) => +x.toFixed(4)));
+  const frames: { t: number; value: unknown; easing: Easing }[] = keys.length ? [{ t: keys[0]!.t, value: out(rest), easing: "ease_in_out_sine" }] : [];
+  for (let i = 1; i < keys.length; i++) {
+    const [a, b] = [keys[i - 1]!, keys[i]!];
+    const d = vec(b.value).map((x, j) => x - vec(a.value)[j]!);
+    if (d.every((x) => Math.abs(x) < 1e-6)) continue;
+    frames.push({ t: +((a.t + b.t) / 2).toFixed(4), value: out(rest.map((r, j) => r - amount * d[j]!)), easing: "ease_in_out_sine" });
+    frames.push({ t: b.t, value: out(rest), easing: "ease_in_out_sine" });
+  }
+  return { ...lag({ ...track, keyframes: frames as Track["keyframes"] }, { delay: 0, overshoot: options.overshoot ?? 0.35 }), target: options.target, property: track.property };
+}
+
 /** Which way a walk is seen. */
 export type WalkView = "side" | "front" | "three-quarter";
 

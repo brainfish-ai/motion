@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aim, attach, lookAt, crowd, expect, goal, hand, ik, lag, limb, limit, svg, track, key, walk, type Vec3 } from "../src/index.ts";
+import { aim, attach, lookAt, crowd, drag, expect, goal, hand, ik, lag, limb, limit, svg, track, key, walk, type Vec3 } from "../src/index.ts";
 
 const leg = `<svg viewBox="0 0 10 20"><g id="leg"><path d="M5 0 L5 20"/></g><circle id="hat" r="1"/></svg>`;
 
@@ -39,6 +39,23 @@ test("lag() trails a track and overshoots by about the asked amount", () => {
   const os = Math.exp((-zeta * Math.PI) / Math.sqrt(1 - zeta * zeta));
   assert.ok(Math.abs(os - 0.25) < 0.01, `overshoot ${os}`);
   assert.equal(nod.target, "head", "lag() copies");
+});
+
+test("drag() bends a loose part against each move and back to rest", () => {
+  const nod = track("head", "rotation", [key(0, [0, 0, 0]), key(1, [-20, 0, 0]), key(2, [-20, 0, 0]), key(3, [10, 0, 0])]);
+  const sprout = drag(nod, { target: "sprout", rest: [0, 0, -18], amount: 0.4 });
+  assert.equal(sprout.target, "sprout");
+  assert.ok(sprout.spring, "springs past rest");
+  assert.deepEqual(
+    sprout.keyframes?.map((k) => [k.t, k.value]),
+    [
+      [0, [0, 0, -18]],
+      [0.5, [8, 0, -18]],
+      [1, [0, 0, -18]],
+      [2.5, [-12, 0, -18]],
+      [3, [0, 0, -18]],
+    ],
+  );
 });
 
 test("lag() maps a sway onto a loose part's rest pose", () => {
