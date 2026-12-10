@@ -325,13 +325,38 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
         intensity: 0.02, // Minimal for t14 contrast (was 0.122 mean, 3.89 contrast)
       },
     },
-    // Fill light at exterior to prevent p5=0 at t5
-    exterior_fill: {
+    // Fill lights at exterior to prevent p5=0 at t5 (camera at [0, 1.7, 20])
+    exterior_fill_front: {
       point: {
-        position: [0, 5, 30] as Vec3, // Above and in front of pyramid
+        position: [0, 5, 30] as Vec3, // Above and in front
         color: "#382a24" as Color,
-        intensity: 2.0, // Increased from 0.5 to lift p5 from 0.000
+        intensity: 2.0,
         range: 50.0,
+      },
+    },
+    exterior_fill_sides: {
+      point: {
+        position: [15, 2, 20] as Vec3, // Side fill to reach all geometry
+        color: "#382a24" as Color,
+        intensity: 1.5,
+        range: 30.0,
+      },
+    },
+    // Descending passage lights (for t14 at [0, 1.4, -3.2])
+    passage_torch_1: {
+      point: {
+        position: [0, 1.5, -10] as Vec3, // First passage torch
+        color: "#ffaa66" as Color,
+        intensity: 2.0,
+        range: 8.0,
+      },
+    },
+    passage_torch_2: {
+      point: {
+        position: [0, 1.0, -20] as Vec3, // Deeper in passage
+        color: "#ffaa66" as Color,
+        intensity: 1.5,
+        range: 6.0,
       },
     },
   };

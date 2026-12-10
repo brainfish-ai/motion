@@ -33730,7 +33730,7 @@
           "intensity": 0.02
         }
       },
-      "exterior_fill": {
+      "exterior_fill_front": {
         "point": {
           "position": [
             0,
@@ -33740,6 +33740,42 @@
           "color": "#382a24",
           "intensity": 2,
           "range": 50
+        }
+      },
+      "exterior_fill_sides": {
+        "point": {
+          "position": [
+            15,
+            2,
+            20
+          ],
+          "color": "#382a24",
+          "intensity": 1.5,
+          "range": 30
+        }
+      },
+      "passage_torch_1": {
+        "point": {
+          "position": [
+            0,
+            1.5,
+            -10
+          ],
+          "color": "#ffaa66",
+          "intensity": 2,
+          "range": 8
+        }
+      },
+      "passage_torch_2": {
+        "point": {
+          "position": [
+            0,
+            1,
+            -20
+          ],
+          "color": "#ffaa66",
+          "intensity": 1.5,
+          "range": 6
         }
       }
     },
