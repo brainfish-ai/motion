@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bench-park",
+  "name": "Park bench",
+  "category": "street",
+  "kind": "model",
+  "description": "Classic park bench: wooden slats on curved cast-iron ends.",
+  "tags": [
+    "bench",
+    "seat",
+    "park",
+    "wood",
+    "cast iron",
+    "street furniture",
+    "garden"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bench",
+      "seed": 0,
+      "params": {
+        "style": "park"
+      }
+    }
+  },
+  "build": {
+    "sha256": "9fc4b043e26b29466ed1621636b1c316219186d3eecd8498a59c966645c68ea8",
+    "bytes": 22944,
+    "pivot": "ground_center",
+    "size": [
+      1.8,
+      0.866,
+      0.589
+    ],
+    "bounds": {
+      "min": [
+        -0.9,
+        0.0,
+        -0.295
+      ],
+      "max": [
+        0.9,
+        0.866,
+        0.295
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1280,
+        "vertices": 1122,
+        "bytes": 22944,
+        "sha256": "9fc4b043e26b29466ed1621636b1c316219186d3eecd8498a59c966645c68ea8"
+      },
+      {
+        "level": 1,
+        "triangles": 748,
+        "vertices": 682,
+        "bytes": 14472,
+        "sha256": "b9e1653f5dec38af03ec61bde04456ededf0485f31dad9f3008f664579bffd3b"
+      }
+    ],
+    "materials": {
+      "metal": {
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#8a5a34",
+          "metalness": 0.0,
+          "roughness": 0.65
+        }
+      }
+    },
+    "params": {
+      "length": 1.8,
+      "style": "park"
+    },
+    "thumbnail": {
+      "file": "bench-park.png",
+      "sha256": "065e7fede935c890d267a59906f5201a4c0780d96ef1bc374c4b2337bc7ca649",
+      "key": "5cff0f7e557e19d3f992e37a67da24fe98d157382fb6c28cebed5955cc089e5c"
+    }
+  }
+}

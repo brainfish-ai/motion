@@ -131,3 +131,8 @@ pub type Vec3 = [f32; 3];
 #[doc = include_str!("../../../README.md")]
 #[cfg(all(doctest, feature = "authoring"))]
 pub struct ReadmeDoctests;
+
+#[cfg(feature = "assets")]
+pub mod asset;
+#[cfg(feature = "assets")]
+pub use asset::{asset_id_fix, AssetRef, AssetUse};

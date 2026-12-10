@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/rain-drizzle",
+  "name": "Drizzle",
+  "category": "fx",
+  "kind": "effect",
+  "description": "Light drizzle with a faint wet sheen on surfaces around the node.",
+  "tags": [
+    "rain",
+    "drizzle",
+    "weather",
+    "light rain",
+    "wet",
+    "mist",
+    "outdoor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "weather",
+      "seed": 0,
+      "params": {
+        "preset": "drizzle"
+      }
+    }
+  },
+  "build": {
+    "sha256": "36573e6860838e3965b3c31053f34b0adcac5da73a362df885d77b8c131a57a5",
+    "bytes": 120,
+    "pivot": "none",
+    "weather": {
+      "rain": {
+        "area": [
+          24.0,
+          24.0
+        ],
+        "intensity": 0.25,
+        "wet": 0.5,
+        "wind": [
+          0.3,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "params": {
+      "area": 24.0,
+      "preset": "drizzle"
+    },
+    "thumbnail": {
+      "file": "rain-drizzle.png",
+      "sha256": "30692f71cbfad689f23c774415dad7268a86d2fb0ce9a33de14d7ce743b73ee1",
+      "key": "5c75a9976a253dc5e7b99e89cae0129d5b272da1fc8afac704f5c60f95540cf2"
+    }
+  }
+}

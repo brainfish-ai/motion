@@ -1,0 +1,92 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bin-wheelie",
+  "name": "Wheelie bin",
+  "category": "street",
+  "kind": "model",
+  "description": "Green two-wheeled household wheelie bin with a hinged lid; tint it for recycling colours.",
+  "tags": [
+    "bin",
+    "trash",
+    "wheelie",
+    "rubbish",
+    "recycling",
+    "alley",
+    "kerbside"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bin",
+      "seed": 0,
+      "params": {
+        "style": "wheelie"
+      }
+    }
+  },
+  "build": {
+    "sha256": "e64143969152c5f1197ce6b306178cd54c326308aff3a399d110bf07c3c9778c",
+    "bytes": 15408,
+    "pivot": "ground_center",
+    "size": [
+      0.672,
+      1.025,
+      0.805
+    ],
+    "bounds": {
+      "min": [
+        -0.336,
+        0.0,
+        -0.403
+      ],
+      "max": [
+        0.336,
+        1.025,
+        0.403
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 852,
+        "vertices": 708,
+        "bytes": 15408,
+        "sha256": "e64143969152c5f1197ce6b306178cd54c326308aff3a399d110bf07c3c9778c"
+      },
+      {
+        "level": 1,
+        "triangles": 756,
+        "vertices": 612,
+        "bytes": 13680,
+        "sha256": "7b37bc25b2cd0c04d13333c5522c40ea8f0ca9a7837ff5772971276bd5e5fcde"
+      }
+    ],
+    "materials": {
+      "body": {
+        "tint": true,
+        "material": {
+          "color": "#2f5d3a",
+          "metalness": 0.0,
+          "roughness": 0.6
+        }
+      },
+      "rubber": {
+        "material": {
+          "color": "#161616",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "style": "wheelie"
+    },
+    "thumbnail": {
+      "file": "bin-wheelie.png",
+      "sha256": "ddbcdb82c3bf619b8cab8bf5ff96099249a80bdd741c7afb213ae4dba45553c9",
+      "key": "7b748dec188578bcd115f4be4f364e8bf55339caaf0fe75f3f6f80829ec4191f"
+    }
+  }
+}

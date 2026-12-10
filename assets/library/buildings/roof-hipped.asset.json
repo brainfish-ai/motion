@@ -1,0 +1,160 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/roof-hipped",
+  "name": "Hipped roof",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Clay tile roof sloping on all four sides to a short ridge, with hip caps, white fascias and a brick chimney. Sits on top of a house's walls.",
+  "tags": [
+    "roof",
+    "hipped",
+    "tiles",
+    "pitched",
+    "chimney",
+    "house",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "roof",
+      "seed": 0,
+      "params": {
+        "style": "hipped"
+      }
+    }
+  },
+  "build": {
+    "sha256": "52b81bf71349246b57474906661a32475c6e591eccfb6c0322cbc8660215960e",
+    "bytes": 318180,
+    "pivot": "ground_center",
+    "size": [
+      6.73,
+      3.541,
+      5.73
+    ],
+    "bounds": {
+      "min": [
+        -3.365,
+        0.0,
+        -2.865
+      ],
+      "max": [
+        3.365,
+        3.541,
+        2.865
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 10612,
+        "vertices": 20742,
+        "bytes": 318180,
+        "sha256": "52b81bf71349246b57474906661a32475c6e591eccfb6c0322cbc8660215960e"
+      },
+      {
+        "level": 1,
+        "triangles": 3430,
+        "vertices": 6648,
+        "bytes": 105932,
+        "sha256": "79a663789a6c7ff748f3271cac5cf04527e2dee76b15354576a44c35d2a4712d"
+      }
+    ],
+    "materials": {
+      "brick": {
+        "preset": "brick",
+        "material": {
+          "color": "#8a4a35",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.04
+          }
+        }
+      },
+      "pot": {
+        "material": {
+          "color": "#b0603c",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.05
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#c3bba9",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#a0998b",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "tile": {
+        "material": {
+          "color": "#a2513a",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "tile_dark": {
+        "material": {
+          "color": "#7c3b29",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#ebe6da",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "underlay": {
+        "material": {
+          "color": "#2a2420",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "chimney": true,
+      "depth": 5.0,
+      "overhang": 0.3,
+      "pitch": 35.0,
+      "style": "hipped",
+      "width": 6.0
+    },
+    "thumbnail": {
+      "file": "roof-hipped.png",
+      "sha256": "85c94b9a5fcc49991963d7fbb358f6c8189b45847069f30614f679382f2cd9c8",
+      "key": "f2f1d218675d085e6ab16c845ed2cb92d4aa58b6bed24907f93951051d858d7b"
+    }
+  }
+}

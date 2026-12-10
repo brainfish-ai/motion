@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "humanoid", "face", "film"]
+default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "humanoid", "face", "film", "assets"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -48,6 +48,10 @@ face = ["authoring"]
 # weather, glow). Native tools (CLI, export, verify) keep it; no browser
 # bundle has it.
 film = ["authoring"]
+# Library assets placed by id (`asset` on nodes). Native tools resolve them
+# into prefabs of model parts before validating; no browser bundle has the
+# field (browser hosts resolve with `@motion-sdk/assets` first).
+assets = ["authoring"]
 
 [dependencies]
 serde.workspace = true

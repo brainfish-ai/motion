@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/sign-street-name",
+  "name": "Street name sign",
+  "category": "street",
+  "kind": "model",
+  "description": "Green street name plate on a pole, blank for a text node in front of it.",
+  "tags": [
+    "sign",
+    "street name",
+    "plate",
+    "road",
+    "pole",
+    "wayfinding"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "sign",
+      "seed": 0,
+      "params": {
+        "kind": "street_name"
+      }
+    }
+  },
+  "build": {
+    "sha256": "8261d86a2588d0eebc8a8f3506cdd0570ee3782463e81528425ac42e3932590f",
+    "bytes": 13244,
+    "pivot": "ground_center",
+    "size": [
+      0.9,
+      2.63,
+      0.102
+    ],
+    "bounds": {
+      "min": [
+        -0.45,
+        0.0,
+        -0.051
+      ],
+      "max": [
+        0.45,
+        2.63,
+        0.051
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 700,
+        "vertices": 542,
+        "bytes": 13244,
+        "sha256": "8261d86a2588d0eebc8a8f3506cdd0570ee3782463e81528425ac42e3932590f"
+      },
+      {
+        "level": 1,
+        "triangles": 650,
+        "vertices": 492,
+        "bytes": 12348,
+        "sha256": "df7fb6ecfbcd6d4b3642c4a818360dd65e0835eaa0bd18bb0e42f4681ae4c88c"
+      }
+    ],
+    "materials": {
+      "face": {
+        "material": {
+          "color": "#1c3d2b",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#9a9c9e",
+          "metalness": 0.85,
+          "roughness": 0.35
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#f4f1e8",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      }
+    },
+    "params": {
+      "kind": "street_name"
+    },
+    "thumbnail": {
+      "file": "sign-street-name.png",
+      "sha256": "4739d036d016d68d4dc320b267e56c3b80af91f088461d1ff2cad2ec5a8e7323",
+      "key": "f9b9959c8fff8126ef9f0898b3e7258c16283bf6c4ae0a245dfd9cf66f7f8916"
+    }
+  }
+}

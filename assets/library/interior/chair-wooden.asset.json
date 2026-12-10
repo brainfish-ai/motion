@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/chair-wooden",
+  "name": "Wooden dining chair",
+  "category": "interior",
+  "kind": "model",
+  "description": "Solid wood dining chair with tapered legs, side stretchers and a gently raked back of vertical slats under a broad top rail.",
+  "tags": [
+    "chair",
+    "dining chair",
+    "seat",
+    "wood",
+    "furniture",
+    "kitchen",
+    "dining room"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "chair",
+      "seed": 0,
+      "params": {
+        "style": "wooden"
+      }
+    }
+  },
+  "build": {
+    "sha256": "0046970b271a195c81589ce456b5e2ea7a6f5b0ac87d91c457b7eb6e6212be66",
+    "bytes": 17392,
+    "pivot": "ground_center",
+    "size": [
+      0.46,
+      0.923,
+      0.503
+    ],
+    "bounds": {
+      "min": [
+        -0.23,
+        0.0,
+        -0.251
+      ],
+      "max": [
+        0.23,
+        0.923,
+        0.251
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 900,
+        "vertices": 912,
+        "bytes": 17392,
+        "sha256": "0046970b271a195c81589ce456b5e2ea7a6f5b0ac87d91c457b7eb6e6212be66"
+      },
+      {
+        "level": 1,
+        "triangles": 888,
+        "vertices": 888,
+        "bytes": 17032,
+        "sha256": "a94a6db957cedb2a601fe2289f225df5a979a341ce6eb312a4d8aef9507b8b83"
+      }
+    ],
+    "materials": {
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#7b5232",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "seat_height": 0.46,
+      "style": "wooden",
+      "wood": "#7b5232"
+    },
+    "thumbnail": {
+      "file": "chair-wooden.png",
+      "sha256": "1dfd565676615be149fc07605a6f148a82575260566650e0f8ddba61f2c97376",
+      "key": "aef46b49d8cdd4d14cc8fe31485f33f0e7d63a0a20205a9dba519105be6b1cd3"
+    }
+  }
+}

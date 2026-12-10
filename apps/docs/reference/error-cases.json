@@ -1,4 +1,9 @@
 {
+  "asset_with_content": {
+    "description": "A node with an `asset` also has its own `mesh`, `text`, `particles`, `splats` or `use`. The asset's parts become the node's children, so put other content on a separate node.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"bench\": {\"asset\": \"street/bench-park\", \"mesh\": {\"geometry\": {\"box\": {}}}}}}"
+  },
   "bands_ignored": {
     "description": "`bands` only applies to toon shading.",
     "mode": "final",
@@ -78,6 +83,11 @@
     "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
     "mode": "final",
     "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}"
+  },
+  "invalid_asset_id": {
+    "description": "An `asset` id is not `<category>/<name>` in lowercase letters, digits and dashes. The fix is the closest well-formed id; `motion-sdk assets search` finds real ones.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"lamp\": {\"asset\": \"Street/Lamp Post\"}}}"
   },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",

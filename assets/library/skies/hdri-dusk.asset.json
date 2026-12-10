@@ -1,0 +1,66 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "skies/hdri-dusk",
+  "name": "Clear dusk (HDRI)",
+  "category": "skies",
+  "kind": "hdri",
+  "description": "Photographed clear dusk sky with the sun just down and a warm glow along the horizon: a real-world HDRI backdrop with matching sky lighting.",
+  "tags": [
+    "hdri",
+    "sky",
+    "dusk",
+    "sunset",
+    "evening",
+    "photographic",
+    "outdoor",
+    "environment"
+  ],
+  "licence": "CC0-1.0",
+  "author": "Greg Zaal (photography), Jarod Guest (processing), Poly Haven",
+  "source_url": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+  "source": {
+    "download": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr",
+      "sha256": "440d1b5d29c79bea0985a13777642df6829e80399602a9d5f39bc20203ae6d1b",
+      "bytes": 4612798,
+      "width": 2048,
+      "exposure": -1.5
+    }
+  },
+  "build": {
+    "sha256": "440d1b5d29c79bea0985a13777642df6829e80399602a9d5f39bc20203ae6d1b",
+    "bytes": 4612798,
+    "pivot": "none",
+    "lights": [
+      {
+        "ambient": {
+          "color": "#ffdffe",
+          "intensity": 0.489
+        }
+      }
+    ],
+    "environment": {
+      "reflections": "sky",
+      "sky": {
+        "clouds": null,
+        "ground": "#b999a2",
+        "haze": 0.0,
+        "horizon": "#cda3a9",
+        "sun": null,
+        "zenith": "#7a83aa"
+      }
+    },
+    "derived": {
+      "file": "440d1b5d29c79bea-2048.png",
+      "sha256": "1e899db48100ca9ca391352cf19d54621ac02d4596e595dcf9c097ef49028e7a",
+      "bytes": 1182855,
+      "width": 2048,
+      "height": 1024
+    },
+    "thumbnail": {
+      "file": "hdri-dusk.png",
+      "sha256": "a0012aab41b664f0b6eea012bbfb6aff3d2af92e9c007f874279f9f5c47b5444",
+      "key": "faee554f494abd3409c68874bec3b8614c4768f363739f75be12fabfd9eb5ec2"
+    }
+  }
+}

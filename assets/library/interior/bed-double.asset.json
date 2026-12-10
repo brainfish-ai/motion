@@ -1,0 +1,122 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/bed-double",
+  "name": "Double bed",
+  "category": "interior",
+  "kind": "model",
+  "description": "Double bed with a tall wooden headboard and low footboard, a mattress, two pillows and a duvet over a turned-down sheet; tint the duvet.",
+  "tags": [
+    "bed",
+    "double bed",
+    "bedroom",
+    "duvet",
+    "pillows",
+    "mattress",
+    "furniture",
+    "sleep"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "bed",
+      "seed": 0,
+      "params": {
+        "width": 1.4
+      }
+    }
+  },
+  "build": {
+    "sha256": "d42274f7e56ecd21e50c4e7ea595b7cc9b0094e0069511b8dc33cad6c86fa869",
+    "bytes": 47796,
+    "pivot": "ground_center",
+    "size": [
+      1.52,
+      1.145,
+      2.155
+    ],
+    "bounds": {
+      "min": [
+        -0.76,
+        0.0,
+        -1.078
+      ],
+      "max": [
+        0.76,
+        1.145,
+        1.078
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 3088,
+        "vertices": 2100,
+        "bytes": 47796,
+        "sha256": "d42274f7e56ecd21e50c4e7ea595b7cc9b0094e0069511b8dc33cad6c86fa869"
+      },
+      {
+        "level": 1,
+        "triangles": 1888,
+        "vertices": 1440,
+        "bytes": 32664,
+        "sha256": "868c6f5fe0d4f32c1d96e1c22fd549fd1e2a89a5d97cdd0732008977392b70e2"
+      }
+    ],
+    "materials": {
+      "duvet": {
+        "tint": true,
+        "material": {
+          "color": "#7d93ad",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "mattress": {
+        "material": {
+          "color": "#e9e5dc",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "pillow": {
+        "material": {
+          "color": "#f1eee6",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "sheet": {
+        "material": {
+          "color": "#f3f1ea",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#8a6040",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "duvet": "#7d93ad",
+      "length": 2.0,
+      "width": 1.4,
+      "wood": "#8a6040"
+    },
+    "thumbnail": {
+      "file": "bed-double.png",
+      "sha256": "69946167ff309907f96b80f6b9c1bb459c8b0a8314ffd72fe39b045e466f1442",
+      "key": "e270b59ea4eb9521e19e04bc533f2f4e43ef88195f509d6c61de171fa8c97fb3"
+    }
+  }
+}

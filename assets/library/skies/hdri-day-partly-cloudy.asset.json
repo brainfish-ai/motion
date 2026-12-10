@@ -1,0 +1,77 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "skies/hdri-day-partly-cloudy",
+  "name": "Partly cloudy day (HDRI)",
+  "category": "skies",
+  "kind": "hdri",
+  "description": "Photographed midday sky over open country with scattered cumulus and a bright sun: a real-world HDRI backdrop with matching sky lighting and a sun light found from the image.",
+  "tags": [
+    "hdri",
+    "sky",
+    "day",
+    "partly cloudy",
+    "sunny",
+    "photographic",
+    "outdoor",
+    "environment"
+  ],
+  "licence": "CC0-1.0",
+  "author": "Greg Zaal (original), Jarod Guest (sky edits), Poly Haven",
+  "source_url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "source": {
+    "download": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+      "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
+      "bytes": 5451493,
+      "width": 2048
+    }
+  },
+  "build": {
+    "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
+    "bytes": 5451493,
+    "pivot": "none",
+    "lights": [
+      {
+        "ambient": {
+          "color": "#dde6ff",
+          "intensity": 0.775
+        }
+      },
+      {
+        "directional": {
+          "cast_shadows": true,
+          "color": "#fcfffa",
+          "direction": [
+            0.555,
+            -0.742,
+            0.377
+          ],
+          "intensity": 2.5
+        }
+      }
+    ],
+    "environment": {
+      "reflections": "sky",
+      "sky": {
+        "clouds": null,
+        "ground": "#8893ac",
+        "haze": 0.0,
+        "horizon": "#b0b9cd",
+        "sun": null,
+        "zenith": "#bdc4d9"
+      }
+    },
+    "derived": {
+      "file": "5244534e9cf5b606-2048.png",
+      "sha256": "6b5cb94055962c8429d14db05b0852230dc214f90caa083e6452f05c065fa4ec",
+      "bytes": 1509009,
+      "width": 2048,
+      "height": 1024
+    },
+    "thumbnail": {
+      "file": "hdri-day-partly-cloudy.png",
+      "sha256": "4a3dc1db28e8119e3711a45862fc9f5bc7e29235b412ea37f21a52e8dbfb509e",
+      "key": "9d634bc31ea6d545be2c1c099ce1fda80e54f7f9c83b34c3495fbbb05d329b68"
+    }
+  }
+}

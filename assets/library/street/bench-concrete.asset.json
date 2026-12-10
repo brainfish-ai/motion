@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bench-concrete",
+  "name": "Concrete bench",
+  "category": "street",
+  "kind": "model",
+  "description": "Minimal concrete block bench with a slatted wooden top, for plazas and modern streetscapes.",
+  "tags": [
+    "bench",
+    "seat",
+    "concrete",
+    "modern",
+    "plaza",
+    "street furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bench",
+      "seed": 0,
+      "params": {
+        "style": "concrete"
+      }
+    }
+  },
+  "build": {
+    "sha256": "7711d4fd9f483eb3fba579fb88df439de21ecb0863fd774baaef261c0e7fa989",
+    "bytes": 21380,
+    "pivot": "ground_center",
+    "size": [
+      1.8,
+      0.455,
+      0.45
+    ],
+    "bounds": {
+      "min": [
+        -0.9,
+        0.0,
+        -0.225
+      ],
+      "max": [
+        0.9,
+        0.455,
+        0.225
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1248,
+        "vertices": 1008,
+        "bytes": 21380,
+        "sha256": "7711d4fd9f483eb3fba579fb88df439de21ecb0863fd774baaef261c0e7fa989"
+      },
+      {
+        "level": 1,
+        "triangles": 924,
+        "vertices": 720,
+        "bytes": 15980,
+        "sha256": "055d3cb1f4027f069c619ef3ef689f917faa83159862501a890bea716dd423a2"
+      }
+    ],
+    "materials": {
+      "stone": {
+        "preset": "stucco",
+        "material": {
+          "color": "#a7a49d",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "pattern": "stucco",
+            "scale": 0.05
+          }
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#8a5a34",
+          "metalness": 0.0,
+          "roughness": 0.7
+        }
+      }
+    },
+    "params": {
+      "length": 1.8,
+      "style": "concrete"
+    },
+    "thumbnail": {
+      "file": "bench-concrete.png",
+      "sha256": "9a2582d4fadc9062dfcbacef5e8c71908f6167752174999da0c69476ef68cda7",
+      "key": "0429881dac1218bdd8b9f6cd2f5cb29b23f200a273f73031f96049e3a9b4b7f4"
+    }
+  }
+}

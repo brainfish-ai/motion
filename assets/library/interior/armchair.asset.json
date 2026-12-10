@@ -1,0 +1,99 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/armchair",
+  "name": "Upholstered armchair",
+  "category": "interior",
+  "kind": "model",
+  "description": "Soft upholstered armchair with padded arms, a loose seat cushion and back cushion on short wooden feet; tint the fabric.",
+  "tags": [
+    "armchair",
+    "chair",
+    "seat",
+    "upholstered",
+    "fabric",
+    "living room",
+    "furniture",
+    "cosy"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "chair",
+      "seed": 0,
+      "params": {
+        "style": "armchair"
+      }
+    }
+  },
+  "build": {
+    "sha256": "71bf0f3817e5621923a0dcc99ddb99d110629e2f386df68526093204ce2eccbe",
+    "bytes": 31220,
+    "pivot": "ground_center",
+    "size": [
+      0.86,
+      0.89,
+      0.883
+    ],
+    "bounds": {
+      "min": [
+        -0.43,
+        0.0,
+        -0.441
+      ],
+      "max": [
+        0.43,
+        0.89,
+        0.441
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 2208,
+        "vertices": 1350,
+        "bytes": 31220,
+        "sha256": "71bf0f3817e5621923a0dcc99ddb99d110629e2f386df68526093204ce2eccbe"
+      },
+      {
+        "level": 1,
+        "triangles": 588,
+        "vertices": 456,
+        "bytes": 10760,
+        "sha256": "1049629a0f1b0350c447cd50efbbbfb6ea93e434bdc069108c76187b2999b906"
+      }
+    ],
+    "materials": {
+      "fabric": {
+        "tint": true,
+        "material": {
+          "color": "#7d8f6e",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#4a3020",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "depth": 0.86,
+      "fabric": "#7d8f6e",
+      "seat_width": 0.52,
+      "seats": 1,
+      "style": "armchair"
+    },
+    "thumbnail": {
+      "file": "armchair.png",
+      "sha256": "734506c770081bd11f46ae3fc4dcbd26a7ffb7abf7d5cb9e320d7821eec6e6ef",
+      "key": "b32b3a0d912a8673b5ab2f2473fda02bca06a59a2aae315b08a3fc8336044d2b"
+    }
+  }
+}

@@ -1390,6 +1390,7 @@ fn check_materials(cx: &mut Ctx) {
                 .values()
                 .filter_map(|n| n.material())
                 .any(|m| m == name || used_wet(m, name))
+            && !asset_uses_material(cx.scene, name)
         {
             cx.report.warn(
                 "unused",
@@ -2519,6 +2520,57 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
     }
 }
 
+/// An `asset` reference: a well-formed id, on a node with no content of
+/// its own (the asset's parts become its children), and mapped materials
+/// that exist.
+#[cfg(feature = "assets")]
+fn asset_uses_material(scene: &Scene, name: &str) -> bool {
+    scene.nodes.values().any(|n| {
+        matches!(&n.asset, Some(crate::AssetRef::Use(u)) if u.materials.values().any(|m| m == name))
+    })
+}
+
+#[cfg(not(feature = "assets"))]
+fn asset_uses_material(_: &Scene, _: &str) -> bool {
+    false
+}
+
+#[cfg(feature = "assets")]
+fn check_asset(cx: &mut Ctx, node: &Node, a: &crate::AssetRef, base: &str) {
+    let id_path = match a {
+        crate::AssetRef::Id(_) => format!("{base}/asset"),
+        crate::AssetRef::Use(_) => format!("{base}/asset/id"),
+    };
+    if let Some(fixed) = crate::asset_id_fix(a.id()) {
+        cx.report.error(
+            "invalid_asset_id",
+            id_path.clone(),
+            format!(
+                "asset id `{}` must be `<category>/<name>` in lowercase letters, digits and dashes",
+                a.id()
+            ),
+            format!("{{\"op\":\"replace\",\"path\":\"{id_path}\",\"value\":\"{fixed}\"}} (or find the id with `motion-sdk assets search`)"),
+        );
+    }
+    if node.content_count() > 0 || node.use_prefab.is_some() {
+        cx.report.error(
+            "asset_with_content",
+            format!("{base}/asset"),
+            "a node with an `asset` gets the asset's parts as children, so it cannot also have `mesh`, `text`, `particles`, `splats` or `use`",
+            "move the asset to a child node with \"parent\": \"<this id>\", or remove the other content",
+        );
+    }
+    if let crate::AssetRef::Use(u) = a {
+        for (slot, m) in &u.materials {
+            check_material_ref(
+                cx,
+                m,
+                format!("{base}/asset/materials/{}", escape_pointer(slot)),
+            );
+        }
+    }
+}
+
 fn check_nodes(cx: &mut Ctx) {
     let scene = cx.scene;
     for (id, node) in &scene.nodes {
@@ -2598,6 +2650,10 @@ fn check_nodes(cx: &mut Ctx) {
         #[cfg(feature = "face")]
         if let Some(f) = &node.face {
             check_face(cx, f, &format!("{base}/face"));
+        }
+        #[cfg(feature = "assets")]
+        if let Some(a) = &node.asset {
+            check_asset(cx, node, a, &base);
         }
         #[cfg(feature = "authoring")]
         if let Some(c) = &node.cloth {
@@ -5010,6 +5066,40 @@ mod tests {
             Mode::Final,
         );
         assert_eq!(i[0].code, "multiple_content");
+    }
+
+    #[cfg(feature = "assets")]
+    #[test]
+    fn asset_references() {
+        let ok = json!({
+            "materials": {"oak": {"color": "#6b4a2b"}},
+            "nodes": {
+                "lamp": {"asset": "street/lamp-post-iron"},
+                "tree": {"asset": {"id": "nature/tree-oak", "seed": 3, "materials": {"bark": "oak"}}}
+            }
+        });
+        let v = validate_value(&ok, Mode::Final);
+        assert!(v.report.is_clean(), "{}", v.report);
+
+        let bad = json!({
+            "nodes": {
+                "a": {"asset": "Street/Lamp Post"},
+                "b": {"asset": {"id": "nature/tree-oak", "materials": {"bark": "nope"}}},
+                "c": {"asset": "street/bench-park", "mesh": {"geometry": {"box": {}}}}
+            }
+        });
+        let i = issues(bad, Mode::Final);
+        let get = |code: &str, path: &str| i.iter().find(|x| x.code == code && x.path == path);
+        let id = get("invalid_asset_id", "/nodes/a/asset").expect("invalid id");
+        assert!(id.suggested_fix.contains("street/lamp-post"), "{id:?}");
+        assert!(
+            get("dangling_ref", "/nodes/b/asset/materials/bark").is_some(),
+            "{i:?}"
+        );
+        assert!(
+            get("asset_with_content", "/nodes/c/asset").is_some(),
+            "{i:?}"
+        );
     }
 
     #[test]

@@ -1,0 +1,114 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/lamp-post-globe",
+  "name": "Globe lamp post",
+  "category": "street",
+  "kind": "model",
+  "description": "Slim park lamp with a frosted glowing globe on top, for paths, plazas and promenades.",
+  "tags": [
+    "lamp",
+    "street light",
+    "globe",
+    "park",
+    "path",
+    "plaza",
+    "night",
+    "lighting"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "lamp_post",
+      "seed": 0,
+      "params": {
+        "style": "globe"
+      }
+    }
+  },
+  "build": {
+    "sha256": "58ab7afcab57937d314df864714a1182ed72dbb766bafc62e85beebf9ba76965",
+    "bytes": 10692,
+    "pivot": "ground_center",
+    "size": [
+      0.52,
+      3.81,
+      0.52
+    ],
+    "bounds": {
+      "min": [
+        -0.26,
+        0.0,
+        -0.26
+      ],
+      "max": [
+        0.26,
+        3.81,
+        0.26
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 576,
+        "vertices": 459,
+        "bytes": 10692,
+        "sha256": "58ab7afcab57937d314df864714a1182ed72dbb766bafc62e85beebf9ba76965"
+      },
+      {
+        "level": 1,
+        "triangles": 208,
+        "vertices": 198,
+        "bytes": 5404,
+        "sha256": "25d4e9b6a69c99b7bdbd05d5643c40dcc7332e741b56f20d54669d9b9da03333"
+      }
+    ],
+    "materials": {
+      "glass": {
+        "material": {
+          "color": "#fff1d6",
+          "emissive": "#ffc27a",
+          "emissive_intensity": 5.0,
+          "roughness": 0.4
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffc27a",
+          "intensity": 18.0,
+          "position": [
+            0.0,
+            3.55,
+            0.0
+          ],
+          "range": 12.0
+        }
+      }
+    ],
+    "params": {
+      "height": 3.6,
+      "intensity": 18.0,
+      "light_color": "#ffc27a",
+      "style": "globe"
+    },
+    "thumbnail": {
+      "file": "lamp-post-globe.png",
+      "sha256": "0837a3729ec67d657a1cfa1a8365171759f0609ad1d250a9526e2c3cec816347",
+      "key": "12246e025aecff53db4c610e38b13b30a67c975b2f9cb01b963a52fe46590594"
+    }
+  }
+}

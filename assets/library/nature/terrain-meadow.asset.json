@@ -1,0 +1,94 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/terrain-meadow",
+  "name": "Meadow terrain tile",
+  "category": "nature",
+  "kind": "model",
+  "description": "Square grassy ground tile with gentle swells; its edges sit flat at ground level so tiles join seamlessly.",
+  "tags": [
+    "terrain",
+    "ground",
+    "meadow",
+    "grass",
+    "tile",
+    "landscape",
+    "modular"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "terrain_tile",
+      "seed": 15,
+      "params": {
+        "style": "meadow"
+      }
+    }
+  },
+  "build": {
+    "sha256": "e8b37b07d7a996fc00fd5ae0ec279695688fe980dfd8477775042cae04f4778a",
+    "bytes": 77644,
+    "pivot": "ground_center",
+    "size": [
+      10.0,
+      0.674,
+      10.0
+    ],
+    "bounds": {
+      "min": [
+        -5.0,
+        0.0,
+        -5.0
+      ],
+      "max": [
+        5.0,
+        0.674,
+        5.0
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 6272,
+        "vertices": 3249,
+        "bytes": 77644,
+        "sha256": "e8b37b07d7a996fc00fd5ae0ec279695688fe980dfd8477775042cae04f4778a"
+      },
+      {
+        "level": 1,
+        "triangles": 1568,
+        "vertices": 841,
+        "bytes": 20516,
+        "sha256": "e40571db51bdf23750ad81b38404cae545b6002154c3d3fa2fd5ecd0dd1d47bf"
+      }
+    ],
+    "materials": {
+      "grass": {
+        "preset": "grass",
+        "material": {
+          "color": "#45612a",
+          "metalness": 0.0,
+          "roughness": 0.95,
+          "surface": {
+            "bump": 0.5,
+            "color": "#30441c",
+            "contrast": 0.55,
+            "pattern": "noise",
+            "scale": 1.6
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 0.8,
+      "size": 10.0,
+      "style": "meadow"
+    },
+    "thumbnail": {
+      "file": "terrain-meadow.png",
+      "sha256": "a6a0d8f7a5d9d6d230540b2d3386ab384805e8f8556dc276735e8d421c73ea35",
+      "key": "757c5b3046c676088fc3084c28aab107db0cceb1701085c5baca4c609be4b6ed"
+    }
+  }
+}

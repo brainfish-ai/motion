@@ -1,0 +1,103 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bin-litter",
+  "name": "Litter bin",
+  "category": "street",
+  "kind": "model",
+  "description": "Round slatted wooden litter bin with iron bands and a dark liner.",
+  "tags": [
+    "bin",
+    "trash",
+    "litter",
+    "waste",
+    "rubbish",
+    "park",
+    "street furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bin",
+      "seed": 0,
+      "params": {
+        "style": "litter"
+      }
+    }
+  },
+  "build": {
+    "sha256": "4ddf56f1940dc69b2c35fbbc4ef21738d9dcd51546c4de311a0e359d3b0064df",
+    "bytes": 22208,
+    "pivot": "ground_center",
+    "size": [
+      0.6,
+      0.87,
+      0.6
+    ],
+    "bounds": {
+      "min": [
+        -0.3,
+        0.0,
+        -0.3
+      ],
+      "max": [
+        0.3,
+        0.87,
+        0.3
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1104,
+        "vertices": 1088,
+        "bytes": 22208,
+        "sha256": "4ddf56f1940dc69b2c35fbbc4ef21738d9dcd51546c4de311a0e359d3b0064df"
+      },
+      {
+        "level": 1,
+        "triangles": 552,
+        "vertices": 560,
+        "bytes": 12552,
+        "sha256": "1d2b6e3665d680d03ad5c9aa3b8791e7268dc27f72c431b73106062b4244241f"
+      }
+    ],
+    "materials": {
+      "liner": {
+        "material": {
+          "color": "#151515",
+          "metalness": 0.2,
+          "roughness": 0.8
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "material": {
+          "color": "#7a5232",
+          "metalness": 0.0,
+          "roughness": 0.7
+        }
+      }
+    },
+    "params": {
+      "style": "litter"
+    },
+    "thumbnail": {
+      "file": "bin-litter.png",
+      "sha256": "cbd0cac0671d761dd8b8dbb899ad02658cd300502320e4349f7da8d495ed62ea",
+      "key": "23cd5570bddf3a0080f413adcc99c0cf3ed160d348b2d7dd169f3d492db256a8"
+    }
+  }
+}

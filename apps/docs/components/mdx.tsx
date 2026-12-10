@@ -6,6 +6,7 @@ import { LiveExample } from "./live-example"
 import { MdxPre } from "./code-editor"
 import { Quickstart } from "./quickstart"
 import { SchemaTable } from "./schema-table"
+import { AssetLibrary } from "./asset-library"
 import { TypeIndex } from "./type-index"
 import { TsExample } from "./ts-example"
 import { BarChart, BenchChart, AuthoringChart } from "./bar-chart"
@@ -116,6 +117,7 @@ export function getMDXComponents() {
     Example,
     LiveExample,
     SchemaTable,
+    AssetLibrary,
     ErrorCode,
     TypeIndex,
     TsExample,
