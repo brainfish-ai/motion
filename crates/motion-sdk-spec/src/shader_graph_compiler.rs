@@ -1,8 +1,11 @@
 //! Table-driven shader graph compiler for WGSL and GLSL ES 3.0.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+#[cfg(feature = "shader-graph-validate")]
+use std::collections::BTreeSet;
+use std::collections::{BTreeMap, VecDeque};
 
 use crate::material::*;
+#[cfg(feature = "shader-graph-validate")]
 use crate::validate::Report;
 
 const F: u8 = 1;
