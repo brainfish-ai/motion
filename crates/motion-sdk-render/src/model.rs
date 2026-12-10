@@ -144,6 +144,8 @@ pub struct PoseScratch {
     trs: Vec<Trs>,
     world: Vec<Mat4>,
     placed: Vec<bool>,
+    #[cfg(feature = "gpu-skin")]
+    w: Vec<f32>,
 }
 
 #[derive(Debug, Clone)]
@@ -705,6 +707,140 @@ impl Model {
 
     pub fn triangle_count(&self) -> usize {
         self.parts.iter().map(|p| p.indices.len() / 3).sum()
+    }
+}
+
+/// What the GPU needs to pose the parts named `name` (see `skin_gpu.rs`),
+/// in [`Model::select`] vertex order. Every vertex blends four slots of a
+/// matrix table: slot 0 is the identity, then each part's joints in skin
+/// order (or its node alone when it has no skin).
+#[cfg(feature = "gpu-skin")]
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SkinData {
+    /// Mesh-space rest vertices.
+    pub vertices: Vec<Vertex>,
+    /// Per vertex: four table slots, their weights, and the range of its
+    /// entries in `deltas` (start, count).
+    pub joints: Vec<([u32; 4], [f32; 4], [u32; 2])>,
+    /// Non-zero morph offsets: (morph weight slot, position, normal).
+    pub deltas: Vec<(u32, [f32; 3], [f32; 3])>,
+    /// Matrix table and morph weight lengths.
+    pub mats: usize,
+    pub weights: usize,
+}
+
+#[cfg(feature = "gpu-skin")]
+impl Model {
+    pub(crate) fn skin_data(&self, name: Option<&str>) -> SkinData {
+        let mut d = SkinData {
+            mats: 1,
+            ..Default::default()
+        };
+        for p in self.picked(name) {
+            let base = d.mats as u32;
+            let joints = p
+                .skin
+                .and_then(|k| self.skins.get(k))
+                .map(|s| s.joints.len());
+            d.mats += joints.unwrap_or(1);
+            let wbase = d.weights as u32;
+            d.weights += p.targets.len();
+            for (e, v) in p.local.iter().enumerate() {
+                d.vertices.push(*v);
+                // Out-of-range joints read the identity, as on the CPU.
+                let slot = |j: u16, n: usize| if (j as usize) < n { base + j as u32 } else { 0 };
+                let (j, w) = match (joints, p.weights.get(e)) {
+                    (Some(n), Some((j, w))) => (j.map(|j| slot(j, n)), *w),
+                    _ => ([base, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]),
+                };
+                let start = d.deltas.len() as u32;
+                for (k, t) in p.targets.iter().enumerate() {
+                    let dp = t.position[e];
+                    let dn = t.normal.get(e).copied().unwrap_or_default();
+                    if dp != [0.0; 3] || dn != [0.0; 3] {
+                        d.deltas.push((wbase + k as u32, dp, dn));
+                    }
+                }
+                d.joints
+                    .push((j, w, [start, d.deltas.len() as u32 - start]));
+            }
+        }
+        d
+    }
+
+    /// The matrix table and morph weights of [`Model::skin_data`] for
+    /// `play`, with `fit` (a [`Model::fit_matrix`]) folded into every
+    /// matrix. Allocation-free once `s`, `mats` and `weights` have grown.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn skin_pose(
+        &self,
+        name: Option<&str>,
+        fit: Mat4,
+        play: Playback<'_>,
+        morph: MorphFn<'_>,
+        s: &mut PoseScratch,
+        mats: &mut Vec<Mat4>,
+        weights: &mut Vec<f32>,
+    ) {
+        let t = self.pose_into(&play, s);
+        let clip = self.clips.get(play.clip).map(|c| (c, t));
+        self.skin_table(
+            name,
+            (&s.world, fit),
+            clip,
+            morph,
+            &mut s.w,
+            (mats, weights),
+        );
+    }
+
+    /// [`Model::skin_pose`] from pre-fitted glTF node matrices, as
+    /// [`Model::posed_with_fitted_world`] takes them.
+    pub(crate) fn skin_pose_fitted(
+        &self,
+        name: Option<&str>,
+        fitted_world: &[Mat4],
+        morph: MorphFn<'_>,
+        s: &mut PoseScratch,
+        out: (&mut Vec<Mat4>, &mut Vec<f32>),
+    ) {
+        self.skin_table(
+            name,
+            (fitted_world, Mat4::IDENTITY),
+            None,
+            morph,
+            &mut s.w,
+            out,
+        );
+    }
+
+    fn skin_table(
+        &self,
+        name: Option<&str>,
+        (world, fit): (&[Mat4], Mat4),
+        clip: Option<(&Clip, f32)>,
+        morph: MorphFn<'_>,
+        w: &mut Vec<f32>,
+        (mats, weights): (&mut Vec<Mat4>, &mut Vec<f32>),
+    ) {
+        mats.clear();
+        weights.clear();
+        mats.push(Mat4::IDENTITY);
+        let at = |j: usize| world.get(j).copied().unwrap_or(Mat4::IDENTITY);
+        for p in self.picked(name) {
+            match p.skin.and_then(|k| self.skins.get(k)) {
+                Some(skin) => mats.extend(
+                    skin.joints
+                        .iter()
+                        .zip(&skin.inverse_bind)
+                        .map(|(&j, ib)| fit * at(j) * *ib),
+                ),
+                None => mats.push(fit * at(p.at)),
+            }
+            let (c, t) = clip.map_or((None, 0.0), |(c, t)| (Some(c), t));
+            p.weights_at(c, t, morph, w);
+            weights.extend_from_slice(w);
+        }
     }
 }
 
