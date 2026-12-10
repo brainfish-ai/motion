@@ -515,7 +515,8 @@ pub struct Speech {
     #[serde(default = "look_away", skip_serializing_if = "is_look_away")]
     #[schemars(range(min = 0.0, max = 30.0))]
     pub look_away: f32,
-    /// Brow lift on a full pitch rise, 0..1.
+    /// Brow lift on a full pitch rise, 0..1 (a third of it on the most
+    /// prominent words even when the pitch stays flat).
     #[serde(default = "brows", skip_serializing_if = "is_brows")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub brows: f32,

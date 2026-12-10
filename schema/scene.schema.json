@@ -8350,7 +8350,7 @@
           "type": "array"
         },
         "brows": {
-          "description": "Brow lift on a full pitch rise, 0..1.",
+          "description": "Brow lift on a full pitch rise, 0..1 (a third of it on the most\nprominent words even when the pitch stays flat).",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,

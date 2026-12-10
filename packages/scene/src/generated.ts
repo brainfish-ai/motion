@@ -5528,7 +5528,8 @@ export interface Speech {
    */
   brow_shapes?: string[];
   /**
-   * Brow lift on a full pitch rise, 0..1.
+   * Brow lift on a full pitch rise, 0..1 (a third of it on the most
+   * prominent words even when the pitch stays flat).
    *
    * Range: min 0, max 1.
    */
