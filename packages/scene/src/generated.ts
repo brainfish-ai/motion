@@ -1795,6 +1795,7 @@ export interface GlowPulse {
    */
   every?: number;
   /**
+   * The pulse's envelope.
    * @default "heartbeat"
    */
   shape?: PulseShape;
@@ -2795,10 +2796,12 @@ export interface Meta {
  */
 export interface Mist {
   /**
+   * Width and depth of the misty area in metres `[x, z]`.
    * @default [20, 20]
    */
   area?: Vec2;
   /**
+   * Mist colour: match it to the scene's light (warm at dawn, blue at night).
    * @default "#dfe6ee"
    */
   color?: Color;
@@ -2810,11 +2813,15 @@ export interface Mist {
    */
   height?: number;
   /**
+   * 0 is a faint wisp, 1 a thick bank, 2 a pea-souper.
+   *
    * Range: min 0, max 2.
    * @default 0.5
    */
   intensity?: number;
   /**
+   * Overrides the scene seed.
+   *
    * Range: min 0.
    * Integer.
    */
@@ -2827,6 +2834,7 @@ export interface Mist {
    */
   size?: number;
   /**
+   * Wind in metres per second `[x, y, z]`: how the banks drift.
    * @default [0.3, 0, 0]
    */
   wind?: Vec3;
@@ -3523,18 +3531,26 @@ export interface PostFx {
  */
 export interface PostOverride {
   /**
+   * Bloom strength, 0..2.
+   *
    * Range: min 0, max 2.
    */
   bloom?: number | null;
   /**
+   * How far bloom spreads, 0..1.
+   *
    * Range: min 0, max 1.
    */
   bloom_radius?: number | null;
   /**
+   * Brightness above which bloom starts.
+   *
    * Range: min 0, max 16.
    */
   bloom_threshold?: number | null;
   /**
+   * Colour fringing toward the frame edges, 0..1.
+   *
    * Range: min 0, max 1.
    */
   chromatic_aberration?: number | null;
@@ -3553,6 +3569,8 @@ export interface PostOverride {
    */
   grade?: Grade | null;
   /**
+   * Film grain, 0..1.
+   *
    * Range: min 0, max 1.
    */
   grain?: number | null;
@@ -3563,6 +3581,8 @@ export interface PostOverride {
    */
   mist?: number | null;
   /**
+   * Edge darkening, 0..1.
+   *
    * Range: min 0, max 1.
    */
   vignette?: number | null;
@@ -3661,6 +3681,8 @@ export interface Pulse {
 }
 
 /**
+ * How the glow rises and falls on each beat.
+ *
  * - `"heartbeat"`: A double thump (lub-dub) and a slow fade.
  * - `"beat"`: A kick on the beat that decays.
  * - `"breathe"`: A smooth swell and fall.
@@ -3683,6 +3705,7 @@ export interface Rain {
    */
   area?: Vec2;
   /**
+   * Colour of the streaks and splashes.
    * @default "#c8d4e2"
    */
   color?: Color;
@@ -4474,24 +4497,32 @@ export interface Sky {
  */
 export interface Snow {
   /**
+   * Width and depth of the snow box in metres `[x, z]`.
    * @default [16, 16]
    */
   area?: Vec2;
   /**
+   * Flake colour.
    * @default "#ffffff"
    */
   color?: Color;
   /**
+   * Height flakes fall from, in metres.
+   *
    * Range: min 0.5, max 100.
    * @default 6
    */
   height?: number;
   /**
+   * 0 is a few flakes, 1 steady snow, 2 a blizzard.
+   *
    * Range: min 0, max 2.
    * @default 0.6
    */
   intensity?: number;
   /**
+   * Overrides the scene seed.
+   *
    * Range: min 0.
    * Integer.
    */
@@ -4511,6 +4542,7 @@ export interface Snow {
    */
   speed?: number;
   /**
+   * Wind in metres per second `[x, y, z]`: carries the flakes sideways.
    * @default [0, 0, 0]
    */
   wind?: Vec3;
@@ -6060,14 +6092,23 @@ export interface Water {
  * `wet`, rain-darkened copies of nearby materials).
  */
 export type Weather = {
+  /**
+   * Falling rain with splashes, and optionally wet surfaces.
+   */
   rain: Rain;
   snow?: never;
   fog?: never;
 } | {
+  /**
+   * Drifting snowflakes.
+   */
   snow: Snow;
   rain?: never;
   fog?: never;
 } | {
+  /**
+   * Ground mist: soft banks hugging the ground.
+   */
   fog: Mist;
   rain?: never;
   snow?: never;

@@ -135,12 +135,15 @@ pub struct PostOverride {
     /// Colour grade (replaces the scene's).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grade: Option<Grade>,
+    /// Bloom strength, 0..2.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 2.0))]
     pub bloom: Option<f32>,
+    /// Brightness above which bloom starts.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 16.0))]
     pub bloom_threshold: Option<f32>,
+    /// How far bloom spreads, 0..1.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub bloom_radius: Option<f32>,
@@ -151,12 +154,15 @@ pub struct PostOverride {
     /// Depth of field (replaces the scene's); `{"max_blur": 0}` turns it off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dof: Option<Dof>,
+    /// Edge darkening, 0..1.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub vignette: Option<f32>,
+    /// Film grain, 0..1.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub grain: Option<f32>,
+    /// Colour fringing toward the frame edges, 0..1.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0, max = 1.0))]
     pub chromatic_aberration: Option<f32>,
@@ -471,8 +477,11 @@ pub const MAX_MATERIALS: usize = 128 - 1 - crate::MaterialPreset::ALL.len();
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Weather {
+    /// Falling rain with splashes, and optionally wet surfaces.
     Rain(Rain),
+    /// Drifting snowflakes.
     Snow(Snow),
+    /// Ground mist: soft banks hugging the ground.
     Fog(Mist),
 }
 
@@ -501,6 +510,7 @@ pub struct Rain {
     /// surfaces with a clear lacquer.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub wet: f32,
+    /// Colour of the streaks and splashes.
     pub color: Color,
     /// Overrides the scene seed.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -527,10 +537,14 @@ impl Default for Rain {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Snow {
+    /// 0 is a few flakes, 1 steady snow, 2 a blizzard.
     #[schemars(range(min = 0.0, max = 2.0))]
     pub intensity: f32,
+    /// Wind in metres per second `[x, y, z]`: carries the flakes sideways.
     pub wind: Vec3,
+    /// Width and depth of the snow box in metres `[x, z]`.
     pub area: [f32; 2],
+    /// Height flakes fall from, in metres.
     #[schemars(range(min = 0.5, max = 100.0))]
     pub height: f32,
     /// Falling speed in metres per second.
@@ -539,7 +553,9 @@ pub struct Snow {
     /// Flake size in metres.
     #[schemars(range(min = 0.001, max = 1.0))]
     pub size: f32,
+    /// Flake colour.
     pub color: Color,
+    /// Overrides the scene seed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
 }
@@ -564,9 +580,12 @@ impl Default for Snow {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Mist {
+    /// 0 is a faint wisp, 1 a thick bank, 2 a pea-souper.
     #[schemars(range(min = 0.0, max = 2.0))]
     pub intensity: f32,
+    /// Wind in metres per second `[x, y, z]`: how the banks drift.
     pub wind: Vec3,
+    /// Width and depth of the misty area in metres `[x, z]`.
     pub area: [f32; 2],
     /// Depth of the mist layer in metres.
     #[schemars(range(min = 0.1, max = 50.0))]
@@ -574,7 +593,9 @@ pub struct Mist {
     /// Size of each bank in metres.
     #[schemars(range(min = 0.2, max = 50.0))]
     pub size: f32,
+    /// Mist colour: match it to the scene's light (warm at dawn, blue at night).
     pub color: Color,
+    /// Overrides the scene seed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
 }
@@ -636,6 +657,7 @@ pub struct GlowPulse {
     /// How far the glow falls between pulses, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub depth: f32,
+    /// The pulse's envelope.
     pub shape: PulseShape,
 }
 
@@ -650,6 +672,7 @@ impl Default for GlowPulse {
     }
 }
 
+/// How the glow rises and falls on each beat.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PulseShape {

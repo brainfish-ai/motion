@@ -2568,7 +2568,8 @@
         },
         "shape": {
           "$ref": "#/$defs/PulseShape",
-          "default": "heartbeat"
+          "default": "heartbeat",
+          "description": "The pulse's envelope."
         }
       },
       "type": "object"
@@ -4189,6 +4190,7 @@
             20.0,
             20.0
           ],
+          "description": "Width and depth of the misty area in metres `[x, z]`.",
           "items": {
             "format": "float",
             "type": "number"
@@ -4199,7 +4201,8 @@
         },
         "color": {
           "$ref": "#/$defs/Color",
-          "default": "#dfe6ee"
+          "default": "#dfe6ee",
+          "description": "Mist colour: match it to the scene's light (warm at dawn, blue at night)."
         },
         "height": {
           "default": 1.5,
@@ -4211,12 +4214,14 @@
         },
         "intensity": {
           "default": 0.5,
+          "description": "0 is a faint wisp, 1 a thick bank, 2 a pea-souper.",
           "format": "float",
           "maximum": 2.0,
           "minimum": 0.0,
           "type": "number"
         },
         "seed": {
+          "description": "Overrides the scene seed.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -4238,6 +4243,7 @@
             0.0,
             0.0
           ],
+          "description": "Wind in metres per second `[x, y, z]`: how the banks drift.",
           "items": {
             "format": "float",
             "type": "number"
@@ -5296,6 +5302,7 @@
       "description": "Post settings a shot or sequence changes; anything left out keeps the\nscene's `post`. Blends across transitions (a dissolve renders each side\nwith its own).",
       "properties": {
         "bloom": {
+          "description": "Bloom strength, 0..2.",
           "format": "float",
           "maximum": 2.0,
           "minimum": 0.0,
@@ -5305,6 +5312,7 @@
           ]
         },
         "bloom_radius": {
+          "description": "How far bloom spreads, 0..1.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
@@ -5314,6 +5322,7 @@
           ]
         },
         "bloom_threshold": {
+          "description": "Brightness above which bloom starts.",
           "format": "float",
           "maximum": 16.0,
           "minimum": 0.0,
@@ -5323,6 +5332,7 @@
           ]
         },
         "chromatic_aberration": {
+          "description": "Colour fringing toward the frame edges, 0..1.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
@@ -5364,6 +5374,7 @@
           "description": "Colour grade (replaces the scene's)."
         },
         "grain": {
+          "description": "Film grain, 0..1.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
@@ -5383,6 +5394,7 @@
           ]
         },
         "vignette": {
+          "description": "Edge darkening, 0..1.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
@@ -5558,6 +5570,7 @@
       "type": "object"
     },
     "PulseShape": {
+      "description": "How the glow rises and falls on each beat.",
       "oneOf": [
         {
           "const": "heartbeat",
@@ -5612,7 +5625,8 @@
         },
         "color": {
           "$ref": "#/$defs/Color",
-          "default": "#c8d4e2"
+          "default": "#c8d4e2",
+          "description": "Colour of the streaks and splashes."
         },
         "height": {
           "default": 8.0,
@@ -6869,6 +6883,7 @@
             16.0,
             16.0
           ],
+          "description": "Width and depth of the snow box in metres `[x, z]`.",
           "items": {
             "format": "float",
             "type": "number"
@@ -6879,10 +6894,12 @@
         },
         "color": {
           "$ref": "#/$defs/Color",
-          "default": "#ffffff"
+          "default": "#ffffff",
+          "description": "Flake colour."
         },
         "height": {
           "default": 6.0,
+          "description": "Height flakes fall from, in metres.",
           "format": "float",
           "maximum": 100.0,
           "minimum": 0.5,
@@ -6890,12 +6907,14 @@
         },
         "intensity": {
           "default": 0.6000000238418579,
+          "description": "0 is a few flakes, 1 steady snow, 2 a blizzard.",
           "format": "float",
           "maximum": 2.0,
           "minimum": 0.0,
           "type": "number"
         },
         "seed": {
+          "description": "Overrides the scene seed.",
           "format": "uint64",
           "minimum": 0,
           "type": [
@@ -6925,6 +6944,7 @@
             0.0,
             0.0
           ],
+          "description": "Wind in metres per second `[x, y, z]`: carries the flakes sideways.",
           "items": {
             "format": "float",
             "type": "number"
@@ -9133,6 +9153,7 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Falling rain with splashes, and optionally wet surfaces.",
           "properties": {
             "rain": {
               "$ref": "#/$defs/Rain"
@@ -9145,6 +9166,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Drifting snowflakes.",
           "properties": {
             "snow": {
               "$ref": "#/$defs/Snow"
@@ -9157,6 +9179,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Ground mist: soft banks hugging the ground.",
           "properties": {
             "fog": {
               "$ref": "#/$defs/Mist"
