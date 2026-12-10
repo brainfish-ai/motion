@@ -18,7 +18,7 @@ const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null
 const dir = args.find((a, i) => !a.startsWith("--") && !["--lint", "--out"].includes(args[i - 1]));
 const key = process.env.AI_GATEWAY_API_KEY;
 const url = process.env.AI_GATEWAY_URL ?? "https://ai-gateway.vercel.sh/v1/chat/completions";
-const model = process.env.FILM_REVIEW_MODEL ?? "google/gemini-2.5-flash";
+const model = process.env.FILM_REVIEW_MODEL ?? "google/gemini-4-neon";
 
 if (!dir) {
   console.error("usage: node scripts/film-review.mjs <frames dir> [--lint lint.json] [--out review.md]");
