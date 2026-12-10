@@ -144,6 +144,31 @@ motion-sdk lipsync vo/line.wav --transcript script.txt --scene scene.json --targ
 
 The input is a WAV file (8, 16, 24 or 32-bit PCM, or 32-bit float). Cue times count from the start of the file.
 
+## `assets`
+
+Browse, resolve and grow the [asset library](/docs/features/assets). `render`, `validate`, `verify` and `expand` resolve `asset` references on their own; these commands are for finding assets and maintaining the library.
+
+```bash title="Terminal"
+motion-sdk assets search park bench
+motion-sdk assets list --category nature
+motion-sdk assets info street/lamp-post-iron
+motion-sdk assets resolve scene.json -o scene.resolved.json --files models
+```
+
+| Command | Description |
+| --- | --- |
+| `list [--category <C>] [--json]` | Every asset, or one category, with its size. |
+| `search <words> [--category <C>] [--limit <N>] [--json]` | Best matches for words in the id, name, tags and description. The default limit is 10. |
+| `info <id> [--json]` | Size, pivot, bounds, levels of detail, material slots, lights, clips, rig, generator parameters, licence and source. |
+| `resolve <scene> [-o <FILE>] [--files <DIR>]` | Write the scene with every `asset` replaced by plain scene JSON, and list each asset's placements, bytes and sha256. `--files` writes `.glb` files into a folder next to the output instead of data URIs. |
+| `fetch [<id>...]` | Download pinned files into the cache, checking their sha256. |
+| `add <id> ...` | Write a manifest for a generator variant (`--generator`, `--param key=value`, `--seed`) or a download (`--download <URL>`, `--licence`, `--author`, `--source-url`, `--attribution`), with `--name`, `--description` and `--tags`. |
+| `build` | Recompute every manifest's hashes, bytes, size, bounds, levels of detail, slots, lights and clips, and the index. |
+| `thumbnails [<id>...] [--force] [--sheet <PNG>]` | Render missing or stale thumbnails, and optionally the contact sheet of the whole library. Needs a GPU or a software adapter. |
+| `check [--fetch] [--json]` | Check manifests, the licence allow-list, hashes, the index and thumbnails. `--fetch` also downloads and hashes every pinned file. Exits `1` on any problem. |
+
+Inside a checkout the library is `assets/library`. Elsewhere set `MOTION_SDK_LIBRARY`, or the built-in index is used. Downloads are cached in `~/.cache/motion-sdk/assets`, or in `MOTION_SDK_CACHE` when it is set.
+
 ## `plugins`
 
 List installed plugins: executables named `motion-sdk-<name>` next to `motion-sdk` or on `PATH`.
