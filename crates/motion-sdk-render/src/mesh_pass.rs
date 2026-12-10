@@ -436,49 +436,6 @@ struct ClipBones {
     deltas: Vec<(usize, Mat4)>,
 }
 
-/// The model clip `animation.clip` names: the file's own, or the
-/// `library:` clip baked for this node's options (see
-/// `MeshPass::bake_library`).
-#[cfg(feature = "models")]
-fn clip_key<'a>(
-    m: &motion_sdk_spec::Model,
-    clip: Option<&'a str>,
-    a: &motion_sdk_spec::ModelAnimation,
-) -> Option<std::borrow::Cow<'a, str>> {
-    #[cfg(feature = "humanoid")]
-    if let Some(c) = clip.filter(|c| motion_sdk_spec::humanoid::library_clip(c).is_some()) {
-        return Some(std::borrow::Cow::Owned(library_key(m, c, a.plant_feet)));
-    }
-    let _ = (m, a);
-    clip.map(std::borrow::Cow::Borrowed)
-}
-
-/// `clip_key` for a layer's clip (layers never plant feet).
-#[cfg(feature = "models")]
-fn layer_key<'a>(m: &motion_sdk_spec::Model, clip: &'a str) -> std::borrow::Cow<'a, str> {
-    #[cfg(feature = "humanoid")]
-    if motion_sdk_spec::humanoid::library_clip(clip).is_some() {
-        return std::borrow::Cow::Owned(library_key(m, clip, false));
-    }
-    let _ = m;
-    std::borrow::Cow::Borrowed(clip)
-}
-
-#[cfg(feature = "humanoid")]
-fn library_key(m: &motion_sdk_spec::Model, clip: &str, plant_feet: bool) -> String {
-    let mut key = clip.to_string();
-    if plant_feet {
-        key.push_str("|plant_feet");
-    }
-    for (bone, node) in &m.humanoid {
-        key.push('|');
-        key.push_str(bone);
-        key.push('=');
-        key.push_str(node);
-    }
-    key
-}
-
 /// A `model.morph` weight for target `name` (or its index `k`).
 #[cfg(feature = "models")]
 fn morph_weight(map: &BTreeMap<String, f32>, name: &str, k: usize) -> Option<f32> {
@@ -493,21 +450,6 @@ fn morph_weight(map: &BTreeMap<String, f32>, name: &str, k: usize) -> Option<f32
                 .map(|(_, w)| w)
         })
         .copied()
-}
-
-/// `src`s of the models that some node draws with the file's own materials
-/// (it sets no `material`).
-#[cfg(feature = "model-materials")]
-fn own_shaded(scene: &Scene) -> Vec<&str> {
-    let mut out: Vec<&str> = Vec::new();
-    for mesh in scene.nodes.values().filter_map(|n| n.mesh.as_ref()) {
-        if let (None, Geometry::Model(m)) = (&mesh.material, &mesh.geometry) {
-            if !out.contains(&m.src.as_str()) {
-                out.push(&m.src);
-            }
-        }
-    }
-    out
 }
 
 /// A live (host-set) weight for node `node`'s target `name` or index `k`.
@@ -2016,95 +1958,6 @@ impl MeshPass {
         self.models.push((src.to_string(), model));
     }
 
-    /// Upload the images of models drawn with their own materials (once
-    /// each: names come from the pixels).
-    #[cfg(feature = "model-materials")]
-    fn upload_model_images(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene) {
-        let mut grown = false;
-        for src in own_shaded(scene) {
-            let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) else {
-                continue;
-            };
-            for (name, image) in model.images() {
-                if self.textures.get(name, name).is_none() {
-                    // Never fails: the reader builds well-formed images.
-                    grown |= self
-                        .textures
-                        .insert(device, queue, name, name, image, false)
-                        .unwrap_or(false);
-                }
-            }
-        }
-        if grown {
-            self.regroup(device);
-        }
-    }
-
-    /// For a model node that sets no `material`: a mesh per glTF material
-    /// with that material, all sharing `base`'s vertex buffer (so a posed
-    /// model still uploads its vertices once). Empty to draw `base` with
-    /// the node's material (a file without materials).
-    #[cfg(feature = "model-materials")]
-    fn own_groups(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        base: u32,
-        g: &Geometry,
-        mats: &BTreeMap<String, ResolvedMat>,
-    ) -> Vec<(u32, ResolvedMat)> {
-        let Geometry::Model(m) = g else {
-            return Vec::new();
-        };
-        let Some((src, model)) = self.models.iter().find(|(s, _)| *s == m.src) else {
-            return Vec::new();
-        };
-        if model.materials().is_empty() {
-            return Vec::new();
-        }
-        // A material the table had no room for falls back to the default.
-        let mat = |k: Option<usize>| {
-            k.and_then(|k| mats.get(&crate::model::material_name(src, k)))
-                .or_else(|| mats.get(""))
-                .copied()
-                .unwrap_or(ResolvedMat {
-                    index: 0,
-                    transparent: false,
-                    variant: Variant::Pbr,
-                    water: false,
-                })
-        };
-        let groups = model.material_groups(m.mesh.as_deref());
-        if let [(k, _)] = groups.as_slice() {
-            return vec![(base, mat(*k))];
-        }
-        let Some(b) = self.meshes.get(base as usize) else {
-            return Vec::new();
-        };
-        let (vertices, radius) = (b.vertices.clone(), b.radius);
-        let mut out = Vec::with_capacity(groups.len());
-        for (k, tris) in &groups {
-            let indices = upload_buffer(
-                device,
-                queue,
-                "indices",
-                bytemuck::cast_slice(tris),
-                wgpu::BufferUsages::INDEX,
-            );
-            self.meshes.push(GpuMesh {
-                geometry: g.clone(),
-                vertices: vertices.clone(),
-                indices,
-                index_count: tris.len() as u32,
-                radius,
-                owned: true,
-                cpu: None,
-            });
-            out.push(((self.meshes.len() - 1) as u32, mat(*k)));
-        }
-        out
-    }
-
     /// Set (or with `None` clear) a morph target weight on the model of
     /// graph node `node` for this and later frames, by target name or
     /// index. Wins over `model.morph`, clips and the file.
@@ -2122,61 +1975,6 @@ impl MeshPass {
     pub fn clear_morph_weights(&mut self, node: Option<u32>) {
         self.morph_live
             .retain(|(n, _, _)| node.is_some_and(|k| k != *n));
-    }
-
-    /// Build the skinning pre-pass, for a device that can run it
-    /// ([`crate::skin_gpu::supported`]). Before the first rebuild.
-    #[cfg(feature = "gpu-skin")]
-    pub fn enable_gpu_skin(&mut self, device: &wgpu::Device) {
-        self.skin = Some(crate::skin_gpu::SkinPipeline::new(device));
-    }
-
-    /// Pose glTF models on the GPU where it can (the default), or always
-    /// on the CPU. Takes effect from the next frame.
-    #[cfg(feature = "gpu-skin")]
-    pub fn set_gpu_skin(&mut self, on: bool) {
-        self.skin_on = on;
-    }
-
-    #[cfg(feature = "gpu-skin")]
-    pub fn gpu_skin(&self) -> bool {
-        self.skin_on && self.skin.is_some()
-    }
-
-    /// A posed model's vertex buffer usage: the skinning pre-pass also
-    /// writes it as storage.
-    #[cfg(feature = "models")]
-    fn posed_usage(&self) -> wgpu::BufferUsages {
-        #[cfg(feature = "gpu-skin")]
-        if self.skin.is_some() {
-            return wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE;
-        }
-        wgpu::BufferUsages::VERTEX
-    }
-
-    /// The pre-pass buffers posing `m`'s model into `vertices`.
-    #[cfg(feature = "gpu-skin")]
-    fn skin_deform(
-        &self,
-        (device, queue): (&wgpu::Device, &wgpu::Queue),
-        model: &crate::model::Model,
-        m: &motion_sdk_spec::Model,
-        vertices: &wgpu::Buffer,
-    ) -> Option<Box<crate::skin_gpu::SkinDeform>> {
-        let fit = model.fit_matrix(m.mesh.as_deref(), m.fit);
-        let d = self.skin.as_ref()?;
-        d.deform(device, queue, (model, m.mesh.as_deref(), fit), vertices)
-            .map(Box::new)
-    }
-
-    /// The skinning pre-pass: before anything draws a posed model.
-    pub fn encode_skin(&self, enc: &mut wgpu::CommandEncoder) {
-        #[cfg(feature = "gpu-skin")]
-        if let Some(p) = self.skin.as_ref().filter(|_| self.skin_on) {
-            p.encode(enc, self.deforms.iter().filter_map(|d| d.kind.skin()));
-        }
-        #[cfg(not(feature = "gpu-skin"))]
-        let _ = enc;
     }
 
     /// `None` while the geometry's model is not loaded.
@@ -2489,70 +2287,6 @@ impl MeshPass {
             ranges: Some(Vec::new()),
         });
         Some(mesh)
-    }
-
-    /// Retargets the `library:` clips `m` plays (main clip and layers) onto
-    /// its model, once per clip and option set.
-    #[cfg(feature = "humanoid")]
-    fn bake_library(&mut self, m: &motion_sdk_spec::Model) {
-        use motion_sdk_spec::humanoid::library_clip;
-        let Some(a) = &m.animation else {
-            return;
-        };
-        let mut wanted: Vec<(String, &str, bool)> = Vec::new();
-        if let Some(c) = a.clip.as_deref() {
-            if let Some(name) = library_clip(c) {
-                wanted.push((library_key(m, c, a.plant_feet), name, a.plant_feet));
-            }
-        }
-        for l in &a.layers {
-            if let Some(name) = library_clip(&l.clip) {
-                wanted.push((library_key(m, &l.clip, false), name, false));
-            }
-        }
-        let Some((_, model)) = self.models.iter_mut().find(|(s, _)| *s == m.src) else {
-            return;
-        };
-        if wanted.iter().all(|w| model.clip(Some(&w.0)).is_some()) {
-            return;
-        }
-        let library = self.library.get_or_insert_with(|| {
-            let lib =
-                crate::model::Model::parse(crate::humanoid::LIBRARY, &mut |_| Err(String::new()))
-                    .ok()?;
-            let map = crate::humanoid::BoneMap::detect(&lib);
-            Some((lib, map))
-        });
-        let Some((lib, lib_map)) = library.as_ref() else {
-            return;
-        };
-        let map = crate::humanoid::BoneMap::with_overrides(
-            model,
-            m.humanoid.iter().map(|(b, n)| (b.as_str(), n.as_str())),
-        );
-        for (key, name, plant_feet) in wanted {
-            if model.clip(Some(&key)).is_none() {
-                if let Some(c) = lib.clip(Some(name)) {
-                    let opts = crate::humanoid::Options {
-                        plant_feet,
-                        neutral: lib.clip(Some("idle")),
-                    };
-                    model.add_retargeted(&map, lib, lib_map, c, &key, opts);
-                }
-            }
-        }
-    }
-
-    /// This frame's root-motion offset of deforming mesh `mesh`, if any.
-    #[cfg(feature = "humanoid")]
-    fn root_offset(&self, mesh: u32) -> Option<Vec3> {
-        self.deforms
-            .iter()
-            .find(|d| d.mesh == mesh)
-            .and_then(|d| match &d.kind {
-                DeformKind::Clip { root, .. } if *root != Vec3::ZERO => Some(*root),
-                _ => None,
-            })
     }
 
     #[cfg(not(feature = "models"))]
@@ -3738,10 +3472,8 @@ impl MeshPass {
             })
             .map(|t| t.target.as_str())
             .collect();
-        // Material groups of static models, shared by every node drawing
-        // one (so they still instance): by the whole model's mesh.
         #[cfg(feature = "model-materials")]
-        let mut own_cache: Vec<(u32, Vec<(u32, ResolvedMat)>)> = Vec::new();
+        let mut own_cache = Vec::new();
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
@@ -3817,25 +3549,25 @@ impl MeshPass {
             // corners out along the box axes so they stay closed), 8
             // billboard (+16 cylindrical; mesh.wgsl turns it to the camera).
             #[allow(unused_mut)]
-            let mut flags = 2.0 * f32::from(u8::from(mesh.receive_shadows))
+            let mut shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
+                + 2.0 * f32::from(u8::from(mesh.receive_shadows))
                 + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
             #[cfg(feature = "billboard")]
             {
                 use motion_sdk_spec::Billboard;
-                flags += match mesh.billboard {
+                shadow_flags += match mesh.billboard {
                     Some(Billboard::Spherical) => 8.0,
                     Some(Billboard::Cylindrical) => 24.0,
                     None => 0.0,
                 };
             }
-            let cast_shadows = mesh.cast_shadows;
-            let item = |mesh_idx: u32, mat: ResolvedMat, instances| Item {
+            self.items.push(Item {
                 node: i as u32,
                 mesh: mesh_idx,
                 material: mat.index,
                 transparent: mat.transparent,
                 variant: mat.variant,
-                shadow_flags: flags + f32::from(u8::from(cast_shadows && !mat.transparent)),
+                shadow_flags,
                 interactive: node.interactive,
                 water: mat.water,
                 clip: crate::clip::find(scene, graph, i),
@@ -3845,50 +3577,9 @@ impl MeshPass {
                 #[cfg(feature = "text3d")]
                 glyphs: None,
                 batch: NO_BATCH,
-            };
-            #[cfg(not(feature = "model-materials"))]
-            self.items.push(item(mesh_idx, mat, instances));
+            });
             #[cfg(feature = "model-materials")]
-            {
-                let mut draws = vec![(mesh_idx, mat)];
-                if mesh.material.is_none() {
-                    let shared = own_cache.iter().find(|(b, _)| *b == mesh_idx);
-                    let groups = match shared {
-                        Some((_, g)) => g.clone(),
-                        None => self.own_groups(device, queue, mesh_idx, &mesh.geometry, &mats),
-                    };
-                    if !groups.is_empty() {
-                        if self.meshes[mesh_idx as usize].owned {
-                            // A posed model: the deform uploads into the shared
-                            // vertex buffer through its first group.
-                            if groups[0].0 != mesh_idx {
-                                for d in &mut self.deforms {
-                                    if d.mesh == mesh_idx {
-                                        d.mesh = groups[0].0;
-                                    }
-                                }
-                                used[mesh_idx as usize] = false;
-                            }
-                        } else if shared.is_none() {
-                            own_cache.push((mesh_idx, groups.clone()));
-                        }
-                        used.resize(self.meshes.len(), false);
-                        for &(m, _) in &groups {
-                            used[m as usize] = true;
-                        }
-                        draws = groups;
-                    }
-                }
-                let last = draws.len() - 1;
-                for (k, (mesh_idx, mat)) in draws.into_iter().enumerate() {
-                    let instances = if k == last {
-                        std::mem::take(&mut instances)
-                    } else {
-                        instances.clone()
-                    };
-                    self.items.push(item(mesh_idx, mat, instances));
-                }
-            }
+            self.split_own_draws(device, queue, mesh, &mats, &mut own_cache, &mut used);
         }
         #[cfg(feature = "text3d")]
         {
@@ -4962,6 +4653,16 @@ impl MeshPass {
             pass.draw_indexed(0..m.index_count, 0, d.first..d.first + d.count);
         }
     }
+
+    /// The skinning pre-pass: before anything draws a posed model.
+    pub fn encode_skin(&self, enc: &mut wgpu::CommandEncoder) {
+        #[cfg(feature = "gpu-skin")]
+        if let Some(p) = self.skin.as_ref().filter(|_| self.skin_on) {
+            p.encode(enc, self.deforms.iter().filter_map(|d| d.kind.skin()));
+        }
+        #[cfg(not(feature = "gpu-skin"))]
+        let _ = enc;
+    }
 }
 
 impl MeshPass {
@@ -5445,6 +5146,11 @@ fn view_slices(
     }
     Some(out)
 }
+
+#[cfg(feature = "models")]
+mod characters;
+#[cfg(feature = "models")]
+use characters::*;
 
 #[cfg(test)]
 mod tests {
