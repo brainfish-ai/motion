@@ -89,6 +89,16 @@ const paving = (): string =>
     return [k, k, k * 1.02];
   });
 
+/** Asphalt: dark tar, pale aggregate grains and worn patches. */
+const asphalt = (): string =>
+  tile(64, (x, y) => {
+    const worn = (noise(x / 16, y / 16, 4, 31) - 0.5) * 0.16;
+    const g = hash(x, y, 33);
+    const grain = g > 0.9 ? 0.22 : g > 0.75 ? 0.08 : g < 0.12 ? -0.08 : 0;
+    const k = 0.5 + worn + grain + (noise(x / 2, y / 2, 32, 35) - 0.5) * 0.1;
+    return [k, k, k * 1.03];
+  });
+
 /** Ridged bark running along v. */
 const bark = (): string =>
   tile(64, (x, y) => {
@@ -283,16 +293,35 @@ function houseNodes(h: House, i: number): Record<string, Node> {
 }
 brickMaterials.brick_brown_2x5 = { color: "#ffffff", roughness: 0.92, map: { texture: "brick_brown", repeat: [2, 5] } };
 
-/** A street at night: mirror-wet tarmac, a terrace of lit houses, a far skyline, three lamps, rain. */
+/** Rain-filled hollows in the road: a few overlapping ellipses each, so their edges are ragged. */
+const PUDDLES = [
+  [-5.2, -0.5, 1.1, 0.5, 10], [-3.1, -1.95, 0.75, 0.32, -20], [-1.3, -0.75, 1.4, 0.55, 5], [0.7, -1.85, 0.8, 0.36, 28],
+  [1.7, -0.1, 1.2, 0.5, -8], [3.5, -1.5, 0.9, 0.42, 15], [-2.4, 1.0, 1.0, 0.42, -12], [2.9, 1.3, 1.5, 0.62, 6],
+  [5.4, -0.7, 1.1, 0.46, -25], [-7.2, -1.6, 1.3, 0.5, 18], [7.6, -1.9, 1.0, 0.4, 4], [-0.2, 1.9, 0.9, 0.36, 22],
+  [-9.4, 0.3, 1.6, 0.6, -5], [9.6, 0.5, 1.3, 0.5, 12],
+].flatMap(([x, z, rx, rz, turn], i) =>
+  [0, 1, 2].map((k) => {
+    const s = k === 0 ? 1 : 0.45 + 0.25 * hash(i, k, 41);
+    const a = ((turn + 70 * k) * Math.PI) / 180;
+    const d = k === 0 ? 0 : rx * 0.75;
+    return { position: [+(x + d * Math.cos(a) * (k === 1 ? 1 : -1)).toFixed(3), 0, +(z + d * Math.sin(a) * 0.4).toFixed(3)] as Vec3, rotation: [0, turn + 35 * k, 0] as Vec3, scale: [+(rx * s).toFixed(3), 1, +(rz * s).toFixed(3)] as Vec3 };
+  }),
+);
+
+/** A street at night: wet tarmac with puddles, a terrace of lit houses, a far skyline, three lamps, rain. */
 const street = set("street", {
   street_sky: dome("night_sky"),
-  street_road: { transform: { rotation: [-90, 0, 0] }, mesh: { geometry: { plane: { size: [90, 60] } }, material: "asphalt" } },
+  // Below the puddles' mirror clip, so only what stands above the road shows in them.
+  street_road: { transform: { position: [0, -0.03, 0], rotation: [-90, 0, 0] }, mesh: { geometry: { plane: { size: [90, 60] } }, material: "asphalt" } },
+  street_puddles: { mesh: { geometry: { cylinder: { radius: 1, height: 0.004, segments: 32 } }, material: "puddle", cast_shadows: false, instances: { list: PUDDLES } } },
   street_lines: {
-    transform: { position: [-27, 0.006, 1.6], rotation: [-90, 0, 0] },
+    transform: { position: [-27, -0.025, 1.6], rotation: [-90, 0, 0] },
     mesh: { geometry: { plane: { size: [1.6, 0.12] } }, material: "road_line", cast_shadows: false, instances: { array: { count: 19, step: [3, 0, 0] } } },
   },
   street_kerb: { transform: { position: [0, 0.07, -2.6] }, mesh: { geometry: { box: { size: [90, 0.14, 0.3] } }, material: "kerb" } },
-  street_pavement: { transform: { position: [0, 0.07, -4.8] }, mesh: { geometry: { box: { size: [90, 0.14, 4.1] } }, material: "pavement" } },
+  // The rain wets only what is under `street_wet`: the bumped plaster and stone would sparkle.
+  street_wet: {},
+  street_pavement: { parent: "street_wet", transform: { position: [0, 0.07, -4.8] }, mesh: { geometry: { box: { size: [90, 0.14, 4.1] } }, material: "pavement" } },
   ...Object.assign({}, ...HOUSES.map(houseNodes)),
   street_skyline: {
     mesh: { geometry: { box: { size: [7, 1, 6] } }, material: "skyline", cast_shadows: false, instances: { list: SKYLINE.map((b) => ({ position: [b.x, b.h / 2, b.z] as Vec3, scale: [b.w / 7, b.h, 1] as Vec3 })) } },
@@ -320,7 +349,7 @@ const street = set("street", {
     mesh: { geometry: { cylinder: { radius: 0.07, height: 0.75, segments: 10 } }, material: "iron", instances: { array: { count: 3, step: [7.2, 0, 0] } } },
   },
   // Ends just short of the wide cameras, so no streak smears across the lens.
-  street_rain: { transform: { position: [0, 0, -2.5] }, weather: { rain: { intensity: 1.2, wind: [1.4, 0, 0.3], area: [26, 9], height: 8, wet: 0.85 } } },
+  street_rain: { parent: "street_wet", transform: { position: [0, 0, -2.5] }, weather: { rain: { intensity: 1.2, wind: [1.4, 0, 0.3], area: [26, 9], height: 8, wet: 0.85 } } },
 });
 
 /** Snow-laden pines: a bark trunk, three cone tiers and a snow cap on each, instanced over `trees`. */
@@ -669,7 +698,8 @@ function lanternHeart(hq = false) {
       moss: { color: "#5d8c45", roughness: 0.95, sheen: 0.5, sheen_color: "#a7d77f" },
       eye: { color: "#141414", roughness: 0.15, clearcoat: 1 },
       contact: { color: "#000000", unlit: true, opacity: 0.85, map: { texture: "contact_blob" } },
-      asphalt: { color: "#1f2126", roughness: 0.35, water: { waves: 0.05, scale: 0.7, speed: 0.25, reflect: 0.6 } },
+      asphalt: { color: "#5c5e66", roughness: 0.62, clearcoat: 0.4, clearcoat_roughness: 0.42, map: { texture: "asphalt", repeat: [60, 40] } },
+      puddle: { color: "#14161b", roughness: 0.1, water: { waves: 0.45, scale: 0.35, speed: 0.2, reflect: 0.75 } },
       road_line: { color: "#b9b4a2", roughness: 0.5 },
       kerb: { color: "#77797e", roughness: 0.75, surface: { pattern: "rock", scale: 0.3, contrast: 0.3, bump: 0.3 } },
       pavement: { color: "#9a9ca3", roughness: 0.6, map: { texture: "paving", repeat: [140, 6.4] } },
@@ -756,6 +786,7 @@ function lanternHeart(hq = false) {
     brick_red: { src: brick([0.56, 0.27, 0.2], 1) },
     brick_brown: { src: brick([0.45, 0.33, 0.26], 2) },
     paving: { src: paving() },
+    asphalt: { src: asphalt() },
     planks: { src: wood() },
     bark: { src: bark() },
     sash: { src: sash() },
