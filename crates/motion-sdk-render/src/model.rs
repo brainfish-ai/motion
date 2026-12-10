@@ -4,13 +4,19 @@
 //! `resolve` loads). Skins and animation clips are kept so a node can play
 //! a clip ([`Model::posed`]). Morph targets (Blender shape keys) are kept
 //! too: their position and normal offsets blend by the mesh's default
-//! weights, a clip's `weights` channels and per-name overrides. Materials
-//! and textures are ignored: the scene node's material shades the model.
+//! weights, a clip's `weights` channels and per-name overrides. With the
+//! `model-materials` feature the file's materials and images are read too
+//! (see [`material`]): a node that sets no `material` is shaded with them.
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use serde_json::Value;
 
 use crate::geometry::{MeshData, Vertex};
+
+#[cfg(feature = "model-materials")]
+mod material;
+#[cfg(feature = "model-materials")]
+pub use material::{is_own_texture, material_name};
 
 /// A parsed model.
 #[derive(Debug, Clone, Default)]
@@ -19,6 +25,8 @@ pub struct Model {
     nodes: Vec<Joint>,
     skins: Vec<Skin>,
     clips: Vec<Clip>,
+    #[cfg(feature = "model-materials")]
+    own: material::Materials,
 }
 
 #[derive(Debug, Clone)]
@@ -42,6 +50,9 @@ struct Part {
     targets: Vec<Target>,
     names: Vec<String>,
     defaults: Vec<f32>,
+    /// The primitive's glTF material.
+    #[cfg(feature = "model-materials")]
+    material: Option<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -148,7 +159,7 @@ struct Channel {
     values: Vec<f32>,
 }
 
-type Resolve<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
+pub(crate) type Resolve<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
 
 impl Model {
     /// Parse `.glb` or `.gltf` bytes. `resolve` loads buffers stored in
@@ -177,7 +188,11 @@ impl Model {
             });
         }
         let gl = Gltf { doc: &doc, buffers };
-        let mut model = Model::default();
+        let mut model = Model {
+            #[cfg(feature = "model-materials")]
+            own: material::read(&doc, &gl.buffers, resolve),
+            ..Default::default()
+        };
         let nodes = arr(&doc, "nodes");
         for n in nodes {
             let (s, r, t) = local(n).to_scale_rotation_translation();
@@ -319,7 +334,7 @@ impl Model {
                     parts: vec![model.parts[k].clone()],
                     nodes: model.nodes.clone(),
                     skins: model.skins.clone(),
-                    clips: Vec::new(),
+                    ..Default::default()
                 };
                 one.posed(None, None, 0, 0.0, false, &mut rest);
                 model.parts[k].vertices.clone_from(&rest);
@@ -669,6 +684,41 @@ impl Model {
 
     pub fn triangle_count(&self) -> usize {
         self.parts.iter().map(|p| p.indices.len() / 3).sum()
+    }
+
+    /// The file's materials as spec materials, by glTF material index.
+    /// Their maps name [`Model::images`].
+    #[cfg(feature = "model-materials")]
+    pub fn materials(&self) -> &[motion_sdk_spec::Material] {
+        &self.own.materials
+    }
+
+    /// The decoded images the materials map, by texture name (PNG and
+    /// JPEG; other formats are left out and their maps dropped).
+    #[cfg(feature = "model-materials")]
+    pub fn images(&self) -> &[(String, crate::Image)] {
+        &self.own.images
+    }
+
+    /// The triangles of [`Model::select`] grouped by glTF material (in
+    /// order of first use; `None` for primitives without one), indexing
+    /// its vertices and those of every pose.
+    #[cfg(feature = "model-materials")]
+    pub fn material_groups(&self, name: Option<&str>) -> Vec<(Option<usize>, Vec<u32>)> {
+        let mut out: Vec<(Option<usize>, Vec<u32>)> = Vec::new();
+        let mut base = 0;
+        for p in self.picked(name) {
+            let k = match out.iter().position(|(m, _)| *m == p.material) {
+                Some(k) => k,
+                None => {
+                    out.push((p.material, Vec::new()));
+                    out.len() - 1
+                }
+            };
+            out[k].1.extend(p.indices.iter().map(|i| i + base));
+            base += p.vertices.len() as u32;
+        }
+        out
     }
 }
 
@@ -1051,6 +1101,8 @@ impl Gltf<'_> {
                 targets,
                 names,
                 defaults,
+                #[cfg(feature = "model-materials")]
+                material: index(&p["material"]),
             };
             let mut w = Vec::new();
             part.weights_at(None, 0.0, &no_morph, &mut w);

@@ -404,6 +404,21 @@ fn morph_weight(map: &BTreeMap<String, f32>, name: &str, k: usize) -> Option<f32
         .copied()
 }
 
+/// `src`s of the models that some node draws with the file's own materials
+/// (it sets no `material`).
+#[cfg(feature = "model-materials")]
+fn own_shaded(scene: &Scene) -> Vec<&str> {
+    let mut out: Vec<&str> = Vec::new();
+    for mesh in scene.nodes.values().filter_map(|n| n.mesh.as_ref()) {
+        if let (None, Geometry::Model(m)) = (&mesh.material, &mesh.geometry) {
+            if !out.contains(&m.src.as_str()) {
+                out.push(&m.src);
+            }
+        }
+    }
+    out
+}
+
 /// A live (host-set) weight for node `node`'s target `name` or index `k`.
 #[cfg(feature = "models")]
 fn live_weight(live: &[(u32, String, f32)], node: u32, name: &str, k: usize) -> Option<f32> {
@@ -1593,22 +1608,27 @@ impl MeshPass {
             // is read back without the sRGB decode (same path as legacy).
             let mut slot = |map: &Option<motion_sdk_spec::TextureMap>, data: bool| -> (f32, bool) {
                 let Some(map) = map else { return (-1.0, false) };
-                let Some(t) = scene.textures.get(&map.texture) else {
-                    return (-1.0, false);
+                let src = match scene.textures.get(&map.texture) {
+                    Some(t) => {
+                        if !wanted.iter().any(|(n, _)| *n == map.texture) {
+                            wanted.push((map.texture.clone(), t.src.clone()));
+                        }
+                        t.src.as_str()
+                    }
+                    // A model's own image: uploaded with the model, never fetched.
+                    #[cfg(feature = "model-materials")]
+                    None if crate::model::is_own_texture(&map.texture) => map.texture.as_str(),
+                    None => return (-1.0, false),
                 };
-                if !wanted.iter().any(|(n, _)| *n == map.texture) {
-                    wanted.push((map.texture.clone(), t.src.clone()));
-                }
                 // A large texture still loading draws plain (not from the small array).
                 let want_hi = large.contains(&map.texture);
-                match textures.get(&map.texture, &t.src) {
+                match textures.get(&map.texture, src) {
                     Some((layer, a, hi)) if hi == want_hi && slots.len() < texture::MAX_SLOTS => {
                         let [u, v] = map.uv_rows();
                         // Generated gradients (the only textures whose
                         // source names one) clamp at the edge instead of
                         // wrapping (mesh.wgsl `sample_map`).
-                        let clamp =
-                            cfg!(feature = "motion-graphics") && t.src.contains("-gradient(");
+                        let clamp = cfg!(feature = "motion-graphics") && src.contains("-gradient(");
                         let flags = u32::from(legacy || data)
                             | (u32::from(clamp) << 1)
                             | (u32::from(hi) << 2);
@@ -1781,6 +1801,16 @@ impl MeshPass {
         for (id, m) in &scene.materials {
             push(id.clone(), m, &mut self.materials);
         }
+        // After the scene's, so a model with many materials can't crowd
+        // them out of the table.
+        #[cfg(feature = "model-materials")]
+        for src in own_shaded(scene) {
+            if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
+                for (k, m) in model.materials().iter().enumerate() {
+                    push(crate::model::material_name(src, k), m, &mut self.materials);
+                }
+            }
+        }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
         queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
         if !self.slots.is_empty() {
@@ -1805,6 +1835,95 @@ impl MeshPass {
         self.meshes
             .retain(|m| !matches!(&m.geometry, Geometry::Model(g) if g.src == src));
         self.models.push((src.to_string(), model));
+    }
+
+    /// Upload the images of models drawn with their own materials (once
+    /// each: names come from the pixels).
+    #[cfg(feature = "model-materials")]
+    fn upload_model_images(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene) {
+        let mut grown = false;
+        for src in own_shaded(scene) {
+            let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) else {
+                continue;
+            };
+            for (name, image) in model.images() {
+                if self.textures.get(name, name).is_none() {
+                    // Never fails: the reader builds well-formed images.
+                    grown |= self
+                        .textures
+                        .insert(device, queue, name, name, image, false)
+                        .unwrap_or(false);
+                }
+            }
+        }
+        if grown {
+            self.regroup(device);
+        }
+    }
+
+    /// For a model node that sets no `material`: a mesh per glTF material
+    /// with that material, all sharing `base`'s vertex buffer (so a posed
+    /// model still uploads its vertices once). Empty to draw `base` with
+    /// the node's material (a file without materials).
+    #[cfg(feature = "model-materials")]
+    fn own_groups(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        base: u32,
+        g: &Geometry,
+        mats: &BTreeMap<String, ResolvedMat>,
+    ) -> Vec<(u32, ResolvedMat)> {
+        let Geometry::Model(m) = g else {
+            return Vec::new();
+        };
+        let Some((src, model)) = self.models.iter().find(|(s, _)| *s == m.src) else {
+            return Vec::new();
+        };
+        if model.materials().is_empty() {
+            return Vec::new();
+        }
+        // A material the table had no room for falls back to the default.
+        let mat = |k: Option<usize>| {
+            k.and_then(|k| mats.get(&crate::model::material_name(src, k)))
+                .or_else(|| mats.get(""))
+                .copied()
+                .unwrap_or(ResolvedMat {
+                    index: 0,
+                    transparent: false,
+                    variant: Variant::Pbr,
+                    water: false,
+                })
+        };
+        let groups = model.material_groups(m.mesh.as_deref());
+        if let [(k, _)] = groups.as_slice() {
+            return vec![(base, mat(*k))];
+        }
+        let Some(b) = self.meshes.get(base as usize) else {
+            return Vec::new();
+        };
+        let (vertices, radius) = (b.vertices.clone(), b.radius);
+        let mut out = Vec::with_capacity(groups.len());
+        for (k, tris) in &groups {
+            let indices = upload_buffer(
+                device,
+                queue,
+                "indices",
+                bytemuck::cast_slice(tris),
+                wgpu::BufferUsages::INDEX,
+            );
+            self.meshes.push(GpuMesh {
+                geometry: g.clone(),
+                vertices: vertices.clone(),
+                indices,
+                index_count: tris.len() as u32,
+                radius,
+                owned: true,
+                cpu: None,
+            });
+            out.push(((self.meshes.len() - 1) as u32, mat(*k)));
+        }
+        out
     }
 
     /// Set (or with `None` clear) a morph target weight on the model of
@@ -3152,6 +3271,8 @@ impl MeshPass {
         }
         #[cfg(feature = "motion-graphics")]
         self.make_gradients(device, queue, scene);
+        #[cfg(feature = "model-materials")]
+        self.upload_model_images(device, queue, scene);
         let mats = self.rebuild_materials(queue, scene);
         if self.has_matte && self.matte_pipelines.is_none() {
             self.matte_pipelines = Some(build_matte_pipelines(
@@ -3250,6 +3371,10 @@ impl MeshPass {
             })
             .map(|t| t.target.as_str())
             .collect();
+        // Material groups of static models, shared by every node drawing
+        // one (so they still instance): by the whole model's mesh.
+        #[cfg(feature = "model-materials")]
+        let mut own_cache: Vec<(u32, Vec<(u32, ResolvedMat)>)> = Vec::new();
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
@@ -3325,35 +3450,73 @@ impl MeshPass {
             // corners out along the box axes so they stay closed), 8
             // billboard (+16 cylindrical; mesh.wgsl turns it to the camera).
             #[allow(unused_mut)]
-            let mut shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
-                + 2.0 * f32::from(u8::from(mesh.receive_shadows))
+            let mut flags = 2.0 * f32::from(u8::from(mesh.receive_shadows))
                 + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
             #[cfg(feature = "billboard")]
             {
                 use motion_sdk_spec::Billboard;
-                shadow_flags += match mesh.billboard {
+                flags += match mesh.billboard {
                     Some(Billboard::Spherical) => 8.0,
                     Some(Billboard::Cylindrical) => 24.0,
                     None => 0.0,
                 };
             }
-            self.items.push(Item {
-                node: i as u32,
-                mesh: mesh_idx,
-                material: mat.index,
-                transparent: mat.transparent,
-                variant: mat.variant,
-                shadow_flags,
-                interactive: node.interactive,
-                water: mat.water,
-                clip: crate::clip::find(scene, graph, i),
-                #[cfg(feature = "stylise")]
-                overlay: overlay_of(scene, graph, i),
-                instances,
-                #[cfg(feature = "text3d")]
-                glyphs: None,
-                batch: NO_BATCH,
-            });
+            #[allow(unused_mut)]
+            let mut draws = vec![(mesh_idx, mat)];
+            #[cfg(feature = "model-materials")]
+            if mesh.material.is_none() {
+                let shared = own_cache.iter().find(|(b, _)| *b == mesh_idx);
+                let groups = match shared {
+                    Some((_, g)) => g.clone(),
+                    None => self.own_groups(device, queue, mesh_idx, &mesh.geometry, &mats),
+                };
+                if !groups.is_empty() {
+                    if self.meshes[mesh_idx as usize].owned {
+                        // A posed model: the deform uploads into the shared
+                        // vertex buffer through its first group.
+                        if groups[0].0 != mesh_idx {
+                            for d in &mut self.deforms {
+                                if d.mesh == mesh_idx {
+                                    d.mesh = groups[0].0;
+                                }
+                            }
+                            used[mesh_idx as usize] = false;
+                        }
+                    } else if shared.is_none() {
+                        own_cache.push((mesh_idx, groups.clone()));
+                    }
+                    used.resize(self.meshes.len(), false);
+                    for &(m, _) in &groups {
+                        used[m as usize] = true;
+                    }
+                    draws = groups;
+                }
+            }
+            let last = draws.len() - 1;
+            for (k, (mesh_idx, mat)) in draws.into_iter().enumerate() {
+                let cast = f32::from(u8::from(mesh.cast_shadows && !mat.transparent));
+                self.items.push(Item {
+                    node: i as u32,
+                    mesh: mesh_idx,
+                    material: mat.index,
+                    transparent: mat.transparent,
+                    variant: mat.variant,
+                    shadow_flags: flags + cast,
+                    interactive: node.interactive,
+                    water: mat.water,
+                    clip: crate::clip::find(scene, graph, i),
+                    #[cfg(feature = "stylise")]
+                    overlay: overlay_of(scene, graph, i),
+                    instances: if k == last {
+                        std::mem::take(&mut instances)
+                    } else {
+                        instances.clone()
+                    },
+                    #[cfg(feature = "text3d")]
+                    glyphs: None,
+                    batch: NO_BATCH,
+                });
+            }
         }
         #[cfg(feature = "text3d")]
         {
