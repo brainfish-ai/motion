@@ -3918,8 +3918,13 @@ fn check_lipsync(cx: &mut Ctx, tl: &Timeline, base: &str) {
                         )
                     }
                 };
+                // A clip still to come while streaming, like any dangling reference.
+                let sev = match cx.mode {
+                    Mode::Streaming => Severity::Warning,
+                    Mode::Final => Severity::Error,
+                };
                 cx.report
-                    .error("lipsync_bad_audio", format!("{b}/audio"), what, fix);
+                    .push(sev, "lipsync_bad_audio", format!("{b}/audio"), what, fix);
             }
         }
         if l.visemes.is_empty() {
@@ -5335,7 +5340,12 @@ mod face_tests {
         let i = issues(&v);
         assert_eq!(i[0].code, "lipsync_bad_audio");
         assert!(i[0].suggested_fix.contains("line.wav"));
-        assert!(fixed(v, &i[0]).is_empty());
+        assert!(fixed(v.clone(), &i[0]).is_empty());
+        // While streaming the clip may still be on its way.
+        v.as_object_mut().unwrap().remove("audio");
+        let s = validate_value(&v, Mode::Streaming).report.issues;
+        assert_eq!(s[0].code, "lipsync_bad_audio");
+        assert_eq!(s[0].severity, Severity::Warning);
     }
 
     #[test]
