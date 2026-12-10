@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { act, character, film, prop, set, shotAt, type FilmInput } from "../src/film.ts";
+import { act, character, dip, dissolve, film, freeze, prop, ramp, reverse, set, shotAt, speed, type FilmInput } from "../src/film.ts";
 
 const room = set("room", { floor: { mesh: { geometry: { plane: { size: [10, 10] } } } } });
 const yard = set("yard", { grass: { mesh: { geometry: { plane: { size: [30, 30] } } } } });
@@ -112,4 +112,31 @@ test("broken films fail with a fix", () => {
 test("sounds are placed by reference", () => {
   const { scene } = film({ ...base(), audio: [{ src: "tone(440)", at: "inside/close#wave", delay: 0.25, duration: 0.5 }, { src: "clicks", at: 0 }] });
   assert.deepEqual(scene.audio, [{ src: "tone(440)", start: 2.75, duration: 0.5 }, { src: "clicks", start: 0 }]);
+});
+
+test("dissolves and remaps compile to shot-owned nodes, sequences carry post", () => {
+  const input = base();
+  input.sequences[1].post = { exposure: -1, grade: { saturation: 0.6 } };
+  input.sequences[0].scenes[0].shots[1].remap = freeze(1, speed(0.5));
+  const { scene } = film({ ...input, edit: ["inside/wide", { shot: "inside/close", transition: dissolve(0.5) }, { shot: "outside/end", transition: dip("#000000", 1, 0.2) }] });
+  // No visibility keyframes: each shot lists the set and takes it shows.
+  const tracks = scene.timeline?.tracks ?? {};
+  assert.equal(Object.keys(tracks).filter((k) => k.startsWith("vis_")).length, 0);
+  assert.deepEqual(scene.shots?.map((s) => s.nodes), [
+    ["set_room", "hero__inside_wide"],
+    ["set_room", "hero__inside_close", "ball__inside_close"],
+    ["set_yard"],
+  ]);
+  assert.deepEqual(scene.nodes?.ball__inside_close.transform?.scale, [0.5, 0.5, 0.5]);
+  assert.deepEqual(scene.shots?.[1].remap, { speed: 0.5, freeze: 1 });
+  assert.deepEqual(scene.shots?.[1].transition, { dissolve: { duration: 0.5 } });
+  assert.deepEqual(scene.shots?.[2].transition, { dip: { color: "#000000", duration: 1, hold: 0.2 } });
+  assert.deepEqual(scene.sequences, { two: { post: { exposure: -1, grade: { saturation: 0.6 } } } });
+  assert.deepEqual(scene.shots?.map((s) => s.sequence), [undefined, undefined, "two"]);
+});
+
+test("plain films keep visibility keyframes unless owned is asked for", () => {
+  assert.equal(film(base()).scene.shots?.some((s) => s.nodes), false);
+  assert.ok(film({ ...base(), owned: true }).scene.shots?.every((s) => s.nodes?.length));
+  assert.deepEqual(reverse(ramp([[0, 0], [1, 2, "ease_in_out_sine"]])), { keys: [{ t: 0, source: 0 }, { t: 1, source: 2, easing: "ease_in_out_sine" }], reverse: true });
 });

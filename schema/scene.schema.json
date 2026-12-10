@@ -2596,6 +2596,78 @@
         }
       ]
     },
+    "Glow": {
+      "additionalProperties": false,
+      "description": "Soft glow on an emissive material: a rim of the emissive colour toward\nthe silhouette (bloom haloes it), and an optional pulse.",
+      "properties": {
+        "power": {
+          "default": 2.5,
+          "description": "How tight the rim hugs the silhouette: 1 is broad, 8 a thin edge.",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "pulse": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GlowPulse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Pulse the emission on a beat (a heartbeat, a kick, or a slow\nbreath). For hand-keyed glow, animate the nodes' `emissive_intensity`\ninstead (a keyed track wins over the pulse)."
+        },
+        "rim": {
+          "default": 1.5,
+          "description": "Rim strength, 0..4 (0 turns the rim off).",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "GlowPulse": {
+      "additionalProperties": false,
+      "description": "The beat a glow pulses on.",
+      "properties": {
+        "bpm": {
+          "description": "Tempo in beats per minute. Leave it out to follow the music's beat\ngrid (`timeline.beats`), or 72 without one.",
+          "format": "double",
+          "maximum": 400.0,
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "depth": {
+          "default": 0.6000000238418579,
+          "description": "How far the glow falls between pulses, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "every": {
+          "default": 1,
+          "description": "Pulse every this many beats.",
+          "format": "uint32",
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "shape": {
+          "$ref": "#/$defs/PulseShape",
+          "default": "heartbeat",
+          "description": "The pulse's envelope."
+        }
+      },
+      "type": "object"
+    },
     "Grade": {
       "additionalProperties": false,
       "description": "A colour grade, applied after tone mapping.",
@@ -3891,6 +3963,17 @@
           ],
           "description": "Image multiplied into `emissive` (signs, screens, lit windows).\nSet `emissive` (white is fine) for it to glow."
         },
+        "glow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Glow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Soft glow for emissive materials: a rim of the emissive colour\ntoward the silhouette, optionally pulsing on a beat (see `Glow`).\nNeeds `emissive`. Film builds."
+        },
         "ior": {
           "description": "Index of refraction used with transmission.",
           "format": "float",
@@ -4498,6 +4581,80 @@
       },
       "type": "object"
     },
+    "Mist": {
+      "additionalProperties": false,
+      "description": "Ground mist: large soft banks drifting with `wind`, `height` deep.\nPair with `environment.fog` for distance haze.",
+      "properties": {
+        "area": {
+          "default": [
+            20.0,
+            20.0
+          ],
+          "description": "Width and depth of the misty area in metres `[x, z]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#dfe6ee",
+          "description": "Mist colour: match it to the scene's light (warm at dawn, blue at night)."
+        },
+        "height": {
+          "default": 1.5,
+          "description": "Depth of the mist layer in metres.",
+          "format": "float",
+          "maximum": 50.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "intensity": {
+          "default": 0.5,
+          "description": "0 is a faint wisp, 1 a thick bank, 2 a pea-souper.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "seed": {
+          "description": "Overrides the scene seed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "size": {
+          "default": 4.0,
+          "description": "Size of each bank in metres.",
+          "format": "float",
+          "maximum": 50.0,
+          "minimum": 0.2,
+          "type": "number"
+        },
+        "wind": {
+          "default": [
+            0.30000001192092896,
+            0.0,
+            0.0
+          ],
+          "description": "Wind in metres per second `[x, y, z]`: how the banks drift.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "Model": {
       "additionalProperties": false,
       "description": "Triangles from a glTF file, with its node transforms applied. The node's\nmaterial shades it: give each part of a multi-material model its own\nnode with `mesh` and `material`.",
@@ -4903,6 +5060,17 @@
         },
         "visible": {
           "type": "boolean"
+        },
+        "weather": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Weather"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rain, snow or ground mist over an area around this node, expanded\ninto particle systems `<id>#rain`, `<id>#splashes`, ... under it\n(see `Weather`). Film builds."
         },
         "with": {
           "additionalProperties": true,
@@ -5734,6 +5902,115 @@
       },
       "type": "object"
     },
+    "PostOverride": {
+      "additionalProperties": false,
+      "description": "Post settings a shot or sequence changes; anything left out keeps the\nscene's `post`. Blends across transitions (a dissolve renders each side\nwith its own).",
+      "properties": {
+        "bloom": {
+          "description": "Bloom strength, 0..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bloom_radius": {
+          "description": "How far bloom spreads, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bloom_threshold": {
+          "description": "Brightness above which bloom starts.",
+          "format": "float",
+          "maximum": 16.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "chromatic_aberration": {
+          "description": "Colour fringing toward the frame edges, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dof": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dof"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Depth of field (replaces the scene's); `{\"max_blur\": 0}` turns it off."
+        },
+        "exposure": {
+          "description": "Exposure in stops.",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": -8.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "grade": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Grade"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Colour grade (replaces the scene's)."
+        },
+        "grain": {
+          "description": "Film grain, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mist": {
+          "description": "Diffusion mist, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vignette": {
+          "description": "Edge darkening, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Prefab": {
       "additionalProperties": false,
       "description": "A reusable group of nodes with parameters.",
@@ -5897,6 +6174,26 @@
       ],
       "type": "object"
     },
+    "PulseShape": {
+      "description": "How the glow rises and falls on each beat.",
+      "oneOf": [
+        {
+          "const": "heartbeat",
+          "description": "A double thump (lub-dub) and a slow fade.",
+          "type": "string"
+        },
+        {
+          "const": "beat",
+          "description": "A kick on the beat that decays.",
+          "type": "string"
+        },
+        {
+          "const": "breathe",
+          "description": "A smooth swell and fall.",
+          "type": "string"
+        }
+      ]
+    },
     "Quality": {
       "oneOf": [
         {
@@ -5912,6 +6209,93 @@
           "type": "string"
         }
       ]
+    },
+    "Rain": {
+      "additionalProperties": false,
+      "description": "Rain: streaks falling through a box `area` wide and `height` tall,\nblown by `wind`, with splashes on the ground (the node's y).",
+      "properties": {
+        "area": {
+          "default": [
+            16.0,
+            16.0
+          ],
+          "description": "Width and depth of the rain box in metres `[x, z]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#c8d4e2",
+          "description": "Colour of the streaks and splashes."
+        },
+        "height": {
+          "default": 8.0,
+          "description": "Height drops fall from, in metres.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "intensity": {
+          "default": 0.6000000238418579,
+          "description": "0 is a drizzle, 1 a downpour, 2 a storm.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "seed": {
+          "description": "Overrides the scene seed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "speed": {
+          "default": 9.0,
+          "description": "Falling speed in metres per second.",
+          "format": "float",
+          "maximum": 40.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "splashes": {
+          "default": true,
+          "description": "Splashes where drops hit the ground.",
+          "type": "boolean"
+        },
+        "wet": {
+          "default": 0.0,
+          "description": "Wet sheen on the meshes around the weather node (its parent's\nsubtree, or every mesh for a root node), 0..1: darker, glossier\nsurfaces with a clear lacquer.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "wind": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Wind in metres per second `[x, y, z]`: slants the streaks.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "Rays": {
       "additionalProperties": false,
@@ -5961,6 +6345,31 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "RemapKey": {
+      "additionalProperties": false,
+      "description": "One key of a speed ramp.",
+      "properties": {
+        "easing": {
+          "$ref": "#/$defs/Easing",
+          "description": "Curve from this key to the next (linear by default: constant speed)."
+        },
+        "source": {
+          "description": "Action time in seconds shown at `t`.",
+          "format": "double",
+          "type": "number"
+        },
+        "t": {
+          "description": "Shot time in seconds.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "source"
+      ],
       "type": "object"
     },
     "Repeat": {
@@ -6111,6 +6520,24 @@
           "type": "string"
         }
       ]
+    },
+    "Sequence": {
+      "additionalProperties": false,
+      "description": "A run of shots that share a look (`shots[].sequence` names it).",
+      "properties": {
+        "post": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PostOverride"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Post for every shot in the sequence (a shot's own `post` wins)."
+        }
+      },
+      "type": "object"
     },
     "ShaderColor": {
       "additionalProperties": false,
@@ -6657,6 +7084,24 @@
             "null"
           ]
         },
+        "nodes": {
+          "description": "Nodes this shot owns: they (and their children) are drawn only\nwhile a shot that lists them plays, and only those shots' textures\nare kept loaded, so a film can map far more textures than fit at\nonce. Nodes no shot lists are drawn in every shot. Film builds.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "post": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PostOverride"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Post for this shot (exposure, grade, bloom, depth of field, vignette,\ngrain): fields set here replace its sequence's and the scene's, and\nblend across transitions. Film builds."
+        },
         "rays": {
           "anyOf": [
             {
@@ -6667,6 +7112,24 @@
             }
           ],
           "description": "Light shafts for this shot (replaces `post.rays` while it plays)."
+        },
+        "remap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeRemap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Speed ramp, freeze frame or reverse for this shot's action (see\n`TimeRemap`). Film builds."
+        },
+        "sequence": {
+          "description": "The sequence (in the scene's `sequences`) this shot belongs to; it\ntakes the sequence's post. Film builds.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "stylise": {
           "anyOf": [
@@ -6901,6 +7364,61 @@
             "whip"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Cross-dissolve: both shots render and their pictures blend in\nlinear light over `duration` seconds centred on the cut (12 frames\nat 24 fps is 0.5). Film builds (native export).",
+          "properties": {
+            "dissolve": {
+              "additionalProperties": false,
+              "properties": {
+                "duration": {
+                  "default": 0.5,
+                  "description": "Seconds, centred on the cut (0.5 by default).",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "dissolve"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Dip to `color`: fade out, hold `hold` seconds on the colour, fade\nin. `duration` covers all of it, centred on the cut. Film builds.",
+          "properties": {
+            "dip": {
+              "additionalProperties": false,
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/Color",
+                  "default": "#000000",
+                  "description": "Colour dipped to (black by default)."
+                },
+                "duration": {
+                  "default": 1.0,
+                  "description": "Seconds, centred on the cut (1 by default).",
+                  "format": "double",
+                  "type": "number"
+                },
+                "hold": {
+                  "default": 0.0,
+                  "description": "Seconds held fully on the colour, inside `duration`.",
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "dip"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -7100,6 +7618,88 @@
           "$ref": "#/$defs/Color",
           "default": "#3a3d8f",
           "description": "Colour straight up."
+        }
+      },
+      "type": "object"
+    },
+    "Snow": {
+      "additionalProperties": false,
+      "description": "Snow: soft flakes drifting down through a box, blown by `wind`.",
+      "properties": {
+        "area": {
+          "default": [
+            16.0,
+            16.0
+          ],
+          "description": "Width and depth of the snow box in metres `[x, z]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffffff",
+          "description": "Flake colour."
+        },
+        "height": {
+          "default": 6.0,
+          "description": "Height flakes fall from, in metres.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "intensity": {
+          "default": 0.6000000238418579,
+          "description": "0 is a few flakes, 1 steady snow, 2 a blizzard.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "seed": {
+          "description": "Overrides the scene seed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "size": {
+          "default": 0.03500000014901161,
+          "description": "Flake size in metres.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.001,
+          "type": "number"
+        },
+        "speed": {
+          "default": 0.800000011920929,
+          "description": "Falling speed in metres per second.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "wind": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Wind in metres per second `[x, y, z]`: carries the flakes sideways.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
         }
       },
       "type": "object"
@@ -8771,6 +9371,40 @@
       ],
       "type": "object"
     },
+    "TimeRemap": {
+      "additionalProperties": false,
+      "description": "Which moment of a shot's action plays at each moment of the cut. Times\nare shot seconds: 0 is the shot's first frame.",
+      "properties": {
+        "freeze": {
+          "description": "Freeze frame: from this shot time on, the picture holds (camera,\nanimation and particles stop; grain keeps running).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "keys": {
+          "description": "A speed ramp: each key plays action time `source` at shot time `t`,\nwith its `easing` shaping the way to the next key. Before the first\nand after the last key the nearest segment's speed carries on.",
+          "items": {
+            "$ref": "#/$defs/RemapKey"
+          },
+          "type": "array"
+        },
+        "reverse": {
+          "description": "Play the shot backwards: its last moment first.",
+          "type": "boolean"
+        },
+        "speed": {
+          "description": "Constant playback rate: 0.25 is quarter-speed slow motion, 2 is\ndouble speed. Ignored when `keys` are given.",
+          "format": "double",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Timeline": {
       "additionalProperties": false,
       "description": "A timeline of keyframed property tracks.",
@@ -9272,6 +9906,50 @@
       },
       "type": "object"
     },
+    "Weather": {
+      "description": "Weather over an area around a node: falling rain or snow, or drifting\nground mist. Expands into particle systems under the node (and, for\n`wet`, rain-darkened copies of nearby materials).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Falling rain with splashes, and optionally wet surfaces.",
+          "properties": {
+            "rain": {
+              "$ref": "#/$defs/Rain"
+            }
+          },
+          "required": [
+            "rain"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Drifting snowflakes.",
+          "properties": {
+            "snow": {
+              "$ref": "#/$defs/Snow"
+            }
+          },
+          "required": [
+            "snow"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Ground mist: soft banks hugging the ground.",
+          "properties": {
+            "fog": {
+              "$ref": "#/$defs/Mist"
+            }
+          },
+          "required": [
+            "fog"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Wiggle": {
       "additionalProperties": false,
       "description": "Noise added to a track's value.",
@@ -9482,6 +10160,13 @@
       "format": "uint64",
       "minimum": 0,
       "type": "integer"
+    },
+    "sequences": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Sequence"
+      },
+      "description": "Named runs of shots sharing a look (`shots[].sequence`): each can\noverride post for all of its shots. Film builds.",
+      "type": "object"
     },
     "shots": {
       "default": [],

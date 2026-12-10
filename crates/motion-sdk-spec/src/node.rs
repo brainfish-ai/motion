@@ -145,6 +145,12 @@ pub struct Node {
     #[cfg(feature = "splat")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub splats: Option<crate::Splats>,
+    /// Rain, snow or ground mist over an area around this node, expanded
+    /// into particle systems `<id>#rain`, `<id>#splashes`, ... under it
+    /// (see `Weather`). Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather: Option<crate::Weather>,
 }
 
 fn yes() -> bool {
@@ -231,6 +237,10 @@ impl Node {
         }
         #[cfg(feature = "html")]
         if self.html.is_some() {
+            return true;
+        }
+        #[cfg(feature = "film")]
+        if self.weather.is_some() {
             return true;
         }
         self.use_prefab.is_some() || self.repeat.is_some() || self.shatters()

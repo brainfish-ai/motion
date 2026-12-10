@@ -170,6 +170,12 @@ pub struct Material {
     /// cover and never darken it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blend: Option<Blend>,
+    /// Soft glow for emissive materials: a rim of the emissive colour
+    /// toward the silhouette, optionally pulsing on a beat (see `Glow`).
+    /// Needs `emissive`. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glow: Option<crate::Glow>,
     /// Procedural shader node graph that generates material properties
     /// at runtime. Overrides color, roughness, metalness, emissive and
     /// alpha when connected.

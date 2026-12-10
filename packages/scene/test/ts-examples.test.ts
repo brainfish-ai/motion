@@ -30,3 +30,8 @@ test("examples/ts/film-little-star.ts emits examples/film-little-star.json", asy
   const { default: filmLittleStar } = await import("../../../examples/ts/film-little-star.ts");
   assert.deepEqual(JSON.parse(JSON.stringify(filmLittleStar)), committed("examples/film-little-star.json"));
 });
+
+test("examples/ts/film-lantern-heart.ts emits examples/film-lantern-heart.json", async () => {
+  const { default: filmLanternHeart } = await import("../../../examples/ts/film-lantern-heart.ts");
+  assert.deepEqual(JSON.parse(JSON.stringify(filmLanternHeart)), committed("examples/film-lantern-heart.json"));
+});

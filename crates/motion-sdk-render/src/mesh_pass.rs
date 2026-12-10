@@ -1288,6 +1288,18 @@ impl MeshPass {
         Ok(())
     }
 
+    /// Unload textures `keep` rejects (call `rebuild` after).
+    #[cfg(feature = "film")]
+    pub fn retain_textures(&mut self, keep: impl Fn(&str) -> bool) {
+        self.textures.retain(keep);
+    }
+
+    /// Loaded textures, and the texture-array layers holding them.
+    #[cfg(feature = "film")]
+    pub fn resident_textures(&self) -> (usize, u32) {
+        self.textures.resident()
+    }
+
     /// Edge in pixels texture `name` is stored at (1024, or the large
     /// array's edge for textures with a larger `size`).
     pub fn texture_edge(&self, name: &str) -> u32 {
@@ -1860,6 +1872,10 @@ impl MeshPass {
                     ]
                 },
             });
+            #[cfg(feature = "film")]
+            if let (Some(g), None, Some(raw)) = (&m.glow, &m.water, materials.last_mut()) {
+                raw.water[3] = pack_pair(g.rim / 4.0, g.power / 8.0);
+            }
         };
         push(String::new(), &Material::default(), &mut self.materials);
         for p in MaterialPreset::ALL {
