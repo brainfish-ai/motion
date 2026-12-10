@@ -96,7 +96,7 @@ Native renders (the CLI, headless export and the Rust renderer) pose skinned and
 
 Without compute (WebGL2, or a GL device), models are posed on the CPU as before. Both paths produce the same pixels within float rounding, and `Renderer::set_gpu_skinning(false)` forces the CPU path, for tests and comparisons. The browser bundles always pose on the CPU, so they stay the same size.
 
-`cargo run --release -p motion-sdk-render --example skinning_bench -- character.glb` renders 1 to 128 characters playing a clip at 1920x1080 and prints the frame time with each path.
+`cargo run --release -p motion-sdk-render --example skinning_bench -- character.glb` renders 1 to 128 characters playing a clip at 1920x1080 and prints the frame time with each path. CI runs it on a software Vulkan device in the `characters render` job and uploads its table with the `character-frames` artifact (and in the job summary); there the whole frame is a CPU rasteriser's, so read the pose + upload column, the CPU work skinning on the GPU removes.
 
 ### Textured Dioramas
 

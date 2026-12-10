@@ -317,7 +317,8 @@ jobs:
 
   # The animated characters example through the CLI: every character must be
   # on screen in every frame and move (pixel diffs against renders with each
-  # one removed). The frames and a short MP4 are uploaded as an artifact.
+  # one removed). The frames, a short MP4 and the skinning benchmark's table
+  # are uploaded as an artifact.
   characters:
     name: characters render
     needs: changes
@@ -357,6 +358,14 @@ jobs:
           target/release/motion-sdk render examples/characters-on-set.json --export film --width 960 --height 540 -o target/character-frames/characters-on-set.mp4
           ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,width,height,nb_read_frames -of default=nw=1 target/character-frames/characters-on-set.mp4 | tee target/character-frames/film.probe.txt
           grep -q nb_read_frames=120 target/character-frames/film.probe.txt
+      # lavapipe rasterises on the CPU, so whole-frame times here are a
+      # software renderer's; the pose + upload column is the CPU work GPU
+      # skinning takes off the frame. Also in the job summary.
+      - name: Skinning benchmark
+        run: |
+          cargo run --release -p motion-sdk-render --example skinning_bench --locked -- \
+            --counts 1,8,32,64 --frames 30 --warmup 5 --size 1280x720 | tee target/character-frames/skinning-bench.md
+          cat target/character-frames/skinning-bench.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -365,6 +374,7 @@ jobs:
             target/character-frames/frames/
             target/character-frames/report.txt
             target/character-frames/characters-on-set.mp4
+            target/character-frames/skinning-bench.md
           if-no-files-found: error
           retention-days: 14
 
