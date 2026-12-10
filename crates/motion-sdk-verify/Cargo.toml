@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "film"] }
+motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "shader-graph", "film"] }
 motion-sdk-core = { workspace = true, features = ["physics", "layers", "rig", "contact", "film"] }
 glam.workspace = true
 serde.workspace = true

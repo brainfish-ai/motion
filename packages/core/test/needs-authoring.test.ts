@@ -20,6 +20,11 @@ test("a path collider loads the authoring bundle", () => {
   assert.equal(needsAuthoring(JSON.stringify(scene)), true);
 });
 
+test("a material shader graph loads the authoring bundle", () => {
+  const graph = { nodes: { t: { input: "time" }, out: { output: { roughness: "t" } } } };
+  assert.equal(needsAuthoring(JSON.stringify({ materials: { m: { shader_graph: graph } } })), true);
+});
+
 test("key and click machines stay on the lean player", () => {
   assert.equal(needsAuthoring(machine({ key: { key: "ArrowLeft" } })), false);
   assert.equal(needsAuthoring(machine({ click: { node: "player" } })), false);

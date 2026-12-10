@@ -30,7 +30,7 @@ rig = ["motion-sdk-spec/authoring"]
 film = ["motion-sdk-spec/film", "layers"]
 
 [dev-dependencies]
-motion-sdk-spec = { workspace = true, features = ["authoring"] }
+motion-sdk-spec = { workspace = true, features = ["authoring", "shader-graph"] }
 serde_json.workspace = true
 
 [lints]

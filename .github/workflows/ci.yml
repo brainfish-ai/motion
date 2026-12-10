@@ -286,6 +286,8 @@ jobs:
           $bin render examples/viral-x-loop.json --export gif --width 320 --height 320 -o exports/viral-x-loop.gif --require-seamless 2>&1 | tee exports/log.txt
           $bin render examples/viral-x-loop.json --export tiktok --width 540 --height 960 --duration 2 --encoder ffmpeg -o exports/viral-x-loop-tiktok-ffmpeg.mp4 --no-loop-check 2>&1 | tee -a exports/log.txt
           $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 2>&1 | tee -a exports/log.txt
+          $bin render examples/shader-graph-lava.json --t 0.0 -o exports/shader-graph-lava.png 2>&1 | tee -a exports/log.txt
+          $bin render examples/shader-graph-hologram.json --t 0.0 -o exports/shader-graph-hologram.png 2>&1 | tee -a exports/log.txt
       - name: Export the example film as MP4, and one frame a second
         if: matrix.part == 'film'
         run: |
