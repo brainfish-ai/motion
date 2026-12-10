@@ -27,7 +27,7 @@ motion-sdk render examples/characters-on-set.json --export film
 
 - Library clips play in native renders: the CLI, video export and the Rust renderer. The browser bundles leave retargeting out to stay small and draw such a model in its rest pose. For the browser, bake the clip into the model file.
 - Clips keep the model's own textures and materials (see [the file's own materials](/docs/features/models#the-files-own-materials)), pose on the GPU where the device allows ([Skinning on the GPU](/docs/features/models#skinning-on-the-gpu)), and work with `speed`, `offset`, `loop`, `fade` crossfades and `layers`. A layer can be a library clip too, for example an additive `library:wave` over `library:walk`.
-- An unknown clip name is a validation error (`unknown_library_clip`) with the closest match as a ready-made patch.
+- An unknown clip name is a validation error (`unknown_library_clip`) with the closest match as a ready-made patch. `motion-sdk validate` checks clip and bone names; `validate()` from `@motion-sdk/core/validate` runs the browser bundle, which leaves those checks out since only native renders play library clips.
 
 ## The Library
 
