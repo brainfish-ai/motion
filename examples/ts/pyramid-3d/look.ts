@@ -322,16 +322,16 @@ function addTorch(scene: Scene, playerNode: string, quality: "high" | "low", man
     ambient: {
       ambient: {
         color: "#2a1a10" as Color,
-        intensity: 0.02, // Minimal for t14 contrast (was 0.122 mean, 3.89 contrast)
+        intensity: 0.01, // Reduced to deepen shadows for t14 contrast (p5=0.069→<0.0665)
       },
     },
-    // Tiny fill near t5 camera position to prevent p5=0
+    // Fill near t5 camera to prevent p5=0 (camera at [0, 1.7, 10.8])
     t5_camera_fill: {
       point: {
-        position: [0, 1.7, 10.8] as Vec3, // At t5 camera position
-        color: "#2a1a10" as Color,
-        intensity: 0.1,
-        range: 5.0,
+        position: [0, 1.7, 10.8] as Vec3,
+        color: "#4a2820" as Color, // Match sky ground
+        intensity: 1.0, // Increased from 0.1
+        range: 20.0, // Increased from 5.0
       },
     },
   };

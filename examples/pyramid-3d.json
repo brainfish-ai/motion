@@ -33727,7 +33727,7 @@
       "ambient": {
         "ambient": {
           "color": "#2a1a10",
-          "intensity": 0.02
+          "intensity": 0.01
         }
       },
       "t5_camera_fill": {
@@ -33737,9 +33737,9 @@
             1.7,
             10.8
           ],
-          "color": "#2a1a10",
-          "intensity": 0.1,
-          "range": 5
+          "color": "#4a2820",
+          "intensity": 1,
+          "range": 20
         }
       }
     },
