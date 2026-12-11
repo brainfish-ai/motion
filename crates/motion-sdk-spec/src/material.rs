@@ -176,6 +176,14 @@ pub struct Material {
     #[cfg(feature = "film")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glow: Option<crate::Glow>,
+    /// Skin: light scattered under it (softer shadow edges with a red
+    /// fringe, light through thin ears), pores and fine lines, oily and
+    /// matte areas, wet creased lips, teeth and the mouth's depth, and
+    /// expression wrinkles that follow the mesh's blend shapes (see
+    /// `SkinMaterial`). Lit, physically based materials; native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<crate::SkinMaterial>,
     /// Procedural shader node graph that generates material properties
     /// at runtime. Overrides color, roughness, metalness, emissive and
     /// alpha when connected.

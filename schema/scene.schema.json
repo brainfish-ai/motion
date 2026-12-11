@@ -4275,6 +4275,61 @@
       ],
       "type": "object"
     },
+    "Lips": {
+      "additionalProperties": false,
+      "description": "The lips: gloss, a wet layer, vertical creases and a rolled edge.",
+      "properties": {
+        "angle": {
+          "default": 0.0,
+          "description": "Direction of the mouth line in UV space, degrees counter-clockwise\nfrom +U (creases run across it).",
+          "format": "float",
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "type": "number"
+        },
+        "crease_scale": {
+          "default": 900.0,
+          "description": "Creases per UV unit across the mouth.",
+          "format": "float",
+          "maximum": 10000.0,
+          "minimum": 10.0,
+          "type": "number"
+        },
+        "creases": {
+          "default": 0.5,
+          "description": "Depth of the fine vertical creases, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "edge": {
+          "default": 0.5,
+          "description": "The raised rim where lip meets skin, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "roughness": {
+          "default": 0.3199999928474426,
+          "description": "Roughness of the lips (and the gums and tongue).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.03,
+          "type": "number"
+        },
+        "wet": {
+          "default": 0.6000000238418579,
+          "description": "A thin wet layer with its own sharp highlight, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "LookAt": {
       "additionalProperties": false,
       "description": "Turn in 3D so `axis` points at `at`, rolled so the node's up axis\n(local +Y, or +Z when `axis` is along Y) stays as close to `up` as it\ncan.",
@@ -4658,6 +4713,17 @@
             "number",
             "null"
           ]
+        },
+        "skin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkinMaterial"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Skin: light scattered under it (softer shadow edges with a red\nfringe, light through thin ears), pores and fine lines, oily and\nmatte areas, wet creased lips, teeth and the mouth's depth, and\nexpression wrinkles that follow the mesh's blend shapes (see\n`SkinMaterial`). Lit, physically based materials; native renders."
         },
         "specular": {
           "description": "Strength of a non-metal's reflections, 0..1 (glTF\n`KHR_materials_specular`). Default 0.5: 2% head-on (F0 0.02, the low\nend of real dielectrics, like water), so dark floors grey less at\ngrazing angles. Material presets and imported glTF materials use 1\n(F0 0.04, IOR 1.5). 1 for glossy plastic and lacquer, 0.1 to 0.2 for\nan ink-black floor, 0 for chalk and dust. Metals ignore it.",
@@ -5280,6 +5346,40 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "Mouth": {
+      "additionalProperties": false,
+      "description": "Teeth, gums and tongue.",
+      "properties": {
+        "depth": {
+          "default": 1.0,
+          "description": "How dark the mouth gets toward the throat, 0..2. The darkening\nfollows `regions` alpha, so it deepens gradually instead of a flat\nblack.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "enamel": {
+          "default": 0.6000000238418579,
+          "description": "Light through the teeth's thin enamel edges, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "open": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "default": {
+            "jawOpen": 1.0
+          },
+          "description": "Blend shapes that open the mouth and their weights: the wider open,\nthe more light reaches inside.",
+          "type": "object"
         }
       },
       "type": "object"
@@ -6276,6 +6376,29 @@
           "default": true,
           "description": "Majority vote: with `supersample` above 1, each sample snaps to its\npalette colour and the pixel takes the one most samples chose, so a\nborder between two materials never turns into a third colour. Off\naverages the samples first. Dithering always averages.",
           "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Pores": {
+      "additionalProperties": false,
+      "description": "Tiling pores and fine lines.",
+      "properties": {
+        "scale": {
+          "default": 40.0,
+          "description": "Tiles per UV unit. Each tile holds 32 by 32 pores, so on a head\nwhose face spans a fifth of its UVs, 40 puts them about 0.7 mm apart.",
+          "format": "float",
+          "maximum": 1000.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "strength": {
+          "default": 0.6000000238418579,
+          "description": "Depth, 0..2 (0 turns them off).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"
@@ -8078,6 +8201,138 @@
       "required": [
         "bones"
       ],
+      "type": "object"
+    },
+    "SkinMaterial": {
+      "additionalProperties": false,
+      "description": "Skin on a material (`materials.<id>.skin`). Every field has a default,\nso `\"skin\": {}` already shades a face as skin; the maps add the regions\na single colour map can't tell apart (lips, teeth, the mouth's depth).",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ff4026",
+          "description": "Colour of that light after it has passed through flesh."
+        },
+        "gloss": {
+          "default": 0.25,
+          "description": "Weight of a second, sharper highlight (the skin's oil film) over the\nbroad one, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "lips": {
+          "$ref": "#/$defs/Lips",
+          "default": {
+            "angle": 0.0,
+            "crease_scale": 900.0,
+            "creases": 0.5,
+            "edge": 0.5,
+            "roughness": 0.3199999928474426,
+            "wet": 0.6000000238418579
+          },
+          "description": "The lips (`regions` red)."
+        },
+        "matte": {
+          "default": 1.1200000047683716,
+          "description": "Roughness multiplier elsewhere (cheeks, where `regions` green is 0).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "mouth": {
+          "$ref": "#/$defs/Mouth",
+          "default": {
+            "depth": 1.0,
+            "enamel": 0.6000000238418579,
+            "open": {
+              "jawOpen": 1.0
+            }
+          },
+          "description": "The inside of the mouth: teeth, gums and tongue (`regions` blue and\nalpha)."
+        },
+        "oil": {
+          "default": 0.7200000286102295,
+          "description": "Roughness multiplier on the oiliest areas (the forehead, nose and\nchin, where `regions` green is 1).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "pores": {
+          "$ref": "#/$defs/Pores",
+          "default": {
+            "scale": 40.0,
+            "strength": 0.6000000238418579
+          },
+          "description": "Pores and fine lines: a tiling micro-detail layer over the normal map."
+        },
+        "radius": {
+          "default": 1.0,
+          "description": "Scale of the scattering distance; 1 is human skin (millimetres).\nRaise it for a small or stylised head, so the softening reads.",
+          "format": "float",
+          "maximum": 20.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "regions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where things are, in the mesh's UVs: red the lips, green oily skin,\nblue tooth enamel, alpha how deep inside the mouth (1 the back of the\nthroat). `skinMaps` in `@motion-sdk/scene/kits` bakes it from a head."
+        },
+        "scatter": {
+          "default": 1.0,
+          "description": "How much light spreads under the skin, 0..1: softer light-to-shadow\nedges with a red fringe, and red light in fine creases. 0 is plain\ndiffuse.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shape of the flesh: red thickness (1 is `thickness`), green\ncurvature (1 a 1 cm radius; without it the renderer estimates it),\nblue where light scatters (0 on eyes and hair), alpha where pores\nshow."
+        },
+        "thickness": {
+          "default": 20.0,
+          "description": "Flesh thickness in millimetres where `shape` holds 1 (or everywhere\nwithout it). Ears are 3 to 5 mm, a cheek 20 or more.",
+          "format": "float",
+          "maximum": 200.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "translucency": {
+          "default": 0.6000000238418579,
+          "description": "Light passing through thin parts (ears, nostrils, fingers) from\nbehind, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "wrinkles": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Wrinkles"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Expression wrinkles that deepen with blend shapes."
+        }
+      },
       "type": "object"
     },
     "Sky": {
@@ -10656,6 +10911,82 @@
       "required": [
         "amount"
       ],
+      "type": "object"
+    },
+    "Wrinkles": {
+      "additionalProperties": false,
+      "description": "Wrinkles in three groups, each a channel of `mask` and driven by the\nmesh's blend shapes: red the forehead (brows raised), green crow's feet\n(squint), blue the folds from nose to mouth (smile).",
+      "properties": {
+        "brow": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "default": {
+            "browInnerUp": 0.6000000238418579,
+            "browOuterUpLeft": 0.20000000298023224,
+            "browOuterUpRight": 0.20000000298023224
+          },
+          "description": "Blend shapes (and weights) that raise the brows.",
+          "type": "object"
+        },
+        "map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Normal map of the creases, same convention as `normal_map`."
+        },
+        "mask": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where each group shows (red, green, blue). Without it every crease\nin `map` follows the strongest group."
+        },
+        "smile": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "default": {
+            "mouthSmileLeft": 0.5,
+            "mouthSmileRight": 0.5
+          },
+          "description": "Blend shapes that smile.",
+          "type": "object"
+        },
+        "squint": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "default": {
+            "cheekSquintLeft": 0.20000000298023224,
+            "cheekSquintRight": 0.20000000298023224,
+            "eyeSquintLeft": 0.30000001192092896,
+            "eyeSquintRight": 0.30000001192092896
+          },
+          "description": "Blend shapes that squint.",
+          "type": "object"
+        },
+        "strength": {
+          "default": 1.0,
+          "description": "Overall depth, 0..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
       "type": "object"
     }
   },

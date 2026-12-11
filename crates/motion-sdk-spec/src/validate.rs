@@ -1375,6 +1375,10 @@ fn check_materials(cx: &mut Ctx) {
                 100.0,
             );
         }
+        #[cfg(feature = "face")]
+        if let Some(skin) = &m.skin {
+            check_skin_material(cx, m, skin, &format!("{base}/skin"));
+        }
         #[cfg(feature = "shader-graph-validate")]
         if let Some(graph) = &m.shader_graph {
             crate::shader_graph_compiler::validate_shader_graph_json(
@@ -4099,6 +4103,118 @@ fn nonzero_axis(cx: &mut Ctx, a: crate::Vec3, path: String) {
     }
 }
 
+/// `skin` on a material: ranges, maps, and where it has no effect.
+#[cfg(feature = "face")]
+fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMaterial, base: &str) {
+    let ranges = [
+        ("scatter", "skin scatter", s.scatter, 0.0, 1.0),
+        ("radius", "skin radius", s.radius, 0.1, 20.0),
+        (
+            "translucency",
+            "skin translucency",
+            s.translucency,
+            0.0,
+            1.0,
+        ),
+        ("thickness", "skin thickness", s.thickness, 0.5, 200.0),
+        ("gloss", "skin gloss", s.gloss, 0.0, 1.0),
+        ("oil", "skin oil", s.oil, 0.1, 2.0),
+        ("matte", "skin matte", s.matte, 0.1, 2.0),
+        (
+            "pores/strength",
+            "pore strength",
+            s.pores.strength,
+            0.0,
+            2.0,
+        ),
+        ("pores/scale", "pore scale", s.pores.scale, 1.0, 1000.0),
+        (
+            "lips/roughness",
+            "lip roughness",
+            s.lips.roughness,
+            0.03,
+            1.0,
+        ),
+        ("lips/wet", "lip wetness", s.lips.wet, 0.0, 1.0),
+        ("lips/creases", "lip creases", s.lips.creases, 0.0, 1.0),
+        (
+            "lips/crease_scale",
+            "lip crease scale",
+            s.lips.crease_scale,
+            10.0,
+            10000.0,
+        ),
+        ("lips/angle", "lip angle", s.lips.angle, -180.0, 180.0),
+        ("lips/edge", "lip edge", s.lips.edge, 0.0, 1.0),
+        ("mouth/depth", "mouth depth", s.mouth.depth, 0.0, 2.0),
+        ("mouth/enamel", "enamel", s.mouth.enamel, 0.0, 1.0),
+    ];
+    for (k, what, v, lo, hi) in ranges {
+        cx.range(format!("{base}/{k}"), what, v as f64, lo, hi);
+    }
+    for (k, map) in [("regions", &s.regions), ("shape", &s.shape)] {
+        if let Some(map) = map {
+            check_texture_map(cx, map, format!("{base}/{k}"));
+        }
+    }
+    let weights = |cx: &mut Ctx, shapes: &std::collections::BTreeMap<String, f32>, b: String| {
+        for (name, w) in shapes {
+            cx.range(
+                format!("{b}/{}", escape_pointer(name)),
+                "blend shape weight",
+                *w as f64,
+                -2.0,
+                2.0,
+            );
+        }
+    };
+    weights(cx, &s.mouth.open, format!("{base}/mouth/open"));
+    if let Some(w) = &s.wrinkles {
+        let b = format!("{base}/wrinkles");
+        cx.range(
+            format!("{b}/strength"),
+            "wrinkle strength",
+            w.strength as f64,
+            0.0,
+            2.0,
+        );
+        for (k, map) in [("map", &w.map), ("mask", &w.mask)] {
+            if let Some(map) = map {
+                check_texture_map(cx, map, format!("{b}/{k}"));
+            }
+        }
+        weights(cx, &w.brow, format!("{b}/brow"));
+        weights(cx, &w.squint, format!("{b}/squint"));
+        weights(cx, &w.smile, format!("{b}/smile"));
+        if w.map.is_none() {
+            cx.report.warn(
+                "wrinkles_without_map",
+                b.clone(),
+                "skin `wrinkles` need a normal map of the creases in `map` (or remove them)",
+                format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+            );
+        }
+    }
+    let r = m.resolve();
+    let why = if m.water.is_some() {
+        Some("water")
+    } else if r.unlit {
+        Some("unlit")
+    } else if r.shading != crate::Shading::Pbr {
+        Some("flat or toon shaded")
+    } else {
+        None
+    };
+    if let Some(why) = why {
+        cx.report.warn(
+            "skin_ignored",
+            base.to_string(),
+            format!("`skin` only shades lit, physically based materials; this one is {why}"),
+            format!("{{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+        );
+    }
+}
+
 /// `face` on a node: references and ranges.
 #[cfg(feature = "face")]
 fn check_face(cx: &mut Ctx, f: &crate::Face, base: &str) {
@@ -5344,6 +5460,59 @@ mod face_tests {
             json!({"blink": {}, "eyes": {"nodes": ["eye_l", "eye_r"], "look_at": "$camera"},
                 "head": {"node": "head", "look_at": "mic", "neck": "neck"}, "breathe": {"node": "rig"}}),
         )
+    }
+
+    fn skinned(skin: Value) -> Value {
+        json!({
+            "textures": {"regions": {"src": "regions.png"}, "creases": {"src": "creases.png"}},
+            "materials": {"face": {"skin": skin}},
+            "nodes": {"head": {"mesh": {"geometry": {"sphere": {}}, "material": "face"}}}
+        })
+    }
+
+    #[test]
+    fn skin_validates() {
+        assert!(issues(&skinned(json!({}))).is_empty());
+        let full = skinned(json!({
+            "regions": {"texture": "regions"},
+            "lips": {"wet": 0.8, "angle": 5},
+            "mouth": {"open": {"jawOpen": 1, "mouthFunnel": 0.3}},
+            "wrinkles": {"map": {"texture": "creases"}, "smile": {"mouthSmileLeft": 1}}
+        }));
+        assert!(issues(&full).is_empty(), "{:?}", issues(&full));
+        let bad = skinned(
+            json!({"scatter": 3, "pores": {"scale": 0}, "regions": {"texture": "regoins"}}),
+        );
+        let i = issues(&bad);
+        let at = |path: &str| i.iter().find(|x| x.path == path).unwrap();
+        assert_eq!(at("/materials/face/skin/scatter").code, "out_of_range");
+        assert!(fixed(bad.clone(), at("/materials/face/skin/scatter"))
+            .iter()
+            .all(|x| x.path != "/materials/face/skin/scatter"));
+        assert_eq!(at("/materials/face/skin/pores/scale").code, "out_of_range");
+        assert!(at("/materials/face/skin/regions/texture")
+            .suggested_fix
+            .contains("regions"));
+    }
+
+    #[test]
+    fn wrinkles_need_a_map() {
+        let v = skinned(json!({"wrinkles": {"strength": 1}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "wrinkles_without_map");
+        assert_eq!(i[0].path, "/materials/face/skin/wrinkles");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn skin_on_toon_shading_is_ignored() {
+        let mut v = skinned(json!({}));
+        v["materials"]["face"]["shading"] = json!("toon");
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "skin_ignored");
+        assert!(fixed(v, &i[0]).is_empty());
     }
 
     #[test]

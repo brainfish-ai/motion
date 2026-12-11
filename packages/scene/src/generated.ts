@@ -2915,6 +2915,55 @@ export interface LipSync {
 }
 
 /**
+ * The lips: gloss, a wet layer, vertical creases and a rolled edge.
+ */
+export interface Lips {
+  /**
+   * Direction of the mouth line in UV space, degrees counter-clockwise
+   * from +U (creases run across it).
+   *
+   * Range: min -180, max 180.
+   * @default 0
+   */
+  angle?: number;
+  /**
+   * Creases per UV unit across the mouth.
+   *
+   * Range: min 10, max 10000.
+   * @default 900
+   */
+  crease_scale?: number;
+  /**
+   * Depth of the fine vertical creases, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.5
+   */
+  creases?: number;
+  /**
+   * The raised rim where lip meets skin, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.5
+   */
+  edge?: number;
+  /**
+   * Roughness of the lips (and the gums and tongue).
+   *
+   * Range: min 0.03, max 1.
+   * @default 0.32
+   */
+  roughness?: number;
+  /**
+   * A thin wet layer with its own sharp highlight, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.6
+   */
+  wet?: number;
+}
+
+/**
  * Turn in 3D so `axis` points at `at`, rolled so the node's up axis
  * (local +Y, or +Z when `axis` is along Y) stays as close to `up` as it
  * can.
@@ -3136,6 +3185,14 @@ export interface Material {
    * Range: min 0, max 1.
    */
   sheen_roughness?: number | null;
+  /**
+   * Skin: light scattered under it (softer shadow edges with a red
+   * fringe, light through thin ears), pores and fine lines, oily and
+   * matte areas, wet creased lips, teeth and the mouth's depth, and
+   * expression wrinkles that follow the mesh's blend shapes (see
+   * `SkinMaterial`). Lit, physically based materials; native renders.
+   */
+  skin?: SkinMaterial | null;
   /**
    * Strength of a non-metal's reflections, 0..1 (glTF
    * `KHR_materials_specular`). Default 0.5: 2% head-on (F0 0.02, the low
@@ -3593,6 +3650,34 @@ export interface MotionBlur {
    * @default 0.5
    */
   shutter?: number;
+}
+
+/**
+ * Teeth, gums and tongue.
+ */
+export interface Mouth {
+  /**
+   * How dark the mouth gets toward the throat, 0..2. The darkening
+   * follows `regions` alpha, so it deepens gradually instead of a flat
+   * black.
+   *
+   * Range: min 0, max 2.
+   * @default 1
+   */
+  depth?: number;
+  /**
+   * Light through the teeth's thin enamel edges, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.6
+   */
+  enamel?: number;
+  /**
+   * Blend shapes that open the mouth and their weights: the wider open,
+   * the more light reaches inside.
+   * @default {"jawOpen": 1}
+   */
+  open?: { [id: string]: number };
 }
 
 /**
@@ -4216,6 +4301,27 @@ export interface PixelArt {
    * @default true
    */
   vote?: boolean;
+}
+
+/**
+ * Tiling pores and fine lines.
+ */
+export interface Pores {
+  /**
+   * Tiles per UV unit. Each tile holds 32 by 32 pores, so on a head
+   * whose face spans a fifth of its UVs, 40 puts them about 0.7 mm apart.
+   *
+   * Range: min 1, max 1000.
+   * @default 40
+   */
+  scale?: number;
+  /**
+   * Depth, 0..2 (0 turns them off).
+   *
+   * Range: min 0, max 2.
+   * @default 0.6
+   */
+  strength?: number;
 }
 
 /**
@@ -5355,6 +5461,108 @@ export interface Skin {
    * the next bone, e.g. `[12, 1.5]` is half `bones[1]`, half `bones[2]`.
    */
   weights?: Vec2[];
+}
+
+/**
+ * Skin on a material (`materials.<id>.skin`). Every field has a default,
+ * so `"skin": {}` already shades a face as skin; the maps add the regions
+ * a single colour map can't tell apart (lips, teeth, the mouth's depth).
+ */
+export interface SkinMaterial {
+  /**
+   * Colour of that light after it has passed through flesh.
+   * @default "#ff4026"
+   */
+  color?: Color;
+  /**
+   * Weight of a second, sharper highlight (the skin's oil film) over the
+   * broad one, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.25
+   */
+  gloss?: number;
+  /**
+   * The lips (`regions` red).
+   * @default {"angle": 0, "crease_scale": 900, "creases": 0.5, "edge": 0.5, "roughness": 0.32, "wet": 0.6}
+   */
+  lips?: Lips;
+  /**
+   * Roughness multiplier elsewhere (cheeks, where `regions` green is 0).
+   *
+   * Range: min 0.1, max 2.
+   * @default 1.12
+   */
+  matte?: number;
+  /**
+   * The inside of the mouth: teeth, gums and tongue (`regions` blue and
+   * alpha).
+   * @default {"depth": 1, "enamel": 0.6, "open": {"jawOpen": 1}}
+   */
+  mouth?: Mouth;
+  /**
+   * Roughness multiplier on the oiliest areas (the forehead, nose and
+   * chin, where `regions` green is 1).
+   *
+   * Range: min 0.1, max 2.
+   * @default 0.72
+   */
+  oil?: number;
+  /**
+   * Pores and fine lines: a tiling micro-detail layer over the normal map.
+   * @default {"scale": 40, "strength": 0.6}
+   */
+  pores?: Pores;
+  /**
+   * Scale of the scattering distance; 1 is human skin (millimetres).
+   * Raise it for a small or stylised head, so the softening reads.
+   *
+   * Range: min 0.1, max 20.
+   * @default 1
+   */
+  radius?: number;
+  /**
+   * Where things are, in the mesh's UVs: red the lips, green oily skin,
+   * blue tooth enamel, alpha how deep inside the mouth (1 the back of the
+   * throat). `skinMaps` in `@motion-sdk/scene/kits` bakes it from a head.
+   */
+  regions?: TextureMap | null;
+  /**
+   * How much light spreads under the skin, 0..1: softer light-to-shadow
+   * edges with a red fringe, and red light in fine creases. 0 is plain
+   * diffuse.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  scatter?: number;
+  /**
+   * Shape of the flesh: red thickness (1 is `thickness`), green
+   * curvature (1 a 1 cm radius; without it the renderer estimates it),
+   * blue where light scatters (0 on eyes and hair), alpha where pores
+   * show.
+   */
+  shape?: TextureMap | null;
+  /**
+   * Flesh thickness in millimetres where `shape` holds 1 (or everywhere
+   * without it). Ears are 3 to 5 mm, a cheek 20 or more.
+   *
+   * Range: min 0.5, max 200.
+   * @default 20
+   */
+  thickness?: number;
+  /**
+   * Light passing through thin parts (ears, nostrils, fingers) from
+   * behind, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.6
+   */
+  translucency?: number;
+  /**
+   * Expression wrinkles that deepen with blend shapes.
+   */
+  wrinkles?: Wrinkles | null;
 }
 
 /**
@@ -7134,6 +7342,45 @@ export interface Wiggle {
    * Wiggle only until this time (seconds).
    */
   to?: number | null;
+}
+
+/**
+ * Wrinkles in three groups, each a channel of `mask` and driven by the
+ * mesh's blend shapes: red the forehead (brows raised), green crow's feet
+ * (squint), blue the folds from nose to mouth (smile).
+ */
+export interface Wrinkles {
+  /**
+   * Blend shapes (and weights) that raise the brows.
+   * @default {"browInnerUp": 0.6, "browOuterUpLeft": 0.2, "browOuterUpRight": 0.2}
+   */
+  brow?: { [id: string]: number };
+  /**
+   * Normal map of the creases, same convention as `normal_map`.
+   */
+  map?: TextureMap | null;
+  /**
+   * Where each group shows (red, green, blue). Without it every crease
+   * in `map` follows the strongest group.
+   */
+  mask?: TextureMap | null;
+  /**
+   * Blend shapes that smile.
+   * @default {"mouthSmileLeft": 0.5, "mouthSmileRight": 0.5}
+   */
+  smile?: { [id: string]: number };
+  /**
+   * Blend shapes that squint.
+   * @default {"cheekSquintLeft": 0.2, "cheekSquintRight": 0.2, "eyeSquintLeft": 0.3, "eyeSquintRight": 0.3}
+   */
+  squint?: { [id: string]: number };
+  /**
+   * Overall depth, 0..2.
+   *
+   * Range: min 0, max 2.
+   * @default 1
+   */
+  strength?: number;
 }
 
 /**

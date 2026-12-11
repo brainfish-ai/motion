@@ -462,6 +462,15 @@ pub fn table_use(scene: &Scene) -> (usize, usize) {
         .flatten()
         .filter(|m| scene.textures.contains_key(&m.texture))
         .count();
+    #[cfg(feature = "face")]
+    let maps = maps
+        + scene
+            .materials
+            .values()
+            .filter_map(|m| m.skin.as_ref())
+            .flat_map(|s| s.maps())
+            .filter(|m| scene.textures.contains_key(&m.texture))
+            .count();
     (maps, scene.materials.len())
 }
 
