@@ -1,0 +1,78 @@
+---
+title: Hair
+description: Realistic hair - strand grooms drawn as fine tapered ribbons, fibre shading from melanin with three highlights, self-shadowing, and soft-edged hair cards.
+---
+
+Hair comes in two forms that share one material. A **groom** is real strands: `{"hair": {...}}` geometry, polylines from root to tip that the renderer smooths into Catmull-Rom curves and draws as tapered ribbons facing the camera. **Hair cards** are ordinary meshes with an alpha-mapped texture of painted strands. Either one takes a material with `hair`, which shades the fibres the way real hair scatters light: colour from melanin, a white highlight off the cuticle, a coloured one from light that passed through the fibre and bounced back, a glow when lit from behind, and light scattered on through many fibres so thick hair stays full instead of going flat and dark.
+
+Hair is native only, in the `face` feature, like [skin](/docs/features/skin) and [eyes](/docs/features/eyes): the CLI, exports and `motion-sdk verify` have it, and the browser bundles don't, so they stay the same size. Validate hair scenes with `motion-sdk validate`.
+
+```json
+{
+  "camera": { "position": [0, 0.01, 0.08], "target": [0, 0.01, 0], "fov": 30 },
+  "lights": { "key": { "directional": { "direction": [-0.4, -0.3, -1], "intensity": 3, "cast_shadows": true } } },
+  "materials": {
+    "brown": { "hair": { "melanin": 0.7, "redness": 0.4 } }
+  },
+  "nodes": {
+    "lock": {
+      "mesh": {
+        "geometry": { "hair": { "radius": 0.00004, "strands": [
+          { "points": [[0, 0, 0], [0.001, 0.01, 0.002], [0.002, 0.02, 0.001], [0.001, 0.03, -0.001]] },
+          { "points": [[0.0005, 0, 0], [0.0015, 0.01, 0.0025], [0.0025, 0.02, 0.0015]], "melanin": 0.2 }
+        ] } },
+        "material": "brown"
+      }
+    }
+  }
+}
+```
+
+## Grooms
+
+`strands` lists the strands, each at least two `points` from root to tip in the node's space, in metres. `radius` is a strand's radius at the root (scalp hair 0.00003 to 0.00005, lashes 0.00005) and `tip` its radius at the tip as a fraction of that. `smooth` is how many curve points go between two of yours (0 to 8). A strand can override the groom's `radius` and the material's `melanin`: grey hairs, lighter baby hair.
+
+A real head has tens of thousands of strands, too many to write as JSON. `data` takes a binary groom instead, a `data:application/octet-stream;base64,...` URI in the `MHG1` layout, four bytes a coordinate. `groomData` in `@motion-sdk/scene/kits` writes it from the same strands; inline `strands` and `data` add up.
+
+```ts title="groom.ts"
+import { groomData } from "@motion-sdk/scene/kits";
+
+const strands = scalp.map((root) => ({ points: grow(root, 12) }));
+const geometry = { hair: { data: groomData(strands), radius: 0.00004 } };
+```
+
+Strands much thinner than a pixel would break into dashes. Each is drawn at least the material's `min_width` pixels wide and faded to its true coverage, so a distant groom reads as soft, even hair. The fade goes through MSAA coverage: a pixel covered by a quarter of a strand gets a quarter of its samples, and overlapping strands take different samples, so a dense groom builds up the way real hair does. Without MSAA (`post.msaa` 1) a stable dither stands in.
+
+A groom shadows itself. For the light that casts shadows, the renderer reads how far each point is behind the first strand in the shadow map and dims the light through that much hair. For every other light it estimates the hair in the way from a coarse density grid baked when the groom loads. `self_shadow` scales both.
+
+## Fibre shading
+
+Colour comes from melanin, as in real hair: `melanin` 0 is white, 0.3 dark blond, 0.65 to 0.72 warm brown, 0.9 near black, and `redness` is how much of it is red (0.35 to 0.45 brown, 0.9 ginger). `jitter` varies it per strand (0.15 is about 15% either way), and `tip_melanin` lightens sun-bleached ends. `dye` multiplies the result for dyed hair.
+
+`roughness` (0.28 to 0.35 for healthy hair) is how wide the white highlight is along the strand. Light that goes through the fibre is half as rough, and the coloured second highlight is twice as rough unless you set `secondary_roughness`. `radial_roughness` spreads the highlights round the fibre. `shift` tilts the cuticle scales (about -6 degrees), which moves the white highlight toward the root and the coloured one toward the tip, so they separate into two bands. `tip_roughness` makes the ends duller. `scatter` scales the light scattered between fibres. `ior` is the fibre's (keratin, 1.55).
+
+## Hair cards
+
+On a card the material's `color` and its map's colour are not used: the map's alpha (times `opacity`) is how much hair covers each point, and the fibre shading supplies the colour. `flow` says which UV axis runs from root to tip (`v` by default, down the texture). Cards and other cut-outs get soft edges from `alpha_to_coverage`, which every `hair` material has on: like `alpha_cutoff`, which still sets where the edge sits, but feathered across the pixel through MSAA coverage, or a dither without MSAA. The edge has no dark fringe and no stair steps, and the cards stay depth-written and unsorted. Any lit material can use `alpha_to_coverage` for lashes, brows or foliage:
+
+```jsonc
+"materials": {
+  "cards": { "map": { "texture": "hair_cards" }, "hair": { "melanin": 0.35, "flow": "v" } },
+  "brows": { "map": { "texture": "brows" }, "alpha_to_coverage": true }
+}
+```
+
+## Clothes
+
+The shirt beside the hair wants a soft sheen, not plastic. Use the material layers' `sheen` (see [materials](/docs/features/materials#layers-clearcoat-sheen-and-specular)) with a high `roughness`: cotton is about `sheen` 0.4 with `sheen_roughness` 0.7, so the sheen spreads in from the silhouette, while satin keeps it at the edge with `sheen_roughness` 0.3.
+
+## Measured
+
+`crates/motion-sdk-render/tests/hair.rs` renders grooms and cards and checks each part: strands draw as lit ribbons that cover what they should; more melanin darkens and more redness warms; a negative `shift` moves the highlight toward the root; hair lit from behind glows in its own colour; a dense groom with `self_shadow` is darker on the side away from the light than without it; soft card edges have intermediate coverage with no fringe darker than the hair, with and without MSAA; and cards take the same fibre shading.
+
+## Reference
+
+<SchemaTable def="HairMaterial" />
+<SchemaTable def="HairFlow" />
+<SchemaTable def="HairGeometry" />
+<SchemaTable def="HairStrand" />

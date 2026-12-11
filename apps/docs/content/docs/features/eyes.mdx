@@ -1,0 +1,61 @@
+---
+title: Eyes
+description: Eyes that look wet and alive - an iris seen through a refracting cornea, crisp catchlights, a soft limbal ring, the lids' shade and a tear line.
+---
+
+`eye` on a material shades it as an eyeball. The colour map is painted as usual, sclera and iris together, and the renderer treats the iris disc as lying behind a clear cornea: it shifts against the white as the eye or the camera turns, the light that gets through the cornea brightens the side of the iris away from the light, the iris fades into the white through a dark limbal ring, and the wet cornea mirrors the lights as small, sharp catchlights. The upper lid and lashes shade the top of the eye. `tear` on a second material is the wet strip where the lower lid meets the eye.
+
+Eyes are native only, in the `face` feature, like [skin](/docs/features/skin) and [faces](/docs/features/faces): the CLI, exports and `motion-sdk verify` have them, and the browser bundles don't, so they stay the same size. Validate eye scenes with `motion-sdk validate`.
+
+`"eye": {}` works on its own, on any lit physically based material with a colour map whose iris is centred in the UVs:
+
+```json
+{
+  "camera": { "position": [0, 0, 0.06], "target": [0, 0, 0], "fov": 30 },
+  "textures": { "eye": { "src": "textures/eye_brown.png" } },
+  "materials": {
+    "eye": { "color": "#ffffff", "map": { "texture": "eye" }, "eye": {} }
+  },
+  "nodes": {
+    "eyeball": { "mesh": { "geometry": { "sphere": { "radius": 0.012 } }, "material": "eye" } }
+  }
+}
+```
+
+## Iris and cornea
+
+`iris.center` and `iris.radius` say where the iris is in the mesh's UVs (out to the limbus). `iris.depth` is how far the iris sits behind the cornea, in the same UV units: 0.08 to 0.12 for an iris of radius 0.15. Seen from the side, the view bends at the cornea (`cornea.ior`, 1.376 for a human eye) and meets the iris further in, so the pupil keeps facing the camera a little. A painted-on iris (depth 0) slides with the surface instead, which is what makes eyes look dead.
+
+`iris.concavity` dishes the iris in: light entering the cornea from one side lands on the far side of the bowl, the way real irises light up opposite the key. `iris.limbus` is the width of the soft ring where the iris fades into the white, as a fraction of the iris radius, and `iris.limbus_darkness` how dark that ring is.
+
+The cornea covers the whole eye. `cornea.roughness` (0.02 to 0.04) keeps the catchlights crisp, and `cornea.light_size` widens them to the size of a studio softbox rather than a pinprick. `cornea.bulge` raises a dome over the iris for eyeballs modelled as plain spheres; set it to 0 when the mesh already bulges.
+
+## Lids
+
+`lid.occlusion` darkens the top of the eye under the upper lid and lashes, 0.25 to 0.35 for a natural look. The shade follows the eyeball's surface height along the world's up axis, from `lid.from` (0, the middle of an iris looking ahead) to `lid.to` (full shade), so it stays put while the eye turns. `lid.lower` is the lower lid's lighter shade. Both multiply the light, so the eye never goes black under the lid.
+
+## Tear line
+
+`tear` makes a material a thin wet film: only a sharp reflection (`roughness` about 0.03, `f0` about 0.035) with no colour of its own, fading toward both edges of the strip across its UV v (`fade`). Put it on a thin strip along the lower lid where it meets the eye. It never casts a shadow, so no dark outline falls on the white.
+
+```jsonc
+"materials": {
+  "eye": { "color": "#ffffff", "map": { "texture": "eye" },
+    "eye": { "iris": { "radius": 0.16, "depth": 0.1, "concavity": 0.6 }, "lid": { "occlusion": 0.3 } } },
+  "tear_line": { "color": "#ffffff", "tear": { "fade": 0.4 } }
+}
+```
+
+A material shades as one of `hair`, `eye`, `tear` and `skin`, the first in that order. Validation warns about the others on the same material, and about `eye` or `tear` on a material it can't shade (unlit, flat, toon or water), each with a patch that removes the field.
+
+## Measured
+
+`crates/motion-sdk-render/tests/eyes.rs` renders a painted eye and checks each part: from the side a recessed iris shows its pupil shifted toward the camera, and head-on it doesn't move; a sphere with `eye` has a small catchlight that a rougher cornea dims; a dished iris lit from the left is brighter on its right than a flat one; the lids darken the top of the eyeball by about the `occlusion` and fall off smoothly; and a tear strip glints, fades toward its edges and leaves the floor beside it unshadowed.
+
+## Reference
+
+<SchemaTable def="EyeMaterial" />
+<SchemaTable def="Iris" />
+<SchemaTable def="Cornea" />
+<SchemaTable def="LidShade" />
+<SchemaTable def="TearFilm" />
