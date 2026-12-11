@@ -184,6 +184,33 @@ pub struct Material {
     #[cfg(feature = "face")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skin: Option<crate::SkinMaterial>,
+    /// An eyeball: a glossy cornea over a recessed iris seen through it
+    /// (parallax, light on the far side of the iris), a soft limbal ring
+    /// and the upper lid's shade (see `EyeMaterial`). Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eye: Option<crate::EyeMaterial>,
+    /// A wet film with only a sharp reflection, faded at its edges and
+    /// casting no shadow: the tear line along the lower lid (see
+    /// `TearFilm`). Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tear: Option<crate::TearFilm>,
+    /// Hair fibre shading from melanin, with the primary, transmitted and
+    /// secondary highlights and light scattered between fibres (see
+    /// `HairMaterial`). For `hair` strand geometry and hair cards; drawn
+    /// with soft, sorted-free edges (`alpha_to_coverage`). Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hair: Option<crate::HairMaterial>,
+    /// Soft cut-out edges: like `alpha_cutoff` (which sets where the edge
+    /// sits, default 0.5) but feathered across a pixel through MSAA
+    /// coverage, or a stable dither without MSAA, so hair cards, lashes and
+    /// brows meet the skin without stair steps or dark fringes. Still
+    /// depth-written and unsorted. Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alpha_to_coverage: Option<bool>,
     /// Procedural shader node graph that generates material properties
     /// at runtime. Overrides color, roughness, metalness, emissive and
     /// alpha when connected.

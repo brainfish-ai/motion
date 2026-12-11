@@ -36,9 +36,26 @@ pub struct SkinMaterial {
     #[schemars(range(min = 0.5, max = 200.0))]
     pub thickness: f32,
     /// Weight of a second, sharper highlight (the skin's oil film) over the
-    /// broad one, 0..1.
+    /// broad one, 0..1 (0.15–0.3 is natural skin sheen).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub gloss: f32,
+    /// Roughness of that oil highlight, 0.05..0.6 (0.12–0.18 for sebum
+    /// sheen). Without it the oil lobe is a third as rough as the broad
+    /// one, wherever that is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.05, max = 0.6))]
+    pub gloss_roughness: Option<f32>,
+    /// How much the oily areas (`regions` green) drive the oil highlight,
+    /// 0..1: at 1 it shows only on the forehead, nose, cheekbones and chin
+    /// the map marks; at 0 everywhere alike.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub gloss_mask: f32,
+    /// Light passing straight through thin parts (ear cartilage, nostril
+    /// wings, eyelids), 0..1 (0.35–0.5 for ears): the side away from a
+    /// light, and the studio behind, glow warm through flesh thinner than
+    /// a few millimetres (`shape` red and `thickness`).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub thin_transmission: f32,
     /// Roughness multiplier on the oiliest areas (the forehead, nose and
     /// chin, where `regions` green is 1).
     #[schemars(range(min = 0.1, max = 2.0))]
@@ -78,6 +95,9 @@ impl Default for SkinMaterial {
             color: Color::from_rgb8(0xff, 0x40, 0x26),
             thickness: 20.0,
             gloss: 0.25,
+            gloss_roughness: None,
+            gloss_mask: 0.0,
+            thin_transmission: 0.0,
             oil: 0.72,
             matte: 1.12,
             regions: None,

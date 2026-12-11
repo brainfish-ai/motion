@@ -456,6 +456,11 @@ pub enum Geometry {
     /// A glTF 2.0 model (`.glb`, or `.gltf` with embedded buffers). Nothing
     /// draws until it loads.
     Model(Model),
+    /// Strand hair: curves (root first) drawn as tapered ribbons facing the
+    /// camera, for scalp hair, baby hair, flyaways, brows and lashes. Shade
+    /// it with a material that has `hair`. Native renders.
+    #[cfg(feature = "face")]
+    Hair(crate::HairGeometry),
 }
 
 /// Triangles from a glTF file, with its node transforms applied. The node's

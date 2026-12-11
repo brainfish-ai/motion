@@ -19,11 +19,15 @@ pub mod easing;
 pub mod export;
 pub mod expr;
 #[cfg(feature = "face")]
+pub mod eye;
+#[cfg(feature = "face")]
 pub mod face;
 #[cfg(feature = "film")]
 pub mod film;
 #[cfg(feature = "authoring")]
 pub mod gradient;
+#[cfg(feature = "face")]
+pub mod hair;
 #[cfg(feature = "html")]
 pub mod html;
 pub mod instancing;
@@ -74,6 +78,8 @@ pub use color::*;
 pub use easing::*;
 pub use export::*;
 #[cfg(feature = "face")]
+pub use eye::{Cornea, EyeMaterial, Iris, LidShade, TearFilm};
+#[cfg(feature = "face")]
 pub use face::{
     Accent, AudioRef, Blink, Breathe, Coarticulation, Cue, Eyes, Face, Head, Jaw, LipSync, Saccade,
     Speech, Viseme,
@@ -85,6 +91,8 @@ pub use film::{
 };
 #[cfg(feature = "authoring")]
 pub use gradient::Gradient;
+#[cfg(feature = "face")]
+pub use hair::{HairFlow, HairGeometry, HairMaterial, HairStrand};
 #[cfg(feature = "html")]
 pub use html::Html;
 pub use instancing::*;
