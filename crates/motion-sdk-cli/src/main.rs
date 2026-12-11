@@ -11,6 +11,7 @@
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
 //! motion-sdk lipsync line.wav --scene scene.json --track line --target hero -o scene.json
 //! motion-sdk assets search lamp post                         # the asset library
+//! motion-sdk photogrammetry run head.recipe.json             # head asset pack from portrait views
 //! motion-sdk plugins                                         # installed plugins
 //! motion-sdk img2scene compare scene.json ref.png            # a plugin command
 //! ```
@@ -23,6 +24,7 @@
 mod assets;
 mod film;
 mod lipsync;
+mod photogrammetry;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -117,6 +119,13 @@ enum Command {
         #[command(subcommand)]
         command: assets::AssetsCommand,
     },
+    /// Virtual photogrammetry for heads: project calibrated portrait views
+    /// (front, three-quarters, profiles, chin up) and peak-expression
+    /// views onto a head mesh's UVs and bake a deterministic head asset
+    /// pack (albedo, detail normal, roughness, thickness, lip mask and
+    /// ARKit-driven wrinkle deltas) with a content-addressed manifest.
+    #[command(subcommand, alias = "face-reconstruct")]
+    Photogrammetry(photogrammetry::PhotogrammetryCommand),
     /// List installed plugins: `motion-sdk-<name>` executables next to this
     /// binary and on PATH, runnable as `motion-sdk <name> ...`.
     Plugins {
@@ -316,6 +325,7 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
         Command::Render(args) => render(args),
         Command::Lipsync(args) => lipsync::run(args),
         Command::Assets { command } => assets::run(command),
+        Command::Photogrammetry(cmd) => photogrammetry::run(cmd),
         Command::Plugins { json } => {
             let found = plugins();
             if json {
@@ -425,7 +435,7 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
         // Exit 2 like any other usage error from clap.
         let installed: Vec<_> = plugins().into_iter().map(|(n, _)| n).collect();
         eprintln!(
-            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, lipsync, plugins; plugins: {})",
+            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, lipsync, assets, photogrammetry, plugins; plugins: {})",
             if installed.is_empty() { "none".to_string() } else { installed.join(", ") }
         );
         return Ok(ExitCode::from(2));

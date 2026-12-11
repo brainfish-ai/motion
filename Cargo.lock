@@ -813,6 +813,7 @@ dependencies = [
  "clap",
  "motion-sdk-assets",
  "motion-sdk-export",
+ "motion-sdk-photogrammetry",
  "motion-sdk-render",
  "motion-sdk-spec",
  "motion-sdk-verify",
