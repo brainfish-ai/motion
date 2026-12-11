@@ -856,6 +856,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-sdk-photogrammetry"
+version = "0.2.0"
+dependencies = [
+ "glam",
+ "libm",
+ "motion-sdk-assets",
+ "motion-sdk-render",
+ "motion-sdk-spec",
+ "png",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+]
+
+[[package]]
 name = "motion-sdk-render"
 version = "0.2.0"
 dependencies = [
