@@ -1,0 +1,199 @@
+---
+title: Virtual Photogrammetry
+description: Turn a delit portrait turnaround and a few peak expressions into a deterministic head asset pack, with albedo, detail normal, roughness, thickness, lip mask and ARKit-driven wrinkle maps.
+---
+
+`motion-sdk photogrammetry` projects a set of calibrated portrait views onto a head mesh's UVs and bakes a reusable head asset pack. The views can come from an image model asked for a turnaround, from a capture rig or from renders. You get:
+
+- **`albedo.png`**: the views blended onto the UV atlas without seams.
+- **`normal_detail.png`**: pores and fine relief.
+- **`roughness.png`** and **`metallic_roughness.png`**: an oily T-zone, glossy lips and matte cheeks.
+- **`thickness.png`**: a subsurface mask.
+- **`lip_mask.png`**: the red of the lips.
+- **Wrinkle maps per expression**: a normal delta and an albedo delta for each peak expression (smile, brow raise, frown), confined to the face regions its ARKit blendshapes move.
+
+The run also writes a scene that renders the head, and a manifest that hashes every input, stage and output, so a rerun produces the same bytes.
+
+It is native only, in the CLI. No browser bundle includes it.
+
+```bash title="Terminal"
+motion-sdk photogrammetry fixture demo/          # a procedural test head, its views and a recipe
+motion-sdk photogrammetry run demo/recipe.json   # bake: demo/out/
+motion-sdk photogrammetry check demo/out         # re-hash every output and validate the scenes
+motion-sdk render demo/out/fixture.scene.json --t 0 -o head.png
+motion-sdk render demo/out/fixture.preview.json --t 0 -o expressions.png
+```
+
+`face-reconstruct` is an alias for `photogrammetry`.
+
+## What to Shoot
+
+The pipeline doesn't build geometry. It needs a base head mesh with UVs (GLB, or glTF with embedded buffers). For wrinkles to move with the face, the mesh also needs ARKit-named morph targets. Every view is projected onto that mesh, so the closer the mesh matches the subject, the sharper the bake.
+
+| View | `angle` | Yaw, pitch |
+| --- | --- | --- |
+| Front | `front` | 0, 0 |
+| Three-quarter left / right | `three_quarter_left` / `three_quarter_right` | +45 / −45, 0 |
+| Profile left / right | `profile_left` / `profile_right` | +90 / −90, 0 |
+| Slight chin-up | `chin_up` | 0, −20 |
+| Chin-down | `chin_down` | 0, +20 |
+
+Yaw is in degrees, positive toward the subject's left (the camera moves to +X when the head faces +Z). Positive pitch looks down on the head. Give a view `yaw`, `pitch` and `roll` instead of an `angle` for any other angle.
+
+- **Light it flat.** Shoot or prompt for even, shadowless light. The pipeline matches exposure between views, but it can't remove shadows and highlights, and a shadow in a view becomes a shadow painted into the albedo.
+- **Keep the lens.** Use the same lens and framing for every view. The default camera is perspective with a 20° vertical field of view, framed so the head fills about 1/1.3 of the image height. Set `fov`, or `focal_mm` and `sensor_mm`, or `projection: "orthographic"` with `ortho_height` to match your images.
+- **Mark landmarks** on views whose pose you don't trust: pixel positions (origin top-left) of `eye_left`, `eye_right`, `nose_tip`, `mouth_left`, `mouth_right`, `chin`, and optionally `ear_left` and `ear_right`. With four or more, the camera is refit by least squares from the nominal angle. An image model rarely turns a head exactly 45°, and a 3° error smears the ears and the jaw line.
+- **Peak expressions** are shot from the same camera as a neutral view. Name the neutral view each one matches, and list the ARKit weights the expression shows. Mark landmarks only on points the expression doesn't move (eyes, nose tip, ears).
+
+The same landmark names on the mesh (vertex indices or points) place the face frame that the region masks are built from. Without them, they are estimated from the mesh bounds, which only works for a head-only mesh.
+
+## The Recipe
+
+```jsonc title="head.recipe.json"
+{
+  "name": "ada",
+  "seed": 7,
+  "resolution": "4k",                        // 1k, 2k (default), 4k, 8k, or a number of texels
+  "mesh": {
+    "src": "head.glb",
+    "landmarks": { "eye_left": 3312, "eye_right": 1180, "nose_tip": 2041,
+                   "mouth_left": 2950, "mouth_right": 820, "chin": 2203 }
+  },
+  "provider": { "local": { "dir": "views" } },
+  "views": [
+    { "angle": "front", "image": "front.png" },
+    { "angle": "three_quarter_left", "image": "tql.png",
+      "landmarks": { "eye_left": [1210, 980], "eye_right": [1690, 1002], "nose_tip": [1305, 1260],
+                     "mouth_left": [1240, 1530], "mouth_right": [1590, 1548], "ear_left": [2310, 1104] } },
+    { "angle": "three_quarter_right", "image": "tqr.png" },
+    { "angle": "profile_left", "image": "pl.png" },
+    { "angle": "profile_right", "image": "pr.png" },
+    { "angle": "chin_up", "image": "up.png" }
+  ],
+  "expressions": [
+    { "name": "smile", "weights": { "mouthSmileLeft": 1, "mouthSmileRight": 1 },
+      "views": [{ "view": "front", "image": "smile.png" }, { "view": "three_quarter_left", "image": "smile_tql.png" }] },
+    { "name": "brow_raise", "weights": { "browInnerUp": 1, "browOuterUpLeft": 1, "browOuterUpRight": 1 },
+      "views": [{ "view": "front", "image": "brows.png" }] },
+    { "name": "squint", "weights": { "browDownLeft": 0.8, "browDownRight": 0.8, "eyeSquintLeft": 1, "eyeSquintRight": 1 },
+      "views": [{ "view": "front", "image": "squint.png" }] }
+  ]
+}
+```
+
+Everything else has a default: `bake` (falloff power 3, feather 0.03, Poisson blending), `maps` (detail, pore and lip-crease strength, roughness per region, thickness depth), `wrinkles` (normal strength, noise floors, albedo range) and `output` (`dir: "out"`, `preview: true`). `motion-sdk photogrammetry schema` prints the whole schema with every field described. The file is [`schema/photogrammetry-recipe.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-recipe.schema.json).
+
+`motion-sdk photogrammetry validate head.recipe.json` checks a recipe without running it. Every issue has a JSON Pointer and a fix: an unknown blendshape suggests the closest ARKit name, an unknown landmark suggests the closest landmark name, and duplicate view ids, a missing image, a bad field of view and an expression pointing at an unknown view are all reported.
+
+### Providers
+
+- **`local`** reads pre-generated images from `dir`, relative to the recipe.
+- **`command`** runs an external generator once for every view or expression without an `image`, and writes the result to `<out>/views/<id>.png`. The generator is any image model's command line or a capture rig's exporter.
+
+```jsonc
+"provider": { "command": {
+  "program": "my-turnaround",
+  "args": ["--angle", "{angle}", "--yaw", "{yaw}", "--expression", "{expression}",
+           "--weights", "{weights}", "--prompt", "{prompt}", "--seed", "{seed}",
+           "--identity", "{reference}", "-o", "{out}"],
+  "prompt": "a woman in her forties, short grey hair, even studio light"
+} }
+```
+
+Placeholders: `{id}`, `{angle}`, `{yaw}`, `{pitch}`, `{roll}`, `{expression}`, `{weights}` (JSON), `{prompt}`, `{seed}`, `{out}` (the PNG to write) and `{reference}` (the front view's image, for identity).
+
+The pipeline passes no keys and opens no network connection. The program reads its own credentials.
+
+Generated images are hashed into the manifest and reused until the command, prompt or view changes. `--regenerate` asks for new ones. CI and tests use `local` images only.
+
+## Stages
+
+| Stage | Writes | What it does |
+| --- | --- | --- |
+| `generate:<id>` | `views/<id>.png` | Runs the `command` provider for a missing image. |
+| `mesh` | `<name>.glb` | Loads the head and its morph targets, and copies the file into the pack. |
+| `cameras` | `cameras.json` | Solves each view's camera from its angle and lens, then refits it to the landmarks (Levenberg–Marquardt on yaw, pitch, roll, distance and a small target shift, with a weak prior on the nominal angles). |
+| `albedo` | `maps/albedo.png`, `maps/coverage.png` | Projects every view onto the UVs through a depth test. Weights each texel by `max(dot(N, V), 0)^p`, feathered away from silhouettes and occlusion edges. Matches each view's exposure to the reference view, then stitches with a screened Poisson solve that keeps the best view's gradients and the blend's low frequencies. Texels no view saw are filled from their neighbours. |
+| `maps` | `normal_detail`, `roughness`, `metallic_roughness`, `thickness`, `lip_mask`, `wrinkle_sides` | Detail normal from a multi-scale high-pass of the albedo's luminance (Scharr gradients), plus seeded pores sized by region and vertical lip creases. Roughness per region, modulated by the detail. Thickness from inward ray casts, raised for the ears, nose and lips. The lip mask is a landmark prior refined by colour. |
+| `wrinkle:<name>` | `maps/wrinkle_<name>_normal.png`, `_albedo.png`, `maps/preview/*` | Projects the expression image through its camera, matches its exposure to the neutral image, and keeps the change in relief and colour inside the expression's regions. |
+| `pack` | `<name>.pack.json`, `.scene.json`, `.material.json`, `.preview.json` | The pack, a ready-to-render scene, the material alone, and a preview with every expression at full weight. |
+
+`manifest.json` comes last. It lists every input with its role and SHA-256, every stage with its key, config hash, input hashes, output hashes and measurements (coverage, fit error before and after, wrinkle strength per region), and every output.
+
+## The Maps
+
+All maps are square PNGs at the recipe's resolution, written with fixed encoder settings.
+
+| Map | Colour space | Channels |
+| --- | --- | --- |
+| `albedo` | sRGB | Delit base colour. |
+| `normal_detail` | linear | Tangent-space normal, +Y (green) up. Flat is `128, 128, 255`. |
+| `roughness` | linear | Grey roughness. |
+| `metallic_roughness` | linear | Roughness in green, metalness 0 in blue: ready for a material's `metallic_roughness_map`. |
+| `thickness` | linear | Grey. White is thin (ears, nose, lips), for subsurface or transmission. |
+| `lip_mask` | linear | Grey. White on the lips' red. |
+| `coverage` | linear | Green: how well the views saw a texel (0 means it was filled in). Blue: which view was strongest there. |
+| `wrinkle_sides` | linear | White on the subject's left, black on the right, with a soft centre line. |
+| `wrinkle_<name>_normal` | linear | Tangent-space normal delta. Flat where nothing changes. |
+| `wrinkle_<name>_albedo` | linear | Albedo delta. `128` means no change, and `0` or `255` means ±`albedo_range` (linear). |
+
+## Wrinkles and ARKit Weights
+
+Each expression's wrinkle maps are kept to the regions its blendshapes move. The regions are soft masks placed by the landmarks, in units of the distance between the eyes:
+
+| Blendshapes | Regions |
+| --- | --- |
+| `mouthSmileLeft`, `mouthSmileRight` | Nasolabial fold, crow's feet, cheek and under-eye, on that side. |
+| `eyeSquintLeft`, `eyeSquintRight` | Crow's feet and under-eye. |
+| `cheekSquintLeft`, `cheekSquintRight` | Crow's feet, under-eye and cheek. |
+| `browInnerUp`, `browOuterUpLeft`, `browOuterUpRight`, `eyeWide*` | Forehead. |
+| `browDownLeft`, `browDownRight` | Glabella (the frown lines) and the bunny lines on the nose. |
+| `noseSneer*` | Bunny lines and nasolabial folds. |
+| `mouthFrown*`, `mouthStretch*` | Marionette lines and chin. |
+| `mouthPucker`, `mouthFunnel`, `mouthPress`, ... | Lips and the skin around them. |
+
+Override them with `regions` on an expression. Changes below `wrinkles.noise_floor` (relief) and `albedo_floor` (colour) are dropped, so an expression image identical to its neutral view gives exactly flat maps.
+
+The pack lists every wrinkle with its `drivers`: each blendshape, its `peak` weight in the photographed expression, and its `side`. To apply the wrinkles at runtime from the live ARKit weights:
+
+```text
+w      = clamp(max over drivers of (weight / peak) * side_mask, 0, 1)
+           side_mask = wrinkle_sides for "left", 1 - wrinkle_sides for "right", 1 for "both"
+albedo = albedo + w * (A - 128) / 127 * albedo_range        (linear, per channel)
+normal = whiteout(normal_detail, normalize(mix(flat, delta, w)))
+```
+
+Here `whiteout(a, b) = normalize(a.xy + b.xy, a.z * b.z)`.
+
+`<name>.preview.json` places the neutral head next to each expression at full weight, with the composited maps in `maps/preview/`. The mesh's own morph targets move under the same names through `model.morph`.
+
+<Callout type="note">
+Motion SDK's renderer doesn't blend wrinkle maps from morph weights yet. The pack records the bindings and the formula above, and the preview composites each expression ahead of time. Driving the maps live from `model.morph` and `face` needs a new material field, which will be designed and discussed as its own spec change.
+</Callout>
+
+## Using the Pack
+
+`<name>.scene.json` renders the head with its maps under a soft studio rig. To put the head in another scene, merge `<name>.material.json`, which holds the textures and the `<name>_skin` material, and point a model node at `<name>.glb` with that material. Paths are relative to the output directory.
+
+`<name>.pack.json` describes everything else: the maps with their hashes, colour spaces and channels; the morph targets; the 3D landmarks and the distance between the eyes; every view's solved camera and fit error; and the wrinkle bindings. Its schema is [`schema/head-pack.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/head-pack.schema.json), and `motion-sdk photogrammetry schema pack` prints it.
+
+## Determinism and Caching
+
+The same recipe and the same input bytes give the same output bytes, on every run and every machine. The bake:
+
+- has no clocks and no unseeded randomness (pores and noise hash the recipe's `seed`);
+- runs single-threaded in a fixed order;
+- uses `libm` for transcendental functions;
+- writes PNGs with fixed encoder settings and no time chunks;
+- rounds the manifest's measurements to 10 significant digits.
+
+Each stage is keyed by the SHA-256 of its name, the algorithm version, its config and its input hashes. A rerun skips a stage when its key matches the manifest and its outputs still hash the same. Change a map parameter and only `maps` and `pack` run again. Change an image and every stage that reads it runs again. `--force` ignores the manifest.
+
+`motion-sdk photogrammetry check out/` re-hashes every output against the manifest, validates the written scenes and parses the pack. It exits `1` if anything changed or is missing, so CI can keep baked packs honest.
+
+## Limits
+
+- **Memory and time grow with the square of the resolution.** On the fixture (six views and four expression images at 1024 px), a 4K bake took about two minutes on one core and peaked at 2.3 GB. A 2K bake needs roughly a quarter of that.
+- **The mesh is the geometry.** The views only colour and detail it. A base mesh that doesn't match the subject shows up as smeared features near silhouettes. Use many views, and landmarks on the side views.
+- **Hair, eyes and teeth** are projected like skin. Mask or replace them in the views if the base mesh models them separately.
+- **The fixture** (`motion-sdk photogrammetry fixture`) is a procedural test head with known ground truth for the tests, not a likeness.
