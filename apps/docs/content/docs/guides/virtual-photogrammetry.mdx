@@ -12,7 +12,7 @@ description: Turn a delit portrait turnaround and a few peak expressions into a 
 - **`lip_mask.png`**: the red of the lips.
 - **Wrinkle maps per expression**: a normal delta and an albedo delta for each peak expression (smile, brow raise, frown), confined to the face regions its ARKit blendshapes move.
 
-The run also writes a scene that renders the head, and a manifest that hashes every input, stage and output, so a rerun produces the same bytes.
+The run also writes a scene that renders the head, a quality report with a contact sheet, and a manifest that hashes every input, stage and output, so a rerun produces the same bytes. `motion-sdk photogrammetry refine` wraps the run in a bounded evaluate, decide, correct loop: a judge (built-in rules or your agent) reads the report and asks for new views or tuned stages until the pack passes. See [Quality Checks and the Refine Loop](#quality-checks-and-the-refine-loop).
 
 It is native only, in the CLI. No browser bundle includes it.
 
@@ -20,6 +20,7 @@ It is native only, in the CLI. No browser bundle includes it.
 motion-sdk photogrammetry fixture demo/          # a procedural test head, its views and a recipe
 motion-sdk photogrammetry run demo/recipe.json   # bake: demo/out/
 motion-sdk photogrammetry check demo/out         # re-hash every output and validate the scenes
+motion-sdk photogrammetry eval demo/out          # the quality report: every check, value and threshold
 motion-sdk render demo/out/fixture.scene.json --t 0 -o head.png
 motion-sdk render demo/out/fixture.preview.json --t 0 -o expressions.png
 ```
@@ -81,9 +82,9 @@ The same landmark names on the mesh (vertex indices or points) place the face fr
 }
 ```
 
-Everything else has a default: `bake` (falloff power 3, feather 0.03, Poisson blending), `maps` (detail, pore and lip-crease strength, roughness per region, thickness depth), `wrinkles` (normal strength, noise floors, albedo range) and `output` (`dir: "out"`, `preview: true`). `motion-sdk photogrammetry schema` prints the whole schema with every field described. The file is [`schema/photogrammetry-recipe.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-recipe.schema.json).
+Everything else has a default: `bake` (falloff power 3, feather 0.03, Poisson blending), `maps` (detail, pore and lip-crease strength, roughness per region, thickness depth), `wrinkles` (normal strength, noise floors, albedo range, `mask_gain` for how far the region masks reach), `eval` (every quality threshold), `refine` (`max_iterations`) and `output` (`dir: "out"`, `preview: true`). `motion-sdk photogrammetry schema` prints the whole schema with every field described. The file is [`schema/photogrammetry-recipe.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-recipe.schema.json).
 
-`motion-sdk photogrammetry validate head.recipe.json` checks a recipe without running it. Every issue has a JSON Pointer and a fix: an unknown blendshape suggests the closest ARKit name, an unknown landmark suggests the closest landmark name, and duplicate view ids, a missing image, a bad field of view and an expression pointing at an unknown view are all reported.
+`motion-sdk photogrammetry validate head.recipe.json` checks a recipe without running it. Every issue has a JSON Pointer and a fix: an unknown blendshape suggests the closest ARKit name, an unknown landmark suggests the closest landmark name, and duplicate view ids, a missing image, a bad field of view, a number out of range (clamped in the fix) and an expression pointing at an unknown view are all reported.
 
 ### Providers
 
@@ -100,11 +101,11 @@ Everything else has a default: `bake` (falloff power 3, feather 0.03, Poisson bl
 } }
 ```
 
-Placeholders: `{id}`, `{angle}`, `{yaw}`, `{pitch}`, `{roll}`, `{expression}`, `{weights}` (JSON), `{prompt}`, `{seed}`, `{out}` (the PNG to write) and `{reference}` (the front view's image, for identity).
+Placeholders: `{id}`, `{angle}`, `{yaw}`, `{pitch}`, `{roll}`, `{expression}`, `{weights}` (JSON), `{prompt}`, `{seed}`, `{out}` (the PNG to write) and `{reference}` (the front view's image, for identity). When the refine loop regenerates an image, `{adjustment}` is the judge's prompt adjustment for it (also appended to `{prompt}`), `{attempt}` counts its regenerations, and `{seed}` is the recipe's seed plus the attempt. Both are empty and zero otherwise.
 
 The pipeline passes no keys and opens no network connection. The program reads its own credentials.
 
-Generated images are hashed into the manifest and reused until the command, prompt or view changes. `--regenerate` asks for new ones. CI and tests use `local` images only.
+Generated images are hashed into the manifest and reused until the command, prompt, view or refine adjustment changes. `--regenerate` asks for new ones. CI and tests use `local` images only.
 
 ## Stages
 
@@ -117,6 +118,7 @@ Generated images are hashed into the manifest and reused until the command, prom
 | `maps` | `normal_detail`, `roughness`, `metallic_roughness`, `thickness`, `lip_mask`, `wrinkle_sides` | Detail normal from a multi-scale high-pass of the albedo's luminance (Scharr gradients), plus seeded pores sized by region and vertical lip creases. Roughness per region, modulated by the detail. Thickness from inward ray casts, raised for the ears, nose and lips. The lip mask is a landmark prior refined by colour. |
 | `wrinkle:<name>` | `maps/wrinkle_<name>_normal.png`, `_albedo.png`, `maps/preview/*` | Projects the expression image through its camera, matches its exposure to the neutral image, and keeps the change in relief and colour inside the expression's regions. |
 | `pack` | `<name>.pack.json`, `.scene.json`, `.material.json`, `.preview.json` | The pack, a ready-to-render scene, the material alone, and a preview with every expression at full weight. |
+| `eval` | `eval/report.json`, `eval/contact_sheet.png` | Measures the views and the bake against the recipe's `eval` thresholds. See below. |
 
 `manifest.json` comes last. It lists every input with its role and SHA-256, every stage with its key, config hash, input hashes, output hashes and measurements (coverage, fit error before and after, wrinkle strength per region), and every output.
 
@@ -190,6 +192,132 @@ The same recipe and the same input bytes give the same output bytes, on every ru
 Each stage is keyed by the SHA-256 of its name, the algorithm version, its config and its input hashes. A rerun skips a stage when its key matches the manifest and its outputs still hash the same. Change a map parameter and only `maps` and `pack` run again. Change an image and every stage that reads it runs again. `--force` ignores the manifest.
 
 `motion-sdk photogrammetry check out/` re-hashes every output against the manifest, validates the written scenes and parses the pack. It exits `1` if anything changed or is missing, so CI can keep baked packs honest.
+
+## Quality Checks and the Refine Loop
+
+Every run ends with an `eval` stage. It is pure Rust and deterministic like the rest: it samples each view through its solved camera on a fixed UV grid, and the maps texel by texel, then writes `eval/report.json` and `eval/contact_sheet.png` (every view, expression image and map as a 192 px tile, failed ones framed in red). `motion-sdk photogrammetry eval out/` prints the report and exits `1` when a check failed.
+
+### The Checks
+
+Thresholds live in the recipe's `eval` section; the defaults pass on clean, delit views and fail on the usual flaws.
+
+| Check | Subject | Default | Fails on |
+| --- | --- | --- | --- |
+| `clipping` | each image | at most `max_clipped` 0.02 of visible skin | Blown highlights or crushed shadows. |
+| `exposure` | each view | at most `max_exposure_stops` 0.25 from the reference view | A view brighter or darker than the rest. Relaxed `matched_tolerance` (4) times while `bake.exposure_match` is on, since the bake corrects it. |
+| `white_balance` | each view | at most `max_white_balance_stops` 0.12 (red/green, blue/green) | A colour cast. Relaxed like `exposure`. |
+| `shading` | each image | at most `max_shading_stops` 0.5 | Directional light: a least-squares fit of brightness (stops) against the surface normal. |
+| `shadows` | each image | at most `max_shadowed` 0.05 of skin a stop under the fit | Cast shadows. |
+| `sharpness` | each image | at least `min_relative_sharpness` 0.5 | Blur, relative to the median neutral view (an expression image to its neutral view). |
+| `resolution` | each image | at least `min_pixels_per_texel` 0.2 | Too few image pixels per map texel across the face. |
+| `expression_delta` | each expression image | at least `min_expression_delta` 0.01 | An expression image that barely differs from its neutral view inside its regions. |
+| `face_coverage` | albedo | at least `min_face_coverage` 0.99 | Parts of the front of the face no view saw. |
+| `coverage` | albedo | at least `min_coverage` 0.5 | Too little of the UV layout seen. |
+| `holes` | albedo and maps | at most `max_holes` 0 | Black texels inside the UV layout, or non-finite stage measurements (NaN). |
+| `seam_energy` | albedo | at most `max_seam_ratio` 1.6 | Visible seams: the mean luminance step across view boundaries over the step inside one view. |
+| `pore_energy` | normal_detail | at least `min_pore_energy` 0.004 | A flat detail normal: RMS of the high-passed normal tilt over the skin. |
+| `lip_mask` | lip_mask | at least `min_lip_overlap` 0.3 | A lip mask that misses the landmark lip prior (intersection over union). |
+| `wrinkle_snr` | each expression | at least `min_wrinkle_snr` 1.5 | Wrinkle relief outside the expression's regions as strong as inside: misaligned expression images. |
+
+Each check has an `id` (`clipping:three_quarter_left`), the `stage` it judges (`views`, `albedo`, `maps` or `wrinkle:<name>`), the failing `view_id`, `expression` and provider `image` when it is about one image, the `value`, `threshold` and `bound` (`at_least` or `at_most`), `passed`, a `message`, and `params`: the recipe fields that can fix it (`bake.feather`, `maps.normal_strength`). An image check with no `params` can only be fixed by a new image. A check is `skipped` (and counts as passed) when there is too little to measure, or when an expression's neutral view is itself clipped, so one bad view doesn't fail every check downstream of it. The schema is [`schema/photogrammetry-eval.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-eval.schema.json).
+
+```jsonc title="eval/report.json (abridged)"
+{
+  "format": "motion-sdk-photogrammetry-eval/1",
+  "name": "ada",
+  "passed": false,
+  "failed": ["clipping:three_quarter_left"],
+  "checks": [
+    { "id": "clipping:three_quarter_left", "check": "clipping", "stage": "views",
+      "view_id": "three_quarter_left", "image": "three_quarter_left",
+      "value": 0.997, "threshold": 0.02, "bound": "at_most", "passed": false,
+      "message": "99.7% of 2951 visible skin samples are clipped or crushed" }
+  ],
+  "contact_sheet": { "path": "eval/contact_sheet.png", "width": 1180, "height": 592,
+                     "tiles": [{ "label": "three_quarter_left", "source": "{out}/views/three_quarter_left.png",
+                                 "x": 200, "y": 4, "width": 192, "height": 192, "failed": true }] }
+}
+```
+
+### Refining
+
+```bash title="Terminal"
+motion-sdk photogrammetry refine head.recipe.json                       # the built-in rules decide
+motion-sdk photogrammetry refine head.recipe.json --agent ./judge.py    # your agent decides
+motion-sdk photogrammetry refine head.recipe.json --agent node --agent-arg judge.mjs --max-iterations 6
+motion-sdk photogrammetry replay head.recipe.json --log out/decision_log.jsonl
+```
+
+Each iteration runs the recipe, shows the report to a judge, and applies its decision:
+
+| Decision | Effect |
+| --- | --- |
+| `{"accept": {}}` | Stop: the pack is done. |
+| `{"regenerate_views": {"view_ids": [...], "prompt_adjustments": {"<id>": "..."}}}` | Run the `command` provider again for just those images, with the adjustment in `{adjustment}` and `{prompt}`. Every other image comes from the cache. Ids are image ids: a view id, or `<expression>_<view>` for an expression image. |
+| `{"tune_stage": {"stage": "albedo", "param_overrides": {"feather": 0.06}}}` | Override recipe fields for one stage: `albedo` (the `bake` section), `maps` or `wrinkles`. Keys are a field name or `section.field`. Only the stages that read them run again. |
+| `{"abort": {"reason": "..."}}` | Stop without a pack you should use. |
+
+A decision is `{"action": <one of the above>, "rationale": "why"}`. CamelCase names (`RegenerateViews`, `TuneStage`, `viewIds`) are accepted too.
+
+The loop stops at the first `accept` or `abort`, after `max_iterations` (the recipe's `refine.max_iterations`, default 4, or `--max-iterations`), or when a decision can't be applied: an unknown image, an image the provider doesn't generate (one with its own `image` file, or any image with a `local` provider), a stage that can't be tuned, a value out of range, or overrides that change nothing. Then the outcome is `rejected` with the reason, and the loop never retries on its own. `refine` exits `0` only when a judge accepted.
+
+Corrections accumulate: overrides from earlier iterations stay, and each regeneration of an image raises its `attempt`. A tuned recipe is written to `out/refine/recipe.<hash>.json` and run from there, with relative paths still resolved against the original recipe. Your recipe file is never changed. Copy the overrides from the log into it once you are happy with them.
+
+### The Built-in Judge
+
+`motion-sdk photogrammetry judge` is the same judge as a filter (judge input on stdin, decision on stdout), so an agent can call it for a second opinion. In order, it:
+
+1. accepts when every check passes;
+2. regenerates the images behind image-only failures, with one phrase per failure in the adjustment (`clipping` asks for "correct exposure with no clipped highlights or crushed shadows", `shading` for "flat, even, shadowless lighting", a weak expression for "a clearly visible peak smile expression"), and aborts when such an image can't be regenerated or already was twice;
+3. tunes a stage: turns `exposure_match` on for exposure or white-balance failures; for seams, turns `exposure_match` on, then switches `blend` to `poisson`, then doubles `feather` (up to 0.12) and `poisson_iterations` (up to 512); for flat pores, raises `maps.normal_strength` to at least 6 (×1.5) and `pore_strength` by 0.3;
+4. aborts with every remaining failure when nothing above applies.
+
+### Writing an Agent Judge
+
+`--agent PROGRAM` (with `--agent-arg` for each argument) runs your program once per iteration, writes one JSON document to its stdin and reads one decision from its stdout. A non-zero exit or anything that doesn't parse as a decision stops the loop with the outcome `judge_failed`. The program can be an LLM agent, a script or a person at a prompt.
+
+```jsonc title="stdin: the judge input"
+{
+  "format": "motion-sdk-photogrammetry-judge/1",
+  "iteration": 1,
+  "max_iterations": 4,
+  "out_dir": "/abs/out",
+  "report": { /* eval/report.json */ },
+  "files": {                       // absolute paths, to look at
+    "report": "/abs/out/eval/report.json",
+    "contact_sheet": "/abs/out/eval/contact_sheet.png",
+    "manifest": "/abs/out/manifest.json", "pack": "/abs/out/ada.pack.json",
+    "albedo": "/abs/out/maps/albedo.png", "coverage": "...", "normal_detail": "...",
+    "roughness": "...", "thickness": "...", "lip_mask": "...",
+    "wrinkle_smile_normal": "...", "wrinkle_smile_albedo": "..."
+  },
+  "regenerable": ["front", "three_quarter_left", "smile_front"],   // empty with a local provider
+  "tunable": { "albedo": { "feather": 0.03, "blend": "poisson" }, "maps": { }, "wrinkles": { } },
+  "history": [{ "iteration": 1, "failed": ["..."], "action": { } }]  // earlier iterations
+}
+```
+
+```json title="stdout: the decision"
+{ "action": { "regenerate_views": { "view_ids": ["three_quarter_left"],
+  "prompt_adjustments": { "three_quarter_left": "softer key light, half a stop darker" } } },
+  "rationale": "the left three-quarter view is blown out" }
+```
+
+`tunable` holds the current values of every field `tune_stage` can set. The schemas are [`photogrammetry-judge-input.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-judge-input.schema.json) and [`photogrammetry-decision.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-decision.schema.json), also printed by `motion-sdk photogrammetry schema judge-input` and `schema decision`.
+
+### The Decision Log
+
+Every iteration appends one line to `out/decision_log.jsonl`, and nothing ever rewrites it. Each run of `refine` is a new `session`. A record holds:
+
+- `session`, `iteration`, `max_iterations` and the `judge` (`{"rules": {}}` or `{"command": {"program", "args"}}`);
+- `recipe`: the effective recipe's path and SHA-256, and the `corrections` in force (`params` overrides and each regenerated image's `prompt` and `attempt`);
+- `inputs`: every input file with its role and SHA-256, and `stages`: each stage's key and whether it `ran` or was `cached`;
+- the full `report`, the `decision` with its `rationale`, the `outcome` (`accepted`, `applied`, `aborted`, `exhausted`, `rejected` or `judge_failed`) and any `error`;
+- `manifest_sha256` and `outputs`: every output file with its SHA-256.
+
+Paths are relative to the recipe or the output directory (`{out}/...`), so logs compare across machines. The schema is [`photogrammetry-decision-log.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-decision-log.schema.json).
+
+`motion-sdk photogrammetry replay <recipe> --log <log> [--session N] [-o DIR]` reruns a session from scratch with the logged decisions in place of the judge, and compares every iteration's recipe, corrections, input and output hashes, report, decision and outcome with the log. It exits `1` and lists the differences when anything doesn't reproduce. Since every stage is deterministic, a replay into a fresh directory writes the same bytes, decision log included. A `command` provider has to be deterministic for that too.
 
 ## Limits
 
