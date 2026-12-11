@@ -90,6 +90,7 @@ pub fn run(cmd: PhotogrammetryCommand) -> Result<ExitCode, BoxError> {
                 out_dir: output,
                 force,
                 regenerate,
+                ..Default::default()
             };
             let report = match pipeline::run(&recipe, &opts) {
                 Ok(r) => r,

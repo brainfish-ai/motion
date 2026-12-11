@@ -32,6 +32,7 @@
 pub mod arkit;
 pub mod bake;
 pub mod camera;
+pub mod eval;
 pub mod fixture;
 pub mod image;
 pub mod manifest;
@@ -140,6 +141,14 @@ pub fn schemas() -> Vec<(&'static str, serde_json::Value)> {
                 "head-pack.schema.json",
                 "Motion SDK Head Pack",
                 "A baked head asset: mesh, PBR and skin maps, and wrinkle maps bound to ARKit blendshapes",
+            ),
+        ),
+        (
+            "photogrammetry-eval.schema.json",
+            generate::<eval::EvalReport>(
+                "photogrammetry-eval.schema.json",
+                "Motion SDK Photogrammetry Quality Report",
+                "Quality checks of a photogrammetry run (`eval/report.json`): each measured value, its threshold and the view or stage it is about",
             ),
         ),
     ]

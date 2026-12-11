@@ -2,10 +2,12 @@
 //! command run once per missing image. The pipeline never holds keys or
 //! talks to a network itself; a generator reads its own credentials.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::manifest::{hash_file, hash_json, stage_key, FileHash, Input, Manifest, Stage};
 use crate::recipe::{Provider, Recipe};
@@ -43,6 +45,18 @@ pub fn expression_role(name: &str, view: &str) -> String {
     format!("expression:{name}:{view}")
 }
 
+/// A request to generate one image again (from the refine loop).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Adjustment {
+    /// Added to the recipe's prompt for this image (`{prompt}`), and
+    /// available alone as `{adjustment}`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub prompt: String,
+    /// How many times this image was asked for again (`{attempt}`); also
+    /// added to `{seed}`.
+    pub attempt: u32,
+}
+
 /// What one generator call is asked for; hashed into its stage key.
 #[derive(Serialize)]
 struct Job {
@@ -58,6 +72,14 @@ struct Job {
     weights: String,
     seed: u64,
     reference_sha256: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    adjustment: String,
+    #[serde(skip_serializing_if = "is_zero")]
+    attempt: u32,
+}
+
+fn is_zero(v: &u32) -> bool {
+    *v == 0
 }
 
 /// Path with `/` separators, for manifests.
@@ -76,6 +98,7 @@ pub fn resolve(
     out_dir: &Path,
     prev: Option<&Manifest>,
     regenerate: bool,
+    adjustments: &BTreeMap<String, Adjustment>,
 ) -> Result<Images, Error> {
     let mut images = Images {
         refs: Vec::new(),
@@ -103,6 +126,8 @@ pub fn resolve(
                 weights: "{}".into(),
                 seed: recipe.seed,
                 reference_sha256: String::new(),
+                adjustment: String::new(),
+                attempt: 0,
             },
         ));
     }
@@ -129,6 +154,8 @@ pub fn resolve(
                     weights: serde_json::to_string(&e.weights).unwrap_or_default(),
                     seed: recipe.seed,
                     reference_sha256: String::new(),
+                    adjustment: String::new(),
+                    attempt: 0,
                 },
             ));
         }
@@ -164,6 +191,10 @@ pub fn resolve(
                 job.program = program.clone();
                 job.args = args.clone();
                 job.prompt = prompt.clone();
+                if let Some(a) = adjustments.get(&job.id) {
+                    job.adjustment = a.prompt.clone();
+                    job.attempt = a.attempt;
+                }
                 let rel = format!("{}/{}.png", dir.trim_end_matches('/'), job.id);
                 let path = out_dir.join(&rel);
                 let name = format!("generate:{}", job.id);
@@ -252,6 +283,12 @@ fn generate(
     if let Some(dir) = out.parent() {
         std::fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
     }
+    let full_prompt = match (prompt.is_empty(), job.adjustment.is_empty()) {
+        (_, true) => prompt.to_string(),
+        (true, false) => job.adjustment.clone(),
+        (false, false) => format!("{prompt} {}", job.adjustment),
+    };
+    let seed = job.seed.wrapping_add(job.attempt as u64);
     let subst = |a: &str| {
         a.replace("{id}", &job.id)
             .replace("{angle}", &job.angle)
@@ -260,8 +297,10 @@ fn generate(
             .replace("{roll}", &job.roll.to_string())
             .replace("{expression}", &job.expression)
             .replace("{weights}", &job.weights)
-            .replace("{prompt}", prompt)
-            .replace("{seed}", &job.seed.to_string())
+            .replace("{prompt}", &full_prompt)
+            .replace("{adjustment}", &job.adjustment)
+            .replace("{attempt}", &job.attempt.to_string())
+            .replace("{seed}", &seed.to_string())
             .replace("{out}", &out.display().to_string())
             .replace("{reference}", reference)
     };

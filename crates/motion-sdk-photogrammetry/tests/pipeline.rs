@@ -42,7 +42,7 @@ fn run_into(recipe: &Path, out: &str, force: bool) -> RunReport {
     let opts = RunOptions {
         out_dir: Some(root().join(out)),
         force,
-        regenerate: false,
+        ..Default::default()
     };
     run(recipe, &opts).unwrap_or_else(|e| panic!("run failed: {e}"))
 }
@@ -92,6 +92,26 @@ fn reruns_are_bit_identical_and_cached() {
         a.manifest.outputs.len(),
         c.stages.len()
     );
+}
+
+#[test]
+fn the_fixture_passes_every_quality_check() {
+    let r = main_run();
+    let failed: Vec<String> = r
+        .eval
+        .failures()
+        .map(|c| format!("{}: {} ({})", c.id, c.value, c.message))
+        .collect();
+    assert!(r.eval.passed, "{failed:#?}");
+    assert!(r.eval.checks.len() > 60, "{}", r.eval.checks.len());
+    assert!(r.eval.checks.iter().all(|c| !c.skipped));
+    let sheet = load(&r.out_dir.join("eval/contact_sheet.png")).unwrap();
+    assert_eq!(
+        (sheet.width, sheet.height),
+        (r.eval.contact_sheet.width, r.eval.contact_sheet.height)
+    );
+    // Views, expression images, four maps and a wrinkle map per expression.
+    assert_eq!(r.eval.contact_sheet.tiles.len(), 6 + 4 + 4 + 3);
 }
 
 #[test]

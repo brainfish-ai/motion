@@ -1,0 +1,285 @@
+{
+  "$defs": {
+    "Bound": {
+      "description": "Which side of the threshold passes.",
+      "enum": [
+        "at_least",
+        "at_most"
+      ],
+      "type": "string"
+    },
+    "Check": {
+      "description": "One measured number against its threshold.",
+      "properties": {
+        "bound": {
+          "$ref": "#/$defs/Bound"
+        },
+        "check": {
+          "$ref": "#/$defs/CheckKind"
+        },
+        "expression": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "`<check>:<subject>`, unique within a report (`clipping:front`,\n`seam_energy:albedo`, `wrinkle_snr:smile`).",
+          "type": "string"
+        },
+        "image": {
+          "description": "The image's provider id: the view id, or `<expression>_<view>` for\nan expression image. `regenerate_views` takes these.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "params": {
+          "description": "Recipe parameters (`section.field`) a `tune_stage` can change to\nmove this check; empty when only new images or landmarks help.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "skipped": {
+          "description": "Not measured (the message says why); counts as passed.",
+          "type": "boolean"
+        },
+        "stage": {
+          "description": "`views` for checks on input images, else the stage whose output was\nmeasured (`albedo`, `maps`, `wrinkle:<expression>`).",
+          "type": "string"
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        },
+        "view_id": {
+          "description": "The neutral view the image belongs to.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "check",
+        "stage",
+        "value",
+        "threshold",
+        "bound",
+        "passed",
+        "message"
+      ],
+      "type": "object"
+    },
+    "CheckKind": {
+      "description": "What a check measures.",
+      "oneOf": [
+        {
+          "const": "clipping",
+          "description": "Share of the visible skin clipped white or crushed black.",
+          "type": "string"
+        },
+        {
+          "const": "exposure",
+          "description": "Exposure difference from the reference view, in stops.",
+          "type": "string"
+        },
+        {
+          "const": "white_balance",
+          "description": "Red/green or blue/green difference from the reference view, in\nstops.",
+          "type": "string"
+        },
+        {
+          "const": "shading",
+          "description": "Directional shading on the skin (lighting flatness), in stops per\nunit normal.",
+          "type": "string"
+        },
+        {
+          "const": "shadows",
+          "description": "Share of the skin a stop or more darker than the shading fit (cast\nshadows).",
+          "type": "string"
+        },
+        {
+          "const": "sharpness",
+          "description": "Sharpness relative to the median neutral view.",
+          "type": "string"
+        },
+        {
+          "const": "resolution",
+          "description": "Image pixels per map texel across the face.",
+          "type": "string"
+        },
+        {
+          "const": "expression_delta",
+          "description": "How much an expression image differs from its neutral view inside\nthe expression's regions.",
+          "type": "string"
+        },
+        {
+          "const": "face_coverage",
+          "description": "Share of the front of the face some view sees.",
+          "type": "string"
+        },
+        {
+          "const": "coverage",
+          "description": "Share of the whole UV layout some view sees.",
+          "type": "string"
+        },
+        {
+          "const": "holes",
+          "description": "Black texels inside the UV layout plus non-finite bake statistics.",
+          "type": "string"
+        },
+        {
+          "const": "seam_energy",
+          "description": "Luminance step across view boundaries over the step inside views.",
+          "type": "string"
+        },
+        {
+          "const": "pore_energy",
+          "description": "High-frequency energy of the detail normal over the skin.",
+          "type": "string"
+        },
+        {
+          "const": "lip_mask",
+          "description": "Overlap of the lip mask with the landmark lip prior.",
+          "type": "string"
+        },
+        {
+          "const": "wrinkle_snr",
+          "description": "Relief change inside an expression's regions over the change\noutside them.",
+          "type": "string"
+        }
+      ]
+    },
+    "ContactSheet": {
+      "description": "Every view, expression image and key map side by side in one PNG.",
+      "properties": {
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "tiles": {
+          "items": {
+            "$ref": "#/$defs/Tile"
+          },
+          "type": "array"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "width",
+        "height",
+        "tiles"
+      ],
+      "type": "object"
+    },
+    "Tile": {
+      "description": "A tile of the contact sheet.",
+      "properties": {
+        "failed": {
+          "description": "A check on this image failed (drawn with a red border).",
+          "type": "boolean"
+        },
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "description": "The file shown, relative to the output directory (or `{out}/...`\nfor generated images, like the manifest).",
+          "type": "string"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "x": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "y": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "source",
+        "x",
+        "y",
+        "width",
+        "height",
+        "failed"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-eval.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Quality checks of a photogrammetry run (`eval/report.json`): each measured value, its threshold and the view or stage it is about",
+  "properties": {
+    "checks": {
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "type": "array"
+    },
+    "contact_sheet": {
+      "$ref": "#/$defs/ContactSheet"
+    },
+    "failed": {
+      "description": "Ids of the failed checks, in report order.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "format": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "passed": {
+      "description": "Every check passed.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "format",
+    "name",
+    "passed",
+    "failed",
+    "checks",
+    "contact_sheet"
+  ],
+  "title": "Motion SDK Photogrammetry Quality Report",
+  "type": "object"
+}

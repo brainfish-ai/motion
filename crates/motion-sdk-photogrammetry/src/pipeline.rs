@@ -9,19 +9,21 @@ use std::path::{Path, PathBuf};
 
 use glam::DVec3;
 use motion_sdk_spec::{Issue, Severity};
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::bake::{bake, BakeConfig, View};
 use crate::camera::{fit, Cam, CameraPose, Orbit};
-use crate::image::{self, Channels, Rgb};
+use crate::eval::{self, EvalReport, ExpressionInput, ImageInput, MapsInput, TileSource};
+use crate::image::{self, Channels, Rgb, Rgba8};
 use crate::manifest::{hash_file, hash_json, stage_key, tidy, FileHash, Input, Manifest, Stage};
 use crate::mesh::{resolve_landmarks, LandmarkSource, LoadedHead};
 use crate::pack::{
     self, Cameras, ColorSpace, Driver, ExpressionCamera, FitStats, HeadPack, PackFile,
     PackLandmark, PackMap, PackMaps, PackWrinkle, ViewCamera,
 };
-use crate::provider::{self, expression_role, slash, view_role};
+use crate::provider::{self, expression_role, slash, view_role, Adjustment};
 use crate::recipe::{self, BlendMode, Recipe};
 use crate::regions::{FaceFrame, Region};
 use crate::{arkit, io_err, maps, sha256_hex, wrinkle, Error};
@@ -36,9 +38,40 @@ pub struct RunOptions {
     pub force: bool,
     /// Run the generator again even for cached images.
     pub regenerate: bool,
+    /// Per image id (view id or `<expression>_<view>`): ask the generator
+    /// again with a changed prompt. Only those images regenerate.
+    pub adjustments: BTreeMap<String, Adjustment>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// A recipe's text and where it came from.
+#[derive(Debug, Clone)]
+pub struct Source {
+    pub text: String,
+    /// The recipe's path in the manifest.
+    pub file: String,
+    /// Relative paths in the recipe resolve against this directory.
+    pub dir: PathBuf,
+}
+
+impl Source {
+    pub fn read(path: &Path) -> Result<Self, Error> {
+        let text = std::fs::read_to_string(path).map_err(|e| io_err(path, e))?;
+        let dir = match path.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        Ok(Self {
+            text,
+            file: path
+                .file_name()
+                .map(|f| f.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            dir,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum StageStatus {
     Ran,
@@ -53,6 +86,8 @@ pub struct RunReport {
     pub stages: Vec<(String, StageStatus)>,
     /// Recipe warnings (errors stop the run).
     pub warnings: Vec<Issue>,
+    /// The quality checks (`eval/report.json`).
+    pub eval: EvalReport,
 }
 
 struct Runner {
@@ -196,8 +231,13 @@ pub fn expression_regions(e: &recipe::ExpressionSpec) -> Vec<Region> {
 
 /// Run a recipe.
 pub fn run(recipe_path: &Path, opts: &RunOptions) -> Result<RunReport, Error> {
-    let text = std::fs::read_to_string(recipe_path).map_err(|e| io_err(recipe_path, e))?;
-    let recipe = recipe::parse(&text).map_err(Error::Recipe)?;
+    run_source(&Source::read(recipe_path)?, opts)
+}
+
+/// Run a recipe held in memory.
+pub fn run_source(src: &Source, opts: &RunOptions) -> Result<RunReport, Error> {
+    let text = &src.text;
+    let recipe = recipe::parse(text).map_err(Error::Recipe)?;
     let issues = recipe.check();
     let (errors, warnings): (Vec<Issue>, Vec<Issue>) = issues
         .into_iter()
@@ -205,10 +245,7 @@ pub fn run(recipe_path: &Path, opts: &RunOptions) -> Result<RunReport, Error> {
     if !errors.is_empty() {
         return Err(Error::Recipe(errors));
     }
-    let recipe_dir = match recipe_path.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
-        _ => PathBuf::from("."),
-    };
+    let recipe_dir = src.dir.clone();
     let out_dir = opts
         .out_dir
         .clone()
@@ -221,10 +258,7 @@ pub fn run(recipe_path: &Path, opts: &RunOptions) -> Result<RunReport, Error> {
         Manifest::read(&manifest_path).ok()
     };
     let recipe_hash = FileHash {
-        path: recipe_path
-            .file_name()
-            .map(|f| f.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+        path: src.file.clone(),
         sha256: sha256_hex(text.as_bytes()),
         bytes: text.len() as u64,
     };
@@ -235,6 +269,7 @@ pub fn run(recipe_path: &Path, opts: &RunOptions) -> Result<RunReport, Error> {
         &out_dir,
         prev.as_ref(),
         opts.regenerate,
+        &opts.adjustments,
     )?;
     let mesh_path = recipe_dir.join(&recipe.mesh.src);
     let mesh_rel = slash(Path::new(&recipe.mesh.src));
@@ -878,6 +913,191 @@ pub fn run(recipe_path: &Path, opts: &RunOptions) -> Result<RunReport, Error> {
         },
     )?;
 
+    // Quality checks.
+    let mut eval_inputs = vec![
+        mesh_hash.sha256.clone(),
+        cams_sha.clone(),
+        albedo_stage.key.clone(),
+        maps_stage.key.clone(),
+    ];
+    eval_inputs.extend(albedo_stage.outputs.iter().map(|o| o.sha256.clone()));
+    eval_inputs.extend(maps_stage.outputs.iter().map(|o| o.sha256.clone()));
+    for v in &recipe.views {
+        eval_inputs.push(image_sha(&view_role(&v.key())));
+    }
+    for (e, _, st) in &wrinkle_stages {
+        for ev in e.all_views() {
+            eval_inputs.push(image_sha(&expression_role(&e.name, &ev.view)));
+        }
+        eval_inputs.push(st.key.clone());
+        eval_inputs.extend(st.outputs.iter().map(|o| o.sha256.clone()));
+    }
+    let eval_config = json!({
+        "eval": recipe.eval,
+        "exposure_match": recipe.bake.exposure_match,
+        "reference": cfg.reference,
+        "depth_bias": recipe.bake.depth_bias,
+        "resolution": res,
+        "expressions": wrinkle_stages.iter().map(|(e, regions, _)| json!({
+            "name": e.name, "weights": e.weights, "regions": regions,
+        })).collect::<Vec<_>>(),
+    });
+    runner.stage(
+        "eval",
+        &eval_config,
+        eval_inputs,
+        vec!["eval/report.json".into(), "eval/contact_sheet.png".into()],
+        |out| {
+            let h = head.get()?;
+            let load = |role: &str| -> Result<Rgba8, Error> { image::load(&image_path(role)?) };
+            let mut raw: Vec<(String, String, Rgba8)> = Vec::new();
+            let mut views = Vec::new();
+            for v in &recipe.views {
+                let role = view_role(&v.key());
+                let img = load(&role)?;
+                let cam = cams.view(&v.key()).expect("camera solved");
+                views.push(ImageInput {
+                    image: v.key(),
+                    view: v.key(),
+                    expression: None,
+                    cam: Cam::new(&cam.pose),
+                    img: Rgb::from_srgb8(&img),
+                });
+                raw.push((v.key(), input_path(&role), img));
+            }
+            let mut expression_images = Vec::new();
+            let mut expressions = Vec::new();
+            for (e, regions, st) in &wrinkle_stages {
+                for ev in e.all_views() {
+                    let role = expression_role(&e.name, &ev.view);
+                    let img = load(&role)?;
+                    let cam = cams.expression(&e.name, &ev.view).expect("camera solved");
+                    let id = format!("{}_{}", e.name, ev.view);
+                    expression_images.push(ImageInput {
+                        image: id.clone(),
+                        view: ev.view.clone(),
+                        expression: Some(e.name.clone()),
+                        cam: Cam::new(&cam.pose),
+                        img: Rgb::from_srgb8(&img),
+                    });
+                    raw.push((id, input_path(&role), img));
+                }
+                expressions.push(ExpressionInput {
+                    name: e.name.clone(),
+                    regions: regions.clone(),
+                    mesh: h.morphed(&e.weights)?,
+                    stats: &st.stats,
+                });
+            }
+            let albedo = image::load(&out.join("maps/albedo.png"))?;
+            let coverage = image::load(&out.join("maps/coverage.png"))?;
+            let normal = image::load(&out.join("maps/normal_detail.png"))?;
+            let lip = image::load(&out.join("maps/lip_mask.png"))?;
+            let checks = eval::evaluate(&eval::EvalInput {
+                params: &recipe.eval,
+                exposure_match: recipe.bake.exposure_match,
+                reference: cfg.reference,
+                neutral: &h.neutral,
+                frame: &frame,
+                depth_jump: DEPTH_JUMP * cams.iod,
+                depth_bias: cfg.depth_bias,
+                views,
+                expression_images,
+                expressions,
+                maps: MapsInput {
+                    res,
+                    albedo: &albedo,
+                    coverage: &coverage,
+                    normal: &normal,
+                    lip: &lip,
+                    albedo_stats: &albedo_stage.stats,
+                },
+            });
+            let failed_image = |id: &str| {
+                checks
+                    .iter()
+                    .any(|c| !c.passed && c.image.as_deref() == Some(id))
+            };
+            let failed_stage = |stage: &str, kinds: &[eval::CheckKind]| {
+                checks
+                    .iter()
+                    .any(|c| !c.passed && (c.stage == stage || kinds.contains(&c.check)))
+            };
+            let weight = Rgba8 {
+                width: coverage.width,
+                height: coverage.height,
+                data: coverage
+                    .data
+                    .chunks_exact(4)
+                    .flat_map(|p| [p[1], p[1], p[1], 255])
+                    .collect(),
+            };
+            let mut wrinkle_maps = Vec::new();
+            for (e, _, _) in &wrinkle_stages {
+                let rel = format!("maps/wrinkle_{}_normal.png", e.name);
+                wrinkle_maps.push((e.name.clone(), rel.clone(), image::load(&out.join(&rel))?));
+            }
+            let mut tiles: Vec<TileSource> = raw
+                .iter()
+                .map(|(id, source, img)| TileSource {
+                    label: id.clone(),
+                    source: source.clone(),
+                    img,
+                    failed: failed_image(id),
+                })
+                .collect();
+            let maps_tiles = [
+                (
+                    "albedo",
+                    "maps/albedo.png",
+                    &albedo,
+                    failed_stage("albedo", &[]),
+                ),
+                ("coverage", "maps/coverage.png", &weight, false),
+                (
+                    "normal_detail",
+                    "maps/normal_detail.png",
+                    &normal,
+                    failed_stage("", &[eval::CheckKind::PoreEnergy]),
+                ),
+                (
+                    "lip_mask",
+                    "maps/lip_mask.png",
+                    &lip,
+                    failed_stage("", &[eval::CheckKind::LipMask]),
+                ),
+            ];
+            for (label, source, img, failed) in maps_tiles {
+                tiles.push(TileSource {
+                    label: label.into(),
+                    source: source.into(),
+                    img,
+                    failed,
+                });
+            }
+            for (name, rel, img) in &wrinkle_maps {
+                tiles.push(TileSource {
+                    label: format!("wrinkle {name}"),
+                    source: rel.clone(),
+                    img,
+                    failed: failed_stage(&format!("wrinkle:{name}"), &[]),
+                });
+            }
+            let (px, sheet) = eval::contact_sheet(&tiles, "eval/contact_sheet.png");
+            image::write_png(
+                &out.join("eval/contact_sheet.png"),
+                sheet.width,
+                sheet.height,
+                Channels::Rgb,
+                &px,
+            )?;
+            let report = EvalReport::new(&name, checks, sheet);
+            write_text(&out.join("eval/report.json"), &pack::pretty(&report))?;
+            Ok(json!({ "passed": report.passed, "failed": report.failed }))
+        },
+    )?;
+    let eval_report = read_eval(&out_dir.join("eval/report.json"))?;
+
     let mut outputs: Vec<FileHash> = runner
         .stages
         .iter()
@@ -900,7 +1120,14 @@ pub fn run(recipe_path: &Path, opts: &RunOptions) -> Result<RunReport, Error> {
         manifest,
         stages: runner.statuses,
         warnings,
+        eval: eval_report,
     })
+}
+
+/// Read `eval/report.json`.
+pub fn read_eval(path: &Path) -> Result<EvalReport, Error> {
+    let text = std::fs::read_to_string(path).map_err(|e| io_err(path, e))?;
+    serde_json::from_str(&text).map_err(|e| Error::Input(format!("{}: {e}", path.display())))
 }
 
 fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), Error> {
