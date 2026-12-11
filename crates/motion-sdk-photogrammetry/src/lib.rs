@@ -44,6 +44,7 @@ pub mod pipeline;
 pub mod provider;
 pub mod raster;
 pub mod recipe;
+pub mod refine;
 pub mod regions;
 pub mod wrinkle;
 
@@ -166,6 +167,14 @@ pub fn schemas() -> Vec<(&'static str, serde_json::Value)> {
                 "photogrammetry-decision.schema.json",
                 "Motion SDK Photogrammetry Decision",
                 "A judge's answer on stdout: accept, regenerate views, tune a stage or abort, with a rationale",
+            ),
+        ),
+        (
+            "photogrammetry-decision-log.schema.json",
+            generate::<refine::DecisionRecord>(
+                "photogrammetry-decision-log.schema.json",
+                "Motion SDK Photogrammetry Decision Log Record",
+                "One line of `decision_log.jsonl`: an iteration's input and output hashes, quality report, decision and outcome",
             ),
         ),
     ]
