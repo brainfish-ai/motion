@@ -850,7 +850,9 @@ pub(crate) struct MeshPass {
     /// Lights riding on nodes: light slot, node, local position and (spots)
     /// local target, re-placed from the node's world transform every frame.
     attached: Vec<(usize, u32, Vec3, Option<Vec3>)>,
-    /// Skin materials' table, lookup table and pores (`materials.*.skin`).
+    /// Skin materials (`materials.*.skin`): their uniform table, the
+    /// scattering lookup table and pore tile they share, and the blend
+    /// shape weights that drive their wrinkles and mouth each frame.
     #[cfg(feature = "face")]
     skin: crate::skin::Skins,
 }
