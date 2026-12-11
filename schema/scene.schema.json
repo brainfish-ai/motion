@@ -3245,7 +3245,7 @@
     },
     "HairMaterial": {
       "additionalProperties": false,
-      "description": "Hair fibre shading (`materials.<id>.hair`). Colour comes from melanin,\nas in real hair, so one number moves it from platinum to black. Strand\ngeometry and alpha-mapped hair cards both use it; cards take the strand\ndirection from their UVs (`flow`). Every field has a default, so\n`\"hair\": {}` is warm brown hair.",
+      "description": "Hair fibre shading (`materials.<id>.hair`). Colour comes from melanin,\nas in real hair, so one number moves it from platinum to black. Strand\ngeometry and alpha-mapped hair cards both use it; cards take the strand\ndirection from their UVs (`flow`). The material's `color` and its\nmap's colour are not used: the map's alpha (times `opacity`) is the\ncard's coverage. Every field has a default, so `\"hair\": {}` is warm\nbrown hair.",
       "properties": {
         "dye": {
           "$ref": "#/$defs/Color",
@@ -4262,7 +4262,7 @@
     },
     "LidShade": {
       "additionalProperties": false,
-      "description": "Soft shade over the eyeball from the upper lid and lashes (and a little\nfrom the lower lid). It follows the height of the eyeball's surface\nalong the node's up axis, so it stays put while the eye turns.",
+      "description": "Soft shade over the eyeball from the upper lid and lashes (and a little\nfrom the lower lid). It follows the height of the eyeball's surface\nalong the world's up axis (the up component of its normal), so it stays\nput while the eye turns.",
       "properties": {
         "from": {
           "default": 0.0,

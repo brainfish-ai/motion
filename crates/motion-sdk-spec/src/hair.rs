@@ -13,8 +13,10 @@ use crate::Color;
 /// Hair fibre shading (`materials.<id>.hair`). Colour comes from melanin,
 /// as in real hair, so one number moves it from platinum to black. Strand
 /// geometry and alpha-mapped hair cards both use it; cards take the strand
-/// direction from their UVs (`flow`). Every field has a default, so
-/// `"hair": {}` is warm brown hair.
+/// direction from their UVs (`flow`). The material's `color` and its
+/// map's colour are not used: the map's alpha (times `opacity`) is the
+/// card's coverage. Every field has a default, so `"hair": {}` is warm
+/// brown hair.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct HairMaterial {

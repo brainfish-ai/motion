@@ -100,7 +100,8 @@ impl Default for Cornea {
 
 /// Soft shade over the eyeball from the upper lid and lashes (and a little
 /// from the lower lid). It follows the height of the eyeball's surface
-/// along the node's up axis, so it stays put while the eye turns.
+/// along the world's up axis (the up component of its normal), so it stays
+/// put while the eye turns.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct LidShade {

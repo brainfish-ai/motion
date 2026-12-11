@@ -2307,8 +2307,10 @@ export interface HairGeometry {
  * Hair fibre shading (`materials.<id>.hair`). Colour comes from melanin,
  * as in real hair, so one number moves it from platinum to black. Strand
  * geometry and alpha-mapped hair cards both use it; cards take the strand
- * direction from their UVs (`flow`). Every field has a default, so
- * `"hair": {}` is warm brown hair.
+ * direction from their UVs (`flow`). The material's `color` and its
+ * map's colour are not used: the map's alpha (times `opacity`) is the
+ * card's coverage. Every field has a default, so `"hair": {}` is warm
+ * brown hair.
  */
 export interface HairMaterial {
   /**
@@ -2999,7 +3001,8 @@ export interface Keyframe {
 /**
  * Soft shade over the eyeball from the upper lid and lashes (and a little
  * from the lower lid). It follows the height of the eyeball's surface
- * along the node's up axis, so it stays put while the eye turns.
+ * along the world's up axis (the up component of its normal), so it stays
+ * put while the eye turns.
  */
 export interface LidShade {
   /**
