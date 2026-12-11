@@ -105,6 +105,8 @@ mod skin;
 #[cfg(feature = "splat")]
 pub mod splat;
 mod sprites;
+#[cfg(feature = "face")]
+pub mod strands;
 mod targets;
 pub mod text;
 #[cfg(feature = "text3d")]

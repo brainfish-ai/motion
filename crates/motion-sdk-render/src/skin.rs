@@ -2,10 +2,14 @@
 //! table and the pore tile shared by every skin material, and the blend
 //! shape weights that drive wrinkles and the mouth's opening each frame.
 //! The shading is in `shaders/skin.wgsl`, behind the `skin` marker of
-//! mesh.wgsl. Native only (the `face` feature).
+//! mesh.wgsl. Eye, tear and hair materials keep their parameters in the
+//! same table (one row per material, tagged by kind), read by `eye.wgsl`
+//! and `hair.wgsl`. Native only (the `face` feature).
 
 use bytemuck::{Pod, Zeroable};
-use motion_sdk_spec::{SkinMaterial, TextureMap};
+use motion_sdk_spec::{
+    EyeMaterial, HairFlow, HairMaterial, Material, SkinMaterial, TearFilm, TextureMap,
+};
 use std::sync::OnceLock;
 
 use crate::mesh_pass::MAX_MATERIALS;
@@ -22,11 +26,119 @@ pub(crate) struct SkinRaw {
     f: [f32; 4],
     /// This frame: brow, squint, smile (times `strength`), open.
     g: [f32; 4],
+    /// Oil lobe roughness (0: a third of the broad one), oil mask drive,
+    /// thin transmission, kind (`KIND_*`).
+    h: [f32; 4],
 }
+
+/// Row kinds (`h.w`): skin (or nothing), eye, tear film, hair.
+pub(crate) const KIND_EYE: u32 = 1;
+pub(crate) const KIND_TEAR: u32 = 2;
+pub(crate) const KIND_HAIR: u32 = 3;
 
 impl SkinRaw {
     pub(crate) fn on(&self) -> bool {
-        self.a[1] > 0.0
+        self.a[1] > 0.0 && self.kind() == 0
+    }
+
+    pub(crate) fn kind(&self) -> u32 {
+        (self.h[3] + 0.5) as u32
+    }
+
+    fn tagged(kind: u32, rows: [[f32; 4]; 4]) -> Self {
+        let [a, b, c, d] = rows;
+        Self {
+            a,
+            b,
+            c,
+            d,
+            h: [0.0, 0.0, 0.0, kind as f32],
+            ..Self::zeroed()
+        }
+    }
+
+    fn eye(e: &EyeMaterial) -> Self {
+        let (i, c, l) = (&e.iris, &e.cornea, &e.lid);
+        Self::tagged(
+            KIND_EYE,
+            [
+                [
+                    i.center[0],
+                    i.center[1],
+                    i.radius.max(0.01),
+                    i.depth.max(0.0),
+                ],
+                [
+                    i.concavity.clamp(0.0, 1.0),
+                    i.limbus.clamp(0.0, 0.5),
+                    i.limbus_darkness.clamp(0.0, 1.0),
+                    c.bulge.clamp(0.0, 1.0),
+                ],
+                [
+                    c.ior.max(1.0),
+                    c.roughness.clamp(0.01, 0.5),
+                    c.light_size.clamp(0.0, 1.0),
+                    0.0,
+                ],
+                [
+                    l.occlusion.clamp(0.0, 0.8),
+                    l.from,
+                    l.to.max(l.from + 0.01),
+                    l.lower.clamp(0.0, 0.8),
+                ],
+            ],
+        )
+    }
+
+    fn tear(t: &TearFilm) -> Self {
+        Self::tagged(
+            KIND_TEAR,
+            [
+                [
+                    t.roughness.clamp(0.01, 0.5),
+                    t.f0.clamp(0.0, 0.2),
+                    t.fade.clamp(0.0, 0.5),
+                    0.0,
+                ],
+                [0.0; 4],
+                [0.0; 4],
+                [0.0; 4],
+            ],
+        )
+    }
+
+    fn hair(h: &HairMaterial, legacy: bool) -> Self {
+        let dye = crate::working(h.dye, legacy);
+        let rough = h.roughness.clamp(0.05, 1.0);
+        let melanin = h.melanin.clamp(0.0, 1.0);
+        let mut raw = Self::tagged(
+            KIND_HAIR,
+            [
+                [
+                    melanin,
+                    h.redness.clamp(0.0, 1.0),
+                    rough,
+                    h.secondary_roughness
+                        .unwrap_or(rough * 2.0)
+                        .clamp(0.05, 1.0),
+                ],
+                [dye[0], dye[1], dye[2], h.radial_roughness.clamp(0.1, 1.0)],
+                [
+                    h.shift.clamp(-15.0, 15.0).to_radians(),
+                    h.ior.max(1.0),
+                    h.tip_melanin.unwrap_or(melanin).clamp(0.0, 1.0),
+                    h.tip_roughness.unwrap_or(rough).clamp(0.05, 1.0),
+                ],
+                [
+                    h.jitter.clamp(0.0, 0.5),
+                    h.scatter.clamp(0.0, 2.0),
+                    h.self_shadow.clamp(0.0, 2.0),
+                    h.min_width.clamp(0.25, 4.0),
+                ],
+            ],
+        );
+        raw.e[0] = f32::from(u8::from(h.flow == HairFlow::V));
+        raw
     }
 }
 
@@ -69,9 +181,15 @@ pub(crate) fn layout_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
             multisampled: false,
         }
     };
+    // Strands read their material's narrowest width in the vertex stage.
+    let visibility = if binding == 11 {
+        wgpu::ShaderStages::VERTEX_FRAGMENT
+    } else {
+        wgpu::ShaderStages::FRAGMENT
+    };
     wgpu::BindGroupLayoutEntry {
         binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
+        visibility,
         ty,
         count: None,
     }
@@ -110,17 +228,27 @@ impl Skins {
         self.drives.clear();
     }
 
-    /// The next material's skin (`None`, or a material skin can't shade:
-    /// off). `slot` resolves a data map to its texture slot.
+    /// The next material's row: its hair, eye, tear or skin, in that order
+    /// (none when the material is not `lit`, physically based shading).
+    /// `slot` resolves a data map to its texture slot.
     pub(crate) fn push(
         &mut self,
-        skin: Option<&SkinMaterial>,
+        m: &Material,
+        lit: bool,
         mut slot: impl FnMut(&Option<TextureMap>, bool) -> (f32, bool),
         legacy: bool,
     ) {
         let index = self.params.len() as u32;
-        let Some(s) = skin else {
-            self.params.push(SkinRaw::zeroed());
+        let layer = match (&m.hair, &m.eye, &m.tear) {
+            _ if !lit => Some(SkinRaw::zeroed()),
+            (Some(h), _, _) => Some(SkinRaw::hair(h, legacy)),
+            (_, Some(e), _) => Some(SkinRaw::eye(e)),
+            (_, _, Some(t)) => Some(SkinRaw::tear(t)),
+            _ => None,
+        };
+        let skin: Option<&SkinMaterial> = m.skin.as_ref();
+        let (Some(s), None) = (skin, layer) else {
+            self.params.push(layer.unwrap_or_else(SkinRaw::zeroed));
             return;
         };
         let w = s.wrinkles.as_ref();
@@ -160,6 +288,12 @@ impl Skins {
             ],
             f: slots,
             g: [0.0; 4],
+            h: [
+                s.gloss_roughness.map_or(0.0, |r| r.clamp(0.05, 0.6)),
+                s.gloss_mask.clamp(0.0, 1.0),
+                s.thin_transmission.clamp(0.0, 1.0),
+                0.0,
+            ],
         });
         let list = |m: &std::collections::BTreeMap<String, f32>| -> Shapes {
             m.iter().map(|(k, v)| (k.clone(), *v)).collect()
@@ -182,6 +316,11 @@ impl Skins {
 
     pub(crate) fn on(&self, material: u32) -> bool {
         self.params.get(material as usize).is_some_and(SkinRaw::on)
+    }
+
+    /// The material's row kind (`KIND_*`; 0 skin or nothing).
+    pub(crate) fn kind(&self, material: u32) -> u32 {
+        self.params.get(material as usize).map_or(0, SkinRaw::kind)
     }
 
     pub(crate) fn write(&self, queue: &wgpu::Queue) {
@@ -548,5 +687,18 @@ mod tests {
         assert!(skin.contains("@group(0)@binding(11)var<uniform>skins:Skins;"));
         let plain = specialized(&src, feature::PBRMAPS);
         assert!(!plain.contains("skin"), "skin code in a plain variant");
+        for name in ["fn hair_shade(", "fn eye_shade(", "fn soft_out("] {
+            assert!(!plain.contains(name) && !skin.contains(name), "{name}");
+        }
+        let hair = specialized(&src, feature::HAIR | feature::COVERAGE | feature::SKIN);
+        assert!(hair.contains("fn hair_shade(") && hair.contains("fn soft_out("));
+        let eye = specialized(&src, feature::EYE | feature::SKIN);
+        assert!(eye.contains("fn eye_shade(") && !eye.contains("fn hair_shade("));
+    }
+
+    #[test]
+    fn the_table_fits_one_uniform_binding() {
+        // WebGPU's (and wgpu's default) cap on a uniform binding.
+        assert!(std::mem::size_of::<SkinRaw>() * MAX_MATERIALS <= 16384);
     }
 }

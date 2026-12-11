@@ -168,6 +168,40 @@ fn face_frames_are_allocation_free() {
 
 #[cfg(feature = "face")]
 #[test]
+fn hair_and_eye_frames_are_allocation_free() {
+    // A groom swaying, hair cards, an eye and a tear line: strands are
+    // built when the scene loads, never per frame.
+    let scene: Scene = serde_json::from_str(
+        r#"{"materials": {"hair": {"hair": {}}, "eye": {"eye": {}}, "tear": {"tear": {}},
+                "cards": {"hair": {"melanin": 0.3}, "alpha_to_coverage": true}},
+            "nodes": {
+            "groom": {"mesh": {"geometry": {"hair": {"strands": [
+                {"points": [[0, 0, 0], [0, 0.01, 0.002], [0.001, 0.02, 0.004]]},
+                {"points": [[0.001, 0, 0], [0.001, 0.012, 0.003]], "melanin": 0.2}]}}, "material": "hair"}},
+            "card": {"mesh": {"geometry": {"plane": {"size": [0.02, 0.04]}}, "material": "cards"}},
+            "eye": {"mesh": {"geometry": {"sphere": {"radius": 0.012}}, "material": "eye"}},
+            "tear": {"mesh": {"geometry": {"plane": {"size": [0.02, 0.002]}}, "material": "tear"}}
+        }, "timeline": {"duration": 2, "tracks": {
+            "sway": {"target": "groom", "property": "rotation", "keyframes": [{"t": 0, "value": [0, 0, 0]}, {"t": 2, "value": [0, 0, 10]}]},
+            "look": {"target": "eye", "property": "rotation", "keyframes": [{"t": 0, "value": [0, -10, 0]}, {"t": 2, "value": [0, 10, 0]}]}
+        }}}"#,
+    )
+    .unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let opts = RenderOptions::new(320, 180);
+    r.prepare(0.0, opts);
+    let n = allocations(|| {
+        for i in 0..120 {
+            r.prepare_cpu(i as f64 / 60.0, opts);
+        }
+    });
+    assert_eq!(n, 0, "{n} allocations in 120 prepared hair and eye frames");
+}
+
+#[cfg(feature = "face")]
+#[test]
 fn skin_adds_no_allocations_per_frame() {
     // Wrinkles and the mouth's opening follow blend shapes every frame. A
     // posed glTF model allocates on its own, so this counts the skin's
