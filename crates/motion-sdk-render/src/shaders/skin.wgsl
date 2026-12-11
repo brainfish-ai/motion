@@ -38,6 +38,7 @@ struct Skin {
     occ: f32,
     edge: vec2<f32>,
     slope_var: f32,
+    open: f32,
     ng: vec3<f32>,
     n: vec3<f32>,
 };
@@ -67,6 +68,7 @@ fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f
     s.pore = 1.0;
     s.edge = vec2<f32>(0.0);
     s.slope_var = 0.0;
+    s.open = 0.0;
     s.ng = normal;
     s.n = normal;
     var curv = curv_est;
@@ -106,7 +108,11 @@ fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f
     s.wet = max(s.lips, smoothstep(0.0, 0.08, inside)) * p.d.y;
     s.pore = s.pore * (1.0 - s.lips) * (1.0 - s.enamel) * (1.0 - smoothstep(0.0, 0.05, depth));
     let open = clamp(p.g.w, 0.0, 1.0);
-    s.occ = exp(-depth * p.e.z * 2.6 * (1.0 - 0.55 * open));
+    // Light gets in through the gap between the lips: everything inside
+    // loses some when the mouth is nearly shut, and more the deeper it is.
+    let slit = 1.0 - 0.45 * (1.0 - open) * smoothstep(0.0, 0.05, depth) * min(p.e.z, 1.0);
+    s.occ = exp(-depth * p.e.z * 4.0 * (1.0 - 0.6 * open)) * slit;
+    s.open = open;
     s.lut_v = sqrt(clamp(curv * p.a.y, 0.0, 1.0));
     return s;
 }
@@ -128,6 +134,7 @@ fn skin_frame(ng: vec3<f32>, tangent: vec4<f32>, dp_dx: vec3<f32>, dp_dy: vec3<f
 // the viewer). Slopes are dimensionless (rise over run in metres).
 fn skin_detail(s0: Skin, mi: u32, n: vec3<f32>, normal: vec3<f32>, tangent: vec4<f32>, front: bool, dp_dx: vec3<f32>, dp_dy: vec3<f32>, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f32) -> Skin {
     var s = s0;
+    s.n = n;
     if (!s.on) {
         return s;
     }
@@ -239,7 +246,9 @@ fn skin_through(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>)
     let back = clamp(0.3 - dot(s.ng, l), 0.0, 1.3) / 1.3;
     let view = 0.35 + 0.65 * pow(clamp(dot(v, -l), 0.0, 1.0), 2.0);
     let flesh = exp(-s.thick / (SKIN_MFP * p.a.y)) * p.b.rgb * p.a.z;
-    let enamel = exp(-1.2 / vec3<f32>(2.6, 2.3, 1.9)) * vec3<f32>(1.0, 0.97, 0.9) * p.e.w;
+    // Behind the teeth is the mouth: light only comes through them from
+    // there when it is open.
+    let enamel = exp(-1.2 / vec3<f32>(2.6, 2.3, 1.9)) * vec3<f32>(1.0, 0.97, 0.9) * p.e.w * s.open;
     let t = mix(flesh * (1.0 - s.lips * 0.5), enamel, s.enamel);
     return t * back * view * mix(vec3<f32>(1.0), albedo, 0.6) / PI;
 }

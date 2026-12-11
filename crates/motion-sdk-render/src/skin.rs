@@ -441,7 +441,7 @@ pub(crate) fn pore_mips() -> &'static [Vec<u8>] {
                 let sy = 0.5 * (at(x, y + 1) - at(x, y + n - 1));
                 let (sx, sy) = (sx.clamp(-1.0, 1.0), sy.clamp(-1.0, 1.0));
                 let height = (h[i] - lo) / (hi - lo).max(1e-6);
-                [sx, -sy, height, (sx * sx + sy * sy) * 0.5]
+                [sx, sy, height, (sx * sx + sy * sy) * 0.5]
             })
             .collect();
         let mut out = Vec::new();

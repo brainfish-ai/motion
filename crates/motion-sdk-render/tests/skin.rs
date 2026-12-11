@@ -283,3 +283,46 @@ fn wrinkles_deepen_with_their_blend_shapes() {
     let live = render(0.0, Some(1.0)).unwrap();
     assert!((lit(&live) / lit(&smiling) - 1.0).abs() < 0.02);
 }
+
+#[test]
+fn other_materials_shade_the_same_beside_skin() {
+    let render = |with_skin: bool| {
+        let mut nodes = json!({"ball": {"mesh": {"geometry": {"sphere": {"radius": 0.02, "segments": 64}}, "material": "plain"}}});
+        if with_skin {
+            // Behind the camera: only its material joins the scene.
+            nodes["other"] = json!({"transform": {"position": [0, 0, 0.5]},
+                "mesh": {"geometry": {"sphere": {"radius": 0.02}}, "material": "skin"}});
+        }
+        let scene: Scene = serde_json::from_value(json!({
+            "camera": {"position": [0, 0, 0.07], "target": [0, 0, 0], "fov": 40, "near": 0.001},
+            "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+            "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+            "lighting": {"rig": null, "lights": {"key": {"directional": {"direction": [-0.5, -0.3, -1], "intensity": 3}}}},
+            "textures": {"tilt": {"src": solid([220, 128, 200, 255])}},
+            "materials": {
+                "plain": {"color": "#8090a0", "roughness": 0.4, "normal_map": {"texture": "tilt"}, "double_sided": true},
+                "skin": {"color": "#c89078", "skin": {}}
+            },
+            "nodes": nodes
+        }))
+        .unwrap();
+        let mut r = common::renderer(&scene)?;
+        assert!(r.load_textures(&scene, Path::new(".")).is_empty());
+        Some(r.render(0.0, RenderOptions::new(W, H)).unwrap())
+    };
+    let Some(alone) = render(false) else {
+        return;
+    };
+    let beside = render(true).unwrap();
+    let diff = alone
+        .data
+        .iter()
+        .zip(&beside.data)
+        .map(|(a, b)| a.abs_diff(*b) as u32)
+        .max()
+        .unwrap();
+    assert!(
+        diff <= 1,
+        "a plain normal-mapped material changed by {diff}"
+    );
+}
