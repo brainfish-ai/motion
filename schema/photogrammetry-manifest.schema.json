@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "FileHash": {
+      "additionalProperties": false,
+      "description": "A file and its hash. Paths use `/` and are relative to the output\ndirectory (stage outputs) or the recipe's directory (inputs).",
+      "properties": {
+        "bytes": {
+          "description": "Size in bytes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Relative to the output directory.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the contents.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "Input": {
+      "additionalProperties": false,
+      "description": "An input file and what it is for.",
+      "properties": {
+        "bytes": {
+          "description": "Size in bytes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Relative to the output directory.",
+          "type": "string"
+        },
+        "role": {
+          "description": "`mesh`, `view:<id>` or `expression:<name>:<view>`.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the contents.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "type": "object"
+    },
+    "Stage": {
+      "additionalProperties": false,
+      "description": "One stage of the run.",
+      "properties": {
+        "config_sha256": {
+          "description": "SHA-256 of the stage's config (canonical JSON).",
+          "type": "string"
+        },
+        "inputs": {
+          "description": "Hashes of the files and earlier outputs the stage read.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "SHA-256 of the stage name, algorithm version, config and input\nhashes: the cache key.",
+          "type": "string"
+        },
+        "name": {
+          "description": "`generate:<id>`, `mesh`, `cameras`, `albedo`, `maps`,\n`wrinkle:<expression>` or `pack`.",
+          "type": "string"
+        },
+        "outputs": {
+          "description": "Files the stage wrote.",
+          "items": {
+            "$ref": "#/$defs/FileHash"
+          },
+          "type": "array"
+        },
+        "stats": {
+          "default": null,
+          "description": "Numbers the stage measured (coverage, fit error, wrinkle energy per\nregion, ...)."
+        }
+      },
+      "required": [
+        "name",
+        "key",
+        "config_sha256",
+        "inputs",
+        "outputs"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-manifest.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Content-addressed record of a photogrammetry run: input, stage and output SHA-256 hashes",
+  "properties": {
+    "algorithm": {
+      "description": "Algorithm version; outputs from a different one are never reused.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "format": {
+      "description": "`motion-sdk-photogrammetry/1`.",
+      "type": "string"
+    },
+    "inputs": {
+      "description": "Every input image and mesh.",
+      "items": {
+        "$ref": "#/$defs/Input"
+      },
+      "type": "array"
+    },
+    "name": {
+      "description": "Pack name.",
+      "type": "string"
+    },
+    "outputs": {
+      "description": "Every final output, sorted by path.",
+      "items": {
+        "$ref": "#/$defs/FileHash"
+      },
+      "type": "array"
+    },
+    "recipe": {
+      "$ref": "#/$defs/FileHash",
+      "description": "The recipe as read (path relative to the output directory)."
+    },
+    "stages": {
+      "description": "Stages in run order.",
+      "items": {
+        "$ref": "#/$defs/Stage"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "algorithm",
+    "name",
+    "recipe",
+    "inputs",
+    "stages",
+    "outputs"
+  ],
+  "title": "Motion SDK Photogrammetry Manifest",
+  "type": "object"
+}
