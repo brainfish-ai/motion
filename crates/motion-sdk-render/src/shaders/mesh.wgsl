@@ -734,6 +734,13 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let dp_dx = dpdx(in.world_pos);
     let dp_dy = dpdy(in.world_pos);
     /*#endif*/
+    // #if face
+    /*#if skin*/
+    // Skin reads its maps (and takes derivatives) in uniform control flow.
+    let sk_i = u32(in.params.x + 0.5);
+    var sk = skin_in(sk_i, in.uv, duv_dx, duv_dy, in.params.w, in.world_pos, in.normal);
+    /*#endif*/
+    // #endif
     let mat = materials.m[u32(in.params.x + 0.5)];
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy, in.params.w);
     let mask = sample_map(alpha_slot(mat.tex.w), in.uv, duv_dx, duv_dy, in.params.w).r;
@@ -812,6 +819,13 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         }
     }
     /*#endif*/
+    // #if face
+    /*#if skin*/
+    sk = skin_detail(sk, sk_i, n, in.normal, in.tangent, front, dp_dx, dp_dy, in.uv, duv_dx, duv_dy, in.params.w);
+    n = sk.n;
+    pm_rough = skin_rough(sk, sk_i, mat.pbr.y * pm_rough) / max(mat.pbr.y, 1e-6);
+    /*#endif*/
+    // #endif
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
     let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);
@@ -869,6 +883,18 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
             atten = atten * shadow;
         }
         /*#endif*/
+        // #if face
+        /*#if skin*/
+        // Skin takes its light here, unshadowed light past the terminator too.
+        if (sk.on && la.w > 0.0) {
+            let sh = select(1.0, shadow, i == shadow_light);
+            let ra = li.color.rgb * la.w * light_scale;
+            let lit = skin_diffuse(sk, n, l, sh) * diffuse_color * (vec3<f32>(1.0) - f0 * spec_w) / PI;
+            direct = direct + (lit + skin_through(sk, sk_i, l, v, diffuse_color)) * ra;
+            spec_sum = spec_sum + skin_wet(sk, n, v, l) * ra * sh;
+        }
+        /*#endif*/
+        // #endif
         let nl = dot(n, l);
         if (nl <= 0.0 || atten <= 0.0) {
             continue;
@@ -877,7 +903,15 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let nh = max(dot(n, h), 0.0);
         let vh = max(dot(v, h), 0.0);
         let f = f_schlick(f0, vh) * spec_w;
+        // #if face
+        /*#if skin*/
+        let spec = f * skin_spec(sk, sk_i, nh, nv, nl, a);
+        /*#else*/
         let spec = f * d_ggx(nh, a) * v_smith(nv, nl, a);
+        /*#endif*/
+        // #else
+        let spec = f * d_ggx(nh, a) * v_smith(nv, nl, a);
+        // #endif
         var cc = 0.0;
         /*#if clearcoat*/
         if (clearcoat > 0.0) {
@@ -887,7 +921,15 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         /*#endif*/
         let radiance = li.color.rgb * atten * nl * light_scale;
         let kd = (vec3<f32>(1.0) - f);
+        // #if face
+        /*#if skin*/
+        direct = direct + kd * diffuse_color / PI * radiance * f32(!sk.on);
+        /*#else*/
         direct = direct + kd * diffuse_color / PI * radiance;
+        /*#endif*/
+        // #else
+        direct = direct + kd * diffuse_color / PI * radiance;
+        // #endif
         spec_sum = spec_sum + (spec + vec3<f32>(cc)) * radiance;
         /*#if sheen*/
         if (has_sheen) {
@@ -898,7 +940,15 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 
     let env_k = frame.env.x;
     let r = reflect(-v, n);
+    // #if face
+    /*#if skin*/
+    let spec_env = skin_env(sk, sk_i, r, rough) * env_brdf(f0, rough, nv) * spec_w * env_k * ao;
+    /*#else*/
     let spec_env = env_radiance(r, rough) * env_brdf(f0, rough, nv) * spec_w * env_k * ao;
+    /*#endif*/
+    // #else
+    let spec_env = env_radiance(r, rough) * env_brdf(f0, rough, nv) * spec_w * env_k * ao;
+    // #endif
     let irradiance = (env_radiance(n, 1.0) * env_k * 0.6 + frame.ambient.rgb) * ao;
     var color = direct + diffuse_color * irradiance;
     spec_sum = spec_sum + spec_env;
@@ -937,6 +987,16 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         spec_sum = spec_sum + env_radiance(r, max(unpack_lo(mat.layer.y), 0.03)) * fc * clearcoat * env_k;
     }
     /*#endif*/
+    // #if face
+    /*#if skin*/
+    if (sk.on) {
+        spec_sum = spec_sum + skin_wet_env(sk, n, v) * env_k * ao;
+        // The mouth's inside, darker the deeper it goes.
+        color = color * sk.occ;
+        spec_sum = spec_sum * sk.occ;
+    }
+    /*#endif*/
+    // #endif
 
     var alpha = opacity;
     /*#if transmission*/

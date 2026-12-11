@@ -100,6 +100,8 @@ pub mod path_trace_scene;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
 pub mod shape2d;
+#[cfg(feature = "face")]
+mod skin;
 #[cfg(feature = "splat")]
 pub mod splat;
 mod sprites;

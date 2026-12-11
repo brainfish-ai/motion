@@ -165,3 +165,48 @@ fn face_frames_are_allocation_free() {
     });
     assert_eq!(n, 0, "{n} allocations in 120 prepared face frames");
 }
+
+#[cfg(feature = "face")]
+#[test]
+fn skin_adds_no_allocations_per_frame() {
+    // Wrinkles and the mouth's opening follow blend shapes every frame. A
+    // posed glTF model allocates on its own, so this counts the skin's
+    // share: the same frames with and without it.
+    let frames = |skin: bool| {
+        let material = if skin {
+            r#"{"skin": {"wrinkles": {"map": {"texture": "w"}}, "mouth": {"open": {"lift": 1}}}}"#
+        } else {
+            r#"{"roughness": 0.5}"#
+        };
+        let json = r#"{"materials": {"skin": MATERIAL},
+            "textures": {"w": {"src": "w.png"}},
+            "nodes": {"face": {"mesh": {"geometry": {"model": {"src": "quad.gltf"}}, "material": "skin"},
+                "face": {"blink": {"lids": ["lid"]}}},
+            "lid": {"parent": "face"}},
+            "audio": [{"src": "line.wav"}],
+            "timeline": {"duration": 2, "lipsync": {"talk": {"target": "face", "audio": 0,
+                "visemes": [{"t": 0, "v": "X"}, {"t": 0.3, "v": "E"}, {"t": 1, "v": "A"}, {"t": 2, "v": "X"}]}}}}"#
+            .replace("MATERIAL", material);
+        let scene: Scene = serde_json::from_str(&json).unwrap();
+        let mut r = common::renderer(&scene)?;
+        r.load_model(&scene, "quad.gltf", common::morph_quad().as_bytes())
+            .unwrap();
+        let node = r.evaluator().graph().index_of("face").unwrap();
+        r.set_morph_weight(node, "mouthSmileLeft", Some(0.5));
+        let opts = RenderOptions::new(320, 180);
+        r.prepare(0.0, opts);
+        Some(allocations(|| {
+            for i in 0..120 {
+                r.prepare_cpu(i as f64 / 60.0, opts);
+            }
+        }))
+    };
+    let Some(plain) = frames(false) else {
+        return;
+    };
+    let skin = frames(true).unwrap();
+    assert_eq!(
+        skin, plain,
+        "skin frames allocate {skin} times, plain {plain}"
+    );
+}
