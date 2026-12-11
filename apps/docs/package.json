@@ -7,7 +7,7 @@
     "dev": "node --experimental-strip-types --no-warnings scripts/prepare.mjs && next dev --port ${DOCS_PORT:-5400}",
     "build": "node --experimental-strip-types --no-warnings scripts/prepare.mjs && next build",
     "start": "next start --port ${DOCS_PORT:-5400}",
-    "check": "node scripts/check-reference.mjs && node scripts/asset-index.mjs --check && node scripts/format-examples.mjs --check && node --test lib/scene-budget.test.mjs lib/body-overlap.test.mjs lib/asset-index.test.mjs lib/asset-search.test.mjs && node --experimental-strip-types --no-warnings scripts/check-prompts.mjs",
+    "check": "node scripts/check-reference.mjs && node scripts/asset-index.mjs --check && node scripts/format-examples.mjs --check && node --test lib/scene-budget.test.mjs lib/body-overlap.test.mjs lib/stars.test.mjs lib/asset-index.test.mjs lib/asset-search.test.mjs && node --experimental-strip-types --no-warnings scripts/check-prompts.mjs",
     "assets-index": "node scripts/asset-index.mjs",
     "format-examples": "node scripts/format-examples.mjs",
     "renders": "node scripts/render-examples.mjs",
