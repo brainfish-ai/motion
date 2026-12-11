@@ -163,15 +163,15 @@ const VARIANTS: usize = if cfg!(feature = "face") { 7 } else { 6 };
 
 /// A pipeline per variant from the six every build has and the soft
 /// cut-out's (dropped without `face`).
-#[allow(unused_variables)]
+#[cfg(feature = "face")]
 fn per_variant<T: Copy>(six: [T; 6], coverage: T) -> [T; VARIANTS] {
-    let mut out = [six[0]; VARIANTS];
-    out[..6].copy_from_slice(&six);
-    #[cfg(feature = "face")]
-    {
-        out[6] = coverage;
-    }
-    out
+    let [a, b, c, d, e, f] = six;
+    [a, b, c, d, e, f, coverage]
+}
+
+#[cfg(not(feature = "face"))]
+fn per_variant<T: Copy>(six: [T; 6], _coverage: T) -> [T; VARIANTS] {
+    six
 }
 
 #[cfg(feature = "face")]
@@ -4777,9 +4777,7 @@ fn build_pipelines(
     wgpu::RenderPipeline,
 ) {
     let pipeline = |blend: bool, outline: bool| {
-        mesh_pipeline(
-            device, module, pl, samples, blend, outline, false, false, false,
-        )
+        mesh_pipeline::<false>(device, module, pl, samples, blend, outline, false, false)
     };
     (
         pipeline(false, false),
@@ -4796,10 +4794,8 @@ fn build_matte_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(
-            device, module, pl, samples, false, false, true, false, false,
-        ),
-        mesh_pipeline(device, module, pl, samples, true, false, true, false, false),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, true, false),
+        mesh_pipeline::<false>(device, module, pl, samples, true, false, true, false),
     )
 }
 
@@ -4812,12 +4808,8 @@ fn build_surface_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(
-            device, module, pl, samples, false, false, false, false, false,
-        ),
-        mesh_pipeline(
-            device, module, pl, samples, true, false, false, false, false,
-        ),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, false, false),
+        mesh_pipeline::<false>(device, module, pl, samples, true, false, false, false),
     )
 }
 
@@ -4830,15 +4822,13 @@ fn build_cutout_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(
-            device, module, pl, samples, false, false, false, true, false,
-        ),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, false, true),
         build_shadow_pipeline(device, module, pl, true),
     )
 }
 
 #[allow(clippy::too_many_arguments)]
-fn mesh_pipeline(
+fn mesh_pipeline<const COVERAGE: bool>(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     pl: &wgpu::PipelineLayout,
@@ -4847,8 +4837,9 @@ fn mesh_pipeline(
     outline: bool,
     matte: bool,
     two_sided: bool,
-    coverage: bool,
 ) -> wgpu::RenderPipeline {
+    // A const parameter: only native builds make a soft cut-out pipeline.
+    let coverage = COVERAGE;
     let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -4895,7 +4886,6 @@ fn mesh_pipeline(
             }),
             multisample: wgpu::MultisampleState {
                 count: samples,
-                alpha_to_coverage_enabled: false,
                 ..Default::default()
             },
             fragment: Some(wgpu::FragmentState {
@@ -4907,11 +4897,11 @@ fn mesh_pipeline(
                     _ => "fs_mesh",
                 }),
                 compilation_options: Default::default(),
-                // Soft cut-outs write their colour where they cover:
-                // coverage, not blending, keeps the edge free of fringes.
                 targets: &[Some(wgpu::ColorTargetState {
                     format: HDR_FORMAT,
-                    blend: (!coverage).then_some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    // Soft cut-outs write alpha 1 where they cover, so this
+                    // leaves their colour as it is.
+                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
@@ -4929,7 +4919,7 @@ fn build_coverage_pipeline(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> wgpu::RenderPipeline {
-    mesh_pipeline(device, module, pl, samples, false, false, false, true, true)
+    mesh_pipeline::<true>(device, module, pl, samples, false, false, false, true)
 }
 
 fn build_shadow_pipeline(
