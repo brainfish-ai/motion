@@ -437,6 +437,18 @@ impl Ctx<'_> {
         }
     }
 
+    /// `range` for an f32 field, with the bounds held in f32: 0.2 written
+    /// in JSON reads as 0.2000000030, which must still pass at 0.2.
+    #[cfg(feature = "face")]
+    fn range32(&mut self, path: String, what: &str, v: f32, min: f64, max: f64) {
+        let v = if v >= min as f32 && v <= max as f32 {
+            (v as f64).clamp(min, max)
+        } else {
+            v as f64
+        };
+        self.range(path, what, v, min, max);
+    }
+
     fn positive(&mut self, path: String, what: &str, v: f64) {
         if v <= 0.0 {
             self.report.error(
@@ -4398,7 +4410,7 @@ fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
         ]);
     }
     for (path, what, v, lo, hi) in ranges {
-        cx.range(path, what, v as f64, lo, hi);
+        cx.range32(path, what, v, lo, hi);
     }
     // One shading layer per material: hair wins, then eye, tear and skin.
     let layers = [
@@ -4435,14 +4447,14 @@ fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
 /// A `hair` groom: sizes, strands with too few points, and binary data.
 #[cfg(feature = "face")]
 fn check_groom(cx: &mut Ctx, h: &crate::HairGeometry, base: &str) {
-    cx.range(
+    cx.range32(
         format!("{base}/radius"),
         "strand radius",
-        h.radius as f64,
+        h.radius,
         0.000001,
         0.01,
     );
-    cx.range(format!("{base}/tip"), "tip radius", h.tip as f64, 0.0, 1.0);
+    cx.range32(format!("{base}/tip"), "tip radius", h.tip, 0.0, 1.0);
     cx.range(
         format!("{base}/smooth"),
         "smoothing",
@@ -4464,16 +4476,10 @@ fn check_groom(cx: &mut Ctx, h: &crate::HairGeometry, base: &str) {
             );
         }
         if let Some(r) = s.radius {
-            cx.range(
-                format!("{b}/radius"),
-                "strand radius",
-                r as f64,
-                0.000001,
-                0.01,
-            );
+            cx.range32(format!("{b}/radius"), "strand radius", r, 0.000001, 0.01);
         }
         if let Some(m) = s.melanin {
-            cx.range(format!("{b}/melanin"), "strand melanin", m as f64, 0.0, 1.0);
+            cx.range32(format!("{b}/melanin"), "strand melanin", m, 0.0, 1.0);
         }
     }
     if let Err(e) = h.resolve() {
@@ -5828,6 +5834,21 @@ mod face_tests {
         assert!(fixed(bad.clone(), both)
             .iter()
             .all(|x| x.code != "face_layers_conflict"));
+    }
+
+    #[test]
+    fn face_layer_bounds_are_inclusive() {
+        for m in [
+            json!({"eye": {"iris": {"radius": 0.01, "limbus": 0.5}, "cornea": {"roughness": 0.01}, "lid": {"occlusion": 0.8}}}),
+            json!({"tear": {"f0": 0.2, "fade": 0.5, "roughness": 0.01}}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let over = human(json!({"m": {"tear": {"f0": 0.21}}}), json!({"sphere": {}}));
+        let i = issues(&over);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert!(fixed(over, &i[0]).is_empty());
     }
 
     #[test]
