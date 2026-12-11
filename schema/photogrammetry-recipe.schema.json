@@ -111,6 +111,140 @@
       ],
       "type": "string"
     },
+    "EvalParams": {
+      "additionalProperties": false,
+      "description": "Quality check thresholds. Each check in `eval/report.json` names the\nvalue it measured and the threshold below.",
+      "properties": {
+        "matched_tolerance": {
+          "default": 4.0,
+          "description": "How much exposure matching relaxes the two limits above. Default 4.",
+          "format": "double",
+          "maximum": 16.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "max_clipped": {
+          "default": 0.02,
+          "description": "Most of a view's visible skin that may be clipped white or crushed\nblack. Default 0.02.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_exposure_stops": {
+          "default": 0.25,
+          "description": "Largest exposure difference from the reference view, in stops.\nDefault 0.25 (times `matched_tolerance` while `bake.exposure_match`\nis on).",
+          "format": "double",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_holes": {
+          "default": 0,
+          "description": "Most black texels inside the UV layout (plus non-finite bake\nstatistics). Default 0.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_seam_ratio": {
+          "default": 1.6,
+          "description": "Largest ratio of the albedo's mean luminance step across a view\nboundary to its step inside one view. Default 1.6.",
+          "format": "double",
+          "maximum": 100.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "max_shading_stops": {
+          "default": 0.5,
+          "description": "Largest directional shading on the skin: stops of brightness per\nunit of surface normal, from a least-squares fit. Delit views are\nnear 0. Default 0.5.",
+          "format": "double",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_shadowed": {
+          "default": 0.05,
+          "description": "Most of a view's skin that may sit a stop or more below the\nshading fit (cast shadows). Default 0.05.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_white_balance_stops": {
+          "default": 0.12,
+          "description": "Largest red/green or blue/green difference from the reference\nview, in stops. Default 0.12 (times `matched_tolerance` while\n`bake.exposure_match` is on).",
+          "format": "double",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_coverage": {
+          "default": 0.5,
+          "description": "Least share of the whole UV layout some view sees. Default 0.5.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_expression_delta": {
+          "default": 0.01,
+          "description": "Least mean change of luminance (relative) between an expression\nimage and its neutral view inside the expression's regions.\nDefault 0.01.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_face_coverage": {
+          "default": 0.99,
+          "description": "Least share of the front of the face some view sees. Default 0.99.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_lip_overlap": {
+          "default": 0.3,
+          "description": "Least overlap (intersection over union) of the lip mask with the\nlandmark lip prior. Default 0.3.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_pixels_per_texel": {
+          "default": 0.2,
+          "description": "Least image pixels per map texel across the face. Default 0.2.",
+          "format": "double",
+          "maximum": 16.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_pore_energy": {
+          "default": 0.004,
+          "description": "Least high-frequency energy (RMS of the high-passed normal tilt) in\nthe detail normal over cheeks, forehead, nose and chin.\nDefault 0.004.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_relative_sharpness": {
+          "default": 0.5,
+          "description": "Least sharpness (mean Laplacian over mean luminance) relative to the\nmedian neutral view; an expression image is compared to its neutral\nview. Default 0.5.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_wrinkle_snr": {
+          "default": 1.5,
+          "description": "Least ratio of the raw relief change inside an expression's regions\nto the change outside them. Default 1.5.",
+          "format": "double",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "ExpressionSpec": {
       "additionalProperties": false,
       "description": "A peak expression.",
@@ -420,6 +554,21 @@
         }
       ]
     },
+    "RefineParams": {
+      "additionalProperties": false,
+      "description": "The bounded refine loop.",
+      "properties": {
+        "max_iterations": {
+          "default": 4,
+          "description": "Most evaluate, decide, correct iterations before the loop stops\nunaccepted. Default 4.",
+          "format": "uint32",
+          "maximum": 32,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "Region": {
       "description": "A named face region.",
       "oneOf": [
@@ -651,6 +800,14 @@
           "minimum": 0.01,
           "type": "number"
         },
+        "mask_gain": {
+          "default": 1.0,
+          "description": "Scales the region masks the deltas are kept in (clamped to 1), so\nvalues above 1 keep more of each region's soft edge. Default 1.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.25,
+          "type": "number"
+        },
         "noise_floor": {
           "default": 0.004000000189989805,
           "description": "Relief changes below this are noise and dropped. Default 0.004.",
@@ -688,6 +845,28 @@
         "poisson_screen": 0.05000000074505806
       },
       "description": "Multi-view projection and blending."
+    },
+    "eval": {
+      "$ref": "#/$defs/EvalParams",
+      "default": {
+        "matched_tolerance": 4.0,
+        "max_clipped": 0.02,
+        "max_exposure_stops": 0.25,
+        "max_holes": 0,
+        "max_seam_ratio": 1.6,
+        "max_shading_stops": 0.5,
+        "max_shadowed": 0.05,
+        "max_white_balance_stops": 0.12,
+        "min_coverage": 0.5,
+        "min_expression_delta": 0.01,
+        "min_face_coverage": 0.99,
+        "min_lip_overlap": 0.3,
+        "min_pixels_per_texel": 0.2,
+        "min_pore_energy": 0.004,
+        "min_relative_sharpness": 0.5,
+        "min_wrinkle_snr": 1.5
+      },
+      "description": "Thresholds of the quality checks every run writes to\n`eval/report.json`."
     },
     "expressions": {
       "description": "Peak expressions, each photographed from one or more of the views'\ncameras, turned into wrinkle maps driven by ARKit blendshapes.",
@@ -735,6 +914,13 @@
       },
       "description": "Where the view images come from. Default: files next to the recipe."
     },
+    "refine": {
+      "$ref": "#/$defs/RefineParams",
+      "default": {
+        "max_iterations": 4
+      },
+      "description": "The evaluate, decide, correct loop of `motion-sdk photogrammetry\nrefine`."
+    },
     "resolution": {
       "$ref": "#/$defs/Resolution",
       "default": 2048,
@@ -759,6 +945,7 @@
       "default": {
         "albedo_floor": 0.004000000189989805,
         "albedo_range": 0.25,
+        "mask_gain": 1.0,
         "noise_floor": 0.004000000189989805,
         "normal_strength": 8.0
       },

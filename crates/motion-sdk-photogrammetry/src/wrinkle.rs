@@ -66,7 +66,8 @@ pub fn extract(inp: &Input) -> Output {
     let mut keep = vec![0.0f32; n];
     uv_surfaces(inp.neutral_mesh, res, |i, p, nrm| {
         let m = inp.frame.masks(p, nrm);
-        keep[i] = inp.regions.iter().map(|r| m.get(*r)).fold(0.0, f32::max);
+        let k = inp.regions.iter().map(|r| m.get(*r)).fold(0.0, f32::max);
+        keep[i] = (k * inp.params.mask_gain).min(1.0);
     });
 
     // Exposure of the expression matched to the neutral outside the kept
@@ -109,6 +110,7 @@ pub fn extract(inp: &Input) -> Output {
     let floor = inp.params.noise_floor;
     let mut dh = vec![0.0f32; n];
     let mut outside = (0.0f64, 0u64);
+    let mut inside = (0.0f64, 0u64);
     for i in 0..n {
         if !ov[i] {
             continue;
@@ -117,6 +119,9 @@ pub fn extract(inp: &Input) -> Output {
         if keep[i] < 0.05 {
             outside.0 += d.abs() as f64;
             outside.1 += 1;
+        } else if keep[i] > 0.5 {
+            inside.0 += d.abs() as f64;
+            inside.1 += 1;
         }
         let soft = d.signum() * (d.abs() - floor).max(0.0);
         dh[i] = soft * keep[i];
@@ -177,11 +182,13 @@ pub fn extract(inp: &Input) -> Output {
     }
     let overlap = ov.iter().filter(|b| **b).count();
     let max_abs = dh.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let mean = |(sum, count): (f64, u64)| if count > 0 { sum / count as f64 } else { 0.0 };
     let stats = json!({
         "overlap_texels": overlap,
         "exposure_gain": gain,
         "max_relief_delta": max_abs,
-        "outside_relief_delta": if outside.1 > 0 { outside.0 / outside.1 as f64 } else { 0.0 },
+        "inside_relief_delta": mean(inside),
+        "outside_relief_delta": mean(outside),
         "albedo_delta_sum": albedo_energy,
         "region_relief_delta": Value::Object(energy),
     });

@@ -52,6 +52,14 @@ pub struct Recipe {
     /// Where and what to write.
     #[serde(default)]
     pub output: OutputSpec,
+    /// Thresholds of the quality checks every run writes to
+    /// `eval/report.json`.
+    #[serde(default)]
+    pub eval: EvalParams,
+    /// The evaluate, decide, correct loop of `motion-sdk photogrammetry
+    /// refine`.
+    #[serde(default)]
+    pub refine: RefineParams,
 }
 
 fn default_name() -> String {
@@ -537,6 +545,10 @@ pub struct WrinkleParams {
     /// Albedo changes below this are dropped. Default 0.004.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub albedo_floor: f32,
+    /// Scales the region masks the deltas are kept in (clamped to 1), so
+    /// values above 1 keep more of each region's soft edge. Default 1.
+    #[schemars(range(min = 0.25, max = 4.0))]
+    pub mask_gain: f32,
 }
 
 impl Default for WrinkleParams {
@@ -546,7 +558,119 @@ impl Default for WrinkleParams {
             noise_floor: 0.004,
             albedo_range: 0.25,
             albedo_floor: 0.004,
+            mask_gain: 1.0,
         }
+    }
+}
+
+/// Quality check thresholds. Each check in `eval/report.json` names the
+/// value it measured and the threshold below.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct EvalParams {
+    /// Most of a view's visible skin that may be clipped white or crushed
+    /// black. Default 0.02.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub max_clipped: f64,
+    /// Largest exposure difference from the reference view, in stops.
+    /// Default 0.25 (times `matched_tolerance` while `bake.exposure_match`
+    /// is on).
+    #[schemars(range(min = 0.0, max = 8.0))]
+    pub max_exposure_stops: f64,
+    /// Largest red/green or blue/green difference from the reference
+    /// view, in stops. Default 0.12 (times `matched_tolerance` while
+    /// `bake.exposure_match` is on).
+    #[schemars(range(min = 0.0, max = 8.0))]
+    pub max_white_balance_stops: f64,
+    /// How much exposure matching relaxes the two limits above. Default 4.
+    #[schemars(range(min = 1.0, max = 16.0))]
+    pub matched_tolerance: f64,
+    /// Largest directional shading on the skin: stops of brightness per
+    /// unit of surface normal, from a least-squares fit. Delit views are
+    /// near 0. Default 0.5.
+    #[schemars(range(min = 0.0, max = 8.0))]
+    pub max_shading_stops: f64,
+    /// Most of a view's skin that may sit a stop or more below the
+    /// shading fit (cast shadows). Default 0.05.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub max_shadowed: f64,
+    /// Least sharpness (mean Laplacian over mean luminance) relative to the
+    /// median neutral view; an expression image is compared to its neutral
+    /// view. Default 0.5.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub min_relative_sharpness: f64,
+    /// Least image pixels per map texel across the face. Default 0.2.
+    #[schemars(range(min = 0.0, max = 16.0))]
+    pub min_pixels_per_texel: f64,
+    /// Least mean change of luminance (relative) between an expression
+    /// image and its neutral view inside the expression's regions.
+    /// Default 0.01.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub min_expression_delta: f64,
+    /// Least share of the front of the face some view sees. Default 0.99.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub min_face_coverage: f64,
+    /// Least share of the whole UV layout some view sees. Default 0.5.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub min_coverage: f64,
+    /// Most black texels inside the UV layout (plus non-finite bake
+    /// statistics). Default 0.
+    pub max_holes: u64,
+    /// Largest ratio of the albedo's mean luminance step across a view
+    /// boundary to its step inside one view. Default 1.6.
+    #[schemars(range(min = 1.0, max = 100.0))]
+    pub max_seam_ratio: f64,
+    /// Least high-frequency energy (RMS of the high-passed normal tilt) in
+    /// the detail normal over cheeks, forehead, nose and chin.
+    /// Default 0.004.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub min_pore_energy: f64,
+    /// Least overlap (intersection over union) of the lip mask with the
+    /// landmark lip prior. Default 0.3.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub min_lip_overlap: f64,
+    /// Least ratio of the raw relief change inside an expression's regions
+    /// to the change outside them. Default 1.5.
+    #[schemars(range(min = 0.0, max = 1000.0))]
+    pub min_wrinkle_snr: f64,
+}
+
+impl Default for EvalParams {
+    fn default() -> Self {
+        Self {
+            max_clipped: 0.02,
+            max_exposure_stops: 0.25,
+            max_white_balance_stops: 0.12,
+            matched_tolerance: 4.0,
+            max_shading_stops: 0.5,
+            max_shadowed: 0.05,
+            min_relative_sharpness: 0.5,
+            min_pixels_per_texel: 0.2,
+            min_expression_delta: 0.01,
+            min_face_coverage: 0.99,
+            min_coverage: 0.5,
+            max_holes: 0,
+            max_seam_ratio: 1.6,
+            min_pore_energy: 0.004,
+            min_lip_overlap: 0.3,
+            min_wrinkle_snr: 1.5,
+        }
+    }
+}
+
+/// The bounded refine loop.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct RefineParams {
+    /// Most evaluate, decide, correct iterations before the loop stops
+    /// unaccepted. Default 4.
+    #[schemars(range(min = 1, max = 32))]
+    pub max_iterations: u32,
+}
+
+impl Default for RefineParams {
+    fn default() -> Self {
+        Self { max_iterations: 4 }
     }
 }
 
@@ -993,7 +1117,109 @@ impl Recipe {
                 }
             }
         }
+        for (path, v, lo, hi) in self.ranges() {
+            if !v.is_finite() || v < lo || v > hi {
+                let fixed = if v.is_finite() { v.clamp(lo, hi) } else { lo };
+                let value = if path.ends_with("_iterations") {
+                    serde_json::json!(fixed as u64)
+                } else {
+                    serde_json::json!(fixed)
+                };
+                err(
+                    &mut out,
+                    "out_of_range",
+                    path.into(),
+                    format!("{v} is outside {lo} to {hi}"),
+                    replace(path, value),
+                );
+            }
+        }
         out
+    }
+
+    /// Every bounded number: `(pointer, value, min, max)`.
+    fn ranges(&self) -> Vec<(&'static str, f64, f64, f64)> {
+        let (b, m, w, e) = (&self.bake, &self.maps, &self.wrinkles, &self.eval);
+        vec![
+            ("/bake/falloff_power", b.falloff_power, 0.5, 32.0),
+            ("/bake/feather", b.feather, 0.0, 0.25),
+            (
+                "/bake/poisson_iterations",
+                b.poisson_iterations as f64,
+                1.0,
+                2000.0,
+            ),
+            (
+                "/bake/poisson_screen",
+                b.poisson_screen as f64,
+                0.0001,
+                10.0,
+            ),
+            ("/bake/depth_bias", b.depth_bias, 0.0, 1.0),
+            ("/maps/detail_strength", m.detail_strength as f64, 0.0, 10.0),
+            (
+                "/maps/normal_strength",
+                m.normal_strength as f64,
+                0.0,
+                100.0,
+            ),
+            ("/maps/pore_strength", m.pore_strength as f64, 0.0, 4.0),
+            ("/maps/pore_size", m.pore_size as f64, 0.25, 4.0),
+            ("/maps/lip_creases", m.lip_creases as f64, 0.0, 4.0),
+            ("/maps/micro_roughness", m.micro_roughness as f64, 0.0, 4.0),
+            ("/maps/thickness_depth", m.thickness_depth, 0.05, 4.0),
+            (
+                "/wrinkles/normal_strength",
+                w.normal_strength as f64,
+                0.0,
+                100.0,
+            ),
+            ("/wrinkles/noise_floor", w.noise_floor as f64, 0.0, 1.0),
+            ("/wrinkles/albedo_range", w.albedo_range as f64, 0.01, 1.0),
+            ("/wrinkles/albedo_floor", w.albedo_floor as f64, 0.0, 1.0),
+            ("/wrinkles/mask_gain", w.mask_gain as f64, 0.25, 4.0),
+            ("/eval/max_clipped", e.max_clipped, 0.0, 1.0),
+            ("/eval/max_exposure_stops", e.max_exposure_stops, 0.0, 8.0),
+            (
+                "/eval/max_white_balance_stops",
+                e.max_white_balance_stops,
+                0.0,
+                8.0,
+            ),
+            ("/eval/matched_tolerance", e.matched_tolerance, 1.0, 16.0),
+            ("/eval/max_shading_stops", e.max_shading_stops, 0.0, 8.0),
+            ("/eval/max_shadowed", e.max_shadowed, 0.0, 1.0),
+            (
+                "/eval/min_relative_sharpness",
+                e.min_relative_sharpness,
+                0.0,
+                1.0,
+            ),
+            (
+                "/eval/min_pixels_per_texel",
+                e.min_pixels_per_texel,
+                0.0,
+                16.0,
+            ),
+            (
+                "/eval/min_expression_delta",
+                e.min_expression_delta,
+                0.0,
+                1.0,
+            ),
+            ("/eval/min_face_coverage", e.min_face_coverage, 0.0, 1.0),
+            ("/eval/min_coverage", e.min_coverage, 0.0, 1.0),
+            ("/eval/max_seam_ratio", e.max_seam_ratio, 1.0, 100.0),
+            ("/eval/min_pore_energy", e.min_pore_energy, 0.0, 1.0),
+            ("/eval/min_lip_overlap", e.min_lip_overlap, 0.0, 1.0),
+            ("/eval/min_wrinkle_snr", e.min_wrinkle_snr, 0.0, 1000.0),
+            (
+                "/refine/max_iterations",
+                self.refine.max_iterations as f64,
+                1.0,
+                32.0,
+            ),
+        ]
     }
 
     /// The index of the exposure reference view.
@@ -1057,6 +1283,25 @@ mod tests {
         let v = find("unknown_view");
         assert_eq!(v.path, "/expressions/0/view");
         assert!(v.suggested_fix.contains("\"front\""));
+    }
+
+    #[test]
+    fn out_of_range_numbers_get_clamped() {
+        let text = minimal().replacen(
+            '{',
+            r#"{ "bake": { "feather": 0.9 }, "refine": { "max_iterations": 0 },"#,
+            1,
+        );
+        let issues = parse(&text).unwrap().check();
+        let find = |path: &str| issues.iter().find(|i| i.path == path).unwrap();
+        assert_eq!(find("/bake/feather").code, "out_of_range");
+        assert_eq!(
+            find("/bake/feather").suggested_fix,
+            r#"[{"op":"replace","path":"/bake/feather","value":0.25}]"#
+        );
+        assert!(find("/refine/max_iterations")
+            .suggested_fix
+            .contains(r#""value":1}"#));
     }
 
     #[test]
