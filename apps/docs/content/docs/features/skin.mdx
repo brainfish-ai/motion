@@ -1,0 +1,111 @@
+---
+title: Skin
+description: Human skin, lips and mouths for realistic heads - scattering, pores, wet lips, a mouth that darkens inside, and wrinkles that come with expressions.
+---
+
+`skin` on a material shades it as human skin. Light spreads under the surface, so the edge between light and shadow softens and turns red, and thin parts like the ears glow when lit from behind. Pores and fine lines break up the highlights, the forehead, nose and chin shine more than the cheeks, and a sharper second highlight sits on the skin's oil. The same material covers the lips, with a wet layer, fine vertical creases and a rolled edge, and the inside of the mouth: teeth with translucent enamel, gums and tongue, darker the deeper they are. Wrinkles on the forehead, around the eyes and from nose to mouth deepen with the blend shapes that raise the brows, squint and smile.
+
+<figure className="my-6">
+  <div className="overflow-hidden border border-border bg-black">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img
+      src="/renders/skin.jpg"
+      alt="The Rocketbox head three times: with plain textured shading, with skin, and with skin while smiling with raised brows"
+      className="mx-auto block h-auto w-full"
+      loading="lazy"
+    />
+  </div>
+  <figcaption className="text-[13px] text-subtle">
+    The realistic face before skin shading (the scan's textures and a warm sheen), with `skin`, and with `skin` while smiling with raised brows and a squint.{" "}
+    <a href="https://github.com/brainfish-ai/motion/blob/main/examples/ts/face-realistic.ts"><code>examples/ts/face-realistic.ts</code></a>
+  </figcaption>
+</figure>
+
+Skin is native only, in the `face` feature, like [faces](/docs/features/faces): the CLI, exports and `motion-sdk verify` have it, and the browser bundles don't, so they stay the same size. A browser validator doesn't know the `skin` field. Validate skin scenes with `motion-sdk validate`.
+
+`"skin": {}` works on its own, on any lit physically based material:
+
+```json
+{
+  "materials": {
+    "face": { "color": "#e0ac90", "roughness": 0.5, "skin": {} }
+  },
+  "nodes": {
+    "head": { "mesh": { "geometry": { "sphere": { "radius": 0.1 } }, "material": "face" } }
+  }
+}
+```
+
+Without maps every part of the surface is skin: it scatters and has pores, with no lips, mouth or wrinkles. A head gets those from four maps in its UVs.
+
+## Maps
+
+| Map | Red | Green | Blue | Alpha |
+| --- | --- | --- | --- | --- |
+| `regions` | lips | oily skin | tooth enamel | depth inside the mouth (1 is the throat) |
+| `shape` | flesh thickness (1 is `thickness` mm) | curvature (1 is a 1 cm radius) | where light scatters (0 on eyes) | where pores show |
+| `wrinkles.map` | normal map of the creases, same convention as `normal_map` | | | |
+| `wrinkles.mask` | forehead | crow's feet | nose to mouth | |
+
+`skinMaps` in `@motion-sdk/scene/kits` bakes all four from a head mesh with ARKit-named blend shapes. The mesh tells it where everything is, with no scan or hand painting. The lips are what `mouthPucker`, `mouthFunnel` and the lip rolls move. The eyes are the parts the blinking lids close over. The tongue is what `tongueOut` moves, and the teeth are the brightest of the other parts inside the mouth. Thickness is measured by casting rays inward through the head. Where wrinkles show comes from how much each group of blend shapes squashes the skin, and the creases themselves are generated. It also returns the lip direction and the pore and crease scales that fit the head's UVs, and, given the colour map, repaints the teeth, gums and tongue:
+
+```ts title="bake.ts"
+import { glbMesh, skinMaps } from "@motion-sdk/scene/kits";
+import { pngRgba } from "@motion-sdk/scene/model";
+
+const head = glbMesh(new Uint8Array(readFileSync("head.glb")), "Head");
+const maps = skinMaps(head, { up: [0, 0, 1], front: [0, -1, 0], size: 1024, wrinkleSize: 2048 });
+writeFileSync("skin_regions.png", pngRgba(1024, 1024, maps.regions.data));
+// ... shape, wrinkles and mask the same way
+console.log(maps.lips, maps.pores); // { angle, crease_scale }, { scale }
+```
+
+`examples/face/rocketbox/skin.ts` is the full version for the realistic face, colour repaint included.
+
+## Scattering
+
+Scattering is pre-integrated: the renderer looks up how much light a curved patch of skin returns, for each of red, green and blue, from the angle to the light and the curvature (`shape` green, or estimated from the mesh without it). Red light travels furthest under the skin, so a tight curve such as the nose's wing or a lip edge goes warm where it turns from the light, and red, green and blue also each see the bumps of the normal map at their own blur. Shadow edges are softened and reddened the same way. `scatter` scales all of it (0 is plain diffuse), and `radius` scales the distance light travels, so a small or stylised head can read like skin too.
+
+`translucency` lets light through from behind where the flesh is thin: `thickness` millimetres times `shape` red. Ears are 3 to 5 mm, a cheek 20 or more. `color` is the light that comes out.
+
+## Pores and highlights
+
+`pores` is a tiling layer of pores and fine lines over the normal map, generated by the renderer and the same on every machine. `scale` is tiles per UV unit, with 32 by 32 pores per tile, and `shape` alpha says where they show. Where pores get smaller than a pixel they fade from the normal into a rougher highlight, so they don't shimmer.
+
+Skin has two specular lobes: the broad one at the material's `roughness` and a sharper one, weighted by `gloss`, for the oil film. `oil` multiplies the roughness where `regions` green is 1 (forehead, nose, chin) and `matte` where it is 0 (cheeks).
+
+## Lips
+
+Where `regions` red is set, `lips.roughness` replaces the material's and `lips.wet` adds a thin wet film with water's Fresnel and a highlight of its own. `lips.creases` are fine vertical creases, `crease_scale` per UV unit across the mouth, running across `angle` (the mouth line's direction in UV space, in degrees). `lips.edge` raises a rim where lip meets skin.
+
+## Mouth
+
+Inside the mouth (`regions` alpha) light falls off with depth, at `mouth.depth`, rather than turning flat black. It also depends on how far open the mouth is: `mouth.open` lists the blend shapes that open it (`jawOpen` by default). Nearly shut, only light through the gap between the lips gets in. The gums and tongue are wet like the lips. Teeth (`regions` blue) have a smoother surface and enamel edges that pass light, `mouth.enamel`, when the mouth is open. The tongue moves with the model's own blend shapes: lip sync can raise it for T, D, N and L through `lipsync.shapes` (see [faces](/docs/features/faces)).
+
+## Wrinkles
+
+`wrinkles.map` holds the creases as a normal map and `wrinkles.mask` says which group each belongs to. Each group deepens with the summed weights of its blend shapes: `brow` (`browInnerUp`, `browOuterUp*`) for the forehead, `squint` (`eyeSquint*`, `cheekSquint*`) for crow's feet, and `smile` (`mouthSmile*`) for the folds from nose to mouth. The weights come from wherever the morph weights do: lip sync, `face`, keyed `model.morph` or a live override. With a neutral face the creases are gone. `strength` scales them all.
+
+```jsonc
+"skin": {
+  "regions": { "texture": "skin_regions" },
+  "shape": { "texture": "skin_shape" },
+  "pores": { "scale": 26 },
+  "lips": { "angle": 0.4, "crease_scale": 472 },
+  "wrinkles": { "map": { "texture": "skin_wrinkles" }, "mask": { "texture": "skin_mask" } }
+}
+```
+
+## Measured
+
+`crates/motion-sdk-render/tests/skin_face.rs` renders the realistic face before skin shading and with it, held in an expression, and with each part turned off in turn, and checks that each part does what it should. Scattering warms the skin on the shadow side, pores add fine detail, the wet lips have a brighter highlight, the open mouth is darker inside, and wrinkles add creases with the expression and change no pixel on a neutral face. `MOTION_SDK_SKIN_EVAL=<dir>` writes the 1080p frames and `eval.json`; [`examples/face/SKIN.md`](https://github.com/brainfish-ai/motion/blob/main/examples/face/SKIN.md) has the numbers.
+
+Validation warns when `skin` is on a material it can't shade (unlit, flat, toon or water), and when `wrinkles` has no `map`. Each warning comes with a patch that removes the field.
+
+## Reference
+
+<SchemaTable def="SkinMaterial" />
+<SchemaTable def="Pores" />
+<SchemaTable def="Lips" />
+<SchemaTable def="Mouth" />
+<SchemaTable def="Wrinkles" />

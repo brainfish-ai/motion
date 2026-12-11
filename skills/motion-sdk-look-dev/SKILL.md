@@ -46,6 +46,7 @@ Start from a preset: `matte_clay`, `glossy_plastic`, `chrome`, `brushed_metal`, 
 - Stylised: `"shading": "flat"` for low-poly, `"toon"` with `"bands": 3`. `"outline": {"color": "#111", "width": 0.04}` works best on convex shapes.
 - Dirt and wear: `"surface": {"pattern": "rust", "color": "#8a4a2a", "scale": 0.2}`. Patterns are `noise`, `gravel`, `rock`, `rust` and `stucco`. They need no UVs.
 - Flat colour for 2D: `"unlit": true`.
+- Human skin (native renders): `"skin": {}` on a lit material scatters light under the surface and adds pores and an oily second highlight. On a head with ARKit blend shapes, bake its `regions`, `shape` and wrinkle maps with `skinMaps` (`@motion-sdk/scene/kits`) for wet lips with creases, a mouth that darkens inside and wrinkles that come with smiles and raised brows. See [Skin](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/skin.mdx).
 
 ## Worked Example: Neon Night
 
@@ -138,7 +139,7 @@ Turn 360° equirectangular photos with depth into immersive VR with true stereo 
 
 ## Docs
 
-- [Materials](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/materials.mdx), [Textures](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/textures.mdx), [Lighting](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/lighting.mdx)
+- [Materials](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/materials.mdx), [Skin](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/skin.mdx), [Textures](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/textures.mdx), [Lighting](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/lighting.mdx)
 - [Sky](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/sky.mdx), [Fog](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/fog.mdx), [Water](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/water.mdx), [Terrain](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/terrain.mdx), [Scatter](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/scatter.mdx)
 - [Post Effects](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/post.mdx)
 - [VR Panoramas](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/vr-panoramas.mdx)
