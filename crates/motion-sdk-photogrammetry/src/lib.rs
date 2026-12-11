@@ -32,6 +32,7 @@
 pub mod arkit;
 pub mod bake;
 pub mod camera;
+pub mod decide;
 pub mod eval;
 pub mod fixture;
 pub mod image;
@@ -149,6 +150,22 @@ pub fn schemas() -> Vec<(&'static str, serde_json::Value)> {
                 "photogrammetry-eval.schema.json",
                 "Motion SDK Photogrammetry Quality Report",
                 "Quality checks of a photogrammetry run (`eval/report.json`): each measured value, its threshold and the view or stage it is about",
+            ),
+        ),
+        (
+            "photogrammetry-judge-input.schema.json",
+            generate::<decide::JudgeInput>(
+                "photogrammetry-judge-input.schema.json",
+                "Motion SDK Photogrammetry Judge Input",
+                "What `motion-sdk photogrammetry refine --agent` writes to the judge's stdin after each iteration",
+            ),
+        ),
+        (
+            "photogrammetry-decision.schema.json",
+            generate::<decide::Decision>(
+                "photogrammetry-decision.schema.json",
+                "Motion SDK Photogrammetry Decision",
+                "A judge's answer on stdout: accept, regenerate views, tune a stage or abort, with a rationale",
             ),
         ),
     ]
