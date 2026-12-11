@@ -142,9 +142,29 @@
       },
       "normal_scale": 0.8,
       "roughness": 1,
-      "sheen": 0.25,
-      "sheen_color": "#ff9a86",
-      "sheen_roughness": 0.6,
+      "skin": {
+        "lips": {
+          "angle": 0.4,
+          "crease_scale": 472
+        },
+        "pores": {
+          "scale": 26
+        },
+        "regions": {
+          "texture": "skin_regions"
+        },
+        "shape": {
+          "texture": "skin_shape"
+        },
+        "wrinkles": {
+          "map": {
+            "texture": "skin_wrinkles"
+          },
+          "mask": {
+            "texture": "skin_mask"
+          }
+        }
+      },
       "specular": 0.45
     }
   },
@@ -1186,13 +1206,27 @@
       "src": "face/rocketbox/hair_color.jpg"
     },
     "head_color": {
-      "src": "face/rocketbox/head_color.jpg"
+      "size": 2048,
+      "src": "face/rocketbox/skin_color.jpg"
     },
     "head_normal": {
       "src": "face/rocketbox/head_normal.jpg"
     },
     "head_rough": {
       "src": "face/rocketbox/head_roughness.jpg"
+    },
+    "skin_mask": {
+      "src": "face/rocketbox/skin_mask.png"
+    },
+    "skin_regions": {
+      "src": "face/rocketbox/skin_regions.png"
+    },
+    "skin_shape": {
+      "src": "face/rocketbox/skin_shape.png"
+    },
+    "skin_wrinkles": {
+      "size": 2048,
+      "src": "face/rocketbox/skin_wrinkles.png"
     }
   },
   "timeline": {
