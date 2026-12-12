@@ -67,7 +67,7 @@ Creates a player for a typed `Scene` object (see [TypeScript SDK](/docs/concepts
 | `machineStates()` | The current state of each machine, such as `{ cta: "hover" }`. |
 | `nodeIndex(id)` | The index of a node for `setTransforms`, or `-1`. Ids are expanded ids, such as `"car.3"`. Look them up again after a structural patch. |
 | `setTransforms(records, count?)` | Set node transforms directly. See [Runtime Overrides](#runtime-overrides). |
-| `setMorphWeights(id, weights)` | Set morph target (shape key) weights on a node's glTF model every frame, by name or index: `{ smile: 0.8 }`. A `null` weight clears one target and `null` clears them all. Returns `false` when the node is missing or the bundle has no models. See [Morph Targets](/docs/features/models#morph-targets-shape-keys). |
+| `setMorphWeights(id, weights)` | Set morph target (shape key) weights on a node's glTF model every frame, by name or index: `{ smile: 0.8 }`. A `null` weight clears one target and `null` clears them all. Returns `false` when the node is missing or the bundle has no models. See [Morph Targets](/docs/features/models#morph-targets). |
 | `setCamera(position, target?, fov?)` | Place the camera directly, replacing the scene camera, moves and shots. `null` restores the scene camera. |
 | `adapter()` | The adapter and backend, such as `"NVIDIA ... (BrowserWebGpu)"`. |
 | `lastError()` | The last rejected patch or message. |

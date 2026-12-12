@@ -1,0 +1,128 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/candle",
+  "name": "Candle",
+  "category": "fx",
+  "kind": "model",
+  "description": "Single pillar candle on a brass dish with a glowing flame and a small warm point light.",
+  "tags": [
+    "candle",
+    "flame",
+    "light",
+    "practical light",
+    "wax",
+    "warm",
+    "interior",
+    "night"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "candle",
+      "seed": 0,
+      "params": {
+        "holder": "dish"
+      }
+    }
+  },
+  "build": {
+    "sha256": "a8436beeacda1b2f111c90c78b6fe37cb3c5c584cf21776f961be31939e911bf",
+    "bytes": 21336,
+    "pivot": "ground_center",
+    "size": [
+      0.143,
+      0.215,
+      0.143
+    ],
+    "bounds": {
+      "min": [
+        -0.071,
+        0.0,
+        -0.071
+      ],
+      "max": [
+        0.071,
+        0.215,
+        0.071
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 574,
+        "vertices": 702,
+        "bytes": 21336,
+        "sha256": "a8436beeacda1b2f111c90c78b6fe37cb3c5c584cf21776f961be31939e911bf"
+      },
+      {
+        "level": 1,
+        "triangles": 302,
+        "vertices": 430,
+        "bytes": 14252,
+        "sha256": "068ca7bae9439ee5d7888bbe1e5b7ee0ad67f79037dbe24578b2a27afba0b55f"
+      }
+    ],
+    "materials": {
+      "flame": {
+        "material": {
+          "color": "#fff2c8",
+          "emissive": "#ffb347",
+          "emissive_intensity": 6.0,
+          "roughness": 0.4
+        }
+      },
+      "holder": {
+        "material": {
+          "color": "#a8834a",
+          "metalness": 0.85,
+          "roughness": 0.35
+        }
+      },
+      "wax": {
+        "tint": true,
+        "material": {
+          "color": "#f3ead8",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "wick": {
+        "material": {
+          "color": "#1a1612",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffae55",
+          "intensity": 0.9,
+          "position": [
+            0.0,
+            0.202,
+            0.0
+          ],
+          "range": 4.0
+        }
+      }
+    ],
+    "params": {
+      "color": "#f3ead8",
+      "count": 1,
+      "height": 0.16,
+      "holder": "dish",
+      "intensity": 0.9,
+      "light": "#ffae55",
+      "radius": 0.025
+    },
+    "thumbnail": {
+      "file": "candle.png",
+      "sha256": "85bf924d15bf2e58e89f79c129a227ef2638229b0ae48a8be4a8fb69b324b39a",
+      "key": "149d5a3676a26d79af39741622902d0f40f35cc5708230b606f6383c641db4f2"
+    }
+  }
+}

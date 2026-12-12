@@ -98,7 +98,7 @@ For rain, snow or mist over a whole set, put `weather` on a node instead of tuni
 ```
 
 - `intensity` 0..2 (drizzle to storm), `wind` in m/s, `area` `[x, z]` in metres, `height` to fall from (or the mist's depth).
-- `wet` darkens and lacquers the materials of the meshes under the weather node's parent. Unlit, water and glass materials stay as they are.
+- `wet` soaks the meshes under the weather node's parent (or `wet_target`): surfaces facing the sky darken, gloss over and lose their bumps, walls stay dry, and asphalt or stone `puddles` stand only once wet. Unlit, water and glass materials stay as they are.
 - Weather follows a shot's time remap: slow motion slows the rain, and a freeze frame hangs it in the air.
 
 ## Checks

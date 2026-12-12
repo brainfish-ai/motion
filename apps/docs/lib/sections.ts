@@ -9,8 +9,13 @@ export const sections = [
   { id: "agents", title: "Agents", href: "/docs/agents" },
 ] as const
 
-// Header-only links that are not docs sections (no sidebar).
-export const extraNav = [{ id: "demos", title: "Demos", href: "/demos" }, { id: "prompts", title: "Prompts", href: "/prompts" }] as const
+// Header-only links that are not docs sections (no sidebar). /assets carries
+// the whole library index, so pages don't prefetch it in the background.
+export const extraNav = [
+  { id: "demos", title: "Demos", href: "/demos" },
+  { id: "prompts", title: "Prompts", href: "/prompts" },
+  { id: "assets", title: "Assets", href: "/assets", prefetch: false },
+] as const
 
 export type Section = (typeof sections)[number]["id"]
 

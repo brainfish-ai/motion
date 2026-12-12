@@ -1,4 +1,13 @@
 {
+  "asset_with_content": {
+    "description": "A node with an `asset` also has its own `mesh`, `text`, `particles`, `splats` or `use`. The asset's parts become the node's children, so put other content on a separate node.",
+    "message": "a node with an `asset` gets the asset's parts as children, so it cannot also have `mesh`, `text`, `particles`, `splats` or `use`",
+    "mode": "final",
+    "path": "/nodes/bench/asset",
+    "scene": "{\"nodes\": {\"bench\": {\"asset\": \"street/bench-park\", \"mesh\": {\"geometry\": {\"box\": {}}}}}}",
+    "severity": "error",
+    "suggested_fix": "move the asset to a child node with \"parent\": \"<this id>\", or remove the other content"
+  },
   "bands_ignored": {
     "description": "`bands` only applies to toon shading.",
     "message": "`bands` only affects `toon` shading",
@@ -143,6 +152,15 @@
     "severity": "error",
     "suggested_fix": "swap the corners or widen the block"
   },
+  "finish_option_ignored": {
+    "description": "A finish option that the finish cannot use: puddles on anything but asphalt and stone, or world tiling on an outlined material.",
+    "message": "only asphalt and stone hold puddles, not brick",
+    "mode": "final",
+    "path": "/materials/wall/finish/brick/puddles",
+    "scene": "{\"materials\": {\"wall\": {\"finish\": {\"brick\": {\"puddles\": 0.3}}}}, \"nodes\": {\"w\": {\"mesh\": {\"geometry\": {\"box\": {}}, \"material\": \"wall\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/wall/finish/brick/puddles\"}"
+  },
   "glow_without_emissive": {
     "description": "A material's `glow` brightens its emissive colour, but the material emits nothing.",
     "message": "material `heart` glows with its emissive colour, but it emits nothing",
@@ -160,6 +178,15 @@
     "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/hand/ik\"}"
+  },
+  "invalid_asset_id": {
+    "description": "An `asset` id is not `<category>/<name>` in lowercase letters, digits and dashes. The fix is the closest well-formed id; `motion-sdk assets search` finds real ones.",
+    "message": "asset id `Street/Lamp Post` must be `<category>/<name>` in lowercase letters, digits and dashes",
+    "mode": "final",
+    "path": "/nodes/lamp/asset",
+    "scene": "{\"nodes\": {\"lamp\": {\"asset\": \"Street/Lamp Post\"}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/lamp/asset\",\"value\":\"street/lamp-post\"} (or find the id with `motion-sdk assets search`)"
   },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
@@ -555,6 +582,15 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/exports/x/duration\",\"value\":15}"
   },
+  "practical_without_emissive": {
+    "description": "A `practical` glow light on a node whose material emits nothing, so the light has no visible source.",
+    "message": "node `heart` casts glow light but its material emits nothing, so the light comes from nowhere",
+    "mode": "final",
+    "path": "/nodes/heart/practical/glow",
+    "scene": "{\"nodes\": {\"heart\": {\"practical\": {\"glow\": {}}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}",
+    "severity": "warning",
+    "suggested_fix": "give the light a colour: {\"op\":\"add\",\"path\":\"/nodes/heart/practical/glow/color\",\"value\":\"#ffd29a\"}, and its material an `emissive`"
+  },
   "repeat_layout": {
     "description": "`repeat` needs exactly one of `count`, `grid` or `each`.",
     "message": "`repeat` needs exactly one of `count`, `grid` or `each`",
@@ -708,6 +744,15 @@
     "severity": "warning",
     "suggested_fix": "let each shot own the nodes it shows, so only its textures load: {\"op\":\"add\",\"path\":\"/shots/0/nodes\",\"value\":[\"set\"]} (film() does this for sets and takes)"
   },
+  "too_many_lights": {
+    "description": "More than 8 non-ambient lights would draw in one frame (the rig's included); the renderer drops the rest without a trace.",
+    "message": "the scene has 9 lights (0 from the rig); only 8 render, so l8 are dropped",
+    "mode": "final",
+    "path": "/lighting/lights",
+    "scene": "{\"lighting\": {\"rig\": null, \"lights\": {\"l0\": {\"point\": {\"position\": [0, 1, 0]}}, \"l1\": {\"point\": {\"position\": [1, 1, 0]}}, \"l2\": {\"point\": {\"position\": [2, 1, 0]}}, \"l3\": {\"point\": {\"position\": [3, 1, 0]}}, \"l4\": {\"point\": {\"position\": [4, 1, 0]}}, \"l5\": {\"point\": {\"position\": [5, 1, 0]}}, \"l6\": {\"point\": {\"position\": [6, 1, 0]}}, \"l7\": {\"point\": {\"position\": [7, 1, 0]}}, \"l8\": {\"point\": {\"position\": [8, 1, 0]}}}}}",
+    "severity": "warning",
+    "suggested_fix": "remove some, or set `\"rig\": null` and light with your own"
+  },
   "transition_too_long": {
     "description": "A transition reaches further than the shorter of the two shots around its cut.",
     "message": "the dissolve runs 1.500s each side of the cut, longer than the shorter of the two shots (0.500s)",
@@ -735,6 +780,15 @@
     "severity": "error",
     "suggested_fix": "write the value as an [x, y, z] array"
   },
+  "unknown_bone": {
+    "description": "A key in a model's `humanoid` bone map that isn't a canonical humanoid bone name.",
+    "message": "`hip` is not a humanoid bone name",
+    "mode": "final",
+    "path": "/nodes/hero/mesh/geometry/model/humanoid/hip",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"humanoid\": {\"hip\": \"pelvis\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "did you mean `hips`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/hero/mesh/geometry/model/humanoid/hip\",\"path\":\"/nodes/hero/mesh/geometry/model/humanoid/hips\"}"
+  },
   "unknown_field": {
     "description": "A key that isn't part of the spec, usually a typo.",
     "message": "unknown field `postion`, expected one of `position`, `rotation`, `scale`",
@@ -743,6 +797,15 @@
     "scene": "{\"nodes\": {\"orb\": {\"transform\": {\"postion\": [0, 1, 0]}}}}",
     "severity": "error",
     "suggested_fix": "did you mean `position`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/orb/transform/postion\",\"path\":\"/nodes/orb/transform/position\"}"
+  },
+  "unknown_library_clip": {
+    "description": "A `library:` clip name the bundled humanoid animation library doesn't have.",
+    "message": "the animation library has no clip `wlak`",
+    "mode": "final",
+    "path": "/nodes/hero/mesh/geometry/model/animation/clip",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"animation\": {\"clip\": \"library:wlak\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "did you mean \"library:walk\"? {\"op\":\"replace\",\"path\":\"/nodes/hero/mesh/geometry/model/animation/clip\",\"value\":\"library:walk\"}"
   },
   "unknown_preset": {
     "description": "A material preset name that doesn't exist.",
@@ -833,6 +896,15 @@
     "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0.4, \"v\": \"D\"}, {\"t\": 0.1, \"v\": \"B\"}]}}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/lipsync/sing/visemes\",\"value\":[{\"t\":0.1,\"v\":\"B\"},{\"t\":0.4,\"v\":\"D\"}]}"
+  },
+  "wet_everywhere": {
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so the street looks varnished and bumpy walls can glint with specks.",
+    "message": "rain puts a glossy clear lacquer on every surface, walls included: the street looks varnished and bumpy walls can glint with specks",
+    "mode": "final",
+    "path": "/nodes/rain/weather/rain/wet_surfaces",
+    "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}",
+    "severity": "warning",
+    "suggested_fix": "wet only what faces the sky: {\"op\":\"remove\",\"path\":\"/nodes/rain/weather/rain/wet_surfaces\"}"
   },
   "wind_direction_zero": {
     "description": "A cloth wind has non-zero `strength` with a zero `direction` vector.",

@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/post-box",
+  "name": "Pillar post box",
+  "category": "street",
+  "kind": "model",
+  "description": "Red cylindrical pillar post box with a domed top, slot and brass plate.",
+  "tags": [
+    "post box",
+    "mailbox",
+    "letter box",
+    "british",
+    "pavement",
+    "street furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "post_box",
+      "seed": 0
+    }
+  },
+  "build": {
+    "sha256": "18ab65e18ca3e0093172eb9adeda025eedb500818f8afce50006cab33c38ef3d",
+    "bytes": 25808,
+    "pivot": "ground_center",
+    "size": [
+      0.61,
+      1.49,
+      0.61
+    ],
+    "bounds": {
+      "min": [
+        -0.305,
+        0.0,
+        -0.305
+      ],
+      "max": [
+        0.305,
+        1.49,
+        0.305
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 840,
+        "vertices": 890,
+        "bytes": 25808,
+        "sha256": "18ab65e18ca3e0093172eb9adeda025eedb500818f8afce50006cab33c38ef3d"
+      },
+      {
+        "level": 1,
+        "triangles": 528,
+        "vertices": 586,
+        "bytes": 17848,
+        "sha256": "af872ed665f2fb77652c5d6eab93dea2dbdabd798ddf1f1577ae67b63a116504"
+      }
+    ],
+    "materials": {
+      "paint": {
+        "tint": true,
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#b01e1e",
+          "metalness": 0.1,
+          "roughness": 0.35
+        }
+      },
+      "plate": {
+        "material": {
+          "color": "#c9a24a",
+          "metalness": 0.9,
+          "roughness": 0.35
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#151515",
+          "metalness": 0.2,
+          "roughness": 0.5
+        }
+      }
+    },
+    "thumbnail": {
+      "file": "post-box.png",
+      "sha256": "0b07a9c443a15af14b8473d9a9b93ef9568dfea58543f7a17b6c636e142d9ffb",
+      "key": "b22204a0f3628db8e9c4222e8051e5d267b7432531d8be319349b604daf381b6"
+    }
+  }
+}

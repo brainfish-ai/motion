@@ -655,6 +655,10 @@ impl Renderer {
         let composite = CompositePass::new(&gpu.device, format);
         let evaluator = Evaluator::new(scene);
         let mut meshes = MeshPass::new(&gpu.device, &gpu.queue, gpu.sample_count(scene.post.msaa));
+        #[cfg(feature = "gpu-skin")]
+        if crate::skin_gpu::supported(&gpu.adapter, &gpu.device) {
+            meshes.enable_gpu_skin(&gpu.device);
+        }
         meshes.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
         meshes.set_lighting(scene, evaluator.graph());
         let mut sprites = SpritePass::new(
@@ -776,6 +780,22 @@ impl Renderer {
         weight: Option<f32>,
     ) {
         self.meshes.set_morph_weight(node, target, weight);
+    }
+
+    /// Pose skinned and morphing glTF models on the GPU (a compute pass
+    /// before the frame draws) where the device runs compute shaders, the
+    /// default, or with `false` always on the CPU. Same pixels either way,
+    /// within float rounding.
+    #[cfg(feature = "gpu-skin")]
+    pub fn set_gpu_skinning(&mut self, on: bool) {
+        self.meshes.set_gpu_skin(on);
+    }
+
+    /// Whether glTF models are posed on the GPU: the device can and
+    /// [`Renderer::set_gpu_skinning`] has not turned it off.
+    #[cfg(feature = "gpu-skin")]
+    pub fn gpu_skinning(&self) -> bool {
+        self.meshes.gpu_skin()
     }
 
     /// Clear the live morph weights of one node, or of every node.
@@ -1617,6 +1637,7 @@ impl Renderer {
     fn record(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
         let sized = self.sized.as_ref().expect("prepare() first");
         let t = &sized.targets;
+        self.meshes.encode_skin(enc);
         self.meshes.encode_shadow(enc);
         self.meshes.encode_reflection(enc);
         {

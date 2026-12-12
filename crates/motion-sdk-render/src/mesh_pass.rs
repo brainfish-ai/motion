@@ -373,7 +373,7 @@ enum DeformKind {
         name: Option<String>,
         fit: Option<f32>,
         clip: usize,
-        anim: motion_sdk_spec::ModelAnimation,
+        anim: Box<motion_sdk_spec::ModelAnimation>,
         /// The node's `model.morph` weights.
         morph: BTreeMap<String, f32>,
         /// Node matrices and weights of the last pose (only changed parts
@@ -391,6 +391,15 @@ enum DeformKind {
         /// bind offset, inverse rest)` (see [`bound_joints`]), and the
         /// per-frame deltas (reused). Boxed: most clips have none.
         bones: Option<Box<ClipBones>>,
+        /// Root motion: the clip's ground travel per play (fitted model
+        /// space; zero in place), and this frame's offset.
+        #[cfg(feature = "humanoid")]
+        travel: Vec3,
+        #[cfg(feature = "humanoid")]
+        root: Vec3,
+        /// Posed on the GPU instead, when the device can.
+        #[cfg(feature = "gpu-skin")]
+        gpu: Option<Box<crate::skin_gpu::SkinDeform>>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -405,7 +414,19 @@ enum DeformKind {
         bones: Vec<(usize, u32, Mat4)>,
         /// Preallocated per-frame fitted joint matrices (zero-alloc update).
         work: Vec<Mat4>,
+        #[cfg(feature = "gpu-skin")]
+        gpu: Option<Box<crate::skin_gpu::SkinDeform>>,
     },
+}
+
+#[cfg(feature = "gpu-skin")]
+impl DeformKind {
+    fn skin(&self) -> Option<&crate::skin_gpu::SkinDeform> {
+        match self {
+            DeformKind::Clip { gpu, .. } | DeformKind::ModelBones { gpu, .. } => gpu.as_deref(),
+            _ => None,
+        }
+    }
 }
 
 /// `model.bones` on a model playing a clip.
@@ -766,6 +787,13 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "models")]
     models: Vec<(String, crate::model::Model)>,
     wanted_models: Vec<String>,
+    /// The bundled humanoid animation library and its bone map, parsed
+    /// the first time a scene plays a `library:` clip.
+    #[cfg(feature = "humanoid")]
+    library: Option<Option<(crate::model::Model, crate::humanoid::BoneMap)>>,
+    /// Some clip moves its model by root motion (see `DeformKind::Clip`).
+    #[cfg(feature = "humanoid")]
+    root_motion: bool,
     bind_layout: wgpu::BindGroupLayout,
     shadow_sampler: wgpu::Sampler,
     /// Some material has an outline: run the outline pass.
@@ -797,6 +825,11 @@ pub(crate) struct MeshPass {
     /// What each model played before the last rebuild (see `ClipWas`).
     #[cfg(feature = "models")]
     clip_was: Vec<ClipWas>,
+    /// Skinning on the GPU, when the device can, and whether it is on.
+    #[cfg(feature = "gpu-skin")]
+    skin: Option<crate::skin_gpu::SkinPipeline>,
+    #[cfg(feature = "gpu-skin")]
+    skin_on: bool,
     items: Vec<Item>,
     /// Merged static 2D shapes, and whether each is still in place this frame.
     #[cfg(feature = "motion-graphics")]
@@ -1200,6 +1233,10 @@ impl MeshPass {
             #[cfg(feature = "models")]
             models: Vec::new(),
             wanted_models: Vec::new(),
+            #[cfg(feature = "humanoid")]
+            library: None,
+            #[cfg(feature = "humanoid")]
+            root_motion: false,
             bind_layout: layout,
             shadow_sampler,
             has_outline: false,
@@ -1223,6 +1260,10 @@ impl MeshPass {
             morph_scratch: Vec::new(),
             #[cfg(feature = "models")]
             clip_was: Vec::new(),
+            #[cfg(feature = "gpu-skin")]
+            skin: None,
+            #[cfg(feature = "gpu-skin")]
+            skin_on: true,
             items: Vec::new(),
             materials: Vec::new(),
             #[cfg(feature = "shader-graph")]
@@ -1338,9 +1379,9 @@ impl MeshPass {
             let image = match motion_sdk_spec::Gradient::parse(&t.src) {
                 Some(Ok(g)) => texture::gradient_image(&g),
                 Some(Err(_)) => continue,
-                None => match motion_sdk_spec::Pattern::parse(&t.src) {
-                    Some(Ok(p)) => texture::pattern_image(&p),
-                    _ => continue,
+                None => match texture::generated_image(&t.src) {
+                    Some(image) => image,
+                    None => continue,
                 },
             };
             // Sizes are always valid, so insertion cannot fail.
@@ -1673,22 +1714,27 @@ impl MeshPass {
             // is read back without the sRGB decode (same path as legacy).
             let mut slot = |map: &Option<motion_sdk_spec::TextureMap>, data: bool| -> (f32, bool) {
                 let Some(map) = map else { return (-1.0, false) };
-                let Some(t) = scene.textures.get(&map.texture) else {
-                    return (-1.0, false);
+                let src = match scene.textures.get(&map.texture) {
+                    Some(t) => {
+                        if !wanted.iter().any(|(n, _)| *n == map.texture) {
+                            wanted.push((map.texture.clone(), t.src.clone()));
+                        }
+                        t.src.as_str()
+                    }
+                    // A model's own image: uploaded with the model, never fetched.
+                    #[cfg(feature = "model-materials")]
+                    None if crate::model::is_own_texture(&map.texture) => map.texture.as_str(),
+                    None => return (-1.0, false),
                 };
-                if !wanted.iter().any(|(n, _)| *n == map.texture) {
-                    wanted.push((map.texture.clone(), t.src.clone()));
-                }
                 // A large texture still loading draws plain (not from the small array).
                 let want_hi = large.contains(&map.texture);
-                match textures.get(&map.texture, &t.src) {
+                match textures.get(&map.texture, src) {
                     Some((layer, a, hi)) if hi == want_hi && slots.len() < texture::MAX_SLOTS => {
                         let [u, v] = map.uv_rows();
                         // Generated gradients (the only textures whose
                         // source names one) clamp at the edge instead of
                         // wrapping (mesh.wgsl `sample_map`).
-                        let clamp =
-                            cfg!(feature = "motion-graphics") && t.src.contains("-gradient(");
+                        let clamp = cfg!(feature = "motion-graphics") && src.contains("-gradient(");
                         let flags = u32::from(legacy || data)
                             | (u32::from(clamp) << 1)
                             | (u32::from(hi) << 2);
@@ -1873,8 +1919,8 @@ impl MeshPass {
                 },
             });
             #[cfg(feature = "film")]
-            if let (Some(g), None, Some(raw)) = (&m.glow, &m.water, materials.last_mut()) {
-                raw.water[3] = pack_pair(g.rim / 4.0, g.power / 8.0);
+            if let Some(raw) = materials.last_mut() {
+                film::pack(raw, m);
             }
         };
         push(String::new(), &Material::default(), &mut self.materials);
@@ -1891,6 +1937,16 @@ impl MeshPass {
         }
         for (id, m) in &scene.materials {
             push(id.clone(), m, &mut self.materials);
+        }
+        // After the scene's, so a model with many materials can't crowd
+        // them out of the table.
+        #[cfg(feature = "model-materials")]
+        for src in own_shaded(scene) {
+            if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
+                for (k, m) in model.materials().iter().enumerate() {
+                    push(crate::model::material_name(src, k), m, &mut self.materials);
+                }
+            }
         }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
         queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
@@ -2021,11 +2077,13 @@ impl MeshPass {
         if m.bones.is_empty() {
             return None;
         }
+        #[cfg(feature = "humanoid")]
+        self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
         // Playing a clip: the bones layer on it (see `deform_index`).
         if m.animation
             .as_ref()
-            .is_some_and(|a| model.clip(a.clip.as_deref()).is_some())
+            .is_some_and(|a| clip_index(model, m, a).is_some())
         {
             return None;
         }
@@ -2047,8 +2105,10 @@ impl MeshPass {
             queue,
             "posed vertices",
             bytemuck::cast_slice(&data.vertices),
-            wgpu::BufferUsages::VERTEX,
+            self.posed_usage(),
         );
+        #[cfg(feature = "gpu-skin")]
+        let gpu = self.skin_deform((device, queue), model, m, &vertices);
         let indices = upload_buffer(
             device,
             queue,
@@ -2078,6 +2138,8 @@ impl MeshPass {
                 rest_fitted,
                 bones,
                 work,
+                #[cfg(feature = "gpu-skin")]
+                gpu,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2113,11 +2175,13 @@ impl MeshPass {
         let Geometry::Model(m) = g else {
             return None;
         };
+        #[cfg(feature = "humanoid")]
+        self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
         let playing = m
             .animation
             .as_ref()
-            .and_then(|a| Some((model.clip(a.clip.as_deref())?, a.clone())));
+            .and_then(|a| Some((clip_index(model, m, a)?, a.clone())));
         let (clip, anim) = match playing {
             Some(p) => p,
             None if model.has_morph(m.mesh.as_deref()) => (
@@ -2129,6 +2193,8 @@ impl MeshPass {
                     looped: false,
                     fade: 0.0,
                     layers: Vec::new(),
+                    root_motion: Default::default(),
+                    plant_feet: Default::default(),
                 },
             ),
             None => return None,
@@ -2136,7 +2202,7 @@ impl MeshPass {
         let layers = anim
             .layers
             .iter()
-            .filter_map(|l| Some((model.clip(Some(&l.clip))?, l.clone())))
+            .filter_map(|l| Some((layer_index(model, m, &l.clip)?, l.clone())))
             .collect();
         // The clip it played before a change: fade from it when asked to.
         let from = self
@@ -2165,6 +2231,18 @@ impl MeshPass {
                 joints,
             })
         });
+        #[cfg(feature = "humanoid")]
+        let travel = if anim.root_motion == motion_sdk_spec::humanoid::RootMotion::Apply {
+            model
+                .fit_matrix(m.mesh.as_deref(), m.fit)
+                .transform_vector3(model.clip_travel(clip))
+        } else {
+            Vec3::ZERO
+        };
+        #[cfg(feature = "humanoid")]
+        {
+            self.root_motion |= travel != Vec3::ZERO;
+        }
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
@@ -2172,8 +2250,10 @@ impl MeshPass {
             queue,
             "posed vertices",
             bytemuck::cast_slice(&data.vertices),
-            wgpu::BufferUsages::VERTEX,
+            self.posed_usage(),
         );
+        #[cfg(feature = "gpu-skin")]
+        let gpu = self.skin_deform((device, queue), model, m, &vertices);
         let indices = upload_buffer(
             device,
             queue,
@@ -2200,7 +2280,7 @@ impl MeshPass {
                 name: m.mesh.clone(),
                 fit: m.fit,
                 clip,
-                anim,
+                anim: Box::new(anim),
                 morph: m.morph.clone(),
                 prev: Default::default(),
                 layers,
@@ -2208,6 +2288,12 @@ impl MeshPass {
                 last: 0.0,
                 mix: Vec::new(),
                 bones,
+                #[cfg(feature = "humanoid")]
+                travel,
+                #[cfg(feature = "humanoid")]
+                root: Vec3::ZERO,
+                #[cfg(feature = "gpu-skin")]
+                gpu,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2666,6 +2752,12 @@ impl MeshPass {
                     last,
                     mix,
                     bones,
+                    #[cfg(feature = "humanoid")]
+                    travel,
+                    #[cfg(feature = "humanoid")]
+                    root,
+                    #[cfg(feature = "gpu-skin")]
+                    gpu,
                 } => {
                     // Fades run on unwrapped scene time, so a looping
                     // timeline's wrap doesn't restart them.
@@ -2673,6 +2765,16 @@ impl MeshPass {
                     *last = now;
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
+                        #[cfg(feature = "humanoid")]
+                        if *travel != Vec3::ZERO {
+                            let length = model.clip_duration(*clip).max(1e-6);
+                            let plays = if anim.looped {
+                                t / length
+                            } else {
+                                (t / length).clamp(0.0, 1.0)
+                            };
+                            *root = *travel * plays;
+                        }
                         mix.clear();
                         mix.extend(layers.iter().map(|(c, l)| crate::model::Layer {
                             clip: *c,
@@ -2715,16 +2817,24 @@ impl MeshPass {
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        let play = crate::model::Playback {
+                            clip: *clip,
+                            time: t,
+                            looped: anim.looped,
+                            layers: mix,
+                            bones: bones.as_deref().map_or(&[], |b| &b.deltas),
+                        };
+                        #[cfg(feature = "gpu-skin")]
+                        if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
+                            g.pose(model, name.as_deref(), play, &weight);
+                            // A later CPU frame rewrites every vertex.
+                            d.out.clear();
+                            continue;
+                        }
                         model.posed_changed(
                             name.as_deref(),
                             *fit,
-                            crate::model::Playback {
-                                clip: *clip,
-                                time: t,
-                                looped: anim.looped,
-                                layers: mix,
-                                bones: bones.as_deref().map_or(&[], |b| &b.deltas),
-                            },
+                            play,
                             &weight,
                             prev,
                             &mut d.out,
@@ -2741,6 +2851,8 @@ impl MeshPass {
                     rest_fitted,
                     bones,
                     work,
+                    #[cfg(feature = "gpu-skin")]
+                    gpu,
                 } => {
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let get = |i: u32| world.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
@@ -2756,6 +2868,12 @@ impl MeshPass {
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        #[cfg(feature = "gpu-skin")]
+                        if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
+                            g.pose_fitted(model, name.as_deref(), work, &weight);
+                            d.out.clear();
+                            continue;
+                        }
                         model.posed_with_fitted_world(
                             name.as_deref(),
                             work,
@@ -3263,6 +3381,8 @@ impl MeshPass {
         }
         #[cfg(feature = "motion-graphics")]
         self.make_gradients(device, queue, scene);
+        #[cfg(feature = "model-materials")]
+        self.upload_model_images(device, queue, scene);
         let mats = self.rebuild_materials(queue, scene);
         if self.has_matte && self.matte_pipelines.is_none() {
             self.matte_pipelines = Some(build_matte_pipelines(
@@ -3305,7 +3425,7 @@ impl MeshPass {
                         *node,
                         src.clone(),
                         *clip,
-                        anim.clone(),
+                        (**anim).clone(),
                         from.clone(),
                         *last,
                     ));
@@ -3313,6 +3433,10 @@ impl MeshPass {
             }
         }
         self.deforms.clear();
+        #[cfg(feature = "humanoid")]
+        {
+            self.root_motion = false;
+        }
         // Bind pose of rigs: every node's world matrix from its `transform`.
         let mut rest: Vec<Mat4> = Vec::new();
         if graph.ids.iter().any(|id| {
@@ -3361,6 +3485,8 @@ impl MeshPass {
             })
             .map(|t| t.target.as_str())
             .collect();
+        #[cfg(feature = "model-materials")]
+        let mut own_cache = Vec::new();
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
@@ -3465,6 +3591,8 @@ impl MeshPass {
                 glyphs: None,
                 batch: NO_BATCH,
             });
+            #[cfg(feature = "model-materials")]
+            self.split_own_draws(device, queue, mesh, &mats, &mut own_cache, &mut used);
         }
         #[cfg(feature = "text3d")]
         {
@@ -4020,7 +4148,17 @@ impl MeshPass {
                 }
                 #[cfg(feature = "text3d")]
                 let (opacity, transparent) = (opacity * alpha, transparent || alpha < 1.0);
+                #[cfg(not(feature = "humanoid"))]
                 let model = world * *local;
+                #[cfg(feature = "humanoid")]
+                let model = match self
+                    .root_motion
+                    .then(|| self.root_offset(item.node))
+                    .flatten()
+                {
+                    Some(r) => world * *local * Mat4::from_translation(r),
+                    None => world * *local,
+                };
                 let center = model.w_axis.truncate();
                 let scale = model
                     .x_axis
@@ -4206,6 +4344,10 @@ impl MeshPass {
             queue.write_buffer(&self.mirror_buf, 0, bytemuck::bytes_of(&self.mirror_frame));
         }
         for d in &self.deforms {
+            #[cfg(feature = "gpu-skin")]
+            if let Some(g) = d.kind.skin().filter(|_| self.skin_on) {
+                g.upload(queue);
+            }
             if let Some(m) = self.meshes.get(d.mesh as usize) {
                 match &d.ranges {
                     Some(ranges) => {
@@ -4523,6 +4665,16 @@ impl MeshPass {
             }
             pass.draw_indexed(0..m.index_count, 0, d.first..d.first + d.count);
         }
+    }
+
+    /// The skinning pre-pass: before anything draws a posed model.
+    pub fn encode_skin(&self, enc: &mut wgpu::CommandEncoder) {
+        #[cfg(feature = "gpu-skin")]
+        if let Some(p) = self.skin.as_ref().filter(|_| self.skin_on) {
+            p.encode(enc, self.deforms.iter().filter_map(|d| d.kind.skin()));
+        }
+        #[cfg(not(feature = "gpu-skin"))]
+        let _ = enc;
     }
 }
 
@@ -5007,6 +5159,13 @@ fn view_slices(
     }
     Some(out)
 }
+
+#[cfg(feature = "models")]
+mod characters;
+#[cfg(feature = "film")]
+mod film;
+#[cfg(feature = "models")]
+use characters::*;
 
 /// Host-set weights, this frame's lipsync and `face` weights, and the
 /// model's own `morph` map, in that order of precedence.

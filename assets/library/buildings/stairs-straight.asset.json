@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/stairs-straight",
+  "name": "Straight staircase",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Straight flight of polished timber stairs between white closed strings, with newel posts, balusters and handrails on both sides.",
+  "tags": [
+    "stairs",
+    "staircase",
+    "steps",
+    "flight",
+    "wood",
+    "handrail",
+    "balusters",
+    "interior"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "stairs",
+      "seed": 0,
+      "params": {
+        "style": "straight"
+      }
+    }
+  },
+  "build": {
+    "sha256": "0dd8644dc19f39d09a94ebf015b001acfbda9375272e02917bc8117926e17e52",
+    "bytes": 51032,
+    "pivot": "ground_center",
+    "size": [
+      1.175,
+      3.4,
+      3.425
+    ],
+    "bounds": {
+      "min": [
+        -0.588,
+        0.0,
+        -1.713
+      ],
+      "max": [
+        0.588,
+        3.4,
+        1.713
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1048,
+        "vertices": 2088,
+        "bytes": 51032,
+        "sha256": "0dd8644dc19f39d09a94ebf015b001acfbda9375272e02917bc8117926e17e52"
+      },
+      {
+        "level": 1,
+        "triangles": 760,
+        "vertices": 1512,
+        "bytes": 37780,
+        "sha256": "2a22bb0f685ca33aa95471893b4a548212d9e40f2bc570680fcc90131eeab724"
+      }
+    ],
+    "materials": {
+      "paint": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#ece8de",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "rail": {
+        "preset": "wood",
+        "library": "materials/wood-walnut",
+        "material": {
+          "clearcoat": 0.5,
+          "color": "#4e3020",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-oak",
+        "material": {
+          "clearcoat": 0.4,
+          "color": "#8a5a36",
+          "metalness": 0.0,
+          "roughness": 0.5
+        }
+      }
+    },
+    "params": {
+      "going": 0.26,
+      "rise": 0.18,
+      "steps": 13,
+      "style": "straight",
+      "width": 1.0
+    },
+    "thumbnail": {
+      "file": "stairs-straight.png",
+      "sha256": "52e148b866741ce633e41d19b85b2916a6c3982857afdc882fa3d9a641087886",
+      "key": "15da40164cf5d1403d81d410b1a3a99f7aff44a0a6fd69a2c267dbaa2ec31dba"
+    }
+  }
+}

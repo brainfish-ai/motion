@@ -429,6 +429,49 @@ pub fn pattern_image(p: &motion_sdk_spec::Pattern) -> Image {
     raster(|u, v| p.sample(u, v))
 }
 
+/// The image of a generated texture `src`: a pattern, or in film builds a
+/// finish map. `None` when `src` is neither, or is malformed.
+#[cfg(feature = "motion-graphics")]
+pub fn generated_image(src: &str) -> Option<Image> {
+    match motion_sdk_spec::Pattern::parse(src) {
+        Some(Ok(p)) => Some(pattern_image(&p)),
+        #[cfg(feature = "film")]
+        None => finish_image(src),
+        _ => None,
+    }
+}
+
+/// Generate one map of a material `finish` (`finish:<channel>:<json>`, or
+/// `finish:<channel>:wet<pct>:<json>` for wet puddles).
+/// The three maps of a finish come from one generation, kept for the next
+/// call.
+#[cfg(feature = "film")]
+pub fn finish_image(src: &str) -> Option<Image> {
+    use motion_sdk_spec::finish::{FinishMaps, MAP_SIZE};
+    use motion_sdk_spec::Finish;
+    use std::cell::RefCell;
+    thread_local! {
+        static LAST: RefCell<Option<(Finish, f32, FinishMaps)>> = const { RefCell::new(None) };
+    }
+    let (finish, channel, wet) = Finish::parse_src(src)?.ok()?;
+    LAST.with(|last| {
+        let mut last = last.borrow_mut();
+        if last
+            .as_ref()
+            .is_none_or(|(f, w, _)| *f != finish || *w != wet)
+        {
+            let maps = finish.maps(MAP_SIZE, wet)?;
+            *last = Some((finish, wet, maps));
+        }
+        let (_, _, maps) = last.as_ref()?;
+        Some(Image {
+            width: maps.size,
+            height: maps.size,
+            data: maps.channel(channel).to_vec(),
+        })
+    })
+}
+
 #[cfg(feature = "motion-graphics")]
 fn raster(sample: impl Fn(f32, f32) -> [f32; 4]) -> Image {
     let n = LAYER as usize;
@@ -448,7 +491,7 @@ fn raster(sample: impl Fn(f32, f32) -> [f32; 4]) -> Image {
 }
 
 /// Decode a texture `src` (data URI or file path relative to `base`) to
-/// RGBA8. PNG and JPEG. URLs are left to the browser loader.
+/// RGBA8. PNG, JPEG and WebP. URLs are left to the browser loader.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decode(src: &str, base: &std::path::Path) -> Result<Image, RenderError> {
     let src = src.trim();
@@ -468,7 +511,7 @@ pub fn decode(src: &str, base: &std::path::Path) -> Result<Image, RenderError> {
     decode_bytes(&bytes)
 }
 
-/// Decode PNG or JPEG bytes to RGBA8.
+/// Decode PNG, JPEG or WebP bytes to RGBA8.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn decode_bytes(bytes: &[u8]) -> Result<Image, RenderError> {
     let err = |e: &dyn std::fmt::Display| RenderError::Texture(e.to_string());
@@ -516,7 +559,30 @@ pub fn decode_bytes(bytes: &[u8]) -> Result<Image, RenderError> {
             data,
         });
     }
-    Err(err(&"not a PNG or JPEG image"))
+    if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        let mut dec =
+            image_webp::WebPDecoder::new(std::io::Cursor::new(bytes)).map_err(|e| err(&e))?;
+        let (width, height) = dec.dimensions();
+        let mut buf = vec![
+            0;
+            dec.output_buffer_size()
+                .ok_or_else(|| err(&"WebP too large"))?
+        ];
+        dec.read_image(&mut buf).map_err(|e| err(&e))?;
+        let data = if dec.has_alpha() {
+            buf
+        } else {
+            buf.chunks_exact(3)
+                .flat_map(|p| [p[0], p[1], p[2], 255])
+                .collect()
+        };
+        return Ok(Image {
+            width,
+            height,
+            data,
+        });
+    }
+    Err(err(&"not a PNG, JPEG or WebP image"))
 }
 
 /// Decode standard or URL-safe base64 (padding and whitespace skipped).

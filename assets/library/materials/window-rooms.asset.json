@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/window-rooms",
+  "name": "Room interiors",
+  "category": "materials",
+  "kind": "material",
+  "description": "Two lit living rooms seen through a sash window (top: lamp and bookcase, bottom: curtains drawn half way), the backplate behind lit window glass.",
+  "tags": [
+    "window",
+    "interior",
+    "room",
+    "curtains",
+    "decal",
+    "backplate",
+    "night"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Two views stacked vertically, each filling half of the image: top, a cosy living room at night seen straight on through a window, a warm table lamp, a bookcase and a framed painting; bottom, a bedroom at night seen straight on with patterned curtains half drawn and warm light. No people, no text, flat front view, photoreal. Square image.",
+      "process": "resized to 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "window-rooms.albedo.webp",
+          "sha256": "0abd6fe401bae29acc33b4f165ddce7a0601c49b980ea8d7abfe19da68803870",
+          "bytes": 118188,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.6
+      },
+      "fallback": {
+        "color": "#644930"
+      }
+    }
+  },
+  "build": {
+    "sha256": "dfe22bfafbea2e8c6daa8b155bafe027a22460d37299e1b26a7a039ff70a4968",
+    "bytes": 118188,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "window-rooms.png",
+      "sha256": "7cabcb901208121ed6d56f31e4898a5dbe51930a127b5c905532e9faafc67977",
+      "key": "69a4c4b064b9aa802612df3624256830932ecdc5fd6ecb05230efc3447cb6c3e"
+    }
+  }
+}

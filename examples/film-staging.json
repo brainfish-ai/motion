@@ -1,0 +1,551 @@
+{
+  "meta": {
+    "title": "Staging",
+    "description": "Every film staging helper on two small sets: dome, finishes, practicals, contact shadows and rain that wets only the ground."
+  },
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "environment": {
+    "background": {
+      "sky": {
+        "zenith": "#141c34",
+        "horizon": "#6a5a78",
+        "ground": "#141218"
+      }
+    },
+    "reflections": "sky",
+    "fog": {
+      "density": 0.01,
+      "color": "#3c4258"
+    }
+  },
+  "lighting": {
+    "rig": "studio_soft",
+    "rig_intensity": 0.25,
+    "lights": {
+      "moon": {
+        "directional": {
+          "direction": [
+            -0.45,
+            -0.8,
+            -0.4
+          ],
+          "intensity": 1.2,
+          "color": "#b8c8ff",
+          "cast_shadows": true
+        }
+      },
+      "fill": {
+        "ambient": {
+          "intensity": 0.35,
+          "color": "#8094c8"
+        }
+      }
+    }
+  },
+  "post": {
+    "tone_mapping": "agx",
+    "bloom": 0.4,
+    "vignette": 0.15
+  },
+  "materials": {
+    "road": {
+      "finish": {
+        "asphalt": {
+          "puddles": 0.3
+        }
+      }
+    },
+    "kerb": {
+      "finish": {
+        "stone": {}
+      }
+    },
+    "brick": {
+      "finish": {
+        "brick": {}
+      }
+    },
+    "stucco": {
+      "finish": {
+        "stucco": {}
+      }
+    },
+    "crate": {
+      "finish": {
+        "planks": {
+          "repeat": [
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "lantern": {
+      "color": "#300a04",
+      "emissive": "#ff9a40",
+      "emissive_intensity": 3,
+      "glow": {
+        "rim": 2,
+        "pulse": {
+          "bpm": 50,
+          "depth": 0.3
+        }
+      }
+    },
+    "iron": {
+      "color": "#26282c",
+      "metalness": 0.7,
+      "roughness": 0.45
+    },
+    "lamp_glass": {
+      "color": "#ffe0b0",
+      "emissive": "#ffc27a",
+      "emissive_intensity": 4
+    },
+    "lawn": {
+      "finish": {
+        "grass": {}
+      }
+    },
+    "snow": {
+      "finish": {
+        "snow": {}
+      }
+    },
+    "pond": {
+      "finish": {
+        "water": {}
+      }
+    },
+    "bark": {
+      "finish": {
+        "bark": {}
+      }
+    },
+    "bench": {
+      "finish": {
+        "planks": {
+          "repeat": [
+            1,
+            1
+          ],
+          "color": "#7a5236"
+        }
+      }
+    }
+  },
+  "nodes": {
+    "set_street": {
+      "dome": {}
+    },
+    "street_ground": {
+      "parent": "set_street"
+    },
+    "street_road": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              14,
+              0.1,
+              10
+            ]
+          }
+        },
+        "material": "road"
+      },
+      "transform": {
+        "position": [
+          0,
+          -0.05,
+          0
+        ]
+      },
+      "parent": "street_ground"
+    },
+    "street_kerb": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              14,
+              0.16,
+              2.2
+            ]
+          }
+        },
+        "material": "kerb"
+      },
+      "transform": {
+        "position": [
+          0,
+          0.03,
+          -3.6
+        ]
+      },
+      "parent": "street_ground"
+    },
+    "street_brick": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              7,
+              4.5,
+              0.4
+            ]
+          }
+        },
+        "material": "brick"
+      },
+      "transform": {
+        "position": [
+          -3.5,
+          2.25,
+          -4.9
+        ]
+      },
+      "parent": "set_street"
+    },
+    "street_stucco": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              7,
+              4.5,
+              0.4
+            ]
+          }
+        },
+        "material": "stucco"
+      },
+      "transform": {
+        "position": [
+          3.5,
+          2.25,
+          -4.9
+        ]
+      },
+      "parent": "set_street"
+    },
+    "street_crate": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        },
+        "material": "crate"
+      },
+      "transform": {
+        "position": [
+          0.9,
+          0.46,
+          -3.0
+        ]
+      },
+      "parent": "set_street",
+      "contact_shadow": {}
+    },
+    "street_lantern": {
+      "parent": "set_street",
+      "transform": {
+        "position": [
+          0.9,
+          0.93,
+          -3.0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.12
+          }
+        },
+        "material": "lantern"
+      },
+      "practical": {
+        "glow": {}
+      }
+    },
+    "street_post": {
+      "parent": "set_street",
+      "transform": {
+        "position": [
+          -1.6,
+          1.6,
+          -3.3
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.06,
+            "height": 3.2
+          }
+        },
+        "material": "iron"
+      },
+      "contact_shadow": {}
+    },
+    "street_lamp": {
+      "parent": "set_street",
+      "transform": {
+        "position": [
+          -1.6,
+          3.25,
+          -3.3
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.4,
+              0.14,
+              0.4
+            ]
+          }
+        },
+        "material": "lamp_glass"
+      },
+      "practical": {
+        "lamp": {}
+      }
+    },
+    "street_rain": {
+      "parent": "set_street",
+      "transform": {
+        "position": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "weather": {
+        "rain": {
+          "intensity": 0.6,
+          "wet": 0.8,
+          "wet_target": "street_ground",
+          "wet_surfaces": "up",
+          "area": [
+            10,
+            8
+          ]
+        }
+      }
+    },
+    "set_park": {
+      "dome": {},
+      "transform": {
+        "position": [
+          40,
+          0,
+          0
+        ]
+      }
+    },
+    "park_lawn": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              14,
+              0.1,
+              12
+            ]
+          }
+        },
+        "material": "lawn"
+      },
+      "transform": {
+        "position": [
+          0,
+          -0.05,
+          0
+        ]
+      },
+      "parent": "set_park"
+    },
+    "park_snow": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              0.12,
+              4
+            ]
+          }
+        },
+        "material": "snow"
+      },
+      "transform": {
+        "position": [
+          -3.5,
+          0.0,
+          -2.5
+        ]
+      },
+      "parent": "set_park"
+    },
+    "park_pond": {
+      "parent": "set_park",
+      "transform": {
+        "position": [
+          3.2,
+          0.02,
+          -2.2
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              4,
+              3
+            ]
+          }
+        },
+        "material": "pond"
+      }
+    },
+    "park_trunk": {
+      "parent": "set_park",
+      "transform": {
+        "position": [
+          -1.8,
+          1.5,
+          -3.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.28,
+            "height": 3
+          }
+        },
+        "material": "bark"
+      },
+      "contact_shadow": {}
+    },
+    "park_bench": {
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1.6,
+              0.45,
+              0.5
+            ]
+          }
+        },
+        "material": "bench"
+      },
+      "transform": {
+        "position": [
+          0.6,
+          0.28,
+          -1.6
+        ]
+      },
+      "parent": "set_park",
+      "contact_shadow": {}
+    }
+  },
+  "shots": [
+    {
+      "name": "street/lantern",
+      "duration": 4,
+      "nodes": [
+        "set_street"
+      ],
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [
+          -1.2,
+          1.3,
+          1.8
+        ],
+        "target": [
+          0.6,
+          0.8,
+          -3.0
+        ],
+        "focal_length": 32
+      },
+      "to": {
+        "position": [
+          0.2,
+          1.1,
+          0.9
+        ],
+        "target": [
+          0.8,
+          0.85,
+          -3.0
+        ],
+        "focal_length": 38
+      }
+    },
+    {
+      "name": "park/bench",
+      "duration": 4,
+      "nodes": [
+        "set_park"
+      ],
+      "easing": "ease_in_out_sine",
+      "transition": {
+        "dip": {
+          "color": "#000000",
+          "duration": 0.8,
+          "hold": 0.2
+        }
+      },
+      "camera": {
+        "position": [
+          43.5,
+          1.5,
+          3.0
+        ],
+        "target": [
+          40.2,
+          0.6,
+          -2.0
+        ],
+        "focal_length": 30
+      },
+      "to": {
+        "position": [
+          42.6,
+          1.3,
+          2.2
+        ],
+        "target": [
+          40.2,
+          0.6,
+          -2.0
+        ],
+        "focal_length": 34
+      }
+    }
+  ],
+  "timeline": {
+    "duration": 8
+  }
+}

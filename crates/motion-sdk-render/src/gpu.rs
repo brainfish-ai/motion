@@ -146,7 +146,26 @@ impl Gpu {
         };
 
         #[cfg(not(all(not(target_arch = "wasm32"), feature = "path-trace")))]
-        let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+        #[allow(unused_mut)]
+        let mut limits =
+            wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+        // Skinning on the GPU needs storage buffers and compute; without
+        // them (WebGL2) models are posed on the CPU.
+        #[cfg(all(feature = "gpu-skin", not(feature = "path-trace")))]
+        if adapter
+            .get_downlevel_capabilities()
+            .flags
+            .contains(wgpu::DownlevelFlags::COMPUTE_SHADERS)
+        {
+            let a = adapter.limits();
+            limits.max_storage_buffers_per_shader_stage = a.max_storage_buffers_per_shader_stage;
+            limits.max_storage_buffer_binding_size = a.max_storage_buffer_binding_size;
+            limits.max_compute_workgroup_size_x = a.max_compute_workgroup_size_x;
+            limits.max_compute_workgroup_size_y = a.max_compute_workgroup_size_y;
+            limits.max_compute_workgroup_size_z = a.max_compute_workgroup_size_z;
+            limits.max_compute_invocations_per_workgroup = a.max_compute_invocations_per_workgroup;
+            limits.max_compute_workgroups_per_dimension = a.max_compute_workgroups_per_dimension;
+        }
 
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {

@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/leaves-broadleaf",
+  "name": "Broadleaf leaf card",
+  "category": "materials",
+  "kind": "material",
+  "description": "A twig cluster of green oak-like leaves for alpha-tested leaf cards.",
+  "tags": [
+    "leaves",
+    "foliage",
+    "oak",
+    "card",
+    "tree",
+    "cutout",
+    "alpha"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "A dense cluster of fresh green broadleaf tree leaves on thin twigs, filling the frame, seen from the side, natural varied greens. Isolated on a pure flat white background (#ffffff) with nothing else, crisp edges, flat even lighting, front view, no shadow on the background, no text, no logos, no watermark, photoreal, high detail.",
+      "process": "alpha keyed from the white background, colours bled under transparent pixels, 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "leaves-broadleaf.albedo.webp",
+          "sha256": "3bc64721a1d8991f70ff9b4241f4f5a3fc5720660ae5c9a27de00d6444b83924",
+          "bytes": 262272,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "alpha_cutoff": 0.5,
+        "color": "#ffffff",
+        "double_sided": true,
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.7,
+        "sheen": 0.2
+      },
+      "fallback": {
+        "color": "#6c8944"
+      }
+    }
+  },
+  "build": {
+    "sha256": "09f27dfdc37726c5e5df513ed988ccfc68d05f7fc0e913e8949dce3339b789e7",
+    "bytes": 262272,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "leaves-broadleaf.png",
+      "sha256": "a4c04de83cedb05f418054a05880f5253e2518de28e11388afe35b5885130b29",
+      "key": "ad156ed0a378733c65219f2feda02ef3c7c33a1b05d36effa1a90a7ecf14a6e0"
+    }
+  }
+}

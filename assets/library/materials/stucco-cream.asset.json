@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/stucco-cream",
+  "name": "Painted stucco",
+  "category": "materials",
+  "kind": "material",
+  "description": "Painted lime render in warm cream with trowel marks, hairline cracks and light grime.",
+  "tags": [
+    "stucco",
+    "render",
+    "plaster",
+    "wall",
+    "facade",
+    "painted",
+    "cream"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Exterior wall of painted lime render stucco in warm cream, subtle trowel marks, faint hairline cracks and light rain streak grime. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        2.0,
+        2.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "stucco-cream.albedo.webp",
+          "sha256": "e5a268db0af356badc8570c44e9f256adafdeecb1995b5ec9786cbae4affe93d",
+          "bytes": 61378,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "stucco-cream.normal.webp",
+          "sha256": "de037f99fc5868adb182455297049c945d4ffe115ec6b35ddfbed446cad9727d",
+          "bytes": 86080,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "stucco-cream.orm.webp",
+          "sha256": "298498023090780f034fdae66d015305c08c7d9c5904c8bf7c446688cf33e05b",
+          "bytes": 13370,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#e2d8c6",
+        "metalness": 0.0,
+        "roughness": 0.802
+      }
+    }
+  },
+  "build": {
+    "sha256": "f073fb3e1a02ea07428560bb1b60424454f07c990ea45959f865559c840f9ec9",
+    "bytes": 160828,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "stucco-cream.png",
+      "sha256": "6773c64d9714d39089ef4d54e83a85f2e89fd62f6487f83e96130b6b538f69e3",
+      "key": "9e22bd68a91e5273e879ad18308b837cb369f0c9a063d6260fe5735e4f474fed"
+    }
+  }
+}

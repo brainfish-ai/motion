@@ -1,0 +1,167 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/car-sedan",
+  "name": "Sedan",
+  "category": "street",
+  "kind": "model",
+  "description": "Four-door saloon car with glazing, chrome trim, wheels and glowing head and tail lamps; tint the paint.",
+  "tags": [
+    "car",
+    "sedan",
+    "saloon",
+    "vehicle",
+    "traffic",
+    "road",
+    "parked"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "car",
+      "seed": 0,
+      "params": {
+        "body": "sedan"
+      }
+    }
+  },
+  "build": {
+    "sha256": "24f466add38b8e45bc9ebed903f0a1eb9142afd91a71306f3eb89932091a28b7",
+    "bytes": 448872,
+    "pivot": "ground_center",
+    "size": [
+      4.677,
+      1.445,
+      2.09
+    ],
+    "bounds": {
+      "min": [
+        -2.339,
+        0.0,
+        -1.045
+      ],
+      "max": [
+        2.339,
+        1.445,
+        1.045
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 20450,
+        "vertices": 15837,
+        "bytes": 448872,
+        "sha256": "24f466add38b8e45bc9ebed903f0a1eb9142afd91a71306f3eb89932091a28b7"
+      },
+      {
+        "level": 1,
+        "triangles": 12162,
+        "vertices": 10351,
+        "bytes": 289404,
+        "sha256": "8e6d9977eab724ea1b385d6989d54b7d5b5c755c3f926c913567720a2e130741"
+      }
+    ],
+    "materials": {
+      "chrome": {
+        "material": {
+          "color": "#c9ccd0",
+          "metalness": 1.0,
+          "roughness": 0.15
+        }
+      },
+      "details": {
+        "library": "materials/car-details",
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#ffffff",
+          "roughness": 0.4
+        }
+      },
+      "glass": {
+        "material": {
+          "color": "#0b1014",
+          "double_sided": true,
+          "metalness": 0.0,
+          "opacity": 0.72,
+          "roughness": 0.02,
+          "specular": 1.0
+        }
+      },
+      "interior": {
+        "library": "materials/fabric-twill",
+        "material": {
+          "color": "#3a3b3e",
+          "metalness": 0.0,
+          "roughness": 0.95
+        }
+      },
+      "lamp_front": {
+        "library": "materials/car-details",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#fff4e0",
+          "emissive_intensity": 1.2,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "roughness": 0.15
+        }
+      },
+      "lamp_rear": {
+        "library": "materials/car-details",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ff6050",
+          "emissive_intensity": 0.8,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "roughness": 0.2
+        }
+      },
+      "paint": {
+        "tint": true,
+        "material": {
+          "clearcoat": 1.0,
+          "clearcoat_roughness": 0.05,
+          "color": "#6d1f24",
+          "metalness": 0.45,
+          "roughness": 0.28
+        }
+      },
+      "rubber": {
+        "library": "materials/rubber",
+        "material": {
+          "color": "#1a1a1a",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "seats": {
+        "library": "materials/leather",
+        "material": {
+          "color": "#4a3a30",
+          "metalness": 0.0,
+          "roughness": 0.6
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#16181b",
+          "metalness": 0.05,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "body": "sedan"
+    },
+    "thumbnail": {
+      "file": "car-sedan.png",
+      "sha256": "72e494b01ce460280a3a9164ae742aa62080b2d88f5d08c83d0cf9a2ce2de024",
+      "key": "4d558ccc7cfb703b4483d173ae88910492cf817c430e0348ae0ae55265bf0e54"
+    }
+  }
+}

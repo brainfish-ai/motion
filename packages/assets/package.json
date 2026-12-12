@@ -1,0 +1,44 @@
+{
+  "name": "@motion-sdk/assets",
+  "version": "0.1.0",
+  "description": "The Motion SDK asset library for browser hosts: the catalogue, thumbnails, and every asset prebuilt as scene JSON with its glTF models and sky backdrops, plus resolveAssets() to place them by id.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brainfish-ai/motion.git",
+    "directory": "packages/assets"
+  },
+  "homepage": "https://github.com/brainfish-ai/motion/tree/main/packages/assets",
+  "bugs": {
+    "url": "https://github.com/brainfish-ai/motion/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./index.json": "./dist/index.json",
+    "./dist/*": "./dist/*"
+  },
+  "files": [
+    "src",
+    "dist",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "THIRD_PARTY.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
