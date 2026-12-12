@@ -190,6 +190,31 @@ motion-sdk assets resolve scene.json -o scene.resolved.json --files models
 
 Inside a checkout the library is `assets/library`. Elsewhere set `MOTION_SDK_LIBRARY`, or the built-in index is used. Downloads are cached in `~/.cache/motion-sdk/assets`, or in `MOTION_SDK_CACHE` when it is set.
 
+## `photogrammetry`
+
+Bake a head mesh and calibrated portrait views into a head asset pack: albedo, detail normal, roughness, thickness, lip mask and ARKit-driven wrinkle maps, with a content-addressed manifest, a quality report and an audited refine loop. `face-reconstruct` is an alias. See [Virtual Photogrammetry](/docs/guides/virtual-photogrammetry).
+
+```bash title="Terminal"
+motion-sdk photogrammetry fixture demo/
+motion-sdk photogrammetry run demo/recipe.json
+motion-sdk photogrammetry run head.recipe.json -o pack/ --force
+motion-sdk photogrammetry check pack/
+motion-sdk photogrammetry refine head.recipe.json --agent ./judge.py
+motion-sdk photogrammetry replay head.recipe.json --log pack/decision_log.jsonl
+```
+
+| Command | Description |
+| --- | --- |
+| `run <recipe> [-o <DIR>] [--force] [--regenerate] [--json]` | Run every stage whose inputs or config changed. `-o`, `--output` overrides the recipe's `output.dir`. `--force` ignores the previous manifest. `--regenerate` runs the `command` provider again for images it already made. `--json` prints the manifest and each stage's status. |
+| `refine <recipe> [-o <DIR>] [--max-iterations <N>] [--agent <PROGRAM>] [--agent-arg <ARG>]... [--force] [--json]` | The evaluate, decide, correct loop: run, show the quality report to a judge, apply its decision (accept, regenerate views, tune a stage, abort), repeat up to `--max-iterations` (default: the recipe's `refine.max_iterations`, 4). `--agent` replaces the built-in rules with a program that reads the judge input JSON on stdin and prints a decision JSON on stdout; repeat `--agent-arg` for its arguments. Appends every iteration to `decision_log.jsonl`. `--json` prints the log records. Exits `0` only when a judge accepts. |
+| `replay <recipe> --log <FILE> [--session <N>] [-o <DIR>] [--json]` | Rerun a logged session with its recorded decisions and compare every iteration's hashes, report, decision and outcome. `--session` defaults to the last. Exits `1` on any difference. |
+| `eval <dir> [--json]` | Print an output directory's quality report (`eval/report.json`). Exits `1` when a check failed. |
+| `judge` | The built-in judge as a filter: judge input JSON on stdin, decision JSON on stdout, the same contract as `--agent`. |
+| `validate <recipe> [--json]` | Check a recipe without running it. Exits `1` on errors. |
+| `check <dir> [--json]` | Re-hash every output against `manifest.json`, validate the written scenes and parse the pack. Exits `1` on any difference. |
+| `fixture <dir> [--size <PX>] [--resolution <PX>] [--neutral-only]` | Write the procedural test head, its rendered views and a recipe. `--size` is each view's edge (default 384), `--resolution` the recipe's map size (default 256). |
+| `schema [recipe\|manifest\|pack\|eval\|judge-input\|decision\|decision-log]` | Print a JSON Schema. |
+
 ## `plugins`
 
 List installed plugins: executables named `motion-sdk-<name>` next to `motion-sdk` or on `PATH`.
