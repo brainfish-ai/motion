@@ -1,6 +1,7 @@
 //! Hair (`materials.<id>.hair`, `geometry.hair`): strand grooms drawn as
 //! camera-facing ribbons with fibre shading, and soft-edged hair cards
-//! (`alpha_to_coverage`) with MSAA or a dither without it.
+//! (`alpha_to_coverage`) with MSAA or a dither without it; per-strand
+//! roughness, light scattered deep inside a groom and soft root occlusion.
 #![cfg(feature = "face")]
 
 mod common;
@@ -384,4 +385,117 @@ fn hair_cards_take_the_fibre_shading() {
     let mid = img.pixel(W / 2, H / 2);
     assert!(mid[0] > mid[2], "{mid:?}");
     assert!(lum(mid) < 240.0, "{mid:?}");
+}
+
+/// Covered pixels, and how many of them `b` draws brighter and darker
+/// than `a` by more than 3 levels.
+fn changed(a: &Image, b: &Image) -> (usize, usize, usize) {
+    let (mut n, mut up, mut down) = (0, 0, 0);
+    for (p, q) in a.data.chunks(4).zip(b.data.chunks(4)) {
+        let (la, lb) = (lum([p[0], p[1], p[2], 255]), lum([q[0], q[1], q[2], 255]));
+        if la > 3.0 {
+            n += 1;
+            up += usize::from(lb > la + 3.0);
+            down += usize::from(lb + 3.0 < la);
+        }
+    }
+    (n, up, down)
+}
+
+#[test]
+fn roughness_jitter_varies_the_strands() {
+    let at = |jitter: f32| {
+        render(hair_scene(
+            sheet(120, 3),
+            json!({"melanin": 0.3, "jitter": 0, "roughness": 0.15, "roughness_jitter": jitter}),
+            FRONT,
+            4,
+            "#000000",
+        ))
+    };
+    let Some(even) = at(0.0) else {
+        return;
+    };
+    let varied = at(0.5).unwrap();
+    keep(&varied, "hair_roughness_jitter");
+    // Some strands turn glossier, others duller.
+    let (n, up, down) = changed(&even, &varied);
+    assert!(up + down > n / 15, "{up} + {down} of {n} changed");
+    assert!(
+        up > n / 200 && down > n / 200,
+        "{up} brighter, {down} darker of {n}"
+    );
+    // Seeded: the same groom renders the same.
+    assert_eq!(varied.data, at(0.5).unwrap().data);
+}
+
+#[test]
+fn multiple_scatter_lifts_light_hair_more_than_dark() {
+    let at = |melanin: f32, ms: f32| {
+        render(hair_scene(
+            sheet(600, 1),
+            json!({"melanin": melanin, "multiple_scatter": ms}),
+            FRONT,
+            4,
+            "#000000",
+        ))
+    };
+    let Some(blond) = at(0.15, 0.0) else {
+        return;
+    };
+    let mean = |img: &Image| {
+        img.data
+            .chunks(4)
+            .map(|p| lum([p[0], p[1], p[2], 255]))
+            .sum::<f64>()
+    };
+    let blond_lift = mean(&at(0.15, 1.5).unwrap()) / mean(&blond);
+    let dark_lift = mean(&at(0.9, 1.5).unwrap()) / mean(&at(0.9, 0.0).unwrap());
+    assert!(blond_lift > 1.1, "blond {blond_lift}");
+    assert!(
+        blond_lift > dark_lift,
+        "blond {blond_lift} vs dark {dark_lift}"
+    );
+}
+
+#[test]
+fn root_occlusion_darkens_the_roots_only() {
+    let at = |occ: f32| {
+        render(hair_scene(
+            sheet(600, 1),
+            json!({"melanin": 0.3, "root_occlusion": occ, "root_fade": 0.4}),
+            FRONT,
+            4,
+            "#000000",
+        ))
+    };
+    let Some(bare) = at(0.0) else {
+        return;
+    };
+    let shaded = at(0.8).unwrap();
+    keep(&shaded, "hair_root_occlusion");
+    let rows = |img: &Image, y0: u32, y1: u32| {
+        (y0..y1)
+            .flat_map(|y| (W / 4..3 * W / 4).map(move |x| (x, y)))
+            .map(|(x, y)| lum(img.pixel(x, y)))
+            .sum::<f64>()
+    };
+    // The sheet runs root (top) to tip (bottom).
+    let top = (0..H).find(|&y| rows(&bare, y, y + 1) > 0.0).unwrap();
+    let bottom = (0..H).rev().find(|&y| rows(&bare, y, y + 1) > 0.0).unwrap();
+    let (rb, rs) = (rows(&bare, top, top + 10), rows(&shaded, top, top + 10));
+    let (tb, ts) = (
+        rows(&bare, bottom - 20, bottom),
+        rows(&shaded, bottom - 20, bottom),
+    );
+    assert!(rs < rb * 0.75, "roots {rb} -> {rs}");
+    assert!((ts / tb - 1.0).abs() < 0.03, "tips {tb} -> {ts}");
+    // A soft fade, not a line.
+    let step = (top..bottom - 4)
+        .step_by(4)
+        .map(|y| rows(&shaded, y, y + 4) / rows(&bare, y, y + 4).max(1.0))
+        .collect::<Vec<_>>();
+    for w in step.windows(2) {
+        assert!((w[1] - w[0]).abs() < 0.12, "{step:?}");
+    }
 }

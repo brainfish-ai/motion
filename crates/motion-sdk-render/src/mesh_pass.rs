@@ -1036,6 +1036,8 @@ fn mesh_bind_group(
             skin.entry(12),
             #[cfg(feature = "face")]
             skin.entry(13),
+            #[cfg(feature = "face")]
+            skin.entry(14),
         ],
     })
 }
@@ -1147,6 +1149,8 @@ impl MeshPass {
                 crate::skin::layout_entry(12),
                 #[cfg(feature = "face")]
                 crate::skin::layout_entry(13),
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(14),
             ],
         });
         let shadow_view = device

@@ -1,6 +1,7 @@
 //! Skin materials (`materials.<id>.skin`): light scattered past the
 //! terminator, pores, wet lips, the mouth's depth and wrinkles driven by
-//! blend shapes.
+//! blend shapes; cavities, oil zones, red back scatter, translucent teeth,
+//! wet mucosa and the mouth's aperture.
 #![cfg(feature = "face")]
 
 mod common;
@@ -45,6 +46,10 @@ fn solid(rgba: [u8; 4]) -> String {
 /// `light`, with `material` merged over a skin-coloured base and `textures`
 /// loaded.
 fn ball(material: Value, textures: Value, light: [f32; 3]) -> Option<Image> {
+    ball_at(material, textures, light, 3.0)
+}
+
+fn ball_at(material: Value, textures: Value, light: [f32; 3], intensity: f32) -> Option<Image> {
     let mut m = json!({"color": "#c89078", "roughness": 0.55});
     m.as_object_mut()
         .unwrap()
@@ -54,7 +59,7 @@ fn ball(material: Value, textures: Value, light: [f32; 3]) -> Option<Image> {
         "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
         "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
         "lighting": {"rig": null,
-            "lights": {"key": {"directional": {"direction": light, "intensity": 3}}}},
+            "lights": {"key": {"directional": {"direction": light, "intensity": intensity}}}},
         "textures": textures,
         "materials": {"m": m},
         "nodes": {"ball": {"mesh": {"geometry": {"sphere": {"radius": 0.02, "segments": 64}}, "material": "m"}}}
@@ -393,4 +398,152 @@ fn thin_transmission_lights_ears_from_behind() {
         band(&thick(0.45), W / 3, 2 * W / 3),
     );
     assert!((b[0] - a[0]).abs() < a[0] * 0.05 + 50.0, "{a:?} vs {b:?}");
+}
+
+fn keep(img: &Image, name: &str) {
+    if let Some(dir) = std::env::var_os("MOTION_SDK_TEST_OUT") {
+        let dir = Path::new(&dir);
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(format!("{name}.png")), img.encode_png()).unwrap();
+    }
+}
+
+#[test]
+fn cavities_lose_their_highlight_and_grazing_light() {
+    let front = [-0.2, -0.2, -1.0];
+    let skin = |cavity: Option<Value>, light: [f32; 3]| {
+        let mut s = json!({"gloss": 0.3, "gloss_roughness": 0.15, "pores": {"strength": 0}});
+        if let Some(c) = cavity {
+            s["cavity"] = c;
+        }
+        ball(
+            json!({"skin": s}),
+            json!({"cav": {"src": solid([255, 0, 0, 255])}}),
+            light,
+        )
+    };
+    let full = json!({"map": {"texture": "cav"}});
+    let Some(open) = skin(None, front) else {
+        return;
+    };
+    let cav = skin(Some(full.clone()), front).unwrap();
+    keep(&cav, "skin_cavity");
+    assert!(
+        peak(&open) > peak(&cav) + 60,
+        "highlight {} vs {}",
+        peak(&open),
+        peak(&cav)
+    );
+    // A grazing side light barely gets in; light from in front still does.
+    let graze = |img: &Image| band(img, W / 2 + 1, W / 2 + 8);
+    let (o, c) = (
+        graze(&skin(None, SIDE).unwrap()),
+        graze(&skin(Some(full.clone()), SIDE).unwrap()),
+    );
+    assert!(c[1] < o[1] * 0.6, "grazing {o:?} vs {c:?}");
+    let face_on = |img: &Image| band(img, W / 2 - 6, W / 2 + 6);
+    let no_spec = json!({"map": {"texture": "cav"}, "specular": 0});
+    let (o, c) = (
+        face_on(&skin(None, [0.0, 0.0, -1.0]).unwrap()),
+        face_on(&skin(Some(no_spec), [0.0, 0.0, -1.0]).unwrap()),
+    );
+    assert!(c[0] > o[0] * 0.75, "head-on {o:?} vs {c:?}");
+    // No map and no occlusion level: no cavity at all.
+    let none = skin(Some(json!({})), front).unwrap();
+    assert_eq!(peak(&none), peak(&open));
+}
+
+#[test]
+fn zones_scale_the_oil_highlight() {
+    let light = [-0.2, -0.2, -1.0];
+    let t_zone = json!({"z": {"src": solid([255, 0, 0, 0])}});
+    let skin = |zones: Option<Value>| {
+        let mut s = json!({"gloss": 0.3, "gloss_roughness": 0.12, "pores": {"strength": 0}});
+        if let Some(z) = zones {
+            s["zones"] = z;
+        }
+        ball_at(json!({"skin": s}), t_zone.clone(), light, 0.2)
+    };
+    let Some(plain) = skin(None) else {
+        return;
+    };
+    let oily = skin(Some(json!({"map": {"texture": "z"}, "t_zone": 3}))).unwrap();
+    let dry = skin(Some(json!({"map": {"texture": "z"}, "t_zone": 0}))).unwrap();
+    let same = skin(Some(json!({"map": {"texture": "z"}, "t_zone": 1}))).unwrap();
+    let (p, o, d) = (peak(&plain), peak(&oily), peak(&dry));
+    assert!(o > p + 30 && p > d + 30, "{o} {p} {d}");
+    assert!(peak(&same).abs_diff(p) <= 3, "{} vs {p}", peak(&same));
+}
+
+#[test]
+fn back_scatter_glows_red_through_thin_flesh() {
+    let back = [0.0, 0.0, 1.0];
+    let ear = |k: f32, mm: f32| {
+        let s = json!({"thickness": mm, "translucency": 0, "back_scatter": k, "pores": {"strength": 0}});
+        ball(json!({"skin": s}), json!({}), back).unwrap()
+    };
+    let Some(none) = ball(
+        json!({"skin": {"thickness": 3, "translucency": 0, "pores": {"strength": 0}}}),
+        json!({}),
+        back,
+    ) else {
+        return;
+    };
+    let glow = ear(1.0, 3.0);
+    keep(&glow, "skin_back_scatter");
+    let mid = |img: &Image| band(img, W / 3, 2 * W / 3);
+    let (n, g) = (mid(&none), mid(&glow));
+    assert!(g[0] > n[0] * 1.5 + 100.0, "{n:?} -> {g:?}");
+    assert!(
+        g[0] - n[0] > 2.0 * (g[2] - n[2]),
+        "red far more than blue: {n:?} -> {g:?}"
+    );
+    // Thick flesh lets much less through.
+    let thick = mid(&ear(1.0, 30.0));
+    assert!(thick[0] - n[0] < (g[0] - n[0]) * 0.3, "{thick:?} vs {g:?}");
+}
+
+#[test]
+fn teeth_mucosa_and_the_mouth_aperture() {
+    let regions = |rgba: [u8; 4]| json!({"r": {"src": solid(rgba)}});
+    let skin = |mouth: Value, rgba: [u8; 4], light: [f32; 3]| {
+        let s = json!({"regions": {"texture": "r"}, "pores": {"strength": 0}, "gloss": 0, "mouth": mouth});
+        ball_at(json!({"skin": s}), regions(rgba), light, 1.0)
+    };
+    // Enamel everywhere, lit from the side: translucent teeth carry warm
+    // light further past the terminator.
+    let enamel = [0, 128, 255, 0];
+    let Some(plain) = skin(json!({}), enamel, SIDE) else {
+        return;
+    };
+    let lit = skin(json!({"teeth_scatter": 1}), enamel, SIDE).unwrap();
+    let shade = |img: &Image| band(img, W / 2 - 8, W / 2);
+    let (p, l) = (shade(&plain), shade(&lit));
+    assert!(
+        l[0] > p[0] * 1.1 && l[0] - p[0] > l[2] - p[2],
+        "{p:?} -> {l:?}"
+    );
+    // Inside the mouth: wet mucosa is glossier than the lips' roughness.
+    let front = [-0.3, -0.3, -1.0];
+    let inside = [0, 128, 0, 128];
+    let dull = skin(json!({}), inside, front).unwrap();
+    let wet = skin(json!({"mucosa_roughness": 0.1}), inside, front).unwrap();
+    keep(&wet, "skin_mucosa");
+    assert!(
+        peak(&wet) > peak(&dull) + 20,
+        "{} vs {}",
+        peak(&wet),
+        peak(&dull)
+    );
+    // A narrow gap darkens the cavity behind it.
+    let deep = [0, 128, 0, 255];
+    let all = |img: &Image| band(img, 0, W).iter().sum::<f64>();
+    let open = skin(json!({}), deep, front).unwrap();
+    let narrow = skin(json!({"aperture": 1}), deep, front).unwrap();
+    assert!(
+        all(&narrow) < all(&open) * 0.6 && all(&narrow) > 0.0,
+        "{} vs {}",
+        all(&narrow),
+        all(&open)
+    );
 }

@@ -3,7 +3,8 @@
 // profile integrated over curvature, in `skin_lut`), per-channel normals,
 // light through thin flesh, tiling pores with their slope variance folded
 // into the roughness, two specular lobes, wet lips with vertical creases and
-// a rolled edge, enamel, and the mouth's occlusion. Native only.
+// a rolled edge, enamel, and the mouth's occlusion; cavities, facial oil
+// zones, red back scatter through thin flesh, and wet mucosa. Native only.
 
 /*#if skin*/
 
@@ -22,9 +23,23 @@ struct Skins {
     s: array<SkinParams, MAX_MATERIALS>,
 };
 
+// The rest of a material's face parameters (`skin::SkinExtra`): the first
+// table fills a uniform binding. All zero is off.
+struct SkinExtra {
+    i: vec4<f32>, // skin: cavity rim block, specular lost, ambient lost, shadow offset; eye: coat roughness, catchlight shape, light extent w, h; hair: roughness jitter, multiple scatter, root occlusion, root fade
+    j: vec4<f32>, // skin: cavity map slot, zones map slot, cavity occlusion level, back scatter; eye: sclera scatter, radius, lash shade, lash width
+    k: vec4<f32>, // skin: oil in the T-zone, nose tip, lower lids, teeth scatter; eye: sclera tint
+    l: vec4<f32>, // skin: mucosa roughness (0 none), mouth aperture
+};
+
+struct SkinExtras {
+    s: array<SkinExtra, MAX_MATERIALS>,
+};
+
 @group(0) @binding(11) var<uniform> skins: Skins;
 @group(0) @binding(12) var skin_lut: texture_2d<f32>;
 @group(0) @binding(13) var skin_pores: texture_2d<f32>;
+@group(0) @binding(14) var<uniform> skin_extra: SkinExtras;
 
 struct Skin {
     on: bool,
@@ -40,6 +55,10 @@ struct Skin {
     edge: vec2<f32>,
     slope_var: f32,
     open: f32,
+    cav: f32,
+    zone: f32,
+    back: f32,
+    mucosa: f32,
     ng: vec3<f32>,
     n: vec3<f32>,
 };
@@ -48,8 +67,15 @@ struct Skin {
 const SKIN_MFP: vec3<f32> = vec3<f32>(3.67, 1.37, 0.68);
 const SKIN_EDGE_STEP: f32 = 0.0012;
 
+// Red travels furthest through thin flesh lit from behind (ears).
+const SKIN_BACK_MFP: vec3<f32> = vec3<f32>(5.5, 1.6, 0.7);
+
 fn skin_params(mi: u32) -> SkinParams {
     return skins.s[min(mi, MAX_MATERIALS - 1u)];
+}
+
+fn skin_x(mi: u32) -> SkinExtra {
+    return skin_extra.s[min(mi, MAX_MATERIALS - 1u)];
 }
 
 // The material's row kind: 0 skin (or nothing), 1 eye, 2 tear film, 3 hair.
@@ -75,11 +101,25 @@ fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f
     s.edge = vec2<f32>(0.0);
     s.slope_var = 0.0;
     s.open = 0.0;
+    s.cav = 0.0;
+    s.zone = 1.0;
+    s.back = 0.0;
+    s.mucosa = 0.0;
     s.ng = normal;
     s.n = normal;
     var curv = curv_est;
     if (!s.on) {
         return s;
+    }
+    let x = skin_x(mi);
+    if (x.j.x >= 0.0) {
+        s.cav = data_texel(sample_map(x.j.x, uv, duv_dx, duv_dy, inst).rgb).r;
+    }
+    var thin_mask = 1.0;
+    if (x.j.y >= 0.0) {
+        let z = sample_map(x.j.y, uv, duv_dx, duv_dy, inst);
+        s.zone = max(1.0 + dot(data_texel(z.rgb), x.k.xyz - vec3<f32>(1.0)), 0.0);
+        thin_mask = z.a;
     }
     var depth = 0.0;
     if (p.f.x >= 0.0) {
@@ -112,12 +152,16 @@ fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f
     }
     let inside = depth * (1.0 - s.enamel);
     s.wet = max(s.lips, smoothstep(0.0, 0.08, inside)) * p.d.y;
+    s.mucosa = select(0.0, smoothstep(0.0, 0.08, inside) * (1.0 - s.lips), x.l.x > 0.0);
+    s.back = x.j.w * thin_mask;
     s.pore = s.pore * (1.0 - s.lips) * (1.0 - s.enamel) * (1.0 - smoothstep(0.0, 0.05, depth));
     let open = clamp(p.g.w, 0.0, 1.0);
     // Light gets in through the gap between the lips: everything inside
     // loses some when the mouth is nearly shut, and more the deeper it is.
     let slit = 1.0 - 0.45 * (1.0 - open) * smoothstep(0.0, 0.05, depth) * min(p.e.z, 1.0);
     s.occ = exp(-depth * p.e.z * 4.0 * (1.0 - 0.6 * open)) * slit;
+    // `aperture`: the cavity behind a narrow gap goes darker still.
+    s.occ = s.occ * (1.0 - x.l.y * 0.85 * smoothstep(0.0, 0.1, depth) * pow(1.0 - open, 1.5));
     s.open = open;
     s.lut_v = sqrt(clamp(curv * p.a.y, 0.0, 1.0));
     return s;
@@ -206,6 +250,50 @@ fn skin_detail(s0: Skin, mi: u32, n: vec3<f32>, normal: vec3<f32>, tangent: vec4
     return s;
 }
 
+// Cavities from the baked occlusion (`cavity.from_occlusion`): fully at
+// or below the level, fading out by twice it.
+fn skin_cavity(s0: Skin, mi: u32, ao: f32) -> Skin {
+    var s = s0;
+    if (!s.on) {
+        return s;
+    }
+    let lvl = skin_x(mi).j.z;
+    if (lvl > 0.0) {
+        s.cav = max(s.cav, 1.0 - smoothstep(lvl, 2.0 * lvl, ao));
+    }
+    return s;
+}
+
+// Share of the highlights a cavity keeps.
+fn skin_spec_keep(s: Skin, mi: u32) -> f32 {
+    return 1.0 - s.cav * skin_x(mi).i.y;
+}
+
+// How much of light `l` reaches a cavity: only light from straight in
+// front gets down a nostril, not a grazing rim light.
+fn skin_block(s: Skin, mi: u32, l: vec3<f32>) -> f32 {
+    if (!s.on || s.cav <= 0.0) {
+        return 1.0;
+    }
+    return mix(1.0, smoothstep(0.15, 0.75, dot(s.ng, l)), s.cav * skin_x(mi).i.x);
+}
+
+// The normal the shadow lookup is offset along: the geometric one, and a
+// shorter step, inside a cavity, so the lookup doesn't land out in the
+// light past a nostril's edge.
+fn skin_shadow_normal(s: Skin, mi: u32, n: vec3<f32>) -> vec3<f32> {
+    if (!s.on || s.cav <= 0.0) {
+        return n;
+    }
+    let k = s.cav;
+    return normalize(mix(n, s.ng, k)) * mix(1.0, skin_x(mi).i.w, k);
+}
+
+// Share of the ambient light a cavity loses.
+fn skin_ambient_loss(s: Skin, mi: u32) -> f32 {
+    return s.cav * skin_x(mi).i.z;
+}
+
 // Roughness: oily against matte areas, the lips, enamel, wet tissue, and the
 // slope variance of detail too fine to draw.
 fn skin_rough(s: Skin, mi: u32, rough: f32) -> f32 {
@@ -215,6 +303,10 @@ fn skin_rough(s: Skin, mi: u32, rough: f32) -> f32 {
     let p = skin_params(mi);
     var r = rough * mix(p.c.z, p.c.y, s.oil);
     r = mix(r, p.d.x, max(s.lips, step(0.001, s.wet) * (1.0 - s.lips) * (1.0 - s.enamel)));
+    let x = skin_x(mi);
+    if (x.l.x > 0.0) {
+        r = mix(r, x.l.x, s.mucosa * (1.0 - s.enamel));
+    }
     r = mix(r, 0.28, s.enamel);
     let a = r * r;
     return sqrt(sqrt(a * a + s.slope_var));
@@ -233,7 +325,7 @@ fn skin_lut_at(nl: vec3<f32>, v: f32) -> vec3<f32> {
 
 // Diffuse light (as a multiplier of the albedo over pi) from direction `l`
 // with this light's shadow factor `sh`.
-fn skin_diffuse(s: Skin, n: vec3<f32>, l: vec3<f32>, sh: f32) -> vec3<f32> {
+fn skin_diffuse(s: Skin, mi: u32, n: vec3<f32>, l: vec3<f32>, sh: f32) -> vec3<f32> {
     let k = s.scatter;
     let nr = normalize(mix(n, s.ng, 0.75 * k));
     let ngr = normalize(mix(n, s.ng, 0.35 * k));
@@ -242,8 +334,25 @@ fn skin_diffuse(s: Skin, n: vec3<f32>, l: vec3<f32>, sh: f32) -> vec3<f32> {
     let d = mix(lam, skin_lut_at(c, s.lut_v), k);
     // Red light reaches further into the shadow's edge.
     let shc = mix(vec3<f32>(sh), pow(vec3<f32>(max(sh, 0.0)), vec3<f32>(0.5, 0.82, 0.95)), k);
-    let wrap = clamp((c.b + 0.35) / 1.35, 0.0, 1.0);
-    return mix(d * shc, vec3<f32>(wrap * wrap * sh), s.enamel);
+    // Enamel wraps light around the tooth; `teeth_scatter` lets red reach
+    // further, as through the dentin underneath.
+    let tw = vec3<f32>(0.35) + skin_x(mi).k.w * vec3<f32>(0.45, 0.3, 0.18);
+    let wrap = clamp((vec3<f32>(c.b) + tw) / (vec3<f32>(1.0) + tw), vec3<f32>(0.0), vec3<f32>(1.0));
+    return mix(d * shc, wrap * wrap * sh, s.enamel);
+}
+
+// `back_scatter`: light from behind crossing thin flesh, red far more
+// than blue, brightest looking toward the light. A multiplier of the
+// albedo over pi.
+fn skin_back(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, sh: f32) -> vec3<f32> {
+    if (!s.on || s.back <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let p = skin_params(mi);
+    let t = exp(-s.thick / (SKIN_BACK_MFP * max(p.a.y, 0.1)));
+    let back = clamp((0.25 - dot(s.ng, l)) / 1.25, 0.0, 1.0);
+    let fwd = pow(clamp(dot(v, -l), 0.0, 1.0), 3.0);
+    return s.back * t * back * (0.5 + 1.5 * fwd) * mix(0.4, 1.0, sh) * mix(vec3<f32>(1.0), p.b.rgb, 0.5);
 }
 
 // Light through thin flesh and enamel edges, lit from behind.
@@ -254,7 +363,7 @@ fn skin_through(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>)
     let flesh = exp(-s.thick / (SKIN_MFP * p.a.y)) * p.b.rgb * p.a.z;
     // Behind the teeth is the mouth: light only comes through them from
     // there when it is open.
-    let enamel = exp(-1.2 / vec3<f32>(2.6, 2.3, 1.9)) * vec3<f32>(1.0, 0.97, 0.9) * p.e.w * s.open;
+    let enamel = exp(-1.2 / vec3<f32>(2.6, 2.3, 1.9)) * vec3<f32>(1.0, 0.97, 0.9) * p.e.w * s.open * (1.0 + skin_x(mi).k.w);
     let t = mix(flesh * (1.0 - s.lips * 0.5), enamel, s.enamel);
     return t * back * view * mix(vec3<f32>(1.0), albedo, 0.6) / PI;
 }
@@ -262,7 +371,7 @@ fn skin_through(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>)
 // Weight of the oil highlight: `gloss`, drawn toward the oily areas of the
 // regions map by `gloss_mask` (its green is 0.5 where there is no map).
 fn skin_oil_weight(s: Skin, p: SkinParams) -> f32 {
-    return p.c.w * mix(1.0, clamp(s.oil * 2.0, 0.0, 1.0), p.h.y) * (1.0 - s.enamel);
+    return clamp(p.c.w * mix(1.0, clamp(s.oil * 2.0, 0.0, 1.0), p.h.y) * s.zone, 0.0, 1.0) * (1.0 - s.enamel);
 }
 
 // Two GGX lobes: the broad one and a sharper oil highlight (`gloss`), at
@@ -274,7 +383,7 @@ fn skin_spec(s: Skin, mi: u32, nh: f32, nv: f32, nl: f32, a: f32) -> f32 {
     }
     let p = skin_params(mi);
     let a2 = select(max(a * 0.3, 0.002), p.h.x * p.h.x, p.h.x > 0.0);
-    return mix(broad, d_ggx(nh, a2) * v_smith(nv, nl, a2), skin_oil_weight(s, p));
+    return mix(broad, d_ggx(nh, a2) * v_smith(nv, nl, a2), skin_oil_weight(s, p)) * skin_spec_keep(s, mi);
 }
 
 fn skin_env(s: Skin, mi: u32, r: vec3<f32>, rough: f32) -> vec3<f32> {
@@ -284,7 +393,7 @@ fn skin_env(s: Skin, mi: u32, r: vec3<f32>, rough: f32) -> vec3<f32> {
     }
     let p = skin_params(mi);
     let r2 = select(rough * 0.55, p.h.x, p.h.x > 0.0);
-    return mix(broad, env_radiance(r, r2), skin_oil_weight(s, p));
+    return mix(broad, env_radiance(r, r2), skin_oil_weight(s, p)) * skin_spec_keep(s, mi);
 }
 
 // Thin flesh (`thin_transmission`): how much light gets straight through,
@@ -320,7 +429,7 @@ fn skin_thin_env(s: Skin, mi: u32) -> vec3<f32> {
 // a sharp lobe of its own.
 const SKIN_WET_A: f32 = 0.012;
 
-fn skin_wet(s: Skin, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
+fn skin_wet(s: Skin, mi: u32, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
     let nl = dot(n, l);
     if (s.wet <= 0.0 || nl <= 0.0) {
         return vec3<f32>(0.0);
@@ -328,15 +437,15 @@ fn skin_wet(s: Skin, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
     let h = normalize(v + l);
     let cv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let fc = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
-    return vec3<f32>(s.wet * fc * d_ggx(max(dot(n, h), 0.0), SKIN_WET_A) * v_smith(cv, nl, SKIN_WET_A) * nl);
+    return vec3<f32>(s.wet * fc * d_ggx(max(dot(n, h), 0.0), SKIN_WET_A) * v_smith(cv, nl, SKIN_WET_A) * nl) * skin_spec_keep(s, mi);
 }
 
-fn skin_wet_env(s: Skin, n: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
+fn skin_wet_env(s: Skin, mi: u32, n: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
     if (s.wet <= 0.0) {
         return vec3<f32>(0.0);
     }
     let cv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let fc = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
-    return env_radiance(reflect(-v, n), 0.11) * s.wet * fc;
+    return env_radiance(reflect(-v, n), 0.11) * s.wet * fc * skin_spec_keep(s, mi);
 }
 /*#endif*/
