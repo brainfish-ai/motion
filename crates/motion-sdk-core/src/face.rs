@@ -454,6 +454,8 @@ struct Life {
     head: Option<Head>,
     breathe: Option<Breathe>,
     talk: Option<Talk>,
+    /// `face.correctives`: target, the shapes multiplied, weight.
+    correctives: Vec<(Arc<str>, Vec<Arc<str>>, f32)>,
     /// This frame's gaze per side, `[yaw, pitch]` degrees (left, right),
     /// and the eye-look weights in [`EYE_LOOK`] order.
     gaze: [[f32; 2]; 2],
@@ -956,6 +958,15 @@ impl Life {
             head,
             breathe,
             talk,
+            correctives: f
+                .correctives
+                .iter()
+                .filter(|c| !c.from.is_empty())
+                .map(|c| {
+                    let from = c.from.iter().map(|n| Arc::from(n.as_str())).collect();
+                    (Arc::from(c.target.as_str()), from, c.weight)
+                })
+                .collect(),
             gaze: [[0.0; 2]; 2],
             look: [0.0; 8],
         }
@@ -1105,6 +1116,9 @@ enum Feed {
     Cheek {
         l: u32,
     },
+    /// A corrective's target: nothing of its own, the slot exists so
+    /// [`Faces::correctives`] can add to it.
+    Corrective,
 }
 
 /// Every lipsync track and `face` of a scene.
@@ -1116,6 +1130,9 @@ pub struct Faces {
     slots: Vec<(NodeIndex, Arc<str>)>,
     /// `(slot, feed)` pairs; a slot's weight is the sum of its feeds.
     feeds: Vec<(u32, Feed)>,
+    /// `(target slot, source slots, weight)`, applied in order after the
+    /// feeds, so a corrective may build on an earlier one.
+    correctives: Vec<(u32, Vec<u32>, f32)>,
     /// Mouth channel values this frame, back to back per mouth.
     values: Vec<f32>,
     /// Bumped on every compile so frames rebuild their morph list.
@@ -1171,6 +1188,9 @@ impl Faces {
                         pairs.push(((node, Arc::from(*name)), feed));
                     }
                 }
+                for (target, _, _) in &life.correctives {
+                    pairs.push(((node, target.clone()), Feed::Corrective));
+                }
             }
         }
         pairs.sort_by(|a, b| a.0.cmp(&b.0));
@@ -1182,12 +1202,31 @@ impl Faces {
             }
             feeds.push((slots.len() as u32 - 1, feed));
         }
+        let slot_of = |node: NodeIndex, name: &Arc<str>| {
+            slots
+                .binary_search_by(|(n, s)| n.cmp(&node).then_with(|| (**s).cmp(&**name)))
+                .ok()
+                .map(|i| i as u32)
+        };
+        let mut correctives = Vec::new();
+        for life in &lives {
+            for &node in &life.models {
+                for (target, from, w) in &life.correctives {
+                    // A source nothing drives is always 0, and so is the product.
+                    let src: Option<Vec<u32>> = from.iter().map(|n| slot_of(node, n)).collect();
+                    if let (Some(t), Some(src)) = (slot_of(node, target), src) {
+                        correctives.push((t, src, *w));
+                    }
+                }
+            }
+        }
         let values = vec![0.0; mouths.iter().map(|m| m.names.len()).sum()];
         Faces {
             mouths,
             lives,
             slots,
             feeds,
+            correctives,
             values,
             generation,
         }
@@ -1358,8 +1397,16 @@ impl Faces {
                     .talk
                     .as_ref()
                     .map_or(0.0, |k| Life::cheek(k, lt)),
+                Feed::Corrective => 0.0,
             };
             out.morphs[slot as usize].2 += w;
+        }
+        for (target, from, w) in &self.correctives {
+            let p: f32 = from
+                .iter()
+                .map(|&s| out.morphs[s as usize].2.clamp(0.0, 1.0))
+                .product();
+            out.morphs[*target as usize].2 += w * p;
         }
         for m in &mut out.morphs {
             m.2 = m.2.clamp(-1.0, 1.0);
@@ -1423,6 +1470,33 @@ mod tests {
         assert!((jaw - 20.0 * held).abs() < 1e-3);
         e.evaluate_into(5.5, &mut out);
         assert!(morph(&out, "hero", &e, "jawOpen") < 0.01, "rest after");
+    }
+
+    #[test]
+    fn correctives_follow_the_product_of_their_shapes() {
+        let mut s = scene(SINGER);
+        s.nodes.get_mut("hero").unwrap().face = Some(
+            serde_json::from_value(serde_json::json!({"correctives": [
+                {"target": "cheekPuff", "from": ["jawOpen"], "weight": 0.5},
+                {"target": "mouthDimpleLeft", "from": ["cheekPuff", "jawOpen"]},
+                {"target": "noseSneerLeft", "from": ["jawOpen", "notDriven"]}
+            ]}))
+            .unwrap(),
+        );
+        let mut e = Evaluator::new(&s);
+        let mut out = FrameState::default();
+        e.evaluate_into(1.2, &mut out);
+        assert!(morph(&out, "hero", &e, "cheekPuff") < 0.01, "rest");
+        e.evaluate_into(2.5, &mut out);
+        let jaw = morph(&out, "hero", &e, "jawOpen");
+        assert!(jaw > 0.5, "{jaw}");
+        let puff = morph(&out, "hero", &e, "cheekPuff");
+        assert!((puff - 0.5 * jaw).abs() < 1e-4, "{puff} vs {jaw}");
+        // A later corrective reads the earlier one's result.
+        let dimple = morph(&out, "hero", &e, "mouthDimpleLeft");
+        assert!((dimple - puff * jaw).abs() < 1e-4, "{dimple}");
+        // A shape nothing drives makes the product 0.
+        assert_eq!(morph(&out, "hero", &e, "noseSneerLeft"), 0.0);
     }
 
     #[test]
