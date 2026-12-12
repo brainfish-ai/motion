@@ -131,6 +131,30 @@ export interface Scene {
 }
 
 /**
+ * A stressed syllable in the voice.
+ */
+export interface Accent {
+  /**
+   * How far the pitch rises into it, 0..1 (lifts the brows).
+   *
+   * Range: min 0, max 1.
+   */
+  rise?: number;
+  /**
+   * Seconds from the start of the sound file.
+   *
+   * Range: min 0.
+   */
+  t: number;
+  /**
+   * How strong the stress is, 0..1 (scales the nod).
+   *
+   * Range: min 0, max 1.
+   */
+  w?: number;
+}
+
+/**
  * Turn in the screen plane so `axis` points at `at` (Blender's Damped
  * Track).
  */
@@ -411,7 +435,7 @@ export interface Blink {
    */
   at?: number[];
   /**
-   * Seconds one blink takes, shut and open again.
+   * Average seconds one blink takes, shut and open again.
    *
    * Range: min 0.05, max 1.
    */
@@ -423,7 +447,8 @@ export interface Blink {
    */
   every?: number;
   /**
-   * How irregular the gaps are, 0 (metronome) to 1.
+   * How irregular the gaps and the blinks' lengths are, 0 (metronome)
+   * to 1.
    *
    * Range: min 0, max 1.
    */
@@ -952,6 +977,14 @@ export interface Clouds {
 }
 
 /**
+ * How a lipsync track mixes neighbouring cues.
+ *
+ * - `"blend"`: One cue at a time, crossfaded.
+ * - `"dominance"`: Overlapping dominance functions (Cohen and Massaro), jaw and lips apart.
+ */
+export type Coarticulation = "blend" | "dominance";
+
+/**
  * sRGB hex color: #rgb, #rrggbb or #rrggbbaa.
  */
 export type Color = `#${string}`;
@@ -1118,6 +1151,32 @@ export interface Counter {
  * One mouth cue.
  */
 export interface Cue {
+  /**
+   * This cue's `attack`, instead of the track's.
+   *
+   * Range: min 0, max 1.
+   */
+  attack?: number | null;
+  /**
+   * How far the jaw opens, 0..1, apart from the lips: replaces the
+   * shape's own `jawOpen`, which `w` then leaves alone (loud, stressed
+   * vowels open the jaw wider; the lip shape stays the same).
+   *
+   * Range: min 0, max 1.
+   */
+  jaw?: number | null;
+  /**
+   * This cue's `lead`, instead of the track's.
+   *
+   * Range: min 0, max 0.3.
+   */
+  lead?: number | null;
+  /**
+   * This cue's `release`, instead of the track's.
+   *
+   * Range: min 0, max 1.
+   */
+  release?: number | null;
   /**
    * Seconds from the start of the sound file.
    *
@@ -1458,6 +1517,14 @@ export interface Face {
    * Integer.
    */
   seed?: number | null;
+  /**
+   * Life driven by the voice of the lipsync tracks that target this
+   * node: the head nods on stressed syllables and drifts slowly, the
+   * eyes look away as a phrase starts and come back to the listener,
+   * blinks fall at phrase ends and with large gaze shifts, and the brows
+   * lift when the pitch rises, and the cheeks rise a little on stress.
+   */
+  speech?: Speech | null;
 }
 
 /**
@@ -3095,6 +3162,12 @@ export interface Limit {
  */
 export interface LipSync {
   /**
+   * Stressed syllables and pitch rises of the voice, in sound-file
+   * seconds, for a `face.speech` on the target: the head nods on them
+   * and the brows lift on rises. `motion-sdk lipsync` writes them.
+   */
+  accents?: Accent[];
+  /**
    * Seconds a shape takes to open (rise).
    *
    * Range: min 0, max 1.
@@ -3113,6 +3186,16 @@ export interface LipSync {
    * Range: min 0, max 0.5.
    */
   blend?: number;
+  /**
+   * How neighbouring cues mix: `blend` shows one cue at a time and
+   * crossfades over `blend`; `dominance` lets every cue pull the mouth
+   * with a strength that fades out before (`attack`) and after
+   * (`release`) it, so shapes overlap the way speech does: lips round
+   * during the consonant before a rounded vowel, short syllables fall
+   * short of their full shape, and lips still seal for M, B and P. The
+   * jaw and the lips mix separately, the jaw more slowly.
+   */
+  coarticulation?: Coarticulation;
   /**
    * A jaw bone that opens with the `jawOpen` amount (for rigs with a
    * jaw joint, or a lower-teeth part).
@@ -5900,6 +5983,52 @@ export interface SoftTissue {
    * Maximum soft flesh compression depth in world units.
    */
   thickness?: number | null;
+}
+
+/**
+ * Speech-driven head, eyes, brows and blinks (see [`Face::speech`]).
+ */
+export interface Speech {
+  /**
+   * Morph targets that lift the brows.
+   */
+  brow_shapes?: string[];
+  /**
+   * Brow lift on a full pitch rise, 0..1 (a third of it on the most
+   * prominent words even when the pitch stays flat).
+   *
+   * Range: min 0, max 1.
+   */
+  brows?: number;
+  /**
+   * Morph targets that raise the cheeks.
+   */
+  cheek_shapes?: string[];
+  /**
+   * Cheek raise on a full-strength stressed syllable, 0..1.
+   *
+   * Range: min 0, max 1.
+   */
+  cheeks?: number;
+  /**
+   * Degrees of slow, seeded head drift while it talks or listens.
+   *
+   * Range: min 0, max 10.
+   */
+  drift?: number;
+  /**
+   * Degrees the eyes look away from `eyes.look_at` as a phrase starts
+   * (0 keeps them on it).
+   *
+   * Range: min 0, max 30.
+   */
+  look_away?: number;
+  /**
+   * Degrees the head (`face.head`) nods on a full-strength accent.
+   *
+   * Range: min 0, max 20.
+   */
+  nod?: number;
 }
 
 /**

@@ -261,7 +261,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - if: matrix.part == 'gif + ffmpeg + slide + mcp'
+      - if: matrix.part == 'gif + ffmpeg + slide + mcp' || matrix.part == 'face eval'
         run: npm ci
       - name: Wait for nasm
         run: |
@@ -356,7 +356,13 @@ jobs:
           path: target/lipsync-frames/
           if-no-files-found: error
           retention-days: 14
-      - name: Lip sync on the realistic face with both engines, a contact sheet and MP4s with the voice
+      - name: Cache the ICT-FaceKit source files
+        if: matrix.part == 'face eval'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/ict-facekit
+          key: ict-facekit-${{ hashFiles('examples/face/ict/files.sha256') }}
+      - name: Lip sync on the realistic faces, before and after, a contact sheet and MP4s with the voice
         if: matrix.part == 'face eval'
         env:
           MOTION_SDK_REQUIRE_GPU: "1"
@@ -369,23 +375,59 @@ jobs:
           rb="$RUNNER_TEMP/Rhubarb-Lip-Sync-1.13.0-Linux/rhubarb"
           bin=target/release/motion-sdk
           out=target/face-eval
-          # Fresh cues from both engines; the built-in ones must match the committed scene.
-          $bin lipsync examples/face/talk.wav --engine builtin --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
-          git diff --exit-code examples/face-realistic.json
-          $bin lipsync examples/face/talk.wav --engine rhubarb --rhubarb "$rb" --transcript examples/face/talk.txt --scene examples/face-realistic.json --track talk -o examples/face-realistic-rhubarb.json
-          git diff --stat examples/face-realistic-rhubarb.json
-          MOTION_SDK_FACE_SCENES=builtin=examples/face-realistic.json,rhubarb=examples/face-realistic-rhubarb.json MOTION_SDK_FACE_EVAL=$out \
+          # The second head, ICT-FaceKit (MIT), fetched from a pinned commit and checksummed.
+          node examples/face/ict/build.mjs
+          # Fresh cues for the committed scenes must match them: the line's
+          # phone timings for the new mouth, the built-in estimator for the old.
+          talk="examples/face/talk.wav --track talk"
+          phones="--phonemes examples/face/talk.phones.json"
+          $bin lipsync $talk $phones --scene examples/face-realistic.json -o examples/face-realistic.json
+          $bin lipsync $talk --engine builtin --scene examples/face-realistic-before.json -o examples/face-realistic-before.json
+          $bin lipsync $talk $phones --scene examples/face-ict.json -o examples/face-ict.json
+          git diff --exit-code examples/face-realistic.json examples/face-realistic-before.json examples/face-ict.json
+          # Without the line's timings: Rhubarb's cues for the old mouth, its phone alignment for the new.
+          $bin lipsync $talk --engine rhubarb --rhubarb "$rb" --transcript examples/face/talk.txt --scene examples/face-realistic-before.json -o examples/face-realistic-before-rhubarb.json
+          $bin lipsync $talk --align rhubarb --rhubarb "$rb" --transcript examples/face/talk.txt --scene examples/face-realistic.json -o examples/face-realistic-after-rhubarb.json
+          scenes=before=examples/face-realistic-before.json,after=examples/face-realistic.json,before-rhubarb=examples/face-realistic-before-rhubarb.json,after-rhubarb=examples/face-realistic-after-rhubarb.json
+          # Two recorded voices (LibriSpeech, CC BY 4.0), scored against their committed alignment.
+          for c in female male; do
+            w=examples/face/speech/$c.wav
+            s=examples/face-speech-$c
+            node examples/face/speech/reference.mjs examples/face/speech/$c.TextGrid | diff - examples/face/speech/$c.phones.json
+            MOTION_SDK_FACE_AUDIO=$w node examples/ts/face-realistic.ts --before > $s-before.json
+            MOTION_SDK_FACE_AUDIO=$w node examples/ts/face-realistic.ts > $s-after.json
+            $bin lipsync $w --track talk --engine rhubarb --rhubarb "$rb" --transcript examples/face/speech/$c.txt --scene $s-before.json -o $s-before-rhubarb.json
+            $bin lipsync $w --track talk --align rhubarb --rhubarb "$rb" --transcript examples/face/speech/$c.txt --scene $s-after.json -o $s-after-rhubarb.json
+            $bin lipsync $w --track talk --engine builtin --scene $s-before.json -o $s-before.json
+            $bin lipsync $w --track talk --phonemes examples/face/speech/$c.TextGrid --scene $s-after.json -o $s-after.json
+            for v in before after before-rhubarb after-rhubarb; do scenes=$scenes,$c-$v=$s-$v.json; done
+          done
+          MOTION_SDK_FACE_SCENES=$scenes,ict=examples/face-ict.json MOTION_SDK_FACE_EVAL=$out \
             cargo test --release -p motion-sdk-export --test lipsync_face --locked -- --nocapture 2>&1 | tee target/face-eval.txt
           cp target/face-eval.txt $out/
-          { echo '```'; grep "face eval" target/face-eval.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          node examples/face/contact-sheet.mjs $out $out/contact-sheet.png "Synthetic line (CC0)"
-          for e in builtin rhubarb; do
-            scene=examples/face-realistic.json; [ $e = rhubarb ] && scene=examples/face-realistic-rhubarb.json
-            $bin render $scene --preset x_16x9 --width 1920 --height 1080 --fps 30 --no-loop-check -o $out/face-$e.mp4
+          { echo '```'; grep -h "face eval" target/face-eval.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          node examples/face/contact-sheet.mjs $out $out/contact-sheet.png "Synthetic line (CC0), Rocketbox head" before,after,before-rhubarb,after-rhubarb
+          node examples/face/contact-sheet.mjs $out $out/contact-sheet-ict.png "Synthetic line (CC0), ICT-FaceKit head" after,ict
+          for c in female male; do
+            node examples/face/contact-sheet.mjs $out $out/contact-sheet-$c.png "LibriSpeech $c reader (CC BY 4.0), Rocketbox head" $c-before,$c-after,$c-before-rhubarb,$c-after-rhubarb
           done
-          ffmpeg -v error -i $out/face-builtin.mp4 -i $out/face-rhubarb.mp4 -filter_complex "[0:v]scale=960:540[a];[1:v]scale=960:540[b];[a][b]hstack" -map 0:a -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a copy $out/face-builtin-vs-rhubarb.mp4
-          ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 $out/face-builtin.mp4 | tee $out/face-builtin.mp4.probe.txt
-          grep -q aac $out/face-builtin.mp4.probe.txt
+          # 1080p before and after with the voice, and side by side at full size (3840x1080).
+          render="--preset x_16x9 --width 1920 --height 1080 --fps 30 --no-loop-check"
+          $bin render examples/face-realistic-before.json $render -o $out/face-before.mp4
+          $bin render examples/face-realistic.json $render -o $out/face-after.mp4
+          $bin render examples/face-speech-female-before.json $render -o $out/face-female-before.mp4
+          $bin render examples/face-speech-female-after.json $render -o $out/face-female-after.mp4
+          $bin render examples/face-ict.json $render -o $out/face-ict.mp4
+          font=crates/motion-sdk-render/assets/fonts/inter-bold.ttf
+          label="fontfile=$font:fontsize=44:fontcolor=white:x=48:y=40:box=1:boxcolor=black@0.45:boxborderw=14"
+          for p in face face-female; do
+            ffmpeg -v error -i $out/$p-before.mp4 -i $out/$p-after.mp4 -filter_complex "[0:v]drawtext=text=Before:$label[a];[1:v]drawtext=text=After:$label[b];[a][b]hstack" -map 0:a -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a copy $out/$p-before-vs-after.mp4
+          done
+          for f in face-after face-female-after face-before-vs-after face-female-before-vs-after; do
+            ffprobe -v error -show_entries stream=codec_name,width,height -of csv=p=0 $out/$f.mp4 | tee $out/$f.mp4.probe.txt
+            grep -q aac $out/$f.mp4.probe.txt
+          done
+          grep -q 3840,1080 $out/face-female-before-vs-after.mp4.probe.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.part == 'face eval'
         with:

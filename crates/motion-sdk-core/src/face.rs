@@ -39,6 +39,18 @@ const LID_FOLLOW: f32 = 0.3;
 struct Rng(u64);
 
 impl Rng {
+    /// A standard normal sample (Box-Muller).
+    fn normal(&mut self) -> f32 {
+        let u = self.next().max(1e-6);
+        let v = self.next();
+        (-2.0 * u.ln()).sqrt() * (std::f32::consts::TAU * v).cos()
+    }
+
+    /// A log-normal sample with mean `mean` and log-spread `sigma`.
+    fn log_normal(&mut self, mean: f32, sigma: f32) -> f32 {
+        mean * (sigma * self.normal() - 0.5 * sigma * sigma).exp()
+    }
+
     fn next(&mut self) -> f32 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
@@ -89,68 +101,79 @@ struct Mouth {
     jaw_open: Option<usize>,
 }
 
-impl Mouth {
-    fn compile(l: &LipSync, scene: &Scene, graph: &SceneGraph) -> Option<Mouth> {
-        let target = graph.index_of(&l.target)?;
-        let (_, clip) = l.audio.resolve(&scene.audio)?;
-        let (start, length) = clip.span(scene.timeline.beats.as_ref());
-        let mut cues: Vec<(f64, Viseme, f32)> = l
-            .visemes
-            .iter()
-            .filter(|c| c.t.is_finite())
-            .map(|c| (c.t, c.v, c.w.clamp(0.0, 1.0)))
-            .collect();
-        cues.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let end = length.map(|d| clip.offset + d);
-        if let Some(e) = end {
-            cues.retain(|c| c.0 < e);
-            cues.push((e, Viseme::X, 1.0));
-        }
-        let mut names: Vec<Arc<str>> = Vec::new();
-        let mut table: Vec<Vec<(usize, f32)>> = Vec::with_capacity(Viseme::ALL.len());
-        for v in Viseme::ALL {
-            let row = l
-                .shape(v)
-                .into_iter()
-                .map(|(n, w)| {
-                    let k = names.iter().position(|m| &**m == n).unwrap_or_else(|| {
-                        names.push(n.into());
-                        names.len() - 1
-                    });
-                    (k, w)
-                })
-                .collect();
-            table.push(row);
-        }
-        if l.jaw.is_some() && !names.iter().any(|n| &**n == "jawOpen") {
-            names.push("jawOpen".into());
-        }
-        let jaw_open = names.iter().position(|n| &**n == "jawOpen");
-        let row = |v: Viseme| &table[Viseme::ALL.iter().position(|x| *x == v).unwrap_or(8)];
+/// A cue with the track's defaults filled in.
+#[derive(Debug, Clone, Copy)]
+struct Shaped {
+    /// Sound-file time it starts to show (`t - lead`).
+    at: f64,
+    v: Viseme,
+    w: f32,
+    jaw: Option<f32>,
+    attack: f32,
+    release: f32,
+}
 
-        let pad = (l.blend + l.lead + 4.0 * l.release.max(l.attack)) as f64 + 0.1;
-        let (first, last) = match (cues.first(), cues.last()) {
-            (Some(a), Some(b)) => (a.0, b.0),
-            _ => (0.0, 0.0),
-        };
-        let t0 = first - pad;
-        let len = (((last - first) + 2.0 * pad) * RATE)
-            .ceil()
-            .clamp(2.0, 3.6e6) as usize;
-        let lead = l.lead as f64;
-        // The cue each sample shows (shifted earlier by `lead`).
+/// How strongly a viseme holds the lips against its neighbours. Dominance
+/// functions after Cohen and Massaro (1993), "Modeling coarticulation in
+/// synthetic visual speech", in Models and Techniques in Computer
+/// Animation, pp. 139-156: closures and labiodentals barely give way, so
+/// lips still meet for M/B/P and touch the teeth for F/V, while teeth-apart
+/// consonants and rest yield to the vowels around them.
+fn dominance(v: Viseme) -> f32 {
+    match v {
+        Viseme::A => 1.0,
+        Viseme::G => 0.9,
+        Viseme::F => 0.8,
+        Viseme::E => 0.6,
+        Viseme::D => 0.5,
+        Viseme::C => 0.45,
+        Viseme::X => 0.4,
+        Viseme::H => 0.35,
+        Viseme::B => 0.3,
+    }
+}
+
+/// How much a viseme crowds out the others as it comes near: the lips must
+/// meet for M/B/P and touch the teeth for F/V however short the sound.
+fn crowd(v: Viseme) -> f32 {
+    match v {
+        Viseme::A => 0.9,
+        Viseme::G => 0.75,
+        _ => 0.0,
+    }
+}
+
+/// One track's cues on their way to curves.
+struct Bake<'a> {
+    cues: &'a [Shaped],
+    /// `n` channel targets per cue.
+    targets: &'a [f32],
+    n: usize,
+    t0: f64,
+    len: usize,
+}
+
+impl Bake<'_> {
+    fn time(&self, i: usize) -> f64 {
+        self.t0 + i as f64 / RATE
+    }
+
+    /// One cue at a time, blurred over `blend`, then eased by each cue's
+    /// attack and release.
+    fn crossfade(&self, l: &LipSync, only: Option<usize>, curves: &mut [f32]) {
+        let (cues, len, n) = (self.cues, self.len, self.n);
         let mut active: Vec<Option<usize>> = Vec::with_capacity(len);
         let mut k = 0;
         for i in 0..len {
-            let at = t0 + i as f64 / RATE + lead;
-            while k < cues.len() && cues[k].0 <= at {
+            let at = self.time(i);
+            while k < cues.len() && cues[k].at <= at {
                 k += 1;
             }
             active.push(k.checked_sub(1));
         }
         let closed: Vec<bool> = active
             .iter()
-            .map(|a| a.is_some_and(|k| cues[k].1 == Viseme::A))
+            .map(|a| a.is_some_and(|k| cues[k].v == Viseme::A))
             .collect();
         let half = ((l.blend as f64 * RATE * 0.5).round() as usize).min(len);
         let kernel: Vec<f32> = (0..=2 * half)
@@ -167,19 +190,19 @@ impl Mouth {
                 1.0 - (-(1.0 / RATE as f32) / tau).exp()
             }
         };
-        let (rise, fall) = (alpha(l.attack), alpha(l.release));
-        let mut curves = vec![0.0f32; names.len() * len];
+        let rates: Vec<(f32, f32)> = cues
+            .iter()
+            .map(|c| (alpha(c.attack), alpha(c.release)))
+            .collect();
+        let rest = (alpha(l.attack), alpha(l.release));
         let mut step = vec![0.0f32; len];
         let mut blur = vec![0.0f32; len];
         for (c, curve) in curves.chunks_mut(len).enumerate() {
+            if only.is_some_and(|o| o != c) {
+                continue;
+            }
             for (s, a) in step.iter_mut().zip(&active) {
-                *s = a.map_or(0.0, |k| {
-                    let (_, v, w) = cues[k];
-                    row(v)
-                        .iter()
-                        .find(|(n, _)| *n == c)
-                        .map_or(0.0, |(_, x)| x * w)
-                });
+                *s = a.map_or(0.0, |k| self.targets[k * n + c]);
             }
             // Coarticulation: each shape bleeds into its neighbours, except
             // closed lips, which must still meet.
@@ -197,10 +220,194 @@ impl Mouth {
             }
             let mut y = blur[0];
             for i in 0..len {
+                let (rise, fall) = active[i].map_or(rest, |k| rates[k]);
                 let a = if blur[i] > y || closed[i] { rise } else { fall };
                 y += (blur[i] - y) * a;
                 curve[i] = (y * l.strength).clamp(-1.0, 1.0);
             }
+        }
+    }
+
+    /// Every cue pulls the lips toward its target with a dominance that is
+    /// full over its own stretch and falls off as `exp(-d)` before it (in
+    /// units of its attack) and after it (of its release); the lips are the
+    /// dominance-weighted mean (Cohen and Massaro 1993). Rounding cues with
+    /// a long attack therefore round the consonants before them, and lips
+    /// shut early for a closure. The jaw follows each sound more closely,
+    /// as [`Bake::crossfade`] mixes it, because long dominance tails would
+    /// smear it across the loudness of the syllables (JALI, Edwards et al.
+    /// 2016, drives the jaw apart from the lips); closures and F/V still
+    /// pull it to their own opening as the lips get there.
+    fn dominate(&self, l: &LipSync, jaw_open: Option<usize>, curves: &mut [f32]) {
+        let (cues, len, n) = (self.cues, self.len, self.n);
+        if jaw_open.is_some() {
+            self.crossfade(l, jaw_open, curves);
+        }
+        let ends: Vec<f64> = (0..cues.len())
+            .map(|k| cues.get(k + 1).map_or(f64::INFINITY, |c| c.at))
+            .collect();
+        let reach = |w: f32| (6.0 * w) as f64;
+        let pre = cues.iter().map(|c| reach(c.attack)).fold(0.0, f64::max);
+        let post = cues.iter().map(|c| reach(c.release)).fold(0.0, f64::max);
+        // Distance outside cue `k`'s stretch in units of its attack or
+        // release (stretched by `slow`); `None` once a zero-width edge is
+        // passed.
+        let outside = |k: usize, s: f64, slow: f32| -> Option<f32> {
+            let c = &cues[k];
+            let (gap, width) = if s < c.at {
+                (c.at - s, c.attack)
+            } else if s > ends[k] {
+                (s - ends[k], c.release)
+            } else {
+                return Some(0.0);
+            };
+            (width > 1e-4).then(|| gap as f32 / (width * slow))
+        };
+        let mut num = vec![0.0f32; n];
+        let mut lo = 0;
+        for i in 0..len {
+            let s = self.time(i);
+            while lo < cues.len() && ends[lo] + post < s {
+                lo += 1;
+            }
+            let mut hi = lo;
+            // Lips about to close (or touch the teeth) crowd out the other
+            // shapes, so they get there.
+            let (mut seal, mut sealer) = (0.0f32, 0);
+            while hi < cues.len() && cues[hi].at - pre <= s {
+                let c = crowd(cues[hi].v);
+                if c > 0.0 {
+                    if let Some(x) = outside(hi, s, 0.5) {
+                        let v = c * (-x * x).exp();
+                        if v > seal {
+                            (seal, sealer) = (v, hi);
+                        }
+                    }
+                }
+                hi += 1;
+            }
+            num.fill(0.0);
+            let mut den = 0.0f32;
+            for k in lo..hi {
+                let give = if crowd(cues[k].v) > 0.0 {
+                    1.0
+                } else {
+                    1.0 - seal
+                };
+                let row = &self.targets[k * n..(k + 1) * n];
+                if let Some(x) = outside(k, s, 1.0) {
+                    let d = dominance(cues[k].v) * (-x).exp() * give;
+                    den += d;
+                    for (c, t) in row.iter().enumerate() {
+                        num[c] += d * t;
+                    }
+                }
+            }
+            for c in 0..n {
+                let at = c * len + i;
+                curves[at] = if Some(c) == jaw_open {
+                    let to = self.targets[sealer * n + c] * l.strength;
+                    (curves[at] * (1.0 - seal) + to * seal).clamp(-1.0, 1.0)
+                } else if den > 1e-6 {
+                    (num[c] / den * l.strength).clamp(-1.0, 1.0)
+                } else {
+                    0.0
+                };
+            }
+        }
+    }
+}
+
+impl Mouth {
+    fn compile(l: &LipSync, scene: &Scene, graph: &SceneGraph) -> Option<Mouth> {
+        let target = graph.index_of(&l.target)?;
+        let (_, clip) = l.audio.resolve(&scene.audio)?;
+        let (start, length) = clip.span(scene.timeline.beats.as_ref());
+        let mut raw: Vec<motion_sdk_spec::Cue> = l
+            .visemes
+            .iter()
+            .filter(|c| c.t.is_finite())
+            .copied()
+            .collect();
+        raw.sort_by(|a, b| a.t.total_cmp(&b.t));
+        let end = length.map(|d| clip.offset + d);
+        if let Some(e) = end {
+            raw.retain(|c| c.t < e);
+            raw.push(motion_sdk_spec::Cue::new(e, Viseme::X, 1.0));
+        }
+        let mut cues: Vec<Shaped> = Vec::with_capacity(raw.len());
+        let mut max_lead = 0.0f32;
+        for c in &raw {
+            let lead = c.lead.unwrap_or(l.lead).max(0.0);
+            max_lead = max_lead.max(lead);
+            let prev = cues.last().map_or(f64::MIN, |p| p.at);
+            cues.push(Shaped {
+                at: (c.t - lead as f64).max(prev),
+                v: c.v,
+                w: c.w.clamp(0.0, 1.0),
+                jaw: c.jaw.map(|j| j.clamp(0.0, 1.0)),
+                attack: c.attack.unwrap_or(l.attack).max(0.0),
+                release: c.release.unwrap_or(l.release).max(0.0),
+            });
+        }
+        let mut names: Vec<Arc<str>> = Vec::new();
+        let mut table: Vec<Vec<(usize, f32)>> = Vec::with_capacity(Viseme::ALL.len());
+        for v in Viseme::ALL {
+            let row = l
+                .shape(v)
+                .into_iter()
+                .map(|(n, w)| {
+                    let k = names.iter().position(|m| &**m == n).unwrap_or_else(|| {
+                        names.push(n.into());
+                        names.len() - 1
+                    });
+                    (k, w)
+                })
+                .collect();
+            table.push(row);
+        }
+        if (l.jaw.is_some() || cues.iter().any(|c| c.jaw.is_some()))
+            && !names.iter().any(|n| &**n == "jawOpen")
+        {
+            names.push("jawOpen".into());
+        }
+        let jaw_open = names.iter().position(|n| &**n == "jawOpen");
+        let row = |v: Viseme| &table[Viseme::ALL.iter().position(|x| *x == v).unwrap_or(8)];
+        // Each cue's target per channel: its own jaw, else the shape times `w`.
+        let n = names.len();
+        let mut targets = vec![0.0f32; cues.len() * n];
+        for (k, c) in cues.iter().enumerate() {
+            for &(j, x) in row(c.v) {
+                targets[k * n + j] = x * c.w;
+            }
+            if let (Some(j), Some(v)) = (jaw_open, c.jaw) {
+                targets[k * n + j] = v;
+            }
+        }
+        let tail = cues
+            .iter()
+            .map(|c| c.attack.max(c.release))
+            .fold(l.attack.max(l.release), f32::max);
+        let pad = (l.blend + max_lead + 6.0 * tail) as f64 + 0.1;
+        let (first, last) = match (raw.first(), raw.last()) {
+            (Some(a), Some(b)) => (a.t, b.t),
+            _ => (0.0, 0.0),
+        };
+        let t0 = first - pad;
+        let len = (((last - first) + 2.0 * pad) * RATE)
+            .ceil()
+            .clamp(2.0, 3.6e6) as usize;
+        let mut curves = vec![0.0f32; n * len];
+        let bake = Bake {
+            cues: &cues,
+            targets: &targets,
+            n,
+            t0,
+            len,
+        };
+        match l.coarticulation {
+            motion_sdk_spec::Coarticulation::Blend => bake.crossfade(l, None, &mut curves),
+            motion_sdk_spec::Coarticulation::Dominance => bake.dominate(l, jaw_open, &mut curves),
         }
         let jaw = l.jaw.as_ref().and_then(|j| {
             let axis = Vec3::from(j.axis).try_normalize()?;
@@ -238,14 +445,15 @@ impl Mouth {
 struct Life {
     owner: NodeIndex,
     models: Vec<NodeIndex>,
-    blinks: Vec<f64>,
-    blink_len: f32,
+    /// `(time, seconds)` per blink, sorted by time.
+    blinks: Vec<(f64, f32)>,
     blink_names: Vec<Arc<str>>,
     lids: Vec<NodeIndex>,
     lid_angle: f32,
     eyes: Option<Eyes>,
     head: Option<Head>,
     breathe: Option<Breathe>,
+    talk: Option<Talk>,
     /// This frame's gaze per side, `[yaw, pitch]` degrees (left, right),
     /// and the eye-look weights in [`EYE_LOOK`] order.
     gaze: [[f32; 2]; 2],
@@ -259,7 +467,160 @@ struct Eyes {
     range: [f32; 2],
     /// `(time, yaw, pitch)` offsets, sorted by time.
     saccades: Vec<(f64, f32, f32)>,
+    /// Looking away from the listener and back: `(time, yaw, pitch)`.
+    averts: Vec<(f64, f32, f32)>,
     shapes: bool,
+}
+
+/// What the voice of the lipsync tracks on a node does, in timeline time.
+#[derive(Debug, Clone, Default)]
+struct Voice {
+    /// `(start, end)` of each run of speech between pauses.
+    phrases: Vec<(f64, f64)>,
+    /// `(time, stress, pitch rise)`.
+    accents: Vec<(f64, f32, f32)>,
+}
+
+/// Pauses shorter than this stay inside a phrase.
+const PHRASE_GAP: f64 = 0.3;
+
+impl Voice {
+    /// The voice of every lipsync track on `owner`, above it or under it.
+    fn of(scene: &Scene, graph: &SceneGraph, owner: NodeIndex) -> Voice {
+        let under = |a: NodeIndex, b: NodeIndex| {
+            let mut c = Some(a);
+            while let Some(k) = c {
+                if k == b {
+                    return true;
+                }
+                c = graph.parents[k as usize];
+            }
+            false
+        };
+        let mut v = Voice::default();
+        let tracks = scene.timeline.lipsync.values().filter(|l| {
+            graph
+                .index_of(&l.target)
+                .is_some_and(|t| under(owner, t) || under(t, owner))
+        });
+        for l in tracks {
+            let Some((_, clip)) = l.audio.resolve(&scene.audio) else {
+                continue;
+            };
+            let (start, length) = clip.span(scene.timeline.beats.as_ref());
+            let origin = start - clip.offset;
+            let end = length.map_or(f64::INFINITY, |d| clip.offset + d);
+            let mut cues: Vec<&motion_sdk_spec::Cue> = l
+                .visemes
+                .iter()
+                .filter(|c| c.t.is_finite() && c.t < end)
+                .collect();
+            cues.sort_by(|a, b| a.t.total_cmp(&b.t));
+            let before = v.phrases.len();
+            let mut open: Option<(f64, f64)> = None;
+            for (k, c) in cues.iter().enumerate() {
+                if c.v == Viseme::X {
+                    continue;
+                }
+                let next = cues.get(k + 1).map_or((c.t + 0.3).min(end), |n| n.t);
+                match &mut open {
+                    Some(p) if c.t - p.1 < PHRASE_GAP => p.1 = next,
+                    _ => {
+                        v.phrases.extend(open.take());
+                        open = Some((c.t, next));
+                    }
+                }
+            }
+            v.phrases.extend(open);
+            for p in &mut v.phrases[before..] {
+                p.0 += origin;
+                p.1 += origin;
+            }
+            if l.accents.is_empty() {
+                // No stress marks: open vowels stand in for stressed ones.
+                let mut last = f64::MIN;
+                for c in &cues {
+                    let open = matches!(c.v, Viseme::C | Viseme::D | Viseme::E | Viseme::F);
+                    if open && c.w >= 0.7 && c.t - last >= 0.35 {
+                        v.accents.push((origin + c.t, 0.6 * c.w, 0.0));
+                        last = c.t;
+                    }
+                }
+            } else {
+                v.accents.extend(
+                    l.accents
+                        .iter()
+                        .filter(|a| a.t.is_finite() && a.t < end)
+                        .map(|a| (origin + a.t, a.w.clamp(0.0, 1.0), a.rise.clamp(0.0, 1.0))),
+                );
+            }
+        }
+        v.phrases.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.accents.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v
+    }
+}
+
+/// Speech-driven head and brows (`face.speech`).
+#[derive(Debug, Clone)]
+struct Talk {
+    /// `(time, nod degrees, brow lift, side, cheek raise)`, sorted by time.
+    beats: Vec<(f64, f32, f32, f32, f32)>,
+    /// Per axis (yaw, pitch, roll): two `(Hz, phase, degrees)` waves.
+    drift: [[(f32, f32, f32); 2]; 3],
+    /// The head's share of looking away: `(time, yaw, pitch)`.
+    averts: Vec<(f64, f32, f32)>,
+    nod: f32,
+    brow_names: Vec<Arc<str>>,
+    cheek_names: Vec<Arc<str>>,
+}
+
+/// How a nod moves around its stressed syllable, 0..1: the head starts
+/// down just before the vowel and comes back up over the next ~0.4 s.
+fn nod_shape(tau: f32) -> f32 {
+    if tau < -0.1 {
+        0.0
+    } else if tau < 0.08 {
+        smooth((tau + 0.1) / 0.18)
+    } else {
+        1.0 - smooth((tau - 0.08) / 0.42)
+    }
+}
+
+/// Brows rise into a pitch rise and settle more slowly.
+fn brow_shape(tau: f32) -> f32 {
+    if tau < -0.15 {
+        0.0
+    } else if tau < 0.0 {
+        smooth((tau + 0.15) / 0.15)
+    } else if tau < 0.3 {
+        1.0
+    } else {
+        1.0 - smooth((tau - 0.3) / 0.6)
+    }
+}
+
+/// Seconds a saccade of `deg` degrees takes: the main sequence, about
+/// 2.2 ms per degree plus 21 ms (Bahill, Clark and Stark 1975, "The main
+/// sequence, a tool for studying human eye movements", Mathematical
+/// Biosciences 24:191-204).
+fn saccade_time(deg: f32) -> f64 {
+    (0.021 + 0.0022 * deg.abs()) as f64
+}
+
+/// The offset a `(time, yaw, pitch)` schedule holds at `t`, moving from
+/// the previous entry over `ease(jump)` seconds.
+fn hop(list: &[(f64, f32, f32)], t: f64, ease: impl Fn(f32) -> f64) -> [f32; 2] {
+    let k = list.partition_point(|s| s.0 <= t);
+    let Some(&(at, y, p)) = k.checked_sub(1).map(|i| &list[i]) else {
+        return [0.0; 2];
+    };
+    let (py, pp) = k
+        .checked_sub(2)
+        .map_or((0.0, 0.0), |i| (list[i].1, list[i].2));
+    let d = ease((y - py).hypot(p - pp)).max(1e-3);
+    let m = smooth(((t - at) / d) as f32);
+    [py + (y - py) * m, pp + (p - pp) * m]
 }
 
 #[derive(Debug, Clone)]
@@ -356,34 +717,106 @@ impl Life {
         let span = horizon(scene);
         let looped = scene.timeline.loop_mode == motion_sdk_spec::LoopMode::Loop
             && scene.timeline.duration > 0.0;
-        let mut blinks = Vec::new();
-        let mut blink_len = 0.2;
+        let voice = match &f.speech {
+            Some(_) => Voice::of(scene, graph, owner),
+            None => Voice::default(),
+        };
+        // Looking away as a phrase starts and back to the listener before
+        // it ends: speakers avert their gaze at the start of long
+        // utterances and look back toward their end (Kendon 1967, "Some
+        // functions of gaze-direction in social interaction", Acta
+        // Psychologica 26:22-63).
+        let mut averts: Vec<(f64, f32, f32)> = Vec::new();
+        if let (Some(sp), Some(_)) = (&f.speech, &f.eyes) {
+            let mut rng = Rng(seed ^ 0xa7e7);
+            let side = if rng.next() < 0.5 { -1.0 } else { 1.0 };
+            for &(a, b) in &voice.phrases {
+                let at = a - 0.12;
+                if b - a < 0.5 || sp.look_away <= 0.0 || rng.next() > 0.7 {
+                    continue;
+                }
+                if averts.last().is_some_and(|l| at < l.0 + 0.3) {
+                    continue;
+                }
+                let s = if rng.next() < 0.7 { side } else { -side };
+                let yaw = s * sp.look_away * (0.6 + 0.6 * rng.next());
+                let pitch = -sp.look_away * (0.1 + 0.4 * rng.next());
+                let back = (a + (0.4 * (b - a)).clamp(0.6, 2.0)).min(b - 0.2);
+                averts.push((at, yaw, pitch));
+                averts.push((back.max(at + 0.4), 0.0, 0.0));
+            }
+        }
+        let mut blinks: Vec<(f64, f32)> = Vec::new();
         let mut blink_names = Vec::new();
         let mut lids = Vec::new();
         let mut lid_angle = 0.0;
         if let Some(b) = &f.blink {
-            blink_len = b.duration.max(0.05);
+            let mean = b.duration.max(0.05);
             let mut rng = Rng(seed ^ 0xb1ed);
-            if b.every > 0.0 {
-                let every = b.every as f64;
-                let mut t = rng.next() as f64 * every;
-                // A looping timeline never blinks across its seam.
-                let last = if looped {
-                    span - blink_len as f64
-                } else {
-                    span
-                };
-                while t < last && blinks.len() < 100_000 {
-                    blinks.push(t);
-                    if rng.next() < 0.12 {
-                        blinks.push(t + blink_len as f64 * 1.3);
+            // Blink lengths spread around the mean, mostly within 100-400 ms
+            // for spontaneous blinks (Caffier, Erdmann and Ullsperger 2003,
+            // "Experimental evaluation of eye-blink parameters as a
+            // drowsiness measure", Eur J Appl Physiol 89:319-325).
+            let len = |rng: &mut Rng| {
+                rng.log_normal(mean, 0.45 * b.jitter)
+                    .clamp(0.5 * mean, 2.2 * mean)
+                    .max(0.05)
+            };
+            // A looping timeline never blinks across its seam.
+            let last = if looped {
+                span - 2.2 * mean as f64
+            } else {
+                span
+            };
+            // Blinks that come with speech: with a gaze shift (Evinger et
+            // al. 1994, "Not looking while leaping: the linkage of blinking
+            // and saccadic gaze shifts", Exp Brain Res 100:337-344) and at
+            // the ends of phrases.
+            let mut cued: Vec<f64> = Vec::new();
+            if f.speech.is_some() {
+                let mut rng = Rng(seed ^ 0x5be7);
+                for a in averts.iter().filter(|a| a.1 != 0.0) {
+                    if rng.next() < 0.6 {
+                        cued.push(a.0 + 0.01);
                     }
-                    let k = 1.0 + b.jitter as f64 * (2.0 * rng.next() as f64 - 1.0);
-                    t += every * k.max(0.25);
+                }
+                for p in &voice.phrases {
+                    if rng.next() < 0.5 {
+                        cued.push(p.1 + 0.05 + 0.15 * rng.next() as f64);
+                    }
+                }
+                cued.retain(|t| *t >= 0.0 && *t < last);
+                cued.sort_by(f64::total_cmp);
+                cued.dedup_by(|a, b| *a - *b < 0.5);
+            }
+            if b.every > 0.0 {
+                // Spontaneous blinks come about 17 a minute at rest and 26
+                // in conversation (Bentivoglio et al. 1997, "Analysis of
+                // blink rate patterns in normal subjects", Movement
+                // Disorders 12(6):1028-1034), at irregular, right-skewed
+                // intervals, modelled here as log-normal around `every`.
+                let every = b.every;
+                let sigma = 0.8 * b.jitter;
+                let mut t = rng.next() as f64 * every as f64;
+                while t < last && blinks.len() < 100_000 {
+                    let near = cued.partition_point(|c| *c < t - 0.6);
+                    if cued.get(near).is_none_or(|c| *c > t + 0.6) {
+                        let d = len(&mut rng);
+                        blinks.push((t, d));
+                        if rng.next() < 0.12 {
+                            blinks.push((t + d as f64 * 1.3, len(&mut rng)));
+                        }
+                    }
+                    t += rng.log_normal(every, sigma).max(0.25 * every) as f64;
                 }
             }
-            blinks.extend(b.at.iter().filter(|t| t.is_finite()));
-            blinks.sort_by(f64::total_cmp);
+            for t in cued {
+                blinks.push((t, len(&mut rng)));
+            }
+            for t in b.at.iter().filter(|t| t.is_finite()) {
+                blinks.push((*t, mean));
+            }
+            blinks.sort_by(|a, b| a.0.total_cmp(&b.0));
             blink_names = b.shapes.iter().map(|s| Arc::from(s.as_str())).collect();
             lids = b.lids.iter().filter_map(|l| graph.index_of(l)).collect();
             lid_angle = b.lid_angle;
@@ -422,7 +855,59 @@ impl Life {
                 look_at: e.look_at.as_deref().and_then(|r| Look::resolve(r, graph)),
                 range: e.range,
                 saccades,
+                averts: averts.clone(),
                 shapes: e.shapes,
+            }
+        });
+        let talk = f.speech.as_ref().map(|sp| {
+            let mut rng = Rng(seed ^ 0x7a1c);
+            let beats = voice
+                .accents
+                .iter()
+                .map(|&(t, w, rise)| {
+                    let side = 2.0 * rng.next() - 1.0;
+                    // Brows mark the most prominent words a little even
+                    // on flat pitch (Granström and House 2005).
+                    let lift = rise.max(if w >= 0.8 { 0.3 * w } else { 0.0 });
+                    (t, sp.nod * w, sp.brows * lift, side, sp.cheeks * w)
+                })
+                .collect();
+            // Slow drift: two waves per axis, whole cycles per loop when
+            // the timeline loops.
+            let wave = |rng: &mut Rng, lo: f32, hi: f32, amp: f32| {
+                let mut hz = lo + (hi - lo) * rng.next();
+                if looped {
+                    hz = ((hz as f64 * span).round().max(1.0) / span) as f32;
+                }
+                (hz, rng.next() * std::f32::consts::TAU, amp)
+            };
+            let mut drift = [[(0.0, 0.0, 0.0); 2]; 3];
+            for (axis, scale) in [1.0, 0.7, 0.5].into_iter().enumerate() {
+                let a = sp.drift * scale;
+                drift[axis] = [
+                    wave(&mut rng, 0.05, 0.12, 0.65 * a),
+                    wave(&mut rng, 0.15, 0.3, 0.35 * a),
+                ];
+            }
+            Talk {
+                beats,
+                drift,
+                // Large gaze shifts recruit the head too (Freedman and
+                // Sparks 1997, "Eye-head coordination during head-
+                // unrestrained gaze shifts in rhesus monkeys", J
+                // Neurophysiol 77:2328-2348).
+                averts: averts.iter().map(|a| (a.0, 0.3 * a.1, 0.3 * a.2)).collect(),
+                nod: sp.nod,
+                brow_names: sp
+                    .brow_shapes
+                    .iter()
+                    .map(|s| Arc::from(s.as_str()))
+                    .collect(),
+                cheek_names: sp
+                    .cheek_shapes
+                    .iter()
+                    .map(|s| Arc::from(s.as_str()))
+                    .collect(),
             }
         });
         let head = f.head.as_ref().and_then(|h| {
@@ -464,13 +949,13 @@ impl Life {
             owner,
             models: models_under(scene, graph, owner),
             blinks,
-            blink_len,
             blink_names,
             lids,
             lid_angle,
             eyes,
             head,
             breathe,
+            talk,
             gaze: [[0.0; 2]; 2],
             look: [0.0; 8],
         }
@@ -478,13 +963,14 @@ impl Life {
 
     /// Eyelid closure at timeline time `t`, 0 open to 1 shut.
     fn blink(&self, t: f64) -> f32 {
-        let k = self.blinks.partition_point(|b| *b <= t);
-        let d = self.blink_len as f64;
-        self.blinks[k.saturating_sub(2)..k]
+        let k = self.blinks.partition_point(|b| b.0 <= t);
+        self.blinks[k.saturating_sub(3)..k]
             .iter()
-            .map(|b| {
-                let s = ((t - b) / d) as f32;
-                // Shut fast, hold a beat, open slower.
+            .map(|&(b, d)| {
+                let s = ((t - b) / d as f64) as f32;
+                // Shut fast, hold a beat, open slower (Evinger, Manning and
+                // Sibony 1991, "Eyelid movements: mechanisms and normal
+                // data", IOVS 32:387-400).
                 if s >= 1.0 {
                     0.0
                 } else if s < 0.35 {
@@ -498,6 +984,59 @@ impl Life {
             .fold(0.0, f32::max)
     }
 
+    /// Head offset `[yaw, pitch, roll]` degrees from speech at `t`.
+    fn talk_head(k: &Talk, t: f64) -> [f32; 3] {
+        let mut o = [0.0f32; 3];
+        for (axis, waves) in k.drift.iter().enumerate() {
+            for &(hz, ph, amp) in waves {
+                o[axis] += amp * (std::f32::consts::TAU * hz * t as f32 + ph).sin();
+            }
+        }
+        let lo = k.beats.partition_point(|b| b.0 < t - 0.5);
+        let mut nod = 0.0;
+        for &(at, deg, _, side, _) in &k.beats[lo..] {
+            if at > t + 0.1 {
+                break;
+            }
+            let g = deg * nod_shape((t - at) as f32);
+            nod += g;
+            o[0] += 0.15 * side * g;
+            o[2] += 0.3 * side * g;
+        }
+        // A nod tips the head down; a run of them doesn't stack up.
+        o[1] -= soft_clamp(nod, 1.5 * k.nod.max(1e-3));
+        let a = hop(&k.averts, t, |_| 0.3);
+        o[0] += a[0];
+        o[1] += a[1];
+        o
+    }
+
+    /// Brow lift from pitch rises at `t`, 0..1.
+    fn brow(k: &Talk, t: f64) -> f32 {
+        let lo = k.beats.partition_point(|b| b.0 < t - 0.9);
+        let mut w = 0.0f32;
+        for &(at, _, lift, _, _) in &k.beats[lo..] {
+            if at > t + 0.15 {
+                break;
+            }
+            w = w.max(lift * brow_shape((t - at) as f32));
+        }
+        w.min(1.0)
+    }
+
+    /// Cheek raise from stress at `t`, 0..1.
+    fn cheek(k: &Talk, t: f64) -> f32 {
+        let lo = k.beats.partition_point(|b| b.0 < t - 0.5);
+        let mut w = 0.0f32;
+        for &(at, _, _, _, raise) in &k.beats[lo..] {
+            if at > t + 0.1 {
+                break;
+            }
+            w = w.max(raise * nod_shape((t - at) as f32));
+        }
+        w.min(1.0)
+    }
+
     /// Breath at timeline time `t`, 0 out to 1 in.
     fn breath(b: &Breathe, t: f64) -> f32 {
         let p = (t / b.period + b.phase).rem_euclid(1.0) as f32;
@@ -508,18 +1047,12 @@ impl Life {
         }
     }
 
-    /// Saccade offset `[yaw, pitch]` at timeline time `t`.
+    /// Gaze offset `[yaw, pitch]` at timeline time `t`: looking away
+    /// plus saccades.
     fn saccade(e: &Eyes, t: f64) -> [f32; 2] {
-        let k = e.saccades.partition_point(|s| s.0 <= t);
-        let Some(&(at, y, p)) = k.checked_sub(1).map(|i| &e.saccades[i]) else {
-            return [0.0; 2];
-        };
-        let (py, pp) = k
-            .checked_sub(2)
-            .map_or((0.0, 0.0), |i| (e.saccades[i].1, e.saccades[i].2));
-        // A saccade takes about 40 ms.
-        let m = smooth(((t - at) / 0.04) as f32);
-        [py + (y - py) * m, pp + (p - pp) * m]
+        let a = hop(&e.averts, t, saccade_time);
+        let s = hop(&e.saccades, t, saccade_time);
+        [a[0] + s[0], a[1] + s[1]]
     }
 }
 
@@ -565,6 +1098,12 @@ enum Feed {
     Look {
         l: u32,
         k: u8,
+    },
+    Brow {
+        l: u32,
+    },
+    Cheek {
+        l: u32,
     },
 }
 
@@ -619,6 +1158,12 @@ impl Faces {
             for &node in &life.models {
                 for name in &life.blink_names {
                     pairs.push(((node, name.clone()), Feed::Blink { l }));
+                }
+                for name in life.talk.iter().flat_map(|k| &k.brow_names) {
+                    pairs.push(((node, name.clone()), Feed::Brow { l }));
+                }
+                for name in life.talk.iter().flat_map(|k| &k.cheek_names) {
+                    pairs.push(((node, name.clone()), Feed::Cheek { l }));
                 }
                 if life.eyes.as_ref().is_some_and(|e| e.shapes) {
                     for (k, name) in EYE_LOOK.iter().enumerate() {
@@ -700,12 +1245,22 @@ impl Faces {
                     }
                     _ => hw.w_axis.truncate(),
                 };
-                if let Some(yp) = h.look_at.at(out).and_then(|t| yaw_pitch(r, t - p)) {
-                    let yp = [
+                let look = h.look_at.at(out).and_then(|t| yaw_pitch(r, t - p));
+                if look.is_some() || life.talk.is_some() {
+                    let yp = look.unwrap_or([0.0; 2]);
+                    let mut yp = [
                         soft_clamp(yp[0], h.range[0]) * h.influence,
                         soft_clamp(yp[1], h.range[1]) * h.influence,
                     ];
-                    let q = gaze_turn(r, yp);
+                    let mut q = Quat::IDENTITY;
+                    if let Some(k) = &life.talk {
+                        let o = Life::talk_head(k, lt);
+                        yp[0] += o[0];
+                        yp[1] += o[1];
+                        q = (r * Quat::from_rotation_z(o[2].to_radians()) * r.inverse())
+                            .normalize();
+                    }
+                    let q = (gaze_turn(r, yp) * q).normalize();
                     let mut rest = q;
                     if let Some((neck, sub)) = &h.neck {
                         let part = Quat::IDENTITY.slerp(q, h.share);
@@ -726,9 +1281,11 @@ impl Faces {
             let range = e.range;
             let aim = |r: Quat, p: Vec3| -> [f32; 2] {
                 let yp = target.and_then(|t| yaw_pitch(r, t - p)).unwrap_or([0.0; 2]);
+                // Saccades go on top of the eased look, so a gaze near the
+                // limit still jumps instead of being flattened by it.
                 [
-                    soft_clamp(yp[0] + off[0], range[0]),
-                    soft_clamp(yp[1] + off[1], range[1]),
+                    (soft_clamp(yp[0], range[0]) + off[0]).clamp(-1.25 * range[0], 1.25 * range[0]),
+                    (soft_clamp(yp[1], range[1]) + off[1]).clamp(-1.25 * range[1], 1.25 * range[1]),
                 ]
             };
             if e.nodes.is_empty() {
@@ -793,6 +1350,14 @@ impl Faces {
                     (life.blink(lt) + LID_FOLLOW * down).min(1.0)
                 }
                 Feed::Look { l, k } => self.lives[l as usize].look[k as usize],
+                Feed::Brow { l } => self.lives[l as usize]
+                    .talk
+                    .as_ref()
+                    .map_or(0.0, |k| Life::brow(k, lt)),
+                Feed::Cheek { l } => self.lives[l as usize]
+                    .talk
+                    .as_ref()
+                    .map_or(0.0, |k| Life::cheek(k, lt)),
             };
             out.morphs[slot as usize].2 += w;
         }
@@ -974,6 +1539,165 @@ mod tests {
         let nf = out.world[neck].transform_vector3(Vec3::Z);
         let neck_yaw = nf.x.atan2(nf.z).to_degrees();
         assert!(neck_yaw > 5.0 && neck_yaw < yaw, "neck yaw {neck_yaw}");
+    }
+
+    const TALKER: &str = r#"{
+        "audio": [{"src": "line.wav"}],
+        "nodes": {
+            "hero": {"mesh": {"geometry": {"model": {"src": "hero.glb"}}},
+                "face": {"blink": {"every": 2}, "speech": {"nod": 8, "drift": 0},
+                    "head": {"node": "head", "look_at": "fly"},
+                    "eyes": {"nodes": [], "look_at": "fly", "saccade": {"size": 0}}}},
+            "head": {"parent": "hero", "transform": {"position": [0, 1.6, 0]}},
+            "fly": {"transform": {"position": [0, 1.6, 5]}}
+        },
+        "timeline": {"duration": 6, "lipsync": {"talk": {"target": "hero", "audio": 0,
+            "coarticulation": "dominance",
+            "visemes": [{"t": 0, "v": "X"}, {"t": 0.5, "v": "B"}, {"t": 0.62, "v": "F", "attack": 0.15},
+                        {"t": 0.9, "v": "A", "jaw": 0}, {"t": 1.0, "v": "D", "jaw": 0.4},
+                        {"t": 1.3, "v": "C", "w": 0.6}, {"t": 2.6, "v": "X"},
+                        {"t": 3.4, "v": "D"}, {"t": 4.4, "v": "X"}],
+            "accents": [{"t": 1.0, "w": 1, "rise": 1}]}}}
+    }"#;
+
+    #[test]
+    fn dominance_rounds_ahead_and_still_seals() {
+        let s = scene(TALKER);
+        let mut e = Evaluator::new(&s);
+        let mut out = FrameState::default();
+        // Mid-way through the B before a rounded F, the lips already round.
+        e.evaluate_into(0.56, &mut out);
+        let pucker = morph(&out, "hero", &e, "mouthPucker");
+        assert!(pucker > 0.3, "look-ahead rounding: {pucker}");
+        // The closure seals and shuts the jaw.
+        let press = (0..10)
+            .map(|k| {
+                e.evaluate_into(0.88 + k as f64 * 0.01, &mut out);
+                morph(&out, "hero", &e, "mouthPressLeft")
+            })
+            .fold(0.0, f32::max);
+        assert!(press > 0.4, "lips press: {press}");
+        e.evaluate_into(0.95, &mut out);
+        assert!(morph(&out, "hero", &e, "jawOpen") < 0.1);
+        // The jaw follows the cue's own jaw, apart from the lips.
+        e.evaluate_into(1.2, &mut out);
+        let jaw = morph(&out, "hero", &e, "jawOpen");
+        assert!((0.3..0.45).contains(&jaw), "cue jaw: {jaw}");
+        let mut blend = s.clone();
+        blend
+            .timeline
+            .lipsync
+            .get_mut("talk")
+            .unwrap()
+            .coarticulation = motion_sdk_spec::Coarticulation::Blend;
+        let mut b = Evaluator::new(&blend);
+        b.evaluate_into(0.56, &mut out);
+        assert!(morph(&out, "hero", &b, "mouthPucker") < pucker);
+    }
+
+    fn head_pitch(e: &mut Evaluator, out: &mut FrameState, t: f64) -> f32 {
+        e.evaluate_into(t, out);
+        let head = e.graph().index_of("head").unwrap() as usize;
+        let f = out.world[head].transform_vector3(Vec3::Z);
+        f.y.atan2(f.x.hypot(f.z)).to_degrees()
+    }
+
+    #[test]
+    fn speech_nods_lifts_brows_and_looks_away() {
+        let s = scene(TALKER);
+        let mut e = Evaluator::new(&s);
+        let mut out = FrameState::default();
+        let low = (90..130)
+            .map(|k| head_pitch(&mut e, &mut out, k as f64 * 0.01))
+            .fold(0.0, f32::min);
+        assert!(low < -4.0 && low > -12.0, "nods down on the accent: {low}");
+        let late = head_pitch(&mut e, &mut out, 5.5);
+        assert!(late.abs() < 0.5, "comes back up: {late}");
+        e.evaluate_into(1.1, &mut out);
+        let brow = morph(&out, "hero", &e, "browInnerUp");
+        assert!(brow > 0.3, "brows lift on the rise: {brow}");
+        e.evaluate_into(5.5, &mut out);
+        assert!(morph(&out, "hero", &e, "browInnerUp") < 0.01);
+        e.evaluate_into(1.08, &mut out);
+        let cheek = morph(&out, "hero", &e, "cheekSquintLeft");
+        assert!(
+            cheek > 0.1 && cheek <= 0.15,
+            "cheeks rise on stress: {cheek}"
+        );
+        // Deterministic.
+        let mut again = Evaluator::new(&s);
+        assert_eq!(head_pitch(&mut again, &mut out, 1.05), {
+            let mut e = Evaluator::new(&s);
+            head_pitch(&mut e, &mut out, 1.05)
+        });
+        // Some seed looks away at a phrase start and back before its end.
+        let averts = (0..8u64).any(|seed| {
+            let mut s = s.clone();
+            s.nodes.get_mut("hero").unwrap().face.as_mut().unwrap().seed = Some(seed);
+            let mut e = Evaluator::new(&s);
+            let side = |e: &mut Evaluator, out: &mut FrameState, t| {
+                e.evaluate_into(t, out);
+                morph(out, "hero", e, "eyeLookOutLeft") + morph(out, "hero", e, "eyeLookInLeft")
+            };
+            side(&mut e, &mut out, 0.6) > 0.2 && side(&mut e, &mut out, 2.55) < 0.05
+        });
+        assert!(averts, "eyes look away as a phrase starts");
+    }
+
+    #[test]
+    fn blinks_vary_in_length() {
+        let s = scene(
+            r#"{"nodes": {"hero": {"mesh": {"geometry": {"model": {"src": "h.glb"}}},
+                "face": {"blink": {"every": 1.5}}}}, "timeline": {"duration": 60}}"#,
+        );
+        let mut e = Evaluator::new(&s);
+        let mut out = FrameState::default();
+        let (mut lens, mut run) = (Vec::new(), 0);
+        for k in 0..60_000 {
+            e.evaluate_into(k as f64 * 0.001, &mut out);
+            if morph(&out, "hero", &e, "eyeBlinkLeft") > 0.05 {
+                run += 1;
+            } else if run > 0 {
+                lens.push(run as f32);
+                run = 0;
+            }
+        }
+        let mean = lens.iter().sum::<f32>() / lens.len() as f32;
+        let sd = (lens.iter().map(|l| (l - mean).powi(2)).sum::<f32>() / lens.len() as f32).sqrt();
+        assert!(lens.len() > 25, "{} blinks", lens.len());
+        assert!(sd > 15.0, "lengths vary: mean {mean} ms, sd {sd} ms");
+    }
+
+    #[test]
+    fn saccades_survive_the_eye_range_limit() {
+        let eyes = |size: f32| {
+            scene(&format!(
+                r#"{{"nodes": {{
+                "hero": {{"mesh": {{"geometry": {{"model": {{"src": "h.glb"}}}}}},
+                    "face": {{"eyes": {{"nodes": [], "look_at": "fly", "range": [20, 15],
+                        "saccade": {{"size": {size}, "every": 0.3}}}}}}}},
+                "fly": {{"transform": {{"position": [5, 0, 5]}}}}
+            }}, "timeline": {{"duration": 4}}}}"#
+            ))
+        };
+        let spread = |s: &Scene| {
+            let mut e = Evaluator::new(s);
+            let mut out = FrameState::default();
+            let v: Vec<f32> = (0..400)
+                .map(|k| {
+                    e.evaluate_into(k as f64 * 0.01, &mut out);
+                    morph(&out, "hero", &e, "eyeLookOutLeft")
+                        - morph(&out, "hero", &e, "eyeLookInLeft")
+                })
+                .collect();
+            let lo = v.iter().cloned().fold(f32::MAX, f32::min);
+            let hi = v.iter().cloned().fold(f32::MIN, f32::max);
+            hi - lo
+        };
+        // Looking 45 degrees off to the side, past the 20 degree range: the
+        // eye still jumps by most of a 4 degree saccade.
+        assert!(spread(&eyes(4.0)) > 0.1, "{}", spread(&eyes(4.0)));
+        assert!(spread(&eyes(0.0)) < 1e-4);
     }
 
     #[test]

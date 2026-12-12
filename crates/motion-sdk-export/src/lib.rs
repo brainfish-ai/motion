@@ -15,6 +15,7 @@ pub mod gif;
 pub mod lipsync;
 pub mod loop_check;
 pub mod mp4;
+pub mod phonemes;
 pub mod png_seq;
 
 use std::path::{Path, PathBuf};

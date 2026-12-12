@@ -35,6 +35,50 @@ pub fn energy(samples: &[f32], rate: u32, per_second: f64) -> Vec<f32> {
         .collect()
 }
 
+/// The voice's pitch in Hz per 10 ms frame, 0 where it is unvoiced: the
+/// strongest normalised autocorrelation peak between 70 and 400 Hz over a
+/// 40 ms window.
+pub fn pitch(samples: &[f32], rate: u32) -> Vec<f32> {
+    let n = (rate / 8000).max(1) as usize;
+    let down: Vec<f32> = samples
+        .chunks(n)
+        .map(|c| c.iter().sum::<f32>() / c.len() as f32)
+        .collect();
+    let (samples, rate) = (&down[..], rate / n as u32);
+    let hop = (rate as f64 / FRAMES).round().max(1.0) as usize;
+    let win = (rate as f64 * 0.04) as usize;
+    let (lo, hi) = ((rate / 400) as usize, (rate / 70) as usize);
+    let loud = energy(samples, rate, FRAMES);
+    let peak = loud.iter().cloned().fold(0.0, f32::max);
+    (0..samples.len().div_ceil(hop))
+        .map(|k| {
+            let a = k * hop;
+            let x = &samples[a.min(samples.len())..(a + win + hi).min(samples.len())];
+            if x.len() < win + hi || loud[k] < 0.05 * peak {
+                return 0.0;
+            }
+            let e0: f32 = x[..win].iter().map(|v| v * v).sum();
+            let mut best = (0.0f32, 0usize);
+            for lag in lo..=hi {
+                let (mut num, mut e1) = (0.0f32, 0.0f32);
+                for i in 0..win {
+                    num += x[i] * x[i + lag];
+                    e1 += x[i + lag] * x[i + lag];
+                }
+                let r = num / (e0 * e1).sqrt().max(1e-9);
+                if r > best.0 {
+                    best = (r, lag);
+                }
+            }
+            if best.0 > 0.5 {
+                rate as f32 / best.1 as f32
+            } else {
+                0.0
+            }
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Frame {
     db: f32,
@@ -185,11 +229,7 @@ pub fn estimate(wav: &Wav) -> Vec<Cue> {
     let x = mono(wav);
     let frames = analyse(&x, wav.rate);
     if frames.is_empty() {
-        return vec![Cue {
-            t: 0.0,
-            v: Viseme::X,
-            w: 1.0,
-        }];
+        return vec![Cue::new(0.0, Viseme::X, 1.0)];
     }
     let peak = frames.iter().map(|f| f.db).fold(f32::MIN, f32::max);
     let floor = (peak - 38.0).max(-62.0);
@@ -268,22 +308,11 @@ pub fn estimate(wav: &Wav) -> Vec<Cue> {
                 let mean = labels[a..b].iter().map(|l| l.1).sum::<f32>() / (b - a) as f32;
                 ((mean * 20.0).round() / 20.0).clamp(0.35, 1.0)
             };
-            Cue {
-                t: (a as f64 / FRAMES * 100.0).round() / 100.0,
-                v,
-                w,
-            }
+            Cue::new((a as f64 / FRAMES * 100.0).round() / 100.0, v, w)
         })
         .collect();
     if cues.first().is_none_or(|c| c.t > 0.0) {
-        cues.insert(
-            0,
-            Cue {
-                t: 0.0,
-                v: Viseme::X,
-                w: 1.0,
-            },
-        );
+        cues.insert(0, Cue::new(0.0, Viseme::X, 1.0));
     }
     cues
 }

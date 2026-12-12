@@ -12,3 +12,6 @@ tools/scene-model/.work/
 tools/scene-model/__pycache__/
 /packages/mcp/dist/
 packages/plugin-img2scene/demos/*/reference.json
+/examples/face/ict/head.glb
+/examples/face-realistic-*-rhubarb.json
+/examples/face-speech-*.json

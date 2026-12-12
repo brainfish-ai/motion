@@ -4,7 +4,10 @@
 // phoneme, word and time) with the mouth from every engine side by side,
 // marked green where the weights make the shape and red where they miss.
 //
-//   node examples/face/contact-sheet.mjs <eval dir> [out.png] [title]
+//   node examples/face/contact-sheet.mjs <eval dir> [out.png] [title] [runs]
+//
+// `runs` lists the runs to show, comma-separated (default: all); they must
+// be on the same line.
 //
 // Needs ffmpeg on PATH (drawtext, with the bundled Inter font).
 
@@ -17,14 +20,15 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const font = join(here, "../../crates/motion-sdk-render/assets/fonts/inter-regular.ttf");
 const bold = join(here, "../../crates/motion-sdk-render/assets/fonts/inter-bold.ttf");
-const [dir, outPath = join(dir ?? ".", "contact-sheet.png"), title = "Lip sync per viseme"] = process.argv.slice(2);
+const [dir, outPath = join(dir ?? ".", "contact-sheet.png"), title = "Lip sync per viseme", runs] = process.argv.slice(2);
 if (!dir) {
-  console.error("usage: node contact-sheet.mjs <eval dir> [out.png] [title]");
+  console.error("usage: node contact-sheet.mjs <eval dir> [out.png] [title] [runs]");
   process.exit(1);
 }
 
 const report = JSON.parse(readFileSync(join(dir, "eval.json"), "utf8"));
-const engines = Object.keys(report);
+const engines = runs ? runs.split(",") : Object.keys(report);
+for (const e of engines) if (!report[e]) throw new Error(`no run ${e} in ${dir}/eval.json`);
 const first = report[engines[0]].samples;
 if (!first.every((s) => s.frame)) throw new Error("no frames: run the test with a GPU");
 const order = ["M/B/P", "F/V", "O/U", "A/E"];

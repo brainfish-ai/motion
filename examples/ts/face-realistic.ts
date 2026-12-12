@@ -9,9 +9,18 @@
  * the way they move nodes. The arms come down from the file's T-pose the same
  * way. Mouth, blinks and eye-look shapes are the file's own targets.
  *
+ * The mouth is timed to the line's phonemes, with coarticulation (each
+ * sound's shape overlaps its neighbours', lips round early and still seal),
+ * and the head, eyes, brows and blinks follow the voice (`face.speech`):
+ *
  *   node examples/ts/face-realistic.ts > examples/face-realistic.json
- *   motion-sdk lipsync examples/face/talk.wav --engine builtin \
+ *   motion-sdk lipsync examples/face/talk.wav --phonemes examples/face/talk.phones.json \
  *     --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
+ *
+ * Without TTS timings, align a transcript instead (`--align rhubarb
+ * --transcript <file>`, or `--align mfa`). `--before` prints the scene as it
+ * was before speech-driven life and phoneme timing (`face-realistic-before.json`,
+ * cues from `--engine builtin`), which the evaluation compares against.
  *
  * The first command also writes the synthesized line `face/talk.wav` (CC0,
  * `face-voice.ts`), its words `face/talk.txt` (a transcript for Rhubarb's
@@ -142,99 +151,133 @@ const listener: [number, number, number] = [0.21, eyeHeight + 0.01, 1.4];
  * stretch shapes backwards; its lower-lip roll alone only parts the lips, so
  * F and V lift the upper lip off the teeth too.
  */
-const shapes = {
+const tuned = {
   E: { jawOpen: 0.25, mouthFunnel: 1, mouthPucker: 1, mouthStretchLeft: -0.8, mouthStretchRight: -0.8 },
   F: { jawOpen: 0.08, mouthPucker: 1, mouthFunnel: 0.7, mouthStretchLeft: -1, mouthStretchRight: -1 },
   G: { jawOpen: 0.08, mouthRollLower: 0.45, mouthUpperUpLeft: 0.5, mouthUpperUpRight: 0.5, mouthShrugUpper: 0.3 },
 };
+/**
+ * With phoneme timing each cue sets the jaw itself (the shapes' `jawOpen` only
+ * serves cues without one), so the open shapes part the lips on their own
+ * (the jaw no longer does all the talking), and the tongue tip rises for T,
+ * D, N, S (B) and L, TH (H).
+ */
+const shapes = {
+  ...tuned,
+  B: { jawOpen: 0.12, mouthStretchLeft: 0.25, mouthStretchRight: 0.25, mouthSmileLeft: 0.1, mouthSmileRight: 0.1, tongueUp: 0.3 },
+  C: { jawOpen: 0.38, mouthLowerDownLeft: 0.18, mouthLowerDownRight: 0.18, mouthUpperUpLeft: 0.12, mouthUpperUpRight: 0.12, mouthStretchLeft: 0.15, mouthStretchRight: 0.15 },
+  D: { jawOpen: 0.75, mouthLowerDownLeft: 0.22, mouthLowerDownRight: 0.22, mouthUpperUpLeft: 0.25, mouthUpperUpRight: 0.25 },
+  H: { jawOpen: 0.3, mouthLowerDownLeft: 0.2, mouthLowerDownRight: 0.2, tongueUp: 0.8 },
+};
 
-export const scene = defineScene({
-  canvas: { width: 1920, height: 1080, fps: 30 },
-  camera: { position: lens, target: [0.03, eyeHeight - 0.035, 0.02], fov: 21 },
-  environment: { background: { radial_gradient: { inner: "#3b4048", outer: "#101215" } }, reflections: "studio" },
-  lighting: {
-    rig: null,
-    lights: {
-      // A soft key from her right, above the lens: short lighting, the far cheek lit.
-      key: { directional: { color: "#fff6ee", intensity: 3.0, direction: [0.5, -0.42, -0.76], cast_shadows: true } },
-      fill: { ambient: { color: "#c9d6ea", intensity: 0.16 } },
-      // A small light just above the lens: the catchlight in both eyes.
-      catch: { point: { color: "#ffffff", intensity: 0.5, position: [lens[0] - 0.1, lens[1] + 0.18, lens[2]], range: 2 } },
-      // Two rims from behind: warm on the cheek side, cool on the hair.
-      rim: { spot: { color: "#ffd9b8", intensity: 12, position: [0.45, eyeHeight + 0.3, -0.95], target: [0, eyeHeight - 0.05, 0], angle: 22, penumbra: 0.8 } },
-      rim2: { spot: { color: "#b9cdff", intensity: 9, position: [-0.8, eyeHeight + 0.45, -0.6], target: [0, eyeHeight, 0], angle: 22, penumbra: 0.8 } },
+/** The scene; `before` is how it was without speech-driven life and phoneme timing. */
+function build(before: boolean) {
+  return defineScene({
+    canvas: { width: 1920, height: 1080, fps: 30 },
+    camera: { position: lens, target: [0.03, eyeHeight - 0.035, 0.02], fov: 21 },
+    environment: { background: { radial_gradient: { inner: "#3b4048", outer: "#101215" } }, reflections: "studio" },
+    lighting: {
+      rig: null,
+      lights: {
+        // A soft key from her right, above the lens: short lighting, the far cheek lit.
+        key: { directional: { color: "#fff6ee", intensity: 3.0, direction: [0.5, -0.42, -0.76], cast_shadows: true } },
+        fill: { ambient: { color: "#c9d6ea", intensity: 0.16 } },
+        // A small light just above the lens: the catchlight in both eyes.
+        catch: { point: { color: "#ffffff", intensity: 0.5, position: [lens[0] - 0.1, lens[1] + 0.18, lens[2]], range: 2 } },
+        // Two rims from behind: warm on the cheek side, cool on the hair.
+        rim: { spot: { color: "#ffd9b8", intensity: 12, position: [0.45, eyeHeight + 0.3, -0.95], target: [0, eyeHeight - 0.05, 0], angle: 22, penumbra: 0.8 } },
+        rim2: { spot: { color: "#b9cdff", intensity: 9, position: [-0.8, eyeHeight + 0.45, -0.6], target: [0, eyeHeight, 0], angle: 22, penumbra: 0.8 } },
+      },
+      shadows: { softness: 4, strength: 0.75 },
     },
-    shadows: { softness: 4, strength: 0.75 },
-  },
-  post: { bloom: 0.04, vignette: 0.25 },
-  audio: [{ src: relative(examples, audioPath) }],
-  textures: {
-    head_color: { src: `${asset}/head_color.jpg` },
-    head_normal: { src: `${asset}/head_normal.jpg` },
-    head_rough: { src: `${asset}/head_roughness.jpg` },
-    body_color: { src: `${asset}/body_color.jpg` },
-    body_normal: { src: `${asset}/body_normal.jpg` },
-    hair_color: { src: `${asset}/hair_color.jpg` },
-    hair_alpha: { src: `${asset}/hair_alpha.jpg` },
-  },
-  materials: {
-    // Skin: the scan's colour, normals and gloss, with a warm sheen at grazing
-    // angles standing in for light scattered under the skin.
-    skin: {
-      map: { texture: "head_color" },
-      normal_map: { texture: "head_normal" },
-      normal_scale: 0.8,
-      metallic_roughness_map: { texture: "head_rough" },
-      roughness: 1,
-      metalness: 0,
-      specular: 0.45,
-      sheen: 0.25,
-      sheen_color: "#ff9a86",
-      sheen_roughness: 0.6,
+    post: { bloom: 0.04, vignette: 0.25 },
+    audio: [{ src: relative(examples, audioPath) }],
+    textures: {
+      head_color: { src: `${asset}/head_color.jpg` },
+      head_normal: { src: `${asset}/head_normal.jpg` },
+      head_rough: { src: `${asset}/head_roughness.jpg` },
+      body_color: { src: `${asset}/body_color.jpg` },
+      body_normal: { src: `${asset}/body_normal.jpg` },
+      hair_color: { src: `${asset}/hair_color.jpg` },
+      hair_alpha: { src: `${asset}/hair_alpha.jpg` },
     },
-    hair: {
-      map: { texture: "hair_color" },
-      alpha_map: { texture: "hair_alpha" },
-      alpha_cutoff: 0.4,
-      double_sided: true,
-      roughness: 0.55,
-      sheen: 0.4,
-      sheen_color: "#ffe2b0",
+    materials: {
+      // Skin: the scan's colour, normals and gloss, with a warm sheen at grazing
+      // angles standing in for light scattered under the skin.
+      skin: {
+        map: { texture: "head_color" },
+        normal_map: { texture: "head_normal" },
+        normal_scale: 0.8,
+        metallic_roughness_map: { texture: "head_rough" },
+        roughness: 1,
+        metalness: 0,
+        specular: 0.45,
+        sheen: 0.25,
+        sheen_color: "#ff9a86",
+        sheen_roughness: 0.6,
+      },
+      hair: {
+        map: { texture: "hair_color" },
+        alpha_map: { texture: "hair_alpha" },
+        alpha_cutoff: 0.4,
+        double_sided: true,
+        roughness: 0.55,
+        sheen: 0.4,
+        sheen_color: "#ffe2b0",
+      },
+      body: { map: { texture: "body_color" }, normal_map: { texture: "body_normal" }, roughness: 0.8 },
     },
-    body: { map: { texture: "body_color" }, normal_map: { texture: "body_normal" }, roughness: 0.8 },
-  },
-  nodes: {
-    ava: {
-      face: {
-        blink: { every: 3.6, jitter: 0.6, duration: 0.2 },
-        eyes: { nodes: ["j_leye", "j_reye"], look_at: "listener", range: [25, 18], saccade: { every: 1.1, size: 2.5 } },
-        head: { node: "j_head", neck: "j_neck", look_at: "gaze", range: [30, 18], share: 0.4, influence: 0.35 },
-        breathe: { node: "j_spine2", rate: 14, angle: 0.8 },
+    nodes: {
+      ava: {
+        face: {
+          // About 26 blinks a minute in conversation (fewer before, when the
+          // speech-cued blinks didn't exist), plus those at phrase ends and gaze shifts.
+          blink: { every: before ? 3.6 : 2.8, jitter: 0.6, duration: 0.2 },
+          eyes: { nodes: ["j_leye", "j_reye"], look_at: "listener", range: [25, 18], saccade: { every: 1.1, size: 2.5 } },
+          head: { node: "j_head", neck: "j_neck", look_at: "gaze", range: [30, 18], share: 0.4, influence: 0.35 },
+          breathe: { node: "j_spine2", rate: 14, angle: 0.8 },
+          ...(before ? {} : { speech: {} }),
+        },
+      },
+      ava_head: { parent: "ava", mesh: { geometry: part("Head"), material: "skin" } },
+      ava_hair: { parent: "ava", mesh: { geometry: part("Hair"), material: "hair" } },
+      ava_body: { parent: "ava", mesh: { geometry: part("Body"), material: "body" } },
+      ...rigNodes,
+      // The head drifts after a slowly wandering point.
+      gaze: { transform: { position: ahead } },
+      listener: { transform: { position: listener } },
+    },
+    timeline: {
+      duration,
+      tracks: {
+        gaze: track("gaze", "position", [
+          key(0, ahead),
+          key(ms(duration * 0.3), [ahead[0] + 0.12, ahead[1] + 0.05, ahead[2]], "ease_in_out_sine"),
+          key(ms(duration * 0.62), [ahead[0] - 0.08, ahead[1] - 0.03, ahead[2]], "ease_in_out_sine"),
+          key(duration, ahead, "ease_in_out_sine"),
+        ]),
+      },
+      lipsync: {
+        talk: before
+          ? { target: "ava", audio: 0, visemes: [], shapes: tuned }
+          : {
+              target: "ava",
+              audio: 0,
+              visemes: [],
+              shapes,
+              coarticulation: "dominance",
+              lead: 0.03,
+              attack: 0.07,
+              release: 0.09,
+              accents: [],
+            },
       },
     },
-    ava_head: { parent: "ava", mesh: { geometry: part("Head"), material: "skin" } },
-    ava_hair: { parent: "ava", mesh: { geometry: part("Hair"), material: "hair" } },
-    ava_body: { parent: "ava", mesh: { geometry: part("Body"), material: "body" } },
-    ...rigNodes,
-    // The head drifts after a slowly wandering point.
-    gaze: { transform: { position: ahead } },
-    listener: { transform: { position: listener } },
-  },
-  timeline: {
-    duration,
-    tracks: {
-      gaze: track("gaze", "position", [
-        key(0, ahead),
-        key(ms(duration * 0.3), [ahead[0] + 0.12, ahead[1] + 0.05, ahead[2]], "ease_in_out_sine"),
-        key(ms(duration * 0.62), [ahead[0] - 0.08, ahead[1] - 0.03, ahead[2]], "ease_in_out_sine"),
-        key(duration, ahead, "ease_in_out_sine"),
-      ]),
-    },
-    lipsync: {
-      talk: { target: "ava", audio: 0, visemes: [], shapes },
-    },
-  },
-});
+  });
+}
+
+export const scene = build(false);
+export const before = build(true);
 
 if (import.meta.main) {
   if (!voice) {
@@ -242,7 +285,7 @@ if (import.meta.main) {
     writeFileSync(join(examples, "face/talk.phones.json"), JSON.stringify(phones, null, 1) + "\n");
     writeFileSync(join(examples, "face/talk.txt"), TEXT + "\n");
   }
-  console.log(JSON.stringify(scene, null, 2));
+  console.log(JSON.stringify(process.argv.includes("--before") ? before : scene, null, 2));
 }
 
 export default scene;

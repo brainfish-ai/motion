@@ -1,32 +1,68 @@
 # Lip sync on a realistic face: an evaluation
 
-What our lip sync looks like on a scanned human head instead of a cartoon,
+What our talking face looks like on scanned human heads instead of a cartoon,
+before and after phoneme-timed mouths and speech-driven head, eyes and brows,
 with numbers, frames and a frank list of what still looks wrong.
 
-- **Head:** Microsoft Rocketbox `Female_Adult_01` (MIT, see
-  [`rocketbox/LICENSE.md`](rocketbox/LICENSE.md)). It has the 52 ARKit
-  blend shapes, scanned colour, normal and specular maps, and a skeleton.
-  The head mesh has 1,921 vertices, and its shapes move positions only, with no
-  normal changes.
-- **Scene:** [`examples/face-realistic.json`](../face-realistic.json), from
-  [`examples/ts/face-realistic.ts`](../ts/face-realistic.ts). It is a 1080p
-  close-up in three-quarter view with a soft shadowed key, a cool ambient
-  fill, a catchlight point light by the lens, and two rim spots. Skin uses
-  the scan's colour, normals and roughness plus a warm sheen as a stand-in
-  for subsurface scattering. The `face` block adds blinks, saccades, an
-  eye look-at, a wandering head look-at and breathing.
-- **Engines:** the built-in estimator (`motion-sdk lipsync --engine
-  builtin`, RMS energy and spectrum) and Rhubarb Lip Sync 1.13.0 (MIT,
-  installed from its release, not vendored; given the transcript).
-- **Voices:** the synthesized CC0 line `talk.wav` ("Hello, Bob. Five more
-  apples? Oh, we knew!"), whose exact sound timings are known. It runs in CI.
-  Two recorded clips were also used locally and are not committed:
-  - mum: 9.4 s, three lines with short gaps
-  - dad: 7.9 s, "We've got you. Fifteen seconds. Go, go!"
+- **Heads.**
+  - Microsoft Rocketbox `Female_Adult_01` (MIT, see
+    [`rocketbox/LICENSE.md`](rocketbox/LICENSE.md)), the main head. It has
+    the 52 ARKit blend shapes, scanned colour, normal and specular maps, and
+    a skeleton. The head mesh has 1,921 vertices, and its shapes move
+    positions only, with no normal changes.
+  - The ICT Face Model Light from USC ICT-FaceKit (MIT, see
+    [`ict/LICENSE.md`](ict/LICENSE.md)), the second head: 26,719 vertices
+    and 53 expression shapes with ARKit names after
+    [`ict/build.mjs`](ict/build.mjs) renames them. It has no textures, so it
+    renders with plain materials and stays the second head, not the main one.
+    `build.mjs` downloads it from a pinned commit and checks every file
+    against [`ict/files.sha256`](ict/files.sha256); nothing of it is
+    committed.
+- **Scenes.**
+  - [`examples/face-realistic.json`](../face-realistic.json), from
+    [`examples/ts/face-realistic.ts`](../ts/face-realistic.ts): the
+    Rocketbox head in a 1080p three-quarter close-up with a soft shadowed
+    key, a cool ambient fill, a catchlight by the lens and two rim spots.
+    Skin uses the scan's colour, normals and roughness plus a warm sheen as
+    a stand-in for subsurface scattering. Its mouth comes from the line's
+    phone timings (`--phonemes`) with `coarticulation: "dominance"`, and
+    `face.speech` moves the head, eyes and brows.
+  - [`examples/face-realistic-before.json`](../face-realistic-before.json)
+    (`face-realistic.ts --before`): the same head as it was before, with the
+    built-in estimator's cues, blend coarticulation, fixed-length blinks and
+    no speech-driven life.
+  - [`examples/face-ict.json`](../face-ict.json), from
+    [`examples/ts/face-ict.ts`](../ts/face-ict.ts): the ICT head with the
+    same lip sync and `face` block as `face-realistic.json`.
+- **Voices.** All three run in CI:
+  - The synthesized CC0 line `talk.wav` ("Hello, Bob. Five more apples? Oh,
+    we knew!"), whose exact phone timings are in
+    [`talk.phones.json`](talk.phones.json).
+  - Two read sentences from LibriSpeech (CC BY 4.0, see
+    [`speech/LICENSE.md`](speech/LICENSE.md)): `speech/female.wav`, 8.8 s,
+    "Forgive the duties of my office, and believe that no one is half so
+    much concerned, if it robs you of any degree of happiness, as I myself
+    am.", and `speech/male.wav`, 7.8 s, "How do you know? asked their
+    father. I am older and wiser than you are, and I know that there are
+    many evils which might come upon you."
 
-  For the recorded clips the reference timing of each sound comes from
-  Rhubarb's own recognizer. That favours Rhubarb, so words it misheard are
-  left out of the reference.
+  The reference timing of each sound in the recorded clips comes from the
+  Montreal Forced Aligner (committed TextGrids, read by
+  [`speech/reference.mjs`](speech/reference.mjs)), not from Rhubarb, so the
+  Rhubarb runs are marked by a different tool. The "after" runs on these
+  clips take their cues from the same TextGrids (`--phonemes`), so their
+  timing is partly marked by the tool that placed it; the `--align rhubarb`
+  runs are the independent check.
+
+  Two earlier recorded clips (mum, 9.4 s; dad, 7.9 s, "We've got you.
+  Fifteen seconds. Go, go!") have no licence on record, so they are not
+  committed and not in CI. Their numbers below are local, for comparison
+  with the first version of this page, and their reference timing comes
+  from Rhubarb's recognizer.
+- **Tools.** Rhubarb Lip Sync 1.13.0 (MIT) runs as an external program,
+  installed from its release and checksummed, never vendored. The Montreal
+  Forced Aligner 3.4.5 made the committed TextGrids once; CI doesn't run
+  it.
 
 ## How it is measured
 
@@ -34,9 +70,11 @@ with numbers, frames and a frank list of what still looks wrong.
 
 - **Sync.** The Pearson correlation between the voice's RMS energy and
   `jawOpen` (100 frames per second), at lag 0, and the best value within
-  ±150 ms. A positive lag means the mouth leads. This measure favours the
-  built-in estimator, which sets the jaw from energy. Rhubarb's discrete
-  shapes can be right and still correlate less.
+  ±150 ms. A positive lag means the mouth leads. (Until this version the
+  code had the sign the other way round, so the first version of this page
+  reported a mouth that led by 30 ms as "−30 ms".) This favours a jaw driven
+  by loudness: a mouth that closes for an "m" in the middle of a loud word,
+  or shuts early for a coming "b", correlates less while looking more right.
 - **Shapes.** Each sound with a viseme class is sampled at its middle, with a
   second try 40 ms earlier. A sample is ok when the weights make the class's
   shape:
@@ -44,170 +82,295 @@ with numbers, frames and a frank list of what still looks wrong.
   - F/V: lower lip rolled in, jaw under 0.2
   - O/U: pucker or funnel over 0.4
   - A/E: jaw over 0.3 and not rounded
-- **Eyes and head.** Blinks (lids more than half shut), saccades (eye
-  turning faster than 20°/s), and head range and speed, sampled at 120 Hz.
-- **Frames.** A 1080p frame at every sample. `contact-sheet.mjs` lays them out
-  per class next to the phoneme.
-- **Two tables.** A scene that sets its own `lipsync.shapes` is also run with
-  the engine's built-in ARKit table (`-table`), so each run shows both.
+- **Closure timing.** For each m, b and p, when the lips first make the
+  M/B/P shape above relative to the sound's start, sampled at 200 Hz from
+  150 ms before it, but not before the previous m, b or p ends. Negative is
+  early; real lips seal a little before the burst. Lips that are already
+  shut, resting in the pause before ("Bob" after the comma) or still from
+  the m, b or p before ("come upon"), have no closing to time: they count
+  as closed and are listed apart, out of the mean.
+- **Eyes and head**, sampled at 120 Hz: blinks (lids more than half shut,
+  their count, mean and spread of length), saccades (eye turning faster
+  than 20°/s), looks away (the eyes more than 5° from where they
+  usually rest, for at least 150 ms), head range around its mean, pitch range, and mean and
+  95th-percentile angular speed, and the highest brow and cheek weights.
+- **Frames.** A 1080p frame at every sample. `contact-sheet.mjs` lays them
+  out per class next to the phoneme.
 
-CI (job `export (face eval)`, artifact **`face-eval`**) runs both engines on
-the synthetic line and uploads:
+CI (job `export (face eval)`, artifact **`face-eval`**) regenerates the
+committed scenes and reference files and fails if they differ, and builds
+the ICT head. On each of the three lines it runs four Rocketbox variants:
+`before`, `after`, and both with Rhubarb instead of the phone timings
+(`before-rhubarb`: Rhubarb's cues; `after-rhubarb`: `--align rhubarb`).
+The recorded clips' runs are labelled `female-…` and `male-…`. With the
+ICT head that is 13 runs in one `eval.json`. It uploads:
 
-- `eval.json`, the frames and `contact-sheet.png`
-- `face-builtin.mp4` and `face-rhubarb.mp4` at 1080p with the voice
-- `face-builtin-vs-rhubarb.mp4`, the two side by side
+- `eval.json`, `face-eval.txt`, the frames and a contact sheet per line
+  and head
+- `face-before.mp4` and `face-after.mp4` (synthetic line) and
+  `face-female-before.mp4` and `face-female-after.mp4` (the longest
+  recorded clip), each 1920×1080 with the voice, and `face-ict.mp4`
+- `face-before-vs-after.mp4` and `face-female-before-vs-after.mp4`: before
+  and after side by side at full size, 3840×1080, with the voice
 
-## Numbers
+The test asserts the results, so a regression fails CI:
 
-r is the `jawOpen` vs energy correlation; "best" is the maximum within
-±150 ms, with its lag. Shapes are ok/total per class. "Tuned" uses this
-head's own shapes (below); "table" uses the engine's built-in table.
+- On every line the jaw follows the loudness at least as well as the old
+  mouth on the same line and cues (`after` r ≥ `before` r, `after-rhubarb`
+  r ≥ `before-rhubarb` r), and over a fixed floor: 0.78 (the old mouth's
+  value) on the synthetic line on both heads, 0.70 on the female clip and
+  0.50 on the male one.
+- With phone timings the new mouth makes at least as many M/B/P, F/V and
+  O/U shapes as the old one on each line, and more shapes overall.
+- On the synthetic line: every M/B/P and F/V right, at least 4 of 5 O/U.
+  On every line with phone timings: every M/B/P right and closed, with a
+  mean closure error under 35 ms.
+- On the synthetic line: at least two blinks of different lengths, a look
+  away, and head motion over 3° but under 60°/s at its peak.
 
-| Clip | Engine | r (lag 0) | best (lag) | M/B/P | F/V | O/U | A/E |
+## Results
+
+### Synthetic line, Rocketbox head
+
+| | Before | After |
+| --- | ---: | ---: |
+| jaw vs loudness r, lag 0 (best) | 0.78 (0.78 at 0 ms) | **0.81** (0.83 at +20 ms) |
+| M/B/P | 4/4 | 4/4 |
+| F/V | 0/2 | **2/2** |
+| O/U | 3/5 | **5/5** |
+| A/E | 3/4 | 3/4 |
+| lip closure vs sound start, mean (mean \|error\|) | +25 ms (25 ms), 1 already shut | **−8 ms (8 ms)**, 1 already shut |
+| blinks, length | 2, 138 ± 37 ms | 3, 147 ± 8 ms |
+| saccades, mean size, eyes still between | 4, 1.9°, 1.09 s | 16, 5.1°, 0.27 s |
+| looks away | 0 | 4 |
+| head range (pitch range) | 1.7° (1.3°) | 4.9° (6.3°) |
+| head speed, mean / peak | 1.1 / 2.7°/s | 10.4 / 32.8°/s |
+| brows / cheeks, highest weight | 0 / 0 | 0.15 / 0.15 |
+
+"Before" is the earlier scene and cues evaluated on this engine, so its
+jaw and shape numbers are exactly the first evaluation's. Its blinks and
+saccades already use the new length distributions and the saccade fix, which
+apply to every face, not only with `speech`. On the earlier engine the same
+scene blinked once (108 ms, as every blink was), made 3 saccades of 2.0° on
+average and kept its head within 2.0° at 1.1°/s.
+
+The old mouth closed 25 ms after an m, b or p began. The new one seals 5–10
+ms before it, as lips do, because a closure's dominance beats its
+neighbours' and starts on its own short lead. F/V now reaches the teeth
+however short the sound, and O/U rounds from the consonant before it.
+
+The jaw follows the voice more closely than before (0.81 against 0.78). In
+the previous version of this mouth it fell to 0.63: the jaw was mixed by
+dominance like the lips, more slowly, and its long tails smeared each
+opening across the syllables around it. Taking each stage apart on this
+line, the cues' own jaw targets as steps reached 0.76, crossfading them
+0.81, and dominance mixing 0.63 (0.71 without its lead). Now the jaw
+crossfades from sound to sound, and only closures and F/V pull it to their
+own opening, as strongly as they win the lips. That keeps every shape and
+closure gain above.
+
+With Rhubarb in place of the phone timings, its recognizer hears the
+formant voice wrongly (2 of 8 words; the CLI warns about this):
+
+| | Before, Rhubarb cues | After, `--align rhubarb` |
+| --- | ---: | ---: |
+| r, lag 0 | 0.55 | **0.77** |
+| M/B/P, F/V, O/U, A/E | 1/4, 0/2, 3/5, 1/4 | 1/4, 0/2, 5/5, 1/4 |
+| lips closed | 2/4 (1 on cue at +85 ms, 1 already shut) | 1/4 (already shut) |
+
+Where Rhubarb heard only noise the mouth follows loudness, and where its log
+leaves a gap between phones (it leaves pauses out) the mouth now rests
+instead of holding the last shape across the pause. That took this run's r
+from 0.56 to 0.77. The misplaced words still put the wrong shapes in: phone
+timings from the TTS engine are the way to drive synthesized speech.
+
+### Synthetic line, ICT head
+
+| | After |
+| --- | ---: |
+| r, lag 0 (best) | 0.81 (0.83 at +20 ms) |
+| M/B/P, F/V, O/U, A/E | 4/4, 2/2, 4/5, 3/4 |
+| lip closure, mean (mean \|error\|) | −8 ms (8 ms), 1 already shut |
+| blinks, length | 4, 100 ± 32 ms |
+| saccades, looks away | 16 (mean 4.8°), 3 |
+| head range (pitch), speed mean / peak | 6.8° (7.3°), 10.6 / 32.6°/s |
+
+The same cues work on a head built by different people with different shape
+sculpts. The O/U miss is the "o" in "more", rounded to 0.39 against the 0.4
+bar: this scene keeps the built-in shape table for rounding, which rounds a
+little less than the Rocketbox scene's retuned shapes.
+
+### Recorded clips (LibriSpeech, in CI), Rocketbox head
+
+"Before" is the before scene, "after" the after scene. "Phones" uses the
+committed alignment (`--phonemes`), "Rhubarb" Rhubarb's cues (before) or its
+alignment of the transcript (after), and the old mouth uses the built-in
+estimator.
+
+| Clip | Run | r, lag 0 (best) | M/B/P | F/V | O/U | A/E | closure, mean (mean \|error\|) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| synthetic | built-in, tuned | 0.78 | 0.78 (0 ms) | 4/4 | 0/2 | 3/5 | 3/4 |
-| synthetic | built-in, table | 0.80 | 0.80 (0 ms) | 4/4 | 0/2 | 2/5 | 3/4 |
-| synthetic | Rhubarb, tuned | 0.55 | 0.55 (+10 ms) | 1/4 | 0/2 | 3/5 | 1/4 |
-| synthetic | Rhubarb, table | 0.55 | 0.55 (0 ms) | 1/4 | 0/2 | 3/5 | 1/4 |
-| mum | built-in, tuned | 0.62 | 0.63 (+20 ms) | 1/1 | 0/1 | 0/3 | 4/4 |
-| mum | built-in, table | 0.62 | 0.63 (+20 ms) | 1/1 | 0/1 | 0/3 | 4/4 |
-| mum | Rhubarb, tuned | 0.66 | 0.67 (−30 ms) | 1/1 | 1/1 | 2/3 | 3/4 |
-| mum | Rhubarb, table | 0.64 | 0.65 (−20 ms) | 1/1 | 1/1 | 2/3 | 3/4 |
-| dad | built-in, tuned | 0.63 | 0.65 (+30 ms) | – | 0/3 | 0/3 | 0/2 |
-| dad | built-in, table | 0.64 | 0.66 (+30 ms) | – | 0/3 | 0/3 | 1/2 |
-| dad | Rhubarb, tuned | 0.46 | 0.47 (+150 ms) | – | 2/3 | 3/3 | 2/2 |
-| dad | Rhubarb, table | 0.46 | 0.48 (+150 ms) | – | 3/3 | 3/3 | 2/2 |
+| female | before, built-in | 0.40 (0.44 at −40 ms) | 1/7 | 0/10 | 0/4 | 10/10 | 1 of 7 closed, −35 ms |
+| female | after, phones | **0.75** (0.75 at 0 ms) | **7/7** | **9/10** | **4/4** | 7/10 | 7/7, **−13 ms (13 ms)** |
+| female | before, Rhubarb | 0.32 (0.40 at +50 ms) | 7/7 | 4/10 | 4/4 | 4/10 | 7/7, −76 ms (76 ms) |
+| female | after, Rhubarb | **0.71** (0.71 at +10 ms) | 7/7 | **9/10** | 4/4 | 5/10 | 7/7, **−21 ms (21 ms)** |
+| male | before, built-in | 0.43 (0.43 at 0 ms) | 1/5 | 0/2 | 0/7 | 6/9 | 2 of 5 closed, −150 ms |
+| male | after, phones | **0.52** (0.52 at +10 ms) | **5/5** | **1/2** | **7/7** | 4/9 | 5/5, **−16 ms (16 ms)**, 1 already shut |
+| male | before, Rhubarb | 0.23 (0.25 at +30 ms) | 4/5 | 1/2 | 6/7 | 5/9 | 4/5, −56 ms (56 ms) |
+| male | after, Rhubarb | **0.55** (0.55 at +10 ms) | **5/5** | **2/2** | 6/7 | 4/9 | 4/5, −34 ms (34 ms) |
 
-On recorded speech the built-in estimator gets 5 of 17 shapes right with the
-tuned shapes (6 with the table), and Rhubarb gets 14 of 17 (15 with the
-table). On the synthetic line the built-in estimator does better: it gets
-10 of 15 tuned (9 with the table), Rhubarb 5 of 15.
+| Clip | Run | blinks | saccades, eyes still between | looks away | head range (pitch), peak speed | brows |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| female | before | 3, 125 ± 35 ms | 6 of 1.5°, 1.24 s | 0 | 1.7° (1.4°), 2.1°/s | 0 |
+| female | after, phones | 5, 110 ± 38 ms | 21 of 3.1°, 0.33 s | 2 | 4.5° (7.8°), 36.4°/s | 0.50 |
+| male | before | 3, 125 ± 35 ms | 5 of 1.5°, 1.29 s | 0 | 1.7° (1.4°), 2.3°/s | 0 |
+| male | after, phones | 5, 112 ± 33 ms | 20 of 3.8°, 0.31 s | 4 | 4.7° (6.6°), 36.3°/s | 0.50 |
 
-- **Built-in estimator.** It follows loudness closely, within 30 ms. Wide
-  vowels open wide and closures seal.
-  - It never emits the F/V shape (G) on any clip, and it emits the rounded
-    shapes (E, F) only a few times on the recorded clips (mum: A 2, B 8, C 3,
-    D 10, E 2; dad: A 1, B 13, C 2, D 15, E 3). So "you", "go", "fifteen"
-    and "faster" are all played as open or slightly open mouths.
-  - On the synthetic line, where the timings are exact, its closures start
-    20–40 ms after the m, b or p begins and last 50–80 ms. Real lips close
-    before the sound and hold a little longer.
-- **Rhubarb.** It picks the right shape far more often on recorded speech: it
-  rounds "you" and "hello", and tucks the lip for "fifteen" and "faster".
-  - On the synthetic voice its recognizer fails: no closed-lips cue at all
-    in "Bob", "more" or "apples".
-  - On dad, the best lag sits at the edge of the search (+150 ms), so its
-    timing there is loose, and its discrete shapes correlate less with
-    loudness.
-  - It misheard about one word per line ("Leo" as "he hello"), but the
-    transcript keeps the shapes plausible.
-- **Tuned shapes.** The scores barely move, because tuning changes how a
-  shape looks, not which shape plays when. In the frames the difference is
-  clear:
-  - With the built-in table this head's O and U look like a slightly open
-    mouth, and F and V like closed lips.
-  - With the tuned shapes the corners come in and the lips push forward for
-    O/U, and the upper teeth show over the lower lip for F/V.
-  - The cost: where the built-in estimator wrongly picks a rounded cue
-    ("got"), the mistake is now visible. The dad "we've" sample is marked a
-    miss on a 0.22 jaw but reads right.
+- The jaw follows the voice better on both voices, with either source of
+  timing: 0.40 to 0.75 and 0.43 to 0.52 against the old built-in mouth, and
+  0.32 to 0.71 and 0.23 to 0.55 against Rhubarb's own cues.
+- Every m, b and p seals, 5–25 ms early with phone timings. The "p" in
+  "come upon" counts as already shut: the lips stay pressed through the
+  60 ms unstressed vowel between the "m" and the "p".
+- Shapes: 27 of 31 on the female clip (old 11) and 17 of 23 on the male one
+  (old 7). The one class that falls is A/E: the old mouth opened wide on
+  nearly everything (and so missed every F/V and rounded vowel), while the
+  new one under-opens short vowels. Seven of the eight misses are vowels of
+  30–70 ms ("their", "that", "and" twice, "there", "many", "any"), at jaw
+  0.15–0.30 against the 0.3 bar; the eighth is "are" after "you", rounded
+  to 0.44 by the vowel before it and the r after. An r now rounds only half
+  as much as an o, so it rounds the vowel before it less; that was one more
+  A/E hit on the male clip.
+- The male F/V miss is the "f" in "father", 30 ms long: the lip reaches
+  0.25 of the 0.3 roll.
 
-### Eyes and head (same on every engine: they don't depend on the cues)
+### Recorded clips (local only), Rocketbox head
 
-| Clip | Blinks | Saccades | Head |
-| --- | --- | --- | --- |
-| synthetic, 5.6 s | 1, at 1.53 s | 3, mean 2.0°, eyes still 1.4 s between | within 2.0°, 1.1°/s |
-| mum, 9.4 s | 3 (1.53, 7.18, 8.88 s), gaps 5.65 s and 1.69 s | 5, mean 1.3° (0.4°–3.1°), still 1.5 s between | within 2.0°, 0.8°/s |
-| dad, 7.9 s | 2 | 4, mean 1.4° | within 2.0°, 0.8°/s |
+Mum and dad, with Rhubarb's recognizer as the reference (see Voices above).
+"Old" is the before scene, "new" the after scene.
 
-Every blink is exactly 108 ms with the lids more than half shut, then 200 ms
-in all.
+| Clip | Run | r, lag 0 (best) | M/B/P | F/V | O/U | A/E | closure |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| mum | old, built-in | 0.62 (0.63 at −20 ms) | 1/1 | 0/1 | 0/3 | 4/4 | +5 ms |
+| mum | old, Rhubarb | 0.66 (0.67 at +30 ms) | 1/1 | 1/1 | 2/3 | 3/4 | −65 ms |
+| mum | new, Rhubarb | **0.73** (0.73 at −10 ms) | 1/1 | 1/1 | **3/3** | 3/4 | **−15 ms** |
+| mum | new, built-in | 0.62 (0.63 at −20 ms) | 1/1 | 0/1 | 0/3 | 4/4 | +5 ms |
+| dad | old, built-in | 0.63 (0.65 at −30 ms) | – | 0/3 | 0/3 | 0/2 | – |
+| dad | old, Rhubarb | 0.46 (0.47 at −150 ms) | – | 2/3 | 3/3 | 2/2 | – |
+| dad | new, Rhubarb | **0.54** (0.54 at 0 ms) | – | **3/3** | 3/3 | 1/2 | – |
+| dad | new, built-in | 0.63 (0.65 at −30 ms) | – | 0/3 | 0/3 | 0/2 | – |
 
-## What looks robotic or uncanny, and the fix for each
+The first version of this page had the new mouth at 0.58, 0.58, 0.28 and
+0.60 in these four "new" rows. Three causes, each found by taking the jaw
+apart stage by stage and fixed:
 
-1. **Rounding barely reads on this head.** Its `mouthPucker` moves the lips
-   less than 5 mm and never brings the corners in. At full weight it looks
-   like neutral, so every O and U looked like an open mouth.
-   - Done here: per-head `lipsync.shapes` run the stretch shapes backwards
-     for E and F (corners in), and lift the upper lip for G.
-   - Better: sculpt real pucker and funnel targets with 1 cm or more of
-     forward push, or drive the lip corners with bones.
-2. **F/V needs the teeth.** `mouthRollLower` alone only parts the lips, and
-   at full weight the lower lip sinks into a dark hole.
-   - Done here: roll lower 0.45 with upper-lip raise, so the upper teeth sit
-     on the lower lip.
-   - In the engine: the built-in estimator must emit G at all. Use
-     high-frequency energy with little voicing, and the transcript when
-     there is one.
-3. **No coarticulation.** Every cue reaches full weight and crossfades over
-   a fixed blend, so fast syllables flap open and shut. The rounding of
-   "you" starts at the vowel, not during the "y".
-   - Fix: dominance-style coarticulation (each shape's weight falls off with
-     its neighbours'), undershoot on short cues (scale by duration), and
-     look-ahead for rounding and closures (start 50–100 ms early).
-4. **The jaw does all the talking.** Openness is almost all `jawOpen`, so
-   speech reads as a puppet's hinge. Real lips open and spread on their own.
-   - Fix: split the aperture between jaw and `mouthUpperUp`/`mouthLowerDown`,
-     and keep the jaw smaller on unstressed syllables.
-   - `mouthClose` with the jaw open tears the lips. ARKit pairs it with
-     `jawOpen`, so the table only uses it with the jaw shut.
-5. **Tongue.** It never moves except `tongueOut` on H. It lies flat, is
-   low-poly, and picks up a pink highlight from the rim lights. L, T, D, N
-   and TH need the tip up (the head has `tongueUp`).
-   - Fix: map those sounds to `tongueUp`, and darken the tongue with the
-     mouth's openness.
-6. **Teeth.** Polygonal edges, lit as brightly as the face (there is no
-   ambient occlusion in the mouth, and the unshadowed rim spots reach in).
-   The lower teeth almost never show.
-   - Done here: the inside of the mouth is darkened in the texture and
-     rough.
-   - Better: occlusion that grows with jaw closure, shadowed rims, and a
-     teeth material that is darker toward the back.
-7. **Cheeks and lip corners don't take part.** No cheek raise on stressed
-   vowels, no corner pull or dimple, and no creases, because the shapes
-   carry no normal changes.
-   - Fix: small `cheekSquint`/`mouthSmile`/`mouthDimple` on stressed
-     syllables (voice energy peaks), and normal-map changes per shape.
-8. **Blinks are metronomic.** Same length every time, not tied to anything,
-   and one 5.65 s stare.
-   - Fix: vary the length (150–400 ms, opening slower than closing), blink
-     on large gaze shifts and at phrase ends, allow occasional double
-     blinks, and lower the upper lids when the eyes look down.
-9. **Eyes are too steady.** About one saccade every 2 s, 1.3° on average,
-   always back to the listener. A speaker looks away 5–15° at the start of
-   a phrase and comes back at its end, with small saccades in between.
-   - Engine flaw: the eye range's soft limit flattens saccades near its
-     edge. Eyes held on the lens sat 30° round and lost them almost
-     entirely (0 measured), so the scene now looks at a listener beside the
-     lens.
-   - Fix: add the saccade after the limit, and add speech-driven gaze
-     aversion.
-10. **The head is a mannequin.** It stays within 2° at under 1°/s. Talking
-    heads nod and tilt 5–10° on stressed syllables.
-    - Fix: drive head pitch and roll from the voice's energy envelope, with
-      seeded noise, and lift the brows (`browInnerUp`) on pitch rises.
-11. **Rendering limits.**
-    - The skin's sheen is not real subsurface scattering, so the ears and
-      nostrils don't glow.
-    - The hair cards are low-res and the top of the head shows a jagged
-      outline.
-    - The 1,921-vertex head limits how fine the lip shapes can be.
+- the jaw's dominance mixing (above)
+- with built-in cues, the after scene's track kept the `lead`, `attack` and
+  `release` written for phone cues (a slower attack), and two of its shapes
+  opened the jaw less than the defaults; the CLI now drops that timing when
+  it writes cues without phones, and the shapes use the default jaw, so
+  these rows now equal the old mouth exactly
+- Rhubarb's log leaves pauses out, and the mouth held its last shape (once
+  a half-open fallback) across each one, a second at a time on dad; a gap
+  between phones is now a rest
+
+With the new scene the speech-driven life adds, on these clips: the head
+moves 3.8–6.2° at up to 20–30°/s instead of 1.7° at about 2°/s, the eyes look
+away 4–5 times, and blinks vary in length (4–5 per clip, where the first
+version had a seeded 6 s stretch without one on both).
+
+## The eleven issues from the first evaluation, now
+
+1. **Rounding barely read on this head.** *Fixed for timing, partly for
+   looks.* Per-head `lipsync.shapes` still run the stretch shapes backwards
+   for E and F (corners in), and rounding now starts in the consonant before
+   it, so O/U is 5/5 on the synthetic line and 11/11 with phone timings on
+   the recorded clips. This head's pout is still small; the ICT head's is better.
+2. **F/V needed the teeth.** *Fixed.* G puts the upper teeth on the lower
+   lip (roll lower 0.45 with upper-lip raise) and now always plays: phone
+   timings and alignment place it, it has a high dominance and crowds out
+   the vowel jaw, so it reaches the teeth even on a 70 ms "f". 2/2 synthetic,
+   10/12 with phone timings on the recorded clips. The built-in estimator still never emits G (from audio alone
+   F and S look alike), so audio-only runs still miss it.
+3. **No coarticulation.** *Fixed.* `coarticulation: "dominance"` mixes every
+   nearby cue by a dominance that falls off exponentially (Cohen and Massaro
+   1993), with per-viseme weights: closures and F/V dominate, rounding
+   spreads ahead, and closures and F/V lower the dominance of what's around
+   them so they still seal. Each cue carries its own lead, attack and
+   release, from the sound.
+4. **The jaw did all the talking.** *Fixed.* Each phone's cue carries its
+   own `jaw`, from vowel height, stress and loudness, separately from the
+   lips, as in JALI (Edwards et al. 2016). The jaw crossfades between
+   sounds while the lips mix by dominance, so it still follows the voice
+   (r 0.81 on the synthetic line, up from 0.78).
+5. **Tongue.** *Open.* Only H moves it (`tongueOut`), and on both heads the
+   tongue rests forward, so it shows in partly open vowels and looks too
+   pink and too present.
+6. **Teeth.** *Open.* No occlusion in the mouth yet; the teeth are lit as
+   brightly as the face. On the ICT head the gums are darkened by hand to
+   hide this.
+7. **Cheeks and lip corners.** *Partly fixed.* Cheeks lift
+   (`cheekSquint`) on stressed syllables, to 0.15. No dimples, and the
+   shapes still carry no normal changes, so no creases.
+8. **Blinks were metronomic.** *Fixed, with a caveat.* Intervals are
+   log-normal around `every` (Bentivoglio et al. 1997), lengths log-normal
+   around `duration` (Caffier et al. 2003), closing faster than opening,
+   with occasional doubles, and speech adds blinks at gaze shifts (Evinger
+   et al. 1994) and phrase ends. Each blink now has its own length in
+   the scene, not only as measured. The caveat: a seeded interval can
+   still be long (the first version had a 6 s gap on mum and dad).
+9. **Eyes were too steady.** *Fixed.* The soft limit no longer flattens
+   saccades: the saccade is added after the limit, and saccades take as
+   long as real ones of their size (Bahill et al. 1975). Speakers look away
+   5–15° at phrase starts and come back (Kendon 1967): 2–5 looks away per
+   clip, 15–21 saccades of 3–6° on average, where there were 4–6 of under 2°.
+10. **The head was a mannequin.** *Fixed.* Seeded nods (6° on a full accent)
+    on stressed syllables, slow drift, a tilt, and about a third of each look
+    away: 4.5–6.8° of range at up to 26–36°/s, where it stayed within 1.7°
+    at under 3°/s. Brows lift on pitch rises (to 0.5 on both recorded
+    clips) and a little on the most prominent words (Granström and House
+    2005).
+11. **Rendering limits.** *Open.* No subsurface scattering (sheen only),
+    low-res hair cards with a jagged outline on top, and a 1,921-vertex head
+    that limits how fine the lip shapes can be.
+
+## What still looks robotic or uncanny
+
+From watching the side-by-sides on the synthetic line and the female clip:
+
+- **Short vowels under-open.** The jaw now follows the voice, but vowels
+  under about 60 ms don't reach their opening (A/E 7/10 and 4/9 on the
+  recorded clips, where the hinge-like old mouth opened on nearly
+  everything). `strength` above 1 or a larger jaw for short stressed vowels
+  would help; it needs tuning on more voices.
+- **The tongue** rests forward and shows, pink, in half-open vowels on both
+  heads. It needs to sit lower and darker, and to rise for L, T, D and N.
+- **No occlusion in the mouth**, so teeth and gums are lit like skin.
+- **Skin and lighting** are unchanged: sheen, not scattering; no wrinkles or
+  creases when the brows or cheeks move.
+- **The ICT head** looks like a plaster bust: no textures, no lashes (the
+  lash cards rendered as black bands, so they are left out), the lips part a
+  little at rest, and its neck turns rigidly with the head because the
+  model has no neck shapes or bones.
+- **Rhubarb on synthesized voices** misplaces words; the aligned mouth is
+  then worse than the loudness-driven one. Use the TTS engine's timings.
+- **Head motion** is plausible in size and speed but follows only accents
+  and phrases. It doesn't react to meaning (a shake on "no", a tilt on a
+  question).
 
 ## Bottom line
 
-On recorded speech the mouth follows the voice within 30 ms, and wide vowels
-and closures read well at a conversational distance. It still reads as a
-game character, not a person:
+The mouth now makes the right shape at the right time: closures seal 5–25 ms
+before their sound, F/V reaches the teeth, rounding starts early, on two
+different heads and two recorded voices, while the jaw follows the voice at
+least as well as the old mouth's did. The head, eyes and brows move with the speech
+instead of standing still. It reads as a talking character rather than a
+hinge, but not yet as a person: the inside of the mouth, the skin and
+the small opening on short vowels give it away.
 
-- With the built-in estimator the face mostly hinges open and shut.
-- With Rhubarb and this head's tuned shapes the right shapes appear (rounded
-  "you", teeth on lip for "fifteen"), but without coarticulation they snap.
-- The still head, metronomic blinks and small saccades give away the rest.
+The biggest remaining wins, in order:
 
-The biggest wins, in order:
-
-1. coarticulation with look-ahead
-2. head and brow motion from the voice
-3. F/V and rounding in the built-in estimator
-4. per-head shapes, or better sculpted targets
+1. mouth interior: a lower, darker tongue that rises for L/T/D/N, and
+   occlusion that grows as the jaw closes
+2. vowel opening tuned on more voices, so short vowels open
+3. real subsurface scattering and wrinkle normals for the brows and cheeks
+4. a textured second head

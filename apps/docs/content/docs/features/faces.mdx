@@ -85,6 +85,19 @@ motion-sdk lipsync vo/line.wav --transcript "Hello there" --scene scene.json --t
 
 With `--scene` it writes the cues into that scene's `timeline.lipsync` track (named after the file, or `--track`), and adds the clip to `audio` if it isn't there yet. When [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (MIT) is installed, the command runs it as an external program and passes the transcript, which helps it place the shapes. Otherwise a built-in estimator reads loudness, brightness and formants from the sound. The built-in one is deterministic and needs nothing installed, and it handles sung, held vowels well. `--engine builtin` or `--engine rhubarb` picks one. See [CLI](/docs/reference/cli#lipsync).
 
+### From phonemes
+
+Speech reads best when the mouth follows the sounds rather than the loudness. When you have the line's phone timings, from a TTS engine that reports them or a forced aligner, pass them with `--phonemes`. Without them, `--align rhubarb` or `--align mfa` aligns `--transcript` to the recording first:
+
+```bash title="Terminal"
+motion-sdk lipsync vo/line.wav --phonemes vo/line.phones.json --scene scene.json --target hero
+motion-sdk lipsync vo/line.wav --align rhubarb --transcript "Hello there" --scene scene.json --target hero
+```
+
+Each phone becomes a cue. `jaw` comes from the vowel's height, its stress and the recording's loudness, separately from the lips, as in the JALI model. `lead`, `attack` and `release` come from the sound: closures and F/V are quick, and rounding starts well before its vowel. The track switches to `coarticulation: "dominance"` (below), and the stressed syllables become `accents` that drive `face.speech`. Where an aligner only heard noise, the mouth follows the loudness there instead, and where it leaves a gap between phones the mouth rests.
+
+The phone list is JSON (`[{"phone": "HH", "start": 0.45, "end": 0.52}, ...]`, ARPABET with or without stress digits, or a TTS voice's single-letter symbols), a Praat TextGrid with a `phones` tier, or a Rhubarb log.
+
 ## Shapes and smoothing
 
 Each viseme sets a handful of ARKit-style morph target weights. `D` is mostly `jawOpen` with the lips drawn apart, `F` is `mouthFunnel` and `mouthPucker`, and `A` presses the lips together. A model that lacks a shape ignores it, so a face with only `jawOpen` still talks. `shapes` replaces the table for the visemes you list:
@@ -101,12 +114,15 @@ The weights are smoothed so the mouth doesn't chatter:
 - `blend`: coarticulation. Neighbouring shapes blend over this many seconds, so a quick cue between two open vowels doesn't snap shut (default 0.08).
 - `attack` and `release`: seconds a weight takes to rise and to fall (0.04 and 0.09). A longer release reads as natural speech. A held sung vowel stays open either way.
 - `strength`: scales every weight. Under 1 mumbles, over 1 exaggerates.
+- `coarticulation`: `"blend"` (the default) cross-fades neighbouring cues as above. `"dominance"` mixes every nearby cue by a dominance that falls off exponentially before and after it (Cohen and Massaro 1993), with weights per viseme: the lips close for M/B/P and reach the teeth for F/V however short the sound, while rounding spreads early into the consonants before it. The jaw follows each sound the way `"blend"` would, so it opens and closes with the voice, and closures and F/V still pull it to their own opening.
+
+A cue can carry its own `jaw` (0 to 1, the jaw opening apart from the lips) and its own `lead`, `attack` and `release`, which override the track's.
 
 Curves are baked once per scene at 100 samples a second, so evaluating a frame is a lookup and stays deterministic.
 
 ## Blinks
 
-`"blink": {}` blinks about every 4 seconds with a natural irregularity (`every`, `jitter`). `at` adds blinks on cue, in main timeline seconds, such as a reaction or a cut. A blink drives the `eyeBlinkLeft` and `eyeBlinkRight` morph targets (or `shapes`) and turns any eyelid nodes in `lids` shut by `lid_angle` degrees about their own X axis. `every: 0` blinks only on cue.
+`"blink": {}` blinks about every 4 seconds with a natural irregularity (`every`, `jitter`): the gaps follow a log-normal distribution (Bentivoglio et al. 1997) and so do the lengths, around `duration` (Caffier et al. 2003). Each blink closes faster than it opens. `at` adds blinks on cue, in main timeline seconds, such as a reaction or a cut. A blink drives the `eyeBlinkLeft` and `eyeBlinkRight` morph targets (or `shapes`) and turns any eyelid nodes in `lids` shut by `lid_angle` degrees about their own X axis. `every: 0` blinks only on cue.
 
 Timing is seeded from the scene's seed and the node's id, so two characters never blink in step and the same scene always blinks at the same times. `face.seed` sets it.
 
@@ -114,11 +130,22 @@ Timing is seeded from the scene's seed and the node's id, so two characters neve
 
 `eyes.nodes` lists the eye nodes, left eye first. Each one looks along its own +Z. `look_at` is a node id or `"$camera"`. Without one the eyes look ahead. Turns are clamped to `range` (`[sideways, up/down]` degrees, default `[30, 20]`) and ease into the limit rather than stopping dead.
 
-Saccades keep the eyes alive: small seeded jumps of up to `saccade.size` degrees about every `saccade.every` seconds. `size: 0` turns them off. With `shapes` on (the default), the eyes also drive the ARKit eye-look morph targets (`eyeLookOutLeft`, `eyeLookUpRight` and so on), so faces whose eyes are painted on or skinned move too. Leave `nodes` empty for those.
+Saccades keep the eyes alive: small seeded jumps of up to `saccade.size` degrees about every `saccade.every` seconds, each taking as long as a real saccade of that size (Bahill et al. 1975), and kept even when the eyes sit near the edge of their range. `size: 0` turns them off. With `shapes` on (the default), the eyes also drive the ARKit eye-look morph targets (`eyeLookOutLeft`, `eyeLookUpRight` and so on), so faces whose eyes are painted on or skinned move too. Leave `nodes` empty for those.
 
 ## Head
 
 `head` turns the head node toward `look_at`, aiming from between the eyes so a target at eye height keeps the head level. `neck` takes `share` of the turn (default 0.35). `range` clamps the turn (default `[45, 25]`) with the same soft limit as the eyes. `influence` blends between the keyed pose (0) and the full turn (1). The eyes then make up the rest of the turn.
+
+## Speech
+
+`"speech": {}` moves the head, eyes and brows with the voice of any `lipsync` track on the character, as people do while they talk:
+
+- The head nods `nod` degrees (default 6) on each accent and drifts slowly (`drift`), with a little tilt and turn. Accents come from the track's `accents` (written by `--phonemes` and `--align`) or else from its open vowels. It needs `head`.
+- The eyes look away from `eyes.look_at` by about `look_away` degrees (default 9) as most phrases start, mostly to one side, then come back (Kendon 1967). The head turns about a third of the way with them.
+- The brows lift `brows` on pitch rises and a little on the most prominent words, through `brow_shapes`. The cheeks lift `cheeks` on stressed syllables.
+- Blinks cluster where people blink: at gaze shifts and phrase ends, as well as at random.
+
+Everything is seeded, so the same scene always moves the same way.
 
 ## Breathing
 
@@ -142,21 +169,26 @@ The export test (`crates/motion-sdk-export/tests/lipsync.rs`) checks that her mo
 
 ### A realistic head
 
-`examples/face-realistic.json` puts the same lip sync and `face` block on a scanned human head: the Microsoft Rocketbox avatar `Female_Adult_01` (MIT) with its ARKit blend shapes, in a 1080p close-up. It speaks a short synthesized line (CC0). Its `lipsync.shapes` retune three visemes, because this head's own pucker barely moves the lips:
+`examples/face-realistic.json` puts the same lip sync and `face` block on a scanned human head: the Microsoft Rocketbox avatar `Female_Adult_01` (MIT) with its ARKit blend shapes, in a 1080p close-up. It speaks a short synthesized line (CC0) whose phone timings are known, with `face.speech`. Its `lipsync.shapes` retune some visemes, because this head's own pucker barely moves the lips. `examples/face-realistic-before.json` is the same head as it was before phoneme timing and speech, with cues from the built-in estimator:
 
 ```bash title="Terminal"
 node examples/ts/face-realistic.ts > examples/face-realistic.json
-motion-sdk lipsync examples/face/talk.wav --engine builtin --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
-motion-sdk lipsync examples/face/talk.wav --engine rhubarb --transcript examples/face/talk.txt --scene examples/face-realistic.json --track talk -o examples/face-realistic-rhubarb.json
+motion-sdk lipsync examples/face/talk.wav --phonemes examples/face/talk.phones.json --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
+node examples/ts/face-realistic.ts --before > examples/face-realistic-before.json
+motion-sdk lipsync examples/face/talk.wav --engine builtin --scene examples/face-realistic-before.json --track talk -o examples/face-realistic-before.json
 ```
 
-[`examples/face/EVALUATION.md`](https://github.com/brainfish-ai/motion/blob/main/examples/face/EVALUATION.md) compares both engines on it, with real recordings as well. It gives correlation numbers, per-viseme frames, a review of the blinks and saccades, and a list of what still looks robotic, with fixes. CI uploads the frames, a contact sheet and MP4s with the voice as the `face-eval` artifact.
+`examples/face-ict.json` speaks the same line on a second head, the ICT Face Model Light from USC ICT-FaceKit (MIT). Its mesh isn't committed: `node examples/face/ict/build.mjs` fetches it from a pinned commit, checks every file against `examples/face/ict/files.sha256` and writes `examples/face/ict/head.glb`. The model has no textures, so it renders with plain materials.
+
+[`examples/face/EVALUATION.md`](https://github.com/brainfish-ai/motion/blob/main/examples/face/EVALUATION.md) compares before and after on both heads, with real recordings as well. It gives correlation numbers, closure timing, per-viseme frames, blink, gaze and head-motion statistics, and a list of what still looks robotic. CI uploads the frames, contact sheets and MP4s with the voice as the `face-eval` artifact.
 
 ## Reference
 
 <SchemaTable def="LipSync" />
 <SchemaTable def="AudioRef" />
 <SchemaTable def="Cue" />
+<SchemaTable def="Coarticulation" />
+<SchemaTable def="Accent" />
 <SchemaTable def="Viseme" />
 <SchemaTable def="Jaw" />
 <SchemaTable def="Face" />
@@ -164,4 +196,5 @@ motion-sdk lipsync examples/face/talk.wav --engine rhubarb --transcript examples
 <SchemaTable def="Eyes" />
 <SchemaTable def="Saccade" />
 <SchemaTable def="Head" />
+<SchemaTable def="Speech" />
 <SchemaTable def="Breathe" />
