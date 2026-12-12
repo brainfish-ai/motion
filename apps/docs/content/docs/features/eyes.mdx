@@ -5,6 +5,22 @@ description: Eyes that look wet and alive - an iris seen through a refracting co
 
 `eye` on a material shades it as an eyeball. The colour map is painted as usual, sclera and iris together, and the renderer treats the iris disc as lying behind a clear cornea: it shifts against the white as the eye or the camera turns, the light that gets through the cornea brightens the side of the iris away from the light, the iris fades into the white through a dark limbal ring, and the wet cornea mirrors the lights as small, sharp catchlights. The upper lid and lashes shade the top of the eye. `tear` on a second material is the wet strip where the lower lid meets the eye.
 
+<figure className="my-6">
+  <div className="overflow-hidden border border-border bg-black">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img
+      src="/renders/eyes.jpg"
+      alt="A close crop of a realistic woman's eyes: green irises with radial fibres and a dark outer ring, the tops of the eyes shaded under the upper lids, and brows and lashes drawn as individual strands"
+      className="mx-auto block h-auto w-full"
+      loading="lazy"
+    />
+  </div>
+  <figcaption className="text-[13px] text-subtle">
+    A native close-up of both eyes under soft studio light. The green irises show radial fibres and fade into the white through a dark limbal ring, the upper lids shade the top of each eye, and the brows and lashes are{" "}
+    <a href="/docs/features/hair">strand grooms</a>.
+  </figcaption>
+</figure>
+
 Eyes are native only, in the `face` feature, like [skin](/docs/features/skin) and [faces](/docs/features/faces): the CLI, exports and `motion-sdk verify` have them, and the browser bundles don't, so they stay the same size. Validate eye scenes with `motion-sdk validate`.
 
 `"eye": {}` works on its own, on any lit physically based material with a colour map whose iris is centred in the UVs:
