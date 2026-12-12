@@ -1,0 +1,940 @@
+{
+  "seed": 42,
+  "meta": {
+    "title": "Pyramid 3D Look Testbed",
+    "description": "Test scene for torch-lit pyramid materials and atmosphere"
+  },
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "camera": {
+    "position": [
+      0,
+      1.5,
+      3
+    ],
+    "target": [
+      0,
+      1.5,
+      0
+    ],
+    "fov": 60,
+    "near": 0.1,
+    "far": 100
+  },
+  "nodes": {
+    "floor_corridor": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              2,
+              0.2,
+              10
+            ]
+          }
+        },
+        "material": "sand"
+      },
+      "tags": [
+        "limestone",
+        "floor"
+      ]
+    },
+    "wall_left_1": {
+      "transform": {
+        "position": [
+          -0.6,
+          0.6,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.2,
+              1,
+              10
+            ]
+          }
+        },
+        "material": "limestone"
+      },
+      "tags": [
+        "limestone"
+      ]
+    },
+    "wall_right_1": {
+      "transform": {
+        "position": [
+          0.6,
+          0.6,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.2,
+              1,
+              10
+            ]
+          }
+        },
+        "material": "limestone"
+      },
+      "tags": [
+        "limestone"
+      ]
+    },
+    "corbel_left_2": {
+      "transform": {
+        "position": [
+          -0.5,
+          1.2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.15,
+              0.3,
+              10
+            ]
+          }
+        },
+        "material": "limestone"
+      },
+      "tags": [
+        "limestone"
+      ]
+    },
+    "corbel_right_2": {
+      "transform": {
+        "position": [
+          0.5,
+          1.2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.15,
+              0.3,
+              10
+            ]
+          }
+        },
+        "material": "limestone"
+      },
+      "tags": [
+        "limestone"
+      ]
+    },
+    "corbel_left_3": {
+      "transform": {
+        "position": [
+          -0.4,
+          1.6,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.12,
+              0.3,
+              10
+            ]
+          }
+        },
+        "material": "limestone"
+      },
+      "tags": [
+        "limestone"
+      ]
+    },
+    "corbel_right_3": {
+      "transform": {
+        "position": [
+          0.4,
+          1.6,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.12,
+              0.3,
+              10
+            ]
+          }
+        },
+        "material": "limestone"
+      },
+      "tags": [
+        "limestone"
+      ]
+    },
+    "ceiling_corridor": {
+      "transform": {
+        "position": [
+          0,
+          2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.6,
+              0.2,
+              10
+            ]
+          }
+        },
+        "material": "limestone"
+      },
+      "tags": [
+        "limestone",
+        "ceiling"
+      ]
+    },
+    "floor_chamber": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          -7
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              0.3,
+              4
+            ]
+          }
+        },
+        "material": "sand"
+      },
+      "tags": [
+        "granite",
+        "floor"
+      ]
+    },
+    "wall_chamber_back": {
+      "transform": {
+        "position": [
+          0,
+          2,
+          -9
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              4,
+              0.3
+            ]
+          }
+        },
+        "material": "granite"
+      },
+      "tags": [
+        "granite"
+      ]
+    },
+    "wall_chamber_left": {
+      "transform": {
+        "position": [
+          -2.5,
+          2,
+          -7
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              4,
+              4
+            ]
+          }
+        },
+        "material": "granite"
+      },
+      "tags": [
+        "granite"
+      ]
+    },
+    "wall_chamber_right": {
+      "transform": {
+        "position": [
+          2.5,
+          2,
+          -7
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.3,
+              4,
+              4
+            ]
+          }
+        },
+        "material": "granite"
+      },
+      "tags": [
+        "granite"
+      ]
+    },
+    "ceiling_chamber": {
+      "transform": {
+        "position": [
+          0,
+          4,
+          -7
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              0.3,
+              4
+            ]
+          }
+        },
+        "material": "granite"
+      },
+      "tags": [
+        "granite",
+        "ceiling"
+      ]
+    },
+    "coffer": {
+      "transform": {
+        "position": [
+          -1.5,
+          0.5,
+          -8
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              1,
+              0.5,
+              0.6
+            ]
+          }
+        },
+        "material": "granite"
+      },
+      "tags": [
+        "granite"
+      ]
+    },
+    "decal_soot_1": {
+      "transform": {
+        "position": [
+          0,
+          1.95,
+          2
+        ],
+        "rotation": [
+          90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              0.6,
+              0.8
+            ]
+          }
+        },
+        "material": "decal_soot"
+      },
+      "tags": [
+        "decal_soot"
+      ]
+    },
+    "decal_crack_1": {
+      "transform": {
+        "position": [
+          -0.59,
+          0.8,
+          -2
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              0.4,
+              0.5
+            ]
+          }
+        },
+        "material": "decal_crack"
+      },
+      "tags": [
+        "decal_crack"
+      ]
+    },
+    "decal_chisel_1": {
+      "transform": {
+        "position": [
+          0.59,
+          1,
+          1
+        ],
+        "rotation": [
+          0,
+          -90,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              0.3,
+              0.3
+            ]
+          }
+        },
+        "material": "decal_chisel"
+      },
+      "tags": [
+        "decal_chisel"
+      ]
+    },
+    "player": {
+      "transform": {
+        "position": [
+          0,
+          1.5,
+          3
+        ]
+      }
+    },
+    "torch_holder": {
+      "parent": "player",
+      "transform": {
+        "position": [
+          0.3,
+          -0.2,
+          -0.4
+        ],
+        "rotation": [
+          -10,
+          15,
+          -5
+        ]
+      }
+    },
+    "torch_shaft": {
+      "parent": "torch_holder",
+      "transform": {
+        "position": [
+          0,
+          -0.2,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.015,
+            "height": 0.35,
+            "segments": 8
+          }
+        },
+        "material": "torch_wood"
+      }
+    },
+    "torch_head": {
+      "parent": "torch_holder",
+      "transform": {
+        "position": [
+          0,
+          0.03,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.025,
+            "height": 0.08,
+            "segments": 10
+          }
+        },
+        "material": "torch_wrap"
+      }
+    },
+    "torch_flame": {
+      "parent": "torch_holder",
+      "transform": {
+        "position": [
+          0,
+          0.1,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              0.15,
+              0.15
+            ]
+          }
+        },
+        "material": "torch_flame",
+        "billboard": "spherical",
+        "cast_shadows": false
+      }
+    },
+    "torch_light_node": {
+      "parent": "torch_holder",
+      "transform": {
+        "position": [
+          0,
+          0.12,
+          0
+        ]
+      }
+    },
+    "torch_embers": {
+      "parent": "torch_holder",
+      "transform": {
+        "position": [
+          0,
+          0.14,
+          0
+        ]
+      },
+      "particles": {
+        "preset": "embers",
+        "count": 20,
+        "size": 0.003,
+        "lifetime": 1.2,
+        "speed": 0.2,
+        "emitter": {
+          "sphere": {
+            "radius": 0.02
+          }
+        },
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "spread": 20,
+        "gravity": [
+          0,
+          0.2,
+          0
+        ],
+        "colors": [
+          "#ff8844"
+        ],
+        "seed": 7
+      }
+    }
+  },
+  "timeline": {
+    "duration": 10,
+    "loop": "loop",
+    "tracks": {
+      "torch_flicker": {
+        "target": "torch_light_node",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "wiggle": {
+          "amount": [
+            0.03,
+            0.04,
+            0.03
+          ],
+          "frequency": 8,
+          "seed": 11
+        }
+      },
+      "flame_scale": {
+        "target": "torch_flame",
+        "property": "scale",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "wiggle": {
+          "amount": [
+            0.1,
+            0.15,
+            0.1
+          ],
+          "frequency": 6,
+          "seed": 13
+        }
+      }
+    }
+  },
+  "textures": {
+    "limestone_albedo": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/tura_limestone_albedo.jpg"
+    },
+    "limestone_normal": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/tura_limestone_normal.png"
+    },
+    "limestone_roughness": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/tura_limestone_roughness.jpg"
+    },
+    "limestone_ao": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/tura_limestone_ao.jpg"
+    },
+    "granite_albedo": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/aswan_granite_albedo.jpg"
+    },
+    "granite_normal": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/aswan_granite_normal.png"
+    },
+    "granite_roughness": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/aswan_granite_roughness.jpg"
+    },
+    "granite_ao": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/aswan_granite_ao.jpg"
+    },
+    "sand_albedo": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/sandy_floor_albedo.jpg"
+    },
+    "sand_normal": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/sandy_floor_normal.png"
+    },
+    "sand_roughness": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/sandy_floor_roughness.jpg"
+    },
+    "sand_ao": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/sandy_floor_ao.jpg"
+    },
+    "corelimestone_albedo": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/core_limestone_albedo.jpg"
+    },
+    "corelimestone_normal": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/core_limestone_normal.png"
+    },
+    "corelimestone_roughness": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/core_limestone_roughness.jpg"
+    },
+    "corelimestone_ao": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/core_limestone_ao.jpg"
+    },
+    "soot_albedo": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/soot_limestone_albedo.jpg"
+    },
+    "soot_normal": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/soot_limestone_normal.png"
+    },
+    "soot_roughness": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/soot_limestone_roughness.jpg"
+    },
+    "soot_ao": {
+      "src": "/examples/pyramid-3d/assets/nb3/tex/1k/soot_limestone_ao.jpg"
+    },
+    "torch_flame": {
+      "src": "/examples/pyramid-3d/assets/flame.jpg"
+    },
+    "night_sky": {
+      "src": "/examples/pyramid-3d/assets/nb3/sky/sky_pano_night.jpg"
+    },
+    "decal_soot": {
+      "src": "/examples/pyramid-3d/assets/nb3/decals/decal_soot.png"
+    },
+    "decal_crack": {
+      "src": "/examples/pyramid-3d/assets/nb3/decals/decal_cracks.png"
+    },
+    "decal_chisel": {
+      "src": "/examples/pyramid-3d/assets/nb3/decals/decal_chisel.png"
+    }
+  },
+  "materials": {
+    "limestone": {
+      "color": "#c8b89a",
+      "map": {
+        "texture": "limestone_albedo"
+      },
+      "normal_map": {
+        "texture": "limestone_normal"
+      },
+      "normal_scale": 1.2,
+      "roughness": 0.85,
+      "metallic_roughness_map": {
+        "texture": "limestone_roughness"
+      },
+      "occlusion_map": {
+        "texture": "limestone_ao"
+      },
+      "metalness": 0
+    },
+    "granite": {
+      "color": "#6b5248",
+      "map": {
+        "texture": "granite_albedo"
+      },
+      "normal_map": {
+        "texture": "granite_normal"
+      },
+      "normal_scale": 1,
+      "roughness": 0.65,
+      "metallic_roughness_map": {
+        "texture": "granite_roughness"
+      },
+      "occlusion_map": {
+        "texture": "granite_ao"
+      },
+      "metalness": 0
+    },
+    "sand": {
+      "color": "#d4a874",
+      "map": {
+        "texture": "sand_albedo"
+      },
+      "normal_map": {
+        "texture": "sand_normal"
+      },
+      "normal_scale": 0.8,
+      "roughness": 0.9,
+      "metallic_roughness_map": {
+        "texture": "sand_roughness"
+      },
+      "occlusion_map": {
+        "texture": "sand_ao"
+      },
+      "metalness": 0
+    },
+    "corelimestone": {
+      "color": "#a39581",
+      "map": {
+        "texture": "corelimestone_albedo"
+      },
+      "normal_map": {
+        "texture": "corelimestone_normal"
+      },
+      "normal_scale": 1.3,
+      "roughness": 0.88,
+      "metallic_roughness_map": {
+        "texture": "corelimestone_roughness"
+      },
+      "occlusion_map": {
+        "texture": "corelimestone_ao"
+      },
+      "metalness": 0
+    },
+    "soot": {
+      "color": "#2a2420",
+      "map": {
+        "texture": "soot_albedo"
+      },
+      "normal_map": {
+        "texture": "soot_normal"
+      },
+      "normal_scale": 0.9,
+      "roughness": 0.95,
+      "metallic_roughness_map": {
+        "texture": "soot_roughness"
+      },
+      "occlusion_map": {
+        "texture": "soot_ao"
+      },
+      "metalness": 0
+    },
+    "decal_soot": {
+      "map": {
+        "texture": "decal_soot"
+      },
+      "alpha_map": {
+        "texture": "decal_soot"
+      },
+      "alpha_cutoff": 0.1,
+      "unlit": false,
+      "double_sided": false,
+      "color": "#1a1612"
+    },
+    "decal_crack": {
+      "map": {
+        "texture": "decal_crack"
+      },
+      "alpha_map": {
+        "texture": "decal_crack"
+      },
+      "alpha_cutoff": 0.1,
+      "unlit": false,
+      "double_sided": false,
+      "color": "#2a2420"
+    },
+    "decal_chisel": {
+      "map": {
+        "texture": "decal_chisel"
+      },
+      "alpha_map": {
+        "texture": "decal_chisel"
+      },
+      "alpha_cutoff": 0.1,
+      "unlit": false,
+      "double_sided": false,
+      "color": "#3a3430"
+    },
+    "torch_wood": {
+      "color": "#2a1810",
+      "roughness": 0.95,
+      "metalness": 0
+    },
+    "torch_wrap": {
+      "color": "#3d2a1a",
+      "roughness": 1,
+      "metalness": 0,
+      "emissive": "#ff6a20",
+      "emissive_intensity": 0.3
+    },
+    "torch_flame": {
+      "color": "#000000",
+      "roughness": 1,
+      "metalness": 0,
+      "emissive": "#ffffff",
+      "emissive_intensity": 4,
+      "emissive_map": {
+        "texture": "torch_flame",
+        "flipbook": {
+          "columns": 2,
+          "rows": 2,
+          "fps": 8
+        }
+      },
+      "blend": "add",
+      "double_sided": true
+    }
+  },
+  "lighting": {
+    "rig": null,
+    "rig_intensity": 1,
+    "lights": {
+      "torch": {
+        "spot": {
+          "parent": "torch_light_node",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "target": [
+            0,
+            -0.3,
+            -1
+          ],
+          "color": "#ff8833",
+          "intensity": 2.4,
+          "angle": 100,
+          "penumbra": 0.6,
+          "cast_shadows": true
+        }
+      },
+      "ambient": {
+        "ambient": {
+          "color": "#0a0806",
+          "intensity": 0.03
+        }
+      }
+    },
+    "shadows": {
+      "softness": 1.5,
+      "strength": 0.95
+    }
+  },
+  "environment": {
+    "background": {
+      "sky": {
+        "zenith": "#050a15",
+        "horizon": "#0d0f18",
+        "ground": "#000000",
+        "sun": null,
+        "clouds": null,
+        "haze": 0.1
+      }
+    },
+    "reflections": "night",
+    "fog": {
+      "color": "#0a0604",
+      "density": 0.15,
+      "scatter": 0.85
+    }
+  },
+  "post": {
+    "bloom": 0.25,
+    "vignette": 0.4,
+    "grain": 0.06,
+    "msaa": 4,
+    "grade": {
+      "contrast": 1.45,
+      "saturation": 0.85,
+      "temperature": 15,
+      "tint": 0,
+      "split": 0
+    }
+  }
+}

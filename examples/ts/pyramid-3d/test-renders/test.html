@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pyramid Look Test</title>
+  <style>
+    body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #status { position: absolute; top: 10px; left: 10px; color: white; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <div id="status">Loading...</div>
+  <canvas id="canvas"></canvas>
+  <script type="module">
+    import { createPlayer } from '/packages/core/dist/index.js';
+    
+    const scene = {"seed":42,"meta":{"title":"Pyramid 3D Look Testbed","description":"Test scene for torch-lit pyramid materials and atmosphere"},"canvas":{"width":1920,"height":1080,"fps":30},"camera":{"position":[0,1.5,3],"target":[0,1.5,0],"fov":60,"near":0.1,"far":100},"nodes":{"floor_corridor":{"transform":{"position":[0,0,0]},"mesh":{"geometry":{"box":{"size":[2,0.2,10]}},"material":"sand"},"tags":["limestone","floor"]},"wall_left_1":{"transform":{"position":[-0.6,0.6,0]},"mesh":{"geometry":{"box":{"size":[0.2,1,10]}},"material":"limestone"},"tags":["limestone"]},"wall_right_1":{"transform":{"position":[0.6,0.6,0]},"mesh":{"geometry":{"box":{"size":[0.2,1,10]}},"material":"limestone"},"tags":["limestone"]},"corbel_left_2":{"transform":{"position":[-0.5,1.2,0]},"mesh":{"geometry":{"box":{"size":[0.15,0.3,10]}},"material":"limestone"},"tags":["limestone"]},"corbel_right_2":{"transform":{"position":[0.5,1.2,0]},"mesh":{"geometry":{"box":{"size":[0.15,0.3,10]}},"material":"limestone"},"tags":["limestone"]},"corbel_left_3":{"transform":{"position":[-0.4,1.6,0]},"mesh":{"geometry":{"box":{"size":[0.12,0.3,10]}},"material":"limestone"},"tags":["limestone"]},"corbel_right_3":{"transform":{"position":[0.4,1.6,0]},"mesh":{"geometry":{"box":{"size":[0.12,0.3,10]}},"material":"limestone"},"tags":["limestone"]},"ceiling_corridor":{"transform":{"position":[0,2,0]},"mesh":{"geometry":{"box":{"size":[0.6,0.2,10]}},"material":"limestone"},"tags":["limestone","ceiling"]},"floor_chamber":{"transform":{"position":[0,0,-7]},"mesh":{"geometry":{"box":{"size":[5,0.3,4]}},"material":"sand"},"tags":["granite","floor"]},"wall_chamber_back":{"transform":{"position":[0,2,-9]},"mesh":{"geometry":{"box":{"size":[5,4,0.3]}},"material":"granite"},"tags":["granite"]},"wall_chamber_left":{"transform":{"position":[-2.5,2,-7]},"mesh":{"geometry":{"box":{"size":[0.3,4,4]}},"material":"granite"},"tags":["granite"]},"wall_chamber_right":{"transform":{"position":[2.5,2,-7]},"mesh":{"geometry":{"box":{"size":[0.3,4,4]}},"material":"granite"},"tags":["granite"]},"ceiling_chamber":{"transform":{"position":[0,4,-7]},"mesh":{"geometry":{"box":{"size":[5,0.3,4]}},"material":"granite"},"tags":["granite","ceiling"]},"coffer":{"transform":{"position":[-1.5,0.5,-8]},"mesh":{"geometry":{"box":{"size":[1,0.5,0.6]}},"material":"granite"},"tags":["granite"]},"player":{"transform":{"position":[0,1.5,3]}},"torch_holder":{"parent":"player","transform":{"position":[0.3,-0.2,-0.4],"rotation":[-10,15,-5]}},"torch_shaft":{"parent":"torch_holder","transform":{"position":[0,-0.2,0]},"mesh":{"geometry":{"cylinder":{"radius":0.015,"height":0.35,"segments":8}},"material":"torch_wood"}},"torch_head":{"parent":"torch_holder","transform":{"position":[0,0.03,0]},"mesh":{"geometry":{"cylinder":{"radius":0.025,"height":0.08,"segments":10}},"material":"torch_wrap"}},"torch_flame":{"parent":"torch_holder","transform":{"position":[0,0.1,0]},"mesh":{"geometry":{"plane":{"size":[0.15,0.15]}},"material":"torch_flame","billboard":"spherical","cast_shadows":false}},"torch_light_node":{"parent":"torch_holder","transform":{"position":[0,0.12,0]}},"torch_embers":{"parent":"torch_holder","transform":{"position":[0,0.14,0]},"particles":{"preset":"embers","count":20,"size":0.003,"lifetime":1.2,"speed":0.2,"emitter":{"sphere":{"radius":0.02}},"direction":[0,1,0],"spread":20,"gravity":[0,0.2,0],"colors":["#ff8844"],"seed":7}}},"timeline":{"duration":10,"loop":"loop","tracks":{"torch_flicker":{"target":"torch_light_node","property":"position","keyframes":[{"t":0,"value":[0,0,0]}],"wiggle":{"amount":[0.03,0.04,0.03],"frequency":8,"seed":11}},"flame_scale":{"target":"torch_flame","property":"scale","keyframes":[{"t":0,"value":[1,1,1]}],"wiggle":{"amount":[0.1,0.15,0.1],"frequency":6,"seed":13}}}},"textures":{"limestone_albedo":{"src":"/examples/pyramid-3d/assets/limestone/limestone_albedo_1k.jpg"},"limestone_normal":{"src":"/examples/pyramid-3d/assets/limestone/limestone_normal_1k.jpg"},"limestone_roughness":{"src":"/examples/pyramid-3d/assets/limestone/limestone_roughness_1k.jpg"},"limestone_ao":{"src":"/examples/pyramid-3d/assets/limestone/limestone_ao_1k.jpg"},"granite_albedo":{"src":"/examples/pyramid-3d/assets/granite/granite_albedo_1k.jpg"},"granite_normal":{"src":"/examples/pyramid-3d/assets/granite/granite_normal_1k.jpg"},"granite_roughness":{"src":"/examples/pyramid-3d/assets/granite/granite_roughness_1k.jpg"},"granite_ao":{"src":"/examples/pyramid-3d/assets/granite/granite_ao_1k.jpg"},"sand_albedo":{"src":"/examples/pyramid-3d/assets/sand/sand_albedo_1k.jpg"},"sand_normal":{"src":"/examples/pyramid-3d/assets/sand/sand_normal_1k.jpg"},"sand_roughness":{"src":"/examples/pyramid-3d/assets/sand/sand_roughness_1k.jpg"},"torch_flame":{"src":"/examples/pyramid-3d/assets/flame.jpg"}},"materials":{"limestone":{"color":"#c8b89a","map":{"texture":"limestone_albedo"},"normal_map":{"texture":"limestone_normal"},"normal_scale":0.8,"roughness":0.85,"metallic_roughness_map":{"texture":"limestone_roughness"},"occlusion_map":{"texture":"limestone_ao"},"metalness":0},"granite":{"color":"#6b5248","map":{"texture":"granite_albedo"},"normal_map":{"texture":"granite_normal"},"normal_scale":1,"roughness":0.7,"metallic_roughness_map":{"texture":"granite_roughness"},"occlusion_map":{"texture":"granite_ao"},"metalness":0},"sand":{"color":"#d4a874","map":{"texture":"sand_albedo"},"normal_map":{"texture":"sand_normal"},"normal_scale":0.5,"roughness":0.9,"metallic_roughness_map":{"texture":"sand_roughness"},"metalness":0},"torch_wood":{"color":"#2a1810","roughness":0.95,"metalness":0},"torch_wrap":{"color":"#3d2a1a","roughness":1,"metalness":0,"emissive":"#ff6a20","emissive_intensity":0.3},"torch_flame":{"color":"#000000","roughness":1,"metalness":0,"emissive":"#ffffff","emissive_intensity":4,"emissive_map":{"texture":"torch_flame","flipbook":{"columns":2,"rows":2,"fps":8}},"blend":"add","double_sided":true}},"lighting":{"rig":null,"rig_intensity":1,"lights":{"torch":{"spot":{"parent":"torch_light_node","position":[0,0,0],"target":[0,-0.3,-1],"color":"#ffb366","intensity":1.8,"angle":100,"penumbra":0.6,"cast_shadows":true}},"ambient":{"ambient":{"color":"#1a1410","intensity":0.08}}},"shadows":{"softness":2,"strength":0.85}},"environment":{"background":{"sky":{"zenith":"#050a15","horizon":"#0d0f18","ground":"#000000","sun":null,"clouds":null,"haze":0.1}},"reflections":"night","fog":{"color":"#0a0806","density":0.08,"scatter":0.6}},"post":{"bloom":0.15,"vignette":0.3,"grain":0.04,"msaa":4,"grade":{"contrast":1.25,"saturation":0.9,"temperature":10,"tint":0,"split":0}}};
+    const canvas = document.getElementById('canvas');
+    const status = document.getElementById('status');
+    
+    try {
+      status.textContent = 'Creating player...';
+      const player = await createPlayer({ canvas, scene });
+      status.textContent = 'Playing...';
+      
+      // Start animation
+      player.play();
+      
+      // Expose for test
+      window.player = player;
+      window.ready = true;
+    } catch (err) {
+      status.textContent = 'Error: ' + err.message;
+      console.error(err);
+    }
+  </script>
+</body>
+</html>
