@@ -12,11 +12,16 @@
 // shots), `music` (a soundtrack the stage plays in step, behind a sound button) and `credit` (asset attribution shown under the stage). `pointer`
 // and `actions` read the example's exports of those names (lib/live.ts):
 // empties that follow the pointer, and buttons that patch the scene.
+// Film demos set `video` instead of having a typed example: an MP4 rendered by
+// the CLI, played in a native <video> (the engine never loads). Their source
+// lives in examples/<id>/ (linked by `source`), `facts` list how it was made,
+// and the card `poster` is a WebP of the film's first frame.
 /**
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
  * @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
  *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
- *   views?: (View & { label: string })[], director?: boolean, film?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, license: string, licenseHref: string, note?: string, label?: string } }} Demo
+ *   views?: (View & { label: string })[], director?: boolean, film?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, license: string, licenseHref: string, note?: string, label?: string },
+ *   video?: { src: string, poster: string, width: number, height: number }, source?: string, facts?: [string, string][] }} Demo
  */
 
 // Littlest Tokyo (both showcase demos): camera limits and fly-to views.
@@ -34,6 +39,21 @@ const TOKYO_CREDIT = { text: "Littlest Tokyo by Glen Fox", href: "https://artsta
 
 /** @type {Demo[]} */
 export const demos = [
+  {
+    id: "gpt-63-astra", title: "GPT-6.3 Astra × Seven Wonders", category: "Showcase",
+    description: "A 20-second launch film written end to end by GPT-6.3 Astra: an OpenAI emblem opens it, a little robot collects four rival coins (Gemini, Anthropic, DeepSeek, Mistral) across the Seven Wonders of the World, and it closes on an OpenAI × Motion SDK end card. Every frame is rendered natively by Motion SDK, with no post-process overlays.",
+    href: "/docs/agents/build-with-an-agent", poster: "/renders/demos/gpt-63-astra.webp",
+    video: { src: "/renders/demos/gpt-63-astra.mp4", poster: "/renders/demos/gpt-63-astra.jpg", width: 1920, height: 1080 },
+    source: "https://github.com/brainfish-ai/motion/tree/main/examples/gpt-63-astra",
+    facts: [
+      ["Authored by", "`openai/gpt-6.3-astra` via Vercel AI Gateway, across 5 self-critique passes over one Python scene generator"],
+      ["Scene", "609 nodes, 466 animation tracks, 14 shots"],
+      ["Validation", "`motion-sdk validate --final`: 0 errors, 0 warnings"],
+      ["Backdrops", "The Seven Wonders of the World (Great Wall, Petra, Colosseum, Chichén Itzá, Machu Picchu, Taj Mahal, Christ the Redeemer), generated with Nano Banana 3"],
+      ["Post-process", "None: zero overlays. The emblem, coins, logos and end card are native scene nodes"],
+      ["Output", "1920×1080, 30 fps, 20.2 s, rendered headless by the Motion SDK CLI"],
+    ],
+  },
   { id: "littlest-tokyo", title: "Littlest Tokyo", category: "Showcase", description: "The three.js keyframe example, ported: a 4K-textured diorama with baked occlusion and its own animation clip. Drag to orbit, scroll or pinch to zoom right in. Model by Glen Fox, CC BY 4.0.", href: "/docs/features/models", poster: "/renders/demos/littlest-tokyo.webp", still: 3, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, credit: TOKYO_CREDIT },
   { id: "tokyo-after-dark", title: "Tokyo after dark", category: "Showcase", description: "Our night-time take on the same diorama: shops flicker on, neon spills onto wet streets, rain catches the glow, and a three-shot camera plays until you grab the view.", href: "/docs/features/models", poster: "/renders/demos/tokyo-after-dark.webp", still: 5, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, director: true, credit: TOKYO_CREDIT },
   { id: "mona-lisa-eyes", title: "Mona Lisa", category: "Showcase", description: "The Mona Lisa in a gilded frame, with real 3D eyes that follow your mouse, your finger on a phone, or the phone's tilt. Her eyes lead and her head turns, nods and leans after them; she blinks now and then, and the frame tilts a little toward you.", href: "/docs/reference/player", poster: "/renders/demos/mona-lisa-eyes.webp", still: 0, gaze: true, credit: MONA_CREDIT },

@@ -34,6 +34,8 @@ function sceneFile(id) {
 const only = process.argv.slice(2)
 const failed = []
 for (const demo of demos) {
+  // Film demos ship their own MP4; their card poster is the film's first frame.
+  if (demo.video) continue
   if (only.length && !only.includes(demo.id)) continue
   const [start, seconds] = demo.gif ?? [0, 4]
   const scene = sceneFile(demo.id)
