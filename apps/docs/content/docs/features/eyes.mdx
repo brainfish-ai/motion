@@ -30,9 +30,25 @@ Eyes are native only, in the `face` feature, like [skin](/docs/features/skin) an
 
 The cornea covers the whole eye. `cornea.roughness` (0.02 to 0.04) keeps the catchlights crisp, and `cornea.light_size` widens them to the size of a studio softbox rather than a pinprick. `cornea.bulge` raises a dome over the iris for eyeballs modelled as plain spheres; set it to 0 when the mesh already bulges.
 
+`cornea.coat_roughness` (0.01 to 0.02) gives the cornea over the iris a sharper highlight of its own, on top of the tear film over the white, so the catchlight over the iris is the crispest thing in the face.
+
+## Catchlights
+
+By default a catchlight is a soft highlight widened by `light_size`. `cornea.light_extent` gives the key and fill sources a size in metres, `[width, height]`: a point or spot light is then mirrored as large as it looks from the eye, so a softbox close by gives a big catchlight and the same one across the room a small one. `cornea.catchlight_shape` mirrors the source's shape: `"rect"` for a softbox or window (upright, its width level) and `"round"` for a round source or beauty dish. The catchlight keeps the source's energy whatever its size, and the cornea's roughness softens its edges.
+
+```jsonc
+"eye": { "cornea": { "coat_roughness": 0.015, "catchlight_shape": "rect", "light_extent": [0.6, 0.9] } }
+```
+
+## Sclera
+
+`sclera` lets light diffuse under the white, so it warms and softens past its terminator instead of ending in a hard grey edge. `scatter` (0.3 to 0.6) is how much, `radius` how far light travels under it in millimetres (about 0.5), and `color` the warm, pink-red tint the scattered light takes on from the blood vessels beneath. Facing the light the white stays white.
+
 ## Lids
 
 `lid.occlusion` darkens the top of the eye under the upper lid and lashes, 0.25 to 0.35 for a natural look. The shade follows the eyeball's surface height along the world's up axis, from `lid.from` (0, the middle of an iris looking ahead) to `lid.to` (full shade), so it stays put while the eye turns. `lid.lower` is the lower lid's lighter shade. Both multiply the light, so the eye never goes black under the lid.
+
+`lid.lash` (0.2 to 0.4) adds the lashes' own soft shadow, a band just under the lid line (`lid.from`) that fades out smoothly below it. `lid.lash_distance` is how far the lashes stand off the eye in millimetres: further gives a wider, softer penumbra. Light from above pushes the band down.
 
 ## Tear line
 
@@ -50,12 +66,14 @@ A material shades as one of `hair`, `eye`, `tear` and `skin`, the first in that 
 
 ## Measured
 
-`crates/motion-sdk-render/tests/eyes.rs` renders a painted eye and checks each part: from the side a recessed iris shows its pupil shifted toward the camera, and head-on it doesn't move; a sphere with `eye` has a small catchlight that a rougher cornea dims; a dished iris lit from the left is brighter on its right than a flat one; the lids darken the top of the eyeball by about the `occlusion` and fall off smoothly; and a tear strip glints, fades toward its edges and leaves the floor beside it unshadowed.
+`crates/motion-sdk-render/tests/eyes.rs` renders a painted eye and checks each part: from the side a recessed iris shows its pupil shifted toward the camera, and head-on it doesn't move; a sphere with `eye` has a small catchlight that a rougher cornea dims; a dished iris lit from the left is brighter on its right than a flat one; the lids darken the top of the eyeball by about the `occlusion` and fall off smoothly; and a tear strip glints, fades toward its edges and leaves the floor beside it unshadowed. It also checks that `coat_roughness` sharpens the highlight over the iris and leaves the white alone, that a wide softbox makes a wide catchlight and a tall one a tall one, and a bigger source a bigger one, that `sclera` carries warm light past the terminator and leaves the lit side nearly unchanged, and that `lash` shades a soft band under the lid line with no hard edge.
 
 ## Reference
 
 <SchemaTable def="EyeMaterial" />
 <SchemaTable def="Iris" />
 <SchemaTable def="Cornea" />
+<SchemaTable def="CatchlightShape" />
 <SchemaTable def="LidShade" />
+<SchemaTable def="Sclera" />
 <SchemaTable def="TearFilm" />

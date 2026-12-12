@@ -1,7 +1,9 @@
 //! Eyes (`materials.<id>.eye`) and tear films (`materials.<id>.tear`): an
 //! iris seen through a refracting cornea, its catchlights, the dished iris
 //! lit from the side away from the light, the lids' shade and a tear line
-//! that glints without casting a shadow.
+//! that glints without casting a shadow; the cornea's own sharp lobe,
+//! catchlights shaped and sized like their sources, warm light under the
+//! sclera and the lashes' shadow.
 #![cfg(feature = "face")]
 
 mod common;
@@ -90,6 +92,10 @@ fn render(scene: Value) -> Option<Image> {
 
 /// A 2 cm square of eye facing the camera at `camera`, lit along `light`.
 fn eye(camera: [f32; 3], material: Value, light: [f32; 3]) -> Option<Image> {
+    eye_at(camera, material, light, 3.0)
+}
+
+fn eye_at(camera: [f32; 3], material: Value, light: [f32; 3], intensity: f32) -> Option<Image> {
     let mut m = json!({"color": "#ffffff", "map": {"texture": "eye"}, "roughness": 0.4});
     m.as_object_mut()
         .unwrap()
@@ -102,7 +108,7 @@ fn eye(camera: [f32; 3], material: Value, light: [f32; 3]) -> Option<Image> {
         "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
         "environment": {"background": {"solid": "#606060"}, "reflections": "none"},
         "lighting": {"rig": null,
-            "lights": {"key": {"directional": {"direction": light, "intensity": 3}}}},
+            "lights": {"key": {"directional": {"direction": light, "intensity": intensity}}}},
         "textures": {"eye": {"src": eye_texture()}},
         "materials": {"m": m},
         "nodes": {"eye": {"mesh": {"geometry": {"plane": {"size": [0.02, 0.02]}}, "material": "m"}}}
@@ -248,11 +254,22 @@ fn the_dished_iris_lights_away_from_the_light() {
 
 /// A 2.4 cm white eyeball (`eye` its eye block) lit along `light`.
 fn eyeball(eye: Value, light: [f32; 3], intensity: f32) -> Option<Image> {
+    eyeball_lit(
+        eye,
+        json!({"key": {"directional": {"direction": light, "intensity": intensity}}}),
+        [235, 232, 228],
+    )
+}
+
+/// A 2.4 cm eyeball of colour `rgb` (`eye` its eye block) under `lights`.
+fn eyeball_lit(eye: Value, lights: Value, rgb: [u8; 3]) -> Option<Image> {
     let white = {
         let img = Image {
             width: 4,
             height: 4,
-            data: (0..16).flat_map(|_| [235u8, 232, 228, 255]).collect(),
+            data: (0..16)
+                .flat_map(|_| [rgb[0], rgb[1], rgb[2], 255])
+                .collect(),
         };
         data_uri(&img)
     };
@@ -260,8 +277,7 @@ fn eyeball(eye: Value, light: [f32; 3], intensity: f32) -> Option<Image> {
         "camera": {"position": [0, 0, 0.035], "target": [0, 0, 0], "fov": 40, "near": 0.001},
         "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
         "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
-        "lighting": {"rig": null,
-            "lights": {"key": {"directional": {"direction": light, "intensity": intensity}}}},
+        "lighting": {"rig": null, "lights": lights},
         "textures": {"white": {"src": white}},
         "materials": {"m": {"color": "#ffffff", "map": {"texture": "white"}, "eye": eye}},
         "nodes": {"ball": {"mesh": {"geometry": {"sphere": {"radius": 0.012, "segments": 64}}, "material": "m"}}}
@@ -386,5 +402,200 @@ fn tear_lines_glint_fade_and_cast_no_shadow() {
     for dy in [6, 8, 10] {
         let (a, c) = (b[(H / 2 + dy) as usize], w[(H / 2 + dy) as usize]);
         assert!((a - c).abs() < 3.0, "row +{dy}: {a} vs {c}");
+    }
+}
+
+#[test]
+fn the_coat_lobe_sharpens_the_catchlight_over_the_iris() {
+    // A small, dim source, so neither highlight clips.
+    let at = |coat: Option<f32>| {
+        let mut cornea = json!({"roughness": 0.25, "light_size": 0.06});
+        if let Some(c) = coat {
+            cornea["coat_roughness"] = json!(c);
+        }
+        eye_at(
+            [0.0, 0.0, 0.03],
+            json!({"eye": {"cornea": cornea}}),
+            KEY,
+            0.5,
+        )
+    };
+    let Some(soft) = at(None) else {
+        return;
+    };
+    let coat = at(Some(0.015)).unwrap();
+    keep(&coat, "eye_coat");
+    // Over the iris, inside the square of eye.
+    let iris =
+        || (H / 2 - 16..H / 2 + 16).flat_map(|y| (W / 2 - 16..W / 2 + 16).map(move |x| (x, y)));
+    let peak = |img: &Image| {
+        iris()
+            .map(|(x, y)| lum(img.pixel(x, y)))
+            .fold(0.0, f64::max)
+    };
+    assert!(
+        peak(&coat) > peak(&soft) * 1.4,
+        "{} vs {}",
+        peak(&coat),
+        peak(&soft)
+    );
+    // The white, away from the cornea, is untouched.
+    for (x, y) in [(6, 6), (W - 6, H - 6), (6, H - 6)] {
+        let (a, b) = (lum(soft.pixel(x, y)), lum(coat.pixel(x, y)));
+        assert!((a - b).abs() <= 1.0, "({x}, {y}): {a} vs {b}");
+    }
+}
+
+/// Bounding box (width, height) of the brightest pixel's patch: the
+/// pixels joined to it at least half as bright.
+fn bright_box(img: &Image) -> (u32, u32) {
+    let all = || (0..H).flat_map(|y| (0..W).map(move |x| (x, y)));
+    let start = all()
+        .max_by(|a, b| lum(img.pixel(a.0, a.1)).total_cmp(&lum(img.pixel(b.0, b.1))))
+        .unwrap();
+    let peak = lum(img.pixel(start.0, start.1));
+    assert!(peak > 30.0, "no catchlight: {peak}");
+    let mut seen = vec![false; (W * H) as usize];
+    let mut stack = vec![start];
+    let (mut x0, mut x1, mut y0, mut y1) = (W, 0, H, 0);
+    while let Some((x, y)) = stack.pop() {
+        let i = (y * W + x) as usize;
+        if seen[i] || lum(img.pixel(x, y)) < peak * 0.5 {
+            continue;
+        }
+        seen[i] = true;
+        x0 = x0.min(x);
+        x1 = x1.max(x);
+        y0 = y0.min(y);
+        y1 = y1.max(y);
+        if x > 0 {
+            stack.push((x - 1, y));
+        }
+        if y > 0 {
+            stack.push((x, y - 1));
+        }
+        if x + 1 < W {
+            stack.push((x + 1, y));
+        }
+        if y + 1 < H {
+            stack.push((x, y + 1));
+        }
+    }
+    (x1 - x0 + 1, y1 - y0 + 1)
+}
+
+#[test]
+fn shaped_catchlights_mirror_their_sources() {
+    // A dark eyeball, so the highlight is all there is, under a source
+    // 30 cm away, up and to the right.
+    let at = |shape: &str, extent: [f32; 2]| {
+        eyeball_lit(
+            json!({"cornea": {"roughness": 0.02, "catchlight_shape": shape, "light_extent": extent}}),
+            json!({"key": {"point": {"position": [0.06, 0.05, 0.3], "intensity": 8}}}),
+            [8, 8, 8],
+        )
+    };
+    let Some(wide) = at("rect", [0.4, 0.1]) else {
+        return;
+    };
+    let tall = at("rect", [0.1, 0.4]).unwrap();
+    keep(&wide, "eye_catchlight_wide");
+    keep(&tall, "eye_catchlight_tall");
+    let (ww, wh) = bright_box(&wide);
+    let (tw, th) = bright_box(&tall);
+    assert!(ww as f64 > wh as f64 * 1.6, "wide softbox {ww}x{wh}");
+    assert!(th as f64 > tw as f64 * 1.6, "tall softbox {tw}x{th}");
+    // A bigger source makes a bigger catchlight: sized from the light's
+    // extent and distance.
+    let small = at("round", [0.1, 0.1]).unwrap();
+    let big = at("round", [0.3, 0.3]).unwrap();
+    keep(&big, "eye_catchlight_round");
+    let (sw, sh) = bright_box(&small);
+    let (bw, bh) = bright_box(&big);
+    assert!(bw > sw + 2 && bh > sh + 2, "{sw}x{sh} vs {bw}x{bh}");
+    let (rw, rh) = (bw as f64, bh as f64);
+    assert!(rw / rh < 1.5 && rh / rw < 1.5, "round {bw}x{bh}");
+}
+
+#[test]
+fn the_sclera_carries_warm_light_past_the_terminator() {
+    // Light from the left: the terminator runs down the middle.
+    let from_left = [1.0, 0.0, 0.0];
+    let at = |sclera: Option<Value>| {
+        let mut e = json!({"lid": {"occlusion": 0, "lower": 0}});
+        if let Some(s) = sclera {
+            e["sclera"] = s;
+        }
+        eyeball(e, from_left, 2.0)
+    };
+    let Some(plain) = at(None) else {
+        return;
+    };
+    let warm = at(Some(json!({"scatter": 1, "radius": 1}))).unwrap();
+    keep(&warm, "eye_sclera");
+    keep(&plain, "eye_sclera_plain");
+    let sum = |img: &Image, x0: u32, x1: u32| {
+        let mut s = [0.0f64; 3];
+        for y in H / 2 - 8..H / 2 + 8 {
+            for x in x0..x1 {
+                let p = img.pixel(x, y);
+                for c in 0..3 {
+                    s[c] += p[c] as f64;
+                }
+            }
+        }
+        s
+    };
+    // Just past the terminator: brighter, and warmer.
+    let (p, w) = (
+        sum(&plain, W / 2 + 2, W / 2 + 10),
+        sum(&warm, W / 2 + 2, W / 2 + 10),
+    );
+    assert!(w[0] > p[0] * 1.15, "red {p:?} -> {w:?}");
+    assert!(
+        w[0] / w[2].max(1.0) > p[0] / p[2].max(1.0) * 1.05,
+        "{p:?} -> {w:?}"
+    );
+    // Facing the light, little changes.
+    let (pl, wl) = (sum(&plain, W / 4, W / 4 + 8), sum(&warm, W / 4, W / 4 + 8));
+    assert!((wl[1] / pl[1] - 1.0).abs() < 0.12, "{pl:?} vs {wl:?}");
+}
+
+#[test]
+fn lashes_shade_a_band_under_the_lid() {
+    let front = [0.0, 0.0, -1.0];
+    let at = |lash: f32| {
+        eyeball(
+            json!({"lid": {"occlusion": 0, "lower": 0, "lash": lash}}),
+            front,
+            2.0,
+        )
+    };
+    let Some(bare) = at(0.0) else {
+        return;
+    };
+    let lashed = at(0.6).unwrap();
+    keep(&lashed, "eye_lash");
+    let edge = (0..H / 2)
+        .find(|&y| lum(bare.pixel(W / 2, y)) > 8.0)
+        .unwrap();
+    let r = (H / 2 - edge) as f64;
+    // The lid line (`from`) is the eyeball's equator by default: the band
+    // sits just under it, and the lower half of the eye keeps its light.
+    let row = |ny: f64| (H as f64 / 2.0 - ny * r) as u32;
+    let (b, l) = (row_band(&bare, row(-0.05)), row_band(&lashed, row(-0.05)));
+    assert!(l < b * 0.9, "lash band {b} -> {l}");
+    let (bm, lm) = (row_band(&bare, row(-0.7)), row_band(&lashed, row(-0.7)));
+    assert!((lm / bm - 1.0).abs() < 0.02, "below {bm} vs {lm}");
+    // A soft penumbra, no hard line: the shade changes gently row to row.
+    let shade = |y: u32| row_band(&lashed, y) / row_band(&bare, y);
+    let mut last = shade(row(-0.7));
+    for y in (edge + 4..row(-0.7)).rev().step_by(2) {
+        let v = shade(y);
+        assert!(
+            (v - last).abs() < 0.1,
+            "hard edge at row {y}: {v} after {last}"
+        );
+        last = v;
     }
 }

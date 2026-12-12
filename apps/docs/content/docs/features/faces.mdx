@@ -151,6 +151,21 @@ Everything is seeded, so the same scene always moves the same way.
 
 `"breathe": {}` tips the character's node back `angle` degrees and lifts it `lift` units on each breath, at `rate` breaths a minute (default 14). `node` picks a chest bone instead, so the head and arms ride on it.
 
+## Correctives
+
+Real flesh doesn't move one blend shape at a time: a wide open, stretched mouth also pulls the cheeks down and deepens the folds from nose to mouth. `correctives` adds a shape driven by a combination of others: each frame, `target` gets `weight` (1 by default, -2 to 2) times the product of the `from` shapes' weights on the same model, each clamped to 0..1. They run in list order after lip sync and the rest of `face`, so one corrective can build on an earlier one. They read the weights lip sync and `face` produce, not keyed `model.morph` or live overrides, and a `from` shape nothing drives makes the product 0.
+
+```jsonc
+"face": {
+  "correctives": [
+    { "target": "cheekSquintLeft", "from": ["jawOpen", "mouthStretchLeft"], "weight": 0.6 },
+    { "target": "cheekSquintRight", "from": ["jawOpen", "mouthStretchRight"], "weight": 0.6 }
+  ]
+}
+```
+
+Validation warns about a corrective with an empty `from`, with a patch that removes it.
+
 ## Order of evaluation
 
 Each frame, after the timeline and state machines, the face sets the jaw, breathing and eyelids, then rig constraints and IK run, then the head turns and the eyes aim on the finished pose. Morph weights from lip sync and blinks are added to any keyed `model.morph` weights. A live morph override from the host wins.
@@ -198,3 +213,4 @@ motion-sdk lipsync examples/face/talk.wav --engine builtin --scene examples/face
 <SchemaTable def="Head" />
 <SchemaTable def="Speech" />
 <SchemaTable def="Breathe" />
+<SchemaTable def="Corrective" />

@@ -4293,6 +4293,28 @@ fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMateria
         ("lips/edge", "lip edge", s.lips.edge, 0.0, 1.0),
         ("mouth/depth", "mouth depth", s.mouth.depth, 0.0, 2.0),
         ("mouth/enamel", "enamel", s.mouth.enamel, 0.0, 1.0),
+        (
+            "mouth/teeth_scatter",
+            "teeth scatter",
+            s.mouth.teeth_scatter,
+            0.0,
+            1.0,
+        ),
+        (
+            "mouth/mucosa_roughness",
+            "mucosa roughness",
+            s.mouth.mucosa_roughness.unwrap_or(0.12),
+            0.05,
+            0.6,
+        ),
+        (
+            "mouth/aperture",
+            "mouth aperture",
+            s.mouth.aperture,
+            0.0,
+            1.0,
+        ),
+        ("back_scatter", "back scatter", s.back_scatter, 0.0, 1.0),
     ];
     for (k, what, v, lo, hi) in ranges {
         cx.range(format!("{base}/{k}"), what, v as f64, lo, hi);
@@ -4300,6 +4322,48 @@ fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMateria
     for (k, map) in [("regions", &s.regions), ("shape", &s.shape)] {
         if let Some(map) = map {
             check_texture_map(cx, map, format!("{base}/{k}"));
+        }
+    }
+    if let Some(c) = &s.cavity {
+        let b = format!("{base}/cavity");
+        for (k, what, v) in [
+            ("from_occlusion", "cavity occlusion level", c.from_occlusion),
+            ("specular", "cavity specular", c.specular),
+            ("ambient", "cavity ambient", c.ambient),
+            ("rim", "cavity rim", c.rim),
+            ("shadow_offset", "cavity shadow offset", c.shadow_offset),
+        ] {
+            cx.range(format!("{b}/{k}"), what, v as f64, 0.0, 1.0);
+        }
+        if let Some(map) = &c.map {
+            check_texture_map(cx, map, format!("{b}/map"));
+        } else if c.from_occlusion <= 0.0 {
+            cx.report.warn(
+                "cavity_without_source",
+                b.clone(),
+                "skin `cavity` needs a `map` or a `from_occlusion` level to know where the cavities are",
+                format!("{{\"op\":\"add\",\"path\":\"{b}/from_occlusion\",\"value\":0.35}}"),
+            );
+        }
+    }
+    if let Some(z) = &s.zones {
+        let b = format!("{base}/zones");
+        for (k, what, v) in [
+            ("t_zone", "T-zone oil weight", z.t_zone),
+            ("nose_tip", "nose tip oil weight", z.nose_tip),
+            ("lower_lids", "lower lid oil weight", z.lower_lids),
+        ] {
+            cx.range(format!("{b}/{k}"), what, v as f64, 0.0, 4.0);
+        }
+        if let Some(map) = &z.map {
+            check_texture_map(cx, map, format!("{b}/map"));
+        } else {
+            cx.report.warn(
+                "zones_without_map",
+                b.clone(),
+                "skin `zones` need a `map` of the T-zone, nose tip and lower lids (or remove them)",
+                format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+            );
         }
     }
     let weights = |cx: &mut Ctx, shapes: &std::collections::BTreeMap<String, f32>, b: String| {
@@ -4458,7 +4522,58 @@ fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
                 0.0,
                 0.8,
             ),
+            (format!("{b}/lid/lash"), "lash shade", e.lid.lash, 0.0, 0.8),
+            (
+                format!("{b}/lid/lash_distance"),
+                "lash distance",
+                e.lid.lash_distance,
+                0.1,
+                10.0,
+            ),
+            (
+                format!("{b}/cornea/coat_roughness"),
+                "cornea coat roughness",
+                e.cornea.coat_roughness.unwrap_or(0.015),
+                0.005,
+                0.1,
+            ),
         ]);
+        if let Some([w, h]) = e.cornea.light_extent {
+            ranges.extend([
+                (
+                    format!("{b}/cornea/light_extent/0"),
+                    "light width",
+                    w,
+                    0.01,
+                    10.0,
+                ),
+                (
+                    format!("{b}/cornea/light_extent/1"),
+                    "light height",
+                    h,
+                    0.01,
+                    10.0,
+                ),
+            ]);
+        }
+        if let Some(s) = &e.sclera {
+            ranges.extend([
+                (
+                    format!("{b}/sclera/scatter"),
+                    "sclera scatter",
+                    s.scatter,
+                    0.0,
+                    1.0,
+                ),
+                (
+                    format!("{b}/sclera/radius"),
+                    "sclera radius",
+                    s.radius,
+                    0.05,
+                    5.0,
+                ),
+            ]);
+        }
     }
     if let Some(t) = &m.tear {
         let b = format!("{base}/tear");
@@ -4531,6 +4646,34 @@ fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
                 h.min_width,
                 0.25,
                 4.0,
+            ),
+            (
+                format!("{b}/roughness_jitter"),
+                "roughness jitter",
+                h.roughness_jitter,
+                0.0,
+                0.5,
+            ),
+            (
+                format!("{b}/multiple_scatter"),
+                "hair multiple scatter",
+                h.multiple_scatter,
+                0.0,
+                2.0,
+            ),
+            (
+                format!("{b}/root_occlusion"),
+                "root occlusion",
+                h.root_occlusion,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/root_fade"),
+                "root fade",
+                h.root_fade,
+                0.01,
+                1.0,
             ),
         ]);
     }
@@ -4772,6 +4915,27 @@ fn check_face(cx: &mut Ctx, f: &crate::Face, base: &str) {
             0.0,
             10.0,
         );
+    }
+    for (k, c) in f.correctives.iter().enumerate() {
+        let cb = format!("{base}/correctives/{k}");
+        cx.range(
+            format!("{cb}/weight"),
+            "corrective weight",
+            c.weight as f64,
+            -2.0,
+            2.0,
+        );
+        if c.from.is_empty() {
+            cx.report.warn(
+                "corrective_without_sources",
+                format!("{cb}/from"),
+                format!(
+                    "corrective `{}` multiplies no shapes, so it never moves (name one or more in `from`, or remove it)",
+                    c.target
+                ),
+                format!("{{\"op\":\"remove\",\"path\":\"{cb}\"}}"),
+            );
+        }
     }
 }
 
@@ -6059,6 +6223,119 @@ mod face_tests {
         let i = issues(&over);
         assert_eq!(i.len(), 1, "{i:?}");
         assert!(fixed(over, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn cavities_zones_and_mouth_validate() {
+        let full = skinned(json!({
+            "cavity": {"map": {"texture": "regions"}, "from_occlusion": 0.35, "shadow_offset": 0.2},
+            "zones": {"map": {"texture": "regions"}, "t_zone": 1.5, "nose_tip": 2, "lower_lids": 1.3},
+            "back_scatter": 0.4,
+            "mouth": {"teeth_scatter": 0.4, "mucosa_roughness": 0.12, "aperture": 0.7}
+        }));
+        assert!(issues(&full).is_empty(), "{:?}", issues(&full));
+        let occluded = skinned(json!({"cavity": {"from_occlusion": 0.3}}));
+        assert!(issues(&occluded).is_empty(), "{:?}", issues(&occluded));
+        let bad = skinned(json!({
+            "cavity": {"map": {"texture": "regions"}, "rim": 2},
+            "zones": {"map": {"texture": "regions"}, "nose_tip": 5},
+            "back_scatter": 1.5,
+            "mouth": {"teeth_scatter": -0.1, "mucosa_roughness": 0.01, "aperture": 2}
+        }));
+        let i = issues(&bad);
+        assert_eq!(i.len(), 6, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"), "{i:?}");
+        for p in [
+            "/materials/face/skin/cavity/rim",
+            "/materials/face/skin/zones/nose_tip",
+            "/materials/face/skin/back_scatter",
+            "/materials/face/skin/mouth/teeth_scatter",
+            "/materials/face/skin/mouth/mucosa_roughness",
+            "/materials/face/skin/mouth/aperture",
+        ] {
+            let issue = i.iter().find(|x| x.path == p).unwrap();
+            assert!(fixed(bad.clone(), issue).iter().all(|x| x.path != p), "{p}");
+        }
+    }
+
+    #[test]
+    fn correctives_validate() {
+        let mut v = good();
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        v["nodes"]["head"]["face"]["correctives"] = json!([
+            {"target": "cheekSquintLeft", "from": ["jawOpen", "mouthStretchLeft"], "weight": 0.5},
+            {"target": "noseSneerLeft", "from": ["jawOpen"]}
+        ]);
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        v["nodes"]["head"]["face"]["correctives"] =
+            json!([{"target": "cheekSquintLeft", "from": [], "weight": 3}]);
+        let i = issues(&v);
+        assert_eq!(i.len(), 2, "{i:?}");
+        let weight = i
+            .iter()
+            .find(|x| x.path == "/nodes/head/face/correctives/0/weight")
+            .unwrap();
+        assert_eq!(weight.code, "out_of_range");
+        let empty = i
+            .iter()
+            .find(|x| x.code == "corrective_without_sources")
+            .unwrap();
+        assert_eq!(empty.path, "/nodes/head/face/correctives/0/from");
+        assert!(fixed(v, empty).is_empty());
+    }
+
+    #[test]
+    fn cavities_need_a_source_and_zones_a_map() {
+        let v = skinned(json!({"cavity": {}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "cavity_without_source");
+        assert_eq!(i[0].path, "/materials/face/skin/cavity");
+        assert!(fixed(v, &i[0]).is_empty());
+        let v = skinned(json!({"zones": {"nose_tip": 2}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "zones_without_map");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn cornea_sclera_lash_and_hair_variation_validate() {
+        for m in [
+            json!({"eye": {
+                "cornea": {"coat_roughness": 0.015, "catchlight_shape": "rect", "light_extent": [0.6, 0.9]},
+                "lid": {"lash": 0.25, "lash_distance": 2.5},
+                "sclera": {"scatter": 0.5, "radius": 0.5, "color": "#ffb4a4"}
+            }}),
+            json!({"eye": {"cornea": {"catchlight_shape": "round"}, "sclera": {}}}),
+            json!({"hair": {"roughness_jitter": 0.2, "multiple_scatter": 0.8, "root_occlusion": 0.4, "root_fade": 0.12}}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let bad = human(
+            json!({"m": {"eye": {
+                "cornea": {"coat_roughness": 0.5, "light_extent": [0, 20]},
+                "lid": {"lash": 0.9, "lash_distance": 0},
+                "sclera": {"scatter": 2, "radius": 9}
+            }}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&bad);
+        assert_eq!(i.len(), 7, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"), "{i:?}");
+        for issue in &i {
+            assert!(fixed(bad.clone(), issue)
+                .iter()
+                .all(|x| x.path != issue.path));
+        }
+        let hair = human(
+            json!({"m": {"hair": {"roughness_jitter": 0.6, "multiple_scatter": 3, "root_occlusion": 1.2, "root_fade": 0}}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&hair);
+        assert_eq!(i.len(), 4, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"));
     }
 
     #[test]

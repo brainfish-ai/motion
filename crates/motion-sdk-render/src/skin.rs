@@ -8,7 +8,8 @@
 
 use bytemuck::{Pod, Zeroable};
 use motion_sdk_spec::{
-    EyeMaterial, HairFlow, HairMaterial, Material, SkinMaterial, TearFilm, TextureMap,
+    CatchlightShape, EyeMaterial, HairFlow, HairMaterial, Material, SkinMaterial, TearFilm,
+    TextureMap,
 };
 use std::sync::OnceLock;
 
@@ -29,6 +30,133 @@ pub(crate) struct SkinRaw {
     /// Oil lobe roughness (0: a third of the broad one), oil mask drive,
     /// thin transmission, kind (`KIND_*`).
     h: [f32; 4],
+}
+
+/// More of a material's face parameters (`SkinExtra` in skin_shading.wgsl),
+/// in a second table: the first is a full uniform binding. All zero means
+/// off, so materials without the newer fields shade as before.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Pod, Zeroable)]
+pub(crate) struct SkinExtra {
+    /// Skin: cavity grazing-light block, specular lost, ambient lost,
+    /// shadow offset scale. Eye: coat roughness, catchlight shape (1
+    /// round, 2 rect), light extent (width, height; metres). Hair:
+    /// roughness jitter, multiple scatter, root occlusion, root fade.
+    i: [f32; 4],
+    /// Skin: cavity map slot, zones map slot, cavity occlusion level,
+    /// back scatter. Eye: sclera scatter, radius (mm), lash shade, lash
+    /// band width (eyeball heights).
+    j: [f32; 4],
+    /// Skin: oil weight in the T-zone, nose tip, lower lids; teeth
+    /// scatter. Eye: sclera tint.
+    k: [f32; 4],
+    /// Skin: mucosa roughness (0 none), mouth aperture darkening.
+    l: [f32; 4],
+}
+
+impl SkinExtra {
+    fn eye(e: &EyeMaterial, legacy: bool) -> Self {
+        let c = &e.cornea;
+        let [w, h] = c.light_extent.map_or([0.0; 2], |[w, h]| {
+            [w.clamp(0.01, 10.0), h.clamp(0.01, 10.0)]
+        });
+        let shape = match c.catchlight_shape {
+            None => 0.0,
+            Some(CatchlightShape::Round) => 1.0,
+            Some(CatchlightShape::Rect) => 2.0,
+        };
+        let (scatter, radius, tint) = e.sclera.map_or((0.0, 0.5, [1.0; 4]), |s| {
+            (
+                s.scatter.clamp(0.0, 1.0),
+                s.radius.clamp(0.05, 5.0),
+                crate::working(s.color, legacy),
+            )
+        });
+        Self {
+            i: [
+                c.coat_roughness.map_or(0.0, |r| r.clamp(0.005, 0.1)),
+                shape,
+                w,
+                h,
+            ],
+            j: [
+                scatter,
+                radius,
+                e.lid.lash.clamp(0.0, 0.8),
+                eye_lash_width(e.lid.lash_distance),
+            ],
+            k: [tint[0], tint[1], tint[2], 0.0],
+            l: [0.0; 4],
+        }
+    }
+
+    fn hair(h: &HairMaterial) -> Self {
+        Self {
+            i: [
+                h.roughness_jitter.clamp(0.0, 0.5),
+                h.multiple_scatter.clamp(0.0, 2.0),
+                h.root_occlusion.clamp(0.0, 1.0),
+                h.root_fade.clamp(0.01, 1.0),
+            ],
+            ..Self::zeroed()
+        }
+    }
+
+    fn skin(s: &SkinMaterial, cavity_slot: f32, zones_slot: f32) -> Self {
+        let cav = s.cavity.as_ref();
+        let on = cav.is_some_and(|c| cavity_slot >= 0.0 || c.from_occlusion > 0.0);
+        let z = s.zones.as_ref().filter(|_| zones_slot >= 0.0);
+        let (t_zone, nose, lids) = z.map_or((1.0, 1.0, 1.0), |z| {
+            (
+                z.t_zone.clamp(0.0, 4.0),
+                z.nose_tip.clamp(0.0, 4.0),
+                z.lower_lids.clamp(0.0, 4.0),
+            )
+        });
+        Self {
+            i: cav.filter(|_| on).map_or([0.0; 4], |c| {
+                [
+                    c.rim.clamp(0.0, 1.0),
+                    c.specular.clamp(0.0, 1.0),
+                    c.ambient.clamp(0.0, 1.0),
+                    c.shadow_offset.clamp(0.0, 1.0),
+                ]
+            }),
+            j: [
+                if on { cavity_slot } else { -1.0 },
+                if z.is_some() { zones_slot } else { -1.0 },
+                cav.filter(|_| on)
+                    .map_or(0.0, |c| c.from_occlusion.clamp(0.0, 1.0)),
+                s.back_scatter.clamp(0.0, 1.0),
+            ],
+            k: [t_zone, nose, lids, s.mouth.teeth_scatter.clamp(0.0, 1.0)],
+            l: [
+                s.mouth.mucosa_roughness.map_or(0.0, |r| r.clamp(0.05, 0.6)),
+                s.mouth.aperture.clamp(0.0, 1.0),
+                0.0,
+                0.0,
+            ],
+        }
+    }
+
+    /// Whether a skin row turns on any of the newer paths.
+    #[cfg(test)]
+    fn skin_neutral(&self) -> bool {
+        self.i == [0.0; 4]
+            && self.j[0] < 0.0
+            && self.j[1] < 0.0
+            && self.j[2] == 0.0
+            && self.j[3] == 0.0
+            && self.k == [1.0, 1.0, 1.0, 0.0]
+            && self.l == [0.0; 4]
+    }
+}
+
+/// Width of the lash shadow band in eyeball heights (-1..1 is the whole
+/// eyeball, about 24 mm) for lashes `mm` off the surface: the penumbra
+/// grows with the distance, and never closes to a hard line.
+pub(crate) fn eye_lash_width(mm: f32) -> f32 {
+    (0.04 + mm.clamp(0.1, 10.0) / 12.0).min(0.9)
 }
 
 /// Row kinds (`h.w`): skin (or nothing), eye, tear film, hair.
@@ -161,14 +289,16 @@ struct Drive {
 
 pub(crate) struct Skins {
     buf: wgpu::Buffer,
+    extra_buf: wgpu::Buffer,
     lut: wgpu::TextureView,
     pores: wgpu::TextureView,
     params: Vec<SkinRaw>,
+    extra: Vec<SkinExtra>,
     drives: Vec<Drive>,
 }
 
 pub(crate) fn layout_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    let ty = if binding == 11 {
+    let ty = if binding == 11 || binding == 14 {
         wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Uniform,
             has_dynamic_offset: false,
@@ -203,13 +333,21 @@ impl Skins {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let extra_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("skins-extra"),
+            size: (MAX_MATERIALS * std::mem::size_of::<SkinExtra>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let lut = texture(device, queue, "skin-lut", (LUT_W, LUT_H), &[lut()]);
         let pores = texture(device, queue, "skin-pores", (TILE, TILE), pore_mips());
         Self {
             buf,
+            extra_buf,
             lut,
             pores,
             params: Vec::with_capacity(MAX_MATERIALS),
+            extra: Vec::with_capacity(MAX_MATERIALS),
             drives: Vec::new(),
         }
     }
@@ -217,6 +355,7 @@ impl Skins {
     pub(crate) fn entry(&self, binding: u32) -> wgpu::BindGroupEntry<'_> {
         let resource = match binding {
             11 => self.buf.as_entire_binding(),
+            14 => self.extra_buf.as_entire_binding(),
             12 => wgpu::BindingResource::TextureView(&self.lut),
             _ => wgpu::BindingResource::TextureView(&self.pores),
         };
@@ -225,6 +364,7 @@ impl Skins {
 
     pub(crate) fn clear(&mut self) {
         self.params.clear();
+        self.extra.clear();
         self.drives.clear();
     }
 
@@ -240,15 +380,17 @@ impl Skins {
     ) {
         let index = self.params.len() as u32;
         let layer = match (&m.hair, &m.eye, &m.tear) {
-            _ if !lit => Some(SkinRaw::zeroed()),
-            (Some(h), _, _) => Some(SkinRaw::hair(h, legacy)),
-            (_, Some(e), _) => Some(SkinRaw::eye(e)),
-            (_, _, Some(t)) => Some(SkinRaw::tear(t)),
+            _ if !lit => Some((SkinRaw::zeroed(), SkinExtra::zeroed())),
+            (Some(h), _, _) => Some((SkinRaw::hair(h, legacy), SkinExtra::hair(h))),
+            (_, Some(e), _) => Some((SkinRaw::eye(e), SkinExtra::eye(e, legacy))),
+            (_, _, Some(t)) => Some((SkinRaw::tear(t), SkinExtra::zeroed())),
             _ => None,
         };
         let skin: Option<&SkinMaterial> = m.skin.as_ref();
         let (Some(s), None) = (skin, layer) else {
-            self.params.push(layer.unwrap_or_else(SkinRaw::zeroed));
+            let (raw, extra) = layer.unwrap_or_else(Zeroable::zeroed);
+            self.params.push(raw);
+            self.extra.push(extra);
             return;
         };
         let w = s.wrinkles.as_ref();
@@ -259,6 +401,11 @@ impl Skins {
             map(w.and_then(|w| w.map.as_ref())),
             map(w.and_then(|w| w.mask.as_ref())),
         ];
+        self.extra.push(SkinExtra::skin(
+            s,
+            map(s.cavity.as_ref().and_then(|c| c.map.as_ref())),
+            map(s.zones.as_ref().and_then(|z| z.map.as_ref())),
+        ));
         let c = crate::working(s.color, legacy);
         self.params.push(SkinRaw {
             a: [
@@ -326,6 +473,7 @@ impl Skins {
     pub(crate) fn write(&self, queue: &wgpu::Queue) {
         if !self.params.is_empty() {
             queue.write_buffer(&self.buf, 0, bytemuck::cast_slice(&self.params));
+            queue.write_buffer(&self.extra_buf, 0, bytemuck::cast_slice(&self.extra));
         }
     }
 
@@ -700,5 +848,74 @@ mod tests {
     fn the_table_fits_one_uniform_binding() {
         // WebGPU's (and wgpu's default) cap on a uniform binding.
         assert!(std::mem::size_of::<SkinRaw>() * MAX_MATERIALS <= 16384);
+        assert!(std::mem::size_of::<SkinExtra>() * MAX_MATERIALS <= 16384);
+    }
+
+    #[test]
+    fn the_extra_table_is_bound_with_the_skin_code_only() {
+        use crate::mesh_pass::{feature, mesh_source, specialized};
+        let src = mesh_source();
+        let decl = "@group(0)@binding(14)var<uniform>skin_extra:SkinExtras;";
+        for f in [
+            feature::SKIN | feature::PBRMAPS,
+            feature::EYE | feature::SKIN,
+            feature::HAIR | feature::COVERAGE | feature::SKIN,
+        ] {
+            let s = specialized(&src, f);
+            assert!(s.contains(decl), "{f:b}");
+        }
+        let skin = specialized(&src, feature::SKIN | feature::PBRMAPS | feature::SHADOW);
+        for name in [
+            "skin_cavity(",
+            "skin_block(",
+            "skin_back(",
+            "skin_shadow_normal(",
+        ] {
+            assert!(skin.contains(name), "{name}");
+        }
+        let plain = specialized(&src, feature::PBRMAPS | feature::SHADOW);
+        assert!(!plain.contains("binding(14)") && !plain.contains("skin_x("));
+    }
+
+    #[test]
+    fn materials_without_the_new_fields_leave_the_extra_rows_off() {
+        let s = SkinMaterial::default();
+        assert!(SkinExtra::skin(&s, -1.0, -1.0).skin_neutral());
+        // A cavity with nothing to find it by, or zones without their map,
+        // stay off too.
+        let mut s2: SkinMaterial =
+            serde_json::from_value(serde_json::json!({"cavity": {}, "zones": {}})).unwrap();
+        assert!(SkinExtra::skin(&s2, -1.0, -1.0).skin_neutral());
+        s2.cavity.as_mut().unwrap().from_occlusion = 0.35;
+        let on = SkinExtra::skin(&s2, -1.0, 4.0);
+        assert_eq!(on.i, [1.0, 1.0, 0.6, 0.25]);
+        assert_eq!((on.j[0], on.j[1], on.j[2]), (-1.0, 4.0, 0.35));
+        assert_eq!(on.k, [1.5, 2.0, 1.3, 0.0]);
+
+        let e = SkinExtra::eye(&EyeMaterial::default(), false);
+        assert_eq!(e.i, [0.0; 4], "no coat, shape or extent");
+        assert_eq!((e.j[0], e.j[2]), (0.0, 0.0), "no sclera scatter, no lash");
+        let full: EyeMaterial = serde_json::from_value(serde_json::json!({
+            "cornea": {"coat_roughness": 0.015, "catchlight_shape": "rect", "light_extent": [0.6, 0.9]},
+            "lid": {"lash": 0.3, "lash_distance": 3},
+            "sclera": {"scatter": 0.6}
+        }))
+        .unwrap();
+        let e = SkinExtra::eye(&full, false);
+        assert_eq!(e.i, [0.015, 2.0, 0.6, 0.9]);
+        assert_eq!(e.j[0], 0.6);
+        assert_eq!(e.j[2], 0.3);
+        assert!((e.j[3] - eye_lash_width(3.0)).abs() < 1e-6);
+        // The tint is a warm pink: red over green over blue.
+        assert!(e.k[0] > e.k[1] && e.k[1] > e.k[2], "{:?}", e.k);
+
+        let h = SkinExtra::hair(&HairMaterial::default());
+        assert_eq!(h.i, [0.0, 0.0, 0.0, 0.15]);
+    }
+
+    #[test]
+    fn lash_shadows_widen_with_distance() {
+        assert!(eye_lash_width(1.0) < eye_lash_width(4.0));
+        assert!(eye_lash_width(0.0) > 0.0 && eye_lash_width(100.0) <= 0.9);
     }
 }
