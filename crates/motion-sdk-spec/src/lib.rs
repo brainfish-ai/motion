@@ -84,11 +84,11 @@ pub use color::*;
 pub use easing::*;
 pub use export::*;
 #[cfg(feature = "face")]
-pub use eye::{Cornea, EyeMaterial, Iris, LidShade, TearFilm};
+pub use eye::{CatchlightShape, Cornea, EyeMaterial, Iris, LidShade, Sclera, TearFilm};
 #[cfg(feature = "face")]
 pub use face::{
-    Accent, AudioRef, Blink, Breathe, Coarticulation, Cue, Eyes, Face, Head, Jaw, LipSync, Saccade,
-    Speech, Viseme,
+    Accent, AudioRef, Blink, Breathe, Coarticulation, Corrective, Cue, Eyes, Face, Head, Jaw,
+    LipSync, Saccade, Speech, Viseme,
 };
 #[cfg(feature = "film")]
 pub use film::{
@@ -124,7 +124,7 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 pub use shape::Shape;
 pub use shot::*;
 #[cfg(feature = "face")]
-pub use skin::{Lips, Mouth, Pores, SkinMaterial, Wrinkles};
+pub use skin::{Cavity, Lips, Mouth, Pores, SkinMaterial, SkinZones, Wrinkles};
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
 #[cfg(feature = "film")]

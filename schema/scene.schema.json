@@ -961,6 +961,79 @@
         }
       ]
     },
+    "CatchlightShape": {
+      "description": "The outline of a light mirrored in the cornea.",
+      "oneOf": [
+        {
+          "const": "round",
+          "description": "A disc: a round source or beauty dish.",
+          "type": "string"
+        },
+        {
+          "const": "rect",
+          "description": "A rectangle, `light_extent` wide and high: a softbox or window.",
+          "type": "string"
+        }
+      ]
+    },
+    "Cavity": {
+      "additionalProperties": false,
+      "description": "Narrow cavities (`skin.cavity`): the inside of the nostrils, the deep\ncorners of the mouth and eyes. Light reaches them only from straight\nin front, so their highlight goes, their ambient light drops, and the\nshadow lookup hugs the surface so the key's shadow doesn't leak in\nalong the nostril's bottom edge and the columella.",
+      "properties": {
+        "ambient": {
+          "default": 0.6000000238418579,
+          "description": "Share of the ambient and environment light a cavity loses, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "from_occlusion": {
+          "default": 0.0,
+          "description": "Treat the darkest parts of the material's `occlusion_map` as\ncavities too: baked occlusion at or below this level counts fully,\nfading out by twice it, 0..1 (0 off; 0.35 picks out nostrils).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the cavities are, in the mesh's UVs: red 1 inside a nostril\nor crease, 0 on open skin."
+        },
+        "rim": {
+          "default": 1.0,
+          "description": "How much light from grazing directions (rim and side lights) a\ncavity blocks, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "shadow_offset": {
+          "default": 0.25,
+          "description": "The shadow lookup's offset along the normal inside a cavity, as a\nshare of the usual one, 0..1: smaller keeps the lookup inside the\ncavity instead of out in the light.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "specular": {
+          "default": 1.0,
+          "description": "Share of the highlight a cavity loses, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Clip": {
       "additionalProperties": false,
       "description": "A rectangular (optionally rounded) 2D clip region.",
@@ -1536,6 +1609,27 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "catchlight_shape": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatchlightShape"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shape of the catchlights: `\"rect\"` mirrors a softbox, `\"round\"` a\nround source or beauty dish. Without it they are soft highlights\nwidened by `light_size`."
+        },
+        "coat_roughness": {
+          "description": "Roughness of the cornea's own highlight over the iris, 0.005..0.1\n(0.01–0.02 for a healthy wet cornea): a separate, sharper lobe on\ntop of the tear film over the white (`roughness`). Without it the\nwhole eye uses `roughness`.",
+          "format": "float",
+          "maximum": 0.1,
+          "minimum": 0.005,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "ior": {
           "default": 1.3760000467300415,
           "description": "Index of refraction (1.376 for a human cornea): its reflectance\nand how much it bends the view of the iris.",
@@ -1543,6 +1637,19 @@
           "maximum": 2.0,
           "minimum": 1.0,
           "type": "number"
+        },
+        "light_extent": {
+          "description": "Size of the key and fill sources in metres, `[width, height]`:\npoint and spot lights are mirrored as large as they look from the\neye (a softbox close by gives a big catchlight, far away a small\none). Directional lights keep `light_size`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "light_size": {
           "default": 0.11999999731779099,
@@ -1561,6 +1668,35 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "Corrective": {
+      "additionalProperties": false,
+      "description": "One corrective blend shape (`face.correctives`): `target` gets `weight`\ntimes the product of this frame's lipsync and `face` weights of the\n`from` shapes on the same model (a shape nothing drives counts as 0).",
+      "properties": {
+        "from": {
+          "description": "The morph targets multiplied together (one or more), e.g.\n`[\"jawOpen\", \"mouthStretchLeft\"]`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "target": {
+          "description": "The morph target the combination drives.",
+          "type": "string"
+        },
+        "weight": {
+          "description": "Weight of the product, -2..2.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": -2.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "target",
+        "from"
+      ],
       "type": "object"
     },
     "Counter": {
@@ -2292,11 +2428,24 @@
           "$ref": "#/$defs/LidShade",
           "default": {
             "from": 0.0,
+            "lash": 0.0,
+            "lash_distance": 2.0,
             "lower": 0.10000000149011612,
             "occlusion": 0.30000001192092896,
             "to": 0.5
           },
           "description": "Shade from the lids and lashes."
+        },
+        "sclera": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sclera"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Light scattered inside the white, so it reads as living tissue\nrather than flat chalk. Without it the white keeps a fixed soft\nwrap and no tint."
         }
       },
       "type": "object"
@@ -2365,6 +2514,13 @@
             }
           ],
           "description": "Breathing: a chest bone (or the character) rises and falls."
+        },
+        "correctives": {
+          "description": "Corrective blend shapes driven by combinations of others: each\nadds `weight` times the product of its `from` weights to `target`,\nso a wide open, stretched mouth also pulls the cheeks and deepens\nthe nasolabial folds the way real flesh does.",
+          "items": {
+            "$ref": "#/$defs/Corrective"
+          },
+          "type": "array"
         },
         "eyes": {
           "anyOf": [
@@ -3657,6 +3813,14 @@
           "minimum": 0.25,
           "type": "number"
         },
+        "multiple_scatter": {
+          "default": 0.0,
+          "description": "Light bounced back and forth deep inside the groom, 0..2 (0.5–1\nfor thick hair): it lifts the dark interior of a crown or bun,\nmore for light hair than dark (a dual-scattering estimate on top\nof `scatter`).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "radial_roughness": {
           "default": 0.5,
           "description": "How far round the fibre the highlights spread, 0.1..1.",
@@ -3673,12 +3837,36 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "root_fade": {
+          "default": 0.15000000596046448,
+          "description": "How far up the strand the root darkening fades out, as a share of\nits length, 0.01..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "root_occlusion": {
+          "default": 0.0,
+          "description": "Darkening at the roots where hair meets the scalp, 0..1 (0.3–0.5):\na soft blend into the hairline instead of a hard edge.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "roughness": {
           "default": 0.30000001192092896,
           "description": "Roughness of the primary highlight along the strand, 0.05..1\n(0.28–0.35 for healthy hair). The transmitted light is half as\nrough.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.05,
+          "type": "number"
+        },
+        "roughness_jitter": {
+          "default": 0.0,
+          "description": "Random roughness change per strand, 0..0.5 (0.15–0.25 is natural),\nhashed from each strand's own seeded random so it never flickers:\nsome fibres glint and some stay dull, instead of one plastic sheen.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
           "type": "number"
         },
         "scatter": {
@@ -4692,6 +4880,22 @@
           "format": "float",
           "maximum": 1.0,
           "minimum": -1.0,
+          "type": "number"
+        },
+        "lash": {
+          "default": 0.0,
+          "description": "Extra shade the lashes cast in a band just under the lid's edge,\n0..0.8 (0.15–0.3 is natural). It slides down the eye as the light\nrises, so a high key throws the lash shadow further onto the iris.",
+          "format": "float",
+          "maximum": 0.8,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "lash_distance": {
+          "default": 2.0,
+          "description": "How far the lashes and lid margin stand off the eyeball, in\nmillimetres: the further, the wider and softer the lash band.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.1,
           "type": "number"
         },
         "lower": {
@@ -6283,6 +6487,14 @@
       "additionalProperties": false,
       "description": "Teeth, gums and tongue.",
       "properties": {
+        "aperture": {
+          "default": 0.0,
+          "description": "How strongly the inside darkens as the mouth closes, 0..1: barely\nparted lips show a near-black gap that opens up and lightens as\nthe jaw drops (`open`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "depth": {
           "default": 1.0,
           "description": "How dark the mouth gets toward the throat, 0..2. The darkening\nfollows `regions` alpha, so it deepens gradually instead of a flat\nblack.",
@@ -6299,6 +6511,16 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "mucosa_roughness": {
+          "description": "Roughness of the wet gums, tongue and inner cheeks, 0.05..0.6\n(0.10–0.15 for healthy mucosa). Without it they share the lips'\nroughness.",
+          "format": "float",
+          "maximum": 0.6,
+          "minimum": 0.05,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "open": {
           "additionalProperties": {
             "format": "float",
@@ -6309,6 +6531,14 @@
           },
           "description": "Blend shapes that open the mouth and their weights: the wider open,\nthe more light reaches inside.",
           "type": "object"
+        },
+        "teeth_scatter": {
+          "default": 0.0,
+          "description": "Light scattered inside the teeth, 0..1 (0.3–0.5 is natural): a\nsofter light-to-shadow edge that warms toward the dentin's ivory,\nso teeth stop reading as flat white plastic.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"
@@ -8205,6 +8435,34 @@
       ],
       "type": "object"
     },
+    "Sclera": {
+      "additionalProperties": false,
+      "description": "Light scattered inside the white of the eye (`eye.sclera`): it wraps\na little past the terminator and picks up a faint warm tint from the\nvessels and tissue under the surface, strongest in the soft edge.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffb4a4",
+          "description": "Tint the scattered light takes on: a faint pink-red."
+        },
+        "radius": {
+          "default": 0.5,
+          "description": "Scattering distance in millimetres (about 0.5 for a human eye).",
+          "format": "float",
+          "maximum": 5.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "scatter": {
+          "default": 0.5,
+          "description": "How much light spreads under the white, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Scramble": {
       "additionalProperties": false,
       "description": "Random characters resolving into `content`.",
@@ -9284,6 +9542,25 @@
       "additionalProperties": false,
       "description": "Skin on a material (`materials.<id>.skin`). Every field has a default,\nso `\"skin\": {}` already shades a face as skin; the maps add the regions\na single colour map can't tell apart (lips, teeth, the mouth's depth).",
       "properties": {
+        "back_scatter": {
+          "default": 0.0,
+          "description": "Warm light scattered back through thin flesh from lights behind\nit, 0..1 (0.3–0.6 for ears): red reaches through a few millimetres,\ngreen and blue much less, so ears and nostril wings glow red-orange\nagainst a rim or back light. Follows `thickness` (and `shape` red),\nweighted by `zones` alpha when that map is set.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "cavity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cavity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Nostrils and other narrow cavities: no highlight, deeper ambient\nshade, and no rim light leaking in along their edges."
+        },
         "color": {
           "$ref": "#/$defs/Color",
           "default": "#ff4026",
@@ -9338,11 +9615,13 @@
         "mouth": {
           "$ref": "#/$defs/Mouth",
           "default": {
+            "aperture": 0.0,
             "depth": 1.0,
             "enamel": 0.6000000238418579,
             "open": {
               "jawOpen": 1.0
-            }
+            },
+            "teeth_scatter": 0.0
           },
           "description": "The inside of the mouth: teeth, gums and tongue (`regions` blue and\nalpha)."
         },
@@ -9434,6 +9713,59 @@
             }
           ],
           "description": "Expression wrinkles that deepen with blend shapes."
+        },
+        "zones": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkinZones"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Facial zones that carry more (or less) of the oil highlight than\nthe rest of the face: the T-zone, the nose tip and the lower lids."
+        }
+      },
+      "type": "object"
+    },
+    "SkinZones": {
+      "additionalProperties": false,
+      "description": "Facial zones (`skin.zones`) that scale the oil highlight (`gloss`):\nthe T-zone and nose tip shine more, the lower lids carry a thin wet\nsheen. Multipliers of 1 leave a zone as the rest of the face.",
+      "properties": {
+        "lower_lids": {
+          "default": 1.2999999523162842,
+          "description": "Oil highlight weight on the lower lids, 0..4.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "map": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextureMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The zones, in the mesh's UVs: red the T-zone (forehead and nose\nbridge), green the nose tip, blue the lower lids, alpha thin flesh\nthat back-scatters (ears, nostril wings; see `back_scatter`)."
+        },
+        "nose_tip": {
+          "default": 2.0,
+          "description": "Oil highlight weight on the nose tip, 0..4.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "t_zone": {
+          "default": 1.5,
+          "description": "Oil highlight weight in the T-zone, 0..4.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"

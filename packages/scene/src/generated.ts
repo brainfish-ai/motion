@@ -734,6 +734,69 @@ export type CaptionPosition = "top" | "center" | "bottom";
 export type CaptionStyle = "bold_pop" | "minimal" | "karaoke" | "boxed";
 
 /**
+ * The outline of a light mirrored in the cornea.
+ *
+ * - `"round"`: A disc: a round source or beauty dish.
+ * - `"rect"`: A rectangle, `light_extent` wide and high: a softbox or window.
+ */
+export type CatchlightShape = "round" | "rect";
+
+/**
+ * Narrow cavities (`skin.cavity`): the inside of the nostrils, the deep
+ * corners of the mouth and eyes. Light reaches them only from straight
+ * in front, so their highlight goes, their ambient light drops, and the
+ * shadow lookup hugs the surface so the key's shadow doesn't leak in
+ * along the nostril's bottom edge and the columella.
+ */
+export interface Cavity {
+  /**
+   * Share of the ambient and environment light a cavity loses, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.6
+   */
+  ambient?: number;
+  /**
+   * Treat the darkest parts of the material's `occlusion_map` as
+   * cavities too: baked occlusion at or below this level counts fully,
+   * fading out by twice it, 0..1 (0 off; 0.35 picks out nostrils).
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  from_occlusion?: number;
+  /**
+   * Where the cavities are, in the mesh's UVs: red 1 inside a nostril
+   * or crease, 0 on open skin.
+   */
+  map?: TextureMap | null;
+  /**
+   * How much light from grazing directions (rim and side lights) a
+   * cavity blocks, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  rim?: number;
+  /**
+   * The shadow lookup's offset along the normal inside a cavity, as a
+   * share of the usual one, 0..1: smaller keeps the lookup inside the
+   * cavity instead of out in the light.
+   *
+   * Range: min 0, max 1.
+   * @default 0.25
+   */
+  shadow_offset?: number;
+  /**
+   * Share of the highlight a cavity loses, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  specular?: number;
+}
+
+/**
  * A rectangular (optionally rounded) 2D clip region.
  */
 export interface Clip {
@@ -1112,6 +1175,21 @@ export interface Cornea {
    */
   bulge?: number;
   /**
+   * Shape of the catchlights: `"rect"` mirrors a softbox, `"round"` a
+   * round source or beauty dish. Without it they are soft highlights
+   * widened by `light_size`.
+   */
+  catchlight_shape?: CatchlightShape | null;
+  /**
+   * Roughness of the cornea's own highlight over the iris, 0.005..0.1
+   * (0.01–0.02 for a healthy wet cornea): a separate, sharper lobe on
+   * top of the tear film over the white (`roughness`). Without it the
+   * whole eye uses `roughness`.
+   *
+   * Range: min 0.005, max 0.1.
+   */
+  coat_roughness?: number | null;
+  /**
    * Index of refraction (1.376 for a human cornea): its reflectance
    * and how much it bends the view of the iris.
    *
@@ -1119,6 +1197,13 @@ export interface Cornea {
    * @default 1.376
    */
   ior?: number;
+  /**
+   * Size of the key and fill sources in metres, `[width, height]`:
+   * point and spot lights are mirrored as large as they look from the
+   * eye (a softbox close by gives a big catchlight, far away a small
+   * one). Directional lights keep `light_size`.
+   */
+  light_extent?: Vec2 | null;
   /**
    * Angular size of the lights the cornea mirrors (radians across):
    * studio softboxes read as broad catchlights instead of pinpricks.
@@ -1134,6 +1219,29 @@ export interface Cornea {
    * @default 0.03
    */
   roughness?: number;
+}
+
+/**
+ * One corrective blend shape (`face.correctives`): `target` gets `weight`
+ * times the product of this frame's lipsync and `face` weights of the
+ * `from` shapes on the same model (a shape nothing drives counts as 0).
+ */
+export interface Corrective {
+  /**
+   * The morph targets multiplied together (one or more), e.g.
+   * `["jawOpen", "mouthStretchLeft"]`.
+   */
+  from: string[];
+  /**
+   * The morph target the combination drives.
+   */
+  target: string;
+  /**
+   * Weight of the product, -2..2.
+   *
+   * Range: min -2, max 2.
+   */
+  weight?: number;
 }
 
 /**
@@ -1517,9 +1625,15 @@ export interface EyeMaterial {
   iris?: Iris;
   /**
    * Shade from the lids and lashes.
-   * @default {"from": 0, "lower": 0.1, "occlusion": 0.3, "to": 0.5}
+   * @default {"from": 0, "lash": 0, "lash_distance": 2, "lower": 0.1, "occlusion": 0.3, "to": 0.5}
    */
   lid?: LidShade;
+  /**
+   * Light scattered inside the white, so it reads as living tissue
+   * rather than flat chalk. Without it the white keeps a fixed soft
+   * wrap and no tint.
+   */
+  sclera?: Sclera | null;
 }
 
 /**
@@ -1566,6 +1680,13 @@ export interface Face {
    * Breathing: a chest bone (or the character) rises and falls.
    */
   breathe?: Breathe | null;
+  /**
+   * Corrective blend shapes driven by combinations of others: each
+   * adds `weight` times the product of its `from` weights to `target`,
+   * so a wide open, stretched mouth also pulls the cheeks and deepens
+   * the nasolabial folds the way real flesh does.
+   */
+  correctives?: Corrective[];
   /**
    * Eyes that look at something and dart about (saccades).
    */
@@ -2643,6 +2764,16 @@ export interface HairMaterial {
    */
   min_width?: number;
   /**
+   * Light bounced back and forth deep inside the groom, 0..2 (0.5–1
+   * for thick hair): it lifts the dark interior of a crown or bun,
+   * more for light hair than dark (a dual-scattering estimate on top
+   * of `scatter`).
+   *
+   * Range: min 0, max 2.
+   * @default 0
+   */
+  multiple_scatter?: number;
+  /**
    * How far round the fibre the highlights spread, 0.1..1.
    *
    * Range: min 0.1, max 1.
@@ -2658,6 +2789,22 @@ export interface HairMaterial {
    */
   redness?: number;
   /**
+   * How far up the strand the root darkening fades out, as a share of
+   * its length, 0.01..1.
+   *
+   * Range: min 0.01, max 1.
+   * @default 0.15
+   */
+  root_fade?: number;
+  /**
+   * Darkening at the roots where hair meets the scalp, 0..1 (0.3–0.5):
+   * a soft blend into the hairline instead of a hard edge.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  root_occlusion?: number;
+  /**
    * Roughness of the primary highlight along the strand, 0.05..1
    * (0.28–0.35 for healthy hair). The transmitted light is half as
    * rough.
@@ -2666,6 +2813,15 @@ export interface HairMaterial {
    * @default 0.3
    */
   roughness?: number;
+  /**
+   * Random roughness change per strand, 0..0.5 (0.15–0.25 is natural),
+   * hashed from each strand's own seeded random so it never flickers:
+   * some fibres glint and some stay dull, instead of one plastic sheen.
+   *
+   * Range: min 0, max 0.5.
+   * @default 0
+   */
+  roughness_jitter?: number;
   /**
    * Light scattered between many fibres, 0..2: the soft, warm fill that
    * keeps thick hair from going flat and dark.
@@ -3341,6 +3497,23 @@ export interface LidShade {
    * @default 0
    */
   from?: number;
+  /**
+   * Extra shade the lashes cast in a band just under the lid's edge,
+   * 0..0.8 (0.15–0.3 is natural). It slides down the eye as the light
+   * rises, so a high key throws the lash shadow further onto the iris.
+   *
+   * Range: min 0, max 0.8.
+   * @default 0
+   */
+  lash?: number;
+  /**
+   * How far the lashes and lid margin stand off the eyeball, in
+   * millimetres: the further, the wider and softer the lash band.
+   *
+   * Range: min 0.1, max 10.
+   * @default 2
+   */
+  lash_distance?: number;
   /**
    * The lower lid's lighter shade, 0..0.8.
    *
@@ -4453,6 +4626,15 @@ export interface MotionBlur {
  */
 export interface Mouth {
   /**
+   * How strongly the inside darkens as the mouth closes, 0..1: barely
+   * parted lips show a near-black gap that opens up and lightens as
+   * the jaw drops (`open`).
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  aperture?: number;
+  /**
    * How dark the mouth gets toward the throat, 0..2. The darkening
    * follows `regions` alpha, so it deepens gradually instead of a flat
    * black.
@@ -4469,11 +4651,28 @@ export interface Mouth {
    */
   enamel?: number;
   /**
+   * Roughness of the wet gums, tongue and inner cheeks, 0.05..0.6
+   * (0.10–0.15 for healthy mucosa). Without it they share the lips'
+   * roughness.
+   *
+   * Range: min 0.05, max 0.6.
+   */
+  mucosa_roughness?: number | null;
+  /**
    * Blend shapes that open the mouth and their weights: the wider open,
    * the more light reaches inside.
    * @default {"jawOpen": 1}
    */
   open?: { [id: string]: number };
+  /**
+   * Light scattered inside the teeth, 0..1 (0.3–0.5 is natural): a
+   * softer light-to-shadow edge that warms toward the dentin's ivory,
+   * so teeth stop reading as flat white plastic.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  teeth_scatter?: number;
 }
 
 /**
@@ -5676,6 +5875,33 @@ export interface SafeArea {
 }
 
 /**
+ * Light scattered inside the white of the eye (`eye.sclera`): it wraps
+ * a little past the terminator and picks up a faint warm tint from the
+ * vessels and tissue under the surface, strongest in the soft edge.
+ */
+export interface Sclera {
+  /**
+   * Tint the scattered light takes on: a faint pink-red.
+   * @default "#ffb4a4"
+   */
+  color?: Color;
+  /**
+   * Scattering distance in millimetres (about 0.5 for a human eye).
+   *
+   * Range: min 0.05, max 5.
+   * @default 0.5
+   */
+  radius?: number;
+  /**
+   * How much light spreads under the white, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.5
+   */
+  scatter?: number;
+}
+
+/**
  * Random characters resolving into `content`.
  */
 export interface Scramble {
@@ -6354,6 +6580,22 @@ export interface Skin {
  */
 export interface SkinMaterial {
   /**
+   * Warm light scattered back through thin flesh from lights behind
+   * it, 0..1 (0.3–0.6 for ears): red reaches through a few millimetres,
+   * green and blue much less, so ears and nostril wings glow red-orange
+   * against a rim or back light. Follows `thickness` (and `shape` red),
+   * weighted by `zones` alpha when that map is set.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  back_scatter?: number;
+  /**
+   * Nostrils and other narrow cavities: no highlight, deeper ambient
+   * shade, and no rim light leaking in along their edges.
+   */
+  cavity?: Cavity | null;
+  /**
    * Colour of that light after it has passed through flesh.
    * @default "#ff4026"
    */
@@ -6398,7 +6640,7 @@ export interface SkinMaterial {
   /**
    * The inside of the mouth: teeth, gums and tongue (`regions` blue and
    * alpha).
-   * @default {"depth": 1, "enamel": 0.6, "open": {"jawOpen": 1}}
+   * @default {"aperture": 0, "depth": 1, "enamel": 0.6, "open": {"jawOpen": 1}, "teeth_scatter": 0}
    */
   mouth?: Mouth;
   /**
@@ -6474,6 +6716,46 @@ export interface SkinMaterial {
    * Expression wrinkles that deepen with blend shapes.
    */
   wrinkles?: Wrinkles | null;
+  /**
+   * Facial zones that carry more (or less) of the oil highlight than
+   * the rest of the face: the T-zone, the nose tip and the lower lids.
+   */
+  zones?: SkinZones | null;
+}
+
+/**
+ * Facial zones (`skin.zones`) that scale the oil highlight (`gloss`):
+ * the T-zone and nose tip shine more, the lower lids carry a thin wet
+ * sheen. Multipliers of 1 leave a zone as the rest of the face.
+ */
+export interface SkinZones {
+  /**
+   * Oil highlight weight on the lower lids, 0..4.
+   *
+   * Range: min 0, max 4.
+   * @default 1.3
+   */
+  lower_lids?: number;
+  /**
+   * The zones, in the mesh's UVs: red the T-zone (forehead and nose
+   * bridge), green the nose tip, blue the lower lids, alpha thin flesh
+   * that back-scatters (ears, nostril wings; see `back_scatter`).
+   */
+  map?: TextureMap | null;
+  /**
+   * Oil highlight weight on the nose tip, 0..4.
+   *
+   * Range: min 0, max 4.
+   * @default 2
+   */
+  nose_tip?: number;
+  /**
+   * Oil highlight weight in the T-zone, 0..4.
+   *
+   * Range: min 0, max 4.
+   * @default 1.5
+   */
+  t_zone?: number;
 }
 
 /**

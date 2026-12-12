@@ -53,6 +53,15 @@
     "severity": "warning",
     "suggested_fix": "use a shot's `to` for moves, or remove the track: {\"op\":\"remove\",\"path\":\"/timeline/tracks/c\"}"
   },
+  "cavity_without_source": {
+    "description": "A skin `cavity` has neither a `map` nor a `from_occlusion` level, so nothing marks where the nostrils and creases are.",
+    "message": "skin `cavity` needs a `map` or a `from_occlusion` level to know where the cavities are",
+    "mode": "final",
+    "path": "/materials/face/skin/cavity",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"cavity\": {}}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/materials/face/skin/cavity/from_occlusion\",\"value\":0.35}"
+  },
   "cloth_pin_empty": {
     "description": "A cloth pin has neither `edge` nor `uv` set.",
     "message": "a cloth pin needs either `edge` or `uv`",
@@ -61,6 +70,15 @@
     "scene": "{\"nodes\": {\"flag\": {\"cloth\": {\"pins\": [{}]}}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/flag/cloth/pins/0/edge\",\"value\":\"top_edge\"}"
+  },
+  "corrective_without_sources": {
+    "description": "A `face.correctives` entry with an empty `from` list multiplies nothing, so its target never moves.",
+    "message": "corrective `cheekSquintLeft` multiplies no shapes, so it never moves (name one or more in `from`, or remove it)",
+    "mode": "final",
+    "path": "/nodes/head/face/correctives/0/from",
+    "scene": "{\"nodes\": {\"head\": {\"face\": {\"correctives\": [{\"target\": \"cheekSquintLeft\", \"from\": []}]}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/head/face/correctives/0\"}"
   },
   "cut_between_frames": {
     "description": "A shot cut that doesn't land on a frame.",
@@ -977,5 +995,14 @@
     "scene": "{\"nodes\": {\"a\": {\"transform\": {\"scale\": [0, 1, 1]}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}",
     "severity": "warning",
     "suggested_fix": "use a small positive value such as 0.001 if you want to animate it in"
+  },
+  "zones_without_map": {
+    "description": "Skin `zones` have no `map`: without the T-zone, nose tip and lower lid masks their oil weights do nothing.",
+    "message": "skin `zones` need a `map` of the T-zone, nose tip and lower lids (or remove them)",
+    "mode": "final",
+    "path": "/materials/face/skin/zones",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"zones\": {}}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/face/skin/zones\"}"
   }
 }

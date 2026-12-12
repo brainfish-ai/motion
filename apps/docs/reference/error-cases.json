@@ -472,6 +472,11 @@
     "mode": "final",
     "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}], \"shapes\": {\"d\": {\"jawOpen\": 0.9}}}}}}"
   },
+  "corrective_without_sources": {
+    "description": "A `face.correctives` entry with an empty `from` list multiplies nothing, so its target never moves.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"head\": {\"face\": {\"correctives\": [{\"target\": \"cheekSquintLeft\", \"from\": []}]}}}}"
+  },
   "skin_ignored": {
     "description": "A material's `skin` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
     "mode": "final",
@@ -481,6 +486,16 @@
     "description": "Skin `wrinkles` have no `map`: without a normal map of the creases there is nothing to blend in.",
     "mode": "final",
     "scene": "{\"materials\": {\"face\": {\"skin\": {\"wrinkles\": {}}}}}"
+  },
+  "cavity_without_source": {
+    "description": "A skin `cavity` has neither a `map` nor a `from_occlusion` level, so nothing marks where the nostrils and creases are.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"cavity\": {}}}}}"
+  },
+  "zones_without_map": {
+    "description": "Skin `zones` have no `map`: without the T-zone, nose tip and lower lid masks their oil weights do nothing.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"zones\": {}}}}}"
   },
   "face_layers_conflict": {
     "description": "A material has more than one of `hair`, `eye`, `tear` and `skin`. It shades as the first of those, in that order, so the others do nothing.",
