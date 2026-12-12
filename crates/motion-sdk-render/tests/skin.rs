@@ -326,3 +326,71 @@ fn other_materials_shade_the_same_beside_skin() {
         "a plain normal-mapped material changed by {diff}"
     );
 }
+
+#[test]
+fn the_oil_lobe_tightens_the_highlight() {
+    let light = [-0.2, -0.2, -1.0];
+    let skin = |gloss_roughness: f32| {
+        let s =
+            json!({"gloss": 0.25, "gloss_roughness": gloss_roughness, "pores": {"strength": 0}});
+        ball(json!({"skin": s}), json!({}), light)
+    };
+    let Some(oily) = skin(0.12) else {
+        return;
+    };
+    let broad = skin(0.45).unwrap();
+    let (o, b) = (peak(&oily), peak(&broad));
+    assert!(o > b + 60, "oil {o} vs broad {b}");
+    // The oil lobe moves light into the highlight; the lit flank keeps
+    // its diffuse look.
+    let flank = |img: &Image| band(img, W / 4 + 2, W / 3 + 2);
+    let (fo, fb) = (flank(&oily), flank(&broad));
+    assert!((fo[0] / fb[0] - 1.0).abs() < 0.15, "{fo:?} vs {fb:?}");
+}
+
+#[test]
+fn the_oil_mask_keeps_the_sheen_to_oily_skin() {
+    let light = [-0.2, -0.2, -1.0];
+    let dry = json!({"dry": {"src": solid([0, 0, 0, 0])}});
+    let skin = |mask: f32| {
+        let s = json!({"gloss": 0.3, "gloss_roughness": 0.12, "gloss_mask": mask,
+            "regions": {"texture": "dry"}, "pores": {"strength": 0}});
+        ball(json!({"skin": s}), dry.clone(), light)
+    };
+    let Some(free) = skin(0.0) else {
+        return;
+    };
+    let masked = skin(1.0).unwrap();
+    assert!(
+        peak(&free) > peak(&masked) + 40,
+        "{} vs {}",
+        peak(&free),
+        peak(&masked)
+    );
+}
+
+#[test]
+fn thin_transmission_lights_ears_from_behind() {
+    let back = [0.0, 0.0, 1.0];
+    let ear = |k: f32| {
+        let s = json!({"thickness": 2, "translucency": 0, "thin_transmission": k, "pores": {"strength": 0}});
+        ball(json!({"skin": s}), json!({}), back)
+    };
+    let Some(none) = ear(0.0) else {
+        return;
+    };
+    let thin = ear(0.45).unwrap();
+    let (n, t) = (band(&none, W / 3, 2 * W / 3), band(&thin, W / 3, 2 * W / 3));
+    assert!(t[0] > n[0] * 1.5 + 100.0, "{n:?} -> {t:?}");
+    assert!(t[0] > t[2] * 1.5, "warm through the flesh: {t:?}");
+    // A cheek's worth of flesh lets none through.
+    let thick = |k: f32| {
+        let s = json!({"thickness": 30, "translucency": 0, "thin_transmission": k, "pores": {"strength": 0}});
+        ball(json!({"skin": s}), json!({}), back).unwrap()
+    };
+    let (a, b) = (
+        band(&thick(0.0), W / 3, 2 * W / 3),
+        band(&thick(0.45), W / 3, 2 * W / 3),
+    );
+    assert!((b[0] - a[0]).abs() < a[0] * 0.05 + 50.0, "{a:?} vs {b:?}");
+}

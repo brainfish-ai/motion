@@ -1099,6 +1099,44 @@ export interface ContactShadow {
 }
 
 /**
+ * The cornea: a clear, glossy layer over the whole eye.
+ */
+export interface Cornea {
+  /**
+   * Height of the cornea's dome over the iris, as a fraction of the
+   * iris radius, for eyeballs modelled as plain spheres (0 when the
+   * mesh already bulges).
+   *
+   * Range: min 0, max 1.
+   * @default 0.25
+   */
+  bulge?: number;
+  /**
+   * Index of refraction (1.376 for a human cornea): its reflectance
+   * and how much it bends the view of the iris.
+   *
+   * Range: min 1, max 2.
+   * @default 1.376
+   */
+  ior?: number;
+  /**
+   * Angular size of the lights the cornea mirrors (radians across):
+   * studio softboxes read as broad catchlights instead of pinpricks.
+   *
+   * Range: min 0, max 1.
+   * @default 0.12
+   */
+  light_size?: number;
+  /**
+   * Roughness of the wet surface, 0.02–0.04 for crisp catchlights.
+   *
+   * Range: min 0.01, max 0.5.
+   * @default 0.03
+   */
+  roughness?: number;
+}
+
+/**
  * A number counting from `from` to `to`.
  */
 export interface Counter {
@@ -1455,6 +1493,33 @@ export interface ExportTarget {
    * Integer.
    */
   width?: number | null;
+}
+
+/**
+ * An eyeball (`materials.<id>.eye`): the material's colour map is the
+ * sclera and iris as painted; the iris disc (`iris.center`, `iris.radius`
+ * in the mesh's UVs) is seen through a clear cornea, so it shifts with
+ * the view (parallax), is lit from the side opposite the light, and fades
+ * into the white through a soft limbal ring. Every field has a default,
+ * so `"eye": {}` already shades a centred iris.
+ */
+export interface EyeMaterial {
+  /**
+   * The clear, wet dome over the iris (and the tear film over the
+   * white).
+   * @default {"bulge": 0.25, "ior": 1.376, "light_size": 0.12, "roughness": 0.03}
+   */
+  cornea?: Cornea;
+  /**
+   * The iris, where it sits in the UVs and how deep.
+   * @default {"center": [0.5, 0.5], "concavity": 0.5, "depth": 0.1, "limbus": 0.15, "limbus_darkness": 0.4, "radius": 0.15}
+   */
+  iris?: Iris;
+  /**
+   * Shade from the lids and lashes.
+   * @default {"from": 0, "lower": 0.1, "occlusion": 0.3, "to": 0.5}
+   */
+  lid?: LidShade;
 }
 
 /**
@@ -2020,6 +2085,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   rounded_box: {
     /**
@@ -2043,6 +2109,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   sphere: {
     /**
@@ -2068,6 +2135,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   plane: {
     /**
@@ -2087,6 +2155,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   cylinder: {
     /**
@@ -2118,6 +2187,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   cone: {
     /**
@@ -2149,6 +2219,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   capsule: {
     /**
@@ -2172,6 +2243,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   torus: {
     /**
@@ -2195,6 +2267,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   torus_knot: {
     /**
@@ -2230,6 +2303,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   icosahedron: {
     /**
@@ -2257,6 +2331,7 @@ export type Geometry = {
   terrain?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   /**
    * Seeded noise heightfield on the XZ plane: rolling ground, or ridged
@@ -2276,6 +2351,7 @@ export type Geometry = {
   icosahedron?: never;
   shape?: never;
   model?: never;
+  hair?: never;
 } | {
   /**
    * A flat 2D vector shape in the XY plane (rect, circle, ellipse,
@@ -2295,6 +2371,7 @@ export type Geometry = {
   icosahedron?: never;
   terrain?: never;
   model?: never;
+  hair?: never;
 } | {
   /**
    * A glTF 2.0 model (`.glb`, or `.gltf` with embedded buffers). Nothing
@@ -2313,6 +2390,27 @@ export type Geometry = {
   icosahedron?: never;
   terrain?: never;
   shape?: never;
+  hair?: never;
+} | {
+  /**
+   * Strand hair: curves (root first) drawn as tapered ribbons facing the
+   * camera, for scalp hair, baby hair, flyaways, brows and lashes. Shade
+   * it with a material that has `hair`. Native renders.
+   */
+  hair: HairGeometry;
+  box?: never;
+  rounded_box?: never;
+  sphere?: never;
+  plane?: never;
+  cylinder?: never;
+  cone?: never;
+  capsule?: never;
+  torus?: never;
+  torus_knot?: never;
+  icosahedron?: never;
+  terrain?: never;
+  shape?: never;
+  model?: never;
 };
 
 /**
@@ -2433,6 +2531,210 @@ export interface Ground {
    * World height of the floor.
    */
   y: number;
+}
+
+/**
+ * The UV axis along a hair card's strands, root to tip.
+ *
+ * - `"u"`: Along +U.
+ * - `"v"`: Along +V (glTF's down the texture).
+ */
+export type HairFlow = "u" | "v";
+
+/**
+ * A groom (`{"hair": {...}}` geometry): strands as polylines, root first,
+ * in the node's space (metres), smoothed into Catmull-Rom curves and drawn
+ * as tapered ribbons that face the camera. Shade it with a material that
+ * has `hair`. Inline `strands` and a binary `data` groom add up.
+ */
+export interface HairGeometry {
+  /**
+   * A binary groom (`data:application/octet-stream;base64,...`) in the
+   * `MHG1` layout (see [`encode_groom`]); `groomData` in
+   * `@motion-sdk/scene/kits` writes it.
+   */
+  data?: string | null;
+  /**
+   * Radius of a strand at its root, in metres (scalp hair 0.00003–
+   * 0.00005, baby hair 0.00002, lashes 0.00005).
+   *
+   * Range: min 0.000001, max 0.01.
+   * @default 0.00004
+   */
+  radius?: number;
+  /**
+   * Seed of the per-strand variation.
+   *
+   * Range: min 0.
+   * Integer.
+   * @default 0
+   */
+  seed?: number;
+  /**
+   * Smoothing steps between points, 0..8 (Catmull-Rom).
+   *
+   * Range: min 0, max 8.
+   * Integer.
+   * @default 2
+   */
+  smooth?: number;
+  /**
+   * The strands, each at least two points.
+   */
+  strands?: HairStrand[];
+  /**
+   * Radius at the tip as a fraction of the root's, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.2
+   */
+  tip?: number;
+}
+
+/**
+ * Hair fibre shading (`materials.<id>.hair`). Colour comes from melanin,
+ * as in real hair, so one number moves it from platinum to black. Strand
+ * geometry and alpha-mapped hair cards both use it; cards take the strand
+ * direction from their UVs (`flow`). The material's `color` and its
+ * map's colour are not used: the map's alpha (times `opacity`) is the
+ * card's coverage. Every field has a default, so `"hair": {}` is warm
+ * brown hair.
+ */
+export interface HairMaterial {
+  /**
+   * Tint for dyed hair, multiplying the fibre's colour.
+   * @default "#ffffff"
+   */
+  dye?: Color;
+  /**
+   * The UV axis that runs root to tip on hair cards.
+   * @default "v"
+   */
+  flow?: HairFlow;
+  /**
+   * Index of refraction of the fibre (keratin is 1.55).
+   *
+   * Range: min 1.2, max 2.
+   * @default 1.55
+   */
+  ior?: number;
+  /**
+   * Random melanin change per strand, 0..0.5 (0.15 is ±15%).
+   *
+   * Range: min 0, max 0.5.
+   * @default 0.15
+   */
+  jitter?: number;
+  /**
+   * Melanin, 0 (white) to 1 (black). 0.65–0.72 is warm brown, 0.3 dark
+   * blond, 0.9 near black.
+   *
+   * Range: min 0, max 1.
+   * @default 0.68
+   */
+  melanin?: number;
+  /**
+   * Narrowest a strand is drawn, in pixels, 0.25..4. Finer strands are
+   * drawn this wide and faded to their true coverage, so they never
+   * break into dashes.
+   *
+   * Range: min 0.25, max 4.
+   * @default 1
+   */
+  min_width?: number;
+  /**
+   * How far round the fibre the highlights spread, 0.1..1.
+   *
+   * Range: min 0.1, max 1.
+   * @default 0.5
+   */
+  radial_roughness?: number;
+  /**
+   * How much of the melanin is red (pheomelanin), 0..1: 0.35–0.45 for
+   * warm brown, 0.9 for ginger.
+   *
+   * Range: min 0, max 1.
+   * @default 0.4
+   */
+  redness?: number;
+  /**
+   * Roughness of the primary highlight along the strand, 0.05..1
+   * (0.28–0.35 for healthy hair). The transmitted light is half as
+   * rough.
+   *
+   * Range: min 0.05, max 1.
+   * @default 0.3
+   */
+  roughness?: number;
+  /**
+   * Light scattered between many fibres, 0..2: the soft, warm fill that
+   * keeps thick hair from going flat and dark.
+   *
+   * Range: min 0, max 2.
+   * @default 1
+   */
+  scatter?: number;
+  /**
+   * Roughness of the coloured secondary highlight (default twice
+   * `roughness`, capped at 1).
+   *
+   * Range: min 0.05, max 1.
+   */
+  secondary_roughness?: number | null;
+  /**
+   * Strength of the groom's shadows on itself, 0..2: light dims as it
+   * passes through the strands toward each light (strand geometry).
+   *
+   * Range: min 0, max 2.
+   * @default 1
+   */
+  self_shadow?: number;
+  /**
+   * Tilt of the cuticle scales in degrees (negative: toward the tip),
+   * -15..15. It shifts the primary highlight toward the root and the
+   * secondary one toward the tip.
+   *
+   * Range: min -15, max 15.
+   * @default -6
+   */
+  shift?: number;
+  /**
+   * Melanin at the tips (default the root's): lower for sun-lightened
+   * ends.
+   *
+   * Range: min 0, max 1.
+   */
+  tip_melanin?: number | null;
+  /**
+   * Roughness at the tips (default the root's): higher for weathered
+   * ends.
+   *
+   * Range: min 0.05, max 1.
+   */
+  tip_roughness?: number | null;
+}
+
+/**
+ * One strand: points root first, with optional overrides.
+ */
+export interface HairStrand {
+  /**
+   * Melanin of this strand (default the material's, with its jitter):
+   * grey hairs, lighter baby hair.
+   *
+   * Range: min 0, max 1.
+   */
+  melanin?: number | null;
+  /**
+   * Points from root to tip (node space, metres).
+   */
+  points: Vec3[];
+  /**
+   * Root radius of this strand (default the groom's `radius`).
+   *
+   * Range: min 0.000001, max 0.01.
+   */
+  radius?: number | null;
 }
 
 /**
@@ -2797,6 +3099,56 @@ export type Instances = {
 };
 
 /**
+ * The iris disc in the eyeball's UVs.
+ */
+export interface Iris {
+  /**
+   * Centre of the iris in the mesh's UVs.
+   * @default [0.5, 0.5]
+   */
+  center?: Vec2;
+  /**
+   * How much the iris dishes in, 0..1: light entering the cornea
+   * brightens the side of the iris away from the light.
+   *
+   * Range: min 0, max 1.
+   * @default 0.5
+   */
+  concavity?: number;
+  /**
+   * How far the iris sits behind the cornea, in the same UV units:
+   * the parallax as the view or the eye turns. 0.08–0.12 suits an iris
+   * of radius 0.15.
+   *
+   * Range: min 0, max 0.5.
+   * @default 0.1
+   */
+  depth?: number;
+  /**
+   * Width of the limbal ring, as a fraction of the iris radius: the
+   * iris fades into the white over it.
+   *
+   * Range: min 0, max 0.5.
+   * @default 0.15
+   */
+  limbus?: number;
+  /**
+   * How dark the limbal ring is, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.4
+   */
+  limbus_darkness?: number;
+  /**
+   * Radius of the iris (out to the limbus) in UV units.
+   *
+   * Range: min 0.01, max 0.5.
+   * @default 0.15
+   */
+  radius?: number;
+}
+
+/**
  * A bone that turns as the jaw opens.
  */
 export interface Jaw {
@@ -2972,6 +3324,45 @@ export interface Lamp {
    * @default 0.4
    */
   penumbra?: number;
+}
+
+/**
+ * Soft shade over the eyeball from the upper lid and lashes (and a little
+ * from the lower lid). It follows the height of the eyeball's surface
+ * along the world's up axis (the up component of its normal), so it stays
+ * put while the eye turns.
+ */
+export interface LidShade {
+  /**
+   * Height on the eyeball where the shade starts (-1 its bottom, 0 the
+   * centre of an iris looking ahead, 1 its top).
+   *
+   * Range: min -1, max 1.
+   * @default 0
+   */
+  from?: number;
+  /**
+   * The lower lid's lighter shade, 0..0.8.
+   *
+   * Range: min 0, max 0.8.
+   * @default 0.1
+   */
+  lower?: number;
+  /**
+   * How much the upper lid darkens the eye under it, 0..0.8 (0.25–0.35
+   * is natural). Multiplies the light, so it never clips to black.
+   *
+   * Range: min 0, max 0.8.
+   * @default 0.3
+   */
+  occlusion?: number;
+  /**
+   * Height where the shade is full.
+   *
+   * Range: min -1, max 1.
+   * @default 0.5
+   */
+  to?: number;
 }
 
 /**
@@ -3356,6 +3747,14 @@ export interface Material {
    */
   alpha_map?: TextureMap | null;
   /**
+   * Soft cut-out edges: like `alpha_cutoff` (which sets where the edge
+   * sits, default 0.5) but feathered across a pixel through MSAA
+   * coverage, or a stable dither without MSAA, so hair cards, lashes and
+   * brows meet the skin without stair steps or dark fringes. Still
+   * depth-written and unsorted. Native renders.
+   */
+  alpha_to_coverage?: boolean | null;
+  /**
    * Number of light bands for `toon` shading (2-8, default 3).
    *
    * Range: min 2, max 8.
@@ -3408,6 +3807,12 @@ export interface Material {
    */
   emissive_map?: TextureMap | null;
   /**
+   * An eyeball: a glossy cornea over a recessed iris seen through it
+   * (parallax, light on the far side of the iris), a soft limbal ring
+   * and the upper lid's shade (see `EyeMaterial`). Native renders.
+   */
+  eye?: EyeMaterial | null;
+  /**
    * A built-in surface (`{"brick": {}}`, stucco, stone, planks, bark,
    * asphalt, snow, grass, water): generated colour, normal and
    * roughness maps tiled in world metres (maps set here win over the
@@ -3420,6 +3825,13 @@ export interface Material {
    * Needs `emissive`. Film builds.
    */
   glow?: Glow | null;
+  /**
+   * Hair fibre shading from melanin, with the primary, transmitted and
+   * secondary highlights and light scattered between fibres (see
+   * `HairMaterial`). For `hair` strand geometry and hair cards; drawn
+   * with soft, sorted-free edges (`alpha_to_coverage`). Native renders.
+   */
+  hair?: HairMaterial | null;
   /**
    * Index of refraction used with transmission.
    *
@@ -3549,6 +3961,12 @@ export interface Material {
    * (gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams.
    */
   surface?: Surface | null;
+  /**
+   * A wet film with only a sharp reflection, faded at its edges and
+   * casting no shadow: the tear line along the lower lid (see
+   * `TearFilm`). Native renders.
+   */
+  tear?: TearFilm | null;
   /**
    * Glass-like light transmission, 0..1.
    *
@@ -5942,12 +6360,29 @@ export interface SkinMaterial {
   color?: Color;
   /**
    * Weight of a second, sharper highlight (the skin's oil film) over the
-   * broad one, 0..1.
+   * broad one, 0..1 (0.15–0.3 is natural skin sheen).
    *
    * Range: min 0, max 1.
    * @default 0.25
    */
   gloss?: number;
+  /**
+   * How much the oily areas (`regions` green) drive the oil highlight,
+   * 0..1: at 1 it shows only on the forehead, nose, cheekbones and chin
+   * the map marks; at 0 everywhere alike.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  gloss_mask?: number;
+  /**
+   * Roughness of that oil highlight, 0.05..0.6 (0.12–0.18 for sebum
+   * sheen). Without it the oil lobe is a third as rough as the broad
+   * one, wherever that is.
+   *
+   * Range: min 0.05, max 0.6.
+   */
+  gloss_roughness?: number | null;
   /**
    * The lips (`regions` red).
    * @default {"angle": 0, "crease_scale": 900, "creases": 0.5, "edge": 0.5, "roughness": 0.32, "wet": 0.6}
@@ -6017,6 +6452,16 @@ export interface SkinMaterial {
    * @default 20
    */
   thickness?: number;
+  /**
+   * Light passing straight through thin parts (ear cartilage, nostril
+   * wings, eyelids), 0..1 (0.35–0.5 for ears): the side away from a
+   * light, and the studio behind, glow warm through flesh thinner than
+   * a few millimetres (`shape` red and `thickness`).
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  thin_transmission?: number;
   /**
    * Light passing through thin parts (ears, nostrils, fingers) from
    * behind, 0..1.
@@ -7042,6 +7487,36 @@ export interface Swap {
    * The strings, in order (the first shows from `start`).
    */
   words: string[];
+}
+
+/**
+ * The wet strip along the lower lid where it meets the eye (the tear
+ * meniscus), or any thin wet layer (`materials.<id>.tear`): only a sharp
+ * reflection, faded toward the strip's edges, with no colour of its own.
+ * It never casts a shadow, so no dark outline falls on the white.
+ */
+export interface TearFilm {
+  /**
+   * Reflectance facing the camera, about 0.035.
+   *
+   * Range: min 0, max 0.2.
+   * @default 0.035
+   */
+  f0?: number;
+  /**
+   * Fade toward both edges of the strip across its UV `v`, 0..0.5.
+   *
+   * Range: min 0, max 0.5.
+   * @default 0.35
+   */
+  fade?: number;
+  /**
+   * Roughness of the film, about 0.03.
+   *
+   * Range: min 0.01, max 0.5.
+   * @default 0.03
+   */
+  roughness?: number;
 }
 
 /**

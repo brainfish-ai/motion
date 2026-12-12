@@ -240,6 +240,13 @@ fn inst_model(v: VsIn) -> mat4x4<f32> {
 @vertex
 fn vs_mesh(v: VsIn) -> VsOut {
     let model = inst_model(v);
+    // #if face
+    /*#if hair*/
+    if (abs(v.tangent.w) > 1.5) {
+        return hair_vs(v, model);
+    }
+    /*#endif*/
+    // #endif
     let world = model * vec4<f32>(v.position, 1.0);
     // Inverse-transpose for TRS without shear: divide by squared axis scale.
     let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
@@ -311,6 +318,13 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
         // Not a caster: collapse outside the clip volume.
         return vec4<f32>(2.0, 2.0, 2.0, 1.0);
     }
+    // #if face
+    /*#if hair*/
+    if (abs(v.tangent.w) > 1.5) {
+        return frame.shadow_mat * vec4<f32>(hair_shadow_vs(v, inst_model(v)).xyz, 1.0);
+    }
+    /*#endif*/
+    // #endif
     return frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
 }
 
@@ -330,6 +344,15 @@ fn vs_shadow_mask(v: VsIn) -> ShadowCut {
     }
     out.uv = v.uv;
     out.params = vec4<f32>(v.params.x, v.tint.a, 0.0, 0.0);
+    // #if face
+    /*#if hair*/
+    if (abs(v.tangent.w) > 1.5 && (u32(v.params.w + 0.5) & 1u) != 0u) {
+        let h = hair_shadow_vs(v, inst_model(v));
+        out.clip = frame.shadow_mat * vec4<f32>(h.xyz, 1.0);
+        out.params.z = h.w;
+    }
+    /*#endif*/
+    // #endif
     return out;
 }
 
@@ -337,12 +360,32 @@ fn vs_shadow_mask(v: VsIn) -> ShadowCut {
 fn fs_shadow_mask(in: ShadowCut) {
     let mat = materials.m[u32(in.params.x + 0.5)];
     let a = sample_map(mat.tex.x, in.uv, dpdx(in.uv), dpdy(in.uv), 0.0).a * sample_map(alpha_slot(mat.tex.w), in.uv, dpdx(in.uv), dpdy(in.uv), 0.0).r;
+    // #if face
+    /*#if coverage*/
+    // Soft cut-outs and strands cast a dithered shadow as dense as their
+    // coverage; the shadow's filtering smooths it.
+    let sa = mat.base.a * in.params.y * a;
+    let sw = fwidth(sa);
+    if (mat.tex.z > 3.5) {
+        let k = select(1.0, in.params.z, in.params.z > 0.0);
+        if (soft_alpha(sa, sw, mat.tex.z) * k <= soft_dither(in.clip.xy)) {
+            discard;
+        }
+        return;
+    }
+    /*#endif*/
+    // #endif
     cut(mat.tex.z, mat.base.a * in.params.y * a);
 }
 
 // Alpha mode (material tex.z): 0 normal, 1 additive, 2 + t a cut-out at
 // threshold t, which drops pixels below t and draws the rest opaque.
 fn cut(z: f32, a: f32) -> f32 {
+    // #if face
+    if (z > 3.5) {
+        return a;
+    }
+    // #endif
     if (z > 1.5) {
         if (a < z - 2.0) {
             discard;
@@ -356,6 +399,35 @@ fn cut(z: f32, a: f32) -> f32 {
 fn coverage(z: f32) -> f32 {
     return select(1.0 - z, 1.0, z > 1.5);
 }
+
+// #if face
+/*#if coverage*/
+// Soft cut-out (z = 4 + threshold): alpha `a` turned into coverage across
+// about a pixel at the threshold (`w` is its screen derivative), so the
+// edge is as soft as the map is sharp at this distance.
+fn soft_alpha(a: f32, w: f32, z: f32) -> f32 {
+    return clamp((a - (z - 4.0)) / max(w, 1e-4) + 0.5, 0.0, 1.0);
+}
+
+// A stable per-pixel threshold (interleaved gradient noise).
+fn soft_dither(p: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(floor(p), vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// Output of a soft cut-out: unblended colour with its coverage as alpha
+// (the pipeline turns it into MSAA samples), or without MSAA a dither.
+fn soft_out(rgb: vec3<f32>, a: f32, w: f32, z: f32, pix: vec2<f32>, k: f32) -> vec4<f32> {
+    let c = soft_alpha(a, w, z) * k;
+    if (frame.style.w < 1.5) {
+        if (c <= soft_dither(pix)) {
+            discard;
+        }
+        return vec4<f32>(rgb, 1.0);
+    }
+    return vec4<f32>(rgb, c);
+}
+/*#endif*/
+// #endif
 
 // #if cascades
 fn cascade_mat(k: u32) -> mat4x4<f32> {
@@ -767,6 +839,12 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     // Baked ambient occlusion (red channel, glTF convention) on uv1: dims
     // only indirect light (environment and ambient), like three.js aoMap.
     let ao = sample_map(occlusion_slot(mat.tex.w), in.uv1, duv1_dx, duv1_dy, in.params.w).r;
+    // #if face
+    /*#if coverage*/
+    let cov_a = clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0);
+    let cov_w = fwidth(cov_a);
+    /*#endif*/
+    // #endif
     var base = mat.base.rgb;
     if (in.params.z > 0.5) {
         base = in.tint.rgb;
@@ -788,12 +866,38 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let c = base + emissive * EMISSIVE_SCALE;
         return vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
     }
+    // #if face
+    /*#if hair*/
+    if (face_kind(u32(in.params.x + 0.5)) == 3u) {
+        let hc = hair_shade(u32(in.params.x + 0.5), in, front, dp_dx, dp_dy, duv_dx, duv_dy, ao);
+        return soft_out(apply_fog(hc.rgb + emissive * EMISSIVE_SCALE, 1.0, in.world_pos), cov_a, cov_w, mat.tex.z, in.clip.xy, hc.a);
+    }
+    /*#endif*/
+    /*#if eye*/
+    if (face_kind(u32(in.params.x + 0.5)) == 1u) {
+        let base_k = select(mat.base.rgb * in.tint.rgb, in.tint.rgb, in.params.z > 0.5);
+        let receives_eye = (u32(in.params.w + 0.5) & 2u) != 0u;
+        let ec = eye_shade(u32(in.params.x + 0.5), mat.tex.x, base_k, in.uv, duv_dx, duv_dy, in.params.w, in.world_pos, in.normal, front, dp_dx, dp_dy, ao, receives_eye);
+        return vec4<f32>(apply_fog(ec + emissive * EMISSIVE_SCALE, 1.0, in.world_pos), coverage(mat.tex.z));
+    }
+    /*#endif*/
+    // #endif
 
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
     var n = normalize(in.normal);
     if (!front) {
         n = -n;
     }
+    // #if face
+    /*#if hair*/
+    // A strand under a material without `hair`: lit as a ribbon facing
+    // the viewer.
+    if (in.tangent.w > 1.5) {
+        let st = normalize(in.tangent.xyz);
+        n = normalize(v - st * dot(v, st) + vec3<f32>(0.0, 1e-5, 0.0));
+    }
+    /*#endif*/
+    // #endif
     let is_water = mat.water.x >= 0.0;
     // Lines between /*#if x*/ and /*#endif*/ are kept only when the scene
     // uses that feature (see `MeshPass::specialize`): a software rasterizer
@@ -921,7 +1025,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         if (sk.on && la.w > 0.0) {
             let sh = select(1.0, shadow, i == shadow_light);
             let ra = li.color.rgb * la.w * light_scale;
-            let lit = skin_diffuse(sk, n, l, sh) * diffuse_color * (vec3<f32>(1.0) - f0 * spec_w) / PI;
+            let lit = (skin_diffuse(sk, n, l, sh) + skin_thin_light(sk, sk_i, l, sh)) * diffuse_color * (vec3<f32>(1.0) - f0 * spec_w) / PI;
             direct = direct + (lit + skin_through(sk, sk_i, l, v, diffuse_color)) * ra;
             spec_sum = spec_sum + skin_wet(sk, n, v, l) * ra * sh;
         }
@@ -1023,6 +1127,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#if skin*/
     if (sk.on) {
         spec_sum = spec_sum + skin_wet_env(sk, n, v) * env_k * ao;
+        color = color + skin_thin_env(sk, sk_i) * diffuse_color * env_k * ao;
         // The mouth's inside, darker the deeper it goes.
         color = color * sk.occ;
         spec_sum = spec_sum * sk.occ;
@@ -1055,6 +1160,13 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         color = color + emissive * unpack_hi(mat.water.w) * 4.0 * rim * EMISSIVE_SCALE;
     }
 // #endif
+    // #if face
+    /*#if eye*/
+    if (face_kind(u32(in.params.x + 0.5)) == 2u) {
+        spec_sum = spec_sum * eye_tear_fade(u32(in.params.x + 0.5), in.uv);
+    }
+    /*#endif*/
+    // #endif
     // Premultiplied output; bright reflections count as coverage so glass
     // highlights survive compositing over any background.
     var premul = color * alpha + spec_sum;
@@ -1074,5 +1186,18 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#endif*/
 
     premul = apply_fog(premul, alpha, in.world_pos);
+    // #if face
+    /*#if coverage*/
+    if (mat.tex.z > 3.5) {
+        var soft_k = 1.0;
+        /*#if hair*/
+        if (in.tangent.w > 1.5) {
+            soft_k = in.uv1.x;
+        }
+        /*#endif*/
+        return soft_out(apply_fog(color + spec_sum, 1.0, in.world_pos), cov_a, cov_w, mat.tex.z, in.clip.xy, soft_k);
+    }
+    /*#endif*/
+    // #endif
     return vec4<f32>(premul, alpha * coverage(mat.tex.z));
 }

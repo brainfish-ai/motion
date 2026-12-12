@@ -143,6 +143,24 @@
     "severity": "error",
     "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/head/parent\",\"value\":\"neck\"}"
   },
+  "face_layer_ignored": {
+    "description": "A material's `eye`, `tear` or `hair` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "message": "`eye` only shades lit, physically based materials; this one is unlit",
+    "mode": "final",
+    "path": "/materials/m/eye",
+    "scene": "{\"materials\": {\"m\": {\"unlit\": true, \"eye\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/m/eye\"}"
+  },
+  "face_layers_conflict": {
+    "description": "A material has more than one of `hair`, `eye`, `tear` and `skin`. It shades as the first of those, in that order, so the others do nothing.",
+    "message": "`skin` has no effect beside `eye`: a material shades as one of hair, eye, tear or skin",
+    "mode": "final",
+    "path": "/materials/m/skin",
+    "scene": "{\"materials\": {\"m\": {\"eye\": {}, \"skin\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/m/skin\"}"
+  },
   "fill_empty": {
     "description": "A flood `fill` block whose `to` corner isn't past `from` on both axes, so it holds no water.",
     "message": "a fill block needs `to` past `from` on both axes",
@@ -169,6 +187,24 @@
     "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}",
     "severity": "warning",
     "suggested_fix": "{\"op\":\"add\",\"path\":\"/materials/heart/emissive\",\"value\":\"#ff4d6d\"} and {\"op\":\"add\",\"path\":\"/materials/heart/emissive_intensity\",\"value\":2}"
+  },
+  "groom_bad_data": {
+    "description": "A `hair` groom's `data` is not a base64 `data:` URI holding an `MHG1` groom, or the groom is cut short or too large.",
+    "message": "groom data does not start with MHG1",
+    "mode": "final",
+    "path": "/nodes/scalp/mesh/geometry/hair/data",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"scalp\": {\"mesh\": {\"geometry\": {\"hair\": {\"data\": \"data:application/octet-stream;base64,AAAA\"}}, \"material\": \"m\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/scalp/mesh/geometry/hair/data\"}"
+  },
+  "groom_short_strand": {
+    "description": "A `hair` strand with fewer than two points draws nothing.",
+    "message": "strand 0 has 1 point(s); a strand needs at least 2",
+    "mode": "final",
+    "path": "/nodes/brow/mesh/geometry/hair/strands/0/points",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"brow\": {\"mesh\": {\"geometry\": {\"hair\": {\"strands\": [{\"points\": [[0, 0, 0]]}]}}, \"material\": \"m\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/brow/mesh/geometry/hair/strands/0\"}"
   },
   "ik_chain_too_long": {
     "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
@@ -827,7 +863,7 @@
   },
   "unknown_variant": {
     "description": "A variant or preset name that doesn't exist.",
-    "message": "unknown variant `sphre`, expected one of `box`, `rounded_box`, `sphere`, `plane`, `cylinder`, `cone`, `capsule`, `torus`, `torus_knot`, `icosahedron`, `terrain`, `shape`, `model`",
+    "message": "unknown variant `sphre`, expected one of `box`, `rounded_box`, `sphere`, `plane`, `cylinder`, `cone`, `capsule`, `torus`, `torus_knot`, `icosahedron`, `terrain`, `shape`, `model`, `hair`",
     "mode": "final",
     "path": "/nodes/orb/mesh/geometry",
     "scene": "{\"nodes\": {\"orb\": {\"mesh\": {\"geometry\": {\"sphre\": {}}}}}}",

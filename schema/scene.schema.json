@@ -1524,6 +1524,45 @@
       },
       "type": "object"
     },
+    "Cornea": {
+      "additionalProperties": false,
+      "description": "The cornea: a clear, glossy layer over the whole eye.",
+      "properties": {
+        "bulge": {
+          "default": 0.25,
+          "description": "Height of the cornea's dome over the iris, as a fraction of the\niris radius, for eyeballs modelled as plain spheres (0 when the\nmesh already bulges).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ior": {
+          "default": 1.3760000467300415,
+          "description": "Index of refraction (1.376 for a human cornea): its reflectance\nand how much it bends the view of the iris.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "light_size": {
+          "default": 0.11999999731779099,
+          "description": "Angular size of the lights the cornea mirrors (radians across):\nstudio softboxes read as broad catchlights instead of pinpricks.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "roughness": {
+          "default": 0.029999999329447746,
+          "description": "Roughness of the wet surface, 0.02–0.04 for crisp catchlights.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.01,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Counter": {
       "additionalProperties": false,
       "description": "A number counting from `from` to `to`.",
@@ -2216,6 +2255,48 @@
             "integer",
             "null"
           ]
+        }
+      },
+      "type": "object"
+    },
+    "EyeMaterial": {
+      "additionalProperties": false,
+      "description": "An eyeball (`materials.<id>.eye`): the material's colour map is the\nsclera and iris as painted; the iris disc (`iris.center`, `iris.radius`\nin the mesh's UVs) is seen through a clear cornea, so it shifts with\nthe view (parallax), is lit from the side opposite the light, and fades\ninto the white through a soft limbal ring. Every field has a default,\nso `\"eye\": {}` already shades a centred iris.",
+      "properties": {
+        "cornea": {
+          "$ref": "#/$defs/Cornea",
+          "default": {
+            "bulge": 0.25,
+            "ior": 1.3760000467300415,
+            "light_size": 0.11999999731779099,
+            "roughness": 0.029999999329447746
+          },
+          "description": "The clear, wet dome over the iris (and the tear film over the\nwhite)."
+        },
+        "iris": {
+          "$ref": "#/$defs/Iris",
+          "default": {
+            "center": [
+              0.5,
+              0.5
+            ],
+            "concavity": 0.5,
+            "depth": 0.10000000149011612,
+            "limbus": 0.15000000596046448,
+            "limbus_darkness": 0.4000000059604645,
+            "radius": 0.15000000596046448
+          },
+          "description": "The iris, where it sits in the UVs and how deep."
+        },
+        "lid": {
+          "$ref": "#/$defs/LidShade",
+          "default": {
+            "from": 0.0,
+            "lower": 0.10000000149011612,
+            "occlusion": 0.30000001192092896,
+            "to": 0.5
+          },
+          "description": "Shade from the lids and lashes."
         }
       },
       "type": "object"
@@ -3291,6 +3372,19 @@
             "model"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Strand hair: curves (root first) drawn as tapered ribbons facing the\ncamera, for scalp hair, baby hair, flyaways, brows and lashes. Shade\nit with a material that has `hair`. Native renders.",
+          "properties": {
+            "hair": {
+              "$ref": "#/$defs/HairGeometry"
+            }
+          },
+          "required": [
+            "hair"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3447,6 +3541,243 @@
       },
       "required": [
         "y"
+      ],
+      "type": "object"
+    },
+    "HairFlow": {
+      "description": "The UV axis along a hair card's strands, root to tip.",
+      "oneOf": [
+        {
+          "const": "u",
+          "description": "Along +U.",
+          "type": "string"
+        },
+        {
+          "const": "v",
+          "description": "Along +V (glTF's down the texture).",
+          "type": "string"
+        }
+      ]
+    },
+    "HairGeometry": {
+      "additionalProperties": false,
+      "description": "A groom (`{\"hair\": {...}}` geometry): strands as polylines, root first,\nin the node's space (metres), smoothed into Catmull-Rom curves and drawn\nas tapered ribbons that face the camera. Shade it with a material that\nhas `hair`. Inline `strands` and a binary `data` groom add up.",
+      "properties": {
+        "data": {
+          "description": "A binary groom (`data:application/octet-stream;base64,...`) in the\n`MHG1` layout (see [`encode_groom`]); `groomData` in\n`@motion-sdk/scene/kits` writes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "radius": {
+          "default": 0.000039999998989515007,
+          "description": "Radius of a strand at its root, in metres (scalp hair 0.00003–\n0.00005, baby hair 0.00002, lashes 0.00005).",
+          "format": "float",
+          "maximum": 0.01,
+          "minimum": 1e-6,
+          "type": "number"
+        },
+        "seed": {
+          "default": 0,
+          "description": "Seed of the per-strand variation.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "smooth": {
+          "default": 2,
+          "description": "Smoothing steps between points, 0..8 (Catmull-Rom).",
+          "format": "uint32",
+          "maximum": 8,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "strands": {
+          "description": "The strands, each at least two points.",
+          "items": {
+            "$ref": "#/$defs/HairStrand"
+          },
+          "type": "array"
+        },
+        "tip": {
+          "default": 0.20000000298023224,
+          "description": "Radius at the tip as a fraction of the root's, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "HairMaterial": {
+      "additionalProperties": false,
+      "description": "Hair fibre shading (`materials.<id>.hair`). Colour comes from melanin,\nas in real hair, so one number moves it from platinum to black. Strand\ngeometry and alpha-mapped hair cards both use it; cards take the strand\ndirection from their UVs (`flow`). The material's `color` and its\nmap's colour are not used: the map's alpha (times `opacity`) is the\ncard's coverage. Every field has a default, so `\"hair\": {}` is warm\nbrown hair.",
+      "properties": {
+        "dye": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffffff",
+          "description": "Tint for dyed hair, multiplying the fibre's colour."
+        },
+        "flow": {
+          "$ref": "#/$defs/HairFlow",
+          "default": "v",
+          "description": "The UV axis that runs root to tip on hair cards."
+        },
+        "ior": {
+          "default": 1.5499999523162842,
+          "description": "Index of refraction of the fibre (keratin is 1.55).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 1.2,
+          "type": "number"
+        },
+        "jitter": {
+          "default": 0.15000000596046448,
+          "description": "Random melanin change per strand, 0..0.5 (0.15 is ±15%).",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "melanin": {
+          "default": 0.6800000071525574,
+          "description": "Melanin, 0 (white) to 1 (black). 0.65–0.72 is warm brown, 0.3 dark\nblond, 0.9 near black.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_width": {
+          "default": 1.0,
+          "description": "Narrowest a strand is drawn, in pixels, 0.25..4. Finer strands are\ndrawn this wide and faded to their true coverage, so they never\nbreak into dashes.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.25,
+          "type": "number"
+        },
+        "radial_roughness": {
+          "default": 0.5,
+          "description": "How far round the fibre the highlights spread, 0.1..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "redness": {
+          "default": 0.4000000059604645,
+          "description": "How much of the melanin is red (pheomelanin), 0..1: 0.35–0.45 for\nwarm brown, 0.9 for ginger.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "roughness": {
+          "default": 0.30000001192092896,
+          "description": "Roughness of the primary highlight along the strand, 0.05..1\n(0.28–0.35 for healthy hair). The transmitted light is half as\nrough.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "scatter": {
+          "default": 1.0,
+          "description": "Light scattered between many fibres, 0..2: the soft, warm fill that\nkeeps thick hair from going flat and dark.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "secondary_roughness": {
+          "description": "Roughness of the coloured secondary highlight (default twice\n`roughness`, capped at 1).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.05,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "self_shadow": {
+          "default": 1.0,
+          "description": "Strength of the groom's shadows on itself, 0..2: light dims as it\npasses through the strands toward each light (strand geometry).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "shift": {
+          "default": -6.0,
+          "description": "Tilt of the cuticle scales in degrees (negative: toward the tip),\n-15..15. It shifts the primary highlight toward the root and the\nsecondary one toward the tip.",
+          "format": "float",
+          "maximum": 15.0,
+          "minimum": -15.0,
+          "type": "number"
+        },
+        "tip_melanin": {
+          "description": "Melanin at the tips (default the root's): lower for sun-lightened\nends.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tip_roughness": {
+          "description": "Roughness at the tips (default the root's): higher for weathered\nends.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.05,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "HairStrand": {
+      "additionalProperties": false,
+      "description": "One strand: points root first, with optional overrides.",
+      "properties": {
+        "melanin": {
+          "description": "Melanin of this strand (default the material's, with its jitter):\ngrey hairs, lighter baby hair.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "points": {
+          "description": "Points from root to tip (node space, metres).",
+          "items": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "radius": {
+          "description": "Root radius of this strand (default the groom's `radius`).",
+          "format": "float",
+          "maximum": 0.01,
+          "minimum": 1e-6,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "points"
       ],
       "type": "object"
     },
@@ -3996,6 +4327,67 @@
         }
       ]
     },
+    "Iris": {
+      "additionalProperties": false,
+      "description": "The iris disc in the eyeball's UVs.",
+      "properties": {
+        "center": {
+          "default": [
+            0.5,
+            0.5
+          ],
+          "description": "Centre of the iris in the mesh's UVs.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "concavity": {
+          "default": 0.5,
+          "description": "How much the iris dishes in, 0..1: light entering the cornea\nbrightens the side of the iris away from the light.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "depth": {
+          "default": 0.10000000149011612,
+          "description": "How far the iris sits behind the cornea, in the same UV units:\nthe parallax as the view or the eye turns. 0.08–0.12 suits an iris\nof radius 0.15.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "limbus": {
+          "default": 0.15000000596046448,
+          "description": "Width of the limbal ring, as a fraction of the iris radius: the\niris fades into the white over it.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "limbus_darkness": {
+          "default": 0.4000000059604645,
+          "description": "How dark the limbal ring is, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "radius": {
+          "default": 0.15000000596046448,
+          "description": "Radius of the iris (out to the limbus) in UV units.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.01,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Jaw": {
       "additionalProperties": false,
       "description": "A bone that turns as the jaw opens.",
@@ -4285,6 +4677,45 @@
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "LidShade": {
+      "additionalProperties": false,
+      "description": "Soft shade over the eyeball from the upper lid and lashes (and a little\nfrom the lower lid). It follows the height of the eyeball's surface\nalong the world's up axis (the up component of its normal), so it stays\nput while the eye turns.",
+      "properties": {
+        "from": {
+          "default": 0.0,
+          "description": "Height on the eyeball where the shade starts (-1 its bottom, 0 the\ncentre of an iris looking ahead, 1 its top).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": -1.0,
+          "type": "number"
+        },
+        "lower": {
+          "default": 0.10000000149011612,
+          "description": "The lower lid's lighter shade, 0..0.8.",
+          "format": "float",
+          "maximum": 0.8,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "occlusion": {
+          "default": 0.30000001192092896,
+          "description": "How much the upper lid darkens the eye under it, 0..0.8 (0.25–0.35\nis natural). Multiplies the light, so it never clips to black.",
+          "format": "float",
+          "maximum": 0.8,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "to": {
+          "default": 0.5,
+          "description": "Height where the shade is full.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": -1.0,
           "type": "number"
         }
       },
@@ -4855,6 +5286,13 @@
           ],
           "description": "Greyscale transparency mask, separate from the colour image: its red\nchannel multiplies opacity (white opaque, black see-through), with\nits own repeat, offset and flipbook. With `alpha_cutoff` it cuts\nholes (leaves, lace, chain-link); without, it blends (soft smoke,\nvignettes, fading decals)."
         },
+        "alpha_to_coverage": {
+          "description": "Soft cut-out edges: like `alpha_cutoff` (which sets where the edge\nsits, default 0.5) but feathered across a pixel through MSAA\ncoverage, or a stable dither without MSAA, so hair cards, lashes and\nbrows meet the skin without stair steps or dark fringes. Still\ndepth-written and unsorted. Native renders.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "bands": {
           "description": "Number of light bands for `toon` shading (2-8, default 3).",
           "format": "uint32",
@@ -4946,6 +5384,17 @@
           ],
           "description": "Image multiplied into `emissive` (signs, screens, lit windows).\nSet `emissive` (white is fine) for it to glow."
         },
+        "eye": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EyeMaterial"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An eyeball: a glossy cornea over a recessed iris seen through it\n(parallax, light on the far side of the iris), a soft limbal ring\nand the upper lid's shade (see `EyeMaterial`). Native renders."
+        },
         "finish": {
           "anyOf": [
             {
@@ -4967,6 +5416,17 @@
             }
           ],
           "description": "Soft glow for emissive materials: a rim of the emissive colour\ntoward the silhouette, optionally pulsing on a beat (see `Glow`).\nNeeds `emissive`. Film builds."
+        },
+        "hair": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HairMaterial"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hair fibre shading from melanin, with the primary, transmitted and\nsecondary highlights and light scattered between fibres (see\n`HairMaterial`). For `hair` strand geometry and hair cards; drawn\nwith soft, sorted-free edges (`alpha_to_coverage`). Native renders."
         },
         "ior": {
           "description": "Index of refraction used with transmission.",
@@ -5189,6 +5649,17 @@
             }
           ],
           "description": "Procedural surface detail: noise-driven colour, roughness and bump\n(gravel, rock, rust, stucco). Solid 3D noise, so no UVs or seams."
+        },
+        "tear": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TearFilm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A wet film with only a sharp reflection, faded at its edges and\ncasting no shadow: the tear line along the lower lid (see\n`TearFilm`). Native renders."
         },
         "transmission": {
           "description": "Glass-like light transmission, 0..1.",
@@ -8820,11 +9291,29 @@
         },
         "gloss": {
           "default": 0.25,
-          "description": "Weight of a second, sharper highlight (the skin's oil film) over the\nbroad one, 0..1.",
+          "description": "Weight of a second, sharper highlight (the skin's oil film) over the\nbroad one, 0..1 (0.15–0.3 is natural skin sheen).",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "gloss_mask": {
+          "default": 0.0,
+          "description": "How much the oily areas (`regions` green) drive the oil highlight,\n0..1: at 1 it shows only on the forehead, nose, cheekbones and chin\nthe map marks; at 0 everywhere alike.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "gloss_roughness": {
+          "description": "Roughness of that oil highlight, 0.05..0.6 (0.12–0.18 for sebum\nsheen). Without it the oil lobe is a third as rough as the broad\none, wherever that is.",
+          "format": "float",
+          "maximum": 0.6,
+          "minimum": 0.05,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "lips": {
           "$ref": "#/$defs/Lips",
@@ -8917,6 +9406,14 @@
           "format": "float",
           "maximum": 200.0,
           "minimum": 0.5,
+          "type": "number"
+        },
+        "thin_transmission": {
+          "default": 0.0,
+          "description": "Light passing straight through thin parts (ear cartilage, nostril\nwings, eyelids), 0..1 (0.35–0.5 for ears): the side away from a\nlight, and the studio behind, glow warm through flesh thinner than\na few millimetres (`shape` red and `thickness`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
           "type": "number"
         },
         "translucency": {
@@ -10361,6 +10858,37 @@
       "required": [
         "words"
       ],
+      "type": "object"
+    },
+    "TearFilm": {
+      "additionalProperties": false,
+      "description": "The wet strip along the lower lid where it meets the eye (the tear\nmeniscus), or any thin wet layer (`materials.<id>.tear`): only a sharp\nreflection, faded toward the strip's edges, with no colour of its own.\nIt never casts a shadow, so no dark outline falls on the white.",
+      "properties": {
+        "f0": {
+          "default": 0.03500000014901161,
+          "description": "Reflectance facing the camera, about 0.035.",
+          "format": "float",
+          "maximum": 0.2,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "fade": {
+          "default": 0.3499999940395355,
+          "description": "Fade toward both edges of the strip across its UV `v`, 0..0.5.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "roughness": {
+          "default": 0.029999999329447746,
+          "description": "Roughness of the film, about 0.03.",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.01,
+          "type": "number"
+        }
+      },
       "type": "object"
     },
     "Terrain": {

@@ -482,6 +482,26 @@
     "mode": "final",
     "scene": "{\"materials\": {\"face\": {\"skin\": {\"wrinkles\": {}}}}}"
   },
+  "face_layers_conflict": {
+    "description": "A material has more than one of `hair`, `eye`, `tear` and `skin`. It shades as the first of those, in that order, so the others do nothing.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"eye\": {}, \"skin\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}"
+  },
+  "face_layer_ignored": {
+    "description": "A material's `eye`, `tear` or `hair` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"unlit\": true, \"eye\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}"
+  },
+  "groom_short_strand": {
+    "description": "A `hair` strand with fewer than two points draws nothing.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"brow\": {\"mesh\": {\"geometry\": {\"hair\": {\"strands\": [{\"points\": [[0, 0, 0]]}]}}, \"material\": \"m\"}}}}"
+  },
+  "groom_bad_data": {
+    "description": "A `hair` groom's `data` is not a base64 `data:` URI holding an `MHG1` groom, or the groom is cut short or too large.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"scalp\": {\"mesh\": {\"geometry\": {\"hair\": {\"data\": \"data:application/octet-stream;base64,AAAA\"}}, \"material\": \"m\"}}}}"
+  },
   "visemes_unsorted": {
     "description": "Mouth cues out of time order. The fix replaces them with the sorted list.",
     "mode": "final",

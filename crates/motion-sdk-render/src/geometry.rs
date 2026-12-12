@@ -234,6 +234,8 @@ pub fn build(g: &Geometry) -> MeshData {
                 }
             }
         }
+        #[cfg(feature = "face")]
+        Geometry::Hair(ref h) => crate::strands::build(h, &mut m),
         // Vector shapes when the spec has them but `motion-graphics` is off.
         _ => {}
     }

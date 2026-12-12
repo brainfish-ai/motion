@@ -15,6 +15,7 @@ struct SkinParams {
     e: vec4<f32>, // creases per UV, mouth line (radians), mouth depth, enamel
     f: vec4<f32>, // map slots: regions, shape, wrinkles, wrinkle mask
     g: vec4<f32>, // this frame: brow, squint, smile (times strength), open
+    h: vec4<f32>, // oil lobe roughness (0 relative), oil mask drive, thin transmission, kind (0 skin, 1 eye, 2 tear, 3 hair)
 };
 
 struct Skins {
@@ -51,13 +52,18 @@ fn skin_params(mi: u32) -> SkinParams {
     return skins.s[min(mi, MAX_MATERIALS - 1u)];
 }
 
+// The material's row kind: 0 skin (or nothing), 1 eye, 2 tear film, 3 hair.
+fn face_kind(mi: u32) -> u32 {
+    return u32(skin_params(mi).h.w + 0.5);
+}
+
 // Maps and per-pixel inputs. Takes derivatives, so it runs in uniform
 // control flow at the top of the fragment shader.
 fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f32, world: vec3<f32>, normal: vec3<f32>) -> Skin {
     let p = skin_params(mi);
     let curv_est = length(fwidth(normal)) / max(length(fwidth(world)), 1e-7) * 0.001;
     var s: Skin;
-    s.on = p.a.y > 0.0;
+    s.on = p.a.y > 0.0 && p.h.w < 0.5;
     s.occ = 1.0;
     s.lips = 0.0;
     s.oil = 0.5;
@@ -253,15 +259,22 @@ fn skin_through(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>)
     return t * back * view * mix(vec3<f32>(1.0), albedo, 0.6) / PI;
 }
 
-// Two GGX lobes: the broad one and a sharper oil highlight (`gloss`).
+// Weight of the oil highlight: `gloss`, drawn toward the oily areas of the
+// regions map by `gloss_mask` (its green is 0.5 where there is no map).
+fn skin_oil_weight(s: Skin, p: SkinParams) -> f32 {
+    return p.c.w * mix(1.0, clamp(s.oil * 2.0, 0.0, 1.0), p.h.y) * (1.0 - s.enamel);
+}
+
+// Two GGX lobes: the broad one and a sharper oil highlight (`gloss`), at
+// `gloss_roughness` or else a third of the broad roughness.
 fn skin_spec(s: Skin, mi: u32, nh: f32, nv: f32, nl: f32, a: f32) -> f32 {
     let broad = d_ggx(nh, a) * v_smith(nv, nl, a);
     if (!s.on) {
         return broad;
     }
-    let g = skin_params(mi).c.w * (1.0 - s.enamel);
-    let a2 = max(a * 0.3, 0.002);
-    return mix(broad, d_ggx(nh, a2) * v_smith(nv, nl, a2), g);
+    let p = skin_params(mi);
+    let a2 = select(max(a * 0.3, 0.002), p.h.x * p.h.x, p.h.x > 0.0);
+    return mix(broad, d_ggx(nh, a2) * v_smith(nv, nl, a2), skin_oil_weight(s, p));
 }
 
 fn skin_env(s: Skin, mi: u32, r: vec3<f32>, rough: f32) -> vec3<f32> {
@@ -269,8 +282,38 @@ fn skin_env(s: Skin, mi: u32, r: vec3<f32>, rough: f32) -> vec3<f32> {
     if (!s.on) {
         return broad;
     }
-    let g = skin_params(mi).c.w * (1.0 - s.enamel);
-    return mix(broad, env_radiance(r, rough * 0.55), g);
+    let p = skin_params(mi);
+    let r2 = select(rough * 0.55, p.h.x, p.h.x > 0.0);
+    return mix(broad, env_radiance(r, r2), skin_oil_weight(s, p));
+}
+
+// Thin flesh (`thin_transmission`): how much light gets straight through,
+// tinted by the flesh it crossed. Full under 1.5 mm (an ear's rim, a
+// nostril wing), gone past 6 mm.
+fn skin_thin(s: Skin, p: SkinParams) -> vec3<f32> {
+    let thin = 1.0 - smoothstep(1.5, 6.0, s.thick);
+    return p.h.z * thin * exp(-s.thick / (SKIN_MFP * max(p.a.y, 0.1))) * mix(vec3<f32>(1.0), p.b.rgb, 0.5);
+}
+
+// Diffuse light through thin flesh from a light behind it (the far side
+// of an ear or nostril glows), as a multiplier of the albedo over pi.
+fn skin_thin_light(s: Skin, mi: u32, l: vec3<f32>, sh: f32) -> vec3<f32> {
+    let p = skin_params(mi);
+    if (!s.on || p.h.z <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let back = clamp((0.2 - dot(s.ng, l)) / 1.2, 0.0, 1.0);
+    // Shadowed light still crosses the flesh nearest the lit side.
+    return skin_thin(s, p) * back * mix(0.35, 1.0, sh);
+}
+
+// The studio behind thin flesh, seen through it.
+fn skin_thin_env(s: Skin, mi: u32) -> vec3<f32> {
+    let p = skin_params(mi);
+    if (!s.on || p.h.z <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    return skin_thin(s, p) * env_radiance(-s.ng, 1.0) * 0.6;
 }
 
 // A thin wet film over the lips and inside the mouth: water's Fresnel and

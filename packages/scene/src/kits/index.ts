@@ -6,3 +6,5 @@ export type { Sex, Limb, Pose, Outfit, HumanoidOptions, Humanoid } from "./human
 export { humanoid, poses } from "./humanoid.ts";
 export type { Rgba, SkinHead, SkinMapOptions, SkinMaps } from "./skin.ts";
 export { glbMesh, skinMaps } from "./skin.ts";
+export type { GroomStrand } from "./groom.ts";
+export { groomData } from "./groom.ts";

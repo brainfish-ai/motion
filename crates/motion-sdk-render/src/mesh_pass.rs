@@ -152,6 +152,36 @@ enum Variant {
     Cutout = 4,
     /// Both of the above.
     CutoutTwoSided = 5,
+    /// Soft cut-out (`alpha_to_coverage`, hair): opaque and depth-written,
+    /// two-sided, its edge feathered through MSAA coverage (or a dither).
+    #[cfg(feature = "face")]
+    Coverage = 6,
+}
+
+/// How many `Variant`s there are (one pipeline slot each).
+const VARIANTS: usize = if cfg!(feature = "face") { 7 } else { 6 };
+
+/// A pipeline per variant from the six every build has and the soft
+/// cut-out's (dropped without `face`).
+#[cfg(feature = "face")]
+fn per_variant<T: Copy>(six: [T; 6], coverage: T) -> [T; VARIANTS] {
+    let [a, b, c, d, e, f] = six;
+    [a, b, c, d, e, f, coverage]
+}
+
+#[cfg(not(feature = "face"))]
+fn per_variant<T: Copy>(six: [T; 6], _coverage: T) -> [T; VARIANTS] {
+    six
+}
+
+#[cfg(feature = "face")]
+fn coverage_variant() -> Variant {
+    Variant::Coverage
+}
+
+#[cfg(not(feature = "face"))]
+fn coverage_variant() -> Variant {
+    Variant::Cutout
 }
 
 /// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
@@ -160,8 +190,15 @@ enum Variant {
 pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     let src = std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"));
     #[cfg(feature = "face")]
-    let src: std::borrow::Cow<'static, str> =
-        std::borrow::Cow::Owned(src.into_owned() + crate::shader!("skin_shading.wgsl"));
+    let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned({
+        const ENTRY: &str = "@fragment\nfn fs_mesh(in:VsOut,@builtin(front_facing)front:bool)->@location(0)vec4<f32>{";
+        debug_assert_eq!(src.matches(ENTRY).count(), 1, "fs_mesh anchor");
+        src.replacen(ENTRY, "fn mesh_shade(in:VsOut,front:bool)->vec4<f32>{", 1)
+            + crate::shader!("skin_shading.wgsl")
+            + crate::shader!("eye.wgsl")
+            + crate::shader!("hair.wgsl")
+            + crate::shader!("coverage.wgsl")
+    });
     #[cfg(feature = "motion-graphics")]
     let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned(crate::clip::splice(&src));
     #[cfg(feature = "fog-scatter")]
@@ -244,6 +281,12 @@ pub(crate) mod feature {
     pub const PBRMAPS: u32 = 1 << 13;
     #[cfg(feature = "face")]
     pub const SKIN: u32 = 1 << 14;
+    #[cfg(feature = "face")]
+    pub const HAIR: u32 = 1 << 15;
+    #[cfg(feature = "face")]
+    pub const EYE: u32 = 1 << 16;
+    #[cfg(feature = "face")]
+    pub const COVERAGE: u32 = 1 << 17;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -763,6 +806,12 @@ pub(crate) struct MeshPass {
     /// The two-sided opaque pipeline and the cut-out shadow pipeline, built
     /// on first use of `double_sided` or `alpha_cutoff`.
     cutout_pipelines: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
+    /// The soft cut-out pipeline (`Variant::Coverage`), built on first use.
+    #[cfg(feature = "face")]
+    coverage_pipeline: Option<wgpu::RenderPipeline>,
+    /// Some mesh is a strand groom (`hair` geometry).
+    #[cfg(feature = "face")]
+    has_strands: bool,
     /// Some material is double-sided or a cut-out.
     has_cutout: bool,
     /// A texture slot plays a flipbook by time or angle (shader feature).
@@ -1249,6 +1298,10 @@ impl MeshPass {
             matte_pipelines: None,
             has_matte: false,
             cutout_pipelines: None,
+            #[cfg(feature = "face")]
+            coverage_pipeline: None,
+            #[cfg(feature = "face")]
+            has_strands: false,
             has_cutout: false,
             has_flipbook: false,
             cut_group: None,
@@ -1615,9 +1668,28 @@ impl MeshPass {
                 f |= feature::PBRMAPS;
             }
             #[cfg(feature = "face")]
-            if self.skins.on(item.material) {
-                f |= feature::SKIN | feature::PBRMAPS;
+            {
+                if self.skins.on(item.material) {
+                    f |= feature::SKIN | feature::PBRMAPS;
+                }
+                // Eyes and hair read the skin table, so carry its code too.
+                f |= match self.skins.kind(item.material) {
+                    crate::skin::KIND_EYE | crate::skin::KIND_TEAR => {
+                        feature::EYE | feature::SKIN | feature::PBRMAPS
+                    }
+                    crate::skin::KIND_HAIR => {
+                        feature::HAIR | feature::COVERAGE | feature::SKIN | feature::PBRMAPS
+                    }
+                    _ => 0,
+                };
+                if item.variant == Variant::Coverage {
+                    f |= feature::COVERAGE;
+                }
             }
+        }
+        #[cfg(feature = "face")]
+        if self.has_strands {
+            f |= feature::HAIR | feature::COVERAGE | feature::SKIN | feature::PBRMAPS;
         }
         if self.has_flipbook {
             f |= feature::FLIPBOOK;
@@ -1698,6 +1770,19 @@ impl MeshPass {
                 &self.layout,
                 samples,
             ));
+        }
+        #[cfg(feature = "face")]
+        if self.coverage_pipeline.is_some() {
+            self.coverage_pipeline = Some(build_coverage_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
+        #[cfg(feature = "face")]
+        {
+            self.frame.style[3] = samples as f32;
         }
         if let Some((module, ..)) = self.surface_pipelines.take() {
             let module = if changed {
@@ -1828,13 +1913,41 @@ impl MeshPass {
             let (normal_slot, _) = slot(&m.normal_map, true);
             let (mr_slot, _) = slot(&m.metallic_roughness_map, true);
             #[cfg(feature = "face")]
-            skins.push(
-                m.skin
-                    .as_ref()
-                    .filter(|_| !r.unlit && r.shading == Shading::Pbr && m.water.is_none()),
-                &mut slot,
-                legacy,
-            );
+            let lit = !r.unlit && r.shading == Shading::Pbr && m.water.is_none();
+            #[cfg(feature = "face")]
+            skins.push(m, lit, &mut slot, legacy);
+            // A tear film is only a sharp reflection: clear, colourless and
+            // casting no shadow (transparent things don't).
+            #[cfg(feature = "face")]
+            let tear = m
+                .tear
+                .filter(|_| lit && m.hair.is_none() && m.eye.is_none());
+            #[cfg(feature = "face")]
+            let r = match tear {
+                Some(t) => {
+                    let k = t.f0.clamp(0.0, 0.2).sqrt();
+                    motion_sdk_spec::ResolvedMaterial {
+                        color: motion_sdk_spec::Color::BLACK,
+                        opacity: 0.0,
+                        metalness: 0.0,
+                        roughness: t.roughness.clamp(0.01, 0.5),
+                        transmission: 0.0,
+                        ior: (1.0 + k) / (1.0 - k).max(1e-3),
+                        specular: 1.0,
+                        specular_color: motion_sdk_spec::Color::WHITE,
+                        ..r
+                    }
+                }
+                None => r,
+            };
+            // Soft cut-outs (`alpha_to_coverage`, and always for hair).
+            #[cfg(feature = "face")]
+            let coverage = lit
+                && tear.is_none()
+                && r.surface.is_none()
+                && (m.alpha_to_coverage == Some(true) || m.hair.is_some());
+            #[cfg(not(feature = "face"))]
+            let coverage = false;
             let alpha_map = alpha_map || alpha_slot >= 0.0;
             let surface = r.surface.filter(|_| !r.unlit);
             surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
@@ -1873,6 +1986,11 @@ impl MeshPass {
             // Cut-outs draw opaque: depth-tested and depth-writing, so they
             // need no sorting (glTF `MASK`).
             let cutoff = m.alpha_cutoff.filter(|_| m.water.is_none());
+            let cutoff = if coverage {
+                Some(cutoff.unwrap_or(0.5))
+            } else {
+                cutoff
+            };
             let transparent =
                 cutoff.is_none() && (r.opacity < 1.0 || r.transmission > 0.0 || alpha_map || add);
             #[cfg(feature = "shader-graph")]
@@ -1909,6 +2027,8 @@ impl MeshPass {
                 Variant::Surface
             } else if matte {
                 Variant::Matte
+            } else if coverage {
+                coverage_variant()
             } else {
                 match (cutoff.is_some(), two_sided) {
                     (true, true) => Variant::CutoutTwoSided,
@@ -1938,11 +2058,14 @@ impl MeshPass {
                 ],
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
                 outline,
-                // z: 0/1 additive, or 2 + the cut-out threshold.
+                // z: 0/1 additive, 2 + the cut-out threshold, or 4 + it
+                // for soft (alpha-to-coverage) cut-outs.
                 tex: [
                     map_slot,
                     emissive_slot,
-                    cutoff.map_or(add as u8 as f32, |c| 2.0 + c.clamp(0.0, 1.0)),
+                    cutoff.map_or(add as u8 as f32, |c| {
+                        2.0 * (1.0 + f32::from(u8::from(coverage))) + c.clamp(0.0, 1.0)
+                    }),
                     (occlusion_slot + 1.0) + 128.0 * (alpha_slot + 1.0),
                 ],
                 // Not water (x < 0): y = normal_scale, z = normal map and
@@ -3666,6 +3789,27 @@ impl MeshPass {
             used.resize(self.meshes.len(), true);
         }
         self.has_water = self.items.iter().any(|it| it.water);
+        #[cfg(feature = "face")]
+        {
+            self.has_strands = graph.ids.iter().any(|id| {
+                scene.nodes.get(id).is_some_and(|n| {
+                    n.mesh
+                        .as_ref()
+                        .is_some_and(|m| matches!(m.geometry, Geometry::Hair(_)))
+                })
+            });
+        }
+        #[cfg(feature = "face")]
+        if self.coverage_pipeline.is_none()
+            && self.items.iter().any(|it| it.variant == Variant::Coverage)
+        {
+            self.coverage_pipeline = Some(build_coverage_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
         if self.surface_pipelines.is_none()
             && self.items.iter().any(|it| it.variant == Variant::Surface)
         {
@@ -3903,7 +4047,11 @@ impl MeshPass {
             sh.softness.clamp(0.0, 8.0),
             sh.strength.clamp(0.0, 1.0),
             0.0,
-            0.0,
+            if cfg!(feature = "face") {
+                self.samples as f32
+            } else {
+                0.0
+            },
         ];
         let mut ambient = Vec3::ZERO;
         let mut n = 0;
@@ -4613,7 +4761,7 @@ impl MeshPass {
             let cut = if mask.is_some() { None } else { solid };
             self.draw_range(
                 &mut pass,
-                [solid, solid, solid, solid, cut, cut],
+                per_variant([solid, solid, solid, solid, cut, cut], cut),
                 group,
                 0..self.opaque_draws,
             );
@@ -4621,7 +4769,7 @@ impl MeshPass {
                 let m = Some(m);
                 self.draw_range(
                     &mut pass,
-                    [None, None, None, None, m, m],
+                    per_variant([None, None, None, None, m, m], m),
                     g,
                     0..self.opaque_draws,
                 );
@@ -4636,7 +4784,7 @@ impl MeshPass {
             // around each silhouette survives the depth test.
             self.draw_range(
                 pass,
-                [Some(&self.outline_pipeline); 6],
+                [Some(&self.outline_pipeline); VARIANTS],
                 &self.bind_group,
                 0..self.opaque_draws,
             );
@@ -4704,7 +4852,7 @@ impl MeshPass {
         pass: &mut wgpu::RenderPass<'a>,
         // The pipeline for each `Variant`; draws whose entry is `None` are
         // skipped (pipelines not built, or drawn by another call).
-        pipes: [Option<&'a wgpu::RenderPipeline>; 6],
+        pipes: [Option<&'a wgpu::RenderPipeline>; VARIANTS],
         group: &'a wgpu::BindGroup,
         range: std::ops::Range<usize>,
     ) {
@@ -4746,7 +4894,7 @@ impl MeshPass {
 
 impl MeshPass {
     /// Per-variant pipelines for a main pass: `o` 0 opaque, 1 blended.
-    fn pipes(&self, o: usize) -> [Option<&wgpu::RenderPipeline>; 6] {
+    fn pipes(&self, o: usize) -> [Option<&wgpu::RenderPipeline>; VARIANTS] {
         let base = [&self.opaque_pipeline, &self.blend_pipeline][o];
         let matte = self
             .matte_pipelines
@@ -4762,7 +4910,11 @@ impl MeshPass {
         } else {
             Some(base)
         };
-        [Some(base), matte, surface, two, Some(base), two]
+        #[cfg(feature = "face")]
+        let soft = self.coverage_pipeline.as_ref().filter(|_| o == 0);
+        #[cfg(not(feature = "face"))]
+        let soft = None;
+        per_variant([Some(base), matte, surface, two, Some(base), two], soft)
     }
 }
 
@@ -4777,7 +4929,7 @@ fn build_pipelines(
     wgpu::RenderPipeline,
 ) {
     let pipeline = |blend: bool, outline: bool| {
-        mesh_pipeline(device, module, pl, samples, blend, outline, false, false)
+        mesh_pipeline::<false>(device, module, pl, samples, blend, outline, false, false)
     };
     (
         pipeline(false, false),
@@ -4794,8 +4946,8 @@ fn build_matte_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(device, module, pl, samples, false, false, true, false),
-        mesh_pipeline(device, module, pl, samples, true, false, true, false),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, true, false),
+        mesh_pipeline::<false>(device, module, pl, samples, true, false, true, false),
     )
 }
 
@@ -4808,8 +4960,8 @@ fn build_surface_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(device, module, pl, samples, false, false, false, false),
-        mesh_pipeline(device, module, pl, samples, true, false, false, false),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, false, false),
+        mesh_pipeline::<false>(device, module, pl, samples, true, false, false, false),
     )
 }
 
@@ -4822,13 +4974,13 @@ fn build_cutout_pipelines(
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
     (
-        mesh_pipeline(device, module, pl, samples, false, false, false, true),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, false, true),
         build_shadow_pipeline(device, module, pl, true),
     )
 }
 
 #[allow(clippy::too_many_arguments)]
-fn mesh_pipeline(
+fn mesh_pipeline<const COVERAGE: bool>(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     pl: &wgpu::PipelineLayout,
@@ -4838,10 +4990,13 @@ fn mesh_pipeline(
     matte: bool,
     two_sided: bool,
 ) -> wgpu::RenderPipeline {
+    // A const parameter: only native builds make a soft cut-out pipeline.
+    let coverage = COVERAGE;
     let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(match (blend, outline, matte) {
+                _ if coverage => "mesh-coverage",
                 (_, true, _) => "mesh-outline",
                 (true, _, true) => "mesh-blend-matte",
                 (true, _, _) => "mesh-blend",
@@ -4867,7 +5022,7 @@ fn mesh_pipeline(
                 ],
             },
             primitive: wgpu::PrimitiveState {
-                cull_mode: match (blend || two_sided, outline) {
+                cull_mode: match (blend || two_sided || coverage, outline) {
                     (_, true) => Some(wgpu::Face::Front),
                     (true, _) => None,
                     _ => Some(wgpu::Face::Back),
@@ -4890,11 +5045,14 @@ fn mesh_pipeline(
                 entry_point: Some(match (outline, matte) {
                     (true, _) => "fs_outline",
                     (_, true) => "fs_matte",
+                    _ if coverage => "fs_coverage",
                     _ => "fs_mesh",
                 }),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: HDR_FORMAT,
+                    // Soft cut-outs write alpha 1 where they cover, so this
+                    // leaves their colour as it is.
                     blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -4903,6 +5061,17 @@ fn mesh_pipeline(
             cache: None,
         })
     }
+}
+
+/// The soft cut-out pipeline (`Variant::Coverage`).
+#[cfg(feature = "face")]
+fn build_coverage_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
+    mesh_pipeline::<true>(device, module, pl, samples, false, false, false, true)
 }
 
 fn build_shadow_pipeline(

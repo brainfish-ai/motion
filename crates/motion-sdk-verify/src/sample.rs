@@ -353,6 +353,15 @@ pub fn local_bounds(node: &Node) -> Option<[Vec3; 2]> {
             ]),
             Geometry::Shape(s) => shape_bounds(s),
             Geometry::Model(_) => None,
+            Geometry::Hair(h) => {
+                let strands = h.resolve().ok()?;
+                let mut pts = strands
+                    .iter()
+                    .flat_map(|s| &s.points)
+                    .map(|p| Vec3::from(*p));
+                let first = pts.next()?;
+                Some(pts.fold([first, first], |[lo, hi], p| [lo.min(p), hi.max(p)]))
+            }
         };
     }
     if let Some(text) = &node.text {

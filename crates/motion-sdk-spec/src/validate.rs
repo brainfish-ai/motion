@@ -437,6 +437,18 @@ impl Ctx<'_> {
         }
     }
 
+    /// `range` for an f32 field, with the bounds held in f32: 0.2 written
+    /// in JSON reads as 0.2000000030, which must still pass at 0.2.
+    #[cfg(feature = "face")]
+    fn range32(&mut self, path: String, what: &str, v: f32, min: f64, max: f64) {
+        let v = if v >= min as f32 && v <= max as f32 {
+            (v as f64).clamp(min, max)
+        } else {
+            v as f64
+        };
+        self.range(path, what, v, min, max);
+    }
+
     fn positive(&mut self, path: String, what: &str, v: f64) {
         if v <= 0.0 {
             self.report.error(
@@ -1379,6 +1391,8 @@ fn check_materials(cx: &mut Ctx) {
         if let Some(skin) = &m.skin {
             check_skin_material(cx, m, skin, &format!("{base}/skin"));
         }
+        #[cfg(feature = "face")]
+        check_face_layers(cx, m, &base);
         #[cfg(feature = "shader-graph-validate")]
         if let Some(graph) = &m.shader_graph {
             crate::shader_graph_compiler::validate_shader_graph_json(
@@ -3399,6 +3413,8 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
         }
         #[cfg(feature = "authoring")]
         Geometry::Shape(sh) => check_shape(cx, sh, format!("{base}/shape")),
+        #[cfg(feature = "face")]
+        Geometry::Hair(h) => check_groom(cx, h, &format!("{base}/hair")),
         Geometry::Model(m) => {
             if m.src.trim().is_empty() {
                 cx.report.error(
@@ -4231,6 +4247,7 @@ fn nonzero_axis(cx: &mut Ctx, a: crate::Vec3, path: String) {
 /// `skin` on a material: ranges, maps, and where it has no effect.
 #[cfg(feature = "face")]
 fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMaterial, base: &str) {
+    let (oil_rough, thin) = (s.gloss_roughness.unwrap_or(0.15), s.thin_transmission);
     let ranges = [
         ("scatter", "skin scatter", s.scatter, 0.0, 1.0),
         ("radius", "skin radius", s.radius, 0.1, 20.0),
@@ -4243,6 +4260,9 @@ fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMateria
         ),
         ("thickness", "skin thickness", s.thickness, 0.5, 200.0),
         ("gloss", "skin gloss", s.gloss, 0.0, 1.0),
+        ("gloss_roughness", "oil roughness", oil_rough, 0.05, 0.6),
+        ("gloss_mask", "skin gloss mask", s.gloss_mask, 0.0, 1.0),
+        ("thin_transmission", "transmission", thin, 0.0, 1.0),
         ("oil", "skin oil", s.oil, 0.1, 2.0),
         ("matte", "skin matte", s.matte, 0.1, 2.0),
         (
@@ -4320,8 +4340,21 @@ fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMateria
             );
         }
     }
+    if let Some(why) = unshaded(m) {
+        cx.report.warn(
+            "skin_ignored",
+            base.to_string(),
+            format!("`skin` only shades lit, physically based materials; this one is {why}"),
+            format!("{{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+        );
+    }
+}
+
+/// Why a lit-only shading layer has no effect on `m` (`None`: it shades).
+#[cfg(feature = "face")]
+fn unshaded(m: &crate::Material) -> Option<&'static str> {
     let r = m.resolve();
-    let why = if m.water.is_some() {
+    if m.water.is_some() {
         Some("water")
     } else if r.unlit {
         Some("unlit")
@@ -4329,13 +4362,257 @@ fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMateria
         Some("flat or toon shaded")
     } else {
         None
-    };
-    if let Some(why) = why {
-        cx.report.warn(
-            "skin_ignored",
-            base.to_string(),
-            format!("`skin` only shades lit, physically based materials; this one is {why}"),
-            format!("{{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+    }
+}
+
+/// `eye`, `tear` and `hair` on a material: ranges, one layer per material,
+/// and where they have no effect.
+#[cfg(feature = "face")]
+fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
+    let mut ranges: Vec<(String, &str, f32, f64, f64)> = Vec::new();
+    if let Some(e) = &m.eye {
+        let b = format!("{base}/eye");
+        ranges.extend([
+            (
+                format!("{b}/iris/radius"),
+                "iris radius",
+                e.iris.radius,
+                0.01,
+                0.5,
+            ),
+            (
+                format!("{b}/iris/depth"),
+                "iris depth",
+                e.iris.depth,
+                0.0,
+                0.5,
+            ),
+            (
+                format!("{b}/iris/concavity"),
+                "iris concavity",
+                e.iris.concavity,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/iris/limbus"),
+                "limbus width",
+                e.iris.limbus,
+                0.0,
+                0.5,
+            ),
+            (
+                format!("{b}/iris/limbus_darkness"),
+                "limbus darkness",
+                e.iris.limbus_darkness,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/cornea/ior"),
+                "cornea ior",
+                e.cornea.ior,
+                1.0,
+                2.0,
+            ),
+            (
+                format!("{b}/cornea/roughness"),
+                "cornea roughness",
+                e.cornea.roughness,
+                0.01,
+                0.5,
+            ),
+            (
+                format!("{b}/cornea/bulge"),
+                "cornea bulge",
+                e.cornea.bulge,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/cornea/light_size"),
+                "catchlight size",
+                e.cornea.light_size,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/lid/occlusion"),
+                "lid occlusion",
+                e.lid.occlusion,
+                0.0,
+                0.8,
+            ),
+            (
+                format!("{b}/lid/from"),
+                "lid shade start",
+                e.lid.from,
+                -1.0,
+                1.0,
+            ),
+            (format!("{b}/lid/to"), "lid shade end", e.lid.to, -1.0, 1.0),
+            (
+                format!("{b}/lid/lower"),
+                "lower lid shade",
+                e.lid.lower,
+                0.0,
+                0.8,
+            ),
+        ]);
+    }
+    if let Some(t) = &m.tear {
+        let b = format!("{base}/tear");
+        ranges.extend([
+            (
+                format!("{b}/roughness"),
+                "tear roughness",
+                t.roughness,
+                0.01,
+                0.5,
+            ),
+            (format!("{b}/f0"), "tear f0", t.f0, 0.0, 0.2),
+            (format!("{b}/fade"), "tear fade", t.fade, 0.0, 0.5),
+        ]);
+    }
+    if let Some(h) = &m.hair {
+        let b = format!("{base}/hair");
+        ranges.extend([
+            (format!("{b}/melanin"), "hair melanin", h.melanin, 0.0, 1.0),
+            (format!("{b}/redness"), "hair redness", h.redness, 0.0, 1.0),
+            (
+                format!("{b}/roughness"),
+                "hair roughness",
+                h.roughness,
+                0.05,
+                1.0,
+            ),
+            (
+                format!("{b}/secondary_roughness"),
+                "hair secondary roughness",
+                h.secondary_roughness.unwrap_or(0.5),
+                0.05,
+                1.0,
+            ),
+            (
+                format!("{b}/radial_roughness"),
+                "hair radial roughness",
+                h.radial_roughness,
+                0.1,
+                1.0,
+            ),
+            (format!("{b}/shift"), "cuticle shift", h.shift, -15.0, 15.0),
+            (format!("{b}/ior"), "hair ior", h.ior, 1.2, 2.0),
+            (
+                format!("{b}/tip_melanin"),
+                "tip melanin",
+                h.tip_melanin.unwrap_or(0.5),
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/tip_roughness"),
+                "tip roughness",
+                h.tip_roughness.unwrap_or(0.5),
+                0.05,
+                1.0,
+            ),
+            (format!("{b}/jitter"), "melanin jitter", h.jitter, 0.0, 0.5),
+            (format!("{b}/scatter"), "hair scatter", h.scatter, 0.0, 2.0),
+            (
+                format!("{b}/self_shadow"),
+                "hair self shadow",
+                h.self_shadow,
+                0.0,
+                2.0,
+            ),
+            (
+                format!("{b}/min_width"),
+                "strand min width",
+                h.min_width,
+                0.25,
+                4.0,
+            ),
+        ]);
+    }
+    for (path, what, v, lo, hi) in ranges {
+        cx.range32(path, what, v, lo, hi);
+    }
+    // One shading layer per material: hair wins, then eye, tear and skin.
+    let layers = [
+        ("hair", m.hair.is_some()),
+        ("eye", m.eye.is_some()),
+        ("tear", m.tear.is_some()),
+        ("skin", m.skin.is_some()),
+    ];
+    let mut on = layers.iter().filter(|(_, on)| *on).map(|(k, _)| *k);
+    if let Some(first) = on.next() {
+        for k in on {
+            cx.report.warn(
+                "face_layers_conflict",
+                format!("{base}/{k}"),
+                format!("`{k}` has no effect beside `{first}`: a material shades as one of hair, eye, tear or skin"),
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/{k}\"}}"),
+            );
+        }
+    }
+    if let Some(why) = unshaded(m) {
+        for (k, set) in &layers[..3] {
+            if *set {
+                cx.report.warn(
+                    "face_layer_ignored",
+                    format!("{base}/{k}"),
+                    format!("`{k}` only shades lit, physically based materials; this one is {why}"),
+                    format!("{{\"op\":\"remove\",\"path\":\"{base}/{k}\"}}"),
+                );
+            }
+        }
+    }
+}
+
+/// A `hair` groom: sizes, strands with too few points, and binary data.
+#[cfg(feature = "face")]
+fn check_groom(cx: &mut Ctx, h: &crate::HairGeometry, base: &str) {
+    cx.range32(
+        format!("{base}/radius"),
+        "strand radius",
+        h.radius,
+        0.000001,
+        0.01,
+    );
+    cx.range32(format!("{base}/tip"), "tip radius", h.tip, 0.0, 1.0);
+    cx.range(
+        format!("{base}/smooth"),
+        "smoothing",
+        h.smooth as f64,
+        0.0,
+        8.0,
+    );
+    for (i, s) in h.strands.iter().enumerate() {
+        let b = format!("{base}/strands/{i}");
+        if s.points.len() < 2 {
+            cx.report.warn(
+                "groom_short_strand",
+                format!("{b}/points"),
+                format!(
+                    "strand {i} has {} point(s); a strand needs at least 2",
+                    s.points.len()
+                ),
+                format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+            );
+        }
+        if let Some(r) = s.radius {
+            cx.range32(format!("{b}/radius"), "strand radius", r, 0.000001, 0.01);
+        }
+        if let Some(m) = s.melanin {
+            cx.range32(format!("{b}/melanin"), "strand melanin", m, 0.0, 1.0);
+        }
+    }
+    if let Err(e) = h.resolve() {
+        cx.report.error(
+            "groom_bad_data",
+            format!("{base}/data"),
+            e,
+            format!("{{\"op\":\"remove\",\"path\":\"{base}/data\"}}"),
         );
     }
 }
@@ -5723,6 +6000,103 @@ mod face_tests {
         assert_eq!(i.len(), 1, "{i:?}");
         assert_eq!(i[0].code, "skin_ignored");
         assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn skin_lobes_and_transmission_validate() {
+        let v =
+            skinned(json!({"gloss_roughness": 0.15, "gloss_mask": 0.6, "thin_transmission": 0.4}));
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        let bad = skinned(json!({"gloss_roughness": 0.01, "thin_transmission": 2}));
+        let i = issues(&bad);
+        assert_eq!(i.len(), 2, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"));
+        assert!(fixed(bad, &i[0]).len() == 1);
+    }
+
+    fn human(materials: Value, geometry: Value) -> Value {
+        json!({
+            "materials": materials,
+            "nodes": {"part": {"mesh": {"geometry": geometry, "material": "m"}}}
+        })
+    }
+
+    #[test]
+    fn eyes_tears_and_hair_validate() {
+        for m in [
+            json!({"eye": {"iris": {"depth": 0.1}, "cornea": {"ior": 1.376}, "lid": {"occlusion": 0.3}}}),
+            json!({"tear": {}}),
+            json!({"hair": {"melanin": 0.7, "shift": -6}, "alpha_to_coverage": true}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let bad = human(
+            json!({"m": {"eye": {"cornea": {"ior": 3}}, "hair": {"jitter": 0.9}}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&bad);
+        let at = |path: &str| i.iter().find(|x| x.path == path).unwrap();
+        assert_eq!(at("/materials/m/eye/cornea/ior").code, "out_of_range");
+        assert_eq!(at("/materials/m/hair/jitter").code, "out_of_range");
+        let both = at("/materials/m/eye");
+        assert_eq!(both.code, "face_layers_conflict");
+        assert!(fixed(bad.clone(), both)
+            .iter()
+            .all(|x| x.code != "face_layers_conflict"));
+    }
+
+    #[test]
+    fn face_layer_bounds_are_inclusive() {
+        for m in [
+            json!({"eye": {"iris": {"radius": 0.01, "limbus": 0.5}, "cornea": {"roughness": 0.01}, "lid": {"occlusion": 0.8}}}),
+            json!({"tear": {"f0": 0.2, "fade": 0.5, "roughness": 0.01}}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let over = human(json!({"m": {"tear": {"f0": 0.21}}}), json!({"sphere": {}}));
+        let i = issues(&over);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert!(fixed(over, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn eyes_on_unlit_materials_are_ignored() {
+        let v = human(
+            json!({"m": {"unlit": true, "eye": {}}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "face_layer_ignored");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn grooms_validate() {
+        let groom = json!({"hair": {"strands": [
+            {"points": [[0, 0, 0], [0, 0.01, 0.002], [0, 0.02, 0.006]]},
+            {"points": [[0.001, 0, 0], [0.001, 0.012, 0.003]], "melanin": 0.3}
+        ]}});
+        let v = human(json!({"m": {"hair": {}}}), groom);
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        let short = human(
+            json!({"m": {"hair": {}}}),
+            json!({"hair": {"strands": [{"points": [[0, 0, 0]]}]}}),
+        );
+        let i = issues(&short);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "groom_short_strand");
+        assert!(fixed(short, &i[0]).is_empty());
+        let data = human(
+            json!({"m": {"hair": {}}}),
+            json!({"hair": {"data": "data:application/octet-stream;base64,AAAA"}}),
+        );
+        let i = issues(&data);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "groom_bad_data");
+        assert!(fixed(data, &i[0]).is_empty());
     }
 
     #[test]
