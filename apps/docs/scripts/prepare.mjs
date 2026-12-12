@@ -94,8 +94,10 @@ const xml = (value) => value.replace(/[&<>"']/g, (char) => ({
 })[char])
 // Live demos: serialize each typed example in examples/ts (Node strips the
 // types) to public/demos/<id>.json, next to its source as <id>.ts.txt. The
-// /demos page fetches only the demo a reader opens.
+// /demos page fetches only the demo a reader opens. Film demos (`video`) play
+// a committed MP4 and have no typed example.
 for (const demo of demos) {
+  if (demo.video) continue
   const file = path.join(repoRoot, "examples/ts", `${demo.id}.ts`)
   const mod = await import(pathToFileURL(file).href)
   const scene = mod.default ?? mod.scene
@@ -171,7 +173,7 @@ const app = (rel) => path.join(docsRoot, rel)
 const entries = [
   { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
   { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
-  ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), path.join(repoRoot, "examples/ts", `${demo.id}.ts`)) })),
+  ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), demo.video ? path.join(repoRoot, "examples", demo.id) : path.join(repoRoot, "examples/ts", `${demo.id}.ts`)) })),
   { url: "/assets", lastmod: lastModified(app("app/assets"), app("components/asset-browser.tsx"), app("data/asset-index.json")) },
   { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
   { url: "/start", lastmod: lastModified(app("app/start"), app("lib/start.mjs"), path.join(repoRoot, "examples/ts/learn/start.ts")) },

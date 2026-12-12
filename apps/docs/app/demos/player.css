@@ -107,6 +107,26 @@
 /* Expanded beats the phone's edge-to-edge margins (same specificity, later rule). */
 .demos .demos-stage:fullscreen, .demos .demos-stage[data-expanded=theater] { margin:0; border:0; border-radius:0; }
 
+/* Rendered films (demos with `video`): a native player in the stage, and how
+   the film was made in a plain list under it. */
+.demos-stage .demo-stage video { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:contain; background:#000; }
+.demo-facts { display:grid; grid-template-columns:max-content minmax(0, 1fr); column-gap:32px; margin:0; padding:0 20px; border-top:1px solid var(--border); font-size:14px; line-height:1.55; }
+.demo-facts > div { display:contents; }
+.demo-facts dt, .demo-facts dd { margin:0; padding:11px 0; border-bottom:1px solid var(--hairline); }
+.demo-facts dt { color:var(--subtle); }
+.demo-facts > div:last-child dt, .demo-facts > div:last-child dd { border-bottom:0; }
+.demo-facts code { font-family:var(--font-mono); font-size:13px; }
+.demo-source-link { margin:0; padding-top:11px; border-top:1px solid var(--border); font-size:14px; overflow-wrap:anywhere; }
+.demo-source-link a { text-decoration:underline; text-underline-offset:3px; }
+@media (max-width:540px) {
+  .demo-facts { grid-template-columns:minmax(0, 1fr); }
+  .demo-facts dt { padding-bottom:0; border-bottom:0; }
+  .demo-facts dd { padding-top:2px; }
+}
+.demos-stage[data-video]:fullscreen .demo-bar, .demos-stage[data-video][data-expanded=theater] .demo-bar,
+.demos-stage:fullscreen .demo-facts, .demos-stage[data-expanded=theater] .demo-facts,
+.demos-stage:fullscreen .demo-source-link, .demos-stage[data-expanded=theater] .demo-source-link { display:none; }
+
 /* Film demos: the shot and beat strip (components/film-strip.tsx). */
 .film-strip { padding:10px 12px 12px; border-top:1px solid var(--border); background:var(--background); font-size:12px; }
 .film-now { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-bottom:8px; }

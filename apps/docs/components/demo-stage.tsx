@@ -114,6 +114,17 @@ export interface DemoCard {
   /** Music played in step with the scene clock; off until the reader turns sound on. */
   music?: string
   credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
+  /** A film rendered by the CLI, played in a native <video> with its own controls; the engine never loads. */
+  video?: { src: string; poster: string; width: number; height: number }
+  /** Public source folder for demos that are not a typed example. */
+  source?: string
+  /** How the demo was made: label and value rows under the stage (`code` in backticks). */
+  facts?: [string, string][]
+}
+
+// Backtick spans in a fact become <code>.
+function factText(text: string) {
+  return text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))
 }
 
 interface Shot { duration: number; easing?: string; camera?: View; to?: View | null }
@@ -142,6 +153,7 @@ function shotView(scene: { shots?: Shot[]; timeline?: { duration?: number } }, t
 // Switching demos destroys the old player before the next one loads.
 export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const video = useRef<HTMLVideoElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const player = useRef<Player | null>(null)
@@ -164,7 +176,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   const [theaterLinked, setTheaterLinked] = useState(false)
   const shown = active ?? linked ?? demos[0]
   // The poster is shown at the demo's own aspect until its scene (which carries the canvas size) loads.
-  useEffect(() => { setAspect(shown.aspect ?? 16 / 9) }, [shown.id, shown.aspect])
+  useEffect(() => { setAspect(shown.aspect ?? (shown.video ? shown.video.width / shown.video.height : 16 / 9)) }, [shown.id, shown.aspect, shown.video])
   const fs = useStageFullscreen(stage)
   // Lazy: the engine (and its wasm bundle) loads only once the stage is on
   // screen, and a running demo pauses while the stage is scrolled out of view.
@@ -346,11 +358,16 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     loadedId.current = demo.id
     setActive(demo)
     setTime(0)
-    setLoading(true)
-    setStatus(`Loading ${demo.title}…`)
     setSource("")
     setHighlighted("")
     setFilmData(null)
+    if (demo.video) {
+      setSceneBg("#000")
+      setStatus(`${demo.title} · a film rendered by Motion SDK. Press play for sound.`)
+      return
+    }
+    setLoading(true)
+    setStatus(`Loading ${demo.title}…`)
     try {
       const [json, code, html] = await Promise.all([
         fetch(`/demos/${demo.id}.json`).then((r) => { if (!r.ok) throw new Error(`scene ${r.status}`); return r.text() }),
@@ -440,6 +457,8 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inView, shown?.id])
   useEffect(() => { if (!autoPaused.current) wantPlay.current = playing }, [playing])
+  // Films pause when scrolled away, like live demos, and wait for the reader to resume.
+  useEffect(() => { if (!inView) video.current?.pause() }, [inView])
 
   // Deep links: /demos#<demo-id> opens that demo; /demos?theater=1#<demo-id>
   // also opens it expanded (the "Open expanded" link).
@@ -528,11 +547,12 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         </button>)}
       </div>
     </nav>
-    <div ref={stage} className="demo demos-stage" data-walk={shown?.walk ? "true" : undefined} data-expanded={fs.expanded ? fs.mode : undefined} data-idle={fs.expanded && idle ? "true" : undefined} data-resolution={res || undefined} onPointerEnter={() => { hover.current = true }} onPointerLeave={() => { hover.current = false }}>
+    <div ref={stage} className="demo demos-stage" data-walk={shown?.walk ? "true" : undefined} data-video={shown?.video ? "true" : undefined} data-expanded={fs.expanded ? fs.mode : undefined} data-idle={fs.expanded && idle ? "true" : undefined} data-resolution={res || undefined} onPointerEnter={() => { hover.current = true }} onPointerLeave={() => { hover.current = false }}>
       <div className="demo-viewport" ref={viewport} style={{ ["--aspect" as string]: String(aspect), ["--scene-bg" as string]: sceneBg ?? "#0b0d12" }}>
         <div className="demo-stage" style={{ aspectRatio: aspect }}>
-          {shown && <img className="demo-poster" src={shown.poster} alt="" aria-hidden="true" style={{ opacity: ready ? 0 : 1 }} />}
+          {shown && !shown.video && <img className="demo-poster" src={shown.poster} alt="" aria-hidden="true" style={{ opacity: ready ? 0 : 1 }} />}
           <canvas ref={canvas} aria-label={shown ? `${shown.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready ? "visible" : "hidden" }} />
+          {shown?.video && <video key={shown.id} ref={video} src={shown.video.src} poster={shown.video.poster} width={shown.video.width} height={shown.video.height} controls playsInline preload="metadata" aria-label={`${shown.title}, a film rendered by Motion SDK`} onPlay={() => track("demo_played", { demo: shown.id, from: "video" })} />}
           {!ready && loading && <div className="demo-placeholder demo-loading"><p>Loading the renderer…</p></div>}
         </div>
         {/* Stage header: floats in the corners, clear of the subject. */}
@@ -549,7 +569,8 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         {shown?.walk && touchUi && ready && <WalkPad onPress={(key, on) => walk.current?.press(key, on)} />}
       </div>
       <div className="demo-bar demo-hud">
-        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
+        {shown?.video ? <><div className="demo-controls">{shown.source && <a className="button button-primary" href={shown.source} target="_blank" rel="noreferrer">Source on GitHub ↗</a>}</div><span className="muted demo-hint demo-views">Rendered headless by the Motion SDK CLI · no post-process overlays</span></>
+        : <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>}
         {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
           {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
@@ -576,7 +597,9 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
       {shown?.caption && <p className="px-5 pb-1 muted demo-caption">{shown.caption}</p>}
       {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}
-      <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${shown?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>
+      {shown?.facts && <dl className="demo-facts" aria-label="How it was made">{shown.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{factText(value)}</dd></div>)}</dl>}
+      {shown?.source && <p className="px-5 pb-4 demo-source-link">Source code: <a href={shown.source}>{shown.source.replace(/^https:\/\//, "")}</a></p>}
+      {!shown?.video && <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${shown?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>}
     </div>
     {categories.map((category) => <section key={category} className="demos-group">
       <h2>{category}</h2>

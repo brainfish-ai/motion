@@ -17,7 +17,7 @@ const mono = `data:font/ttf;base64,${readFileSync(path.join(docsRoot, "../../nod
 const mimes = { ".webp": "image/webp", ".gif": "image/gif", ".png": "image/png", ".jpg": "image/jpeg" }
 
 const cards = [{ file: "default.jpg", eyebrow: "Agent-first motion graphics", title: "A library of motion for agents.", poster: "/renders/demos/tokyo-after-dark.webp" }]
-for (const d of demos) cards.push({ file: `demos/${d.id}.jpg`, eyebrow: `Live demo · ${d.category}`, title: d.title, poster: d.poster })
+for (const d of demos) cards.push({ file: `demos/${d.id}.jpg`, eyebrow: `${d.video ? "Film" : "Live demo"} · ${d.category}`, title: d.title, poster: d.poster })
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 const html = ({ eyebrow, title, stillUri }) => `<!doctype html><html><head><style>
