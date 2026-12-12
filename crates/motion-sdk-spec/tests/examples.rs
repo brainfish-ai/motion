@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use motion_sdk_spec::{validate_str, Mode, PatchOp, Scene, SceneStream};
 use serde_json::{json, Map, Value};
 
-const EXAMPLES: [&str; 14] = [
+const EXAMPLES: [&str; 16] = [
     "viral-x-loop.json",
     "interactive-state-machine.json",
     "slide-hero.json",
@@ -19,6 +19,8 @@ const EXAMPLES: [&str; 14] = [
     "rig-walk.json",
     "film-little-star.json",
     "face-singer.json",
+    "face-realistic.json",
+    "face-realistic-rhubarb.json",
     "film-lantern-heart.json",
     "film-staging.json",
     "night-street.json",

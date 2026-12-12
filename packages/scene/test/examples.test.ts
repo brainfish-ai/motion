@@ -84,7 +84,7 @@ const virtual = (name: string) => join(root, ".scene-types", name.replace(/[^\w]
 test("committed scenes type-check as Scene", () => {
   const files = new Map<string, string>();
   for (const [name, json] of scenes()) {
-    if (name.endsWith("tasks.json")) continue;
+    if (name.endsWith("tasks.json") || name.endsWith(".phones.json")) continue;
     // The verify benchmark's checks documents type-check as `Checks`, and
     // the custom-check traces as `TraceData`.
     const type = name.endsWith("checks.json") ? "Checks" : name.endsWith(".trace.json") ? "TraceData" : "Scene";
