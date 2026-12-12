@@ -1,0 +1,131 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/door-panelled",
+  "name": "Panelled front door",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Georgian six-panel front door with brass knob, knocker and letter plate, under a semicircular fanlight in a white architrave, on a stone step. Tint the door paint.",
+  "tags": [
+    "door",
+    "front door",
+    "entrance",
+    "georgian",
+    "panelled",
+    "fanlight",
+    "townhouse",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "door",
+      "seed": 0,
+      "params": {
+        "style": "panelled"
+      }
+    }
+  },
+  "build": {
+    "sha256": "7a88599945d700cb86fc8f4648528192892c36e9bda2629b42556efc83f349da",
+    "bytes": 68336,
+    "pivot": "ground_center",
+    "size": [
+      1.64,
+      3.03,
+      0.54
+    ],
+    "bounds": {
+      "min": [
+        -0.82,
+        0.0,
+        -0.27
+      ],
+      "max": [
+        0.82,
+        3.03,
+        0.27
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1760,
+        "vertices": 2649,
+        "bytes": 68336,
+        "sha256": "7a88599945d700cb86fc8f4648528192892c36e9bda2629b42556efc83f349da"
+      },
+      {
+        "level": 1,
+        "triangles": 1148,
+        "vertices": 1905,
+        "bytes": 49772,
+        "sha256": "618ca846980994613e7d9fda66ec81f50125571d26fc15e84162a44bfdebee99"
+      }
+    ],
+    "materials": {
+      "brass": {
+        "material": {
+          "color": "#c9a14a",
+          "metalness": 1.0,
+          "roughness": 0.28
+        }
+      },
+      "frame": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#eeebe3",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.35,
+          "roughness": 0.04
+        }
+      },
+      "paint": {
+        "tint": true,
+        "library": "materials/paint-wood",
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#1e3554",
+          "metalness": 0.0,
+          "roughness": 0.3
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#bdb6a6",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#9b9588",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 2.1,
+      "lit": false,
+      "steps": 1,
+      "style": "panelled",
+      "width": 0.92
+    },
+    "thumbnail": {
+      "file": "door-panelled.png",
+      "sha256": "fc13bcba45516db278e1f34c11e193d37ac44d264493eb306e380f3c7e5ecab6",
+      "key": "b649f6b87d9df3b56ce3b84135ff5c0743a03e1c24b9dc5c8810004b5f8612f8"
+    }
+  }
+}

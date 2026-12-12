@@ -9,12 +9,14 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { build } from "esbuild"
 import { codeToHtml } from "shiki"
+import { staleReason } from "../lib/asset-index.mjs"
 import { demos, liveExamples } from "../lib/demos.mjs"
 import { allPages } from "../lib/markdown.mjs"
 import * as startPage from "../lib/start.mjs"
 import { categories, prompts, promptText, siteUrl as promptSite } from "../lib/prompts.mjs"
 import { assertSceneBudget } from "../lib/scene-budget.mjs"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
+import { fetchStars } from "../public/api/github-stars.mjs"
 
 const site = "https://motionsdk.dev"
 const pub = path.join(docsRoot, "public")
@@ -23,6 +25,11 @@ const content = path.join(docsRoot, "content/docs")
 cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/fonts"), path.join(pub, "fonts"), { recursive: true })
 // Demos load glTF models from /models/ (the physics hand), like the playground, which serves the same folder.
 cpSync(path.join(repoRoot, "crates/motion-sdk-render/assets/models"), path.join(pub, "models"), { recursive: true })
+// The asset library page shows each asset's committed thumbnail from /library/.
+cpSync(path.join(repoRoot, "assets/library"), path.join(pub, "library"), { recursive: true, filter: (f) => !/\.(json|md)$/.test(f) })
+// /assets searches data/asset-index.json, built from the library manifests.
+const staleAssets = staleReason()
+if (staleAssets) throw new Error(`${staleAssets}. Run \`npm run assets-index -w @motion-sdk/docs\` and commit the result.`)
 
 // Website analytics client, tree-shaken (see lib/posthog-entry.mjs).
 await build({
@@ -30,6 +37,14 @@ await build({
   outfile: path.join(docsRoot, "lib/posthog.bundle.mjs"),
   bundle: true, minify: true, format: "esm", target: "es2020", platform: "browser", legalComments: "none", logLevel: "warning",
 })
+
+// The GitHub star count, fetched once per build and baked into the pages
+// (lib/github-stars.ts). Without it the buttons show no number.
+{
+  const { stars, status } = await fetchStars()
+  writeFileSync(path.join(docsRoot, "lib/github-stars.json"), `${JSON.stringify({ stars })}\n`)
+  console.log(stars === null ? `prepare: GitHub star count unavailable (status ${status}); buttons show no number` : `prepare: GitHub star count ${stars}`)
+}
 
 const mdUrl = (url) => `${url === "/docs" ? "/docs/index" : url}.md`
 const write = (rel, text) => {
@@ -157,6 +172,7 @@ const entries = [
   { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
   { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
   ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), path.join(repoRoot, "examples/ts", `${demo.id}.ts`)) })),
+  { url: "/assets", lastmod: lastModified(app("app/assets"), app("components/asset-browser.tsx"), app("data/asset-index.json")) },
   { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
   { url: "/start", lastmod: lastModified(app("app/start"), app("lib/start.mjs"), path.join(repoRoot, "examples/ts/learn/start.ts")) },
   ...ordered.map((page) => ({ url: page.url, lastmod: lastModified(page.file) })),

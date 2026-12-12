@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/grass-lawn",
+  "name": "Lawn grass",
+  "category": "materials",
+  "kind": "material",
+  "description": "Dense green lawn grass seen from above, with clover and a few dry blades.",
+  "tags": [
+    "grass",
+    "lawn",
+    "meadow",
+    "ground",
+    "green",
+    "park"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Dense green lawn grass seen from directly above with a little clover and a few dry blades. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (clean as generated), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.5,
+        1.5
+      ],
+      "files": {
+        "albedo": {
+          "file": "grass-lawn.albedo.webp",
+          "sha256": "9354c09b11458aea58e0a7a0fa546c1ab5fd7e512d33f5b1145a5732553b3ebf",
+          "bytes": 438844,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "grass-lawn.normal.webp",
+          "sha256": "e750916c7a761bd3c9fb5f53441270889441a78906b7d59cc77d5184fce33dbe",
+          "bytes": 116682,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "grass-lawn.orm.webp",
+          "sha256": "d194802623ecb5966cdef92890f09246f4aa4d811ad8fd7715d65d57e10885a5",
+          "bytes": 14524,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#567235",
+        "metalness": 0.0,
+        "roughness": 0.907
+      }
+    }
+  },
+  "build": {
+    "sha256": "d47f8573b4e931723d3cc4253434d24fae59ab21906ad3ccbc062befa807d76b",
+    "bytes": 570050,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "grass-lawn.png",
+      "sha256": "74f1fb693aab9d7da9f7d95719adc49fde8e30d1b948f23a3f69f2106fc54439",
+      "key": "75ac2fe8977a9c292b97d7b17e8f7ef72d1d33d1f43a9f626bec6fcb57091954"
+    }
+  }
+}

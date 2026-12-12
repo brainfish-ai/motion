@@ -22,10 +22,14 @@ pub mod expr;
 pub mod face;
 #[cfg(feature = "film")]
 pub mod film;
+#[cfg(feature = "film")]
+pub mod finish;
 #[cfg(feature = "authoring")]
 pub mod gradient;
 #[cfg(feature = "html")]
 pub mod html;
+#[cfg(feature = "authoring")]
+pub mod humanoid;
 pub mod instancing;
 pub mod light;
 pub mod material;
@@ -52,6 +56,8 @@ pub mod shot;
 pub mod skin;
 #[cfg(feature = "splat")]
 pub mod splat;
+#[cfg(feature = "film")]
+pub mod staging;
 pub mod state_machine;
 #[cfg(feature = "stylise")]
 pub mod stylise;
@@ -81,12 +87,16 @@ pub use face::{
 #[cfg(feature = "film")]
 pub use film::{
     Glow, GlowPulse, Mist, PostOverride, PulseShape, Rain, RemapKey, Sequence, Snow, TimeRemap,
-    Weather,
+    Weather, WetSurfaces,
 };
+#[cfg(feature = "film")]
+pub use finish::{Finish, FinishOptions};
 #[cfg(feature = "authoring")]
 pub use gradient::Gradient;
 #[cfg(feature = "html")]
 pub use html::Html;
+#[cfg(feature = "authoring")]
+pub use humanoid::{RootMotion, HUMANOID_BONES, LIBRARY_CLIPS};
 pub use instancing::*;
 pub use light::*;
 pub use material::*;
@@ -109,6 +119,8 @@ pub use shot::*;
 pub use skin::{Lips, Mouth, Pores, SkinMaterial, Wrinkles};
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
+#[cfg(feature = "film")]
+pub use staging::{ContactShadow, Dome, Lamp, Practical, PracticalGlow};
 pub use state_machine::*;
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};
@@ -134,3 +146,8 @@ pub type Vec3 = [f32; 3];
 #[doc = include_str!("../../../README.md")]
 #[cfg(all(doctest, feature = "authoring"))]
 pub struct ReadmeDoctests;
+
+#[cfg(feature = "assets")]
+pub mod asset;
+#[cfg(feature = "assets")]
+pub use asset::{asset_id_fix, AssetRef, AssetUse};

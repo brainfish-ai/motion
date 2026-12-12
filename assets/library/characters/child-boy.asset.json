@@ -1,0 +1,191 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "characters/child-boy",
+  "name": "Child, boy",
+  "category": "characters",
+  "kind": "character",
+  "description": "Rigged child with child proportions (a larger head for the body), a T-shirt, shorts and short hair. Plays every library clip; idles by default. Tint the T-shirt.",
+  "tags": [
+    "character",
+    "person",
+    "human",
+    "child",
+    "kid",
+    "boy",
+    "rigged",
+    "animated",
+    "family"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+  "source": {
+    "procedural": {
+      "generator": "humanoid",
+      "seed": 0,
+      "params": {
+        "bottom_color": "#3a4a6a",
+        "child": true,
+        "figure": "male",
+        "hair": "short",
+        "hair_color": "#1a1410",
+        "height": 1.25,
+        "outfit": "shorts",
+        "skin": "#a8714f",
+        "sleeves": "short",
+        "top_color": "#e0a030"
+      }
+    }
+  },
+  "build": {
+    "sha256": "ee4d8e6f5357d3c9f37b36319c9cc87113c0bc60119941955647676ff35644d0",
+    "bytes": 298648,
+    "pivot": "ground_center",
+    "size": [
+      0.652,
+      1.261,
+      0.297
+    ],
+    "bounds": {
+      "min": [
+        -0.326,
+        0.0,
+        -0.137
+      ],
+      "max": [
+        0.326,
+        1.261,
+        0.161
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 10036,
+        "vertices": 7051,
+        "bytes": 298648,
+        "sha256": "ee4d8e6f5357d3c9f37b36319c9cc87113c0bc60119941955647676ff35644d0"
+      },
+      {
+        "level": 1,
+        "triangles": 5348,
+        "vertices": 4243,
+        "bytes": 180648,
+        "sha256": "fc15dffe8b30c3163ff7e06201fcc6d663399f1096b4655af7f5a4df1a2ce506"
+      }
+    ],
+    "materials": {
+      "bottom": {
+        "library": "materials/fabric-twill",
+        "material": {
+          "color": "#3a4a6a",
+          "roughness": 0.85,
+          "sheen": 0.2
+        }
+      },
+      "eyes": {
+        "material": {
+          "color": "#141414",
+          "metalness": 0.0,
+          "roughness": 0.2
+        }
+      },
+      "hair": {
+        "library": "materials/hair-strands",
+        "material": {
+          "color": "#1a1410",
+          "roughness": 0.55,
+          "sheen": 0.5
+        }
+      },
+      "lips": {
+        "material": {
+          "color": "#a35f58",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "sclera": {
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#e9e4dc",
+          "roughness": 0.25
+        }
+      },
+      "shoes": {
+        "library": "materials/leather",
+        "material": {
+          "color": "#1d1b1a",
+          "metalness": 0.0,
+          "roughness": 0.5
+        }
+      },
+      "skin": {
+        "library": "materials/skin",
+        "material": {
+          "color": "#a8714f",
+          "roughness": 0.6,
+          "sheen": 0.2
+        }
+      },
+      "top": {
+        "tint": true,
+        "library": "materials/fabric-cotton",
+        "material": {
+          "color": "#e0a030",
+          "roughness": 0.8,
+          "sheen": 0.3
+        }
+      }
+    },
+    "rig": {
+      "skeleton": "humanoid",
+      "joints": 21,
+      "humanoid": {
+        "chest": "Chest",
+        "head": "Head",
+        "hips": "Hips",
+        "left_foot": "LeftFoot",
+        "left_hand": "LeftHand",
+        "left_lower_arm": "LeftLowerArm",
+        "left_lower_leg": "LeftLowerLeg",
+        "left_shoulder": "LeftShoulder",
+        "left_toes": "LeftToes",
+        "left_upper_arm": "LeftUpperArm",
+        "left_upper_leg": "LeftUpperLeg",
+        "neck": "Neck",
+        "right_foot": "RightFoot",
+        "right_hand": "RightHand",
+        "right_lower_arm": "RightLowerArm",
+        "right_lower_leg": "RightLowerLeg",
+        "right_shoulder": "RightShoulder",
+        "right_toes": "RightToes",
+        "right_upper_arm": "RightUpperArm",
+        "right_upper_leg": "RightUpperLeg",
+        "spine": "Spine"
+      },
+      "default_clip": "library:idle"
+    },
+    "params": {
+      "bottom_color": "#3a4a6a",
+      "build": 1.0,
+      "child": true,
+      "clip": "library:idle",
+      "figure": "male",
+      "hair": "short",
+      "hair_color": "#1a1410",
+      "heads": 5.4,
+      "height": 1.25,
+      "outfit": "shorts",
+      "shoe_color": "#1d1b1a",
+      "skin": "#a8714f",
+      "sleeves": "short",
+      "top_color": "#e0a030"
+    },
+    "thumbnail": {
+      "file": "child-boy.png",
+      "sha256": "0a8ae2ae36acda530b3ac435c0549330012870886b5f87dced02ea084631fa78",
+      "key": "fd31ab36a02bcc68c2a9c6dfe32e0f788ad0f2ed9dde1b991a3d9c3b4698fcaa"
+    }
+  }
+}

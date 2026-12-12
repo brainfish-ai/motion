@@ -1,0 +1,113 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/tree-pine",
+  "name": "Pine tree",
+  "category": "nature",
+  "kind": "model",
+  "description": "Tall evergreen conifer with a straight trunk and tiers of drooping needle boughs that narrow to a pointed top.",
+  "tags": [
+    "tree",
+    "pine",
+    "conifer",
+    "evergreen",
+    "fir",
+    "forest",
+    "mountain",
+    "winter"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "tree",
+      "seed": 3,
+      "params": {
+        "species": "pine"
+      }
+    }
+  },
+  "build": {
+    "sha256": "226594523181d34ed7fade11d7d60ddca40830078ce9ec3345d8bb5246093dad",
+    "bytes": 102684,
+    "pivot": "ground_center",
+    "size": [
+      8.314,
+      13.633,
+      8.598
+    ],
+    "bounds": {
+      "min": [
+        -4.157,
+        0.0,
+        -4.299
+      ],
+      "max": [
+        4.157,
+        13.633,
+        4.299
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 4152,
+        "vertices": 3783,
+        "bytes": 102684,
+        "sha256": "226594523181d34ed7fade11d7d60ddca40830078ce9ec3345d8bb5246093dad"
+      },
+      {
+        "level": 1,
+        "triangles": 3606,
+        "vertices": 3429,
+        "bytes": 92324,
+        "sha256": "ce782977a825aca6ff0e99b15273794df628331b09d7844782147f050bb46362"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "library": "materials/bark-pine",
+        "material": {
+          "color": "#6b4631",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "surface": {
+            "bump": 1.3,
+            "color": "#3a2618",
+            "contrast": 0.6,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      },
+      "leaves": {
+        "tint": true,
+        "library": "materials/needles-pine",
+        "material": {
+          "alpha_cutoff": 0.5,
+          "color": "#2d4c2f",
+          "double_sided": false,
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.0,
+            "color": "#1d3420",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 14.0,
+      "species": "pine"
+    },
+    "thumbnail": {
+      "file": "tree-pine.png",
+      "sha256": "87bb9a775f763ebbbaa29ebd3aefc4f5d2a983820f44d9f06338f98e25a2c694",
+      "key": "2d37537fc247b0ab6cc4edd3a675debc6ce9bb412092494b4b9c5ec3f0de73f6"
+    }
+  }
+}

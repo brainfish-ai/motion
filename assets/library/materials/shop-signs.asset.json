@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/shop-signs",
+  "name": "Shop fascia signs",
+  "category": "materials",
+  "kind": "material",
+  "description": "Four painted shop fascia boards (bakery, books, flowers, cafe), one per quarter of the image, for the shopfront `sign` parameter.",
+  "tags": [
+    "sign",
+    "signage",
+    "shop",
+    "fascia",
+    "decal",
+    "lettering"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Four separate long horizontal painted wooden shop fascia sign boards stacked vertically, each filling exactly one quarter of the image height edge to edge, front view, no gaps. Top board: deep green with gold serif lettering BAKERY. Second: navy blue with cream lettering BOOKS. Third: burgundy with gold lettering FLOWERS. Bottom: black with cream lettering CAFE. Hand painted, slightly weathered, flat even lighting, no logos, no other text. Square image.",
+      "process": "resized to 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "shop-signs.albedo.webp",
+          "sha256": "0b6438f22faad2bef691b4871b59267368c65d5efb057d82de420694ee7ae2fc",
+          "bytes": 133410,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.6
+      },
+      "fallback": {
+        "color": "#60534a"
+      }
+    }
+  },
+  "build": {
+    "sha256": "28c88dc44bf4f944ce20ebaf55fe47ac0c2bef7c79919ef047edfaa7247bb1aa",
+    "bytes": 133410,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "shop-signs.png",
+      "sha256": "1c1dd957981e7ce0bd3c06a0d6d7acfab9651f5c0a0a88046fb9e991181086da",
+      "key": "7f0dcb5bfa651e0ccebe87f315ad7c128ce03c1668724b909e5ecdf91ec30456"
+    }
+  }
+}

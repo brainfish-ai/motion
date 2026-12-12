@@ -282,6 +282,138 @@ fn glow_pulses_with_a_heartbeat() {
     assert!(hi - lo > 30, "{l:?}");
 }
 
+/// Ball, crate and barrel on a floor, with or without contact shadows.
+fn props(contact: bool) -> Scene {
+    let shadow = if contact { json!({}) } else { Value::Null };
+    let prop = |x: f32, y: f32, geometry: Value, material: &str| {
+        let mut n = json!({"transform": {"position": [x, y, 0]},
+            "mesh": {"geometry": geometry, "material": material}});
+        if contact {
+            n["contact_shadow"] = shadow.clone();
+        }
+        n
+    };
+    scene(json!({
+        "camera": {"position": [0, 3.2, 5.5], "target": [0, 0.3, 0], "fov": 40},
+        "environment": {"background": {"solid": "#9fb4c8"}, "reflections": "sky"},
+        "lighting": {"rig": "studio_soft"},
+        "materials": {
+            "floor": {"color": "#b8b2a6", "roughness": 0.9},
+            "red": {"color": "#c0392b", "roughness": 0.5},
+            "wood": {"color": "#8a5f3c", "roughness": 0.8},
+            "metal": {"color": "#5b6770", "roughness": 0.4, "metalness": 0.6}
+        },
+        "nodes": {
+            "floor": {"transform": {"position": [0, -0.05, 0]},
+                "mesh": {"geometry": {"box": {"size": [12, 0.1, 8]}}, "material": "floor"}},
+            "ball": prop(-1.8, 0.35, json!({"sphere": {"radius": 0.35}}), "red"),
+            "crate": prop(0.0, 0.35, json!({"box": {"size": [0.7, 0.7, 0.7]}}), "wood"),
+            "barrel": prop(1.8, 0.45, json!({"cylinder": {"radius": 0.3, "height": 0.9}}), "metal")
+        },
+        "timeline": {"duration": 1}
+    }))
+}
+
+#[test]
+fn contact_shadows_ground_their_props() {
+    let o = RenderOptions::new(320, 180);
+    let Some(mut r) = common::renderer(&props(true)) else {
+        return;
+    };
+    let with = r.render(0.0, o).unwrap();
+    let without = common::renderer(&props(false))
+        .unwrap()
+        .render(0.0, o)
+        .unwrap();
+    let luma = |p: [u8; 4]| 0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32;
+    let mut darkest = [0.0f32; 3];
+    let mut lighter = 0.0f32;
+    for y in 0..o.height {
+        for x in 0..o.width {
+            let d = luma(without.pixel(x, y)) - luma(with.pixel(x, y));
+            let third = (x * 3 / o.width) as usize;
+            darkest[third] = darkest[third].max(d);
+            lighter = lighter.max(-d);
+        }
+    }
+    for (name, d) in ["ball", "crate", "barrel"].iter().zip(darkest) {
+        assert!(d >= 35.0, "{name} darkens the floor by only {d} of 255");
+    }
+    assert!(
+        lighter < 1.0,
+        "a contact shadow brightened a pixel by {lighter}"
+    );
+}
+
+/// `examples/film-staging.json`, which uses every staging helper and
+/// finish, with its rain's `wet_surfaces` set.
+fn staging(surfaces: &str) -> Scene {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/film-staging.json");
+    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    v["nodes"]["street_rain"]["weather"]["rain"]["wet_surfaces"] = json!(surfaces);
+    serde_json::from_value(v).unwrap()
+}
+
+#[test]
+fn every_staging_helper_validates_and_renders() {
+    for surfaces in ["up", "all"] {
+        let s = staging(surfaces);
+        let report = motion_sdk_spec::validate_scene(&s, motion_sdk_spec::Mode::Final);
+        let codes: Vec<&str> = report.issues.iter().map(|i| i.code.as_str()).collect();
+        let expected: &[&str] = if surfaces == "all" {
+            &["wet_everywhere"]
+        } else {
+            &[]
+        };
+        assert_eq!(codes, expected, "{surfaces}: {:#?}", report.issues);
+        let x = s.expanded();
+        let again = motion_sdk_spec::validate_scene(&x, motion_sdk_spec::Mode::Final);
+        assert_eq!(again.errors().count(), 0, "{surfaces}: {:#?}", again.issues);
+        for set in ["set_street", "set_park"] {
+            let key = format!("{set}_dome");
+            assert!(x.materials.contains_key(&key) && x.textures.contains_key(&key));
+            assert!(x.nodes.contains_key(&format!("{set}#dome")));
+        }
+        for lamp in ["street_lamp", "street_lantern"] {
+            assert!(x.lighting.lights.contains_key(&format!("{lamp}_practical")));
+        }
+        for id in ["street_crate", "street_post", "park_trunk", "park_bench"] {
+            assert!(x.nodes.contains_key(&format!("{id}#contact")), "{id}");
+        }
+        for kind in [
+            "brick", "stucco", "stone", "planks", "bark", "asphalt", "snow", "grass",
+        ] {
+            let prefix = format!("finish_{kind}_");
+            assert!(x.textures.keys().any(|t| t.starts_with(&prefix)), "{kind}");
+        }
+        assert!(x.materials["pond"].water.is_some());
+        assert!(x.materials.keys().any(|k| k.starts_with("road_wet")));
+        assert!(x.timeline.tracks.keys().any(|k| k.ends_with("#glow")));
+
+        let Some(mut r) = common::renderer(&s) else {
+            return;
+        };
+        let o = RenderOptions::new(320, 180);
+        for (shot, t) in [(0, 2.0), (1, 6.0)] {
+            let img = r.render(t, o).unwrap();
+            assert!(
+                r.missing_textures().is_empty(),
+                "{:?}",
+                r.missing_textures()
+            );
+            let mean = img.data.chunks_exact(4).map(|p| p[1] as f32).sum::<f32>()
+                / (o.width * o.height) as f32;
+            assert!(mean > 25.0, "{surfaces} shot {shot}: mean green {mean}");
+            if let Some(dir) = std::env::var_os("MOTION_SDK_SAVE_RENDERS") {
+                img.save_png(
+                    Path::new(&dir).join(format!("film-staging-{surfaces}-shot{shot}.png")),
+                )
+                .unwrap();
+            }
+        }
+    }
+}
+
 /// A colour per texture index, distinct across 256.
 fn colour(i: usize) -> [u8; 3] {
     [

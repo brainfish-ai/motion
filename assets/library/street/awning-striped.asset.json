@@ -1,0 +1,107 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/awning-striped",
+  "name": "Striped awning",
+  "category": "street",
+  "kind": "model",
+  "description": "Striped canvas shop awning on an iron frame with a scalloped valance; tint the dark stripes.",
+  "tags": [
+    "awning",
+    "canopy",
+    "shop",
+    "cafe",
+    "storefront",
+    "canvas",
+    "stripes"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "awning",
+      "seed": 0
+    }
+  },
+  "build": {
+    "sha256": "2c8d2865c0b993b8808e474e2fee26bd8f782ad6b61345204df6bc3f76ba2dc6",
+    "bytes": 23208,
+    "pivot": "ground_center",
+    "size": [
+      3.0,
+      0.88,
+      1.25
+    ],
+    "bounds": {
+      "min": [
+        -1.5,
+        0.0,
+        -0.625
+      ],
+      "max": [
+        1.5,
+        0.88,
+        0.625
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 488,
+        "vertices": 864,
+        "bytes": 23208,
+        "sha256": "2c8d2865c0b993b8808e474e2fee26bd8f782ad6b61345204df6bc3f76ba2dc6"
+      },
+      {
+        "level": 1,
+        "triangles": 368,
+        "vertices": 624,
+        "bytes": 17684,
+        "sha256": "c9dc063b55f34cb4f48864675b6eeb360e2a29d73673681fe7702c67ccaa118d"
+      }
+    ],
+    "materials": {
+      "canvas": {
+        "tint": true,
+        "library": "materials/fabric-linen",
+        "material": {
+          "color": "#1f5e4a",
+          "double_sided": true,
+          "roughness": 0.85,
+          "sheen": 0.4
+        }
+      },
+      "canvas_light": {
+        "library": "materials/fabric-linen",
+        "material": {
+          "color": "#efe8d6",
+          "double_sided": true,
+          "roughness": 0.85,
+          "sheen": 0.4
+        }
+      },
+      "metal": {
+        "library": "materials/iron-painted",
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      }
+    },
+    "params": {
+      "depth": 1.2,
+      "stripes": 10,
+      "width": 3.0
+    },
+    "thumbnail": {
+      "file": "awning-striped.png",
+      "sha256": "5c123481df43ac9f120fe3e84615db253392aaa76e12df75854973bbfcd46c16",
+      "key": "1e752d74c6743d6f8fcd42153b2af343b09b9ffb2d1483eb539fb27063d23a9b"
+    }
+  }
+}

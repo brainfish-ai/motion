@@ -1,0 +1,102 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/book",
+  "name": "Hardcover book",
+  "category": "interior",
+  "kind": "model",
+  "description": "Closed cloth-bound hardcover book lying flat, spine to the front with gilt bands; tint the cover.",
+  "tags": [
+    "book",
+    "hardcover",
+    "novel",
+    "reading",
+    "library",
+    "desk",
+    "prop"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "book",
+      "seed": 0,
+      "params": {
+        "style": "single"
+      }
+    }
+  },
+  "build": {
+    "sha256": "86c9b2d9d978e03a557e62d25b6a38b0b708edc1a2e06ccea6c3c8d2a3ffed4c",
+    "bytes": 11844,
+    "pivot": "ground_center",
+    "size": [
+      0.235,
+      0.03,
+      0.156
+    ],
+    "bounds": {
+      "min": [
+        -0.118,
+        0.0,
+        -0.078
+      ],
+      "max": [
+        0.118,
+        0.03,
+        0.078
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 360,
+        "vertices": 336,
+        "bytes": 11844,
+        "sha256": "86c9b2d9d978e03a557e62d25b6a38b0b708edc1a2e06ccea6c3c8d2a3ffed4c"
+      },
+      {
+        "level": 1,
+        "triangles": 360,
+        "vertices": 336,
+        "bytes": 11844,
+        "sha256": "86c9b2d9d978e03a557e62d25b6a38b0b708edc1a2e06ccea6c3c8d2a3ffed4c"
+      }
+    ],
+    "materials": {
+      "cover": {
+        "tint": true,
+        "library": "materials/leather",
+        "material": {
+          "color": "#5e1c24",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "gilt": {
+        "material": {
+          "color": "#c9a24a",
+          "metalness": 0.9,
+          "roughness": 0.35
+        }
+      },
+      "pages": {
+        "material": {
+          "color": "#efe6d0",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "color": "#5e1c24",
+      "style": "single"
+    },
+    "thumbnail": {
+      "file": "book.png",
+      "sha256": "823a6e3af938eeb95ca3bca3a4f0285146df1f26144557cbec858727a6d32cf2",
+      "key": "cb82a7657febee67ff5771c9a25ca24c8a712c6d81c7ae608cc5cd9ba40e1d11"
+    }
+  }
+}

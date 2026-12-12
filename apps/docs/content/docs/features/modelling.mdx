@@ -41,7 +41,7 @@ Both return `parts`: meshes with a material *role* (`paint`, `glass`, `skin`, `t
 
 ## Importing glTF
 
-`model` geometry reads the triangles of a `.glb` or `.gltf` (Blender's glTF export works: node transforms and skins apply) but not its materials. `readGltf(bytes)` reads them in TypeScript, and `gltfNodes(import, { id })` makes one mesh node per glTF mesh, shaded with them. What maps across:
+`model` geometry reads the triangles of a `.glb` or `.gltf` with its node transforms and skins. Without a node `material`, native renders shade it with the file's own materials ([models](/docs/features/models#the-files-own-materials)); browser bundles don't. `readGltf(bytes)` reads them in TypeScript, and `gltfNodes(import, { id })` makes one mesh node per glTF mesh, shaded with them. What maps across:
 
 - PBR metallic-roughness factors and emissive (with `KHR_materials_emissive_strength`), and the factors of `KHR_materials_clearcoat` (with its roughness), `_transmission`, `_ior`, `_sheen`, `_specular`, `_iridescence` and `_unlit`. See [material layers](/docs/features/materials#layers-clearcoat-sheen-and-specular).
 - Base-colour, emissive, occlusion, normal (with its `scale` as `normal_scale`) and metallic-roughness textures, embedded in the GLB or by URI, with `KHR_texture_transform`. Each image becomes one scene texture, however many materials share it.
