@@ -34,7 +34,7 @@
     "@webgpu/types": "^0.1.60",
     "esbuild": "^0.28.2",
     "pngjs": "^7.0.0",
-    "typescript": "~5.9.3",
+    "typescript": "~7.0.2",
     "vite": "^8.4.1"
   }
 }
