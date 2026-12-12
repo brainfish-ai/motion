@@ -174,3 +174,16 @@
   .demos-stage[data-walk]:fullscreen .demo-bar .demo-views, .demos-stage[data-walk][data-expanded=theater] .demo-bar .demo-views { flex:none; flex-basis:auto; padding:0; mask-image:none; overflow:visible; }
   .demos-stage[data-walk]:fullscreen .demo-bar .button, .demos-stage[data-walk][data-expanded=theater] .demo-bar .button { min-height:44px; padding:6px 12px; font-size:13px; }
 }
+
+/* ---- Native renders: stills of the native-only face features ---- */
+.demos-native-intro { margin-top:8px; max-width:640px; font-size:14px; line-height:1.6; color:var(--subtle); }
+.demos-native-figure { display:block; margin-top:20px; overflow:hidden; border:1px solid var(--border); border-radius:8px; background:#000; transition:border-color .15s; }
+.demos-native-figure:hover { border-color:var(--foreground); }
+.demos-native-figure img { display:block; width:100%; height:auto; }
+.demos-native-links { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; margin:16px 0 0; padding:0; list-style:none; }
+.demos-native-links a { display:flex; flex-direction:column; height:100%; padding:12px 14px; border:1px solid var(--border); border-radius:8px; color:inherit; text-decoration:none; transition:border-color .15s; }
+.demos-native-links a:hover { border-color:var(--foreground); }
+.demos-native-links .demos-title { margin-top:0; }
+@media (max-width:760px) {
+  .demos-native-links { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+}
