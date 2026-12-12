@@ -132,6 +132,7 @@ const MESH_MARKERS: &[&str] = &[
     "sheen",
     "flipbook",
     "pbrmaps",
+    "skin",
 ];
 const FX_MARKERS: &[&str] = &[
     "ca",
@@ -168,7 +169,7 @@ fn main() {
             let name = path.file_name().unwrap().to_string_lossy();
             let minified = minify(&select_features(&src));
             let body = match name.as_ref() {
-                "mesh.wgsl" => compact_markers(&minified, MESH_MARKERS),
+                "mesh.wgsl" | "skin_shading.wgsl" => compact_markers(&minified, MESH_MARKERS),
                 "composite.wgsl" => compact_markers(&minified, FX_MARKERS),
                 _ => minified,
             };

@@ -25,6 +25,17 @@ Changes, all made by `build.mjs` in this folder:
   from the specular map (in the green channel) with fixed values for the
   eyes and the inside of the mouth.
 
+Made by `skin.ts` in this folder (with `skinMaps` from `@motion-sdk/scene/kits`),
+from `head.glb` and `head_color.jpg`:
+
+- `skin_regions.png`, `skin_shape.png`, `skin_wrinkles.png` and
+  `skin_mask.png`: where the lips, oily skin, teeth and the mouth's depth
+  are; flesh thickness, curvature, scattering and pores; expression wrinkles
+  and the blend shapes that drive them. All measured from the mesh and its
+  blend shapes, the wrinkles generated procedurally.
+- `skin_color.jpg`: `head_color.jpg` with the teeth, gums and tongue
+  repainted.
+
 ```
 MIT License
 

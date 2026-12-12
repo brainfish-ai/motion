@@ -23,8 +23,10 @@ with numbers, frames and a frank list of what still looks wrong.
     [`examples/ts/face-realistic.ts`](../ts/face-realistic.ts): the
     Rocketbox head in a 1080p three-quarter close-up with a soft shadowed
     key, a cool ambient fill, a catchlight by the lens and two rim spots.
-    Skin uses the scan's colour, normals and roughness plus a warm sheen as
-    a stand-in for subsurface scattering. Its mouth comes from the line's
+    Skin uses the scan's colour, normals and roughness with the skin
+    material's scattering, pores, wet lips, mouth occlusion and expression
+    wrinkles (see [`SKIN.md`](SKIN.md); this evaluation was run with a warm
+    sheen in its place). Its mouth comes from the line's
     phone timings (`--phonemes`) with `coarticulation: "dominance"`, and
     `face.speech` moves the head, eyes and brows.
   - [`examples/face-realistic-before.json`](../face-realistic-before.json)
@@ -329,8 +331,9 @@ version had a seeded 6 s stretch without one on both).
     at under 3°/s. Brows lift on pitch rises (to 0.5 on both recorded
     clips) and a little on the most prominent words (Granström and House
     2005).
-11. **Rendering limits.** *Open.* No subsurface scattering (sheen only),
-    low-res hair cards with a jagged outline on top, and a 1,921-vertex head
+11. **Rendering limits.** *Partly fixed.* Skin now scatters light, has
+    pores, wet lips, a mouth that darkens inside and wrinkles with the
+    expression ([`SKIN.md`](SKIN.md)). Still open: low-res hair cards with a jagged outline on top, and a 1,921-vertex head
     that limits how fine the lip shapes can be.
 
 ## What still looks robotic or uncanny
@@ -344,9 +347,10 @@ From watching the side-by-sides on the synthetic line and the female clip:
   would help; it needs tuning on more voices.
 - **The tongue** rests forward and shows, pink, in half-open vowels on both
   heads. It needs to sit lower and darker, and to rise for L, T, D and N.
-- **No occlusion in the mouth**, so teeth and gums are lit like skin.
-- **Skin and lighting** are unchanged: sheen, not scattering; no wrinkles or
-  creases when the brows or cheeks move.
+- **No occlusion in the mouth**, so teeth and gums are lit like skin, and
+  **skin** had a sheen, not scattering, and no wrinkles or creases when the
+  brows or cheeks move. Both are addressed since by the skin material
+  ([`SKIN.md`](SKIN.md)).
 - **The ICT head** looks like a plaster bust: no textures, no lashes (the
   lash cards rendered as black bands, so they are left out), the lips part a
   little at rest, and its neck turns rigidly with the head because the

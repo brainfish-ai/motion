@@ -159,6 +159,9 @@ enum Variant {
 /// `motion-graphics` is (both kept out of the lean player).
 pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     let src = std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"));
+    #[cfg(feature = "face")]
+    let src: std::borrow::Cow<'static, str> =
+        std::borrow::Cow::Owned(src.into_owned() + crate::shader!("skin_shading.wgsl"));
     #[cfg(feature = "motion-graphics")]
     let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned(crate::clip::splice(&src));
     #[cfg(feature = "fog-scatter")]
@@ -239,6 +242,8 @@ pub(crate) mod feature {
     pub const SHEEN: u32 = 1 << 11;
     pub const FLIPBOOK: u32 = 1 << 12;
     pub const PBRMAPS: u32 = 1 << 13;
+    #[cfg(feature = "face")]
+    pub const SKIN: u32 = 1 << 14;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -878,6 +883,11 @@ pub(crate) struct MeshPass {
     /// Lights riding on nodes: light slot, node, local position and (spots)
     /// local target, re-placed from the node's world transform every frame.
     attached: Vec<(usize, u32, Vec3, Option<Vec3>)>,
+    /// Skin materials (`materials.*.skin`): their uniform table, the
+    /// scattering lookup table and pore tile they share, and the blend
+    /// shape weights that drive their wrinkles and mouth each frame.
+    #[cfg(feature = "face")]
+    skins: crate::skin::Skins,
 }
 
 /// A buffer filled through the queue rather than `mapped_at_creation`: some
@@ -912,6 +922,7 @@ fn upload_buffer(
 
 /// The mesh pass bind group: frame, materials, surfaces and texture slots
 /// (uniforms), the shadow map and the texture array.
+#[cfg_attr(feature = "face", allow(clippy::too_many_arguments))]
 fn mesh_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
@@ -920,6 +931,7 @@ fn mesh_bind_group(
     shadow_sampler: &wgpu::Sampler,
     textures: &Textures,
     reflection: &wgpu::TextureView,
+    #[cfg(feature = "face")] skin: &crate::skin::Skins,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("mesh"),
@@ -969,6 +981,12 @@ fn mesh_bind_group(
                 binding: 10,
                 resource: wgpu::BindingResource::Sampler(&textures.hi_sampler),
             },
+            #[cfg(feature = "face")]
+            skin.entry(11),
+            #[cfg(feature = "face")]
+            skin.entry(12),
+            #[cfg(feature = "face")]
+            skin.entry(13),
         ],
     })
 }
@@ -1074,6 +1092,12 @@ impl MeshPass {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(11),
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(12),
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(13),
             ],
         });
         let shadow_view = device
@@ -1135,6 +1159,8 @@ impl MeshPass {
             wgpu::TextureUsages::TEXTURE_BINDING,
         )
         .create_view(&Default::default());
+        #[cfg(feature = "face")]
+        let skins = crate::skin::Skins::new(device, queue);
         let mirror_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mirror-frame"),
             size: std::mem::size_of::<FrameRaw>() as u64,
@@ -1149,6 +1175,8 @@ impl MeshPass {
             &shadow_sampler,
             &textures,
             &refl_dummy,
+            #[cfg(feature = "face")]
+            &skins,
         );
         let mirror_group = mesh_bind_group(
             device,
@@ -1158,6 +1186,8 @@ impl MeshPass {
             &shadow_sampler,
             &textures,
             &refl_dummy,
+            #[cfg(feature = "face")]
+            &skins,
         );
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("mesh"),
@@ -1297,6 +1327,8 @@ impl MeshPass {
             shadow_light: None,
             shadow_enabled: false,
             attached: Vec::new(),
+            #[cfg(feature = "face")]
+            skins,
         }
     }
 
@@ -1405,6 +1437,8 @@ impl MeshPass {
                 &self.shadow_sampler,
                 &self.textures,
                 refl,
+                #[cfg(feature = "face")]
+                &self.skins,
             )
         };
         self.bind_group = group(&self.frame_buf, refl);
@@ -1436,6 +1470,8 @@ impl MeshPass {
             &self.shadow_sampler,
             &self.textures,
             &self.refl_dummy,
+            #[cfg(feature = "face")]
+            &self.skins,
         )
     }
 
@@ -1578,6 +1614,10 @@ impl MeshPass {
             if m.water[0] < 0.0 && m.water[2] > 0.5 {
                 f |= feature::PBRMAPS;
             }
+            #[cfg(feature = "face")]
+            if self.skins.on(item.material) {
+                f |= feature::SKIN | feature::PBRMAPS;
+            }
         }
         if self.has_flipbook {
             f |= feature::FLIPBOOK;
@@ -1688,6 +1728,8 @@ impl MeshPass {
         self.surfaces.clear();
         self.slots.clear();
         self.wanted.clear();
+        #[cfg(feature = "face")]
+        self.skins.clear();
         let legacy = scene.post.color_management == ColorManagement::Legacy;
         self.legacy = legacy;
         let mut has_outline = false;
@@ -1697,6 +1739,8 @@ impl MeshPass {
         let surfaces = &mut self.surfaces;
         #[cfg(feature = "shader-graph")]
         let graphs = &mut self.graphs;
+        #[cfg(feature = "face")]
+        let skins = &mut self.skins;
         let (slots, wanted, textures, large) = (
             &mut self.slots,
             &mut self.wanted,
@@ -1783,6 +1827,14 @@ impl MeshPass {
             // Normal and metal/rough maps hold data, not colour.
             let (normal_slot, _) = slot(&m.normal_map, true);
             let (mr_slot, _) = slot(&m.metallic_roughness_map, true);
+            #[cfg(feature = "face")]
+            skins.push(
+                m.skin
+                    .as_ref()
+                    .filter(|_| !r.unlit && r.shading == Shading::Pbr && m.water.is_none()),
+                &mut slot,
+                legacy,
+            );
             let alpha_map = alpha_map || alpha_slot >= 0.0;
             let surface = r.surface.filter(|_| !r.unlit);
             surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
@@ -1950,6 +2002,8 @@ impl MeshPass {
         }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
         queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
+        #[cfg(feature = "face")]
+        self.skins.write(queue);
         if !self.slots.is_empty() {
             queue.write_buffer(&self.slot_buf, 0, bytemuck::cast_slice(&self.slots));
         }
@@ -2621,6 +2675,8 @@ impl MeshPass {
     #[cfg_attr(not(feature = "models"), allow(unused_variables))]
     fn pose(&mut self, frame: &FrameState, time: f32) {
         let world = &frame.world;
+        #[cfg(feature = "face")]
+        self.skins.begin();
         for d in &mut self.deforms {
             #[cfg(feature = "motion-graphics")]
             if let DeformKind::Morph { node, shape, last } = &mut d.kind {
@@ -2824,6 +2880,10 @@ impl MeshPass {
                             layers: mix,
                             bones: bones.as_deref().map_or(&[], |b| &b.deltas),
                         };
+                        #[cfg(feature = "face")]
+                        let items = self.items.iter().map(|it| (it.mesh, it.material));
+                        #[cfg(feature = "face")]
+                        self.skins.drive(d.mesh, items, &weight);
                         #[cfg(feature = "gpu-skin")]
                         if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
                             g.pose(model, name.as_deref(), play, &weight);
@@ -2868,6 +2928,10 @@ impl MeshPass {
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        #[cfg(feature = "face")]
+                        let items = self.items.iter().map(|it| (it.mesh, it.material));
+                        #[cfg(feature = "face")]
+                        self.skins.drive(d.mesh, items, &weight);
                         #[cfg(feature = "gpu-skin")]
                         if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
                             g.pose_fitted(model, name.as_deref(), work, &weight);
@@ -4373,6 +4437,8 @@ impl MeshPass {
                 bytemuck::cast_slice(&self.instance_data),
             );
         }
+        #[cfg(feature = "face")]
+        self.skins.upload(queue);
     }
 
     /// Fit the shadow camera(s) around this frame's casters: one map, or

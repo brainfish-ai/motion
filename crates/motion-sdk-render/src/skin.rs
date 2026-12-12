@@ -1,0 +1,552 @@
+//! Skin (`materials.<id>.skin`): its uniform table, the scattering lookup
+//! table and the pore tile shared by every skin material, and the blend
+//! shape weights that drive wrinkles and the mouth's opening each frame.
+//! The shading is in `shaders/skin_shading.wgsl`, behind the `skin` marker of
+//! mesh.wgsl. Native only (the `face` feature).
+
+use bytemuck::{Pod, Zeroable};
+use motion_sdk_spec::{SkinMaterial, TextureMap};
+use std::sync::OnceLock;
+
+use crate::mesh_pass::MAX_MATERIALS;
+
+/// One skin material in the shader's table (`SkinParams` in skin_shading.wgsl).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Pod, Zeroable)]
+pub(crate) struct SkinRaw {
+    a: [f32; 4],
+    b: [f32; 4],
+    c: [f32; 4],
+    d: [f32; 4],
+    e: [f32; 4],
+    f: [f32; 4],
+    /// This frame: brow, squint, smile (times `strength`), open.
+    g: [f32; 4],
+}
+
+impl SkinRaw {
+    pub(crate) fn on(&self) -> bool {
+        self.a[1] > 0.0
+    }
+}
+
+/// Lookup table size: `n·l` across, curvature down.
+pub(crate) const LUT_W: u32 = 128;
+pub(crate) const LUT_H: u32 = 32;
+/// Pore tile edge (texels); it holds `PORES` by `PORES` pores.
+pub(crate) const TILE: u32 = 256;
+pub(crate) const PORES: u32 = 32;
+
+/// Blend shapes and weights for one driven value.
+type Shapes = Vec<(String, f32)>;
+
+/// A skin material's blend-shape drives: brow, squint, smile and open.
+struct Drive {
+    material: u32,
+    groups: [Shapes; 4],
+    strength: f32,
+}
+
+pub(crate) struct Skins {
+    buf: wgpu::Buffer,
+    lut: wgpu::TextureView,
+    pores: wgpu::TextureView,
+    params: Vec<SkinRaw>,
+    drives: Vec<Drive>,
+}
+
+pub(crate) fn layout_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    let ty = if binding == 11 {
+        wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        }
+    } else {
+        wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        }
+    };
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty,
+        count: None,
+    }
+}
+
+impl Skins {
+    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        let buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("skins"),
+            size: (MAX_MATERIALS * std::mem::size_of::<SkinRaw>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let lut = texture(device, queue, "skin-lut", (LUT_W, LUT_H), &[lut()]);
+        let pores = texture(device, queue, "skin-pores", (TILE, TILE), pore_mips());
+        Self {
+            buf,
+            lut,
+            pores,
+            params: Vec::with_capacity(MAX_MATERIALS),
+            drives: Vec::new(),
+        }
+    }
+
+    pub(crate) fn entry(&self, binding: u32) -> wgpu::BindGroupEntry<'_> {
+        let resource = match binding {
+            11 => self.buf.as_entire_binding(),
+            12 => wgpu::BindingResource::TextureView(&self.lut),
+            _ => wgpu::BindingResource::TextureView(&self.pores),
+        };
+        wgpu::BindGroupEntry { binding, resource }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.params.clear();
+        self.drives.clear();
+    }
+
+    /// The next material's skin (`None`, or a material skin can't shade:
+    /// off). `slot` resolves a data map to its texture slot.
+    pub(crate) fn push(
+        &mut self,
+        skin: Option<&SkinMaterial>,
+        mut slot: impl FnMut(&Option<TextureMap>, bool) -> (f32, bool),
+        legacy: bool,
+    ) {
+        let index = self.params.len() as u32;
+        let Some(s) = skin else {
+            self.params.push(SkinRaw::zeroed());
+            return;
+        };
+        let w = s.wrinkles.as_ref();
+        let mut map = |m: Option<&TextureMap>| slot(&m.cloned(), true).0;
+        let slots = [
+            map(s.regions.as_ref()),
+            map(s.shape.as_ref()),
+            map(w.and_then(|w| w.map.as_ref())),
+            map(w.and_then(|w| w.mask.as_ref())),
+        ];
+        let c = crate::working(s.color, legacy);
+        self.params.push(SkinRaw {
+            a: [
+                s.scatter.clamp(0.0, 1.0),
+                s.radius.max(0.01),
+                s.translucency.clamp(0.0, 1.0),
+                s.thickness.max(0.1),
+            ],
+            b: [c[0], c[1], c[2], s.pores.strength.max(0.0)],
+            c: [
+                s.pores.scale.max(0.0),
+                s.oil,
+                s.matte,
+                s.gloss.clamp(0.0, 1.0),
+            ],
+            d: [
+                s.lips.roughness.clamp(0.03, 1.0),
+                s.lips.wet.clamp(0.0, 1.0),
+                s.lips.creases.clamp(0.0, 1.0),
+                s.lips.edge.clamp(0.0, 1.0),
+            ],
+            e: [
+                s.lips.crease_scale.max(0.0),
+                s.lips.angle.to_radians(),
+                s.mouth.depth.max(0.0),
+                s.mouth.enamel.clamp(0.0, 1.0),
+            ],
+            f: slots,
+            g: [0.0; 4],
+        });
+        let list = |m: &std::collections::BTreeMap<String, f32>| -> Shapes {
+            m.iter().map(|(k, v)| (k.clone(), *v)).collect()
+        };
+        let none = Default::default;
+        let groups = [
+            w.map_or_else(none, |w| list(&w.brow)),
+            w.map_or_else(none, |w| list(&w.squint)),
+            w.map_or_else(none, |w| list(&w.smile)),
+            list(&s.mouth.open),
+        ];
+        if groups.iter().any(|g| !g.is_empty()) {
+            self.drives.push(Drive {
+                material: index,
+                groups,
+                strength: w.map_or(0.0, |w| w.strength),
+            });
+        }
+    }
+
+    pub(crate) fn on(&self, material: u32) -> bool {
+        self.params.get(material as usize).is_some_and(SkinRaw::on)
+    }
+
+    pub(crate) fn write(&self, queue: &wgpu::Queue) {
+        if !self.params.is_empty() {
+            queue.write_buffer(&self.buf, 0, bytemuck::cast_slice(&self.params));
+        }
+    }
+
+    /// Start a frame's drives: nothing driven yet.
+    pub(crate) fn begin(&mut self) {
+        for d in &self.drives {
+            self.params[d.material as usize].g = [0.0; 4];
+        }
+    }
+
+    /// Drive the skin materials `items` (mesh, material) draw `mesh` with
+    /// from its blend shape weights: the strongest of the meshes sharing a
+    /// material.
+    pub(crate) fn drive(
+        &mut self,
+        mesh: u32,
+        items: impl Iterator<Item = (u32, u32)>,
+        weight: &dyn Fn(&str, usize) -> Option<f32>,
+    ) {
+        if self.drives.is_empty() {
+            return;
+        }
+        for (m, material) in items {
+            if m != mesh {
+                continue;
+            }
+            for d in self.drives.iter().filter(|d| d.material == material) {
+                let g = &mut self.params[material as usize].g;
+                for (k, shapes) in d.groups.iter().enumerate() {
+                    let sum: f32 = shapes
+                        .iter()
+                        .map(|(n, w)| weight(n, usize::MAX).unwrap_or(0.0) * w)
+                        .sum();
+                    let v = if k == 3 {
+                        sum.clamp(0.0, 1.0)
+                    } else {
+                        (sum * d.strength).clamp(0.0, 2.0)
+                    };
+                    g[k] = g[k].max(v);
+                }
+            }
+        }
+    }
+
+    /// This frame's drive weights.
+    pub(crate) fn upload(&self, queue: &wgpu::Queue) {
+        for d in &self.drives {
+            let at = d.material as usize * std::mem::size_of::<SkinRaw>()
+                + std::mem::offset_of!(SkinRaw, g);
+            let g = &self.params[d.material as usize].g;
+            queue.write_buffer(&self.buf, at as u64, bytemuck::cast_slice(g));
+        }
+    }
+}
+
+fn texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    (w, h): (u32, u32),
+    mips: &[Vec<u8>],
+) -> wgpu::TextureView {
+    let t = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: mips.len() as u32,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    for (level, px) in mips.iter().enumerate() {
+        let (lw, lh) = ((w >> level).max(1), (h >> level).max(1));
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &t,
+                mip_level: level as u32,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            px,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(lw * 4),
+                rows_per_image: Some(lh),
+            },
+            wgpu::Extent3d {
+                width: lw,
+                height: lh,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+    t.create_view(&Default::default())
+}
+
+/// A sum-of-Gaussians diffusion profile for skin: variances in mm² and
+/// the red, green and blue weights of each.
+const PROFILE: [(f32, [f32; 3]); 6] = [
+    (0.0064, [0.233, 0.455, 0.649]),
+    (0.0484, [0.100, 0.336, 0.344]),
+    (0.187, [0.118, 0.198, 0.0]),
+    (0.567, [0.113, 0.007, 0.007]),
+    (1.99, [0.358, 0.004, 0.0]),
+    (7.41, [0.078, 0.0, 0.0]),
+];
+
+/// Curvature (1/mm, times `radius`) of a lookup table row's centre.
+pub(crate) fn lut_curvature(row: u32) -> f32 {
+    let v = (row as f32 + 0.5) / LUT_H as f32;
+    v * v
+}
+
+/// Light on a sphere of radius `r` mm scattered by the profile: for each
+/// of red, green and blue, the diffuse response at `cos_theta` between the
+/// normal and the light (Lambert's `max(cos, 0)` as `r` grows).
+pub(crate) fn scattered(cos_theta: f32, r: f32) -> [f32; 3] {
+    let theta = cos_theta.clamp(-1.0, 1.0).acos();
+    let mut num = [0.0f64; 3];
+    let mut den = [0.0f64; 3];
+    for (var, w) in PROFILE {
+        let sigma = var.sqrt();
+        // Arc angle out to four standard deviations of this Gaussian.
+        let reach = (4.0 * sigma / (2.0 * r)).min(1.0);
+        let half = (2.0 * reach.asin()).min(std::f32::consts::PI) as f64;
+        const N: usize = 96;
+        let dx = 2.0 * half / N as f64;
+        let (mut lit, mut all) = (0.0f64, 0.0f64);
+        for k in 0..N {
+            let x = -half + (k as f64 + 0.5) * dx;
+            let d = 2.0 * r as f64 * (x * 0.5).sin();
+            let g = (-d * d / (2.0 * var as f64)).exp() / (2.0 * std::f64::consts::PI * var as f64);
+            lit += (theta as f64 + x).cos().max(0.0) * g * dx;
+            all += g * dx;
+        }
+        for c in 0..3 {
+            num[c] += w[c] as f64 * lit;
+            den[c] += w[c] as f64 * all;
+        }
+    }
+    std::array::from_fn(|c| (num[c] / den[c].max(1e-30)) as f32)
+}
+
+/// The pre-integrated lookup table, square roots in RGBA8 (more precision
+/// near the terminator, where it matters).
+pub(crate) fn lut() -> Vec<u8> {
+    static LUT: OnceLock<Vec<u8>> = OnceLock::new();
+    LUT.get_or_init(|| {
+        let mut px = Vec::with_capacity((LUT_W * LUT_H * 4) as usize);
+        for y in 0..LUT_H {
+            let r = 1.0 / lut_curvature(y);
+            for x in 0..LUT_W {
+                let nl = (x as f32 + 0.5) / LUT_W as f32 * 2.0 - 1.0;
+                let d = scattered(nl, r);
+                for c in d {
+                    px.push((c.clamp(0.0, 1.0).sqrt() * 255.0).round() as u8);
+                }
+                px.push(255);
+            }
+        }
+        px
+    })
+    .clone()
+}
+
+fn hash(mut x: u32) -> u32 {
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb_352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846c_a68b);
+    x ^ (x >> 16)
+}
+
+fn rand(seed: u32, k: u32) -> f32 {
+    (hash(seed.wrapping_mul(0x9e37_79b9) ^ hash(k)) >> 8) as f32 / (1u32 << 24) as f32
+}
+
+/// The pore tile's height field (texel units, tiling): jittered round
+/// pores, a few fine lines, and a faint grain.
+pub(crate) fn pore_heights() -> Vec<f32> {
+    let n = TILE as usize;
+    let cell = (TILE / PORES) as f32;
+    let mut h = vec![0.0f32; n * n];
+    for cy in 0..PORES {
+        for cx in 0..PORES {
+            let id = cy * PORES + cx;
+            let px = (cx as f32 + 0.2 + 0.6 * rand(id, 1)) * cell;
+            let py = (cy as f32 + 0.2 + 0.6 * rand(id, 2)) * cell;
+            let radius = cell * (0.16 + 0.14 * rand(id, 3));
+            let depth = radius * (0.45 + 0.35 * rand(id, 4));
+            let reach = (radius * 3.0).ceil() as i32;
+            for dy in -reach..=reach {
+                for dx in -reach..=reach {
+                    let x = (px.floor() as i32 + dx).rem_euclid(n as i32) as usize;
+                    let y = (py.floor() as i32 + dy).rem_euclid(n as i32) as usize;
+                    let ox = px.floor() + dx as f32 + 0.5 - px;
+                    let oy = py.floor() + dy as f32 + 0.5 - py;
+                    let q = (ox * ox + oy * oy) / (radius * radius);
+                    h[y * n + x] -= depth * (-q).exp();
+                }
+            }
+        }
+    }
+    // Fine lines: shallow creases along a few directions, wrapping with the
+    // tile (whole periods along each axis).
+    for k in 0..6u32 {
+        let (a, b) = (
+            1 + (rand(k, 11) * 3.0) as i32,
+            (rand(k, 12) * 7.0) as i32 - 3,
+        );
+        let depth = 0.35 + 0.3 * rand(k, 13);
+        let phase = rand(k, 14);
+        for y in 0..n {
+            for x in 0..n {
+                let t = (a as f32 * x as f32 + b as f32 * y as f32) / n as f32 + phase;
+                let f = t - t.floor() - 0.5;
+                let along = (b as f32 * x as f32 - a as f32 * y as f32) / n as f32;
+                let fade = 0.5 + 0.5 * (std::f32::consts::TAU * (along * 3.0 + rand(k, 15))).sin();
+                h[y * n + x] -= depth * fade * (-f * f * 4000.0).exp();
+            }
+        }
+    }
+    for (i, v) in h.iter_mut().enumerate() {
+        *v += 0.06 * (rand(i as u32, 21) - 0.5);
+    }
+    h
+}
+
+/// The pore tile with its mips: slopes (red, green; ×0.5 + 0.5), height
+/// (blue) and the mean squared slope over two (alpha), so a mip's slope
+/// variance survives filtering and turns into roughness.
+pub(crate) fn pore_mips() -> &'static [Vec<u8>] {
+    static MIPS: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
+    MIPS.get_or_init(|| {
+        let n = TILE as usize;
+        let h = pore_heights();
+        let at = |x: usize, y: usize| h[(y % n) * n + (x % n)];
+        let (lo, hi) = h
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        // Slopes, then the moments each mip averages: slope x, slope y,
+        // height, squared slope.
+        let mut level: Vec<[f32; 4]> = (0..n * n)
+            .map(|i| {
+                let (x, y) = (i % n, i / n);
+                let sx = 0.5 * (at(x + 1, y) - at(x + n - 1, y));
+                let sy = 0.5 * (at(x, y + 1) - at(x, y + n - 1));
+                let (sx, sy) = (sx.clamp(-1.0, 1.0), sy.clamp(-1.0, 1.0));
+                let height = (h[i] - lo) / (hi - lo).max(1e-6);
+                [sx, sy, height, (sx * sx + sy * sy) * 0.5]
+            })
+            .collect();
+        let mut out = Vec::new();
+        let mut size = n;
+        loop {
+            out.push(
+                level
+                    .iter()
+                    .flat_map(|m| {
+                        [m[0] * 0.5 + 0.5, m[1] * 0.5 + 0.5, m[2], m[3]]
+                            .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+                    })
+                    .collect(),
+            );
+            if size == 1 {
+                break;
+            }
+            let half = size / 2;
+            level = (0..half * half)
+                .map(|i| {
+                    let (x, y) = (i % half * 2, i / half * 2);
+                    let s = [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)];
+                    std::array::from_fn(|c| {
+                        s.iter().map(|&(a, b)| level[b * size + a][c]).sum::<f32>() / 4.0
+                    })
+                })
+                .collect();
+            size = half;
+        }
+        out
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flat_skin_scatters_like_lambert() {
+        for nl in [-0.5f32, 0.0, 0.3, 0.7, 1.0] {
+            let d = scattered(nl, 1e4);
+            for c in d {
+                assert!((c - nl.max(0.0)).abs() < 0.01, "{nl}: {d:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn red_reaches_past_the_terminator() {
+        // A 2 mm curve (an ear's rim) at the terminator.
+        let d = scattered(0.0, 2.0);
+        assert!(d[0] > d[1] && d[1] > d[2], "{d:?}");
+        assert!(d[0] > 0.04, "{d:?}");
+        // Behind it light falls off, red last.
+        let back = scattered(-0.2, 2.0);
+        assert!(back[0] > back[1] * 5.0 && back[0] < d[0], "{back:?}");
+        // Facing the light, scattering takes a little away.
+        let lit = scattered(1.0, 2.0);
+        assert!(lit[0] < 1.0 && lit[0] > 0.9, "{lit:?}");
+        // A gentle curve is nearly Lambert.
+        assert!(scattered(0.0, 50.0)[0] < 0.003);
+    }
+
+    #[test]
+    fn lut_rows_soften_with_curvature() {
+        let px = lut();
+        assert_eq!(px.len(), (LUT_W * LUT_H * 4) as usize);
+        let at = |x: u32, y: u32| px[((y * LUT_W + x) * 4) as usize];
+        let edge = LUT_W / 2;
+        // Red at the terminator grows with curvature.
+        assert!(at(edge, LUT_H - 1) > at(edge, 0));
+        // Every row rises from shadow to light.
+        for y in 0..LUT_H {
+            for x in 1..LUT_W {
+                assert!(at(x, y) + 1 >= at(x - 1, y), "row {y} at {x}");
+            }
+        }
+    }
+
+    #[test]
+    fn pore_tile_is_dimpled_and_its_mips_keep_the_variance() {
+        let mips = pore_mips();
+        assert_eq!(mips.len(), 9);
+        assert_eq!(mips[0].len(), (TILE * TILE * 4) as usize);
+        let mean = |px: &[u8], c: usize| {
+            px.chunks(4).map(|t| t[c] as f32 / 255.0).sum::<f32>() / (px.len() / 4) as f32
+        };
+        // Slopes average to zero over the tile; their square does not.
+        let top = mips.last().unwrap();
+        assert!((top[0] as f32 / 255.0 - 0.5).abs() < 0.02);
+        assert!((top[1] as f32 / 255.0 - 0.5).abs() < 0.02);
+        assert!(top[3] as f32 / 255.0 > 0.01);
+        assert!((mean(&mips[0], 3) - top[3] as f32 / 255.0).abs() < 0.01);
+        // Pores are pits: most of the tile sits high.
+        assert!(mean(&mips[0], 2) > 0.6);
+    }
+
+    #[test]
+    fn only_skin_shaders_carry_the_skin_code() {
+        use crate::mesh_pass::{feature, mesh_source, specialized};
+        let src = mesh_source();
+        let skin = specialized(&src, feature::SKIN | feature::PBRMAPS);
+        assert!(skin.contains("var sk=skin_in(") && skin.contains("fn skin_detail("));
+        assert!(skin.contains("@group(0)@binding(11)var<uniform>skins:Skins;"));
+        let plain = specialized(&src, feature::PBRMAPS);
+        assert!(!plain.contains("skin"), "skin code in a plain variant");
+    }
+}

@@ -1,0 +1,299 @@
+// Skin (`materials.<id>.skin`), spliced into the surface variant of
+// mesh.wgsl (`skin::source`): pre-integrated scattering (a diffusion
+// profile integrated over curvature, in `skin_lut`), per-channel normals,
+// light through thin flesh, tiling pores with their slope variance folded
+// into the roughness, two specular lobes, wet lips with vertical creases and
+// a rolled edge, enamel, and the mouth's occlusion. Native only.
+
+/*#if skin*/
+
+struct SkinParams {
+    a: vec4<f32>, // scatter, radius, translucency, thickness (mm)
+    b: vec4<f32>, // light through flesh (rgb), pore strength
+    c: vec4<f32>, // pore tiles per UV, oil, matte, gloss
+    d: vec4<f32>, // lip roughness, wet, creases, edge
+    e: vec4<f32>, // creases per UV, mouth line (radians), mouth depth, enamel
+    f: vec4<f32>, // map slots: regions, shape, wrinkles, wrinkle mask
+    g: vec4<f32>, // this frame: brow, squint, smile (times strength), open
+};
+
+struct Skins {
+    s: array<SkinParams, MAX_MATERIALS>,
+};
+
+@group(0) @binding(11) var<uniform> skins: Skins;
+@group(0) @binding(12) var skin_lut: texture_2d<f32>;
+@group(0) @binding(13) var skin_pores: texture_2d<f32>;
+
+struct Skin {
+    on: bool,
+    lips: f32,
+    oil: f32,
+    enamel: f32,
+    wet: f32,
+    thick: f32,
+    lut_v: f32,
+    scatter: f32,
+    pore: f32,
+    occ: f32,
+    edge: vec2<f32>,
+    slope_var: f32,
+    open: f32,
+    ng: vec3<f32>,
+    n: vec3<f32>,
+};
+
+// Mean free path of red, green and blue light in skin (mm).
+const SKIN_MFP: vec3<f32> = vec3<f32>(3.67, 1.37, 0.68);
+const SKIN_EDGE_STEP: f32 = 0.0012;
+
+fn skin_params(mi: u32) -> SkinParams {
+    return skins.s[min(mi, MAX_MATERIALS - 1u)];
+}
+
+// Maps and per-pixel inputs. Takes derivatives, so it runs in uniform
+// control flow at the top of the fragment shader.
+fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f32, world: vec3<f32>, normal: vec3<f32>) -> Skin {
+    let p = skin_params(mi);
+    let curv_est = length(fwidth(normal)) / max(length(fwidth(world)), 1e-7) * 0.001;
+    var s: Skin;
+    s.on = p.a.y > 0.0;
+    s.occ = 1.0;
+    s.lips = 0.0;
+    s.oil = 0.5;
+    s.enamel = 0.0;
+    s.wet = 0.0;
+    s.thick = p.a.w;
+    s.scatter = p.a.x;
+    s.pore = 1.0;
+    s.edge = vec2<f32>(0.0);
+    s.slope_var = 0.0;
+    s.open = 0.0;
+    s.ng = normal;
+    s.n = normal;
+    var curv = curv_est;
+    if (!s.on) {
+        return s;
+    }
+    var depth = 0.0;
+    if (p.f.x >= 0.0) {
+        let r = sample_map(p.f.x, uv, duv_dx, duv_dy, inst);
+        let rgb = data_texel(r.rgb);
+        s.lips = rgb.r;
+        s.oil = rgb.g;
+        s.enamel = rgb.b;
+        depth = r.a;
+        if (p.d.w > 0.0) {
+            let h = SKIN_EDGE_STEP;
+            let du = vec2<f32>(h, 0.0);
+            let dv = vec2<f32>(0.0, h);
+            let x0 = data_texel(sample_map(p.f.x, uv - du, duv_dx, duv_dy, inst).rgb).r;
+            let x1 = data_texel(sample_map(p.f.x, uv + du, duv_dx, duv_dy, inst).rgb).r;
+            let y0 = data_texel(sample_map(p.f.x, uv - dv, duv_dx, duv_dy, inst).rgb).r;
+            let y1 = data_texel(sample_map(p.f.x, uv + dv, duv_dx, duv_dy, inst).rgb).r;
+            s.edge = vec2<f32>(x1 - x0, y1 - y0) / (2.0 * h);
+        }
+    }
+    if (p.f.y >= 0.0) {
+        let m = sample_map(p.f.y, uv, duv_dx, duv_dy, inst);
+        let rgb = data_texel(m.rgb);
+        s.thick = max(rgb.r * p.a.w, 0.2);
+        if (rgb.g > 0.0) {
+            curv = rgb.g * 0.1;
+        }
+        s.scatter = p.a.x * rgb.b;
+        s.pore = m.a;
+    }
+    let inside = depth * (1.0 - s.enamel);
+    s.wet = max(s.lips, smoothstep(0.0, 0.08, inside)) * p.d.y;
+    s.pore = s.pore * (1.0 - s.lips) * (1.0 - s.enamel) * (1.0 - smoothstep(0.0, 0.05, depth));
+    let open = clamp(p.g.w, 0.0, 1.0);
+    // Light gets in through the gap between the lips: everything inside
+    // loses some when the mouth is nearly shut, and more the deeper it is.
+    let slit = 1.0 - 0.45 * (1.0 - open) * smoothstep(0.0, 0.05, depth) * min(p.e.z, 1.0);
+    s.occ = exp(-depth * p.e.z * 4.0 * (1.0 - 0.6 * open)) * slit;
+    s.open = open;
+    s.lut_v = sqrt(clamp(curv * p.a.y, 0.0, 1.0));
+    return s;
+}
+
+// The tangent frame normal maps use: +u, and -v (glTF's up).
+fn skin_frame(ng: vec3<f32>, tangent: vec4<f32>, dp_dx: vec3<f32>, dp_dy: vec3<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>) -> mat2x3<f32> {
+    var t = tangent.xyz;
+    var b = cross(ng, t) * select(1.0, -1.0, tangent.w < 0.0);
+    if (dot(t, t) < 1e-12) {
+        let p2 = cross(dp_dy, ng);
+        let p1 = cross(ng, dp_dx);
+        t = -(p2 * duv_dx.x + p1 * duv_dy.x);
+        b = p2 * duv_dx.y + p1 * duv_dy.y;
+    }
+    return mat2x3<f32>(normalize(t + ng * 1e-9), normalize(b + ng * 1e-9));
+}
+
+// Wrinkles, pores, lip creases and the lip edge over `n` (already facing
+// the viewer). Slopes are dimensionless (rise over run in metres).
+fn skin_detail(s0: Skin, mi: u32, n: vec3<f32>, normal: vec3<f32>, tangent: vec4<f32>, front: bool, dp_dx: vec3<f32>, dp_dy: vec3<f32>, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f32) -> Skin {
+    var s = s0;
+    s.n = n;
+    if (!s.on) {
+        return s;
+    }
+    let p = skin_params(mi);
+    let ng = normalize(normal);
+    s.ng = select(-ng, ng, front);
+    let tb = skin_frame(ng, tangent, dp_dx, dp_dy, duv_dx, duv_dy);
+    // Metres per UV unit, for slopes given in UV space.
+    let m_per_uv = max(length(dp_dx) + length(dp_dy), 1e-9) / max(length(duv_dx) + length(duv_dy), 1e-9);
+    // Slope along +u and +v.
+    var slope = vec2<f32>(0.0);
+    var var_add = 0.0;
+    var wrinkle_off = vec2<f32>(0.0);
+    if (p.f.z >= 0.0) {
+        var w = max(p.g.x, max(p.g.y, p.g.z));
+        if (p.f.w >= 0.0) {
+            let k = data_texel(sample_map(p.f.w, uv, duv_dx, duv_dy, inst).rgb);
+            w = dot(k, p.g.xyz);
+        }
+        if (w > 0.0) {
+            let tc = data_texel(sample_map(p.f.z, uv, duv_dx, duv_dy, inst).rgb) * 2.0 - 1.0;
+            wrinkle_off = tc.xy / max(tc.z, 0.2) * min(w, 2.0);
+        }
+    }
+    if (p.b.w > 0.0 && s.pore > 0.0) {
+        let k = p.c.x;
+        let t = textureSampleGrad(skin_pores, tex_samp, uv * k, duv_dx * k, duv_dy * k);
+        let g = (t.rg * 2.0 - 1.0) * p.b.w * s.pore;
+        slope = slope + g;
+        let m2 = t.a * 2.0 * p.b.w * p.b.w * s.pore * s.pore;
+        var_add = var_add + max(m2 - dot(g, g), 0.0);
+    }
+    if (s.lips > 0.0 && p.d.z > 0.0) {
+        let dir = vec2<f32>(cos(p.e.y), sin(p.e.y));
+        let across = vec2<f32>(-dir.y, dir.x);
+        let x = dot(uv, dir) * p.e.x;
+        let y = dot(uv, across) * p.e.x;
+        let w = x + 0.55 * sin(x * 0.31 + 1.3) + 0.35 * sin(y * 0.17 + x * 0.05);
+        let dw = 1.0 + 0.17 * cos(x * 0.31 + 1.3) + 0.0175 * cos(y * 0.17 + x * 0.05);
+        let f = fract(w) - 0.5;
+        let prof = exp(-f * f / 0.018);
+        let amp = (0.6 + 0.4 * sin(x * 0.23 + 2.0 * sin(x * 0.071))) * p.d.z * 6e-5 * s.lips * s.lips;
+        // d(height)/d(x) in metres per metre along the mouth line.
+        let dh = amp * prof * (2.0 * f / 0.018) * dw * p.e.x / m_per_uv;
+        // Finer than about three pixels a crease: fade it into roughness.
+        let fw = max(length(duv_dx), length(duv_dy)) * p.e.x;
+        let keep = 1.0 - smoothstep(0.2, 0.45, fw);
+        slope = slope + dir * dh * keep;
+        let rms = amp * 2.0 * p.e.x / m_per_uv;
+        var_add = var_add + (1.0 - keep) * rms * rms;
+    }
+    if (p.d.w > 0.0) {
+        let m = s.lips;
+        let rise = p.d.w * 4e-4 * (3.0 - 4.0 * m);
+        slope = slope + s.edge * rise / m_per_uv;
+    }
+    // +u is t, +v is -b.
+    let nf = select(-n, n, front);
+    let off = tb[0] * (wrinkle_off.x - slope.x) + tb[1] * (wrinkle_off.y + slope.y);
+    let nn = normalize(nf + off);
+    s.slope_var = var_add;
+    s.n = select(-nn, nn, front);
+    return s;
+}
+
+// Roughness: oily against matte areas, the lips, enamel, wet tissue, and the
+// slope variance of detail too fine to draw.
+fn skin_rough(s: Skin, mi: u32, rough: f32) -> f32 {
+    if (!s.on) {
+        return rough;
+    }
+    let p = skin_params(mi);
+    var r = rough * mix(p.c.z, p.c.y, s.oil);
+    r = mix(r, p.d.x, max(s.lips, step(0.001, s.wet) * (1.0 - s.lips) * (1.0 - s.enamel)));
+    r = mix(r, 0.28, s.enamel);
+    let a = r * r;
+    return sqrt(sqrt(a * a + s.slope_var));
+}
+
+fn skin_lut_at(nl: vec3<f32>, v: f32) -> vec3<f32> {
+    let dims = vec2<f32>(textureDimensions(skin_lut));
+    let y = clamp(v, 0.5 / dims.y, 1.0 - 0.5 / dims.y);
+    let x = clamp(nl * 0.5 + 0.5, vec3<f32>(0.5 / dims.x), vec3<f32>(1.0 - 0.5 / dims.x));
+    let r = textureSampleLevel(skin_lut, tex_samp, vec2<f32>(x.r, y), 0.0).r;
+    let g = textureSampleLevel(skin_lut, tex_samp, vec2<f32>(x.g, y), 0.0).g;
+    let b = textureSampleLevel(skin_lut, tex_samp, vec2<f32>(x.b, y), 0.0).b;
+    // Stored as square roots, for precision near the terminator.
+    return vec3<f32>(r * r, g * g, b * b);
+}
+
+// Diffuse light (as a multiplier of the albedo over pi) from direction `l`
+// with this light's shadow factor `sh`.
+fn skin_diffuse(s: Skin, n: vec3<f32>, l: vec3<f32>, sh: f32) -> vec3<f32> {
+    let k = s.scatter;
+    let nr = normalize(mix(n, s.ng, 0.75 * k));
+    let ngr = normalize(mix(n, s.ng, 0.35 * k));
+    let c = vec3<f32>(dot(nr, l), dot(ngr, l), dot(n, l));
+    let lam = max(c, vec3<f32>(0.0));
+    let d = mix(lam, skin_lut_at(c, s.lut_v), k);
+    // Red light reaches further into the shadow's edge.
+    let shc = mix(vec3<f32>(sh), pow(vec3<f32>(max(sh, 0.0)), vec3<f32>(0.5, 0.82, 0.95)), k);
+    let wrap = clamp((c.b + 0.35) / 1.35, 0.0, 1.0);
+    return mix(d * shc, vec3<f32>(wrap * wrap * sh), s.enamel);
+}
+
+// Light through thin flesh and enamel edges, lit from behind.
+fn skin_through(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>) -> vec3<f32> {
+    let p = skin_params(mi);
+    let back = clamp(0.3 - dot(s.ng, l), 0.0, 1.3) / 1.3;
+    let view = 0.35 + 0.65 * pow(clamp(dot(v, -l), 0.0, 1.0), 2.0);
+    let flesh = exp(-s.thick / (SKIN_MFP * p.a.y)) * p.b.rgb * p.a.z;
+    // Behind the teeth is the mouth: light only comes through them from
+    // there when it is open.
+    let enamel = exp(-1.2 / vec3<f32>(2.6, 2.3, 1.9)) * vec3<f32>(1.0, 0.97, 0.9) * p.e.w * s.open;
+    let t = mix(flesh * (1.0 - s.lips * 0.5), enamel, s.enamel);
+    return t * back * view * mix(vec3<f32>(1.0), albedo, 0.6) / PI;
+}
+
+// Two GGX lobes: the broad one and a sharper oil highlight (`gloss`).
+fn skin_spec(s: Skin, mi: u32, nh: f32, nv: f32, nl: f32, a: f32) -> f32 {
+    let broad = d_ggx(nh, a) * v_smith(nv, nl, a);
+    if (!s.on) {
+        return broad;
+    }
+    let g = skin_params(mi).c.w * (1.0 - s.enamel);
+    let a2 = max(a * 0.3, 0.002);
+    return mix(broad, d_ggx(nh, a2) * v_smith(nv, nl, a2), g);
+}
+
+fn skin_env(s: Skin, mi: u32, r: vec3<f32>, rough: f32) -> vec3<f32> {
+    let broad = env_radiance(r, rough);
+    if (!s.on) {
+        return broad;
+    }
+    let g = skin_params(mi).c.w * (1.0 - s.enamel);
+    return mix(broad, env_radiance(r, rough * 0.55), g);
+}
+
+// A thin wet film over the lips and inside the mouth: water's Fresnel and
+// a sharp lobe of its own.
+const SKIN_WET_A: f32 = 0.012;
+
+fn skin_wet(s: Skin, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
+    let nl = dot(n, l);
+    if (s.wet <= 0.0 || nl <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let h = normalize(v + l);
+    let cv = clamp(abs(dot(n, v)), 1e-4, 1.0);
+    let fc = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+    return vec3<f32>(s.wet * fc * d_ggx(max(dot(n, h), 0.0), SKIN_WET_A) * v_smith(cv, nl, SKIN_WET_A) * nl);
+}
+
+fn skin_wet_env(s: Skin, n: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
+    if (s.wet <= 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let cv = clamp(abs(dot(n, v)), 1e-4, 1.0);
+    let fc = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
+    return env_radiance(reflect(-v, n), 0.11) * s.wet * fc;
+}
+/*#endif*/

@@ -52,6 +52,8 @@ pub mod shader_noise;
 #[cfg(feature = "authoring")]
 pub mod shape;
 pub mod shot;
+#[cfg(feature = "face")]
+pub mod skin;
 #[cfg(feature = "splat")]
 pub mod splat;
 #[cfg(feature = "film")]
@@ -113,6 +115,8 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 #[cfg(feature = "authoring")]
 pub use shape::Shape;
 pub use shot::*;
+#[cfg(feature = "face")]
+pub use skin::{Lips, Mouth, Pores, SkinMaterial, Wrinkles};
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
 #[cfg(feature = "film")]

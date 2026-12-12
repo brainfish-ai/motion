@@ -690,6 +690,15 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/shots/0/duration\",\"value\":5}"
   },
+  "skin_ignored": {
+    "description": "A material's `skin` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "message": "`skin` only shades lit, physically based materials; this one is flat or toon shaded",
+    "mode": "final",
+    "path": "/materials/face/skin",
+    "scene": "{\"materials\": {\"face\": {\"shading\": \"toon\", \"skin\": {}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/face/skin\"}"
+  },
   "stops_ignored": {
     "description": "Stop lines only work in speed mode.",
     "message": "stops only apply when following at a `speed`, not over a `duration`",
@@ -914,6 +923,15 @@
     "scene": "{\"nodes\": {\"flag\": {\"cloth\": {\"wind\": {\"direction\": [0, 0, 0], \"strength\": 5}}}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/flag/cloth/wind/direction\",\"value\":[1,0,0]}"
+  },
+  "wrinkles_without_map": {
+    "description": "Skin `wrinkles` have no `map`: without a normal map of the creases there is nothing to blend in.",
+    "message": "skin `wrinkles` need a normal map of the creases in `map` (or remove them)",
+    "mode": "final",
+    "path": "/materials/face/skin/wrinkles",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"wrinkles\": {}}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/face/skin/wrinkles\"}"
   },
   "zero_scale": {
     "description": "A zero scale hides the node.",

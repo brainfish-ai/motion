@@ -472,6 +472,16 @@
     "mode": "final",
     "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}], \"shapes\": {\"d\": {\"jawOpen\": 0.9}}}}}}"
   },
+  "skin_ignored": {
+    "description": "A material's `skin` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"face\": {\"shading\": \"toon\", \"skin\": {}}}}"
+  },
+  "wrinkles_without_map": {
+    "description": "Skin `wrinkles` have no `map`: without a normal map of the creases there is nothing to blend in.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"wrinkles\": {}}}}}"
+  },
   "visemes_unsorted": {
     "description": "Mouth cues out of time order. The fix replaces them with the sorted list.",
     "mode": "final",

@@ -17,6 +17,10 @@
  *   motion-sdk lipsync examples/face/talk.wav --phonemes examples/face/talk.phones.json \
  *     --scene examples/face-realistic.json --track talk -o examples/face-realistic.json
  *
+ * The skin (`materials.skin.skin`: scattering, pores, wet lips, mouth occlusion
+ * and wrinkles) reads maps baked from the head and its blend shapes by
+ * `node examples/face/rocketbox/skin.ts`.
+ *
  * Without TTS timings, align a transcript instead (`--align rhubarb
  * --transcript <file>`, or `--align mfa`). `--before` prints the scene as it
  * was before speech-driven life and phoneme timing (`face-realistic-before.json`,
@@ -193,17 +197,24 @@ function build(before: boolean) {
     post: { bloom: 0.04, vignette: 0.25 },
     audio: [{ src: relative(examples, audioPath) }],
     textures: {
-      head_color: { src: `${asset}/head_color.jpg` },
+      // `skin_color.jpg` is the scan's colour with the teeth, gums and tongue repainted, and the
+      // `skin_*.png` maps are baked from the head's own blend shapes (`face/rocketbox/skin.ts`).
+      head_color: { src: `${asset}/skin_color.jpg`, size: 2048 },
       head_normal: { src: `${asset}/head_normal.jpg` },
       head_rough: { src: `${asset}/head_roughness.jpg` },
       body_color: { src: `${asset}/body_color.jpg` },
       body_normal: { src: `${asset}/body_normal.jpg` },
       hair_color: { src: `${asset}/hair_color.jpg` },
       hair_alpha: { src: `${asset}/hair_alpha.jpg` },
+      skin_regions: { src: `${asset}/skin_regions.png` },
+      skin_shape: { src: `${asset}/skin_shape.png` },
+      skin_wrinkles: { src: `${asset}/skin_wrinkles.png`, size: 2048 },
+      skin_mask: { src: `${asset}/skin_mask.png` },
     },
     materials: {
-      // Skin: the scan's colour, normals and gloss, with a warm sheen at grazing
-      // angles standing in for light scattered under the skin.
+      // Skin: the scan's colour, normals and gloss, shaded as skin: light scattered under it,
+      // pores, an oily T-zone, wet creased lips, enamel and the mouth's depth, and wrinkles
+      // that deepen with the brow, squint and smile shapes.
       skin: {
         map: { texture: "head_color" },
         normal_map: { texture: "head_normal" },
@@ -212,9 +223,14 @@ function build(before: boolean) {
         roughness: 1,
         metalness: 0,
         specular: 0.45,
-        sheen: 0.25,
-        sheen_color: "#ff9a86",
-        sheen_roughness: 0.6,
+        skin: {
+          regions: { texture: "skin_regions" },
+          shape: { texture: "skin_shape" },
+          // What `skinMaps` measured on this head: pores 0.7 mm apart, lip creases 1.1 mm.
+          pores: { scale: 26 },
+          lips: { angle: 0.4, crease_scale: 472 },
+          wrinkles: { map: { texture: "skin_wrinkles" }, mask: { texture: "skin_mask" } },
+        },
       },
       hair: {
         map: { texture: "hair_color" },

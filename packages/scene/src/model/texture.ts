@@ -21,9 +21,46 @@ const crc32 = (b: Uint8Array): number => {
 };
 
 /** Encode 8-bit RGB pixels (row-major, 3 bytes each) as a PNG. */
-export function pngRgb(width: number, height: number, rgb: Uint8Array): Uint8Array {
-  const raw = new Uint8Array((width * 3 + 1) * height);
-  for (let y = 0; y < height; y++) raw.set(rgb.subarray(y * width * 3, (y + 1) * width * 3), y * (width * 3 + 1) + 1);
+export const pngRgb = (width: number, height: number, rgb: Uint8Array): Uint8Array => png(width, height, 3, rgb);
+
+/**
+ * Encode 8-bit RGBA pixels (row-major, 4 bytes each) as a PNG. `deflate` (zlib format, e.g. Node's
+ * `zlib.deflateSync`) compresses it; without one the data is stored as is.
+ */
+export const pngRgba = (width: number, height: number, rgba: Uint8Array, deflate?: (raw: Uint8Array) => Uint8Array): Uint8Array =>
+  png(width, height, 4, rgba, deflate);
+
+function png(width: number, height: number, channels: 3 | 4, px: Uint8Array, deflate?: (raw: Uint8Array) => Uint8Array): Uint8Array {
+  const row = width * channels;
+  const raw = new Uint8Array((row + 1) * height);
+  for (let y = 0; y < height; y++) raw.set(px.subarray(y * row, (y + 1) * row), y * (row + 1) + 1);
+  const z = deflate ? deflate(raw) : stored(raw);
+  const chunk = (type: string, data: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(12 + data.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, data.length);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(data, 8);
+    dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+    return out;
+  };
+  const head = new Uint8Array(13);
+  const hv = new DataView(head.buffer);
+  hv.setUint32(0, width);
+  hv.setUint32(4, height);
+  head[8] = 8;
+  head[9] = channels === 4 ? 6 : 2;
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", z), chunk("IEND", new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+function stored(raw: Uint8Array): Uint8Array {
   const blocks = Math.ceil(raw.length / 65535);
   const z = new Uint8Array(2 + raw.length + blocks * 5 + 4);
   z[0] = 0x78;
@@ -46,29 +83,7 @@ export function pngRgb(width: number, height: number, rgb: Uint8Array): Uint8Arr
     b = (b + a) % 65521;
   }
   new DataView(z.buffer).setUint32(o, ((b << 16) | a) >>> 0);
-  const chunk = (type: string, data: Uint8Array): Uint8Array => {
-    const out = new Uint8Array(12 + data.length);
-    const dv = new DataView(out.buffer);
-    dv.setUint32(0, data.length);
-    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-    out.set(data, 8);
-    dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-    return out;
-  };
-  const head = new Uint8Array(13);
-  const hv = new DataView(head.buffer);
-  hv.setUint32(0, width);
-  hv.setUint32(4, height);
-  head[8] = 8;
-  head[9] = 2;
-  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", z), chunk("IEND", new Uint8Array(0))];
-  const png = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    png.set(p, at);
-    at += p.length;
-  }
-  return png;
+  return z;
 }
 
 export const pngDataUri = (png: Uint8Array): string => `data:image/png;base64,${base64(png)}`;
