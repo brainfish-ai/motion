@@ -11,6 +11,7 @@ Watch it at [motionsdk.dev/demos/gpt-63-astra](https://motionsdk.dev/demos/gpt-6
 | `gen_scene.py` | The scene generator GPT-6.3 Astra wrote: Python 3, standard library only. It builds the whole scene (609 nodes, 466 animation tracks, 14 shots, 606 frames at 30 fps) and checks its own timing, framing and grounding with asserts before writing anything. |
 | `cues.json` | The four coin pickups and the end chime, in seconds. The generator writes it next to the scene; it was used to place the sound effects on the soundtrack. |
 | `nb3_wonders/` | The seven backdrops (Great Wall, Petra, Colosseum, Chichén Itzá, Machu Picchu, Taj Mahal, Christ the Redeemer), generated with Nano Banana 3. `prompts.json` holds the prompt for each image. |
+| `LICENSE.md` | Provenance of the generated files, and a note on the company marks the film draws. |
 
 ## How it was made
 
