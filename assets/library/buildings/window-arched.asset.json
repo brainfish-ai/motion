@@ -1,0 +1,121 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/window-arched",
+  "name": "Arched window",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Round-headed window with a fan of glazing bars in the arch, set in stone voussoirs with a keystone, imposts and a sill.",
+  "tags": [
+    "window",
+    "arched",
+    "round head",
+    "fanlight",
+    "stone",
+    "glazing",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "window",
+      "seed": 0,
+      "params": {
+        "style": "arched"
+      }
+    }
+  },
+  "build": {
+    "sha256": "0b1d90b10aa83f6420a53ee6b009e5c98829ad45222e57d17b6f85b24a0dad03",
+    "bytes": 36696,
+    "pivot": "ground_center",
+    "size": [
+      1.4,
+      2.221,
+      0.27
+    ],
+    "bounds": {
+      "min": [
+        -0.7,
+        0.0,
+        -0.135
+      ],
+      "max": [
+        0.7,
+        2.221,
+        0.135
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 806,
+        "vertices": 1402,
+        "bytes": 36696,
+        "sha256": "0b1d90b10aa83f6420a53ee6b009e5c98829ad45222e57d17b6f85b24a0dad03"
+      },
+      {
+        "level": 1,
+        "triangles": 582,
+        "vertices": 1042,
+        "bytes": 28148,
+        "sha256": "49d94c80a748768a84208338ad0a7b114a0170d52c2ba50cceb0955131d4c648"
+      }
+    ],
+    "materials": {
+      "frame": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#eeebe3",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.3,
+          "opacity": 0.62,
+          "roughness": 0.03
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#cfc7b5",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#aaa394",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 1.9,
+      "lit": false,
+      "style": "arched",
+      "width": 1.0
+    },
+    "thumbnail": {
+      "file": "window-arched.png",
+      "sha256": "591d1568f0bf4e8473a0e3e8745b4dccc189984e8f5ec2c27719815990a6bffc",
+      "key": "6ad51d07556adbd82a7cfdc6bc6ca199d56cadd03b7c39bf31dfd40e801a15dc"
+    }
+  }
+}

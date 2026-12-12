@@ -77,8 +77,9 @@ Find cut frames with scene detection, then convert to seconds: `duration = frame
 - `shots_length`: shot durations don't add up to `timeline.duration`.
 - `degenerate_camera`: `position` equals `target`.
 - Render the middle of each shot (`-t`) and check the framing before exporting.
+- In a film, `motion-sdk film lint film.json` checks the edit: keep every camera on one side of the line of action (`screen_direction_flip`), cut instead of dissolving between two shots of the same subject (`dissolve_same_subject`), avoid freeze frames and reversed shots (`freeze_frame`, `reverse_action`), start each take where the last one ended (`continuity_pop`, `pose_pop`), keep the subject inside the frame (`subject_cropped`) and in focus (`dof_misses_subject`), and give every shot a move or an action (`static_shot`). `--render` adds `subject_occluded` for a subject hidden behind the set. See [Making Films](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/film-making.mdx).
 
 ## Docs
 
-- [Camera](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/camera.mdx), [Shots](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/shots.mdx), [Paths](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/paths.mdx)
+- [Camera](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/camera.mdx), [Shots](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/shots.mdx), [Paths](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/features/paths.mdx), [Making Films](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/film-making.mdx)
 - Example: `examples/city-block.json` has five shots, including one that follows a bus

@@ -2,6 +2,41 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.2.0 (2026-12-10)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.2.0 on npm. A minor release: it adds a reusable asset library, shader node materials, film finishing tools, performing faces, animated characters and an offline path tracer. New scene fields are optional. The heavy native features (film, faces and lip sync, path tracing, glTF materials) stay out of the browser player and XR bundles.
+
+### Added: asset library placed by id (#205)
+
+- Scenes can place ready-made assets by stable id, e.g. `{"asset": "street/lamp-post-iron"}`. Assets are real size in metres, stand on y = 0, cast shadows and bring their own materials; lamps, lanterns and candles bring their lights.
+- 100 assets to start, one manifest per asset. `motion-sdk assets add` grows the library. `examples/night-street.json` is built almost entirely from library assets.
+
+### Added: shader node materials (#196)
+
+- Materials take an optional `shader_graph`, a small JSON node graph (inputs, math, noise, colour, texture, fresnel, output) compiled to WGSL and spliced into the mesh shader. Its outputs drive base colour, roughness, metalness, emissive and alpha. Validation errors come with paths and fixes.
+
+### Added: film finishing tools (#198)
+
+- Dissolve and dip-to-colour shot transitions, per-shot time remaps (speed, freeze, reverse, curve), per-shot post, rain, a glow material and per-shot texture residency. Behind the native-only `film` feature.
+
+### Added: faces that perform (#197)
+
+- `timeline.lipsync` drives ARKit-named morph targets (and an optional jaw bone) from viseme cues against an audio clip, with lead, coarticulation blend and attack/release smoothing. Procedural blinks, saccades, look-at and breathing. Native only.
+
+### Added: animated humanoid characters (#199)
+
+- Any humanoid glTF character can play a clip from a bundled CC0 library by name (`"clip": "library:walk"`), retargeted onto its own skeleton, with GPU skinning and the file's own glTF materials in native renders.
+
+### Added: progressive path tracing (#194)
+
+- An offline compute path tracer (BVH, PBR materials, importance sampling, progressive accumulation) behind the `path-trace` feature of `motion-sdk-render`, for native and CLI renders.
+
+### Added: VR panoramas, AI texture skill and demo polish (#192, #191, #206)
+
+- Panorama VR helpers for depth-displaced spheres, with panorama demos.
+- A `motion-sdk-ai-textures` agent skill for generating tileable PBR textures, skyboxes and decals.
+- Polish for the five Motion & UI example scenes.
+
 ## 0.1.8 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.8 on npm. This release makes the Pyramid torch walk playable on phones and adds demo GIFs to the README. No engine, spec or API changes: existing scenes render as in 0.1.7.

@@ -1,0 +1,96 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/mug",
+  "name": "Coffee mug",
+  "category": "interior",
+  "kind": "model",
+  "description": "Glazed ceramic mug with a loop handle, filled with black coffee; tint the glaze.",
+  "tags": [
+    "mug",
+    "cup",
+    "coffee",
+    "tea",
+    "kitchen",
+    "drink",
+    "ceramic",
+    "breakfast"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "cup",
+      "seed": 0,
+      "params": {
+        "style": "mug"
+      }
+    }
+  },
+  "build": {
+    "sha256": "0e33fe48c8ada645a1bb86c7a3811325fa671961ed839e253253b24edb43466e",
+    "bytes": 24568,
+    "pivot": "ground_center",
+    "size": [
+      0.117,
+      0.096,
+      0.082
+    ],
+    "bounds": {
+      "min": [
+        -0.059,
+        0.0,
+        -0.041
+      ],
+      "max": [
+        0.059,
+        0.096,
+        0.041
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 916,
+        "vertices": 853,
+        "bytes": 24568,
+        "sha256": "0e33fe48c8ada645a1bb86c7a3811325fa671961ed839e253253b24edb43466e"
+      },
+      {
+        "level": 1,
+        "triangles": 378,
+        "vertices": 414,
+        "bytes": 12556,
+        "sha256": "409ea9ef65865676ae023bf064c4ed833abdaf08a6eff58bfd162d9d7b20f0e0"
+      }
+    ],
+    "materials": {
+      "coffee": {
+        "material": {
+          "color": "#2e1a10",
+          "metalness": 0.0,
+          "roughness": 0.1
+        }
+      },
+      "glaze": {
+        "tint": true,
+        "library": "materials/ceramic-glazed",
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#c8553d",
+          "metalness": 0.0,
+          "roughness": 0.25
+        }
+      }
+    },
+    "params": {
+      "color": "#c8553d",
+      "style": "mug"
+    },
+    "thumbnail": {
+      "file": "mug.png",
+      "sha256": "e4cd3670165c68c1df1ac3d957afa25da5266e177fd53d223bd55d35575880fa",
+      "key": "5eeb897876fedf31ac8826fdab49b1480a0b21779c0f4ffcee9073461133c287"
+    }
+  }
+}

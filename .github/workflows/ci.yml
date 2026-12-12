@@ -124,7 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install software Vulkan (mesa lavapipe) in the background
         run: |
-          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (scripts/ci-apt-install.sh mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       # Same tests, same debug assertions and overflow checks; dependencies
       # (cached) and the spec crate are built with light optimisation, so the
       # spec's patch-streaming test over every example takes ~18 s, not ~90 s.
@@ -152,10 +152,10 @@ jobs:
         run: cargo nextest run --workspace --locked --no-run
       - name: Wait for lavapipe
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
           cat "$RUNNER_TEMP/apt.log"
-          # If the background install failed or hung, try once more in the foreground.
-          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; }
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
       # nextest runs every test binary's tests in parallel (cargo test runs the
       # binaries one after another).
       - run: cargo nextest run --workspace --locked --no-fail-fast --partition hash:${{ matrix.partition }}/3
@@ -199,7 +199,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install software Vulkan (mesa lavapipe) in the background
         run: |
-          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (scripts/ci-apt-install.sh mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -210,9 +210,10 @@ jobs:
         run: cargo test -p motion-sdk-render --features path-trace --test path_trace_smoke --locked --no-run
       - name: Wait for lavapipe
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
           cat "$RUNNER_TEMP/apt.log"
-          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers; }
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
       - name: Test path tracing on lavapipe
         run: cargo test -p motion-sdk-render --features path-trace --test path_trace_smoke --locked -- --nocapture
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -246,9 +247,8 @@ jobs:
       # ffmpeg (needed only by the renders and ffprobe).
       - name: Install nasm, software Vulkan and ffmpeg in the background
         run: |
-          (sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 update -qq \
-            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends nasm && touch "$RUNNER_TEMP/nasm.done" \
-            && sudo timeout 240 apt-get -o DPkg::Lock::Timeout=60 install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+          (scripts/ci-apt-install.sh nasm && touch "$RUNNER_TEMP/nasm.done" \
+            && scripts/ci-apt-install.sh mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -265,15 +265,15 @@ jobs:
         run: npm ci
       - name: Wait for nasm
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
           test -f "$RUNNER_TEMP/nasm.done" || { cat "$RUNNER_TEMP/apt.log"; exit 1; }
       - run: cargo build --release -p motion-sdk-cli -p motion-sdk-img2scene --locked
       - name: Wait for lavapipe and ffmpeg
         run: |
-          for i in $(seq 600); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
-          tail -n 20 "$RUNNER_TEMP/apt.log"
-          # If the background install failed or hung, try once more in the foreground.
-          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0 || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers ffmpeg; }
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
       - name: Export the viral loop as MP4 (OpenH264), failing on a loop seam
         if: matrix.part == 'viral loop mp4'
         run: |
@@ -298,6 +298,25 @@ jobs:
           for t in $(seq 0 25) 5.5 10.6 16.5 19.3 23.5; do
             $bin render examples/film-lantern-heart.json --t $t --width 640 --height 360 -o exports/film-frames/t$(printf '%05.2f' $t).png 2>&1 | tee -a exports/log.txt
           done
+      # Errors fail the step; warnings are listed in the summary. The baselines
+      # in crates/motion-sdk-cli/tests/films/ fail the test job on new ones.
+      - name: Film lint on every example film, with its low-res frames
+        if: matrix.part == 'film'
+        run: |
+          set -o pipefail
+          mkdir -p exports/film-lint
+          for f in examples/film-*.json; do
+            case "$f" in *.hq.*) continue ;; esac
+            n=$(basename "$f" .json)
+            target/release/motion-sdk film lint "$f" --render --frames exports/film-lint/$n 2>&1 | tee exports/film-lint/$n.txt
+            { echo "### film lint: $n"; echo '```'; cat exports/film-lint/$n.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Frame review by a vision model (advisory; skips without AI_GATEWAY_API_KEY)
+        if: matrix.part == 'film'
+        continue-on-error: true
+        env:
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+        run: for d in exports/film-lint/*/; do node scripts/film-review.mjs "$d"; done
       - name: Check the files with ffprobe
         if: matrix.part != 'face eval'
         run: |
@@ -433,6 +452,127 @@ jobs:
           name: film-frames
           path: exports/film-frames/
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'film'
+        with:
+          name: film-lint
+          path: exports/film-lint/
+          if-no-files-found: error
+
+  # The animated characters example through the CLI: every character must be
+  # on screen in every frame and move (pixel diffs against renders with each
+  # one removed). The frames, a short MP4 and the skinning benchmark's table
+  # are uploaded as an artifact.
+  characters:
+    name: characters render
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    env:
+      WGPU_BACKEND: vulkan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install nasm, software Vulkan and ffmpeg in the background
+        run: |
+          (scripts/ci-apt-install.sh nasm && touch "$RUNNER_TEMP/nasm.done" \
+            && scripts/ci-apt-install.sh mesa-vulkan-drivers ffmpeg; echo $? > "$RUNNER_TEMP/apt.done"; touch "$RUNNER_TEMP/nasm.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: export
+          save-if: false
+      - name: Wait for nasm
+        run: |
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/nasm.done" ] && break; sleep 1; done
+          test -f "$RUNNER_TEMP/nasm.done" || { cat "$RUNNER_TEMP/apt.log"; exit 1; }
+      - run: cargo test --release -p motion-sdk-cli --test characters --locked --no-run
+      - name: Wait for lavapipe and ffmpeg
+        run: |
+          # The install retries by itself and kills overrunning apt calls, so it ends.
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
+      - name: Characters are visible and move
+        run: cargo test --release -p motion-sdk-cli --test characters --locked -- --ignored --nocapture
+      - name: Export the film
+        run: |
+          cargo build --release -p motion-sdk-cli --locked
+          target/release/motion-sdk render examples/characters-on-set.json --export film --width 960 --height 540 -o target/character-frames/characters-on-set.mp4
+          ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,width,height,nb_read_frames -of default=nw=1 target/character-frames/characters-on-set.mp4 | tee target/character-frames/film.probe.txt
+          grep -q nb_read_frames=120 target/character-frames/film.probe.txt
+      # lavapipe rasterises on the CPU, so whole-frame times here are a
+      # software renderer's; the pose + upload column is the CPU work GPU
+      # skinning takes off the frame. Also in the job summary.
+      - name: Skinning benchmark
+        run: |
+          cargo run --release -p motion-sdk-render --example skinning_bench --locked -- \
+            --counts 1,8,32,64 --frames 30 --warmup 5 --size 1280x720 | tee target/character-frames/skinning-bench.md
+          cat target/character-frames/skinning-bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: character-frames
+          path: |
+            target/character-frames/frames/
+            target/character-frames/report.txt
+            target/character-frames/characters-on-set.mp4
+            target/character-frames/skinning-bench.md
+          if-no-files-found: error
+          retention-days: 14
+
+  # The asset library: manifests, the licence allow-list, every hash
+  # (generated files and the pinned downloads, fetched here), the index and
+  # thumbnail keys; then the contact sheet, the example street and the
+  # @motion-sdk/assets prebuild, uploaded to look at.
+  assets:
+    name: asset library
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    env:
+      WGPU_BACKEND: vulkan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install software Vulkan in the background
+        run: |
+          (scripts/ci-apt-install.sh mesa-vulkan-drivers; echo $? > "$RUNNER_TEMP/apt.done") > "$RUNNER_TEMP/apt.log" 2>&1 &
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: export
+          save-if: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: cargo build --release -p motion-sdk-cli --locked
+      - name: Check the library, fetching every pinned download
+        run: target/release/motion-sdk assets check --fetch
+      - name: Wait for lavapipe
+        run: |
+          for i in $(seq 1800); do [ -f "$RUNNER_TEMP/apt.done" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test "$(cat "$RUNNER_TEMP/apt.done" 2>/dev/null)" = 0
+      - name: Contact sheet and example street
+        run: |
+          mkdir -p target/assets
+          target/release/motion-sdk assets thumbnails --sheet target/assets/contact-sheet.png
+          git diff --exit-code -- assets/library
+          target/release/motion-sdk render examples/night-street.json --t 3 -o target/assets/night-street.png
+      - name: "@motion-sdk/assets: tests and prebuild"
+        run: |
+          node --test packages/assets/test/*.test.mjs
+          MOTION_SDK_BIN=target/release/motion-sdk node packages/assets/scripts/build.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: asset-library
+          path: target/assets/
+          if-no-files-found: error
+          retention-days: 14
 
   # The nine browser bundles, one runner each (each is a single-threaded fat-LTO
   # link, so building them side by side is ~9x faster than in a row). A bundle
@@ -700,7 +840,7 @@ jobs:
   # skipped for a docs-only change.
   ci-ok:
     name: ci ok
-    needs: [changes, fmt, clippy, clippy-wasm, test, test-lean, export, web, docs, ts-sdk]
+    needs: [changes, fmt, clippy, clippy-wasm, test, test-lean, export, characters, assets, web, docs, ts-sdk]
     if: always()
     runs-on: ubuntu-latest
     steps:

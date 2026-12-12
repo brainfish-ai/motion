@@ -1,0 +1,127 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/lantern-iron",
+  "name": "Iron lantern",
+  "category": "fx",
+  "kind": "model",
+  "description": "Small black iron candle lantern with glass sides, a ring handle and a lit candle inside that casts its own warm point light.",
+  "tags": [
+    "lantern",
+    "candle",
+    "light",
+    "practical light",
+    "iron",
+    "glass",
+    "warm",
+    "night"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "lantern",
+      "seed": 0,
+      "params": {
+        "style": "iron"
+      }
+    }
+  },
+  "build": {
+    "sha256": "f3c9427820c7e6ce1fb21dc8af1d975acdfbdd9e2bc4d0e7401a6b1158f5a599",
+    "bytes": 24808,
+    "pivot": "ground_center",
+    "size": [
+      0.192,
+      0.478,
+      0.192
+    ],
+    "bounds": {
+      "min": [
+        -0.096,
+        0.0,
+        -0.096
+      ],
+      "max": [
+        0.096,
+        0.478,
+        0.096
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 652,
+        "vertices": 851,
+        "bytes": 24808,
+        "sha256": "f3c9427820c7e6ce1fb21dc8af1d975acdfbdd9e2bc4d0e7401a6b1158f5a599"
+      },
+      {
+        "level": 1,
+        "triangles": 380,
+        "vertices": 587,
+        "bytes": 17884,
+        "sha256": "fddb1477518c56582d72f2d563de15278d33df103ac0ad9e63c4337fb4cb18aa"
+      }
+    ],
+    "materials": {
+      "flame": {
+        "material": {
+          "color": "#fff2c8",
+          "emissive": "#ffb347",
+          "emissive_intensity": 6.0,
+          "roughness": 0.4
+        }
+      },
+      "glass": {
+        "material": {
+          "color": "#fff3dc",
+          "emissive": "#ffb45a",
+          "emissive_intensity": 0.6,
+          "metalness": 0.0,
+          "opacity": 0.35,
+          "roughness": 0.05
+        }
+      },
+      "iron": {
+        "material": {
+          "color": "#1d1f22",
+          "metalness": 0.7,
+          "roughness": 0.5
+        }
+      },
+      "wax": {
+        "material": {
+          "color": "#f1e7d2",
+          "metalness": 0.0,
+          "roughness": 0.6
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffb45a",
+          "intensity": 1.6,
+          "position": [
+            0.0,
+            0.162,
+            0.0
+          ],
+          "range": 7.0
+        }
+      }
+    ],
+    "params": {
+      "intensity": 1.6,
+      "light": "#ffb45a",
+      "style": "iron",
+      "width": 0.16
+    },
+    "thumbnail": {
+      "file": "lantern-iron.png",
+      "sha256": "8c2220e7c0c710bb033df9c96de004681c671b2c22cc8929a6626cc8087763d3",
+      "key": "9e7b86c5d1bc94d1ffc5bd63c9ccff8016d381183602ddd7dae06c1a104e567b"
+    }
+  }
+}

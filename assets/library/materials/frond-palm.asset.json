@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/frond-palm",
+  "name": "Palm frond card",
+  "category": "materials",
+  "kind": "material",
+  "description": "A single green palm frond for alpha-tested cards (stem along the middle).",
+  "tags": [
+    "palm",
+    "frond",
+    "tropical",
+    "foliage",
+    "card",
+    "cutout",
+    "alpha"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "A single green coconut palm frond with long leaflets, stem running from the bottom edge to the top edge through the middle, filling the frame. Isolated on a pure flat white background (#ffffff) with nothing else, crisp edges, flat even lighting, front view, no shadow on the background, no text, no logos, no watermark, photoreal, high detail.",
+      "process": "alpha keyed from the white background, colours bled under transparent pixels, 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "frond-palm.albedo.webp",
+          "sha256": "dd5e6149af4abf9c40397adf33889ea73f744406bd47b985eb5a531621b5a493",
+          "bytes": 282240,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "alpha_cutoff": 0.5,
+        "color": "#ffffff",
+        "double_sided": true,
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.7,
+        "sheen": 0.2
+      },
+      "fallback": {
+        "color": "#6c8943"
+      }
+    }
+  },
+  "build": {
+    "sha256": "9316271f258e8a998c45e10f56d4a9bad97e2def2a70f16a95208a124f3c1c97",
+    "bytes": 282240,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "frond-palm.png",
+      "sha256": "062a081a2990b5fc8017b74d5d441184621788fc57490d08d0eef3fc6c33af6d",
+      "key": "a30b16406ee7d736f2297a262e498945549711a563b4d6006fcc7b19a85117e6"
+    }
+  }
+}

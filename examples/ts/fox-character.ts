@@ -52,7 +52,7 @@ import {
   type V3,
 } from "@motion-sdk/scene/model";
 
-const smooth = { crease: 180, uv: false as const };
+const smooth = { crease: 180, uv: "box" as const };
 /** Fur UVs: a flat projection from the front, one tile of the fur normal map every 8 cm (strands run down the body). */
 const FUR_TILE = 0.08;
 const withUv = (m: Mesh): Mesh => {
@@ -713,20 +713,22 @@ export const FOX = "/showcase/fox";
 export const foxTextures = {
   fox_fur: { src: `${FOX}/fur-normal.jpg` },
   fox_iris: { src: "radial-gradient(#0c0503, #0c0503 32%, #22100a 40%, #42200e 56%, #64321a 74%, #74401f 85%, #1c0b04 98%)" },
+  fur_orange: { src: "/showcase/pip-nb3/tex/512/fur_orange_albedo.jpg" },
+  fur_cream: { src: "/showcase/pip-nb3/tex/512/fur_cream_albedo.jpg" },
 };
 
-/** Plush, clay-soft materials: sheen on every fur surface, clearcoat on the eyes and nose. */
+/** Plush, clay-soft materials with NB3 fur textures: orange/cream fur from the asset pack. */
 export const foxMaterials: Record<string, Material> = {
-  fur: { color: "#e0702e", roughness: 0.82, specular: 0.12, sheen: 1, sheen_color: "#ffd8ac", sheen_roughness: 0.3, normal_map: { texture: "fox_fur" }, normal_scale: 0.5, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.12, roughness_variation: 0.1, color: "#cc6026" } },
-  fur_dark: { color: "#d2662b", roughness: 0.84, specular: 0.12, sheen: 1, sheen_color: "#ffbe86", sheen_roughness: 0.32, normal_map: { texture: "fox_fur" }, normal_scale: 0.5, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.12, roughness_variation: 0.1, color: "#b9541f" } },
-  cream: { color: "#f6e9d6", roughness: 0.84, specular: 0.12, sheen: 1, sheen_color: "#fffaf0", sheen_roughness: 0.3, normal_map: { texture: "fox_fur" }, normal_scale: 0.6, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.08, roughness_variation: 0.1, color: "#eadac4" } },
-  socks: { color: "#4a2d22", roughness: 0.86, specular: 0.12, sheen: 0.9, sheen_color: "#b08474", sheen_roughness: 0.4, normal_map: { texture: "fox_fur" }, normal_scale: 0.5 },
+  fur: { color: "#ffffff", roughness: 0.82, specular: 0.12, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.3, map: { texture: "fur_orange", repeat: [1, 1] }, normal_map: { texture: "fox_fur" }, normal_scale: 0.5, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.12, roughness_variation: 0.1, color: "#cc6026" } },
+  fur_dark: { color: "#d2662b", roughness: 0.84, specular: 0.12, sheen: 1, sheen_color: "#ffbe86", sheen_roughness: 0.32, map: { texture: "fur_orange", repeat: [1, 1] }, normal_map: { texture: "fox_fur" }, normal_scale: 0.5, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.12, roughness_variation: 0.1, color: "#b9541f" } },
+  cream: { color: "#ffffff", roughness: 0.84, specular: 0.12, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.3, map: { texture: "fur_cream", repeat: [1, 1] }, normal_map: { texture: "fox_fur" }, normal_scale: 0.6, surface: { pattern: "noise", scale: 0.02, bump: 0, contrast: 0.08, roughness_variation: 0.1, color: "#eadac4" } },
+  socks: { color: "#4a2d22", roughness: 0.86, specular: 0.12, sheen: 0.9, sheen_color: "#b08474", sheen_roughness: 0.4, map: { texture: "fur_orange", repeat: [1, 1] }, normal_map: { texture: "fox_fur" }, normal_scale: 0.5 },
   nose: { color: "#3a2219", roughness: 0.45, clearcoat: 0.3, clearcoat_roughness: 0.25 },
   mouth: { color: "#5a1c24", roughness: 0.6, specular: 0.2 },
   tongue: { color: "#ee8794", roughness: 0.5, clearcoat: 0.3, clearcoat_roughness: 0.3 },
   eyes: { color: "#ffffff", map: { texture: "fox_iris" }, roughness: 0.18, specular: 0.4, clearcoat: 0.8, clearcoat_roughness: 0.04 },
   shine: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 1.6, roughness: 1 },
-  pack: { color: "#3d86dc", roughness: 0.7, sheen: 0.7, sheen_color: "#bfe0ff", sheen_roughness: 0.5 },
+  pack: { color: "#ffffff", roughness: 0.7, sheen: 0.7, sheen_color: "#ffffff", sheen_roughness: 0.5, map: { texture: "canvas_backpack_albedo", repeat: [2, 2] } },
   pack_dark: { color: "#2a5fae", roughness: 0.65, sheen: 0.5, sheen_color: "#a8c8ff" },
 };
 

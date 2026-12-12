@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/wood-oak",
+  "name": "Oiled oak",
+  "category": "materials",
+  "kind": "material",
+  "description": "Oiled oak boards with straight grain and fine rays.",
+  "tags": [
+    "wood",
+    "oak",
+    "timber",
+    "furniture",
+    "table",
+    "floor",
+    "grain"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Oiled natural oak wood boards with straight grain and fine medullary rays, warm honey colour. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "wood-oak.albedo.webp",
+          "sha256": "2184cbd7e53bc9847a26f8e2ef5bb5d625090d59eaffa2a122ab5674063c65eb",
+          "bytes": 120234,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "wood-oak.normal.webp",
+          "sha256": "9a76bc42cfc633807dbef444d9d02746bf10d64b14acf1e2e0956ad6874c77d3",
+          "bytes": 35938,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "wood-oak.orm.webp",
+          "sha256": "72f8ec6ab2bde290afa2bb2cc4e1188b885c80c2ea3dfdfe249a22fcfc12d94c",
+          "bytes": 11288,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#bb8548",
+        "metalness": 0.0,
+        "roughness": 0.553
+      }
+    }
+  },
+  "build": {
+    "sha256": "c9b2c7e7103f5737854ae9c1f7000e54f7e303b92be9c91405e3e4df6bc9994c",
+    "bytes": 167460,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "wood-oak.png",
+      "sha256": "fa94a4a47de3b315a6aedd092db4d7b439f71a5051606f4c065b76149d5bfd8d",
+      "key": "3d9abea6d38b28e2a0deccd0ccf99533cdee0bf96c8703fa0ac7cbd990a3678f"
+    }
+  }
+}

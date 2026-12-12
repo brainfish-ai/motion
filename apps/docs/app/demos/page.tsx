@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import "./player.css"
 import { DemoStage } from "@/components/demo-stage"
+import { StarUsLink } from "@/components/github-star"
 import { demos } from "@/lib/demos.mjs"
 import { openGraphFor, twitterFor } from "@/lib/og"
 
@@ -15,5 +16,6 @@ export const metadata: Metadata = {
 export default function DemosPage() {
   return <main id="main-content" className="home demos">
     <DemoStage demos={demos} />
+    <StarUsLink className="demos-star" />
   </main>
 }

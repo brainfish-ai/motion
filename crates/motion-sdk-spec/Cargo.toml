@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "face", "film"]
+default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "humanoid", "face", "film", "assets"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -31,6 +31,11 @@ stylise = []
 shader-graph = ["authoring"]
 # Shader graph validation. Native tools keep it; browser builds drop it to save size.
 shader-graph-validate = ["shader-graph"]
+# The humanoid fields (`humanoid` on models, `root_motion` and `plant_feet`
+# on their animation) and the validator's library clip and bone name checks.
+# Only native renders play library clips and retarget, so native tools keep
+# it; browser builds skip those fields when reading a scene, to save size.
+humanoid = ["authoring"]
 # Gaussian splats (`splats` on nodes): procedural from signed-distance
 # shapes, or loaded from .ply / .splat. Native tools and the opt-in splat
 # browser bundles keep it; the default bundles leave it out.
@@ -43,6 +48,10 @@ face = ["authoring"]
 # weather, glow). Native tools (CLI, export, verify) keep it; no browser
 # bundle has it.
 film = ["authoring"]
+# Library assets placed by id (`asset` on nodes). Native tools resolve them
+# into prefabs of model parts before validating; no browser bundle has the
+# field (browser hosts resolve with `@motion-sdk/assets` first).
+assets = ["authoring"]
 
 [dependencies]
 serde.workspace = true

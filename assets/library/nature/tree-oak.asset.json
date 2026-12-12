@@ -1,0 +1,113 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/tree-oak",
+  "name": "Oak tree",
+  "category": "nature",
+  "kind": "model",
+  "description": "Broad deciduous oak with a stout gnarled trunk, spreading limbs and a wide, lumpy summer crown; tint the leaves for other seasons.",
+  "tags": [
+    "tree",
+    "oak",
+    "deciduous",
+    "park",
+    "forest",
+    "countryside",
+    "summer",
+    "shade"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "tree",
+      "seed": 1,
+      "params": {
+        "species": "oak"
+      }
+    }
+  },
+  "build": {
+    "sha256": "185f8d99bbd63ab68e12e918259deb0ff6e4472810c52709bebfd536e0602e0b",
+    "bytes": 116660,
+    "pivot": "ground_center",
+    "size": [
+      9.87,
+      9.963,
+      9.769
+    ],
+    "bounds": {
+      "min": [
+        -4.935,
+        0.0,
+        -4.884
+      ],
+      "max": [
+        4.935,
+        9.963,
+        4.884
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 4768,
+        "vertices": 4297,
+        "bytes": 116660,
+        "sha256": "185f8d99bbd63ab68e12e918259deb0ff6e4472810c52709bebfd536e0602e0b"
+      },
+      {
+        "level": 1,
+        "triangles": 2424,
+        "vertices": 2275,
+        "bytes": 62144,
+        "sha256": "a23f5ce2e33fbfdf3c456c9ba40bb5bc8e6d15fd7d1ec713a5b8e67fb3279cc7"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "library": "materials/bark-oak",
+        "material": {
+          "color": "#4d3f31",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "surface": {
+            "bump": 1.3,
+            "color": "#2c231b",
+            "contrast": 0.6,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      },
+      "leaves": {
+        "tint": true,
+        "library": "materials/leaves-broadleaf",
+        "material": {
+          "alpha_cutoff": 0.5,
+          "color": "#43612a",
+          "double_sided": false,
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.0,
+            "color": "#2b4319",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 12.0,
+      "species": "oak"
+    },
+    "thumbnail": {
+      "file": "tree-oak.png",
+      "sha256": "babef132f798a71441c6cd4e41b68f76ece09bb11ab3691c88b173f9e268e029",
+      "key": "7ced82cb3c2d489dc0a4dfccdbed3f3ae63f9f05fd8aa436dd42e037407b8d0a"
+    }
+  }
+}
