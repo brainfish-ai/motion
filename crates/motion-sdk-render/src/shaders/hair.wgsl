@@ -1,4 +1,4 @@
-// Hair, appended to mesh.wgsl after skin.wgsl (whose table holds the hair
+// Hair, appended to mesh.wgsl after skin_shading.wgsl (whose table holds the hair
 // rows): strand grooms drawn as ribbons that face the camera (or the
 // shadow light), and fibre shading after Marschner et al. 2003 for strands
 // and hair cards: a white primary highlight shifted toward the root by the

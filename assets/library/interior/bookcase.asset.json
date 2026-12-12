@@ -1,0 +1,160 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/bookcase",
+  "name": "Bookcase",
+  "category": "interior",
+  "kind": "model",
+  "description": "Tall dark wood bookcase with five shelves filled with books of varied heights and colours, some leaning and some lying in small stacks.",
+  "tags": [
+    "bookcase",
+    "bookshelf",
+    "shelf",
+    "books",
+    "library",
+    "study",
+    "living room",
+    "furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "shelf",
+      "seed": 0
+    }
+  },
+  "build": {
+    "sha256": "14ea817e6c09d2bb04015ac0e12e5a3215025d07386b76b32af9426d5ef3c9a8",
+    "bytes": 79384,
+    "pivot": "ground_center",
+    "size": [
+      0.924,
+      1.85,
+      0.332
+    ],
+    "bounds": {
+      "min": [
+        -0.462,
+        0.0,
+        -0.166
+      ],
+      "max": [
+        0.462,
+        1.85,
+        0.166
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1572,
+        "vertices": 3024,
+        "bytes": 79384,
+        "sha256": "14ea817e6c09d2bb04015ac0e12e5a3215025d07386b76b32af9426d5ef3c9a8"
+      },
+      {
+        "level": 1,
+        "triangles": 1584,
+        "vertices": 3048,
+        "bytes": 79928,
+        "sha256": "c6d47e4d37057bb1d274a2310211b8763e9e6d274cf1d52b071ede8b6b9b15f3"
+      }
+    ],
+    "materials": {
+      "book_black": {
+        "material": {
+          "color": "#232326",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_cream": {
+        "material": {
+          "color": "#d6cab0",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_green": {
+        "material": {
+          "color": "#2f5a3c",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_navy": {
+        "material": {
+          "color": "#22345a",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_ochre": {
+        "material": {
+          "color": "#b8862f",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_plum": {
+        "material": {
+          "color": "#5a2e4a",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_red": {
+        "material": {
+          "color": "#8c2b2b",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "book_teal": {
+        "material": {
+          "color": "#2a6b6e",
+          "metalness": 0.0,
+          "roughness": 0.75,
+          "sheen": 0.3
+        }
+      },
+      "gilt": {
+        "material": {
+          "color": "#c9a24a",
+          "metalness": 0.9,
+          "roughness": 0.35
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-oak",
+        "material": {
+          "color": "#6e4a2e",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "depth": 0.32,
+      "fill": 0.85,
+      "height": 1.85,
+      "shelves": 5,
+      "width": 0.9,
+      "wood": "#6e4a2e"
+    },
+    "thumbnail": {
+      "file": "bookcase.png",
+      "sha256": "76c629014175433ef5826bf32def5a096ca6b3a31615fcb2d0e842ff475fa8b9",
+      "key": "12011e607adfadd39c37a6af95a332e0c8a98cd9ca767c95930b59546e4256d0"
+    }
+  }
+}

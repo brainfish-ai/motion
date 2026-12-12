@@ -1,5 +1,5 @@
 // Eyes (`materials.<id>.eye`) and tear films (`materials.<id>.tear`),
-// appended to mesh.wgsl after skin.wgsl (whose table holds their rows).
+// appended to mesh.wgsl after skin_shading.wgsl (whose table holds their rows).
 // An eye is a clear cornea over a recessed, dished iris: the view refracts
 // through the cornea and lands on the iris further in (parallax), light
 // refracted the same way brightens the iris on the side away from it, and

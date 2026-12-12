@@ -1,0 +1,117 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/bridge-iron",
+  "name": "Iron footbridge",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Victorian cast-iron park footbridge: arched ribs with decorative rings, a timber plank deck and iron railings with a wooden handrail, on stone abutments.",
+  "tags": [
+    "bridge",
+    "footbridge",
+    "iron",
+    "victorian",
+    "park",
+    "railings",
+    "river",
+    "canal"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "bridge",
+      "seed": 0,
+      "params": {
+        "style": "iron"
+      }
+    }
+  },
+  "build": {
+    "sha256": "d6e2caf50e9501c03cf0a30974bef1d5e81653397880a113eecd52f0392d9e09",
+    "bytes": 351372,
+    "pivot": "ground_center",
+    "size": [
+      11.48,
+      3.02,
+      2.58
+    ],
+    "bounds": {
+      "min": [
+        -5.74,
+        0.0,
+        -1.29
+      ],
+      "max": [
+        5.74,
+        3.02,
+        1.29
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 8696,
+        "vertices": 14810,
+        "bytes": 351372,
+        "sha256": "d6e2caf50e9501c03cf0a30974bef1d5e81653397880a113eecd52f0392d9e09"
+      },
+      {
+        "level": 1,
+        "triangles": 4184,
+        "vertices": 7306,
+        "bytes": 174212,
+        "sha256": "2b8bb83b68c78383a1e1ad7a9b65d4ca9d3cb36584d534857ee72044d929098d"
+      }
+    ],
+    "materials": {
+      "iron": {
+        "library": "materials/iron-painted",
+        "material": {
+          "color": "#1d2124",
+          "metalness": 0.6,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#a9a08e",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#8b8374",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-weathered",
+        "material": {
+          "color": "#7b5534",
+          "metalness": 0.0,
+          "roughness": 0.75
+        }
+      }
+    },
+    "params": {
+      "length": 10.0,
+      "style": "iron",
+      "width": 2.0
+    },
+    "thumbnail": {
+      "file": "bridge-iron.png",
+      "sha256": "6ed49592e647dde7e6853a0fa7f212a2ce1b4b98676f2fe1c095fd19032d0ce7",
+      "key": "21a1d16cfa2166c3474ccd190e2080a5536aa30635ee86574ba0b6db26224fa9"
+    }
+  }
+}

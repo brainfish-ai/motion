@@ -1408,6 +1408,7 @@ fn check_materials(cx: &mut Ctx) {
                 .values()
                 .filter_map(|n| n.material())
                 .any(|m| m == name || used_wet(m, name))
+            && !asset_uses_material(cx.scene, name)
         {
             cx.report.warn(
                 "unused",
@@ -2307,6 +2308,27 @@ fn check_soft(cx: &mut Ctx, s: &crate::SoftTissue, base: String) {
     }
 }
 
+#[cfg(feature = "humanoid")]
+fn check_library_clip(cx: &mut Ctx, clip: &str, path: String) {
+    use crate::humanoid::{LIBRARY_CLIPS, LIBRARY_PREFIX};
+    let Some(name) = clip.strip_prefix(LIBRARY_PREFIX) else {
+        return;
+    };
+    if LIBRARY_CLIPS.contains(&name) {
+        return;
+    }
+    let fix = match did_you_mean(name, LIBRARY_CLIPS.iter().copied()) {
+        Some(s) => format!("did you mean \"{LIBRARY_PREFIX}{s}\"? {{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"{LIBRARY_PREFIX}{s}\"}}"),
+        None => format!("use one of: {LIBRARY_PREFIX}{}", LIBRARY_CLIPS.join(", library:")),
+    };
+    cx.report.error(
+        "unknown_library_clip",
+        path,
+        format!("the animation library has no clip `{name}`"),
+        fix,
+    );
+}
+
 fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     if let Some(preset) = r.strip_prefix(PRESET_REF_PREFIX) {
         if MaterialPreset::from_name(preset).is_none() {
@@ -2328,6 +2350,10 @@ fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
         return;
     }
     if cx.scene.materials.contains_key(r) {
+        return;
+    }
+    #[cfg(feature = "assets")]
+    if library_material(cx, r, &path) {
         return;
     }
     let fix = if MaterialPreset::from_name(r).is_some() {
@@ -2516,6 +2542,76 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
     }
 }
 
+/// `materials/<name>` names a textured material in the asset library,
+/// added when the scene's assets are resolved; true when `r` is one
+/// (malformed names are reported).
+#[cfg(feature = "assets")]
+fn library_material(cx: &mut Ctx, r: &str, path: &str) -> bool {
+    if !r.starts_with("materials/") {
+        return false;
+    }
+    if let Some(fixed) = crate::asset_id_fix(r) {
+        cx.report.error(
+            "invalid_asset_id",
+            path.to_string(),
+            format!("library material `{r}` must be `materials/<name>` in lowercase letters, digits and dashes"),
+            format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"{fixed}\"}} (or find the name with `motion-sdk assets search --category materials`)"),
+        );
+    }
+    true
+}
+
+/// An `asset` reference: a well-formed id, on a node with no content of
+/// its own (the asset's parts become its children), and mapped materials
+/// that exist.
+#[cfg(feature = "assets")]
+fn asset_uses_material(scene: &Scene, name: &str) -> bool {
+    scene.nodes.values().any(|n| {
+        matches!(&n.asset, Some(crate::AssetRef::Use(u)) if u.materials.values().any(|m| m == name))
+    })
+}
+
+#[cfg(not(feature = "assets"))]
+fn asset_uses_material(_: &Scene, _: &str) -> bool {
+    false
+}
+
+#[cfg(feature = "assets")]
+fn check_asset(cx: &mut Ctx, node: &Node, a: &crate::AssetRef, base: &str) {
+    let id_path = match a {
+        crate::AssetRef::Id(_) => format!("{base}/asset"),
+        crate::AssetRef::Use(_) => format!("{base}/asset/id"),
+    };
+    if let Some(fixed) = crate::asset_id_fix(a.id()) {
+        cx.report.error(
+            "invalid_asset_id",
+            id_path.clone(),
+            format!(
+                "asset id `{}` must be `<category>/<name>` in lowercase letters, digits and dashes",
+                a.id()
+            ),
+            format!("{{\"op\":\"replace\",\"path\":\"{id_path}\",\"value\":\"{fixed}\"}} (or find the id with `motion-sdk assets search`)"),
+        );
+    }
+    if node.content_count() > 0 || node.use_prefab.is_some() {
+        cx.report.error(
+            "asset_with_content",
+            format!("{base}/asset"),
+            "a node with an `asset` gets the asset's parts as children, so it cannot also have `mesh`, `text`, `particles`, `splats` or `use`",
+            "move the asset to a child node with \"parent\": \"<this id>\", or remove the other content",
+        );
+    }
+    if let crate::AssetRef::Use(u) = a {
+        for (slot, m) in &u.materials {
+            check_material_ref(
+                cx,
+                m,
+                format!("{base}/asset/materials/{}", escape_pointer(slot)),
+            );
+        }
+    }
+}
+
 fn check_nodes(cx: &mut Ctx) {
     let scene = cx.scene;
     for (id, node) in &scene.nodes {
@@ -2595,6 +2691,10 @@ fn check_nodes(cx: &mut Ctx) {
         #[cfg(feature = "face")]
         if let Some(f) = &node.face {
             check_face(cx, f, &format!("{base}/face"));
+        }
+        #[cfg(feature = "assets")]
+        if let Some(a) = &node.asset {
+            check_asset(cx, node, a, &base);
         }
         #[cfg(feature = "authoring")]
         if let Some(c) = &node.cloth {
@@ -3338,6 +3438,10 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 #[cfg(feature = "authoring")]
                 {
                     let b = format!("{base}/model/animation");
+                    #[cfg(feature = "humanoid")]
+                    if let Some(c) = &a.clip {
+                        check_library_clip(cx, c, format!("{b}/clip"));
+                    }
                     cx.range(
                         format!("{b}/fade"),
                         "animation fade",
@@ -3361,6 +3465,8 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                             -100.0,
                             100.0,
                         );
+                        #[cfg(feature = "humanoid")]
+                        check_library_clip(cx, &l.clip, format!("{lb}/clip"));
                         if l.clip.trim().is_empty() {
                             cx.report.error(
                                 "out_of_range",
@@ -3371,6 +3477,25 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                         }
                     }
                 }
+            }
+            #[cfg(feature = "humanoid")]
+            for bone in m.humanoid.keys() {
+                if crate::humanoid::HUMANOID_BONES.contains(&bone.as_str()) {
+                    continue;
+                }
+                let fix = match did_you_mean(bone, crate::humanoid::HUMANOID_BONES.iter().copied()) {
+                    Some(s) => format!(
+                        "did you mean `{s}`? rename the key: {{\"op\":\"move\",\"from\":\"{base}/model/humanoid/{}\",\"path\":\"{base}/model/humanoid/{s}\"}}",
+                        escape_pointer(bone)
+                    ),
+                    None => format!("use one of: {}", crate::humanoid::HUMANOID_BONES.join(", ")),
+                };
+                cx.report.error(
+                    "unknown_bone",
+                    format!("{base}/model/humanoid/{}", escape_pointer(bone)),
+                    format!("`{bone}` is not a humanoid bone name"),
+                    fix,
+                );
             }
             for (joint, target) in &m.bones {
                 if !cx.scene.nodes.contains_key(target) {
@@ -4965,6 +5090,35 @@ mod tests {
         assert!(issues(ok, Mode::Final).is_empty());
     }
 
+    #[cfg(feature = "humanoid")]
+    #[test]
+    fn library_clips_and_humanoid_bones_are_checked() {
+        let model =
+            |m: serde_json::Value| json!({"nodes": {"m": {"mesh": {"geometry": {"model": m}}}}});
+        let found = issues(
+            model(json!({"src": "a.glb", "humanoid": {"hip": "pelvis"},
+                "animation": {"clip": "library:wlak", "layers": [{"clip": "library:backflip_triple"}]}})),
+            Mode::Final,
+        );
+        let b = "/nodes/m/mesh/geometry/model";
+        let at = |p: &str, code: &str| {
+            found
+                .iter()
+                .find(|i| i.path == format!("{b}/{p}") && i.code == code)
+        };
+        let walk = at("animation/clip", "unknown_library_clip").expect("unknown clip");
+        assert!(walk.suggested_fix.contains("library:walk"), "{walk:?}");
+        let layer =
+            at("animation/layers/0/clip", "unknown_library_clip").expect("unknown layer clip");
+        assert!(layer.suggested_fix.contains("library:idle"), "{layer:?}");
+        let hip = at("humanoid/hip", "unknown_bone").expect("unknown bone");
+        assert!(hip.suggested_fix.contains("/humanoid/hips"), "{hip:?}");
+        let ok = model(json!({"src": "a.glb", "humanoid": {"hips": "pelvis"},
+            "animation": {"clip": "library:walk", "root_motion": "in_place", "plant_feet": true,
+                "layers": [{"clip": "library:wave", "weight": 0.5}, {"clip": "Run"}]}}));
+        assert!(issues(ok, Mode::Final).is_empty());
+    }
+
     #[test]
     fn horizon_glow_ranges() {
         let v = json!({"environment": {"background": {"sky": {"glow": {"intensity": -1, "width": 0, "height": 90}}}}});
@@ -5233,6 +5387,28 @@ mod tests {
         assert!(f.renderable().is_none());
     }
 
+    #[cfg(feature = "assets")]
+    #[test]
+    fn library_material_refs() {
+        let ok = issues(
+            json!({"nodes": {"road": {"mesh": {"geometry": {"plane": {}}, "material": "materials/asphalt-road"}}}}),
+            Mode::Final,
+        );
+        assert!(ok.is_empty(), "{ok:?}");
+        let bad = issues(
+            json!({"nodes": {"road": {"mesh": {"geometry": {"plane": {}}, "material": "materials/Asphalt Road"}}}}),
+            Mode::Final,
+        );
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        assert_eq!(bad[0].code, "invalid_asset_id");
+        assert_eq!(bad[0].path, "/nodes/road/mesh/material");
+        assert!(
+            bad[0].suggested_fix.contains("\"materials/asphalt-road\""),
+            "{}",
+            bad[0].suggested_fix
+        );
+    }
+
     #[test]
     fn preset_refs() {
         let ok = issues(
@@ -5328,6 +5504,40 @@ mod tests {
             Mode::Final,
         );
         assert_eq!(i[0].code, "multiple_content");
+    }
+
+    #[cfg(feature = "assets")]
+    #[test]
+    fn asset_references() {
+        let ok = json!({
+            "materials": {"oak": {"color": "#6b4a2b"}},
+            "nodes": {
+                "lamp": {"asset": "street/lamp-post-iron"},
+                "tree": {"asset": {"id": "nature/tree-oak", "seed": 3, "materials": {"bark": "oak"}}}
+            }
+        });
+        let v = validate_value(&ok, Mode::Final);
+        assert!(v.report.is_clean(), "{}", v.report);
+
+        let bad = json!({
+            "nodes": {
+                "a": {"asset": "Street/Lamp Post"},
+                "b": {"asset": {"id": "nature/tree-oak", "materials": {"bark": "nope"}}},
+                "c": {"asset": "street/bench-park", "mesh": {"geometry": {"box": {}}}}
+            }
+        });
+        let i = issues(bad, Mode::Final);
+        let get = |code: &str, path: &str| i.iter().find(|x| x.code == code && x.path == path);
+        let id = get("invalid_asset_id", "/nodes/a/asset").expect("invalid id");
+        assert!(id.suggested_fix.contains("street/lamp-post"), "{id:?}");
+        assert!(
+            get("dangling_ref", "/nodes/b/asset/materials/bark").is_some(),
+            "{i:?}"
+        );
+        assert!(
+            get("asset_with_content", "/nodes/c/asset").is_some(),
+            "{i:?}"
+        );
     }
 
     #[test]

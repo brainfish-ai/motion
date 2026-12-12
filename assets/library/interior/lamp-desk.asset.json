@@ -1,0 +1,124 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/lamp-desk",
+  "name": "Desk lamp",
+  "category": "interior",
+  "kind": "model",
+  "description": "Articulated desk lamp in teal enamel with a cone shade angled down at the desk and a warm point light; tint the enamel.",
+  "tags": [
+    "lamp",
+    "desk lamp",
+    "task light",
+    "light",
+    "office",
+    "study",
+    "lighting"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "lamp",
+      "seed": 0,
+      "params": {
+        "style": "desk"
+      }
+    }
+  },
+  "build": {
+    "sha256": "637f6b7554ab272f095836a15d1fb195a94fba5569ac28727d1bf4674e45c34d",
+    "bytes": 36836,
+    "pivot": "ground_center",
+    "size": [
+      0.17,
+      0.472,
+      0.4
+    ],
+    "bounds": {
+      "min": [
+        -0.085,
+        0.0,
+        -0.2
+      ],
+      "max": [
+        0.085,
+        0.472,
+        0.2
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1152,
+        "vertices": 1304,
+        "bytes": 36836,
+        "sha256": "637f6b7554ab272f095836a15d1fb195a94fba5569ac28727d1bf4674e45c34d"
+      },
+      {
+        "level": 1,
+        "triangles": 528,
+        "vertices": 691,
+        "bytes": 20860,
+        "sha256": "8e730018e2eaf19ffd8c6846fe4ef130148b1a119ac5299debff1ffa564548af"
+      }
+    ],
+    "materials": {
+      "bulb": {
+        "material": {
+          "color": "#fff6e0",
+          "emissive": "#ffd49a",
+          "emissive_intensity": 6.0,
+          "roughness": 0.4
+        }
+      },
+      "enamel": {
+        "tint": true,
+        "material": {
+          "clearcoat": 0.5,
+          "color": "#2d5f6e",
+          "metalness": 0.3,
+          "roughness": 0.35
+        }
+      },
+      "metal": {
+        "material": {
+          "color": "#c9ccd0",
+          "metalness": 1.0,
+          "roughness": 0.2
+        }
+      },
+      "reflector": {
+        "material": {
+          "color": "#e8e6e0",
+          "metalness": 0.6,
+          "roughness": 0.3
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffd49a",
+          "intensity": 2.5,
+          "position": [
+            0.0,
+            0.343,
+            0.204
+          ],
+          "range": 3.5
+        }
+      }
+    ],
+    "params": {
+      "intensity": 2.5,
+      "light_color": "#ffd49a",
+      "style": "desk"
+    },
+    "thumbnail": {
+      "file": "lamp-desk.png",
+      "sha256": "1eb168d6b98c390c026267d294636d35649c214dc6f65fc2834a9b11e8e9f0aa",
+      "key": "30a7d7cba6f20a983f5ee25b8e17ba3c0bf6efe8f025629120992992a969a237"
+    }
+  }
+}

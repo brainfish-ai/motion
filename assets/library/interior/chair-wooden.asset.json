@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/chair-wooden",
+  "name": "Wooden dining chair",
+  "category": "interior",
+  "kind": "model",
+  "description": "Solid wood dining chair with tapered legs, side stretchers and a gently raked back of vertical slats under a broad top rail.",
+  "tags": [
+    "chair",
+    "dining chair",
+    "seat",
+    "wood",
+    "furniture",
+    "kitchen",
+    "dining room"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "chair",
+      "seed": 0,
+      "params": {
+        "style": "wooden"
+      }
+    }
+  },
+  "build": {
+    "sha256": "ec122757e97421e31bc5e27e9b0b2b805655e1ba5dbb709a05b3624a35cf382b",
+    "bytes": 25792,
+    "pivot": "ground_center",
+    "size": [
+      0.46,
+      0.923,
+      0.503
+    ],
+    "bounds": {
+      "min": [
+        -0.23,
+        0.0,
+        -0.251
+      ],
+      "max": [
+        0.23,
+        0.923,
+        0.251
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 900,
+        "vertices": 960,
+        "bytes": 25792,
+        "sha256": "ec122757e97421e31bc5e27e9b0b2b805655e1ba5dbb709a05b3624a35cf382b"
+      },
+      {
+        "level": 1,
+        "triangles": 888,
+        "vertices": 936,
+        "bytes": 25240,
+        "sha256": "6cb051206a1a6f7f5a11b4b467773fac4200de07a9f31e8c3b5c42753f65449c"
+      }
+    ],
+    "materials": {
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-oak",
+        "material": {
+          "color": "#7b5232",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "seat_height": 0.46,
+      "style": "wooden",
+      "wood": "#7b5232"
+    },
+    "thumbnail": {
+      "file": "chair-wooden.png",
+      "sha256": "25471205db086e3b2c647f8446bb73cc2dc5748e6a2fa6f99d1b4e534178b300",
+      "key": "3ff2abb667266cbf7b15c084bb7c808aa569d92e5a4f29c695a408fc2691005b"
+    }
+  }
+}

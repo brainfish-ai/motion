@@ -440,6 +440,12 @@ pub fn view(scene: &Scene, active: &[usize]) -> Scene {
     strings(&materials, &mut maps);
     out.textures
         .retain(|k, _| maps.contains(k.as_str()) || used.contains(k.as_str()));
+    out.lighting.lights.retain(|_, l| match l {
+        crate::Light::Point { parent, .. } | crate::Light::Spot { parent, .. } => {
+            parent.as_ref().is_none_or(|p| !hidden.contains(p))
+        }
+        _ => true,
+    });
     out
 }
 
@@ -471,7 +477,17 @@ pub fn table_use(scene: &Scene) -> (usize, usize) {
             .flat_map(|s| s.maps())
             .filter(|m| scene.textures.contains_key(&m.texture))
             .count();
-    (maps, scene.materials.len())
+    let finishes = scene
+        .materials
+        .values()
+        .filter(|m| m.map.is_none())
+        .filter(|m| {
+            m.finish
+                .as_ref()
+                .is_some_and(|f| !matches!(f, crate::Finish::Water(_)))
+        })
+        .count();
+    (maps + 3 * finishes, scene.materials.len())
 }
 
 /// Texture maps the renderer holds for one frame.
@@ -514,11 +530,21 @@ pub struct Rain {
     pub speed: f32,
     /// Splashes where drops hit the ground.
     pub splashes: bool,
-    /// Wet sheen on the meshes around the weather node (its parent's
-    /// subtree, or every mesh for a root node), 0..1: darker, glossier
-    /// surfaces with a clear lacquer.
+    /// How wet the meshes around the weather node get, 0..1 (its parent's
+    /// subtree, or every mesh for a root node; see `wet_target`): their
+    /// materials get `wet`, so ground and other up-facing surfaces darken
+    /// and turn glossy while walls stay dry.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub wet: f32,
+    /// Which surfaces `wet` reaches: `up` (default: those facing the sky)
+    /// or `all` (every surface gets a darker, glossy clear lacquer over
+    /// softened bumps, the old look; the street looks varnished).
+    #[serde(skip_serializing_if = "WetSurfaces::is_up")]
+    pub wet_surfaces: WetSurfaces,
+    /// Wet only this node's subtree (a `street_ground` group) instead of
+    /// the weather node's parent's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wet_target: Option<String>,
     /// Colour of the streaks and splashes.
     pub color: Color,
     /// Overrides the scene seed.
@@ -536,9 +562,28 @@ impl Default for Rain {
             speed: 9.0,
             splashes: true,
             wet: 0.0,
+            wet_surfaces: WetSurfaces::Up,
+            wet_target: None,
             color: Color::from_rgb8(0xc8, 0xd4, 0xe2),
             seed: None,
         }
+    }
+}
+
+/// Which surfaces rain wets.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WetSurfaces {
+    /// Surfaces facing up (the material `wet` field).
+    #[default]
+    Up,
+    /// Every surface, with a clear lacquer.
+    All,
+}
+
+impl WetSurfaces {
+    fn is_up(&self) -> bool {
+        *self == WetSurfaces::Up
     }
 }
 
@@ -700,12 +745,14 @@ pub(crate) fn has_work(scene: &Scene) -> bool {
         || scene
             .materials
             .values()
-            .any(|m| m.glow.as_ref().is_some_and(|g| g.pulse.is_some()))
+            .any(|m| m.glow.as_ref().is_some_and(|g| g.pulse.is_some()) || m.finish.is_some())
+        || crate::staging::has_work(scene)
 }
 
-/// Expand weather nodes and glow pulses into plain particles, materials and
-/// tracks.
+/// Expand staging helpers, weather nodes, glow pulses and finishes into
+/// plain nodes, particles, lights, materials, textures and tracks.
 pub(crate) fn expand(scene: &mut Scene) {
+    crate::staging::expand(scene);
     let weather: Vec<(String, Weather)> = scene
         .nodes
         .iter()
@@ -717,11 +764,16 @@ pub(crate) fn expand(scene: &mut Scene) {
         }
         if let Weather::Rain(r) = &w {
             if r.wet > 0.0 {
-                wet(scene, &id, r.wet);
+                let root = match &r.wet_target {
+                    Some(t) => Some(t.clone()),
+                    None => scene.nodes.get(&id).and_then(|n| n.parent.clone()),
+                };
+                wet(scene, &id, root, r.wet, r.wet_surfaces);
             }
         }
     }
     pulses(scene);
+    crate::finish::expand(scene);
 }
 
 fn particles(at: Vec3, parent: &str, p: Particles) -> Node {
@@ -895,17 +947,28 @@ fn weather_nodes(id: &str, w: &Weather) -> Vec<(&'static str, Node)> {
     }
 }
 
+/// How wet a rain-darkened copy (`<name>_wet<pct>`) is, 0 to 1; 0 for any
+/// other material.
+pub(crate) fn wet_amount(material: &str) -> f32 {
+    match wet_source(material) {
+        Some(name) => material[name.len() + 4..]
+            .parse::<f32>()
+            .map_or(0.0, |p| (p / 100.0).min(1.0)),
+        None => 0.0,
+    }
+}
+
 /// The material a rain-darkened copy (`<name>_wet<pct>`) was made from.
 pub(crate) fn wet_source(material: &str) -> Option<&str> {
     let (name, pct) = material.rsplit_once("_wet")?;
     (!pct.is_empty() && pct.bytes().all(|b| b.is_ascii_digit())).then_some(name)
 }
 
-/// Darker, glossier copies of the materials of meshes around weather node
-/// `id` (its parent's subtree, or every mesh for a root node).
-fn wet(scene: &mut Scene, id: &str, amount: f32) {
+/// Wet copies of the materials of meshes in `root`'s subtree (every mesh
+/// without one): with `wet` set, or for `All` darker and glossier with a
+/// clear lacquer.
+fn wet(scene: &mut Scene, id: &str, root: Option<String>, amount: f32, on: WetSurfaces) {
     let w = amount.clamp(0.0, 1.0);
-    let root = scene.nodes.get(id).and_then(|n| n.parent.clone());
     let inside = |scene: &Scene, node: &str| {
         let Some(root) = &root else { return true };
         let mut at = Some(node);
@@ -930,6 +993,9 @@ fn wet(scene: &mut Scene, id: &str, amount: f32) {
             continue;
         };
         let name = mesh.material.clone();
+        if name.as_deref().is_some_and(|n| wet_source(n).is_some()) {
+            continue;
+        }
         let (key, base) = match name.as_deref() {
             None => ("default".to_string(), Material::default()),
             Some(n) => match n.strip_prefix(crate::PRESET_REF_PREFIX) {
@@ -954,7 +1020,11 @@ fn wet(scene: &mut Scene, id: &str, amount: f32) {
             continue;
         }
         let wet_name = format!("{key}_wet{pct}");
-        if !scene.materials.contains_key(&wet_name) {
+        if !scene.materials.contains_key(&wet_name) && on == WetSurfaces::Up {
+            let mut m = base;
+            m.wet = Some(m.wet.unwrap_or(0.0).max(w));
+            scene.materials.insert(wet_name.clone(), m);
+        } else if !scene.materials.contains_key(&wet_name) {
             let dark = 1.0 - 0.4 * w;
             let mut m = base;
             m.color = Some(Color {
@@ -966,6 +1036,9 @@ fn wet(scene: &mut Scene, id: &str, amount: f32) {
             m.roughness = Some((r.roughness * (1.0 - 0.75 * w)).max(0.06));
             m.clearcoat = Some(r.clearcoat.max(0.8 * w));
             m.clearcoat_roughness = Some(0.06);
+            // Water fills the bumps; a glossy coat over the full relief
+            // breaks into fireflies.
+            m.normal_scale = Some(m.normal_scale.unwrap_or(1.0) * (1.0 - 0.9 * w));
             scene.materials.insert(wet_name.clone(), m);
         }
         if let Some(mesh) = scene.nodes.get_mut(&nid).and_then(|n| n.mesh.as_mut()) {

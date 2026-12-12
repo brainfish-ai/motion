@@ -1,0 +1,95 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/stool-bar",
+  "name": "Bar stool",
+  "category": "interior",
+  "kind": "model",
+  "description": "Tall bar stool with a round wooden seat on four splayed black metal legs joined by a footrest ring.",
+  "tags": [
+    "stool",
+    "bar stool",
+    "seat",
+    "kitchen",
+    "counter",
+    "bar",
+    "furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "chair",
+      "seed": 0,
+      "params": {
+        "style": "stool"
+      }
+    }
+  },
+  "build": {
+    "sha256": "6f8fb60c5b22b8206bf19a845c8ac3054596e90f8d9f2462884acf086b951d7e",
+    "bytes": 43484,
+    "pivot": "ground_center",
+    "size": [
+      0.364,
+      0.751,
+      0.364
+    ],
+    "bounds": {
+      "min": [
+        -0.182,
+        0.0,
+        -0.182
+      ],
+      "max": [
+        0.182,
+        0.751,
+        0.182
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1504,
+        "vertices": 1620,
+        "bytes": 43484,
+        "sha256": "6f8fb60c5b22b8206bf19a845c8ac3054596e90f8d9f2462884acf086b951d7e"
+      },
+      {
+        "level": 1,
+        "triangles": 556,
+        "vertices": 746,
+        "bytes": 20336,
+        "sha256": "2edd7e2969d111aecbc83fb020910f61a45ee5f0a5290c2711c41d1765f99a61"
+      }
+    ],
+    "materials": {
+      "metal": {
+        "material": {
+          "color": "#1d1f22",
+          "metalness": 0.8,
+          "roughness": 0.4
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-oak",
+        "material": {
+          "color": "#8a5a34",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "seat_height": 0.75,
+      "style": "stool",
+      "wood": "#8a5a34"
+    },
+    "thumbnail": {
+      "file": "stool-bar.png",
+      "sha256": "5b8ca83831a54cfdcd7fe76a90f482d7bad289486daed4b693dd299e736538e4",
+      "key": "7755cd2edaa5a3c913af8d3c06a7cf1c9ff205de7bfb1f5175c3afd9358bb3db"
+    }
+  }
+}

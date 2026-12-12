@@ -1,0 +1,112 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/tree-maple",
+  "name": "Maple tree",
+  "category": "nature",
+  "kind": "model",
+  "description": "Maple in autumn colour: a sturdy trunk under a dense, rounded crown of orange and red leaves; tint it green for summer.",
+  "tags": [
+    "tree",
+    "maple",
+    "deciduous",
+    "autumn",
+    "fall",
+    "park",
+    "street tree"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "tree",
+      "seed": 5,
+      "params": {
+        "species": "maple"
+      }
+    }
+  },
+  "build": {
+    "sha256": "b9f70735a75eadb524f9b0907bc8af80315c1983ed3b4ec7be9b357817f0aab1",
+    "bytes": 127508,
+    "pivot": "ground_center",
+    "size": [
+      8.239,
+      9.965,
+      8.22
+    ],
+    "bounds": {
+      "min": [
+        -4.119,
+        0.0,
+        -4.11
+      ],
+      "max": [
+        4.119,
+        9.965,
+        4.11
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 5216,
+        "vertices": 4705,
+        "bytes": 127508,
+        "sha256": "b9f70735a75eadb524f9b0907bc8af80315c1983ed3b4ec7be9b357817f0aab1"
+      },
+      {
+        "level": 1,
+        "triangles": 2652,
+        "vertices": 2491,
+        "bytes": 67836,
+        "sha256": "4639f68396b775e423999a44541b613fceba0b45bb163f99f0db7b1a8a969036"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "library": "materials/bark-oak",
+        "material": {
+          "color": "#5b4d42",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "surface": {
+            "bump": 1.3,
+            "color": "#352c25",
+            "contrast": 0.6,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      },
+      "leaves": {
+        "tint": true,
+        "library": "materials/leaves-maple",
+        "material": {
+          "alpha_cutoff": 0.5,
+          "color": "#c5521f",
+          "double_sided": false,
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.0,
+            "color": "#8c2c12",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 11.0,
+      "species": "maple"
+    },
+    "thumbnail": {
+      "file": "tree-maple.png",
+      "sha256": "ab9fb57ed23e36c66ba08ab4770133ca389d905fcdde13c3dd0d07de7510f507",
+      "key": "14d591e2d022ebcf0279c776c958029887cef4daa9108f2662ea536b34f7fbe9"
+    }
+  }
+}

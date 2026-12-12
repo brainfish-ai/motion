@@ -1,0 +1,84 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/hair-strands",
+  "name": "Hair strands",
+  "category": "materials",
+  "kind": "material",
+  "description": "Dark brown flowing hair strands; tint it with `color`.",
+  "tags": [
+    "hair",
+    "strands",
+    "character"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Close-up of straight flowing hair strands running top to bottom, light neutral grey colour, fine individual strands. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.1,
+        0.1
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "hair-strands.albedo.webp",
+          "sha256": "767d9db5307372f10e4d5d10d9bcdb300575f21251c854ae859343f6426fea94",
+          "bytes": 173154,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "hair-strands.normal.webp",
+          "sha256": "7ed01b4de88b909c7c47c860b93746254b16ae2e9608e796a6d20fffbac5e7dc",
+          "bytes": 59436,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "hair-strands.orm.webp",
+          "sha256": "0277b9243d458b28f22ec8a5e23511fa789cbc5f36b1a6e32f9c44dba9956f2d",
+          "bytes": 19984,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#4b3528",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#8a857f",
+        "metalness": 0.0,
+        "roughness": 0.507
+      }
+    }
+  },
+  "build": {
+    "sha256": "352a118b64542991e8d749ee4239d1060246a8172e3946f5a7dd9278ab977b86",
+    "bytes": 252574,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "hair-strands.png",
+      "sha256": "845345f14249cc133cfad941f7040a6a579ef04d74a14c0af3775490ca39b780",
+      "key": "635f6b7e8ef5bbbcdb61f0b0c02a34ea58e23493bcf54d57da248686e8a91407"
+    }
+  }
+}

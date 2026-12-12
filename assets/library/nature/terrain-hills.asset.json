@@ -1,0 +1,109 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/terrain-hills",
+  "name": "Hills terrain tile",
+  "category": "nature",
+  "kind": "model",
+  "description": "Square terrain tile of rolling grassy hills with stone showing on the steep slopes; edges flat at ground level so tiles join.",
+  "tags": [
+    "terrain",
+    "ground",
+    "hills",
+    "grass",
+    "tile",
+    "landscape",
+    "modular"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "terrain_tile",
+      "seed": 16,
+      "params": {
+        "style": "hills"
+      }
+    }
+  },
+  "build": {
+    "sha256": "0491aabdb2fed8eda73513be43688aeecf39cce033fe9245c72b160cf6a3d0ec",
+    "bytes": 186552,
+    "pivot": "ground_center",
+    "size": [
+      10.0,
+      2.897,
+      10.0
+    ],
+    "bounds": {
+      "min": [
+        -5.0,
+        0.0,
+        -5.0
+      ],
+      "max": [
+        5.0,
+        2.897,
+        5.0
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 10368,
+        "vertices": 6113,
+        "bytes": 186552,
+        "sha256": "0491aabdb2fed8eda73513be43688aeecf39cce033fe9245c72b160cf6a3d0ec"
+      },
+      {
+        "level": 1,
+        "triangles": 2592,
+        "vertices": 1714,
+        "bytes": 51908,
+        "sha256": "9e5396b3bbe20385c336239ecfcbbed6b8498759756239948c4b71e136c48fa2"
+      }
+    ],
+    "materials": {
+      "grass": {
+        "preset": "grass",
+        "material": {
+          "color": "#45612a",
+          "metalness": 0.0,
+          "roughness": 0.95,
+          "surface": {
+            "bump": 0.5,
+            "color": "#30441c",
+            "contrast": 0.55,
+            "pattern": "noise",
+            "scale": 1.6
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "material": {
+          "color": "#6e695f",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "bump": 1.0,
+            "color": "#4a463e",
+            "contrast": 0.5,
+            "pattern": "rock",
+            "scale": 0.8
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 4.5,
+      "size": 10.0,
+      "style": "hills"
+    },
+    "thumbnail": {
+      "file": "terrain-hills.png",
+      "sha256": "3122287876134fcdbe16dbea807cb9bd69cb585d3ad7655bf1af7783c4976c76",
+      "key": "2c2d11ff16ff8ef3e0dffab0257589aeec77cfe9c16b64163f5aa76f584ff81f"
+    }
+  }
+}

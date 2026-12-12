@@ -172,7 +172,7 @@ fn main() {
             let name = path.file_name().unwrap().to_string_lossy();
             let minified = minify(&select_features(&src));
             let body = match name.as_ref() {
-                "mesh.wgsl" | "skin.wgsl" | "hair.wgsl" | "eye.wgsl" => {
+                "mesh.wgsl" | "skin_shading.wgsl" | "hair.wgsl" | "eye.wgsl" => {
                     compact_markers(&minified, MESH_MARKERS)
                 }
                 "composite.wgsl" => compact_markers(&minified, FX_MARKERS),

@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bin-litter",
+  "name": "Litter bin",
+  "category": "street",
+  "kind": "model",
+  "description": "Round slatted wooden litter bin with iron bands and a dark liner.",
+  "tags": [
+    "bin",
+    "trash",
+    "litter",
+    "waste",
+    "rubbish",
+    "park",
+    "street furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bin",
+      "seed": 0,
+      "params": {
+        "style": "litter"
+      }
+    }
+  },
+  "build": {
+    "sha256": "c5ce5730b1d6f88650f92833f56b90ddf5d4e6d01aba29397494a66ba5f3ae69",
+    "bytes": 37108,
+    "pivot": "ground_center",
+    "size": [
+      0.6,
+      0.87,
+      0.6
+    ],
+    "bounds": {
+      "min": [
+        -0.3,
+        0.0,
+        -0.3
+      ],
+      "max": [
+        0.3,
+        0.87,
+        0.3
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1104,
+        "vertices": 1376,
+        "bytes": 37108,
+        "sha256": "c5ce5730b1d6f88650f92833f56b90ddf5d4e6d01aba29397494a66ba5f3ae69"
+      },
+      {
+        "level": 1,
+        "triangles": 552,
+        "vertices": 756,
+        "bytes": 21388,
+        "sha256": "3ec5a79ec5d9bc150e7ce9c022bb5aa6a127cb7ba2935ba6124ea170088a5f6b"
+      }
+    ],
+    "materials": {
+      "liner": {
+        "material": {
+          "color": "#151515",
+          "metalness": 0.2,
+          "roughness": 0.8
+        }
+      },
+      "metal": {
+        "library": "materials/iron-painted",
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-oak",
+        "material": {
+          "color": "#7a5232",
+          "metalness": 0.0,
+          "roughness": 0.7
+        }
+      }
+    },
+    "params": {
+      "style": "litter"
+    },
+    "thumbnail": {
+      "file": "bin-litter.png",
+      "sha256": "3b53feb2e4a78955c4cb679ffdd2df75908187b8b239697fc534fcaa3d4cdca6",
+      "key": "dfc81d687ebd82be79b1fdfc1fdf2ee249d8d5a508343967be4d1d3e6717d0b1"
+    }
+  }
+}

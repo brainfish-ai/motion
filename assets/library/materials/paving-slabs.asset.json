@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/paving-slabs",
+  "name": "Concrete paving slabs",
+  "category": "materials",
+  "kind": "material",
+  "description": "Grey square concrete paving slabs (60 cm) with dirty joints and gum spots.",
+  "tags": [
+    "paving",
+    "pavement",
+    "sidewalk",
+    "slabs",
+    "flagstones",
+    "concrete",
+    "ground"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Grey square concrete pavement paving slabs in a 3 by 3 grid, dirty joints, a few gum spots and subtle weathering. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.8,
+        1.8
+      ],
+      "files": {
+        "albedo": {
+          "file": "paving-slabs.albedo.webp",
+          "sha256": "3031fc1b7cbb14ee0ddd684e5cd31444f95a5a217f7f4a4c8e3bbcbfc8921e6f",
+          "bytes": 250526,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "paving-slabs.normal.webp",
+          "sha256": "f1d4f36ff74ea7fe812a556fb51067119e532b88ebe3f963c3a48d5d504aee78",
+          "bytes": 85308,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "paving-slabs.orm.webp",
+          "sha256": "00de6504ff4253732db4a5fffce848f90f67c28c2c55a872733a5fa9731ca976",
+          "bytes": 6002,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#8f8b84",
+        "metalness": 0.0,
+        "roughness": 0.853
+      }
+    }
+  },
+  "build": {
+    "sha256": "2e06947297753c93c01cfed6d1f74786cf7f389336c3015122bb136e0f628548",
+    "bytes": 341836,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "paving-slabs.png",
+      "sha256": "786fcea2531162f5b5dd7abb8e930b4bb8c03aa56cd81924fbc0e3b87633f9b9",
+      "key": "8854d508dcaa89870656e338751a38e9317d23336001bdf434d30e4db517493c"
+    }
+  }
+}

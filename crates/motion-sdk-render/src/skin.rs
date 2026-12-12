@@ -1,8 +1,8 @@
 //! Skin (`materials.<id>.skin`): its uniform table, the scattering lookup
 //! table and the pore tile shared by every skin material, and the blend
 //! shape weights that drive wrinkles and the mouth's opening each frame.
-//! The shading is in `shaders/skin.wgsl`, behind the `skin` marker of
-//! mesh.wgsl. Eye, tear and hair materials keep their parameters in the
+//! The shading is in `shaders/skin_shading.wgsl`, behind the `skin` marker
+//! of mesh.wgsl. Eye, tear and hair materials keep their parameters in the
 //! same table (one row per material, tagged by kind), read by `eye.wgsl`
 //! and `hair.wgsl`. Native only (the `face` feature).
 
@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 
 use crate::mesh_pass::MAX_MATERIALS;
 
-/// One skin material in the shader's table (`SkinParams` in skin.wgsl).
+/// One skin material in the shader's table (`SkinParams` in skin_shading.wgsl).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct SkinRaw {

@@ -96,6 +96,87 @@
       ],
       "description": "A keyframe value: number, `[x,y,z]` or hex color."
     },
+    "AssetRef": {
+      "anyOf": [
+        {
+          "description": "Just the id, `<category>/<name>`.",
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/AssetUse",
+          "description": "The id and how to place it."
+        }
+      ],
+      "description": "A library asset at this node: an id (`\"nature/tree-oak\"`), or the id\nwith options. Find ids with `motion-sdk assets search <words>`."
+    },
+    "AssetUse": {
+      "additionalProperties": false,
+      "description": "An asset id with options.",
+      "properties": {
+        "animation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelAnimation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Clip for a character (same shape as `model.animation`). Default: the\nasset's idle clip."
+        },
+        "id": {
+          "description": "`<category>/<name>`, e.g. `street/lamp-post-iron`.",
+          "type": "string"
+        },
+        "lights": {
+          "description": "Add the asset's own lights (a lamp's bulb, a candle's flame).",
+          "type": "boolean"
+        },
+        "lod": {
+          "description": "Level of detail: 0 (default) is full detail, 1 about half the\ntriangles for distant copies.",
+          "format": "uint32",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "materials": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Material slot to a material in this scene's `materials`, replacing\nthe library's own (`{\"wood\": \"my_oak\"}`).",
+          "type": "object"
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "Generator parameters merged over the library's (`{\"height\": 6}`).\n`motion-sdk assets info <id>` lists them.",
+          "type": "object"
+        },
+        "seed": {
+          "description": "Reseeds a procedural asset: another tree of the same species, a\ndifferent rock. Default: the library's seed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Base colour of the asset's tintable slots (a car's paint, a bench's\nslats)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
     "Attach": {
       "additionalProperties": false,
       "description": "Move with `to` as if parented to it in the rest pose; the node's own\nkeyed motion still plays on top.",
@@ -929,7 +1010,7 @@
           "type": "boolean"
         },
         "clip": {
-          "description": "The clip's name in the file.",
+          "description": "The clip's name in the file, or `library:<name>` (see\n`ModelAnimation.clip`).",
           "type": "string"
         },
         "loop": {
@@ -1405,6 +1486,44 @@
         }
       ]
     },
+    "ContactShadow": {
+      "additionalProperties": false,
+      "description": "A soft dark patch on the ground under a node, so it sits on the floor\ninstead of floating. Shadow maps miss this at film distances. It is\ndarkest out to the edge of the node's footprint and fades to nothing\npast it, with no hard edge.",
+      "properties": {
+        "ground": {
+          "description": "Height of the ground in the node's space (default: the bottom of\nits meshes).",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "opacity": {
+          "description": "Darkness at the centre, 0 to 1. Default: from the node's height and\nfootprint, up to 0.9 for a tall body standing on the ground and\nabout 0.5 for a flat slab, paler as it rises above `ground`.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Width and depth in metres `[x, z]` (default: 1.9 times the node's\nfootprint, wider when the node floats above `ground`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Cornea": {
       "additionalProperties": false,
       "description": "The cornea: a clear, glossy layer over the whole eye.",
@@ -1615,6 +1734,55 @@
           "format": "float",
           "minimum": 0.0,
           "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "Dome": {
+      "additionalProperties": false,
+      "description": "A big unlit sphere around the node with a sky gradient on its inside,\nso no camera angle looks past the set into empty black.",
+      "properties": {
+        "ground": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Below the horizon. Default: the sky's ground, or near black."
+        },
+        "horizon": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default: the fog colour, else the sky's horizon, so distant set\npieces melt into it."
+        },
+        "radius": {
+          "description": "Metres (default 90, kept inside the camera's far plane).",
+          "format": "float",
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "zenith": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default: the scene sky's zenith, or a deep blue."
         }
       },
       "type": "object"
@@ -2239,6 +2407,206 @@
             }
           ],
           "description": "Life driven by the voice of the lipsync tracks that target this\nnode: the head nods on stressed syllables and drifts slowly, the\neyes look away as a phrase starts and come back to the listener,\nblinks fall at phrase ends and with large gaze shifts, and the brows\nlift when the pitch rises, and the cheeks rise a little on stress."
+        }
+      },
+      "type": "object"
+    },
+    "Finish": {
+      "description": "A ready-made surface for set dressing. Every option has a default:\n`{\"brick\": {}}` is a good brick wall.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Running-bond brick courses with recessed mortar.",
+          "properties": {
+            "brick": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "brick"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rendered plaster with trowel bumps, sandy grit, pits and faint\nstains.",
+          "properties": {
+            "stucco": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "stucco"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Irregular flagstones or setts with dark joints.",
+          "properties": {
+            "stone": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "stone"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Wooden boards with grain, gaps and staggered butt joints.",
+          "properties": {
+            "planks": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "planks"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Ridged tree bark running along the surface's V.",
+          "properties": {
+            "bark": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "bark"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Road tarmac with aggregate grains and hairline cracks; `puddles`\nadds smooth dark patches that break up reflections.",
+          "properties": {
+            "asphalt": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "asphalt"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Soft drifted snow with cool shadows in the hollows.",
+          "properties": {
+            "snow": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "snow"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Short turf: fine blades over tufts of varied shade, with dry\npatches.",
+          "properties": {
+            "grass": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "grass"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Open water: sets the material's `water` waves and deep colour.",
+          "properties": {
+            "water": {
+              "$ref": "#/$defs/FinishOptions"
+            }
+          },
+          "required": [
+            "water"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FinishOptions": {
+      "additionalProperties": false,
+      "description": "Options shared by every finish.",
+      "properties": {
+        "accent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Second colour: mortar, stains, joints, grain, cracks, aggregate,\nshadowed snow or dry grass. Default per finish."
+        },
+        "bump": {
+          "description": "Relief strength, 0 (flat) to 2 (default 1).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Main colour: bricks, plaster, stones, boards, bark, tar, snow,\nblades or deep water. Default per finish."
+        },
+        "puddles": {
+          "description": "Share of the surface under standing water, 0 to 1 (asphalt and\nstone): smooth, dark patches that reflect in broken pieces once\nthe material is wet (rain `wet`), and faint damp patches while\nit is dry.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "repeat": {
+          "description": "Map with the geometry's own UVs, tiling this many times across U\nand V, instead of by world position. Use it on curved shapes\n(trunks, rocks) and moving props. Bark defaults to `[3, 2]`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "scale": {
+          "description": "World metres one tile of the pattern covers (default per finish:\nbrick 1.2, stucco 2, stone 1.6, planks 2.4, asphalt 4, snow 3,\ngrass 2).",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.05,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "seed": {
+          "description": "Variation seed: same seed, same pattern.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "type": "object"
@@ -4260,6 +4628,60 @@
       ],
       "type": "object"
     },
+    "Lamp": {
+      "additionalProperties": false,
+      "description": "A lamp's light pool.",
+      "properties": {
+        "angle": {
+          "default": 32.0,
+          "description": "Cone half-angle in degrees.",
+          "format": "float",
+          "maximum": 89.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "cast_shadows": {
+          "default": false,
+          "description": "Shadows from the lamp (off by default: the scene's key casts them).",
+          "type": "boolean"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#ffc27a",
+          "description": "Light colour (default warm tungsten)."
+        },
+        "intensity": {
+          "default": 60.0,
+          "description": "Brightness of the pool (default 60).",
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Where the bulb is, in the node's space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "penumbra": {
+          "default": 0.4000000059604645,
+          "description": "Edge softness 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "LidShade": {
       "additionalProperties": false,
       "description": "Soft shade over the eyeball from the upper lid and lashes (and a little\nfrom the lower lid). It follows the height of the eyeball's surface\nalong the world's up axis (the up component of its normal), so it stays\nput while the eye turns.",
@@ -4973,6 +5395,17 @@
           ],
           "description": "An eyeball: a glossy cornea over a recessed iris seen through it\n(parallax, light on the far side of the iris), a soft limbal ring\nand the upper lid's shade (see `EyeMaterial`). Native renders."
         },
+        "finish": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Finish"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A built-in surface (`{\"brick\": {}}`, stucco, stone, planks, bark,\nasphalt, snow, grass, water): generated colour, normal and\nroughness maps tiled in world metres (maps set here win over the\ngenerated ones). Film builds."
+        },
         "glow": {
           "anyOf": [
             {
@@ -5255,6 +5688,16 @@
             }
           ],
           "description": "Water: moving waves and a mirror reflection of the scene above it.\nPut it on a flat, horizontal plane (one water level per scene);\n`color` is the deep water colour."
+        },
+        "wet": {
+          "description": "Rain-wet, 0 to 1: surfaces facing up darken, turn glossy and lose\ntheir bumps as water fills them; walls and undersides stay dry.\nFilm builds.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "wireframe": {
           "description": "Render as wireframe.",
@@ -5700,7 +6143,7 @@
     },
     "Model": {
       "additionalProperties": false,
-      "description": "Triangles from a glTF file, with its node transforms applied. The node's\nmaterial shades it: give each part of a multi-material model its own\nnode with `mesh` and `material`.",
+      "description": "Triangles from a glTF file, with its node transforms applied. Without a\n`material` on the mesh, the CLI and native renders shade it with the\nfile's own materials: base colour, metal/rough, normal, occlusion and\nemissive factors and textures (embedded, data URIs or files next to the\nmodel; PNG and JPEG), `KHR_texture_transform`, alpha modes and\n`doubleSided`, one draw per material, also while a clip plays. A\n`material` on the mesh shades the whole model instead; set one in\nbrowser builds, which use the default material when it is missing, or\ngive each part its own node with `mesh` and `material`.",
       "properties": {
         "animation": {
           "anyOf": [
@@ -5727,6 +6170,13 @@
             "number",
             "null"
           ]
+        },
+        "humanoid": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Humanoid bones the automatic detection gets wrong or misses:\ncanonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,\n`head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,\n`left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,\n`left_toes`, the `right_` ones, and optional fingers such as\n`left_index_proximal`) -> glTF node name. Most rigs need none: bones\nare found from common naming conventions and the skeleton's shape.\n`library:` clips retarget through this map. Native renders (the CLI\nand video export).",
+          "type": "object"
         },
         "mesh": {
           "description": "Only the glTF meshes or nodes with this name (default: all of them).",
@@ -5758,7 +6208,7 @@
       "description": "Which glTF clip a model plays, and how fast.",
       "properties": {
         "clip": {
-          "description": "The clip's name in the file (default: its first clip).",
+          "description": "The clip's name in the file (default: its first clip), or\n`library:<name>` for a clip from the bundled CC0 humanoid library\n(`library:walk`, `library:sit`, `library:wave`, ...), retargeted onto\nthis model's skeleton: any humanoid rig plays any library clip.\nLibrary clips play in native renders (CLI, export).",
           "type": [
             "string",
             "null"
@@ -5788,6 +6238,14 @@
           "description": "Clip time, in seconds, at scene time 0 (offset copies so they don't\nmove in step).",
           "format": "float",
           "type": "number"
+        },
+        "plant_feet": {
+          "description": "Keep a `library:` clip's feet still while they're on the ground:\neach planted foot holds its spot and the leg bends to reach it, so\nretargeted walks don't slide. Native renders.",
+          "type": "boolean"
+        },
+        "root_motion": {
+          "$ref": "#/$defs/RootMotion",
+          "description": "The ground a `library:` clip covers (a walk's stride): `apply`\n(default) moves the model forward from its node as it plays, a\nstride further every loop; `in_place` keeps it over the node, for\nmoving it with the timeline or a path. Native renders."
         },
         "speed": {
           "default": 1.0,
@@ -5859,6 +6317,17 @@
       "additionalProperties": false,
       "description": "A node in the scene graph.\n\nNodes live in a flat map keyed by id (`/nodes/<id>`), which keeps JSON\npatches short and stable. Hierarchy is expressed with `parent`. A node with\nnone of `mesh`, `text` or `particles` is a plain group/empty.",
       "properties": {
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AssetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A library asset by id (`\"street/lamp-post-iron\"`, or `{\"id\": ...,\n\"seed\": 3}`): native tools resolve it into model parts, materials\nand lights under this node. `motion-sdk assets search` finds ids."
+        },
         "body": {
           "anyOf": [
             {
@@ -5909,6 +6378,28 @@
             "$ref": "#/$defs/Constraint"
           },
           "type": "array"
+        },
+        "contact_shadow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContactShadow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A soft shadow on the ground under this node (`<id>#contact`), so it\nsits on the floor. Film builds."
+        },
+        "dome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A sky dome around this node (node `<id>#dome`, material and texture\n`<id>_dome`) so no shot looks past the set into the void. Film builds."
         },
         "face": {
           "anyOf": [
@@ -6042,6 +6533,17 @@
             "type": "array"
           },
           "type": "array"
+        },
+        "practical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Practical"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A light that belongs to this prop and moves with it: a lamp's pool\nor a glowing prop's spill (`lighting.lights[\"<id>_practical\"]`).\nFilm builds."
         },
         "repeat": {
           "anyOf": [
@@ -7122,6 +7624,84 @@
       },
       "type": "object"
     },
+    "Practical": {
+      "description": "A light that belongs to a prop and moves with it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A lamp head: a soft cone straight down from the node that paints a\npool of light on the ground.",
+          "properties": {
+            "lamp": {
+              "$ref": "#/$defs/Lamp"
+            }
+          },
+          "required": [
+            "lamp"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A glowing prop: a point light at the node, coloured like its\nmaterial's emissive, that lights whoever carries it.",
+          "properties": {
+            "glow": {
+              "$ref": "#/$defs/PracticalGlow"
+            }
+          },
+          "required": [
+            "glow"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PracticalGlow": {
+      "additionalProperties": false,
+      "description": "Light spilling from a glowing prop.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default: the node's material emissive colour."
+        },
+        "intensity": {
+          "default": 2.5999999046325684,
+          "description": "Brightness of the spill (default 2.6).",
+          "format": "float",
+          "type": "number"
+        },
+        "offset": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "description": "Where the light sits, in the node's space.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "range": {
+          "default": 3.200000047683716,
+          "description": "Distance where the light fades out, in metres.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.1,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Prefab": {
       "additionalProperties": false,
       "description": "A reusable group of nodes with parameters.",
@@ -7384,11 +7964,22 @@
         },
         "wet": {
           "default": 0.0,
-          "description": "Wet sheen on the meshes around the weather node (its parent's\nsubtree, or every mesh for a root node), 0..1: darker, glossier\nsurfaces with a clear lacquer.",
+          "description": "How wet the meshes around the weather node get, 0..1 (its parent's\nsubtree, or every mesh for a root node; see `wet_target`): their\nmaterials get `wet`, so ground and other up-facing surfaces darken\nand turn glossy while walls stay dry.",
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "wet_surfaces": {
+          "$ref": "#/$defs/WetSurfaces",
+          "description": "Which surfaces `wet` reaches: `up` (default: those facing the sky)\nor `all` (every surface gets a darker, glossy clear lacquer over\nsoftened bumps, the old look; the street looks varnished)."
+        },
+        "wet_target": {
+          "description": "Wet only this node's subtree (a `street_ground` group) instead of\nthe weather node's parent's.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "wind": {
           "default": [
@@ -7540,6 +8131,21 @@
         }
       },
       "type": "object"
+    },
+    "RootMotion": {
+      "description": "What happens to the ground travel in a clip (a walk's forward motion).",
+      "oneOf": [
+        {
+          "const": "apply",
+          "description": "The clip moves the model: it walks forward from where its transform\nputs it, a whole stride further on every loop.",
+          "type": "string"
+        },
+        {
+          "const": "in_place",
+          "description": "The clip plays in place over the node (move it with the timeline or\na path instead). Only library clips carry travel to remove; a file\nclip plays as authored either way.",
+          "type": "string"
+        }
+      ]
     },
     "Saccade": {
       "additionalProperties": false,
@@ -11381,6 +11987,21 @@
             "fog"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "WetSurfaces": {
+      "description": "Which surfaces rain wets.",
+      "oneOf": [
+        {
+          "const": "up",
+          "description": "Surfaces facing up (the material `wet` field).",
+          "type": "string"
+        },
+        {
+          "const": "all",
+          "description": "Every surface, with a clear lacquer.",
+          "type": "string"
         }
       ]
     },

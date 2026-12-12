@@ -1,4 +1,9 @@
 {
+  "asset_with_content": {
+    "description": "A node with an `asset` also has its own `mesh`, `text`, `particles`, `splats` or `use`. The asset's parts become the node's children, so put other content on a separate node.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"bench\": {\"asset\": \"street/bench-park\", \"mesh\": {\"geometry\": {\"box\": {}}}}}}"
+  },
   "bands_ignored": {
     "description": "`bands` only applies to toon shading.",
     "mode": "final",
@@ -78,6 +83,11 @@
     "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
     "mode": "final",
     "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}"
+  },
+  "invalid_asset_id": {
+    "description": "An `asset` id is not `<category>/<name>` in lowercase letters, digits and dashes. The fix is the closest well-formed id; `motion-sdk assets search` finds real ones.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"lamp\": {\"asset\": \"Street/Lamp Post\"}}}"
   },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
@@ -427,6 +437,16 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"c\"}}}}"
   },
+  "unknown_library_clip": {
+    "description": "A `library:` clip name the bundled humanoid animation library doesn't have.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"animation\": {\"clip\": \"library:wlak\"}}}}}}}"
+  },
+  "unknown_bone": {
+    "description": "A key in a model's `humanoid` bone map that isn't a canonical humanoid bone name.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"humanoid\": {\"hip\": \"pelvis\"}}}}}}}"
+  },
   "face_bad_neck": {
     "description": "`face.head.neck` is not an ancestor of `face.head.node`, so turning it would not carry the head.",
     "mode": "final",
@@ -496,6 +516,26 @@
     "description": "A material's `glow` brightens its emissive colour, but the material emits nothing.",
     "mode": "final",
     "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}"
+  },
+  "wet_everywhere": {
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so the street looks varnished and bumpy walls can glint with specks.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}"
+  },
+  "finish_option_ignored": {
+    "description": "A finish option that the finish cannot use: puddles on anything but asphalt and stone, or world tiling on an outlined material.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"wall\": {\"finish\": {\"brick\": {\"puddles\": 0.3}}}}, \"nodes\": {\"w\": {\"mesh\": {\"geometry\": {\"box\": {}}, \"material\": \"wall\"}}}}"
+  },
+  "practical_without_emissive": {
+    "description": "A `practical` glow light on a node whose material emits nothing, so the light has no visible source.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"heart\": {\"practical\": {\"glow\": {}}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}"
+  },
+  "too_many_lights": {
+    "description": "More than 8 non-ambient lights would draw in one frame (the rig's included); the renderer drops the rest without a trace.",
+    "mode": "final",
+    "scene": "{\"lighting\": {\"rig\": null, \"lights\": {\"l0\": {\"point\": {\"position\": [0, 1, 0]}}, \"l1\": {\"point\": {\"position\": [1, 1, 0]}}, \"l2\": {\"point\": {\"position\": [2, 1, 0]}}, \"l3\": {\"point\": {\"position\": [3, 1, 0]}}, \"l4\": {\"point\": {\"position\": [4, 1, 0]}}, \"l5\": {\"point\": {\"position\": [5, 1, 0]}}, \"l6\": {\"point\": {\"position\": [6, 1, 0]}}, \"l7\": {\"point\": {\"position\": [7, 1, 0]}}, \"l8\": {\"point\": {\"position\": [8, 1, 0]}}}}}"
   },
   "transition_too_long": {
     "description": "A transition reaches further than the shorter of the two shots around its cut.",
