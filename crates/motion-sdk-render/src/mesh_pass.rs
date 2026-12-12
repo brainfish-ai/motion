@@ -2880,6 +2880,10 @@ impl MeshPass {
                             layers: mix,
                             bones: bones.as_deref().map_or(&[], |b| &b.deltas),
                         };
+                        #[cfg(feature = "face")]
+                        let items = self.items.iter().map(|it| (it.mesh, it.material));
+                        #[cfg(feature = "face")]
+                        self.skins.drive(d.mesh, items, &weight);
                         #[cfg(feature = "gpu-skin")]
                         if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
                             g.pose(model, name.as_deref(), play, &weight);
@@ -2896,10 +2900,6 @@ impl MeshPass {
                             &mut d.out,
                             Some(ranges),
                         );
-                        #[cfg(feature = "face")]
-                        let items = self.items.iter().map(|it| (it.mesh, it.material));
-                        #[cfg(feature = "face")]
-                        self.skins.drive(d.mesh, items, &weight);
                     }
                 }
                 #[cfg(feature = "models")]
@@ -2928,6 +2928,10 @@ impl MeshPass {
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        #[cfg(feature = "face")]
+                        let items = self.items.iter().map(|it| (it.mesh, it.material));
+                        #[cfg(feature = "face")]
+                        self.skins.drive(d.mesh, items, &weight);
                         #[cfg(feature = "gpu-skin")]
                         if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
                             g.pose_fitted(model, name.as_deref(), work, &weight);
@@ -2941,10 +2945,6 @@ impl MeshPass {
                             (&mut self.rig_scratch, &mut self.morph_scratch),
                             &mut d.out,
                         );
-                        #[cfg(feature = "face")]
-                        let items = self.items.iter().map(|it| (it.mesh, it.material));
-                        #[cfg(feature = "face")]
-                        self.skins.drive(d.mesh, items, &weight);
                     }
                 }
             }
