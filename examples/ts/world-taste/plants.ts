@@ -6,18 +6,31 @@ const lakeKeepout = (center: [number, number], radius: number) => [{ center, rad
 
 export function valleyPlants(): { nodes: Record<string, Node>; materials: Record<string, Material> } {
   const lake = VALLEY.lake;
+  // Dense near meadow (hero / meadow shots) + wider rings for the valley floor.
+  const grassNear = grassNodes("grass_near", {
+    terrain: "ground",
+    count: 14000,
+    height: [0.35, 0.85],
+    width: 0.055,
+    minY: lake.level + 0.3,
+    maxSlope: 26,
+    clump: 0.28,
+    area: [70, 70],
+    exclude: lakeKeepout(lake.center, lake.radius * 0.95),
+    seed: 21,
+  });
   const grass = grassField("grass", {
     terrain: "ground",
-    count: 22000,
-    rings: 4,
-    height: [0.3, 0.7],
-    width: 0.032,
+    count: 18000,
+    rings: 3,
+    height: [0.35, 0.8],
+    width: 0.05,
     minY: lake.level + 0.3,
     maxSlope: 28,
     clump: 0.32,
-    area: [VALLEY.grass.radius * 2.1, VALLEY.grass.radius * 2.1],
+    area: [VALLEY.grass.radius * 2.2, VALLEY.grass.radius * 2.2],
     exclude: lakeKeepout(lake.center, lake.radius * 0.95),
-    seed: 21,
+    seed: 29,
   });
   // Slopes: pine-dominant with spruce (world-taste treeSpecies away from water).
   const pine = treeStand("pine", {
@@ -61,7 +74,7 @@ export function valleyPlants(): { nodes: Record<string, Node>; materials: Record
     wind: true,
   });
   return {
-    nodes: { ...grass, ...pine.nodes, ...spruce.nodes, ...birch.nodes },
+    nodes: { ...grassNear, ...grass, ...pine.nodes, ...spruce.nodes, ...birch.nodes },
     materials: { ...pine.materials, ...spruce.materials, ...birch.materials },
   };
 }

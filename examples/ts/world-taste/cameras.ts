@@ -8,8 +8,9 @@ import { directedShots, directorDuration, type DirectorPreset } from "@motion-sd
 export const valleyPresets: DirectorPreset[] = [
   {
     name: "hero",
-    camera: { position: [-16, 3.2, -22], target: [22, 5, 180], fov: 42 },
-    to: { position: [-12, 3.3, -18] },
+    // Eye-level in the grass, looking up-valley into the sun (world-taste hero).
+    camera: { position: [-14, 2.5, -18], target: [22, 4.5, 160], fov: 42 },
+    to: { position: [-10, 2.55, -14] },
   },
   {
     name: "wide",
@@ -18,8 +19,8 @@ export const valleyPresets: DirectorPreset[] = [
   },
   {
     name: "meadow",
-    camera: { position: [4, 2.6, -10], target: [18, 3.2, 40], fov: 40 },
-    to: { position: [7, 2.7, -6] },
+    camera: { position: [4, 2.15, -8], target: [16, 2.8, 36], fov: 40 },
+    to: { position: [7, 2.2, -4] },
   },
   {
     name: "away",
@@ -28,8 +29,8 @@ export const valleyPresets: DirectorPreset[] = [
   },
   {
     name: "lake",
-    camera: { position: [-18, 4.0, 16], target: [44, 1.5, 110], fov: 40 },
-    to: { position: [-18, 4.0, 24] },
+    camera: { position: [-18, 3.6, 16], target: [44, 1.2, 110], fov: 40 },
+    to: { position: [-18, 3.6, 24] },
   },
 ];
 
