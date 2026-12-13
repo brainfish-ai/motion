@@ -1,5 +1,5 @@
 import type { ArtDirection } from "@motion-sdk/scene/kits";
-import { artLights } from "@motion-sdk/scene/kits";
+import { artLights, valleyGrade } from "@motion-sdk/scene/kits";
 import type { Environment, Light, PostFx, Sky } from "@motion-sdk/scene";
 
 export interface SkyPack {
@@ -10,15 +10,19 @@ export interface SkyPack {
 }
 
 /** Golden-hour countryside lighting, fog and grade for a world-taste scene. */
-export function skyPack(dir: ArtDirection, azimuth: number, mist?: { height: number; falloff: number }): SkyPack {
+export function skyPack(
+  dir: ArtDirection,
+  azimuth: number,
+  mist?: { height: number; falloff: number },
+): SkyPack {
   const lit = artLights(dir, azimuth);
   const sky: Sky = {
     zenith: dir.fill.sky,
     horizon: dir.fog.color,
     ground: dir.fill.ground,
-    haze: 0.35,
-    sun: { elevation: dir.elevation, azimuth, color: dir.sun, glow: 0.85 },
-    clouds: { coverage: 0.28, scale: 1.4, speed: 0.08 },
+    haze: 0.42,
+    sun: { elevation: dir.elevation, azimuth, color: dir.sun, glow: 1.05 },
+    clouds: { coverage: 0.47, scale: 1.35, speed: 0.06 },
   };
   return {
     lights: lit.lights,
@@ -31,22 +35,16 @@ export function skyPack(dir: ArtDirection, azimuth: number, mist?: { height: num
         density: dir.fog.density,
         ...(mist ? { height: mist.height, height_falloff: mist.falloff } : {}),
       },
-      wind: { amount: 0.32, speed: 0.9 },
+      // Stronger tip bend so meadows read as wind-animated (world-taste gusts).
+      wind: { amount: 0.55, speed: 1.05 },
     },
     post: {
-      bloom: 0.35,
-      bloom_threshold: 1.15,
+      bloom: 0.22,
+      bloom_threshold: 1.32,
       tone_mapping: "aces",
       exposure: dir.exposure,
-      grade: {
-        saturation: 0.98,
-        contrast: 1.04,
-        temperature: 0.12,
-        shadows: dir.fill.sky,
-        highlights: dir.sun,
-        split: 0.22,
-      },
-      vignette: 0.18,
+      grade: valleyGrade(dir),
+      vignette: 0.14,
     },
   };
 }

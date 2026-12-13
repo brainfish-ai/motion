@@ -399,9 +399,43 @@ export function landMaterials(dir: ArtDirection): Record<string, Material> {
   return {
     soil: { color: dir.fill.ground, roughness: 0.94 },
     water: {
-      color: "#1a3a48",
-      roughness: 0.12,
-      water: { waves: 0.18, scale: 8, speed: 0.7, reflect: 1 },
+      // world-taste deep body + soft shore bed; low roughness for a sun path.
+      color: "#1b2a2a",
+      roughness: 0.05,
+      water: { waves: 0.09, scale: 9, speed: 0.55, reflect: 1 },
     },
+  };
+}
+
+/**
+ * world-taste valley grade (ACES after): slight desat, gentle contrast,
+ * cool shadow lift / warm highlight gain approximated via split toning.
+ */
+export function valleyGrade(dir: ArtDirection = ART.mountainValleyRide) {
+  return {
+    saturation: 0.98,
+    contrast: 1.04,
+    temperature: 0.14,
+    tint: -0.02,
+    shadows: dir.fill.sky,
+    highlights: dir.sun,
+    split: 0.28,
+  };
+}
+
+/**
+ * Golden-hour countryside look locked near world-taste TIME≈0.12
+ * (sun elev ~9°, warm sun `#ffc683`, soft valley mist).
+ */
+export function goldenHourValley(overrides: Partial<ArtDirection> = {}): ArtDirection {
+  return {
+    ...ART.mountainValleyRide,
+    elevation: 9,
+    sun: "#ffc683",
+    intensity: 5.2,
+    fill: { sky: "#537aa9", ground: "#6b5a3a", intensity: 0.96 },
+    fog: { color: "#e9bd8c", density: 0.00035 },
+    exposure: 1.0,
+    ...overrides,
   };
 }
