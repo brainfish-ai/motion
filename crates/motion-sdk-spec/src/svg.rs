@@ -1473,7 +1473,10 @@ mod expand {
                 unknown(&mut d, "with", key);
                 continue;
             };
-            let mut v = serde_json::to_value(&*node).unwrap_or(Value::Null);
+            // Through text, not `to_value`: a second (`Value`) serializer for
+            // every node type costs kilobytes of brotli (see `prefab`).
+            let text = serde_json::to_string(&*node).expect("node serializes");
+            let mut v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
             crate::deep_merge(&mut v, over);
             // The same deserializer the scene and prefabs use: serde_json's
             // owned-`Value` one would instantiate every node type's
