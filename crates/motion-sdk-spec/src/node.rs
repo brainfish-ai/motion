@@ -356,7 +356,8 @@ pub struct Mesh {
     pub billboard: Option<Billboard>,
     /// Bend this mesh in the global wind (`environment.wind`): grass blades,
     /// trees, flags. Vertices with local y > 0 tip along +x/+z; the root
-    /// stays put. Off by default.
+    /// stays put. Off by default. Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wind: bool,
 }
@@ -444,7 +445,8 @@ pub enum Geometry {
     },
     /// A vertical card standing on y = 0, tapered to a point at the tip:
     /// grass blades, leaf cards. Face +z; pair with `double_sided` and
-    /// `mesh.wind`.
+    /// `mesh.wind`. Authoring builds.
+    #[cfg(feature = "authoring")]
     Blade {
         /// Root width in metres (tapers to a point at the tip).
         #[serde(default = "blade_width")]
@@ -706,12 +708,15 @@ fn is_lathe_segments(n: &u32) -> bool {
 fn segments() -> u32 {
     48
 }
+#[cfg(feature = "authoring")]
 fn blade_width() -> f32 {
     0.08
 }
+#[cfg(feature = "authoring")]
 fn blade_segments() -> u32 {
     4
 }
+#[cfg(feature = "authoring")]
 fn is_blade_segments(n: &u32) -> bool {
     *n == 4
 }
@@ -1002,6 +1007,7 @@ mod tests {
         assert_eq!(n.particles.unwrap().emitter, Emitter::Point);
     }
 
+    #[cfg(feature = "authoring")]
     #[test]
     fn blade_and_wind_round_trip() {
         let n: Node = serde_json::from_str(

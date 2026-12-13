@@ -83,10 +83,13 @@ pub struct Terrain {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flat: Option<FlatArea>,
     /// Raises walls away from a wandering centreline along Z: a river valley
-    /// or mountain pass. Applied after noise and `flat`.
+    /// or mountain pass. Applied after noise and `flat`. Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub valley: Option<TerrainValley>,
     /// Lowers a circular basin: a lake bowl, a crater. Applied last.
+    /// Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bowl: Option<TerrainBowl>,
     pub seed: u32,
@@ -102,7 +105,9 @@ impl Default for Terrain {
             octaves: 5,
             ridged: false,
             flat: None,
+            #[cfg(feature = "authoring")]
             valley: None,
+            #[cfg(feature = "authoring")]
             bowl: None,
             seed: 0,
         }
@@ -122,6 +127,7 @@ pub struct FlatArea {
 }
 
 /// Valley walls along Z in a [`Terrain`].
+#[cfg(feature = "authoring")]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TerrainValley {
@@ -138,6 +144,7 @@ pub struct TerrainValley {
 }
 
 /// A circular basin cut into a [`Terrain`].
+#[cfg(feature = "authoring")]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TerrainBowl {
@@ -153,6 +160,7 @@ pub struct TerrainBowl {
     pub falloff: f32,
 }
 
+#[cfg(feature = "authoring")]
 fn is_zero(v: &f32) -> bool {
     *v == 0.0
 }
@@ -182,6 +190,7 @@ impl Terrain {
             let d = ((x - f.center[0]).powi(2) + (z - f.center[1]).powi(2)).sqrt();
             h *= smoothstep(f.radius, f.radius + f.falloff.max(1e-3), d);
         }
+        #[cfg(feature = "authoring")]
         if let Some(v) = &self.valley {
             let wave = (v.width + v.rise).max(20.0) * 4.0;
             let mid = if v.wander.abs() > 0.0 {
@@ -192,6 +201,7 @@ impl Terrain {
             let across = (x - mid).abs();
             h += smoothstep(v.width, v.width + v.rise.max(1e-3), across) * v.walls;
         }
+        #[cfg(feature = "authoring")]
         if let Some(b) = &self.bowl {
             let d = ((x - b.center[0]).powi(2) + (z - b.center[1]).powi(2)).sqrt();
             let t = 1.0 - smoothstep(b.radius, b.radius + b.falloff.max(1e-3), d);
@@ -256,6 +266,7 @@ mod tests {
         assert!(outside > 10.0, "{outside}");
     }
 
+    #[cfg(feature = "authoring")]
     #[test]
     fn valley_walls_rise_away_from_the_floor_and_a_bowl_cuts_a_lake() {
         let t = Terrain {

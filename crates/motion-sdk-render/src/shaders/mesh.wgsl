@@ -9,7 +9,7 @@ const EMISSIVE_SCALE: f32 = 0.22;
 const MAX_TEX_SLOTS: u32 = 64u;
 
 struct Light {
-    pos_type: vec4<f32>,  // xyz position, w type (1 directional, 2 point, 3 spot)
+    pos_type: vec4<f32>,  // xyz position, w type (1 directional, 2 point, 3 spot, 4 hemisphere)
     dir_range: vec4<f32>, // xyz direction of travel, w range (0 = infinite)
     color: vec4<f32>,     // rgb linear * intensity
     cone: vec4<f32>,      // cos outer, cos inner
@@ -23,14 +23,16 @@ struct Frame {
     fog_color: vec4<f32>,
     shadow_mat: mat4x4<f32>,
     shadow: vec4<f32>,    // enabled, light index, texel size, depth bias
-    style: vec4<f32>,     // shadow softness, shadow strength, fog scatter, _
+    style: vec4<f32>,     // shadow softness, shadow strength, fog scatter, MSAA samples (face) | wind amount
     lights: array<Light, MAX_LIGHTS>,
     water: vec4<f32>,     // 1/width, 1/height, mode (1 reflect, 2 mirrored pass), level
     cascades: array<mat4x4<f32>, 3>, // shadow matrices of cascades 1..3
     cascade_texel: vec4<f32>,        // world size of a shadow texel per cascade
-    sky: array<vec4<f32>, 5>,        // sky env: zenith, horizon, ground, sun dir + glow, sun colour
-    rim: array<vec4<f32>, 2>,        // open water: centre xz, x axis xz; 1/half size, on
-    aux: vec4<f32>,                  // wind amount, wind speed, fog height, fog height falloff
+    sky: array<vec4<f32>, 5>,        // sky env: zenith, horizon + fog height, ground + fog falloff, sun dir + glow, sun colour
+    rim: array<vec4<f32>, 2>,        // open water: centre xz, x axis xz; 1/half size, on, wind speed
+    // #if face
+    aux: vec4<f32>,                  // wind amount
+    // #endif
 };
 
 struct Material {
@@ -238,19 +240,19 @@ fn inst_model(v: VsIn) -> mat4x4<f32> {
     return mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
 }
 
-// Flag 32: bend vertices with local y > 0 in the global wind (grass, cards).
+// #if outdoor
+// Flag 32 (`mesh.wind`): bend vertices above the root in the global wind.
 fn wind_pos(v: VsIn) -> vec3<f32> {
-    var p = v.position;
-    if ((u32(v.params.w + 0.5) & 32u) != 0u && frame.aux.x > 0.0) {
-        let t = frame.cam_pos.w * frame.aux.y;
-        let y = max(p.y, 0.0);
-        let ph = t + v.m3.x * 0.17 + v.m3.z * 0.13;
-        let bend = frame.aux.x * y * y * (0.55 + 0.45 * sin(ph));
-        p.x = p.x + bend;
-        p.z = p.z + bend * 0.45;
-    }
-    return p;
+    let y = max(v.position.y, 0.0);
+    // #if face
+    let a = frame.aux.x;
+    // #else
+    let a = frame.style.w;
+    // #endif
+    let b = select(0.0, a * y * y * (0.55 + 0.45 * sin(frame.cam_pos.w * frame.rim[1].w + v.m3.x * 0.17 + v.m3.z * 0.13)), (u32(v.params.w + 0.5) & 32u) != 0u);
+    return v.position + vec3<f32>(b, 0.0, b * 0.45);
 }
+// #endif
 
 @vertex
 fn vs_mesh(v: VsIn) -> VsOut {
@@ -262,7 +264,11 @@ fn vs_mesh(v: VsIn) -> VsOut {
     }
     /*#endif*/
     // #endif
+    // #if outdoor
     let world = model * vec4<f32>(wind_pos(v), 1.0);
+    // #else
+    let world = model * vec4<f32>(v.position, 1.0);
+    // #endif
     // Inverse-transpose for TRS without shear: divide by squared axis scale.
     let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
     let n = mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
@@ -340,7 +346,11 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
     }
     /*#endif*/
     // #endif
+    // #if outdoor
     return frame.shadow_mat * inst_model(v) * vec4<f32>(wind_pos(v), 1.0);
+    // #else
+    return frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
+    // #endif
 }
 
 // Cut-out shadows (`alpha_cutoff`): depth only, with the material's holes.
@@ -355,7 +365,11 @@ fn vs_shadow_mask(v: VsIn) -> ShadowCut {
     var out: ShadowCut;
     out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     if ((u32(v.params.w + 0.5) & 1u) != 0u) {
+        // #if outdoor
         out.clip = frame.shadow_mat * inst_model(v) * vec4<f32>(wind_pos(v), 1.0);
+        // #else
+        out.clip = frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
+        // #endif
     }
     out.uv = v.uv;
     out.params = vec4<f32>(v.params.x, v.tint.a, 0.0, 0.0);
@@ -543,11 +557,19 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     let dist = length(frame.cam_pos.xyz - world_pos);
     // Squared exponential (like three.js FogExp2), starting at the
     // camera's focus distance (fog_color.w): crisp subject, soft horizon.
-    var density = frame.env.z;
-    if (frame.aux.w > 0.0) {
-        density = density * (1.0 - smoothstep(frame.aux.z, frame.aux.z + frame.aux.w, world_pos.y));
+    // #if outdoor
+    // Height fog (`fog.height` in sky[1].w, `height_falloff` in sky[2].w)
+    // thins out above the valley floor.
+    var d = frame.env.z;
+    let h = frame.sky[1].w;
+    let f = frame.sky[2].w;
+    if (f > 0.0) {
+        d *= 1.0 - smoothstep(h, h + f, world_pos.y);
     }
-    let fd = density * max(dist - frame.fog_color.w, 0.0);
+    let fd = d * max(dist - frame.fog_color.w, 0.0);
+    // #else
+    let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
+    // #endif
     let fog = 1.0 - exp(-fd * fd);
     return mix(premul, frame.fog_color.rgb * alpha, fog);
     /*#else*/
@@ -769,11 +791,13 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     var direct = vec3<f32>(0.0);
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
-        if (i32(li.pos_type.w + 0.5) == 4) {
-            let hemi = mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5);
-            direct = direct + base / PI * hemi * frame.env.w;
+        // #if outdoor
+        // Hemisphere: sky colour (rgb) from above, ground (dir_range) from below.
+        if (li.pos_type.w > 3.5) {
+            direct += base / PI * mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5) * frame.env.w;
             continue;
         }
+        // #endif
         let la = light_at(li, in.world_pos);
         var k = max(dot(n, la.xyz), 0.0) * la.w;
         /*#if shadow*/
@@ -1044,11 +1068,12 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#endif*/
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
-        if (i32(li.pos_type.w + 0.5) == 4) {
-            let hemi = mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5);
-            direct = direct + diffuse_color / PI * hemi * light_scale;
+        // #if outdoor
+        if (li.pos_type.w > 3.5) {
+            direct += diffuse_color / PI * mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5) * light_scale;
             continue;
         }
+        // #endif
         let la = light_at(li, in.world_pos);
         let l = la.xyz;
         var atten = la.w;

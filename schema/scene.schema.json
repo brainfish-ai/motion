@@ -2143,7 +2143,7 @@
               "type": "null"
             }
           ],
-          "description": "Global wind that bends meshes with `mesh.wind`."
+          "description": "Global wind that bends meshes with `mesh.wind`. Authoring builds."
         }
       },
       "type": "object"
@@ -3049,7 +3049,7 @@
           "type": "number"
         },
         "height": {
-          "description": "World y where height fog is at full `density`. It fades out over\n`height_falloff` metres above (valley mist). Omit for uniform\ndistance fog.",
+          "description": "World y where height fog is at full `density`. It fades out over\n`height_falloff` metres above (valley mist). Omit for uniform\ndistance fog. Authoring builds.",
           "format": "float",
           "type": [
             "number",
@@ -3057,7 +3057,7 @@
           ]
         },
         "height_falloff": {
-          "description": "Metres above `height` over which valley fog fades. 0 (default) is off.",
+          "description": "Metres above `height` over which valley fog fades. 0 (default) is off.\nAuthoring builds.",
           "format": "float",
           "maximum": 500.0,
           "minimum": 0.0,
@@ -3404,7 +3404,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A vertical card standing on y = 0, tapered to a point at the tip:\ngrass blades, leaf cards. Face +z; pair with `double_sided` and\n`mesh.wind`.",
+          "description": "A vertical card standing on y = 0, tapered to a point at the tip:\ngrass blades, leaf cards. Face +z; pair with `double_sided` and\n`mesh.wind`. Authoring builds.",
           "properties": {
             "blade": {
               "additionalProperties": false,
@@ -5182,7 +5182,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Sky/ground fill (three.js `HemisphereLight`): upward faces take\n`sky`, downward faces take `ground`, mixed by the world normal.",
+          "description": "Sky/ground fill (three.js `HemisphereLight`): upward faces take\n`sky`, downward faces take `ground`, mixed by the world normal.\nAuthoring builds.",
           "properties": {
             "hemisphere": {
               "additionalProperties": false,
@@ -6343,7 +6343,7 @@
           "description": "Bend the mesh with a procedural rig: other nodes act as bones."
         },
         "wind": {
-          "description": "Bend this mesh in the global wind (`environment.wind`): grass blades,\ntrees, flags. Vertices with local y > 0 tip along +x/+z; the root\nstays put. Off by default.",
+          "description": "Bend this mesh in the global wind (`environment.wind`): grass blades,\ntrees, flags. Vertices with local y > 0 tip along +x/+z; the root\nstays put. Off by default. Authoring builds.",
           "type": "boolean"
         }
       },
@@ -11332,7 +11332,7 @@
               "type": "null"
             }
           ],
-          "description": "Lowers a circular basin: a lake bowl, a crater. Applied last."
+          "description": "Lowers a circular basin: a lake bowl, a crater. Applied last.\nAuthoring builds."
         },
         "flat": {
           "anyOf": [
@@ -11405,7 +11405,7 @@
               "type": "null"
             }
           ],
-          "description": "Raises walls away from a wandering centreline along Z: a river valley\nor mountain pass. Applied after noise and `flat`."
+          "description": "Raises walls away from a wandering centreline along Z: a river valley\nor mountain pass. Applied after noise and `flat`. Authoring builds."
         }
       },
       "type": "object"
@@ -11506,7 +11506,7 @@
           "type": "number"
         },
         "max_y": {
-          "description": "Skip spots whose terrain height is above this (tree line, snow cap).",
+          "description": "Skip spots whose terrain height is above this (tree line, snow cap).\nAuthoring builds.",
           "format": "float",
           "type": [
             "number",
@@ -11514,7 +11514,7 @@
           ]
         },
         "min_y": {
-          "description": "Skip spots whose terrain height is below this (keep grass above a lake).",
+          "description": "Skip spots whose terrain height is below this (keep grass above a\nlake). Authoring builds.",
           "format": "float",
           "type": [
             "number",

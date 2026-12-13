@@ -109,7 +109,9 @@ pub use instancing::*;
 pub use light::*;
 pub use material::*;
 pub use node::*;
-pub use noise::{FlatArea, Terrain, TerrainBowl, TerrainValley};
+pub use noise::{FlatArea, Terrain};
+#[cfg(feature = "authoring")]
+pub use noise::{TerrainBowl, TerrainValley};
 pub use patch::*;
 pub use path::*;
 #[cfg(feature = "authoring")]

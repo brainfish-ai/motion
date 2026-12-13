@@ -1497,7 +1497,7 @@ export interface Environment {
    */
   sky?: Sky | null;
   /**
-   * Global wind that bends meshes with `mesh.wind`.
+   * Global wind that bends meshes with `mesh.wind`. Authoring builds.
    */
   wind?: Wind | null;
 }
@@ -2077,11 +2077,12 @@ export interface Fog {
   /**
    * World y where height fog is at full `density`. It fades out over
    * `height_falloff` metres above (valley mist). Omit for uniform
-   * distance fog.
+   * distance fog. Authoring builds.
    */
   height?: number | null;
   /**
    * Metres above `height` over which valley fog fades. 0 (default) is off.
+   * Authoring builds.
    *
    * Range: min 0, max 500.
    */
@@ -2367,7 +2368,7 @@ export type Geometry = {
   /**
    * A vertical card standing on y = 0, tapered to a point at the tip:
    * grass blades, leaf cards. Face +z; pair with `double_sided` and
-   * `mesh.wind`.
+   * `mesh.wind`. Authoring builds.
    */
   blade: {
     /**
@@ -3729,6 +3730,7 @@ export type Light = {
   /**
    * Sky/ground fill (three.js `HemisphereLight`): upward faces take
    * `sky`, downward faces take `ground`, mixed by the world normal.
+   * Authoring builds.
    */
   hemisphere: {
     /**
@@ -4512,7 +4514,7 @@ export interface Mesh {
   /**
    * Bend this mesh in the global wind (`environment.wind`): grass blades,
    * trees, flags. Vertices with local y > 0 tip along +x/+z; the root
-   * stays put. Off by default.
+   * stays put. Off by default. Authoring builds.
    */
   wind?: boolean;
 }
@@ -7912,6 +7914,7 @@ export interface TearFilm {
 export interface Terrain {
   /**
    * Lowers a circular basin: a lake bowl, a crater. Applied last.
+   * Authoring builds.
    */
   bowl?: TerrainBowl | null;
   /**
@@ -7964,7 +7967,7 @@ export interface Terrain {
   size?: Vec2;
   /**
    * Raises walls away from a wandering centreline along Z: a river valley
-   * or mountain pass. Applied after noise and `flat`.
+   * or mountain pass. Applied after noise and `flat`. Authoring builds.
    */
   valley?: TerrainValley | null;
 }
@@ -8035,10 +8038,12 @@ export interface TerrainScatter {
   max_slope?: number;
   /**
    * Skip spots whose terrain height is above this (tree line, snow cap).
+   * Authoring builds.
    */
   max_y?: number | null;
   /**
-   * Skip spots whose terrain height is below this (keep grass above a lake).
+   * Skip spots whose terrain height is below this (keep grass above a
+   * lake). Authoring builds.
    */
   min_y?: number | null;
   /**

@@ -31,3 +31,35 @@ test("key and click machines stay on the lean player", () => {
   // A node merely named "contact" is not a trigger.
   assert.equal(needsAuthoring(JSON.stringify({ nodes: { contact: { mesh: { geometry: { box: {} } } } } })), false);
 });
+
+test("outdoor world fields load the authoring bundle", () => {
+  const scenes = [
+    { nodes: { grass: { mesh: { geometry: { blade: {} } } } } },
+    { nodes: { grass: { mesh: { geometry: { box: {} }, wind: true } } } },
+    { environment: { wind: { amount: 0.3 } } },
+    { lighting: { lights: { fill: { hemisphere: { intensity: 0.5 } } } } },
+    { environment: { fog: { density: 0.01, height: -4 } } },
+    { environment: { fog: { density: 0.01, height_falloff: 12 } } },
+    { nodes: { ground: { mesh: { geometry: { terrain: { valley: { width: 10, walls: 8, rise: 12 } } } } } } },
+    { nodes: { ground: { mesh: { geometry: { terrain: { bowl: { radius: 5, depth: 3 } } } } } } },
+    { nodes: { rocks: { mesh: { geometry: { box: {} }, instances: { on_terrain: { terrain: "ground", count: 9, min_y: -1 } } } } } },
+    { nodes: { rocks: { mesh: { geometry: { box: {} }, instances: { on_terrain: { terrain: "ground", count: 9, max_y: 20 } } } } } },
+  ];
+  for (const s of scenes) {
+    assert.equal(needsAuthoring(JSON.stringify(s)), true, JSON.stringify(s));
+    assert.equal(needsAuthoring(JSON.stringify(s, null, 2)), true, JSON.stringify(s));
+  }
+});
+
+test("plain heights and wind-free meshes stay on the lean player", () => {
+  const scene = {
+    environment: { fog: { density: 0.01, color: "#aabbcc" } },
+    nodes: {
+      hills: { mesh: { geometry: { terrain: { height: 6 } }, wind: false } },
+      post: { mesh: { geometry: { cylinder: { radius: 0.1, height: 2 } } } },
+    },
+    export: { social: { width: 1080, height: 1920 } },
+  };
+  assert.equal(needsAuthoring(JSON.stringify(scene)), false);
+  assert.equal(needsAuthoring(JSON.stringify(scene, null, 2)), false);
+});

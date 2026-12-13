@@ -286,10 +286,14 @@ pub struct TerrainScatter {
     /// Random per-copy tint, picked from this list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<Color>,
-    /// Skip spots whose terrain height is below this (keep grass above a lake).
+    /// Skip spots whose terrain height is below this (keep grass above a
+    /// lake). Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_y: Option<f32>,
     /// Skip spots whose terrain height is above this (tree line, snow cap).
+    /// Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_y: Option<f32>,
     /// Overrides the scene seed.
@@ -353,6 +357,7 @@ impl TerrainScatter {
                 continue;
             }
             let y = t.height_at(x, z);
+            #[cfg(feature = "authoring")]
             if self.min_y.is_some_and(|m| y < m) || self.max_y.is_some_and(|m| y > m) {
                 continue;
             }
@@ -530,6 +535,7 @@ mod tests {
         assert!(b.iter().all(|i| (i.position[1] + 0.1).abs() < 1e-6));
     }
 
+    #[cfg(feature = "authoring")]
     #[test]
     fn terrain_scatter_min_y_skips_the_bowl() {
         let t = Terrain {

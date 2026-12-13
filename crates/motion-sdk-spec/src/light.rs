@@ -169,6 +169,8 @@ pub enum Light {
     },
     /// Sky/ground fill (three.js `HemisphereLight`): upward faces take
     /// `sky`, downward faces take `ground`, mixed by the world normal.
+    /// Authoring builds.
+    #[cfg(feature = "authoring")]
     Hemisphere {
         /// Colour from above (upward-facing surfaces).
         #[serde(default = "hemi_sky")]
@@ -197,12 +199,15 @@ fn spot_angle() -> f32 {
 fn down_forward() -> Vec3 {
     [-0.4, -1.0, -0.6]
 }
+#[cfg(feature = "authoring")]
 fn hemi_sky() -> Color {
     Color::from_rgb8(0xa3, 0xc3, 0xe6)
 }
+#[cfg(feature = "authoring")]
 fn hemi_ground() -> Color {
     Color::from_rgb8(0x6b, 0x5a, 0x3a)
 }
+#[cfg(feature = "authoring")]
 fn hemi_intensity() -> f32 {
     0.55
 }
@@ -213,8 +218,9 @@ impl Light {
             Light::Ambient { intensity, .. }
             | Light::Directional { intensity, .. }
             | Light::Point { intensity, .. }
-            | Light::Spot { intensity, .. }
-            | Light::Hemisphere { intensity, .. } => *intensity,
+            | Light::Spot { intensity, .. } => *intensity,
+            #[cfg(feature = "authoring")]
+            Light::Hemisphere { intensity, .. } => *intensity,
         }
     }
 
@@ -223,8 +229,9 @@ impl Light {
             Light::Ambient { intensity, .. }
             | Light::Directional { intensity, .. }
             | Light::Point { intensity, .. }
-            | Light::Spot { intensity, .. }
-            | Light::Hemisphere { intensity, .. } => *intensity *= k,
+            | Light::Spot { intensity, .. } => *intensity *= k,
+            #[cfg(feature = "authoring")]
+            Light::Hemisphere { intensity, .. } => *intensity *= k,
         }
         self
     }
@@ -316,7 +323,8 @@ pub struct Environment {
     /// a golden-hour sky.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sky: Option<Sky>,
-    /// Global wind that bends meshes with `mesh.wind`.
+    /// Global wind that bends meshes with `mesh.wind`. Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wind: Option<Wind>,
 }
@@ -328,12 +336,14 @@ impl Default for Environment {
             fog: None,
             reflections: EnvironmentMap::Studio,
             sky: None,
+            #[cfg(feature = "authoring")]
             wind: None,
         }
     }
 }
 
 /// Global wind for `mesh.wind` blades and cards.
+#[cfg(feature = "authoring")]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Wind {
@@ -347,13 +357,16 @@ pub struct Wind {
     pub speed: f32,
 }
 
+#[cfg(feature = "authoring")]
 fn wind_amount() -> f32 {
     0.35
 }
+#[cfg(feature = "authoring")]
 fn wind_speed() -> f32 {
     1.1
 }
 
+#[cfg(feature = "authoring")]
 impl Default for Wind {
     fn default() -> Self {
         Self {
@@ -580,10 +593,13 @@ pub struct Fog {
     pub scatter: f32,
     /// World y where height fog is at full `density`. It fades out over
     /// `height_falloff` metres above (valley mist). Omit for uniform
-    /// distance fog.
+    /// distance fog. Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f32>,
     /// Metres above `height` over which valley fog fades. 0 (default) is off.
+    /// Authoring builds.
+    #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "is_zero")]
     #[schemars(range(min = 0.0, max = 500.0))]
     pub height_falloff: f32,
@@ -898,6 +914,7 @@ mod tests {
         assert_eq!(back, b);
     }
 
+    #[cfg(feature = "authoring")]
     #[test]
     fn hemisphere_and_height_fog_round_trip() {
         let l: Light = serde_json::from_str(

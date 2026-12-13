@@ -1077,6 +1077,7 @@ fn check_lighting(cx: &mut Ctx) {
             0.0,
             10.0,
         );
+        #[cfg(feature = "authoring")]
         cx.range(
             "/environment/fog/height_falloff".into(),
             "fog height falloff",
@@ -1085,6 +1086,7 @@ fn check_lighting(cx: &mut Ctx) {
             500.0,
         );
     }
+    #[cfg(feature = "authoring")]
     if let Some(w) = &cx.scene.environment.wind {
         cx.range(
             "/environment/wind/amount".into(),
@@ -3397,6 +3399,7 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 64.0,
             );
         }
+        #[cfg(feature = "authoring")]
         Geometry::Blade {
             width,
             height,
@@ -3578,10 +3581,12 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                     );
                 }
             }
+            #[cfg(feature = "authoring")]
             if let Some(v) = &t.valley {
                 pos(cx, "terrain/valley", "width", v.width);
                 pos(cx, "terrain/valley", "rise", v.rise);
             }
+            #[cfg(feature = "authoring")]
             if let Some(bowl) = &t.bowl {
                 pos(cx, "terrain/bowl", "radius", bowl.radius);
                 pos(cx, "terrain/bowl", "depth", bowl.depth);
@@ -6116,6 +6121,7 @@ mod tests {
         assert!(bad.iter().all(|x| !x.suggested_fix.is_empty()));
     }
 
+    #[cfg(feature = "authoring")]
     #[test]
     fn outdoor_world_fields_validate() {
         let v = json!({

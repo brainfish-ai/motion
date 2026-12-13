@@ -152,6 +152,7 @@ pub fn build(g: &Geometry) -> MeshData {
             height,
             segments,
         } => lathe(&mut m, radius, 0.0, height, segments, true),
+        #[cfg(feature = "outdoor")]
         Geometry::Blade {
             width,
             height,
@@ -241,13 +242,15 @@ pub fn build(g: &Geometry) -> MeshData {
         }
         #[cfg(feature = "face")]
         Geometry::Hair(ref h) => crate::strands::build(h, &mut m),
-        // Vector shapes when the spec has them but `motion-graphics` is off.
+        // Spec variants whose render feature is off (`motion-graphics`,
+        // `outdoor`).
         _ => {}
     }
     m.finish()
 }
 
 /// A tapered card standing on y = 0, facing +z, origin at the root.
+#[cfg(feature = "outdoor")]
 fn blade(m: &mut MeshData, width: f32, height: f32, segments: u32) {
     let rows = segments.clamp(1, 16);
     let n = Vec3::Z;
@@ -483,6 +486,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "outdoor")]
     #[test]
     fn blade_stands_on_y_zero_and_tapers() {
         let m = build(

@@ -68,7 +68,8 @@ pub(crate) struct FrameRaw {
     pub fog_color: [f32; 4],
     pub shadow_mat: [[f32; 4]; 4],
     pub shadow: [f32; 4],
-    /// Shadow softness, shadow strength, _, _.
+    /// Shadow softness, shadow strength, fog scatter, then MSAA samples
+    /// with `face`, else the wind amount.
     pub style: [f32; 4],
     pub lights: [LightRaw; MAX_LIGHTS],
     /// 1/width, 1/height, mode (0 plain, 1 sample the reflection, 2 the
@@ -78,13 +79,15 @@ pub(crate) struct FrameRaw {
     pub cascades: [[[f32; 4]; 4]; MAX_CASCADES - 1],
     /// World size of one shadow texel in each cascade.
     pub cascade_texel: [f32; 4],
-    /// `reflections: "sky"`: zenith (linear rgb, haze), horizon, ground,
-    /// sun direction (xyz, glow) and sun colour (rgb, 1 with a sun).
+    /// `reflections: "sky"`: zenith (linear rgb, haze), horizon (w: fog
+    /// height), ground (w: fog height falloff), sun direction (xyz, glow)
+    /// and sun colour (rgb, 1 with a sun).
     pub sky: [[f32; 4]; 5],
     /// Open water's rim (see [`OPEN_WATER`]): centre x, z and the plane's
-    /// x axis in xz; then 1 / half width, 1 / half depth, on, _.
+    /// x axis in xz; then 1 / half width, 1 / half depth, on, wind speed.
     pub rim: [[f32; 4]; 2],
-    /// Wind amount, wind speed, fog height, fog height falloff.
+    /// Wind amount, _, _, _ (`style.w` holds the MSAA samples here).
+    #[cfg(feature = "face")]
     pub aux: [f32; 4],
 }
 
@@ -3758,8 +3761,11 @@ impl MeshPass {
             #[allow(unused_mut)]
             let mut shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
                 + 2.0 * f32::from(u8::from(mesh.receive_shadows))
-                + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })))
-                + 32.0 * f32::from(u8::from(mesh.wind));
+                + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
+            #[cfg(feature = "outdoor")]
+            {
+                shadow_flags += 32.0 * f32::from(u8::from(mesh.wind));
+            }
             #[cfg(feature = "billboard")]
             {
                 use motion_sdk_spec::Billboard;
@@ -4161,6 +4167,7 @@ impl MeshPass {
                     );
                     n += 1;
                 }
+                #[cfg(feature = "outdoor")]
                 Light::Hemisphere {
                     sky,
                     ground,
@@ -4176,6 +4183,8 @@ impl MeshPass {
                     };
                     n += 1;
                 }
+                #[allow(unreachable_patterns)]
+                _ => {}
             }
         }
         let env = &scene.environment;
@@ -4217,13 +4226,22 @@ impl MeshPass {
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
-        let wind = env.wind.as_ref();
-        self.frame.aux = [
-            wind.map_or(0.0, |w| w.amount),
-            wind.map_or(1.1, |w| w.speed),
-            env.fog.as_ref().and_then(|f| f.height).unwrap_or(0.0),
-            env.fog.as_ref().map_or(0.0, |f| f.height_falloff),
-        ];
+        #[cfg(feature = "outdoor")]
+        {
+            let (amount, speed) = env.wind.map_or((0.0, 0.0), |w| (w.amount, w.speed));
+            #[cfg(feature = "face")]
+            {
+                self.frame.aux[0] = amount;
+            }
+            #[cfg(not(feature = "face"))]
+            {
+                self.frame.style[3] = amount;
+            }
+            self.frame.rim[1][3] = speed;
+            let fog = env.fog.as_ref();
+            self.frame.sky[1][3] = fog.and_then(|f| f.height).unwrap_or(0.0);
+            self.frame.sky[2][3] = fog.map_or(0.0, |f| f.height_falloff);
+        }
     }
 
     /// Nearest interactive, visible mesh node hit by the ray (bounding-sphere
@@ -4425,7 +4443,7 @@ impl MeshPass {
                             let u = glam::Vec2::new(ax.x, ax.z).normalize_or(glam::Vec2::X);
                             self.frame.rim = [
                                 [center.x, center.z, u.x, u.y],
-                                [1.0 / half[0], 1.0 / half[1], 1.0, 0.0],
+                                [1.0 / half[0], 1.0 / half[1], 1.0, self.frame.rim[1][3]],
                             ];
                         }
                     }
