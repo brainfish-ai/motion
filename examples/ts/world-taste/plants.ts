@@ -37,7 +37,8 @@ export function valleyPlants(): { nodes: Record<string, Node>; materials: Record
   const lod = { near: 250, solid: 550, centers: valleyLodCenters };
   const keep = lakeKeepout(lake.center, lake.radius * 1.35);
 
-  // ~12k trees across species with leaf-card near/mid + solid far LOD.
+  // ~12k trees across species with leaf-card near/mid + solid far LOD
+  // (world-taste TREES spacing≈11 over the full valley).
   const pine = treeStand("pine", {
     terrain: "ground",
     species: "pine",
@@ -47,7 +48,7 @@ export function valleyPlants(): { nodes: Record<string, Node>; materials: Record
     minY: lake.level + 0.9,
     maxSlope: 30,
     clump: 1,
-    area: [1400, 1800],
+    area: [2200, 2800],
     exclude: keep,
     seed: 11,
     wind: true,
@@ -61,7 +62,7 @@ export function valleyPlants(): { nodes: Record<string, Node>; materials: Record
     minY: lake.level + 1.1,
     maxSlope: 32,
     clump: 1,
-    area: [1400, 1800],
+    area: [2200, 2800],
     exclude: lakeKeepout(lake.center, lake.radius * 1.5),
     seed: 13,
     wind: true,
@@ -73,10 +74,10 @@ export function valleyPlants(): { nodes: Record<string, Node>; materials: Record
     detail: "cards",
     lod,
     minY: lake.level + 0.55,
-    maxY: 28,
+    maxY: 45,
     maxSlope: 24,
     clump: 0.85,
-    area: [420, 480],
+    area: [520, 620],
     seed: 17,
     wind: true,
   });

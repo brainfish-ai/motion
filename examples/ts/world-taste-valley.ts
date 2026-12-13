@@ -40,8 +40,8 @@ const scene = defineScene({
   post: sky.post,
   materials: {
     ...land,
-    soil: { color: "#6b7a35", roughness: 0.94 },
-    grass: grassMaterial("#6f7d34"),
+    soil: { color: "#6b7a35", roughness: 0.92 },
+    grass: grassMaterial("#7a8a38"),
     ...plants.materials,
   },
   nodes: {

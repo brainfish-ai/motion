@@ -199,16 +199,16 @@
       "index": 0,
       "name": "street/walk",
       "render": {
-        "contrast": 0.161,
+        "contrast": 0.163,
         "frames": 5,
-        "mean": 0.222,
-        "motion": 0.059,
+        "mean": 0.241,
+        "motion": 0.0542,
         "occluded": {
           "moss__street_walk": 0.017
         },
-        "sparkles": 0.4,
+        "sparkles": 0.2,
         "sparkles_max": 1,
-        "void": 0.075
+        "void": 0.074
       },
       "start": 0.0,
       "subjects": [
@@ -222,10 +222,10 @@
       "index": 1,
       "name": "street/heart",
       "render": {
-        "contrast": 0.119,
+        "contrast": 0.113,
         "frames": 3,
-        "mean": 0.247,
-        "motion": 0.0111,
+        "mean": 0.26,
+        "motion": 0.0107,
         "occluded": {
           "moss__street_heart": 0.174,
           "moss__street_heart__heart": 0.0
@@ -246,9 +246,9 @@
       "index": 2,
       "name": "street/hold",
       "render": {
-        "contrast": 0.163,
+        "contrast": 0.162,
         "frames": 2,
-        "mean": 0.188,
+        "mean": 0.202,
         "motion": 0.0003,
         "occluded": {
           "moss__street_hold": 0.044,
@@ -256,7 +256,7 @@
         },
         "sparkles": 0.0,
         "sparkles_max": 0,
-        "void": 0.294
+        "void": 0.293
       },
       "start": 8.0,
       "subjects": [
@@ -270,16 +270,16 @@
       "index": 3,
       "name": "bridge/cross",
       "render": {
-        "contrast": 0.187,
+        "contrast": 0.182,
         "frames": 4,
-        "mean": 0.207,
-        "motion": 0.034,
+        "mean": 0.203,
+        "motion": 0.033,
         "occluded": {
           "moss__bridge_cross": 0.1
         },
         "sparkles": 0.0,
         "sparkles_max": 0,
-        "void": 0.292
+        "void": 0.291
       },
       "start": 10.5,
       "subjects": [
@@ -293,10 +293,10 @@
       "index": 4,
       "name": "bridge/gust",
       "render": {
-        "contrast": 0.16,
+        "contrast": 0.153,
         "frames": 2,
-        "mean": 0.189,
-        "motion": 0.0401,
+        "mean": 0.186,
+        "motion": 0.039,
         "occluded": {
           "moss__bridge_gust": 0.108,
           "moss__bridge_gust__heart": 0.528
@@ -317,10 +317,10 @@
       "index": 5,
       "name": "bridge/close",
       "render": {
-        "contrast": 0.175,
+        "contrast": 0.169,
         "frames": 2,
-        "mean": 0.219,
-        "motion": 0.0063,
+        "mean": 0.213,
+        "motion": 0.0064,
         "occluded": {
           "moss__bridge_close": 0.155,
           "moss__bridge_close__heart": 0.0
@@ -343,8 +343,8 @@
       "render": {
         "contrast": 0.148,
         "frames": 3,
-        "mean": 0.593,
-        "motion": 0.0032,
+        "mean": 0.594,
+        "motion": 0.003,
         "occluded": {
           "moss__field_sunrise": 0.0
         },
@@ -364,10 +364,10 @@
       "index": 7,
       "name": "field/lift",
       "render": {
-        "contrast": 0.122,
+        "contrast": 0.121,
         "frames": 3,
-        "mean": 0.663,
-        "motion": 0.0403,
+        "mean": 0.666,
+        "motion": 0.0376,
         "occluded": {
           "heart__field_lift__heart": 0.312,
           "moss__field_lift": 0.0

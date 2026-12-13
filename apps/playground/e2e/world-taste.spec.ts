@@ -27,7 +27,9 @@ async function open(page: Page, backend: string, example: string) {
     if (m.type() === "error" || /Invalid|error/i.test(m.text())) errors.push(m.text());
   });
   await page.goto(`/?example=${example}&backend=${backend}`);
-  await page.waitForFunction(() => window.motion?.error || (window.motion?.frames ?? 0) > 2, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.motion?.error || (window.motion?.frames ?? 0) > 2, null, {
+    timeout: example === "world-taste-valley" ? 180_000 : 90_000,
+  });
   expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
   expect(await page.evaluate(() => window.motion.player!.backend)).toBe(backend);
   return errors;
@@ -36,10 +38,13 @@ async function open(page: Page, backend: string, example: string) {
 test.describe("world-taste demos", () => {
   for (const example of DEMOS) {
     test(`renders ${example}`, async ({ page }, info) => {
+      // Full-scale valley (~80k instances + outdoor wasm) needs a long fuse on WebGL2 CI.
+      test.setTimeout(example === "world-taste-valley" ? 300_000 : 120_000);
       const backend = info.project.metadata.backend as string;
       const errors = await open(page, backend, example);
       const stats = await page.evaluate(() => window.motion.player!.stats);
       expect(stats.drawCalls).toBeGreaterThan(0);
+      await page.waitForFunction(() => (window.motion?.frames ?? 0) > 8, null, { timeout: 120_000 });
       const png = await stillShot(page, "main", { path: join(outDir, `${example}-${backend}.png`), pause: true });
       expect(lumaSpread(png)).toBeGreaterThan(8);
       expect(errors.filter((e) => !/Warning/i.test(e))).toEqual([]);

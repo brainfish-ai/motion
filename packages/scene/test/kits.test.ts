@@ -262,7 +262,7 @@ test("world-taste kits: sun direction, grass blades and tree stands", () => {
   assert.ok(cards.nodes.pine_lod_crown_near.mesh?.geometry && "model" in cards.nodes.pine_lod_crown_near.mesh.geometry);
   assert.ok(cards.nodes.pine_lod_crown_mid.mesh);
   assert.ok(cards.nodes.pine_lod_far_skirt_0.mesh);
-  assert.equal(cards.materials.pine_lod_leaf.transmission, 0.55);
+  assert.equal(cards.materials.pine_lod_leaf.transmission, 0.72);
   const field = grassField("meadow", { terrain: "ground", count: 900, rings: 3, seed: 2 });
   assert.equal(Object.keys(field).length, 3);
   const shots = directedShots(

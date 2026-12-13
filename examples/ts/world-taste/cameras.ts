@@ -1,43 +1,63 @@
 import type { Camera, Shot } from "@motion-sdk/scene";
 import { directedShots, directorDuration, type DirectorPreset } from "@motion-sdk/scene/kits";
+import { valleyHeightAt, VALLEY } from "./land.ts";
 
 /**
  * Five cameras from the world-taste valley template at full xz scale.
- * Original y values are metres *above ground*; Motion uses absolute Y, so
- * we add ~3 m for the noise floor plus the listed eye height.
+ * Original y values are metres *above ground* (or water); seat them on the
+ * Motion terrain heightfield so hero/meadow shots clear the floor mesh.
  */
-function eye(groundApprox: number, above: number): number {
-  return groundApprox + above;
+function eye(x: number, z: number, above: number, overWater = false): number {
+  const ground = valleyHeightAt(x, z);
+  const base = overWater ? Math.max(ground, VALLEY.lake.level) : ground;
+  return base + above;
 }
-
-const FLOOR = 3.2;
 
 export const valleyPresets: DirectorPreset[] = [
   {
     name: "hero",
-    camera: { position: [-28, eye(FLOOR, 1.4), -40], target: [40, eye(FLOOR, 6), 400], fov: 42 },
-    to: { position: [-22, eye(FLOOR, 1.5), -34] },
+    camera: {
+      position: [-28, eye(-28, -40, 1.4), -40],
+      target: [40, eye(40, 400, 6), 400],
+      fov: 42,
+    },
+    to: { position: [-22, eye(-22, -34, 1.5), -34] },
   },
   {
     name: "wide",
-    camera: { position: [-260, eye(FLOOR, 70), -520], target: [40, eye(FLOOR, 10), 300], fov: 38 },
-    to: { position: [-200, eye(FLOOR, 75), -480] },
+    camera: {
+      position: [-260, eye(-260, -520, 70), -520],
+      target: [40, eye(40, 300, 10), 300],
+      fov: 38,
+    },
+    to: { position: [-200, eye(-200, -480, 75), -480] },
   },
   {
     name: "meadow",
-    camera: { position: [6, eye(FLOOR, 0.55), -18], target: [30, eye(FLOOR, 1.5), 60], fov: 40 },
-    to: { position: [10, eye(FLOOR, 0.6), -14] },
+    camera: {
+      position: [6, eye(6, -18, 0.55), -18],
+      target: [30, eye(30, 60, 1.5), 60],
+      fov: 40,
+    },
+    to: { position: [10, eye(10, -14, 0.6), -14] },
   },
   {
     name: "away",
-    camera: { position: [40, eye(FLOOR, 2.2), 60], target: [-60, eye(FLOOR, 25), -500], fov: 44 },
-    to: { position: [36, eye(FLOOR, 2.2), 52] },
+    camera: {
+      position: [40, eye(40, 60, 2.2), 60],
+      target: [-60, eye(-60, -500, 25), -500],
+      fov: 44,
+    },
+    to: { position: [36, eye(36, 52, 2.2), 52] },
   },
   {
     name: "lake",
-    // Water sits at −1.2; stay a few metres above the plane.
-    camera: { position: [-30, 3.5, 20], target: [80, 2, 200], fov: 40 },
-    to: { position: [-30, 3.5, 30] },
+    camera: {
+      position: [-30, eye(-30, 20, 3.5, true), 20],
+      target: [80, eye(80, 200, 2, true), 200],
+      fov: 40,
+    },
+    to: { position: [-30, eye(-30, 30, 3.5, true), 30] },
   },
 ];
 
@@ -55,7 +75,7 @@ export const valleyCamera: Camera = {
   position: valleyPresets[0].camera.position!,
   target: valleyPresets[0].camera.target!,
   fov: 42,
-  far: 4200,
+  far: 6200,
 };
 
 export const meadowShots: Shot[] = [

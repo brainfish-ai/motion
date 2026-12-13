@@ -205,7 +205,7 @@ function scatter(o: TreeStandOptions, extra: { sink?: number; count?: number; ar
 
 function leafMat(color: Color): Material {
   // Transmission drives outdoor thin/rim lighting on matte foliage.
-  return { color, roughness: 0.82, shading: "flat", double_sided: true, transmission: 0.55 };
+  return { color, roughness: 0.82, shading: "flat", double_sided: true, transmission: 0.72 };
 }
 
 function layeredNodes(

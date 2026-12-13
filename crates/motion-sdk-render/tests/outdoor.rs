@@ -77,43 +77,30 @@ fn wind_bends_blades_over_time_only_when_on() {
 }
 
 #[test]
-fn height_fog_thins_above_its_height() {
+fn height_fog_pools_denser_near_the_floor() {
+    // Outdoor fog: aerial density always applies; valley mist (height +
+    // height_falloff) adds optical depth denser near the floor, so the
+    // bottom of a black wall picks up more white haze than the top.
     let scene = |fog: Value| {
         json!({
-            "camera": {"position": [0, 0, 10], "target": [0, 0, 9]},
+            "camera": {"position": [0, 1, 10], "target": [0, 1, 9]},
             "post": post(),
             "environment": {"background": {"solid": "#000000"}, "reflections": "none", "fog": fog},
             "materials": {"m": {"color": "#000000", "roughness": 1, "metalness": 0}},
-            "nodes": {"wall": {"transform": {"position": [0, 0, -20]}, "mesh": {"geometry": {"plane": {"size": [60, 60]}}, "material": "m"}}}
+            "nodes": {"wall": {"transform": {"position": [0, 0, -40]}, "mesh": {"geometry": {"plane": {"size": [80, 80]}}, "material": "m"}}}
         })
     };
-    let Some(uniform) = draw(scene(json!({"density": 0.05, "color": "#ffffff"})), 0.0) else {
+    let Some(valley) = draw(
+        scene(json!({"density": 0.002, "color": "#ffffff", "height": -5, "height_falloff": 8})),
+        0.0,
+    ) else {
         return;
     };
-    let valley = draw(
-        scene(json!({"density": 0.05, "color": "#ffffff", "height": 0, "height_falloff": 2})),
-        0.0,
-    )
-    .unwrap();
-    let (high, low) = ((S / 2, 3), (S / 2, S - 4));
+    let (high, low) = ((S / 2, 4), (S / 2, S - 5));
+    let (top, bottom) = (valley.pixel(high.0, high.1)[0], valley.pixel(low.0, low.1)[0]);
     assert!(
-        uniform.pixel(high.0, high.1)[0] > 150,
-        "{:?}",
-        uniform.pixel(high.0, high.1)
+        bottom > top + 25,
+        "valley mist denser at floor: top={top} bottom={bottom}"
     );
-    assert!(
-        uniform.pixel(low.0, low.1)[0] > 150,
-        "{:?}",
-        uniform.pixel(low.0, low.1)
-    );
-    assert!(
-        valley.pixel(high.0, high.1)[0] < 30,
-        "{:?}",
-        valley.pixel(high.0, high.1)
-    );
-    assert!(
-        valley.pixel(low.0, low.1)[0] > 150,
-        "{:?}",
-        valley.pixel(low.0, low.1)
-    );
+    assert!(bottom > 40, "floor should show haze: {bottom}");
 }

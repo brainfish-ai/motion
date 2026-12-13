@@ -15,10 +15,10 @@
       "index": 0,
       "name": "hill/establish",
       "render": {
-        "contrast": 0.135,
+        "contrast": 0.128,
         "frames": 6,
-        "mean": 0.845,
-        "motion": 0.0394,
+        "mean": 0.85,
+        "motion": 0.0392,
         "occluded": {
           "pip": 0.004
         },
@@ -34,10 +34,10 @@
       "index": 1,
       "name": "hill/longing",
       "render": {
-        "contrast": 0.157,
+        "contrast": 0.149,
         "frames": 4,
-        "mean": 0.75,
-        "motion": 0.0304,
+        "mean": 0.763,
+        "motion": 0.0297,
         "occluded": {
           "pip": 0.006,
           "pip/eyes": 0.163
@@ -54,10 +54,10 @@
       "index": 2,
       "name": "hill/falling",
       "render": {
-        "contrast": 0.146,
+        "contrast": 0.139,
         "frames": 3,
-        "mean": 0.869,
-        "motion": 0.0324,
+        "mean": 0.876,
+        "motion": 0.0322,
         "sparkles": 0.0,
         "sparkles_max": 0,
         "void": 0.0
@@ -75,10 +75,10 @@
       "index": 3,
       "name": "landing/impact",
       "render": {
-        "contrast": 0.122,
+        "contrast": 0.117,
         "frames": 4,
-        "mean": 0.774,
-        "motion": 0.0003,
+        "mean": 0.777,
+        "motion": 0.0002,
         "sparkles": 0.0,
         "sparkles_max": 0,
         "void": 0.0
@@ -96,10 +96,10 @@
       "index": 4,
       "name": "landing/surprise",
       "render": {
-        "contrast": 0.153,
+        "contrast": 0.148,
         "frames": 3,
-        "mean": 0.717,
-        "motion": 0.0332,
+        "mean": 0.723,
+        "motion": 0.0323,
         "occluded": {
           "pip": 0.009,
           "pip/eyes": 0.168
@@ -116,15 +116,15 @@
       "index": 5,
       "name": "tree/meet",
       "render": {
-        "contrast": 0.159,
+        "contrast": 0.155,
         "frames": 6,
-        "mean": 0.768,
-        "motion": 0.0358,
+        "mean": 0.771,
+        "motion": 0.0353,
         "occluded": {
           "pip": 0.0,
           "star__tree_meet__core": 0.038
         },
-        "sparkles": 2.667,
+        "sparkles": 2.333,
         "sparkles_max": 4,
         "void": 0.0
       },
@@ -140,10 +140,10 @@
       "index": 6,
       "name": "tree/hop",
       "render": {
-        "contrast": 0.13,
+        "contrast": 0.127,
         "frames": 5,
-        "mean": 0.745,
-        "motion": 0.0036,
+        "mean": 0.749,
+        "motion": 0.0035,
         "occluded": {
           "pip": 0.005,
           "star__tree_hop__core": 0.057
@@ -164,15 +164,15 @@
       "index": 7,
       "name": "tree/toss",
       "render": {
-        "contrast": 0.168,
+        "contrast": 0.163,
         "frames": 3,
-        "mean": 0.8,
+        "mean": 0.805,
         "motion": 0.0094,
         "occluded": {
           "pip": 0.0
         },
-        "sparkles": 1.667,
-        "sparkles_max": 2,
+        "sparkles": 1.0,
+        "sparkles_max": 1,
         "void": 0.0
       },
       "start": 31.0,
@@ -187,15 +187,15 @@
       "index": 8,
       "name": "tree/bonk",
       "render": {
-        "contrast": 0.163,
+        "contrast": 0.157,
         "frames": 3,
-        "mean": 0.702,
+        "mean": 0.709,
         "motion": 0.0048,
         "occluded": {
           "pip": 0.006,
-          "star__tree_bonk__core": 0.071
+          "star__tree_bonk__core": 0.067
         },
-        "sparkles": 2.333,
+        "sparkles": 3.0,
         "sparkles_max": 3,
         "void": 0.0
       },
@@ -211,16 +211,16 @@
       "index": 9,
       "name": "joy/glow",
       "render": {
-        "contrast": 0.168,
+        "contrast": 0.164,
         "frames": 4,
-        "mean": 0.731,
-        "motion": 0.003,
+        "mean": 0.735,
+        "motion": 0.0029,
         "occluded": {
           "pip": 0.018,
           "star__joy_glow__core": 0.052
         },
-        "sparkles": 1.75,
-        "sparkles_max": 2,
+        "sparkles": 0.75,
+        "sparkles_max": 1,
         "void": 0.0
       },
       "start": 37.0,
@@ -235,10 +235,10 @@
       "index": 10,
       "name": "joy/rise",
       "render": {
-        "contrast": 0.159,
+        "contrast": 0.154,
         "frames": 6,
-        "mean": 0.868,
-        "motion": 0.0875,
+        "mean": 0.87,
+        "motion": 0.0868,
         "occluded": {
           "pip": 0.021
         },
@@ -258,10 +258,10 @@
       "index": 11,
       "name": "homeward/gift",
       "render": {
-        "contrast": 0.134,
+        "contrast": 0.127,
         "frames": 6,
-        "mean": 0.872,
-        "motion": 0.0246,
+        "mean": 0.876,
+        "motion": 0.0242,
         "occluded": {
           "pip": 0.0
         },
@@ -283,10 +283,10 @@
       "index": 12,
       "name": "homeward/title",
       "render": {
-        "contrast": 0.165,
+        "contrast": 0.16,
         "frames": 7,
-        "mean": 0.851,
-        "motion": 0.0176,
+        "mean": 0.857,
+        "motion": 0.0174,
         "occluded": {
           "pip": 0.0,
           "star__homeward_title__core": 0.0
