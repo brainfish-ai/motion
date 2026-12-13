@@ -1813,14 +1813,11 @@ impl MeshPass {
                     splice_graphs(&src, &self.graphs)
                 };
                 #[cfg(feature = "outdoor")]
-                let src = {
-                    let src = if self.displaces.is_empty() && self.customs.is_empty() {
-                        src.replace("/*CS_DISPLACE*/", "")
-                            .replace("/*CS_FRAG*/", "")
-                    } else {
-                        splice_custom(&src, &self.displaces, &self.customs)
-                    };
-                    src
+                let src = if self.displaces.is_empty() && self.customs.is_empty() {
+                    src.replace("/*CS_DISPLACE*/", "")
+                        .replace("/*CS_FRAG*/", "")
+                } else {
+                    splice_custom(&src, &self.displaces, &self.customs)
                 };
                 #[cfg(not(feature = "outdoor"))]
                 let src = src
