@@ -82,6 +82,30 @@ export function surfaceNetsMm(f: FieldMm, o: NetsOptions): TriMesh {
     [2, 6],
     [3, 7],
   ];
+  const edgeOf = new Int8Array(64).fill(-1);
+  edges.forEach(([a, b], e) => {
+    edgeOf[a * 8 + b] = e;
+    edgeOf[b * 8 + a] = e;
+  });
+  const faces = [
+    [0, 2, 6, 4],
+    [1, 3, 7, 5],
+    [0, 1, 5, 4],
+    [2, 3, 7, 6],
+    [0, 1, 3, 2],
+    [4, 5, 7, 6],
+  ];
+  // A cell can hold more than one piece of surface. One vertex per piece keeps the mesh manifold
+  // where two sheets pass through a cell; a face with all four sides crossed is split by its
+  // bilinear saddle, which both cells sharing it see alike.
+  const comp = new Uint32Array((nx - 1) * (ny - 1) * (nz - 1));
+  const parent = new Int8Array(12);
+  const find = (e: number): number => (parent[e] === e ? e : (parent[e] = find(parent[e])));
+  const join = (a: number, b: number) => {
+    parent[find(a)] = find(b);
+  };
+  const label = new Int8Array(12);
+  const acc = new Float64Array(16);
   const v = new Float64Array(8);
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
@@ -92,21 +116,58 @@ export function surfaceNetsMm(f: FieldMm, o: NetsOptions): TriMesh {
           if (v[c] < 0) mask |= 1 << c;
         }
         if (mask === 0 || mask === 255) continue;
-        let sx = 0;
-        let sy = 0;
-        let sz = 0;
-        let n = 0;
-        for (const [a, b] of edges) {
-          if (v[a] < 0 === v[b] < 0) continue;
-          const t = v[a] / (v[a] - v[b]);
-          sx += corner[a][0] + (corner[b][0] - corner[a][0]) * t;
-          sy += corner[a][1] + (corner[b][1] - corner[a][1]) * t;
-          sz += corner[a][2] + (corner[b][2] - corner[a][2]) * t;
-          n++;
+        for (let e = 0; e < 12; e++) parent[e] = e;
+        for (const f of faces) {
+          const cut: number[] = [];
+          for (let s = 0; s < 4; s++) {
+            const a = f[s];
+            const b = f[(s + 1) % 4];
+            if (v[a] < 0 !== v[b] < 0) cut.push(edgeOf[a * 8 + b]);
+          }
+          if (cut.length === 2) join(cut[0], cut[1]);
+          else if (cut.length === 4) {
+            const [p0, p1, p2, p3] = f.map((c) => v[c]);
+            const saddle = (p0 * p2 - p1 * p3) / (p0 + p2 - p1 - p3);
+            // Corners 0 and 2 joined through the face leave 1 and 3 cut off, each by its own two sides.
+            if (saddle < 0 === p0 < 0) {
+              join(cut[0], cut[1]);
+              join(cut[2], cut[3]);
+            } else {
+              join(cut[1], cut[2]);
+              join(cut[3], cut[0]);
+            }
+          }
         }
-        vid[cellAt(i, j, k)] = pos.length / 3;
-        pos.push(x0 + (i + sx / n) * h, y0 + (j + sy / n) * h, z0 + (k + sz / n) * h);
+        label.fill(-1);
+        acc.fill(0);
+        let pieces = 0;
+        let code = 0;
+        for (let e = 0; e < 12; e++) {
+          const [a, b] = edges[e];
+          if (v[a] < 0 === v[b] < 0) continue;
+          const r = find(e);
+          if (label[r] < 0) label[r] = pieces++;
+          const p = label[r];
+          code |= p << (2 * e);
+          const t = v[a] / (v[a] - v[b]);
+          acc[p * 4] += corner[a][0] + (corner[b][0] - corner[a][0]) * t;
+          acc[p * 4 + 1] += corner[a][1] + (corner[b][1] - corner[a][1]) * t;
+          acc[p * 4 + 2] += corner[a][2] + (corner[b][2] - corner[a][2]) * t;
+          acc[p * 4 + 3]++;
+        }
+        const cell = cellAt(i, j, k);
+        vid[cell] = pos.length / 3;
+        comp[cell] = code;
+        for (let p = 0; p < pieces; p++) {
+          const n = acc[p * 4 + 3];
+          pos.push(x0 + (i + acc[p * 4] / n) * h, y0 + (j + acc[p * 4 + 1] / n) * h, z0 + (k + acc[p * 4 + 2] / n) * h);
+        }
       }
+  // The vertex of the piece of a cell that the grid edge `e` (local index) crosses.
+  const vert = (i: number, j: number, k: number, e: number) => {
+    const c = cellAt(i, j, k);
+    return vid[c] < 0 ? -1 : vid[c] + ((comp[c] >> (2 * e)) & 3);
+  };
 
   const tris: number[] = [];
   const quad = (a: number, b: number, c: number, d: number, flip: boolean) => {
@@ -122,9 +183,9 @@ export function surfaceNetsMm(f: FieldMm, o: NetsOptions): TriMesh {
     for (let j = 1; j < ny - 1; j++)
       for (let i = 1; i < nx - 1; i++) {
         const s = field[at(i, j, k)] < 0;
-        if (i < nx - 1 && s !== field[at(i + 1, j, k)] < 0) quad(vid[cellAt(i, j - 1, k - 1)], vid[cellAt(i, j, k - 1)], vid[cellAt(i, j, k)], vid[cellAt(i, j - 1, k)], !s);
-        if (j < ny - 1 && s !== field[at(i, j + 1, k)] < 0) quad(vid[cellAt(i - 1, j, k - 1)], vid[cellAt(i - 1, j, k)], vid[cellAt(i, j, k)], vid[cellAt(i, j, k - 1)], !s);
-        if (k < nz - 1 && s !== field[at(i, j, k + 1)] < 0) quad(vid[cellAt(i - 1, j - 1, k)], vid[cellAt(i, j - 1, k)], vid[cellAt(i, j, k)], vid[cellAt(i - 1, j, k)], !s);
+        if (i < nx - 1 && s !== field[at(i + 1, j, k)] < 0) quad(vert(i, j - 1, k - 1, 3), vert(i, j, k - 1, 2), vert(i, j, k, 0), vert(i, j - 1, k, 1), !s);
+        if (j < ny - 1 && s !== field[at(i, j + 1, k)] < 0) quad(vert(i - 1, j, k - 1, 7), vert(i - 1, j, k, 5), vert(i, j, k, 4), vert(i, j, k - 1, 6), !s);
+        if (k < nz - 1 && s !== field[at(i, j, k + 1)] < 0) quad(vert(i - 1, j - 1, k, 11), vert(i, j - 1, k, 10), vert(i, j, k, 8), vert(i - 1, j, k, 9), !s);
       }
   const out = { pos: Float64Array.from(pos), tris: Uint32Array.from(tris) };
   project(f, out.pos, 3);
