@@ -78,11 +78,11 @@ mod specialize_tests {
 }
 
 mod bloom;
-#[cfg(feature = "shader-graph")]
-mod custom_post;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod bvh;
 mod clip;
+#[cfg(feature = "shader-graph")]
+mod custom_post;
 mod dof;
 #[cfg(any(feature = "text3d", feature = "motion-graphics"))]
 mod fill;

@@ -1215,10 +1215,7 @@ impl Renderer {
                 .custom_post
                 .targets(&self.gpu.device, &targets.hdr, sw, sh);
             #[cfg(feature = "shader-graph")]
-            let hdr_for_composite = custom_post
-                .as_ref()
-                .map(|c| &c.out)
-                .unwrap_or(&targets.hdr);
+            let hdr_for_composite = custom_post.as_ref().map(|c| &c.out).unwrap_or(&targets.hdr);
             #[cfg(not(feature = "shader-graph"))]
             let hdr_for_composite = &targets.hdr;
             let dof = dof_on.then(|| {
