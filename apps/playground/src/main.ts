@@ -1,4 +1,4 @@
-import { createPlayer, needsPhysics, needsSplats, type Player } from "@motion-sdk/core";
+import { createPlayer, needsOutdoor, needsPhysics, needsSplats, type Player } from "@motion-sdk/core";
 import { DEMO_BY_ID, DEMO_CATEGORIES, DEMOS, type DemoEntry } from "./demos";
 import { toPatches } from "./stream";
 
@@ -10,13 +10,20 @@ if (!DEMO_BY_ID.has(current)) current = "viral-x-loop";
 const getDemo = (id: string): DemoEntry => DEMO_BY_ID.get(id) ?? DEMOS[0];
 
 /**
- * The wasm bundle a demo needs: splat and physics scenes get their own opt-in
- * bundles, everything else the authoring one. A player keeps the bundle it
- * started with, so switching to a demo that needs another one reloads the page.
+ * The wasm bundle a demo needs: splat, outdoor and physics scenes get their
+ * own opt-in bundles; everything else the authoring one. A player keeps the
+ * bundle it started with, so switching to a demo that needs another one
+ * reloads the page.
  */
 const bundleKind = (demo: DemoEntry) => {
   const json = JSON.stringify(demo.scene);
-  return needsSplats(json) ? "splat" : needsPhysics(json) ? "physics" : "authoring";
+  return needsSplats(json)
+    ? "splat"
+    : needsOutdoor(json)
+      ? "outdoor"
+      : needsPhysics(json)
+        ? "physics"
+        : "authoring";
 };
 
 /** Exposed for the Playwright smoke test. */
