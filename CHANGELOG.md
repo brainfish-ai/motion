@@ -2,6 +2,14 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: outdoor worlds and world-taste demos
+
+- Terrain `valley` (wandering walls along Z) and `bowl` (a circular basin), scatter `min_y` / `max_y`, `blade` geometry, `hemisphere` lights, height fog (`fog.height` + `height_falloff`), and `environment.wind` / `mesh.wind` for grass cards. Optional; existing scenes are unchanged.
+- `@motion-sdk/scene/kits`: `ART`, `artLights`, `grassMesh` / `grassNodes`, `treeStand`.
+- Demos: `/demos/world-taste-valley` and `/demos/world-taste-meadow`, a modular TypeScript port of [world-taste](https://github.com/StarKnightt/world-taste) (MIT, Prasenjit Nayak). Procedural geometry only.
+
 ## 0.2.1 (2026-12-13)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.2.1 on npm. This release adds the GPT-6.3 Astra × Seven Wonders showcase to /demos, closer-up realism for native faces, and fixes since 0.2.0. New scene fields are optional, and the golden images and export frame signatures are unchanged. The new face shading is native only (`face` feature), so no browser bundle grew.

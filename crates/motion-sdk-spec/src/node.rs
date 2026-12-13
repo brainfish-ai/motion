@@ -354,6 +354,11 @@ pub struct Mesh {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub billboard: Option<Billboard>,
+    /// Bend this mesh in the global wind (`environment.wind`): grass blades,
+    /// trees, flags. Vertices with local y > 0 tip along +x/+z; the root
+    /// stays put. Off by default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wind: bool,
 }
 
 /// How a mesh turns to face the camera.
@@ -435,6 +440,20 @@ pub enum Geometry {
         /// Sides around the axis (3..=64). Use 5-8 for thin stems and
         /// scattered copies: far fewer triangles.
         #[serde(default = "lathe_segments", skip_serializing_if = "is_lathe_segments")]
+        segments: u32,
+    },
+    /// A vertical card standing on y = 0, tapered to a point at the tip:
+    /// grass blades, leaf cards. Face +z; pair with `double_sided` and
+    /// `mesh.wind`.
+    Blade {
+        /// Root width in metres (tapers to a point at the tip).
+        #[serde(default = "blade_width")]
+        width: f32,
+        /// Height in metres.
+        #[serde(default = "one")]
+        height: f32,
+        /// Cross-sections from root to tip (1..=16).
+        #[serde(default = "blade_segments", skip_serializing_if = "is_blade_segments")]
         segments: u32,
     },
     Capsule {
@@ -686,6 +705,15 @@ fn is_lathe_segments(n: &u32) -> bool {
 }
 fn segments() -> u32 {
     48
+}
+fn blade_width() -> f32 {
+    0.08
+}
+fn blade_segments() -> u32 {
+    4
+}
+fn is_blade_segments(n: &u32) -> bool {
+    *n == 4
 }
 
 /// A rectangular (optionally rounded) 2D clip region.
@@ -972,5 +1000,20 @@ mod tests {
             serde_json::from_str(r#"{"particles":{"preset":"sparkles","emitter":"point"}}"#)
                 .unwrap();
         assert_eq!(n.particles.unwrap().emitter, Emitter::Point);
+    }
+
+    #[test]
+    fn blade_and_wind_round_trip() {
+        let n: Node = serde_json::from_str(
+            r#"{"mesh":{"geometry":{"blade":{"width":0.08,"height":1.2}},"wind":true}}"#,
+        )
+        .unwrap();
+        let m = n.mesh.unwrap();
+        assert!(m.wind);
+        assert!(matches!(
+            m.geometry,
+            Geometry::Blade { width, height, segments: 4 }
+                if (width - 0.08).abs() < 1e-6 && (height - 1.2).abs() < 1e-6
+        ));
     }
 }

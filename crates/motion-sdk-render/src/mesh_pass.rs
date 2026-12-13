@@ -84,6 +84,8 @@ pub(crate) struct FrameRaw {
     /// Open water's rim (see [`OPEN_WATER`]): centre x, z and the plane's
     /// x axis in xz; then 1 / half width, 1 / half depth, on, _.
     pub rim: [[f32; 4]; 2],
+    /// Wind amount, wind speed, fog height, fog height falloff.
+    pub aux: [f32; 4],
 }
 
 /// Water planes at least this wide (world units) are open water: their rim
@@ -3751,11 +3753,13 @@ impl MeshPass {
             }
             // Flags: 1 casts, 2 receives, 4 hard-edged box (outlines push
             // corners out along the box axes so they stay closed), 8
-            // billboard (+16 cylindrical; mesh.wgsl turns it to the camera).
+            // billboard (+16 cylindrical; mesh.wgsl turns it to the camera),
+            // 32 vertex wind (`mesh.wind`).
             #[allow(unused_mut)]
             let mut shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
                 + 2.0 * f32::from(u8::from(mesh.receive_shadows))
-                + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
+                + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })))
+                + 32.0 * f32::from(u8::from(mesh.wind));
             #[cfg(feature = "billboard")]
             {
                 use motion_sdk_spec::Billboard;
@@ -4157,6 +4161,21 @@ impl MeshPass {
                     );
                     n += 1;
                 }
+                Light::Hemisphere {
+                    sky,
+                    ground,
+                    intensity,
+                } => {
+                    let s = working(sky, legacy);
+                    let g = working(ground, legacy);
+                    self.frame.lights[n] = LightRaw {
+                        pos_type: [0.0, 0.0, 0.0, 4.0],
+                        dir_range: [g[0] * intensity, g[1] * intensity, g[2] * intensity, 0.0],
+                        color: [s[0] * intensity, s[1] * intensity, s[2] * intensity, 0.0],
+                        cone: [0.0; 4],
+                    };
+                    n += 1;
+                }
             }
         }
         let env = &scene.environment;
@@ -4198,6 +4217,13 @@ impl MeshPass {
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
+        let wind = env.wind.as_ref();
+        self.frame.aux = [
+            wind.map_or(0.0, |w| w.amount),
+            wind.map_or(1.1, |w| w.speed),
+            env.fog.as_ref().and_then(|f| f.height).unwrap_or(0.0),
+            env.fog.as_ref().map_or(0.0, |f| f.height_falloff),
+        ];
     }
 
     /// Nearest interactive, visible mesh node hit by the ray (bounding-sphere

@@ -82,6 +82,13 @@ pub struct Terrain {
     /// the horizon.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flat: Option<FlatArea>,
+    /// Raises walls away from a wandering centreline along Z: a river valley
+    /// or mountain pass. Applied after noise and `flat`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub valley: Option<TerrainValley>,
+    /// Lowers a circular basin: a lake bowl, a crater. Applied last.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bowl: Option<TerrainBowl>,
     pub seed: u32,
 }
 
@@ -95,6 +102,8 @@ impl Default for Terrain {
             octaves: 5,
             ridged: false,
             flat: None,
+            valley: None,
+            bowl: None,
             seed: 0,
         }
     }
@@ -110,6 +119,47 @@ pub struct FlatArea {
     pub radius: f32,
     #[serde(default = "ten")]
     pub falloff: f32,
+}
+
+/// Valley walls along Z in a [`Terrain`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainValley {
+    /// Floor half-width in metres: ground stays at the noise height this far
+    /// from the wandering centreline.
+    pub width: f32,
+    /// Extra height of the walls at full rise, in metres.
+    pub walls: f32,
+    /// Distance past `width` over which walls reach `walls` (metres).
+    pub rise: f32,
+    /// How far the centreline wanders left/right along Z (metres).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wander: f32,
+}
+
+/// A circular basin cut into a [`Terrain`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainBowl {
+    /// Centre `[x, z]` in the terrain's local space.
+    #[serde(default)]
+    pub center: [f32; 2],
+    /// Basin radius in metres.
+    pub radius: f32,
+    /// How far the floor drops at the centre, in metres.
+    pub depth: f32,
+    /// Distance past `radius` over which the bowl fades (metres).
+    #[serde(default = "ten")]
+    pub falloff: f32,
+}
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
+fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0).max(1e-6)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 fn ten() -> f32 {
@@ -130,8 +180,22 @@ impl Terrain {
         let mut h = n * self.height;
         if let Some(f) = &self.flat {
             let d = ((x - f.center[0]).powi(2) + (z - f.center[1]).powi(2)).sqrt();
-            let t = ((d - f.radius) / f.falloff.max(1e-3)).clamp(0.0, 1.0);
-            h *= t * t * (3.0 - 2.0 * t);
+            h *= smoothstep(f.radius, f.radius + f.falloff.max(1e-3), d);
+        }
+        if let Some(v) = &self.valley {
+            let wave = (v.width + v.rise).max(20.0) * 4.0;
+            let mid = if v.wander.abs() > 0.0 {
+                (fbm(z / wave, 0.37, 2, self.seed.wrapping_add(17)) - 0.5) * 2.0 * v.wander
+            } else {
+                0.0
+            };
+            let across = (x - mid).abs();
+            h += smoothstep(v.width, v.width + v.rise.max(1e-3), across) * v.walls;
+        }
+        if let Some(b) = &self.bowl {
+            let d = ((x - b.center[0]).powi(2) + (z - b.center[1]).powi(2)).sqrt();
+            let t = 1.0 - smoothstep(b.radius, b.radius + b.falloff.max(1e-3), d);
+            h -= t * b.depth;
         }
         h
     }
@@ -190,5 +254,32 @@ mod tests {
             .map(|i| t.height_at(-40.0, i as f32 * 2.0 - 40.0))
             .sum();
         assert!(outside > 10.0, "{outside}");
+    }
+
+    #[test]
+    fn valley_walls_rise_away_from_the_floor_and_a_bowl_cuts_a_lake() {
+        let t = Terrain {
+            height: 0.0,
+            valley: Some(TerrainValley {
+                width: 20.0,
+                walls: 40.0,
+                rise: 30.0,
+                wander: 0.0,
+            }),
+            bowl: Some(TerrainBowl {
+                center: [0.0, 10.0],
+                radius: 8.0,
+                depth: 6.0,
+                falloff: 4.0,
+            }),
+            ..Terrain::default()
+        };
+        assert!((t.height_at(0.0, 80.0)).abs() < 1e-4, "floor stays low");
+        assert!((t.height_at(50.0, 80.0) - 40.0).abs() < 1e-3, "full wall");
+        let mid = t.height_at(35.0, 80.0);
+        assert!(mid > 5.0 && mid < 40.0, "{mid}");
+        assert!((t.height_at(0.0, 10.0) + 6.0).abs() < 1e-3, "bowl floor");
+        assert!(t.height_at(0.0, 10.0) < t.height_at(0.0, 80.0));
+        assert_eq!(t.height_at(12.0, 10.0), t.height_at(12.0, 10.0));
     }
 }

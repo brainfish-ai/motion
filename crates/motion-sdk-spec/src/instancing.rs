@@ -286,6 +286,12 @@ pub struct TerrainScatter {
     /// Random per-copy tint, picked from this list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colors: Vec<Color>,
+    /// Skip spots whose terrain height is below this (keep grass above a lake).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_y: Option<f32>,
+    /// Skip spots whose terrain height is above this (tree line, snow cap).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_y: Option<f32>,
     /// Overrides the scene seed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
@@ -346,6 +352,10 @@ impl TerrainScatter {
             if n[1] < min_up {
                 continue;
             }
+            let y = t.height_at(x, z);
+            if self.min_y.is_some_and(|m| y < m) || self.max_y.is_some_and(|m| y > m) {
+                continue;
+            }
             let s = self.scale[0] + (self.scale[1] - self.scale[0]) * s01;
             let sy = s * (1.0 + (sq * 2.0 - 1.0) * self.squash.clamp(0.0, 1.0));
             let mut rot = [
@@ -359,7 +369,7 @@ impl TerrainScatter {
                 rot[2] -= n[0].atan2(n[1]).to_degrees();
             }
             out.push(Instance {
-                position: [x, t.height_at(x, z) - self.sink, z],
+                position: [x, y - self.sink, z],
                 rotation: rot,
                 scale: [s, sy, s],
                 color: (!self.colors.is_empty()).then(|| {
@@ -518,6 +528,30 @@ mod tests {
         // Unknown terrain: flat ground.
         inst.expand_into(1, &mut b);
         assert!(b.iter().all(|i| (i.position[1] + 0.1).abs() < 1e-6));
+    }
+
+    #[test]
+    fn terrain_scatter_min_y_skips_the_bowl() {
+        let t = Terrain {
+            height: 0.0,
+            bowl: Some(crate::TerrainBowl {
+                center: [0.0, 0.0],
+                radius: 8.0,
+                depth: 4.0,
+                falloff: 2.0,
+            }),
+            ..Terrain::default()
+        };
+        let inst: Instances = serde_json::from_str(
+            r#"{"on_terrain":{"terrain":"ground","count":80,"min_y":-0.5,"area":[30,30]}}"#,
+        )
+        .unwrap();
+        let mut a = Vec::new();
+        inst.expand_with(3, |id| (id == "ground").then_some(&t), &mut a);
+        assert!(!a.is_empty());
+        for i in &a {
+            assert!(i.position[1] >= -0.5 - 1e-5, "{}", i.position[1]);
+        }
     }
 
     #[test]

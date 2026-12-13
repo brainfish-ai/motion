@@ -152,6 +152,11 @@ pub fn build(g: &Geometry) -> MeshData {
             height,
             segments,
         } => lathe(&mut m, radius, 0.0, height, segments, true),
+        Geometry::Blade {
+            width,
+            height,
+            segments,
+        } => blade(&mut m, width, height, segments),
         Geometry::Capsule { radius, length } => {
             let half = length / 2.0;
             // One continuous surface: top hemisphere, cylinder, bottom
@@ -240,6 +245,25 @@ pub fn build(g: &Geometry) -> MeshData {
         _ => {}
     }
     m.finish()
+}
+
+/// A tapered card standing on y = 0, facing +z, origin at the root.
+fn blade(m: &mut MeshData, width: f32, height: f32, segments: u32) {
+    let rows = segments.clamp(1, 16);
+    let n = Vec3::Z;
+    let base = m.vertices.len() as u32;
+    for r in 0..=rows {
+        let v = r as f32 / rows as f32;
+        let w = width * 0.5 * (1.0 - v * 0.92);
+        let y = v * height;
+        m.push(Vec3::new(-w, y, 0.0), n, [0.0, v]);
+        m.push(Vec3::new(w, y, 0.0), n, [1.0, v]);
+    }
+    for r in 0..rows {
+        let a = base + r * 2;
+        m.indices
+            .extend_from_slice(&[a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+    }
 }
 
 fn lathe(m: &mut MeshData, r_bottom: f32, r_top: f32, height: f32, segments: u32, caps: bool) {
@@ -391,6 +415,8 @@ mod tests {
             r#"{"icosahedron":{"detail":3}}"#,
             r#"{"terrain":{"resolution":16}}"#,
             r#"{"cone":{"segments":5}}"#,
+            r#"{"blade":{}}"#,
+            r#"{"blade":{"width":0.12,"height":1.4,"segments":6}}"#,
             r#"{"terrain":{"resolution":16,"ridged":true,"height":30,"flat":{"radius":20}}}"#,
         ]
         .iter()
@@ -455,6 +481,29 @@ mod tests {
             let [x, y, z] = v.position;
             assert!((y - t.height_at(x, z)).abs() < 1e-6);
         }
+    }
+
+    #[test]
+    fn blade_stands_on_y_zero_and_tapers() {
+        let m = build(
+            &serde_json::from_str(r#"{"blade":{"width":0.2,"height":2,"segments":4}}"#).unwrap(),
+        );
+        let ys: Vec<f32> = m.vertices.iter().map(|v| v.position[1]).collect();
+        assert!((ys.iter().cloned().fold(f32::MAX, f32::min)).abs() < 1e-6);
+        assert!((ys.iter().cloned().fold(0.0, f32::max) - 2.0).abs() < 1e-5);
+        let tip = m
+            .vertices
+            .iter()
+            .filter(|v| (v.position[1] - 2.0).abs() < 1e-5)
+            .map(|v| v.position[0].abs())
+            .fold(0.0_f32, f32::max);
+        let root = m
+            .vertices
+            .iter()
+            .filter(|v| v.position[1].abs() < 1e-5)
+            .map(|v| v.position[0].abs())
+            .fold(0.0_f32, f32::max);
+        assert!(tip < root * 0.2, "tip {tip} root {root}");
     }
 
     #[test]

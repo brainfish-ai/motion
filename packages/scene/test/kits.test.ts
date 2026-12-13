@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { box, detailTexture, gltfNodes, quat, readGltf, skinWeights, toGlb, toMesh } from "../src/model/index.ts";
-import { humanoid, partNodes, partSplatMesh, poses, sedan, withUv } from "../src/kits/index.ts";
+import { ART, artLights, grassMesh, humanoid, partNodes, partSplatMesh, poses, sedan, sunDirection, treeStand, withUv } from "../src/kits/index.ts";
 
 const bytesOf = (uri: string) => new Uint8Array(Buffer.from(uri.split(",")[1], "base64"));
 
@@ -223,4 +223,26 @@ test("the humanoid kit stands at the requested height, seated is lower", () => {
   assert.ok(top(standing.parts) > 1.5 && top(standing.parts) < 1.8, `${top(standing.parts)}`);
   assert.ok(top(seated.parts) < top(standing.parts) - 0.3);
   assert.ok(standing.parts.some((p) => p.role === "skin") && standing.parts.some((p) => p.role === "top"));
+});
+
+test("world-taste kits: sun direction, grass blades and tree stands", () => {
+  const d = sunDirection(0, 0);
+  assert.ok(Math.abs(d[0]) < 1e-6 && Math.abs(d[1]) < 1e-6 && d[2] < -0.99);
+  const noon = sunDirection(90, 0);
+  assert.ok(noon[1] < -0.99);
+  const lit = artLights(ART.mountainValleyRide, 12);
+  assert.equal("directional" in lit.lights.sun, true);
+  assert.equal("hemisphere" in lit.lights.fill, true);
+  const g = grassMesh({ terrain: "ground", count: 12, minY: -1 });
+  assert.deepEqual(g.geometry, { blade: { width: 0.07, height: 1, segments: 4 } });
+  assert.equal(g.wind, true);
+  const scatter = g.instances && "on_terrain" in g.instances ? g.instances.on_terrain : undefined;
+  assert.equal(scatter?.min_y, -1);
+  const pine = treeStand("pine", { terrain: "ground", species: "pine", count: 8, seed: 3, wind: true });
+  assert.ok(pine.nodes.pine_trunk.mesh && pine.nodes.pine_crown.mesh);
+  assert.equal(pine.nodes.pine_trunk.parent, "ground");
+  assert.equal(pine.nodes.pine_crown.mesh?.wind, true);
+  const crown = pine.nodes.pine_crown.mesh?.instances;
+  const placed = crown && "on_terrain" in crown ? crown.on_terrain : undefined;
+  assert.equal(placed?.align, false);
 });

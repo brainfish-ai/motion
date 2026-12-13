@@ -30,6 +30,7 @@ struct Frame {
     cascade_texel: vec4<f32>,        // world size of a shadow texel per cascade
     sky: array<vec4<f32>, 5>,        // sky env: zenith, horizon, ground, sun dir + glow, sun colour
     rim: array<vec4<f32>, 2>,        // open water: centre xz, x axis xz; 1/half size, on
+    aux: vec4<f32>,                  // wind amount, wind speed, fog height, fog height falloff
 };
 
 struct Material {
@@ -237,6 +238,20 @@ fn inst_model(v: VsIn) -> mat4x4<f32> {
     return mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
 }
 
+// Flag 32: bend vertices with local y > 0 in the global wind (grass, cards).
+fn wind_pos(v: VsIn) -> vec3<f32> {
+    var p = v.position;
+    if ((u32(v.params.w + 0.5) & 32u) != 0u && frame.aux.x > 0.0) {
+        let t = frame.cam_pos.w * frame.aux.y;
+        let y = max(p.y, 0.0);
+        let ph = t + v.m3.x * 0.17 + v.m3.z * 0.13;
+        let bend = frame.aux.x * y * y * (0.55 + 0.45 * sin(ph));
+        p.x = p.x + bend;
+        p.z = p.z + bend * 0.45;
+    }
+    return p;
+}
+
 @vertex
 fn vs_mesh(v: VsIn) -> VsOut {
     let model = inst_model(v);
@@ -247,7 +262,7 @@ fn vs_mesh(v: VsIn) -> VsOut {
     }
     /*#endif*/
     // #endif
-    let world = model * vec4<f32>(v.position, 1.0);
+    let world = model * vec4<f32>(wind_pos(v), 1.0);
     // Inverse-transpose for TRS without shear: divide by squared axis scale.
     let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
     let n = mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
@@ -325,7 +340,7 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
     }
     /*#endif*/
     // #endif
-    return frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
+    return frame.shadow_mat * inst_model(v) * vec4<f32>(wind_pos(v), 1.0);
 }
 
 // Cut-out shadows (`alpha_cutoff`): depth only, with the material's holes.
@@ -340,7 +355,7 @@ fn vs_shadow_mask(v: VsIn) -> ShadowCut {
     var out: ShadowCut;
     out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     if ((u32(v.params.w + 0.5) & 1u) != 0u) {
-        out.clip = frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
+        out.clip = frame.shadow_mat * inst_model(v) * vec4<f32>(wind_pos(v), 1.0);
     }
     out.uv = v.uv;
     out.params = vec4<f32>(v.params.x, v.tint.a, 0.0, 0.0);
@@ -528,7 +543,11 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     let dist = length(frame.cam_pos.xyz - world_pos);
     // Squared exponential (like three.js FogExp2), starting at the
     // camera's focus distance (fog_color.w): crisp subject, soft horizon.
-    let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
+    var density = frame.env.z;
+    if (frame.aux.w > 0.0) {
+        density = density * (1.0 - smoothstep(frame.aux.z, frame.aux.z + frame.aux.w, world_pos.y));
+    }
+    let fd = density * max(dist - frame.fog_color.w, 0.0);
     let fog = 1.0 - exp(-fd * fd);
     return mix(premul, frame.fog_color.rgb * alpha, fog);
     /*#else*/
@@ -750,6 +769,11 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     var direct = vec3<f32>(0.0);
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
+        if (i32(li.pos_type.w + 0.5) == 4) {
+            let hemi = mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5);
+            direct = direct + base / PI * hemi * frame.env.w;
+            continue;
+        }
         let la = light_at(li, in.world_pos);
         var k = max(dot(n, la.xyz), 0.0) * la.w;
         /*#if shadow*/
@@ -1020,6 +1044,11 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#endif*/
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
+        if (i32(li.pos_type.w + 0.5) == 4) {
+            let hemi = mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5);
+            direct = direct + diffuse_color / PI * hemi * light_scale;
+            continue;
+        }
         let la = light_at(li, in.world_pos);
         let l = la.xyz;
         var atten = la.w;

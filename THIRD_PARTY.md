@@ -56,6 +56,37 @@ No code is copied verbatim. three.js is under the MIT License:
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 > THE SOFTWARE.
 
+## world-taste
+
+The world-taste valley and meadow demos (`examples/ts/world-taste-*.ts`,
+`examples/ts/world-taste/`) and the outdoor kits in `@motion-sdk/scene/kits`
+(`ART`, `artLights`, `grassMesh`, `treeStand`) port the look of
+[world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit Nayak.
+No code or assets are copied; geometry, lighting and scatter are rewritten
+against Motion SDK. world-taste is under the MIT License:
+
+> MIT License
+>
+> Copyright (c) 2026 Prasenjit Nayak
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## Assets
 
 - **Littlest Tokyo** by [Glen Fox](https://artstation.com/artwork/1AGwX),

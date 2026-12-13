@@ -2242,6 +2242,7 @@ mod expand {
                 instances: None,
                 skin: None,
                 billboard: None,
+                wind: false,
             });
             self.d.nodes.push((id.to_string(), node));
         }

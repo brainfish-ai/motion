@@ -35,6 +35,12 @@ import svgPainterCode from "../../../examples/ts/svg-painter.ts?raw";
 import cityBlockScene from "../../../examples/ts/city-block";
 import cityBlockCode from "../../../examples/ts/city-block.ts?raw";
 
+import worldTasteValleyScene from "../../../examples/ts/world-taste-valley";
+import worldTasteValleyCode from "../../../examples/ts/world-taste-valley.ts?raw";
+
+import worldTasteMeadowScene from "../../../examples/ts/world-taste-meadow";
+import worldTasteMeadowCode from "../../../examples/ts/world-taste-meadow.ts?raw";
+
 import orbitalBoosterScene from "../../../examples/ts/orbital-booster";
 import orbitalBoosterCode from "../../../examples/ts/orbital-booster.ts?raw";
 
@@ -153,6 +159,22 @@ export const DEMOS: readonly DemoEntry[] = [
     splatCornerCode,
   ),
   demo("city-block", "City block", "Characters & Worlds", "examples/ts/city-block.ts", cityBlockScene, cityBlockCode),
+  demo(
+    "world-taste-valley",
+    "World taste: the valley",
+    "Characters & Worlds",
+    "examples/ts/world-taste-valley.ts",
+    worldTasteValleyScene,
+    worldTasteValleyCode,
+  ),
+  demo(
+    "world-taste-meadow",
+    "World taste: meadow lake",
+    "Characters & Worlds",
+    "examples/ts/world-taste-meadow.ts",
+    worldTasteMeadowScene,
+    worldTasteMeadowCode,
+  ),
 ];
 
 export const DEMO_BY_ID: ReadonlyMap<string, DemoEntry> = new Map(DEMOS.map((d) => [d.id, d]));

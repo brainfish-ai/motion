@@ -341,6 +341,7 @@ fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
                     instances,
                     skin: None,
                     billboard: None,
+                    wind: false,
                 },
             );
             node.transform.rotation = [-90.0, 0.0, 0.0];
@@ -361,6 +362,7 @@ fn contact(scene: &mut Scene, id: &str, n: &Node, c: &ContactShadow) {
                 instances: own.cloned(),
                 skin: None,
                 billboard: None,
+                wind: false,
             },
         ),
     };
@@ -420,6 +422,7 @@ fn extent(g: &Geometry, at: Vec3, scale: Vec3) -> ([f32; 3], [f32; 3]) {
         Geometry::Cylinder { radius, height, .. } | Geometry::Cone { radius, height, .. } => {
             [*radius, height * 0.5, *radius]
         }
+        Geometry::Blade { width, height, .. } => [*width * 0.5, *height * 0.5, 0.0],
         Geometry::Capsule { radius, length } => [*radius, length * 0.5 + radius, *radius],
         Geometry::Torus { radius, tube } | Geometry::TorusKnot { radius, tube, .. } => {
             [radius + tube, radius + tube, *tube]
@@ -534,6 +537,7 @@ fn dome(scene: &mut Scene, id: &str, d: &Dome) {
             instances: None,
             skin: None,
             billboard: None,
+            wind: false,
         },
     );
     place(&mut scene.nodes, &format!("{id}#dome"), node);

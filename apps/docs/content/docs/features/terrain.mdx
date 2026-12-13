@@ -1,6 +1,6 @@
 ---
 title: Terrain
-description: Seeded heightfields for ground, hills and mountains, with flat areas for lots and roads.
+description: Seeded heightfields for ground, hills and mountains, with flat lots, valley walls and lake bowls.
 ---
 
 `{"terrain": {...}}` is a geometry: a seeded noise heightfield. Put a surface material on it.
@@ -13,6 +13,8 @@ description: Seeded heightfields for ground, hills and mountains, with flat area
 - `height` and `scale`: how tall the features are and how wide.
 - `octaves`: detail. `ridged: true` makes sharp mountain crests.
 - `flat`: a level region with a `center`, `radius` and `falloff`, for a parking lot, a road or a stage.
+- `valley`: walls that rise away from a wandering centreline along Z (`width`, `walls`, `rise`, `wander`).
+- `bowl`: a circular basin (`center`, `radius`, `depth`, `falloff`) for a lake or crater. Applied last, so scatter `on_terrain` sits in the same bowl.
 - `resolution`: grid vertices per side.
 
 ## Mountains on the Horizon
@@ -23,3 +25,5 @@ Use a second, larger terrain far away with `ridged: true`, a big `height`, and a
 
 <SchemaTable def="Terrain" />
 <SchemaTable def="FlatArea" />
+<SchemaTable def="TerrainValley" />
+<SchemaTable def="TerrainBowl" />

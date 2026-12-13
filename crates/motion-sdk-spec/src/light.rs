@@ -167,6 +167,19 @@ pub enum Light {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
     },
+    /// Sky/ground fill (three.js `HemisphereLight`): upward faces take
+    /// `sky`, downward faces take `ground`, mixed by the world normal.
+    Hemisphere {
+        /// Colour from above (upward-facing surfaces).
+        #[serde(default = "hemi_sky")]
+        sky: Color,
+        /// Colour from below (downward-facing surfaces).
+        #[serde(default = "hemi_ground")]
+        ground: Color,
+        /// Scales both `sky` and `ground`.
+        #[serde(default = "hemi_intensity")]
+        intensity: f32,
+    },
 }
 
 fn white() -> Color {
@@ -184,6 +197,15 @@ fn spot_angle() -> f32 {
 fn down_forward() -> Vec3 {
     [-0.4, -1.0, -0.6]
 }
+fn hemi_sky() -> Color {
+    Color::from_rgb8(0xa3, 0xc3, 0xe6)
+}
+fn hemi_ground() -> Color {
+    Color::from_rgb8(0x6b, 0x5a, 0x3a)
+}
+fn hemi_intensity() -> f32 {
+    0.55
+}
 
 impl Light {
     pub fn intensity(&self) -> f32 {
@@ -191,7 +213,8 @@ impl Light {
             Light::Ambient { intensity, .. }
             | Light::Directional { intensity, .. }
             | Light::Point { intensity, .. }
-            | Light::Spot { intensity, .. } => *intensity,
+            | Light::Spot { intensity, .. }
+            | Light::Hemisphere { intensity, .. } => *intensity,
         }
     }
 
@@ -200,7 +223,8 @@ impl Light {
             Light::Ambient { intensity, .. }
             | Light::Directional { intensity, .. }
             | Light::Point { intensity, .. }
-            | Light::Spot { intensity, .. } => *intensity *= k,
+            | Light::Spot { intensity, .. }
+            | Light::Hemisphere { intensity, .. } => *intensity *= k,
         }
         self
     }
@@ -292,6 +316,9 @@ pub struct Environment {
     /// a golden-hour sky.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sky: Option<Sky>,
+    /// Global wind that bends meshes with `mesh.wind`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wind: Option<Wind>,
 }
 
 impl Default for Environment {
@@ -301,6 +328,37 @@ impl Default for Environment {
             fog: None,
             reflections: EnvironmentMap::Studio,
             sky: None,
+            wind: None,
+        }
+    }
+}
+
+/// Global wind for `mesh.wind` blades and cards.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Wind {
+    /// How far a metre-tall blade tips at the top (metres). Default 0.35.
+    #[serde(default = "wind_amount")]
+    #[schemars(range(min = 0.0, max = 4.0))]
+    pub amount: f32,
+    /// Oscillation rate (cycles per second). Default 1.1.
+    #[serde(default = "wind_speed")]
+    #[schemars(range(min = 0.0, max = 8.0))]
+    pub speed: f32,
+}
+
+fn wind_amount() -> f32 {
+    0.35
+}
+fn wind_speed() -> f32 {
+    1.1
+}
+
+impl Default for Wind {
+    fn default() -> Self {
+        Self {
+            amount: 0.35,
+            speed: 1.1,
         }
     }
 }
@@ -520,6 +578,15 @@ pub struct Fog {
     #[serde(default, skip_serializing_if = "is_zero")]
     #[schemars(range(min = 0.0, max = 10.0))]
     pub scatter: f32,
+    /// World y where height fog is at full `density`. It fades out over
+    /// `height_falloff` metres above (valley mist). Omit for uniform
+    /// distance fog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f32>,
+    /// Metres above `height` over which valley fog fades. 0 (default) is off.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 500.0))]
+    pub height_falloff: f32,
 }
 
 /// Built-in environment maps (no external assets, fully deterministic).
@@ -829,6 +896,26 @@ mod tests {
         assert!((d[0] - 1.0).abs() < 1e-5 && d[1].abs() < 1e-5 && d[2].abs() < 1e-5);
         let back: Background = serde_json::from_str(&serde_json::to_string(&b).unwrap()).unwrap();
         assert_eq!(back, b);
+    }
+
+    #[test]
+    fn hemisphere_and_height_fog_round_trip() {
+        let l: Light = serde_json::from_str(
+            r##"{"hemisphere":{"sky":"#a3c3e6","ground":"#6b5a3a","intensity":0.55}}"##,
+        )
+        .unwrap();
+        assert!(
+            matches!(l, Light::Hemisphere { intensity, .. } if (intensity - 0.55).abs() < 1e-6)
+        );
+        assert!((l.intensity() - 0.55).abs() < 1e-6);
+        let e: Environment = serde_json::from_str(
+            r##"{"fog":{"density":0.004,"height":-8,"height_falloff":22},"wind":{"amount":0.3,"speed":1.1}}"##,
+        )
+        .unwrap();
+        let fog = e.fog.unwrap();
+        assert_eq!(fog.height, Some(-8.0));
+        assert!((fog.height_falloff - 22.0).abs() < 1e-6);
+        assert_eq!(e.wind.unwrap().amount, 0.3);
     }
 
     #[test]
