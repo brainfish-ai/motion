@@ -1085,9 +1085,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         n = normalize(mix(n, gn, 0.9 * w));
     }
 // #endif
+    // #if outdoor
     // Writable transmission target for custom_shader.transmission (`sg_t=`).
     var sg_t = mat.pbr.z;
-    // #if outdoor
     // #if shader-graph
     /*CS_FRAG*/
     // #endif
@@ -1100,7 +1100,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     // #if outdoor
     let transmission = select(clamp(sg_t, 0.0, 1.0), 0.0, mat.pbr.z <= 0.001);
     // #else
-    let transmission = clamp(sg_t, 0.0, 1.0);
+    let transmission = clamp(mat.pbr.z, 0.0, 1.0);
     // #endif
     let ior = max(mat.pbr.w, 1.0);
     let clearcoat = clamp(mat.extra.x, 0.0, 1.0);
@@ -1270,7 +1270,11 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         // Fresnel-weighted mirror image of the scene above (the mirrored pass
         // is flipped in x), rippled by the waves.
         let fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        // #if outdoor
         var refl = env_radiance(vec3<f32>(r.x, max(r.y, 0.002), r.z), rough) * env_k;
+        // #else
+        var refl = env_radiance(r, rough) * env_k;
+        // #endif
         if (frame.water.z > 0.5 && frame.water.z < 1.5) {
             var uv = in.clip.xy * frame.water.xy;
             uv.x = 1.0 - uv.x;
