@@ -2,6 +2,32 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.2.1 (2026-12-13)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.2.1 on npm. This release adds the GPT-6.3 Astra × Seven Wonders showcase to /demos, closer-up realism for native faces, and fixes since 0.2.0. New scene fields are optional, and the golden images and export frame signatures are unchanged. The new face shading is native only (`face` feature), so no browser bundle grew.
+
+### Added: GPT-6.3 Astra × Seven Wonders demo (#217)
+
+- `/demos/gpt-63-astra`: a 20 s, 1080p film written end to end by `openai/gpt-6.3-astra` through the Vercel AI Gateway and rendered natively by Motion SDK: 609 nodes, 466 animation tracks, 14 shots, validating with zero issues. Its source is public in `examples/gpt-63-astra/`. It opens the Showcase and is the default stage on /demos.
+- Demos with a `video` field play a committed MP4 with a poster, a link to their source folder and a short list of facts, instead of loading the engine.
+
+### Added: digital-human realism (#200, #202, #211, #213, #216)
+
+- A realistic talking head with a lip sync evaluation, phoneme-timed mouths with dominance coarticulation, and a speech-driven head, eyes and brows.
+- Skin materials (pre-integrated scattering, pores, wet lips, wrinkles), strand hair and fibre shading, refractive eyes with catchlights and sclera scattering, cavities, skin zones and corrective shapes.
+
+### Added: asset library materials and the /assets page (#208, #209)
+
+- 41 photoreal Nano Banana 3 library materials. Library assets use them and look more realistic, so scenes that place assets by id render differently. motionsdk.dev has a searchable `/assets` page.
+
+### Fixed
+
+- `motion-sdk film lint` loads an example film's site-absolute models and textures, so film baselines measure the film as drawn (#214).
+- Film staging gives generated materials, textures and lights valid, unique ids (#204).
+- Eye, tear and groom values exactly on their bounds validate (compared in f32).
+- Skin materials are driven before the GPU skinning pass, and other materials beside skin keep their normal maps and two-sided facing.
+- The jaw crossfades under dominance mixing, and the mouth rests in aligner gaps.
+
 ## 0.2.0 (2026-12-10)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.2.0 on npm. A minor release: it adds a reusable asset library, shader node materials, film finishing tools, performing faces, animated characters and an offline path tracer. New scene fields are optional. The heavy native features (film, faces and lip sync, path tracing, glTF materials) stay out of the browser player and XR bundles.
