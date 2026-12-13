@@ -1,6 +1,6 @@
 // Skin weights for the 25 joints. Each vertex finds where it sits along the chains of bones (the
 // metacarpal, then each phalanx) of the digits it is near, splits between the two bones of a joint
-// over a band about a joint's half-width wide (so the knuckle rounds over instead of folding), blends
+// over a band about three quarters of a joint's width (so the knuckle rounds over instead of folding), blends
 // between neighbouring fingers at the webs and across the palm, hands the thumb's ball to the thumb
 // and the wrist to the forearm, then a few smoothing passes over the surface even it all out.
 import type { V3 } from "../../model/vec.ts";
@@ -33,7 +33,7 @@ function chains(shape: HandShape): Record<DigitName, Chain> {
     const at = [-Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2])];
     for (let i = 1; i < pts.length; i++) at.push(i === 1 ? 0 : at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
     const bone = dg.names.slice(0, -1).map(J);
-    const band = at.slice(1, -1).map((t, i) => (i === 0 ? (name === "thumb" ? 6.5 : 7.5) : 0.55 * sectionAt(dg.sections, t)[0]));
+    const band = at.slice(1, -1).map((t, i) => (i === 0 ? (name === "thumb" ? 8 : 9.5) : 0.75 * sectionAt(dg.sections, t)[0]));
     out[name] = { pts, at, bone, band };
   }
   return out;
@@ -78,7 +78,7 @@ function along(c: Chain, t: number, out: Float64Array, k: number): void {
   }
 }
 
-export function handWeights(shape: HandShape, pos: Float64Array, adjacency: Int32Array[], smoothing = 4): SkinData {
+export function handWeights(shape: HandShape, pos: Float64Array, adjacency: Int32Array[], smoothing = 7): SkinData {
   const n = pos.length / 3;
   const NJ = HAND_JOINTS.length;
   const ch = chains(shape);
@@ -98,11 +98,14 @@ export function handWeights(shape: HandShape, pos: Float64Array, adjacency: Int3
     const mu = hits.map(([t, d]) => Math.exp(-(d - dmin) / (9 + (1.6 - 9) * sstep(-4, 8, t))));
     const sum = mu.reduce((a, b) => a + b, 0);
     const kt = shape.thumbMix(x, y, z);
-    fingers.forEach((f, i) => along(ch[f], hits[i][0], tmp, ((1 - kt) * mu[i]) / sum));
-    along(ch.thumb, project(ch.thumb, x, y, z)[0], tmp, kt);
-    const ww = 1 - sstep(4, 26, s);
-    for (let j = 0; j < NJ; j++) W[v * NJ + j] = tmp[j] * (1 - ww);
-    W[v * NJ + wrist] += ww;
+    // The ball of the thumb turns with the thumb only past its base joint: behind it, it would
+    // swing the wrong way round the pivot, so it hands over to the wrist across the joint.
+    const wf = 1 - sstep(4, 26, s);
+    const wt = 1 - sstep(12, 42, s);
+    fingers.forEach((f, i) => along(ch[f], hits[i][0], tmp, ((1 - kt) * mu[i] * (1 - wf)) / sum));
+    along(ch.thumb, project(ch.thumb, x, y, z)[0], tmp, kt * (1 - wt));
+    for (let j = 0; j < NJ; j++) W[v * NJ + j] = tmp[j];
+    W[v * NJ + wrist] += (1 - kt) * wf + kt * wt;
   }
   // Even out over the surface (rest-pose neighbours), a share at a time.
   for (let it = 0; it < smoothing; it++) {

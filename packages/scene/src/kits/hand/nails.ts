@@ -1,9 +1,11 @@
-// The fingernails: a thin curved plate per nail, its own mesh and material. Each plate follows its
-// nail bed (sunk into the skin by the shape), starts under the cuticle fold so its root never shows
-// an edge, and runs on past the bed into a free edge. UVs lay the five nails side by side, root at
+// The fingernails: a thin curved plate per nail, its own mesh and material. Each plate takes the
+// finger's own curve (the skin without its nail bed) and lies in the bed the shape sinks into the
+// skin, its root tucked under the cuticle fold and its sides under the lateral folds, so no edge
+// shows but the free one. Past the bed it runs on into the free edge. UVs lay the five nails side by side, root at
 // the top: across the nail, then along it.
 import type { V3 } from "../../model/vec.ts";
 import type { NailFrame } from "./shape.ts";
+import { cuticle, NAIL_SINK, sstep } from "./shape.ts";
 import type { FieldMm } from "./mesh.ts";
 import { gradient } from "./mesh.ts";
 
@@ -20,7 +22,7 @@ export interface NailMesh {
 }
 
 export interface NailOptions {
-  /** Plate thickness, mm (default 0.55). */
+  /** Plate thickness, mm (default 0.42). */
   thickness?: number;
   /** Grid rows along each plate and columns across it (default 28 by 18). */
   rows?: number;
@@ -29,8 +31,9 @@ export interface NailOptions {
 
 export const NAIL_COLUMNS = 5;
 
+/** `field` is the skin without any nail bed (`HandShape.bare`). */
 export function nailPlates(frames: NailFrame[], field: FieldMm, o: NailOptions = {}): NailMesh {
-  const thick = o.thickness ?? 0.55;
+  const thick = o.thickness ?? 0.42;
   const R = o.rows ?? 28;
   const C = o.cols ?? 18;
   const pos: number[] = [];
@@ -59,8 +62,9 @@ export function nailPlates(frames: NailFrame[], field: FieldMm, o: NailOptions =
       }
       return (lo + hi) / 2;
     };
-    // The plate's top: on the bed (plus the plate) up to where the bed curves away, then straight on
-    // with a slight droop.
+    // The plate's top: its underside on the sunk bed up to where the fingertip curves away, then
+    // straight on with a slight droop. Toward the tip the bed rises back to the skin, and the plate
+    // with it, a little ahead so the two never cross.
     const top = (u: number, a: number): V3 => {
       const uu = Math.min(u, attach);
       let h = bed(uu, a);
@@ -70,14 +74,13 @@ export function nailPlates(frames: NailFrame[], field: FieldMm, o: NailOptions =
         h += slope * run * 0.85 - 0.025 * run * run;
       }
       const p = point(u, a);
-      // Raise along the bed's normal by the plate's thickness.
       const q: V3 = [p[0] + n.w[0] * h, p[1] + n.w[1] * h, p[2] + n.w[2] * h];
       gradient(field, q[0], q[1], q[2], g, 0.1);
       const l = Math.hypot(g[0], g[1], g[2]) || 1;
-      const lift = thick - 0.12;
+      const lift = thick - NAIL_SINK + (NAIL_SINK + 0.05) * sstep(n.end - 4.8, n.end - 1.8, uu);
       return [q[0] + (g[0] / l) * lift, q[1] + (g[1] / l) * lift, q[2] + (g[2] / l) * lift];
     };
-    const rootAt = (a: number) => n.base + n.arch * a * a - 1.1;
+    const rootAt = (a: number) => cuticle(n, a) - 1.1;
     const endAt = (a: number) => tipU - 1.4 * a ** 4;
     const grid: V3[][] = [];
     for (let r = 0; r <= R; r++) {

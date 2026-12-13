@@ -136,12 +136,13 @@ const FINGER_SECTIONS = (L: [number, number, number]): Section[] => {
   const tip = dip + L[2];
   return [
     { t: -6, across: 10.6, back: 8.8, palm: 12 },
-    { t: 0, across: 10.2, back: 8.4, palm: 10.6 },
-    { t: pip * 0.5, across: 9.4, back: 7.0, palm: 9.2 },
-    { t: pip, across: 9.6, back: 7.7, palm: 7.8 },
-    { t: pip + L[1] * 0.5, across: 8.6, back: 6.4, palm: 8.0 },
-    { t: dip, across: 8.3, back: 6.5, palm: 7.0 },
-    { t: dip + L[2] * 0.45, across: 8.1, back: 5.6, palm: 7.8 },
+    { t: 0, across: 10.4, back: 8.6, palm: 10.6 },
+    // Shafts narrow between the joints, the joints broaden over the condyles.
+    { t: pip * 0.55, across: 9.15, back: 6.7, palm: 9.4 },
+    { t: pip, across: 9.85, back: 7.95, palm: 7.6 },
+    { t: pip + L[1] * 0.5, across: 8.35, back: 6.0, palm: 8.0 },
+    { t: dip, across: 8.65, back: 6.65, palm: 6.8 },
+    { t: dip + L[2] * 0.45, across: 8.2, back: 5.5, palm: 7.9 },
     { t: tip, across: 7.0, back: 5.0, palm: 7.0 },
   ];
 };
@@ -168,8 +169,8 @@ const THUMB_SECTIONS = (L: number[]): Section[] => {
     { t: -L[0], across: 12.5, back: 10.5, palm: 14 },
     { t: -L[0] * 0.5, across: 12, back: 9.5, palm: 13.5 },
     { t: mcp, across: 11.6, back: 9.2, palm: 10.8 },
-    { t: ip * 0.5, across: 10.6, back: 7.6, palm: 9.8 },
-    { t: ip, across: 11.0, back: 8.4, palm: 8.6 },
+    { t: ip * 0.5, across: 10.3, back: 7.3, palm: 9.8 },
+    { t: ip, across: 11.2, back: 8.6, palm: 8.4 },
     { t: ip + L[2] * 0.45, across: 10.6, back: 7.0, palm: 10.0 },
     { t: tip, across: 9.2, back: 6.2, palm: 9.0 },
   ];

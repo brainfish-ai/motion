@@ -123,8 +123,9 @@ export class HandShape {
   private readonly thenar: Blob;
   private readonly hypothenar: Blob;
   private readonly hollow: Blob;
+  private readonly dorsum: Blob;
   private readonly thumbWeb: Blob;
-  private readonly lines: { pts: [number, number][]; amp: number; sigma: number; kind: "tendon" | "vein"; box: [number, number, number, number] }[] = [];
+  private readonly lines: Line[] = [];
   private readonly forearm: number;
 
   constructor(skeleton: HandSkeleton, o: ShapeOptions = {}) {
@@ -161,8 +162,9 @@ export class HandShape {
         const mcp = mm(dg.joints[1]);
         const pad = (s: number, h: number): V3 => [mcp[0] + ALONG[0] * s + BACK[0] * h, mcp[1] + ALONG[1] * s + BACK[1] * h, mcp[2] + ALONG[2] * s + BACK[2] * h];
         const pinky = name === "pinky";
-        this.pads.push({ c: pad(3.5, pinky ? -7.5 : -8.5), u: bone.u, v: bone.v, w: bone.w, r: [11.5, pinky ? 7.8 : 9.0, 6.5] });
-        this.knuckles.push({ c: pad(-1.5, 3.6), u: bone.u, v: bone.v, w: bone.w, r: [6.0, 6.6, 3.8] });
+        this.pads.push({ c: pad(3.5, pinky ? -6.8 : -8.5), u: bone.u, v: bone.v, w: bone.w, r: [11.5, pinky ? 7.0 : 9.0, pinky ? 5.8 : 6.5] });
+        // The metacarpal head: a rounded condyle that stands out of the back of the hand.
+        this.knuckles.push({ c: pad(-2.5, 3.4), u: bone.u, v: bone.v, w: bone.w, r: [7.0, pinky ? 6.4 : 7.4, 4.8] });
       }
       // The fingertip pulp: bulbous, a little off-centre and different on every finger.
       const last = dg.bones[dg.bones.length - 1];
@@ -184,11 +186,11 @@ export class HandShape {
         u: last.u,
         v: last.v,
         w: last.w,
-        base: L * (thumb ? 0.24 : 0.3),
+        base: L * (thumb ? 0.2 : 0.24),
         end: L + dg.cap,
         halfBase: acrossBase * (thumb ? 0.6 : 0.62),
         halfTip: across * (thumb ? 0.74 : 0.72),
-        arch: thumb ? 2.2 : 1.6,
+        arch: thumb ? 3.4 : 2.9,
       });
     });
 
@@ -216,9 +218,12 @@ export class HandShape {
     // The wrist tube's local `t` runs from the palm toward the elbow.
     const thumbCmc = mm(tm.from);
     const tw = (u: number, v: number, w: number): V3 => [thumbCmc[0] + tm.u[0] * u + tm.v[0] * v + tm.w[0] * w, thumbCmc[1] + tm.u[1] * u + tm.v[1] * v + tm.w[1] * w, thumbCmc[2] + tm.u[2] * u + tm.v[2] * v + tm.w[2] * w];
-    this.thenar = { c: tw(16, 7, -6), u: tm.u, v: tm.v, w: tm.w, r: [26, 15.5, 13] };
-    this.hypothenar = { c: hp(45, 32.5, -6.5), u: ALONG, v: ACROSS, w: BACK, r: [33, 10.5, 11] };
-    this.hollow = { c: hp(57, 6, -18.5), u: ALONG, v: ACROSS, w: BACK, r: [22, 14, 8] };
+    this.thenar = { c: tw(15, 8.5, -8), u: tm.u, v: tm.v, w: tm.w, r: [29, 18.5, 11.5] };
+    this.hypothenar = { c: hp(42, 31.5, -6.5), u: ALONG, v: ACROSS, w: BACK, r: [30, 10, 10.5] };
+    // A shallow cup between the pads: broad and soft-edged, so it never leaves a fold against them.
+    this.hollow = { c: hp(56, 9, -24), u: ALONG, v: ACROSS, w: BACK, r: [26, 14, 6.5] };
+    // The back of the hand over the metacarpals: fills the troughs between them into one gentle arch.
+    this.dorsum = { c: hp(50, 13, 1.5), u: ALONG, v: ACROSS, w: BACK, r: [40, 25, 8.2] };
 
     const axis = (d: DigitName, t: number): V3 => {
       const seg = this.segs.find((s) => DIGITS[s.digit] === d && t >= s.t0 - 1e-6 && t <= s.t0 + s.len + 1e-6)!;
@@ -255,7 +260,7 @@ export class HandShape {
     // (along, across).
     for (const d of ["index", "middle", "ring", "pinky"] as DigitName[]) {
       const [s, a] = handCoords(S[d].joints[1]);
-      this.lines.push(line([[s - 7, a], [s * 0.55, a * 0.55 + 4], [12, 6 + a * 0.18]], 0.7, 2.6, "tendon"));
+      this.lines.push(line([[s - 9, a], [s * 0.55, a * 0.55 + 4], [12, 6 + a * 0.18]], d === "pinky" ? 0.28 : 0.42, 3.4, "tendon"));
     }
     const v = o.veins ?? 1;
     if (v > 0) {
@@ -266,7 +271,7 @@ export class HandShape {
         [[76, 22], [64, 18], [55, 22], [46, 23.5]],
         [[60, 6], [50, 10], [42, 15], [34, 21]],
       ];
-      veins.forEach((pts, i) => this.lines.push(line(meander(pts, i), (i < 3 ? 0.44 : 0.3) * v, i < 3 ? 1.7 : 1.3, "vein")));
+      veins.forEach((pts, i) => this.lines.push(line(meander(pts, i), (i < 3 ? 0.4 : 0.26) * v, i < 3 ? 2.7 : 2.0, "vein")));
     }
   }
 
@@ -277,7 +282,7 @@ export class HandShape {
     palm = smin(palm, blob(this.hypothenar, x, y, z), 10);
     for (const p of this.pads) palm = smin(palm, blob(p, x, y, z), 7);
     const thumb = smin(this.digitOnly(0, x, y, z), blob(this.thenar, x, y, z), 6);
-    return sstep(-5, 5, palm - thumb);
+    return sstep(-8, 8, palm - thumb);
   }
 
   /** Out of the back of the hand at a point (mm): the thumbnail's way on the thumb, blending into the palm's. */
@@ -311,17 +316,23 @@ export class HandShape {
     return this.eval(x, y, z, false);
   }
 
-  private eval(x: number, y: number, z: number, folds: boolean): number {
+  /** The skin with no nail bed at all: the finger's own surface the plates are shaped from. */
+  bare(x: number, y: number, z: number): number {
+    return this.eval(x, y, z, false, false);
+  }
+
+  private eval(x: number, y: number, z: number, folds: boolean, bed = true): number {
     let palm = this.tube(this.meta[0], x, y, z);
-    for (let i = 1; i < this.meta.length; i++) palm = smin(palm, this.tube(this.meta[i], x, y, z), 12);
+    for (let i = 1; i < this.meta.length; i++) palm = smin(palm, this.tube(this.meta[i], x, y, z), 14);
+    palm = smin(palm, blob(this.dorsum, x, y, z), 8);
     palm = smin(palm, this.tube(this.wristTube, x, y, z), 15);
-    palm = smin(palm, blob(this.hypothenar, x, y, z), 10);
-    palm = smin(palm, blob(this.thenar, x, y, z), 10);
-    for (const p of this.pads) palm = smin(palm, blob(p, x, y, z), 7);
-    for (const k of this.knuckles) palm = smin(palm, blob(k, x, y, z), 4.5);
+    palm = smin(palm, blob(this.hypothenar, x, y, z), 13);
+    palm = smin(palm, blob(this.thenar, x, y, z), 14);
+    for (const p of this.pads) palm = smin(palm, blob(p, x, y, z), 8);
+    for (const k of this.knuckles) palm = smin(palm, blob(k, x, y, z), 5.5);
     for (const w of this.webs) palm = smin(palm, blob(w, x, y, z), 5);
     palm = smin(palm, blob(this.thumbWeb, x, y, z), 8);
-    palm = smax(palm, -blob(this.hollow, x, y, z), 9);
+    palm = smax(palm, -blob(this.hollow, x, y, z), 20);
 
     let fingers = Infinity;
     let thumb = Infinity;
@@ -332,7 +343,7 @@ export class HandShape {
     }
     let d = smin(palm, fingers, 6.5);
     d = smin(d, thumb, 8);
-    d += this.nailBed(x, y, z, folds);
+    if (bed) d += this.nailBed(x, y, z, folds);
     return d - this.relief(x, y, z, d);
   }
 
@@ -352,7 +363,8 @@ export class HandShape {
     const ww = qx * s.w[0] + qy * s.w[1] + qz * s.w[2];
     const uc = uu < 0 ? 0 : uu > s.len ? s.len : uu;
     const [rv, rd, rp] = sectionAt(s.sections, s.t0 + uc);
-    const rw = ww >= 0 ? rd : rp;
+    // Blend the back and palm radii across the side, so the curvature has no step there.
+    const rw = rp + (rd - rp) * sstep(-0.35 * rv, 0.35 * rv, ww);
     if (uu === uc) return ell2(vv, ww, rv, rw);
     const over = uu - uc;
     // The end radius blends across the side: switching it with `rw` would tear the field there.
@@ -375,8 +387,9 @@ export class HandShape {
       const m = nailMask(n, u, v);
       const up = sstep(0.5, 3.5, w);
       // Sunk where the plate lies, raised in a soft fold over its root and along its sides.
-      out += 0.36 * m.inside * up;
-      if (folds) out -= (0.34 * m.fold + 0.16 * m.side) * up;
+      out += NAIL_SINK * m.inside * up;
+      // Where the two folds meet at the corners they merge rather than stack.
+      if (folds) out -= 0.48 * (1 - (1 - m.fold) * (1 - m.side * 0.9)) * up;
     }
     return out;
   }
@@ -394,23 +407,38 @@ export class HandShape {
     const back = sstep(1, 9, h - backMid(s, a));
     if (back <= 0) return 0;
     let r = 0;
-    for (const l of this.lines) {
-      if (s < l.box[0] || s > l.box[1] || a < l.box[2] || a > l.box[3]) continue;
-      const dd = polyDist(l.pts, s, a);
-      if (dd.d > l.sigma * 3) continue;
-      const fade = l.kind === "tendon" ? sstep(0, 0.2, dd.f) * (1 - sstep(0.85, 1, dd.f)) : sstep(0, 0.1, dd.f) * (1 - sstep(0.9, 1, dd.f) * 0.6) * (1 - 0.55 * sstep(0, -50, s));
-      const g = Math.exp(-((dd.d / l.sigma) ** 2));
-      r += l.amp * g * fade;
-    }
+    for (const l of this.lines) r += l.amp * lineWeight(l, s, a);
     // Where two cross, they merge into one rounded bump instead of stacking.
     return (r / (1 + r * 0.6)) * back;
+  }
+
+  /** How much a vein runs under hand point (along, across) mm, 0 .. 1: where the skin tints over it. */
+  veinAt(s: number, a: number): number {
+    let m = 0;
+    for (const l of this.lines) if (l.kind === "vein") m = Math.max(m, lineWeight(l, s, a));
+    return m;
   }
 }
 
 const handPointCache = handPoint(0, 0, 0);
 
+type Line = ReturnType<typeof line>;
+
+function lineWeight(l: Line, s: number, a: number): number {
+  if (s < l.box[0] || s > l.box[1] || a < l.box[2] || a > l.box[3]) return 0;
+  const dd = polyDist(l.pts, s, a);
+  if (dd.d > l.sigma * 3.5) return 0;
+  // A tendon is strongest over the middle of the hand, sinking into the knuckles and under the wrist.
+  if (l.kind === "tendon") return Math.exp(-((dd.d / l.sigma) ** 2)) * sstep(0, 0.3, dd.f) * (1 - sstep(0.62, 0.92, dd.f));
+  // A vein swells and sinks along its course and narrows as it goes, so it never reads as a tube.
+  const k = dd.f * l.len;
+  const swell = 0.5 + 0.5 * sstep(-0.6, 0.6, Math.sin(k * 0.19 + l.seed * 2.3) + 0.6 * Math.sin(k * 0.47 + l.seed * 5.1));
+  const width = l.sigma * (1.15 - 0.35 * dd.f) * (0.8 + 0.3 * swell);
+  return Math.exp(-((dd.d / width) ** 2)) * swell * sstep(0, 0.12, dd.f) * (1 - 0.7 * sstep(0.85, 1, dd.f)) * (1 - 0.85 * sstep(5, -35, s));
+}
+
 function line(pts: [number, number][], amp: number, sigma: number, kind: "tendon" | "vein") {
-  const r = sigma * 3;
+  const r = sigma * 3.5;
   const box: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const [s, a] of pts) {
     box[0] = Math.min(box[0], s - r);
@@ -418,7 +446,9 @@ function line(pts: [number, number][], amp: number, sigma: number, kind: "tendon
     box[2] = Math.min(box[2], a - r);
     box[3] = Math.max(box[3], a + r);
   }
-  return { pts, amp, sigma, kind, box };
+  let len = 0;
+  for (let i = 0; i + 1 < pts.length; i++) len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  return { pts, amp, sigma, kind, box, len, seed: (pts[0][0] * 0.37 + pts[0][1] * 0.61) % 7 };
 }
 
 /** A vein's course with a gentle seeded wander between its control points (hand mm). */
@@ -476,16 +506,31 @@ export function polyDist(pts: [number, number][], s: number, a: number): { d: nu
 }
 
 /** Where a point falls on a nail (`u`, `v` in the distal bone frame, mm). */
+/** Where the cuticle crosses the nail at `across` (-1 .. 1): flat over the middle, rounding into the sides. */
+export function cuticle(n: NailFrame, across: number): number {
+  // Reaches its steep part where the lateral folds take over (|across| about 0.9).
+  const a = Math.min(1, Math.abs(across) / 0.92);
+  return n.base + n.arch * (0.2 * a * a + 0.8 * (1 - Math.sqrt(1 - a * a)));
+}
+
+/** How far the skin sinks under the nail plate, mm. */
+export const NAIL_SINK = 0.5;
+
 export function nailMask(n: NailFrame, u: number, v: number): { inside: number; fold: number; side: number; along: number; across: number } {
   const along = (u - n.base) / (n.end - n.base);
   const half = n.halfBase + (n.halfTip - n.halfBase) * sstep(0, 0.7, along);
   const across = v / half;
-  const root = n.base + n.arch * across * across;
-  const edgeSide = 1 - sstep(0.8, 1.08, Math.abs(across));
-  const edgeRoot = sstep(root - 0.7, root + 0.7, u);
+  const ax = Math.abs(across);
+  const root = cuticle(n, across);
+  const edgeSide = 1 - sstep(0.84, 1.02, ax);
+  const edgeRoot = sstep(root - 0.45, root + 0.45, u);
   const inside = edgeSide * edgeRoot * (1 - sstep(n.end - 4.5, n.end - 1.5, u));
-  const fold = Math.exp(-(((u - (root - 1.2)) / 1.6) ** 2)) * (1 - sstep(0.9, 1.35, Math.abs(across)));
-  const side = Math.exp(-(((Math.abs(across) - 1.12) / 0.22) ** 2)) * sstep(root - 1, root + 2, u) * (1 - sstep(n.end - 4, n.end - 1, u));
+  // The proximal fold rolls over the plate's root: a long slope up from the knuckle, a short lip down.
+  const c = root - 0.3;
+  const fold = Math.exp(-(((u - c) / (u < c ? 2.2 : 0.75)) ** 2)) * (1 - sstep(0.95, 1.4, ax));
+  // The lateral folds: a rounded lip just over each edge of the plate, softer on the outside.
+  const sd = ax - 0.98;
+  const side = Math.exp(-((sd / (sd < 0 ? 0.13 : 0.3)) ** 2)) * sstep(root - 1.5, root + 1.5, u) * (1 - sstep(n.end - 4.2, n.end - 1.2, u));
   return { inside, fold, side, along, across };
 }
 
