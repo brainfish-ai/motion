@@ -241,13 +241,14 @@ test("world-taste kits: sun direction, grass blades and tree stands", () => {
   const pineSimple = treeStand("pine", { terrain: "ground", species: "pine", count: 8, seed: 3, wind: true, detail: "simple" });
   assert.ok(pineSimple.nodes.pine_trunk.mesh && pineSimple.nodes.pine_crown.mesh);
   assert.equal(pineSimple.nodes.pine_trunk.parent, "ground");
-  assert.equal(pineSimple.nodes.pine_crown.mesh?.wind, true);
+  // Crowns intentionally omit mesh.wind — outdoor y² bend streaks leaf cards/skirts.
+  assert.equal(pineSimple.nodes.pine_crown.mesh?.wind, undefined);
   const crown = pineSimple.nodes.pine_crown.mesh?.instances;
   const placed = crown && "on_terrain" in crown ? crown.on_terrain : undefined;
   assert.equal(placed?.align, false);
   const pine = treeStand("pine", { terrain: "ground", species: "pine", count: 4, seed: 3, wind: true });
   assert.ok(pine.nodes.pine_trunk.mesh && pine.nodes.pine_skirt_0.mesh && pine.nodes.pine_skirt_2.mesh);
-  assert.equal(pine.nodes.pine_skirt_1.mesh?.wind, true);
+  assert.equal(pine.nodes.pine_skirt_1.mesh?.wind, undefined);
   const birch = treeStand("birch", { terrain: "ground", species: "birch", count: 3, seed: 5 });
   assert.ok(birch.nodes.birch_canopy_0.mesh && birch.nodes.birch_canopy_2.mesh);
   const cards = treeStand("pine_lod", {
@@ -262,7 +263,7 @@ test("world-taste kits: sun direction, grass blades and tree stands", () => {
   assert.ok(cards.nodes.pine_lod_crown_near.mesh?.geometry && "model" in cards.nodes.pine_lod_crown_near.mesh.geometry);
   assert.ok(cards.nodes.pine_lod_crown_mid.mesh);
   assert.ok(cards.nodes.pine_lod_far_skirt_0.mesh);
-  assert.equal(cards.materials.pine_lod_leaf.transmission, 0.72);
+  assert.equal(cards.materials.pine_lod_leaf.transmission, 0.82);
   const field = grassField("meadow", { terrain: "ground", count: 900, rings: 3, seed: 2 });
   assert.equal(Object.keys(field).length, 3);
   const shots = directedShots(

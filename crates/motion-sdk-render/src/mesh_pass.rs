@@ -233,19 +233,19 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
 /// in `fs_mesh` and `fs_matte`, and the helpers they call appended.
 #[cfg(feature = "shader-graph")]
 fn splice_graphs(src: &str, graphs: &str) -> String {
-    const EMISSIVE: &str = "let emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;\n";
+    // mesh.wgsl keeps emissive/opacity as `var` so custom_shader and graphs
+    // can assign later; anchors must match the minified source (build.rs).
+    const EMISSIVE: &str = "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;\n";
     const PBR: &str =
         "let metal=clamp(mat.pbr.x*pm_metal,0.0,1.0);\nlet rough=clamp(mat.pbr.y*pm_rough,0.03,1.0);\n";
     debug_assert!(
-        src.contains(EMISSIVE) && src.contains(PBR) && src.contains("let opacity=cut("),
+        src.contains(EMISSIVE) && src.contains(PBR) && src.contains("opacity=cut("),
         "shader graph anchors missing from mesh.wgsl"
     );
-    let hook = "var".to_owned()
-        + &EMISSIVE[3..]
+    let hook = EMISSIVE.to_owned()
         + "var sg_r=-1.0;\nvar sg_m=-1.0;\nlet sg_i=u32(in.params.x+0.5);\n"
         + graphs;
-    src.replace("let opacity=cut(", "var opacity=cut(")
-        .replace(EMISSIVE, &hook)
+    src.replace(EMISSIVE, &hook)
         .replacen(
             PBR,
             "let metal=select(clamp(mat.pbr.x*pm_metal,0.0,1.0),clamp(sg_m,0.0,1.0),sg_m>=0.0);\n\

@@ -981,6 +981,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     }
 
     if (mat.extra.z > 0.5) {
+        // Unlit returns before the late `opacity = cut` (after CS_FRAG / normals).
+        // Apply the cut-out here so alpha_cutoff still punches holes.
+        opacity = cut(mat.tex.z, opacity);
         let c = base + emissive * EMISSIVE_SCALE;
         return vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
     }
