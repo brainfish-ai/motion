@@ -100,5 +100,6 @@ export function grassField(
 }
 
 export function grassMaterial(color: Color = "#6f7d34"): Material {
-  return { color, roughness: 0.88, double_sided: true, shading: "flat" };
+  // `transmission` enables outdoor thin/rim backlighting on matte blades.
+  return { color, roughness: 0.88, double_sided: true, shading: "flat", transmission: 0.72 };
 }

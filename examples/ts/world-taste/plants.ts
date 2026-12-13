@@ -1,75 +1,82 @@
 import { grassField, grassNodes, treeStand } from "@motion-sdk/scene/kits";
 import type { Material, Node } from "@motion-sdk/scene";
+import { valleyLodCenters } from "./cameras.ts";
 import { MEADOW, VALLEY } from "./land.ts";
 
 const lakeKeepout = (center: [number, number], radius: number) => [{ center, radius }];
 
 export function valleyPlants(): { nodes: Record<string, Node>; materials: Record<string, Material> } {
   const lake = VALLEY.lake;
-  // Dense near meadow (hero / meadow shots) + wider rings for the valley floor.
+  // ~64k blades: dense near the cameras + wider rings (world-taste density≈34).
   const grassNear = grassNodes("grass_near", {
     terrain: "ground",
-    count: 14000,
-    height: [0.35, 0.85],
-    width: 0.055,
+    count: 28000,
+    height: [0.3, 0.75],
+    width: 0.032,
     minY: lake.level + 0.3,
     maxSlope: 26,
     clump: 0.28,
-    area: [70, 70],
+    area: [VALLEY.grass.radius * 1.1, VALLEY.grass.radius * 1.1],
     exclude: lakeKeepout(lake.center, lake.radius * 0.95),
     seed: 21,
   });
   const grass = grassField("grass", {
     terrain: "ground",
-    count: 18000,
-    rings: 3,
-    height: [0.35, 0.8],
-    width: 0.05,
+    count: 36000,
+    rings: 4,
+    height: [0.3, 0.7],
+    width: 0.03,
     minY: lake.level + 0.3,
     maxSlope: 28,
     clump: 0.32,
-    area: [VALLEY.grass.radius * 2.2, VALLEY.grass.radius * 2.2],
+    area: [VALLEY.grass.radius * 2.4, VALLEY.grass.radius * 2.4],
     exclude: lakeKeepout(lake.center, lake.radius * 0.95),
     seed: 29,
   });
-  // Slopes: pine-dominant with spruce (world-taste treeSpecies away from water).
+
+  const lod = { near: 250, solid: 550, centers: valleyLodCenters };
+  const keep = lakeKeepout(lake.center, lake.radius * 1.35);
+
+  // ~12k trees across species with leaf-card near/mid + solid far LOD.
   const pine = treeStand("pine", {
     terrain: "ground",
     species: "pine",
-    count: 180,
-    detail: "layered",
+    count: 7000,
+    detail: "cards",
+    lod,
     minY: lake.level + 0.9,
     maxSlope: 30,
-    clump: 0.85,
-    area: [620, 820],
-    exclude: lakeKeepout(lake.center, lake.radius * 1.35),
+    clump: 1,
+    area: [1400, 1800],
+    exclude: keep,
     seed: 11,
     wind: true,
   });
   const spruce = treeStand("spruce", {
     terrain: "ground",
     species: "spruce",
-    count: 90,
-    detail: "layered",
+    count: 3000,
+    detail: "cards",
+    lod,
     minY: lake.level + 1.1,
     maxSlope: 32,
-    clump: 0.8,
-    area: [620, 820],
+    clump: 1,
+    area: [1400, 1800],
     exclude: lakeKeepout(lake.center, lake.radius * 1.5),
     seed: 13,
     wind: true,
   });
-  // Shore band: birch-heavy near water.
   const birch = treeStand("birch", {
     terrain: "ground",
     species: "birch",
-    count: 55,
-    detail: "layered",
+    count: 2000,
+    detail: "cards",
+    lod,
     minY: lake.level + 0.55,
-    maxY: 14,
+    maxY: 28,
     maxSlope: 24,
-    clump: 0.55,
-    area: [220, 260],
+    clump: 0.85,
+    area: [420, 480],
     seed: 17,
     wind: true,
   });

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { needsAuthoring } from "../src/needs-authoring.ts";
+import { needsOutdoor } from "../src/needs-outdoor.ts";
 
 const machine = (trigger: unknown) =>
   JSON.stringify({
@@ -32,7 +33,7 @@ test("key and click machines stay on the lean player", () => {
   assert.equal(needsAuthoring(JSON.stringify({ nodes: { contact: { mesh: { geometry: { box: {} } } } } })), false);
 });
 
-test("outdoor world fields load the authoring bundle", () => {
+test("outdoor world fields load the outdoor bundle", () => {
   const scenes = [
     { nodes: { grass: { mesh: { geometry: { blade: {} } } } } },
     { nodes: { grass: { mesh: { geometry: { box: {} }, wind: true } } } },
@@ -46,9 +47,14 @@ test("outdoor world fields load the authoring bundle", () => {
     { nodes: { rocks: { mesh: { geometry: { box: {} }, instances: { on_terrain: { terrain: "ground", count: 9, max_y: 20 } } } } } },
   ];
   for (const s of scenes) {
-    assert.equal(needsAuthoring(JSON.stringify(s)), true, JSON.stringify(s));
-    assert.equal(needsAuthoring(JSON.stringify(s, null, 2)), true, JSON.stringify(s));
+    const json = JSON.stringify(s);
+    assert.equal(needsOutdoor(json), true, json);
+    assert.equal(needsOutdoor(JSON.stringify(s, null, 2)), true, JSON.stringify(s));
   }
+  // Blade / wind / height fog alone stay off the authoring detector (outdoor owns them).
+  assert.equal(needsAuthoring(JSON.stringify({ nodes: { grass: { mesh: { geometry: { blade: {} } } } } })), false);
+  assert.equal(needsAuthoring(JSON.stringify({ environment: { wind: { amount: 0.3 } } })), false);
+  assert.equal(needsAuthoring(JSON.stringify({ environment: { fog: { density: 0.01, height: -4 } } })), false);
 });
 
 test("plain heights and wind-free meshes stay on the lean player", () => {
@@ -61,5 +67,6 @@ test("plain heights and wind-free meshes stay on the lean player", () => {
     export: { social: { width: 1080, height: 1920 } },
   };
   assert.equal(needsAuthoring(JSON.stringify(scene)), false);
+  assert.equal(needsOutdoor(JSON.stringify(scene)), false);
   assert.equal(needsAuthoring(JSON.stringify(scene, null, 2)), false);
 });

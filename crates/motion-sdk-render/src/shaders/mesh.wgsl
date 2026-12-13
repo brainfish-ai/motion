@@ -559,19 +559,40 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     // camera's focus distance (fog_color.w): crisp subject, soft horizon.
     // #if outdoor
     // Height fog (`fog.height` in sky[1].w, `height_falloff` in sky[2].w)
-    // thins out above the valley floor.
+    // pools in the valley; spectral transmittance dissolves into sun-tinted
+    // haze (world-taste aerial perspective: T ≈ exp(vec3(0.9,1.0,1.16)*depth)).
     var d = frame.env.z;
     let h = frame.sky[1].w;
     let f = frame.sky[2].w;
+    let cam_y = frame.cam_pos.y;
     if (f > 0.0) {
-        d *= 1.0 - smoothstep(h, h + f, world_pos.y);
+        // Analytical valley mist: denser near the floor, thins with height
+        // along the view ray (eye and sample both contribute). Above
+        // `height + height_falloff` density goes to zero (same contract as
+        // the previous mono height fog).
+        let at_eye = exp(clamp(-(cam_y - h) / max(f, 1e-3), -2.2, 2.2));
+        let at_pt = 1.0 - smoothstep(h, h + f, world_pos.y);
+        let valley = mix(at_pt, at_eye * at_pt, smoothstep(20.0, 220.0, dist));
+        d *= valley;
     }
-    let fd = d * max(dist - frame.fog_color.w, 0.0);
+    let air = max(dist - frame.fog_color.w, 0.0);
+    let depth = d * air;
+    // Soft quadratic envelope so near subjects keep contrast.
+    let optical = max(depth * depth, depth * 0.35);
+    let T = exp(-vec3<f32>(0.9, 1.0, 1.16) * optical);
+    let rd = (world_pos - frame.cam_pos.xyz) / max(dist, 1e-4);
+    // Sunward forward scatter washes slopes facing the sun orange/gold.
+    let sun = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
+    let mu = max(dot(rd, sun), 0.0);
+    var haze = frame.fog_color.rgb;
+    haze = haze + frame.sky[4].rgb * (pow(mu, 14.0) * 0.14 + pow(mu, 48.0) * 0.45) * frame.sky[3].w;
+    let fog_rgb = haze * (vec3<f32>(1.0) - T);
+    return premul * T + fog_rgb * alpha;
     // #else
     let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
-    // #endif
     let fog = 1.0 - exp(-fd * fd);
     return mix(premul, frame.fog_color.rgb * alpha, fog);
+    // #endif
     /*#else*/
     return premul;
     /*#endif*/
@@ -789,6 +810,14 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     let shadow_light = u32(frame.shadow.y + 0.5);
     let bands = shading;
     var direct = vec3<f32>(0.0);
+    // #if outdoor
+    // Foliage thin lighting (`material.transmission`): sun shines through
+    // blades/leaf cards when looking toward it; tips catch a warm rim.
+    let mat = materials.m[u32(in.params.x + 0.5)];
+    let thin = clamp(mat.pbr.z, 0.0, 1.0);
+    let blade_h = clamp(in.uv.y, 0.0, 1.0);
+    let view = normalize(frame.cam_pos.xyz - in.world_pos);
+    // #endif
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
         // #if outdoor
@@ -809,6 +838,20 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
             k = min(floor(k * bands) / (bands - 1.0), 1.0);
         }
         direct = direct + base / PI * li.color.rgb * k * frame.env.w;
+        // #if outdoor
+        if (thin > 0.001 && la.w > 0.0) {
+            let l = la.xyz;
+            let through = pow(clamp(dot(view, -l), 0.0, 1.0), 3.0);
+            let back = clamp(-dot(n, l) * 0.7 + 0.3, 0.0, 1.0);
+            let wrap = 0.24;
+            let transmit = base * vec3<f32>(1.35, 1.12, 0.5) * (pow(blade_h, 2.0) * 0.5) * thin;
+            direct = direct + li.color.rgb * transmit * (through + back * wrap) * la.w * frame.env.w;
+            let into = pow(clamp(dot(normalize(in.world_pos - frame.cam_pos.xyz), l), 0.0, 1.0), 4.0);
+            let low_sun = 1.0 + 1.5 * smoothstep(0.2, 0.03, l.y);
+            let rim = base * vec3<f32>(1.7, 1.28, 0.46) * 0.4 * into * pow(blade_h, 2.6) * low_sun * thin;
+            direct = direct + li.color.rgb * rim * la.w * frame.env.w;
+        }
+        // #endif
     }
     var sky = env_radiance(n, 1.0);
     if (bands >= 2.0) {
@@ -817,7 +860,13 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
         sky = 0.5 * (env_radiance(vec3<f32>(0.0, 1.0, 0.0), 1.0) + env_radiance(vec3<f32>(0.0, -1.0, 0.0), 1.0));
     }
     let irradiance = sky * frame.env.x * 0.6 + frame.ambient.rgb;
+    // #if outdoor
+    // Roots sit in their own shade; tips stay brighter (world-taste AO).
+    let ao = select(1.0, mix(0.42, 1.0, smoothstep(0.0, 0.7, blade_h)), thin > 0.001);
+    let color = (direct + base * irradiance) * ao + emissive * EMISSIVE_SCALE;
+    // #else
     let color = direct + base * irradiance + emissive * EMISSIVE_SCALE;
+    // #endif
     return vec4<f32>(apply_fog(color * opacity, opacity, in.world_pos), opacity);
 }
 
@@ -1180,6 +1229,15 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
             refl = m.rgb + frame.fog_color.rgb * (1.0 - m.a);
         }
         spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
+        // #if outdoor
+        // Dual-lobe sun glitter (world-taste): a hot needle plus a soft path.
+        let sun_dir = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.15, 0.0));
+        let H = normalize(v + sun_dir);
+        let nh_g = max(dot(n, H), 0.0);
+        let glitter = pow(nh_g, 900.0) * 60.0 + pow(nh_g, 120.0) * 1.2;
+        let sun_vis = smoothstep(-0.02, 0.04, sun_dir.y);
+        spec_sum = spec_sum + frame.sky[4].rgb * frame.sky[3].w * glitter * sun_vis;
+        // #endif
     }
     /*#endif*/
     /*#if clearcoat*/
@@ -1245,9 +1303,19 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let d = in.world_pos.xz - frame.rim[0].xy;
         let u = frame.rim[0].zw;
         let q = vec2<f32>(dot(d, u), dot(d, vec2<f32>(-u.y, u.x))) * frame.rim[1].xy;
+        // #if outdoor
+        // Bank fade closer to world-taste: soft edge with a darker wet line
+        // just inside (opacity rises sharply once past the shore).
+        let edge = length(q);
+        let keep = smoothstep(0.55, 0.92, 1.0 - edge);
+        let wet = 1.0 - 0.18 * smoothstep(0.82, 0.96, edge) * smoothstep(0.55, 0.78, edge);
+        premul = premul * keep * wet;
+        alpha = alpha * keep;
+        // #else
         let keep = 1.0 - smoothstep(0.6, 0.97, length(q));
         premul = premul * keep;
         alpha = alpha * keep;
+        // #endif
     }
     /*#endif*/
 

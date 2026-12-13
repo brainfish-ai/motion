@@ -250,6 +250,19 @@ test("world-taste kits: sun direction, grass blades and tree stands", () => {
   assert.equal(pine.nodes.pine_skirt_1.mesh?.wind, true);
   const birch = treeStand("birch", { terrain: "ground", species: "birch", count: 3, seed: 5 });
   assert.ok(birch.nodes.birch_canopy_0.mesh && birch.nodes.birch_canopy_2.mesh);
+  const cards = treeStand("pine_lod", {
+    terrain: "ground",
+    species: "pine",
+    count: 100,
+    detail: "cards",
+    lod: { near: 50, solid: 120, centers: [[0, 0]] },
+    seed: 9,
+    wind: true,
+  });
+  assert.ok(cards.nodes.pine_lod_crown_near.mesh?.geometry && "model" in cards.nodes.pine_lod_crown_near.mesh.geometry);
+  assert.ok(cards.nodes.pine_lod_crown_mid.mesh);
+  assert.ok(cards.nodes.pine_lod_far_skirt_0.mesh);
+  assert.equal(cards.materials.pine_lod_leaf.transmission, 0.55);
   const field = grassField("meadow", { terrain: "ground", count: 900, rings: 3, seed: 2 });
   assert.equal(Object.keys(field).length, 3);
   const shots = directedShots(

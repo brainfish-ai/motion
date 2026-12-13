@@ -32,21 +32,21 @@ export function skyPack(
       reflections: "sky",
       fog: {
         color: dir.fog.color,
-        // Stronger distance fog so far ridges dissolve into the sky.
-        density: Math.max(dir.fog.density, 0.00055),
+        // Aerial haze: clear near subjects, denser toward ridges.
+        density: Math.max(dir.fog.density, 0.00035),
         ...(mist ? { height: mist.height, height_falloff: mist.falloff } : {}),
       },
       // Stronger tip bend so meadows read as wind-animated (world-taste gusts).
       wind: { amount: 0.62, speed: 1.1 },
     },
     post: {
-      bloom: 0.28,
-      bloom_threshold: 1.25,
+      bloom: 0.34,
+      bloom_threshold: 1.15,
       tone_mapping: "aces",
       exposure: dir.exposure,
       grade: valleyGrade(dir),
-      vignette: 0.16,
-      mist: 0.22,
+      vignette: 0.14,
+      mist: 0.32,
     },
   };
 }

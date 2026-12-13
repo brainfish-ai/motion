@@ -1,14 +1,13 @@
 import type { Node } from "@motion-sdk/scene";
 
 /**
- * Valley proportions scaled from the world-taste template (~0.55×): lake
- * radius 120 → 66, walls and wander kept so the hero still looks up a long
- * valley into the sun.
+ * Full world-taste valley proportions (LAKE radius 120, grass radius 85,
+ * cameras out to ~520 m). Terrain spans the far ridges the director sees.
  */
 export const VALLEY = {
-  size: [720, 980] as [number, number],
-  lake: { center: [20, 80] as [number, number], radius: 66, level: -1.8 },
-  grass: { center: [8, 0] as [number, number], radius: 95 },
+  size: [1600, 2200] as [number, number],
+  lake: { center: [30, 120] as [number, number], radius: 120, level: -1.2 },
+  grass: { center: [10, 0] as [number, number], radius: 85 },
 };
 
 export const MEADOW = {
@@ -22,17 +21,18 @@ export function valleyGround(): Node {
       geometry: {
         terrain: {
           size: VALLEY.size,
-          resolution: 220,
-          height: 3.2,
-          scale: 36,
+          resolution: 280,
+          height: 6.5,
+          scale: 48,
           octaves: 5,
           seed: 1,
-          valley: { width: 78, walls: 52, rise: 160, wander: 36 },
+          // Approximate world-taste heightAt: wandering floor, rising walls, bowl.
+          valley: { width: 140, walls: 95, rise: 280, wander: 70 },
           bowl: {
             center: VALLEY.lake.center,
-            radius: VALLEY.lake.radius * 1.05,
-            depth: 10,
-            falloff: 28,
+            radius: VALLEY.lake.radius * 1.15,
+            depth: 12,
+            falloff: 48,
           },
         },
       },

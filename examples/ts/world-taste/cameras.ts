@@ -2,35 +2,35 @@ import type { Camera, Shot } from "@motion-sdk/scene";
 import { directedShots, directorDuration, type DirectorPreset } from "@motion-sdk/scene/kits";
 
 /**
- * Five cameras from the world-taste valley template, scaled (~0.55×) onto
- * our land. Y is world height (floor ≈ 2–4 m, lake ≈ −1.8).
+ * Five cameras from the world-taste valley template at full scale.
+ * Y is metres above ground/water under that point in the original (here
+ * absolute world Y with floor ≈ 3 m and lake ≈ −1.2).
  */
 export const valleyPresets: DirectorPreset[] = [
   {
     name: "hero",
-    // Eye-level in the grass, looking up-valley into the sun (world-taste hero).
-    camera: { position: [-14, 2.5, -18], target: [22, 4.5, 160], fov: 42 },
-    to: { position: [-10, 2.55, -14] },
+    camera: { position: [-28, 4.4, -40], target: [40, 9, 400], fov: 42 },
+    to: { position: [-22, 4.5, -34] },
   },
   {
     name: "wide",
-    camera: { position: [-140, 48, -280], target: [22, 8, 140], fov: 38 },
-    to: { position: [-110, 50, -250] },
+    camera: { position: [-260, 73, -520], target: [40, 13, 300], fov: 38 },
+    to: { position: [-200, 78, -480] },
   },
   {
     name: "meadow",
-    camera: { position: [4, 2.15, -8], target: [16, 2.8, 36], fov: 40 },
-    to: { position: [7, 2.2, -4] },
+    camera: { position: [6, 3.55, -18], target: [30, 4.5, 60], fov: 40 },
+    to: { position: [10, 3.6, -14] },
   },
   {
     name: "away",
-    camera: { position: [24, 4.4, 40], target: [-36, 18, -240], fov: 44 },
-    to: { position: [20, 4.4, 34] },
+    camera: { position: [40, 5.2, 60], target: [-60, 28, -500], fov: 44 },
+    to: { position: [36, 5.2, 52] },
   },
   {
     name: "lake",
-    camera: { position: [-18, 3.6, 16], target: [44, 1.2, 110], fov: 40 },
-    to: { position: [-18, 3.6, 24] },
+    camera: { position: [-30, 2.3, 20], target: [80, 0.8, 200], fov: 40 },
+    to: { position: [-30, 2.3, 30] },
   },
 ];
 
@@ -48,7 +48,7 @@ export const valleyCamera: Camera = {
   position: valleyPresets[0].camera.position!,
   target: valleyPresets[0].camera.target!,
   fov: 42,
-  far: 2400,
+  far: 4200,
 };
 
 export const meadowShots: Shot[] = [
@@ -74,3 +74,12 @@ export const meadowShots: Shot[] = [
 ];
 
 export const meadowCamera: Camera = { position: [28, 2.4, 18], target: [8, -1.2, -12], fov: 50, far: 500 };
+
+/** Hero / meadow / lake positions for tree LOD centres. */
+export const valleyLodCenters: [number, number][] = [
+  [-28, -40],
+  [6, -18],
+  [-30, 20],
+  [40, 60],
+  [10, 0],
+];

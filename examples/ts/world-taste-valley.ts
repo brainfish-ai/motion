@@ -15,7 +15,8 @@ import { skyPack } from "./world-taste/sky.ts";
 
 // TIME≈0.12 look: elev ~9°, warm sun, soft mist. Azimuth 14.3° ≈ 0.25 rad.
 const dir = goldenHourValley();
-const sky = skyPack(dir, 14.3, { height: -18, falloff: 22 });
+// MIST_LEVEL −30, falloff ≈ 19 m (world-taste atmosphere).
+const sky = skyPack(dir, 14.3, { height: -30, falloff: 19 });
 const plants = valleyPlants();
 const land = landMaterials(dir);
 
@@ -33,7 +34,7 @@ const scene = defineScene({
   lighting: {
     rig: null,
     lights: sky.lights,
-    shadows: { cascades: 4, distance: 650, softness: 1.8, strength: 0.78 },
+    shadows: { cascades: 4, distance: 1200, softness: 1.8, strength: 0.78 },
   },
   environment: sky.environment,
   post: sky.post,
@@ -45,7 +46,8 @@ const scene = defineScene({
   },
   nodes: {
     ground: valleyGround(),
-    water: lake(VALLEY.lake.level, [VALLEY.lake.radius * 2.4, VALLEY.lake.radius * 2.4], VALLEY.lake.center),
+    // Water bounds ≈ ±220 around lake centre (world-taste WATER.bounds).
+    water: lake(VALLEY.lake.level, [440, 440], VALLEY.lake.center),
     ...plants.nodes,
   },
   timeline: { duration: valleyDuration, loop: "loop" },
