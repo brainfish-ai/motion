@@ -22,11 +22,12 @@ export function valleyGround(): Node {
         terrain: {
           size: VALLEY.size,
           resolution: 280,
-          height: 6.5,
+          // Floor noise stays a few metres (cameras sit at FLOOR≈3.2 + eye).
+          height: 3.2,
           scale: 48,
           octaves: 5,
           seed: 1,
-          // Approximate world-taste heightAt: wandering floor, rising walls, bowl.
+          // Full-scale walls / wander (world-taste heightAt proportions).
           valley: { width: 140, walls: 95, rise: 280, wander: 70 },
           bowl: {
             center: VALLEY.lake.center,

@@ -2,35 +2,42 @@ import type { Camera, Shot } from "@motion-sdk/scene";
 import { directedShots, directorDuration, type DirectorPreset } from "@motion-sdk/scene/kits";
 
 /**
- * Five cameras from the world-taste valley template at full scale.
- * Y is metres above ground/water under that point in the original (here
- * absolute world Y with floor ≈ 3 m and lake ≈ −1.2).
+ * Five cameras from the world-taste valley template at full xz scale.
+ * Original y values are metres *above ground*; Motion uses absolute Y, so
+ * we add ~3 m for the noise floor plus the listed eye height.
  */
+function eye(groundApprox: number, above: number): number {
+  return groundApprox + above;
+}
+
+const FLOOR = 3.2;
+
 export const valleyPresets: DirectorPreset[] = [
   {
     name: "hero",
-    camera: { position: [-28, 4.4, -40], target: [40, 9, 400], fov: 42 },
-    to: { position: [-22, 4.5, -34] },
+    camera: { position: [-28, eye(FLOOR, 1.4), -40], target: [40, eye(FLOOR, 6), 400], fov: 42 },
+    to: { position: [-22, eye(FLOOR, 1.5), -34] },
   },
   {
     name: "wide",
-    camera: { position: [-260, 73, -520], target: [40, 13, 300], fov: 38 },
-    to: { position: [-200, 78, -480] },
+    camera: { position: [-260, eye(FLOOR, 70), -520], target: [40, eye(FLOOR, 10), 300], fov: 38 },
+    to: { position: [-200, eye(FLOOR, 75), -480] },
   },
   {
     name: "meadow",
-    camera: { position: [6, 3.55, -18], target: [30, 4.5, 60], fov: 40 },
-    to: { position: [10, 3.6, -14] },
+    camera: { position: [6, eye(FLOOR, 0.55), -18], target: [30, eye(FLOOR, 1.5), 60], fov: 40 },
+    to: { position: [10, eye(FLOOR, 0.6), -14] },
   },
   {
     name: "away",
-    camera: { position: [40, 5.2, 60], target: [-60, 28, -500], fov: 44 },
-    to: { position: [36, 5.2, 52] },
+    camera: { position: [40, eye(FLOOR, 2.2), 60], target: [-60, eye(FLOOR, 25), -500], fov: 44 },
+    to: { position: [36, eye(FLOOR, 2.2), 52] },
   },
   {
     name: "lake",
-    camera: { position: [-30, 2.3, 20], target: [80, 0.8, 200], fov: 40 },
-    to: { position: [-30, 2.3, 30] },
+    // Water sits at −1.2; stay a few metres above the plane.
+    camera: { position: [-30, 3.5, 20], target: [80, 2, 200], fov: 40 },
+    to: { position: [-30, 3.5, 30] },
   },
 ];
 
