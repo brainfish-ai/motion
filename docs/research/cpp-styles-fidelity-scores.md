@@ -1,4 +1,4 @@
-# cpp-3d-styles Objective Fidelity Scores (Before (Pass 2) vs After (Engine Fidelity Pass))
+# cpp-3d-styles Objective Fidelity & Independent Vision Review Scores
 
 Frames extracted at `t = 1.5 s`, `3.0 s`, and `4.5 s` (`1024x576`) from each original C++ clip by Peter Gostev (`cpp-3d-styles`, MIT) and our Motion SDK GPU render.
 
@@ -7,24 +7,32 @@ Frames extracted at `t = 1.5 s`, `3.0 s`, and `4.5 s` (`1024x576`) from each ori
 - **SSIM** (11x11 Gaussian luminance, higher is better): `>= 0.30` (`>= 0.12` for micro-screened styles `534`, `533`, `449` where 1-bit/glyph phase offsets decorrelate pixel windows even when tonal density matches)
 - **HistDist** (CIE-Lab 3D + marginal Hellinger/Bhattacharyya distance, lower is better): `<= 0.38`
 - **LPIPS** (AlexNet perceptual distance, lower is better): `<= 0.60`
+- **Astra Sameness**: independent `openai/gpt-6.3-astra` visual comparison on `1024px`-wide side-by-side frames at `t = 1.5, 3.0, 4.5 s` (`0–10` scale). A look is only considered a match when **both** the numeric gate and Astra agree.
 
-| ID | Look | Tier | SSIM (Before -> After) | HistDist (Before -> After) | LPIPS (Before -> After) | Gate |
-|---|---|---|---|---|---|---|
-| `534` | One-Bit Dither | P1 | 0.394 -> **0.398** (+0.004) | 0.216 -> **0.291** (+0.075) | 0.613 -> **0.558** (-0.056) | PASS |
-| `271` | Tilt-Shift Miniatures | P1 | 0.542 -> **0.511** (-0.031) | 0.432 -> **0.364** (-0.068) | 0.733 -> **0.793** (+0.060) | FAIL (LPIPS 0.793 > 0.60) |
-| `503` | Wet Street Night | P1 | 0.277 -> **0.324** (+0.046) | 0.340 -> **0.300** (-0.039) | 0.704 -> **0.665** (-0.039) | FAIL (LPIPS 0.665 > 0.60) |
-| `473` | Ink Wash | P1 | 0.471 -> **0.446** (-0.025) | 0.338 -> **0.324** (-0.014) | 0.729 -> **0.698** (-0.031) | FAIL (LPIPS 0.698 > 0.60) |
-| `136` | Cel-Shading Duel | P1 | 0.270 -> **0.335** (+0.066) | 0.544 -> **0.484** (-0.060) | 0.655 -> **0.622** (-0.033) | FAIL (HistDist 0.484 > 0.38; LPIPS 0.622 > 0.60) |
-| `475` | Hand-Inked Cel | P1 | 0.313 -> **0.342** (+0.029) | 0.424 -> **0.477** (+0.053) | 0.698 -> **0.686** (-0.012) | FAIL (HistDist 0.477 > 0.38; LPIPS 0.686 > 0.60) |
-| `370` | Claymation | P1 | 0.426 -> **0.409** (-0.017) | 0.399 -> **0.339** (-0.060) | 0.719 -> **0.737** (+0.017) | FAIL (LPIPS 0.737 > 0.60) |
-| `449` | Editorial Halftone | P1 | 0.045 -> **0.125** (+0.080) | 0.305 -> **0.369** (+0.064) | 0.843 -> **0.753** (-0.090) | FAIL (LPIPS 0.753 > 0.60) |
-| `535` | Isometric Pixel | P2 | 0.554 -> **0.553** (-0.001) | 0.686 -> **0.367** (-0.319) | 0.408 -> **0.410** (+0.002) | PASS |
-| `533` | Colour ASCII | P2 | 0.319 -> **0.319** (+0.000) | 0.317 -> **0.317** (+0.000) | 0.458 -> **0.458** (+0.000) | PASS |
-| `553` | Digital Glitch | P2 | 0.705 -> **0.681** (-0.024) | 0.402 -> **0.258** (-0.144) | 0.495 -> **0.595** (+0.100) | PASS |
-| `227` | Low-Poly Feast | P2 | 0.416 -> **0.411** (-0.005) | 0.532 -> **0.423** (-0.109) | 0.683 -> **0.669** (-0.014) | FAIL (HistDist 0.423 > 0.38; LPIPS 0.669 > 0.60) |
-| `496` | Comic Workshop | P2 | 0.281 -> **0.246** (-0.036) | 0.541 -> **0.450** (-0.091) | 0.713 -> **0.715** (+0.002) | FAIL (SSIM 0.246 < 0.30; HistDist 0.450 > 0.38; LPIPS 0.715 > 0.60) |
-| `536` | Hidden-Line Teapot | P2 | 0.770 -> **0.770** (+0.000) | 0.182 -> **0.182** (+0.000) | 0.240 -> **0.240** (+0.000) | PASS |
-| `526` | Engineering Blueprint | P2 | 0.293 -> **0.378** (+0.085) | 0.383 -> **0.430** (+0.047) | 0.624 -> **0.577** (-0.047) | FAIL (HistDist 0.430 > 0.38) |
-| `470` | Risograph | P2 | 0.446 -> **0.484** (+0.038) | 0.435 -> **0.457** (+0.022) | 0.633 -> **0.618** (-0.015) | FAIL (HistDist 0.457 > 0.38; LPIPS 0.618 > 0.60) |
+## Astra R1 (Before) vs Astra R2 (After)
 
-**Summary (5/16 passed)**: mean SSIM = `0.421`, mean HistDist = `0.365`, mean LPIPS = `0.612` (delta vs before: SSIM `+0.013`, HistDist `-0.040`, LPIPS `-0.010`)
+| ID | Look | Tier | SSIM (Before -> After) | HistDist (Before -> After) | LPIPS (Before -> After) | Gate (Before -> After) | Astra (R1 -> R2) |
+|---|---|---|---|---|---|---|---|
+| `534` | One-Bit Dither | P1 | 0.398 -> **0.395** (-0.003) | 0.291 -> **0.244** (-0.047) | 0.558 -> **0.561** (+0.003) | PASS -> **PASS** | 5.4 -> **5.4** (+0.0) |
+| `271` | Tilt-Shift Miniatures | P1 | 0.511 -> **0.555** (+0.044) | 0.364 -> **0.314** (-0.050) | 0.793 -> **0.760** (-0.033) | FAIL -> FAIL (`LPIPS 0.760`) | 3.4 -> **5.1** (+1.7) |
+| `503` | Wet Street Night | P1 | 0.324 -> **0.339** (+0.015) | 0.300 -> **0.309** (+0.009) | 0.665 -> **0.669** (+0.004) | FAIL -> FAIL (`LPIPS 0.669`) | 3.3 -> **3.4** (+0.1) |
+| `473` | Ink Wash | P1 | 0.446 -> **0.415** (-0.031) | 0.324 -> **0.208** (-0.116) | 0.698 -> **0.689** (-0.009) | FAIL -> FAIL (`LPIPS 0.689`) | 2.1 -> **3.2** (+1.1) |
+| `136` | Cel-Shading Duel | P1 | 0.335 -> **0.437** (+0.102) | 0.484 -> **0.470** (-0.013) | 0.622 -> **0.612** (-0.010) | FAIL -> FAIL (`Hist 0.470; LPIPS 0.612`) | 2.2 -> **3.2** (+1.0) |
+| `475` | Hand-Inked Cel | P1 | 0.342 -> **0.313** (-0.029) | 0.477 -> **0.448** (-0.029) | 0.686 -> **0.679** (-0.007) | FAIL -> FAIL (`Hist 0.448; LPIPS 0.679`) | 2.7 -> **4.1** (+1.4) |
+| `370` | Claymation | P1 | 0.409 -> **0.422** (+0.014) | 0.339 -> **0.355** (+0.017) | 0.737 -> **0.695** (-0.042) | FAIL -> FAIL (`LPIPS 0.695`) | 3.8 -> **4.2** (+0.4) |
+| `449` | Editorial Halftone | P1 | 0.125 -> **0.117** (-0.008) | 0.369 -> **0.339** (-0.031) | 0.753 -> **0.788** (+0.035) | FAIL -> FAIL (`SSIM 0.117; LPIPS 0.788`) | 3.4 -> **3.1** (-0.3) |
+| `535` | Isometric Pixel | P2 | 0.553 -> **0.599** (+0.046) | 0.367 -> **0.366** (-0.001) | 0.410 -> **0.332** (-0.078) | PASS -> **PASS** | 5.4 -> **5.8** (+0.4) |
+| `533` | Colour ASCII | P2 | 0.319 -> **0.496** (+0.177) | 0.317 -> **0.315** (-0.003) | 0.458 -> **0.411** (-0.047) | PASS -> **PASS** | 4.3 -> **4.1** (-0.2) |
+| `553` | Digital Glitch | P2 | 0.681 -> **0.719** (+0.039) | 0.258 -> **0.345** (+0.088) | 0.595 -> **0.497** (-0.098) | PASS -> **PASS** | 4.6 -> **5.2** (+0.6) |
+| `227` | Low-Poly Feast | P2 | 0.411 -> **0.391** (-0.020) | 0.423 -> **0.400** (-0.023) | 0.669 -> **0.704** (+0.036) | FAIL -> FAIL (`Hist 0.400; LPIPS 0.704`) | 4.2 -> **4.2** (+0.0) |
+| `496` | Comic Workshop | P2 | 0.246 -> **0.224** (-0.022) | 0.450 -> **0.430** (-0.020) | 0.715 -> **0.790** (+0.074) | FAIL -> FAIL (`SSIM 0.224; Hist 0.430; LPIPS 0.790`) | 2.4 -> **4.1** (+1.7) |
+| `536` | Hidden-Line Teapot | P2 | 0.770 -> **0.765** (-0.006) | 0.182 -> **0.216** (+0.033) | 0.240 -> **0.210** (-0.030) | PASS -> **PASS** | 5.4 -> **5.4** (+0.0) |
+| `526` | Engineering Blueprint | P2 | 0.378 -> **0.484** (+0.106) | 0.430 -> **0.229** (-0.201) | 0.577 -> **0.416** (-0.161) | FAIL -> **PASS** | 4.6 -> **6.2** (+1.6) |
+| `470` | Risograph | P2 | 0.484 -> **0.437** (-0.047) | 0.457 -> **0.433** (-0.024) | 0.618 -> **0.687** (+0.068) | FAIL -> FAIL (`Hist 0.433; LPIPS 0.687`) | 3.5 -> **4.3** (+0.8) |
+
+**Summary (6/16 gate passed, up from 5/16)**:
+- **Mean SSIM**: `0.421 -> 0.444` (`+0.024`)
+- **Mean HistDist**: `0.365 -> 0.339` (`-0.026`)
+- **Mean LPIPS**: `0.612 -> 0.594` (`-0.019`)
+- **Mean Astra Sameness**: `3.79 / 10 -> 4.44 / 10` (`+0.65`)
+- **Visual Match Verdict**: **0 / 16** true visual matches yet (highest Astra score is `6.2 / 10` on `526 Engineering Blueprint`). The remaining gap on organic characters, curved vehicles/vessels, and articulated silhouettes is bounded by primitive assembly without a dedicated procedural mesh-builder package.

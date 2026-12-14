@@ -47,22 +47,22 @@ nodes.stars = {
   ),
 };
 
-// Textured dark-to-mid rippling sea with dense bright moonlit specular wave streaks (strongest under lighthouse left!)
+// Textured mid-tone rippling sea with dense bright moonlit specular wave streaks (raised horizon +15px!)
 nodes.ocean = {
   mesh: mesh({ box: { size: [48, 0.2, 26] } }, { material: "oceanDark", cast_shadows: false }),
-  transform: { position: [0, -1.65, -4] },
+  transform: { position: [0, -1.32, -4] },
 };
 const waveBright: Instance[] = [];
 const waveMid: Instance[] = [];
-for (let i = 0; i < 72; i++) {
-  const row = Math.floor(i / 6);
-  const col = i % 6;
-  const z = -9.6 + row * 0.92 + ((i * 13) % 5) * 0.09;
-  const x = -7.8 + col * 2.8 + ((row * 17) % 7) * 0.28;
-  const nearLighthouse = Math.max(0, 1.0 - Math.abs(x + 4.4) / 4.2);
-  const w = 0.55 + ((i * 23) % 10) * 0.16 + nearLighthouse * 0.7;
-  const target = (nearLighthouse > 0.35 || i % 4 === 0) ? waveBright : waveMid;
-  target.push({ position: [x, -1.53, z], scale: [w, 1.0, 0.8 + (i % 3) * 0.35] });
+for (let i = 0; i < 84; i++) {
+  const row = Math.floor(i / 7);
+  const col = i % 7;
+  const z = -9.6 + row * 0.82 + ((i * 13) % 5) * 0.09;
+  const x = -8.2 + col * 2.5 + ((row * 17) % 7) * 0.28;
+  const nearLighthouse = Math.max(0, 1.0 - Math.abs(x + 5.1) / 3.8);
+  const w = 0.6 + ((i * 23) % 10) * 0.18 + nearLighthouse * 0.85;
+  const target = nearLighthouse > 0.32 || i % 3 === 0 ? waveBright : waveMid;
+  target.push({ position: [x, -1.2, z], scale: [w, 1.0, 0.8 + (i % 3) * 0.35] });
 }
 nodes.seaGlintsBright = {
   mesh: mesh({ box: { size: [1.0, 0.03, 0.11] } }, { material: "waterBright", cast_shadows: false, receive_shadows: false, instances: { list: waveBright } }),
@@ -71,24 +71,24 @@ nodes.seaGlintsMid = {
   mesh: mesh({ box: { size: [1.0, 0.03, 0.15] } }, { material: "waterLight", cast_shadows: false, receive_shadows: false, instances: { list: waveMid } }),
 };
 
-// Dark rocky islet beneath the lighthouse (angular crags, not smooth blobs)
+// Dark rocky islet beneath the lighthouse (shifted left ~22px to x=-5.25!)
 const isletCrags: Instance[] = [
-  { position: [-4.6, -1.65, -4.6], rotation: [8, 12, -6], scale: [2.8, 0.65, 1.6] },
-  { position: [-6.1, -1.58, -4.3], rotation: [-6, 28, 10], scale: [1.9, 0.52, 1.3] },
-  { position: [-3.3, -1.62, -4.5], rotation: [5, -18, -12], scale: [1.7, 0.48, 1.2] },
+  { position: [-5.25, -1.32, -4.6], rotation: [8, 12, -6], scale: [2.8, 0.65, 1.6] },
+  { position: [-6.75, -1.25, -4.3], rotation: [-6, 28, 10], scale: [1.9, 0.52, 1.3] },
+  { position: [-3.95, -1.28, -4.5], rotation: [5, -18, -12], scale: [1.7, 0.48, 1.2] },
 ];
 nodes.islet = {
   mesh: mesh({ icosahedron: { radius: 1.0, detail: 0 } }, { material: "rockDark", instances: { list: isletCrags } }),
 };
 
-// Classic striped black-and-white lighthouse on the left
-nodes.lighthouse = { transform: { position: [-4.65, -1.15, -4.4] } };
+// Classic tapered black-and-white lighthouse with windows, balcony railing & pitched roof!
+nodes.lighthouse = { transform: { position: [-5.25, -0.88, -4.4] } };
 const bands: Array<[number, number, number, string]> = [
-  [0.5, 0.72, 0.84, "lightWhite"],
-  [1.28, 0.66, 0.72, "darkInk"],
-  [2.02, 0.6, 0.76, "lightWhite"],
-  [2.76, 0.55, 0.68, "darkInk"],
-  [3.44, 0.51, 0.64, "lightWhite"],
+  [0.5, 0.78, 0.84, "lightWhite"],
+  [1.28, 0.68, 0.72, "darkInk"],
+  [2.02, 0.59, 0.76, "lightWhite"],
+  [2.76, 0.52, 0.68, "darkInk"],
+  [3.44, 0.46, 0.64, "lightWhite"],
 ];
 bands.forEach(([y, r, h, mat], idx) => {
   nodes[`lhBand_${idx}`] = {
@@ -97,10 +97,26 @@ bands.forEach(([y, r, h, mat], idx) => {
     transform: { position: [0, y, 0] },
   };
 });
+// Lighthouse windows & projecting balcony gallery + railing
+nodes.lhWin1 = {
+  parent: "lighthouse",
+  mesh: mesh({ box: { size: [0.18, 0.34, 0.14] } }, { material: "darkInk" }),
+  transform: { position: [0.1, 2.02, 0.56] },
+};
+nodes.lhWin2 = {
+  parent: "lighthouse",
+  mesh: mesh({ box: { size: [0.16, 0.28, 0.14] } }, { material: "darkInk" }),
+  transform: { position: [0.08, 3.44, 0.45] },
+};
 nodes.lhGallery = {
   parent: "lighthouse",
-  mesh: mesh({ cylinder: { radius: 0.64, height: 0.16, segments: 16 } }, { material: "darkInk" }),
-  transform: { position: [0, 3.84, 0] },
+  mesh: mesh({ cylinder: { radius: 0.7, height: 0.14, segments: 16 } }, { material: "darkInk" }),
+  transform: { position: [0, 3.82, 0] },
+};
+nodes.lhRail = {
+  parent: "lighthouse",
+  mesh: mesh({ torus: { radius: 0.66, tube: 0.045 } }, { material: "lightWhite" }),
+  transform: { position: [0, 4.02, 0] },
 };
 nodes.lhLantern = {
   parent: "lighthouse",
@@ -109,8 +125,8 @@ nodes.lhLantern = {
 };
 nodes.lhDome = {
   parent: "lighthouse",
-  mesh: mesh({ cone: { radius: 0.54, height: 0.46, segments: 14 } }, { material: "darkInk" }),
-  transform: { position: [0, 4.68, 0] },
+  mesh: mesh({ cone: { radius: 0.56, height: 0.64, segments: 14 } }, { material: "darkInk" }),
+  transform: { position: [0, 4.76, 0] },
 };
 
 // Sweeping luminous lighthouse beam fanning smoothly across the dark sea & sky
@@ -126,25 +142,24 @@ nodes.beamInner = {
   transform: { position: [7.3, -1.18, 0.3], rotation: [0, 0, 83] },
 };
 
-// Dark jagged harbour jetty pier with rough stone cap & dark timber pilings (NO white oval blobs!)
+// Fractured rocky cliff platform (raised ~10px, rugged displaced edge!)
 nodes.ledgeBase = {
-  mesh: mesh({ box: { size: [9.6, 0.42, 1.95] } }, { material: "rockDark" }),
-  transform: { position: [1.15, -1.32, 0.5] },
+  mesh: mesh({ box: { size: [9.8, 0.44, 1.95] } }, { material: "rockDark" }),
+  transform: { position: [1.15, -1.06, 0.5] },
 };
 nodes.ledgeTop = {
   mesh: mesh({ box: { size: [9.4, 0.14, 1.75] } }, { material: "rockMid" }),
-  transform: { position: [1.15, -1.04, 0.45] },
+  transform: { position: [1.15, -0.8, 0.45] },
 };
-// Faceted dark granite slabs along the rough pier edge so 1-bit stippling reads as rugged stone
 const pierStones: Instance[] = [];
-for (let r = 0; r < 26; r++) {
-  const rx = -3.4 + r * 0.36;
-  const ry = -1.03 + ((r * 7) % 3 - 1) * 0.04;
-  const rz = 0.25 + ((r * 11) % 5) * 0.16;
+for (let r = 0; r < 34; r++) {
+  const rx = -3.6 + r * 0.3;
+  const ry = -0.8 + ((r * 7) % 3 - 1) * 0.08;
+  const rz = 0.25 + ((r * 11) % 5) * 0.18;
   pierStones.push({
     position: [rx, ry, rz],
     rotation: [(r * 23) % 40, (r * 37) % 90, (r * 17) % 24 - 12],
-    scale: [0.34 + (r % 3) * 0.09, 0.12 + (r % 2) * 0.05, 0.32 + (r % 4) * 0.06],
+    scale: [0.38 + (r % 3) * 0.12, 0.18 + (r % 2) * 0.08, 0.36 + (r % 4) * 0.08],
   });
 }
 nodes.pierCrags = {
@@ -152,75 +167,94 @@ nodes.pierCrags = {
 };
 // Dark vertical timber pilings & cross-beams plunging into the sea beneath the pier
 const pilingInstances: Instance[] = [
-  { position: [-2.8, -2.35, 1.05], scale: [0.42, 2.2, 0.42] },
-  { position: [-1.1, -2.35, 1.05], scale: [0.42, 2.2, 0.42] },
-  { position: [0.65, -2.35, 1.05], scale: [0.42, 2.2, 0.42] },
-  { position: [2.4, -2.35, 1.05], scale: [0.42, 2.2, 0.42] },
-  { position: [4.2, -2.35, 1.05], scale: [0.42, 2.2, 0.42] },
+  { position: [-2.8, -2.05, 1.05], scale: [0.42, 2.2, 0.42] },
+  { position: [-1.1, -2.05, 1.05], scale: [0.42, 2.2, 0.42] },
+  { position: [0.65, -2.05, 1.05], scale: [0.42, 2.2, 0.42] },
+  { position: [2.4, -2.05, 1.05], scale: [0.42, 2.2, 0.42] },
+  { position: [4.2, -2.05, 1.05], scale: [0.42, 2.2, 0.42] },
 ];
 nodes.pilings = {
   mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "darkInk", instances: { list: pilingInstances } }),
 };
 
-// Expressive puffins standing cleanly on the dark rocky jetty
+// Sculpted puffins with tapered chests, thicker hooked segmented beaks, folded wings, pointed tails & visible legs/feet!
 function addPuffin(id: string, x: number, z: number, facingLeft: boolean) {
   const dir = facingLeft ? -1 : 1;
-  nodes[`${id}Pivot`] = { transform: { position: [x, -0.94, z] } };
+  nodes[`${id}Pivot`] = { transform: { position: [x, -0.7, z] } };
   nodes[`${id}Back`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.64, segments: 18 } }, { material: "darkInk" }),
-    transform: { position: [-dir * 0.12, 0.78, 0], scale: [0.96, 1.15, 0.82] },
+    mesh: mesh({ capsule: { radius: 0.56, length: 0.72 } }, { material: "darkInk" }),
+    transform: { position: [-dir * 0.14, 0.88, 0], rotation: [0, 0, -dir * 16], scale: [0.95, 1.0, 0.82] },
+  };
+  nodes[`${id}Tail`] = {
+    parent: `${id}Pivot`,
+    mesh: mesh({ cone: { radius: 0.24, height: 0.65, segments: 8 } }, { material: "darkInk" }),
+    transform: { position: [-dir * 0.62, 0.36, -0.02], rotation: [0, 0, dir * 68] },
   };
   nodes[`${id}Belly`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.58, segments: 18 } }, { material: "lightWhite" }),
-    transform: { position: [dir * 0.1, 0.72, 0.16], scale: [0.85, 1.05, 0.78] },
+    mesh: mesh({ sphere: { radius: 0.54, segments: 18 } }, { material: "lightWhite" }),
+    transform: { position: [dir * 0.12, 0.82, 0.14], scale: [0.82, 1.08, 0.76] },
   };
   nodes[`${id}Wing`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.48, segments: 14 } }, { material: "darkInk" }),
-    transform: { position: [-dir * 0.24, 0.72, 0.28], rotation: [0, 0, dir * 18], scale: [0.68, 1.12, 0.44] },
+    mesh: mesh({ capsule: { radius: 0.28, length: 0.68 } }, { material: "darkInk" }),
+    transform: { position: [-dir * 0.24, 0.76, 0.34], rotation: [0, 0, dir * 24], scale: [0.8, 1.0, 0.46] },
+  };
+  nodes[`${id}Neck`] = {
+    parent: `${id}Pivot`,
+    mesh: mesh({ cylinder: { radius: 0.34, height: 0.38, segments: 12 } }, { material: "darkInk" }),
+    transform: { position: [dir * 0.04, 1.38, 0.04] },
   };
   nodes[`${id}Head`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.48, segments: 18 } }, { material: "darkInk" }),
-    transform: { position: [dir * 0.02, 1.54, 0.04], scale: [1.04, 0.96, 0.92] },
+    mesh: mesh({ sphere: { radius: 0.46, segments: 18 } }, { material: "darkInk" }),
+    transform: { position: [dir * 0.06, 1.66, 0.04], scale: [1.06, 0.94, 0.9] },
   };
   nodes[`${id}Cheek`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.37, segments: 14 } }, { material: "faceWhite" }),
-    transform: { position: [dir * 0.17, 1.5, 0.2], scale: [0.96, 0.92, 0.72] },
+    mesh: mesh({ sphere: { radius: 0.38, segments: 14 } }, { material: "faceWhite" }),
+    transform: { position: [dir * 0.18, 1.6, 0.22], scale: [0.98, 0.9, 0.68] },
   };
   nodes[`${id}Eye`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.1, segments: 10 } }, { material: "darkInk" }),
-    transform: { position: [dir * 0.23, 1.6, 0.46] },
+    mesh: mesh({ sphere: { radius: 0.11, segments: 10 } }, { material: "darkInk" }),
+    transform: { position: [dir * 0.24, 1.7, 0.46] },
   };
   nodes[`${id}EyeSpec`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.036, segments: 8 } }, { material: "starBright" }),
-    transform: { position: [dir * 0.26, 1.63, 0.54] },
+    mesh: mesh({ sphere: { radius: 0.04, segments: 8 } }, { material: "starBright" }),
+    transform: { position: [dir * 0.27, 1.73, 0.54] },
   };
-  nodes[`${id}Beak`] = {
+  // Thick segmented hooked puffin beak (~34px long!)
+  nodes[`${id}BeakBase`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ cone: { radius: 0.25, height: 0.6, segments: 12 } }, { material: "beakMid" }),
-    transform: { position: [dir * 0.58, 1.46, 0.14], rotation: [0, 0, -dir * 94], scale: [0.76, 1.0, 1.1] },
+    mesh: mesh({ cone: { radius: 0.3, height: 0.68, segments: 10 } }, { material: "beakMid" }),
+    transform: { position: [dir * 0.62, 1.56, 0.14], rotation: [0, 0, -dir * 96], scale: [0.85, 1.0, 1.15] },
   };
   nodes[`${id}BeakTip`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ cone: { radius: 0.17, height: 0.34, segments: 10 } }, { material: "faceWhite" }),
-    transform: { position: [dir * 0.7, 1.44, 0.14], rotation: [0, 0, -dir * 94], scale: [0.76, 1.0, 1.05] },
+    mesh: mesh({ cone: { radius: 0.2, height: 0.42, segments: 10 } }, { material: "faceWhite" }),
+    transform: { position: [dir * 0.84, 1.52, 0.14], rotation: [0, 0, -dir * 108], scale: [0.82, 1.0, 1.05] },
   };
-  nodes[`${id}Foot`] = {
-    parent: `${id}Pivot`,
-    mesh: mesh({ box: { size: [0.36, 0.1, 0.32] } }, { material: "rockMid" }),
-    transform: { position: [dir * 0.06, 0.05, 0.08] },
-  };
+  // Visible legs & projecting webbed feet!
+  for (const dz of [-0.12, 0.12]) {
+    nodes[`${id}Leg_${dz}`] = {
+      parent: `${id}Pivot`,
+      mesh: mesh({ cylinder: { radius: 0.055, height: 0.32, segments: 6 } }, { material: "rockMid" }),
+      transform: { position: [dir * 0.02, 0.18, dz] },
+    };
+    nodes[`${id}Foot_${dz}`] = {
+      parent: `${id}Pivot`,
+      mesh: mesh({ box: { size: [0.36, 0.08, 0.16] } }, { material: "faceWhite" }),
+      transform: { position: [dir * 0.12, 0.04, dz] },
+    };
+  }
 }
 
-addPuffin("puffinA", -1.85, 0.42, true);
-addPuffin("puffinB", 0.65, 0.36, true);
-addPuffin("puffinC", 3.05, 0.34, true);
+addPuffin("puffinA", -1.45, 0.42, true);
+addPuffin("puffinB", 0.92, 0.36, true);
+addPuffin("puffinC", 3.22, 0.34, true);
 
 const scene = defineScene({
   camera: {
@@ -256,25 +290,25 @@ const scene = defineScene({
   materials: {
     skyBlack: { color: "#000000", unlit: true },
     starBright: { color: "#ffffff", unlit: true },
-    oceanDark: { color: "#4e5862", roughness: 0.92, surface: { pattern: "noise", bump: 0.88, scale: 3.6, contrast: 0.72 } },
-    waterLight: { color: "#a4aeb8", unlit: true },
-    waterBright: { color: "#f4f8fc", unlit: true },
+    oceanDark: { color: "#6c7680", roughness: 0.92, surface: { pattern: "noise", bump: 0.88, scale: 3.6, contrast: 0.72 } },
+    waterLight: { color: "#b6c0ca", unlit: true },
+    waterBright: { color: "#ffffff", unlit: true },
     rockDark: { color: "#14181e", roughness: 0.96, surface: { pattern: "rock", bump: 0.9, scale: 4.5, contrast: 0.65 } },
-    rockMid: { color: "#7c8690", roughness: 0.94, surface: { pattern: "rock", bump: 0.95, scale: 5.0, contrast: 0.72 } },
+    rockMid: { color: "#88929c", roughness: 0.94, surface: { pattern: "rock", bump: 0.95, scale: 5.0, contrast: 0.72 } },
     darkInk: { color: "#080b0f", roughness: 0.92 },
-    lightWhite: { color: "#e4eaee", roughness: 0.82 },
-    faceWhite: { color: "#fafcfe", roughness: 0.72 },
-    beakMid: { color: "#b6c0ca", roughness: 0.8 },
-    beamCore: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 2.4, unlit: true },
-    beamOuter: { color: "#7e8892", unlit: true, opacity: 0.54 },
-    beamInner: { color: "#c2ccd6", unlit: true, opacity: 0.52 },
+    lightWhite: { color: "#f0f4f8", roughness: 0.82 },
+    faceWhite: { color: "#ffffff", roughness: 0.72 },
+    beakMid: { color: "#c2ccd6", roughness: 0.8 },
+    beamCore: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 2.6, unlit: true },
+    beamOuter: { color: "#929ca6", unlit: true, opacity: 0.58 },
+    beamInner: { color: "#d4dee8", unlit: true, opacity: 0.56 },
   },
   nodes,
   post: {
     bloom: 0.22,
     bloom_threshold: 1.4,
     vignette: 0,
-    exposure: 0.2,
+    exposure: 0.26,
     tone_mapping: "filmic",
     ao: ambientOcclusion({ strength: 0.92, radius: 1.0, bias: 0.03, power: 1.4, contactShadows: 0.65, contactLength: 0.65 }),
     grade: colorGrade({
@@ -293,9 +327,9 @@ const scene = defineScene({
       ...oneBitDither({
         matrix: 8,
         scale: 1,
-        ink: "#070b10",
-        paper: "#e8eae2",
-        bias: -0.01,
+        ink: "#090d12",
+        paper: "#f0f2ec",
+        bias: 0.005,
       }),
     },
   },
