@@ -48,8 +48,8 @@ export function nailPlates(frames: NailFrame[], o: NailOptions = {}): NailMesh {
     };
     // Tucked under the fold, deeper at the corners.
     const rootAt = (a: number) => cuticle(n, a) - 1.1 - 0.6 * a * a;
-    // A rounded free edge: the corners fall back from the centre.
-    const endAt = (a: number) => n.tip - 1.6 * a ** 4;
+    // A rounded free edge: the corners fall back from the centre in one arc.
+    const endAt = (a: number) => n.tip - 1.2 * a * a;
     const grid: V3[][] = [];
     for (let r = 0; r <= R; r++) {
       const row: V3[] = [];
@@ -75,7 +75,7 @@ export function nailPlates(frames: NailFrame[], o: NailOptions = {}): NailMesh {
     );
     // The free edge thins toward its tip.
     const fe = freeEdge[freeEdge.length - 1];
-    const thickAt = (r: number) => thick * (1 - 0.45 * sstep(fe, 1, r / R));
+    const thickAt = (r: number) => thick * (1 - 0.6 * sstep(fe, 1, r / R));
     const u0 = k / NAIL_COLUMNS;
     const cell = 1 / NAIL_COLUMNS;
     const uvOf = (r: number, c: number): [number, number] => [u0 + cell * (0.08 + 0.84 * (c / C)), 0.04 + 0.92 * (r / R)];
