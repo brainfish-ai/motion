@@ -66,10 +66,8 @@ function softLeafAlpha(): ShaderNode {
  * plus tip colour / transmission so near cards read as foliage, not shards.
  */
 export function leafCustomMaterial(color: `#${string}`): Material {
-  const h = swizzle(uv(), "y");
   const compiled = compileMaterial({
     alpha: softLeafAlpha(),
-    transmission: mix(float(0.55), float(0.86), smoothstep(0.15, 0.9, h)),
   });
   return {
     color,

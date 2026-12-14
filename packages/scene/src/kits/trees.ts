@@ -226,7 +226,7 @@ function leafMatCards(color: Color): Material {
         "opacity=smoothstep(0.08,0.5,1.0-length((cs_uv(in.uv)-vec2<f32>(0.5))*vec2<f32>(1.05,1.4))*2.0)*mix(0.7,1.0,fract(sin(dot(cs_uv(in.uv),vec2<f32>(127.1,311.7)))*43758.5453))",
       color:
         "base=base*mix(vec3<f32>(0.72,0.76,0.55),vec3<f32>(1.1,1.04,0.9),smoothstep(0.12,0.88,cs_uv(in.uv).y))",
-      transmission: "sg_t=mix(0.55,0.86,smoothstep(0.15,0.9,cs_uv(in.uv).y))",
+      // Tip TX via material.transmission (matte thin path); avoid sg_t on fs_matte.
     },
   };
 }

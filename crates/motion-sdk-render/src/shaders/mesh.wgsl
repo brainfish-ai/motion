@@ -1078,6 +1078,8 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         n = normalize(mix(n, gn, 0.9 * w));
     }
 // #endif
+    // Writable transmission target for custom_shader.transmission (`sg_t=`).
+    var sg_t = mat.pbr.z;
     // #if outdoor
     // #if shader-graph
     /*CS_FRAG*/
@@ -1088,7 +1090,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
     let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);
     let a = rough * rough;
-    let transmission = clamp(mat.pbr.z, 0.0, 1.0);
+    let transmission = clamp(sg_t, 0.0, 1.0);
     let ior = max(mat.pbr.w, 1.0);
     let clearcoat = clamp(mat.extra.x, 0.0, 1.0);
     let irid = clamp(mat.extra.y, 0.0, 1.0);
