@@ -368,16 +368,14 @@ export class HandShape {
       if (!inside) break;
       tip = u;
     }
-    // The visible plate, fold to free edge, covers about half of the fingertip's length; the free
-    // edge is a sliver just past the flesh.
-    const len = (thumb ? 0.5 : 0.48) * tip;
-    n.tip = tip;
+    // A longer plate: a fifth longer than the bone's share alone gave, from the fold to the free edge.
+    const len = 1.2 * (n.end - 1.2 - n.base);
+    n.tip = tip + 0.35;
     n.base = n.tip - len;
     n.end = tip;
-    n.attach = tip - (thumb ? 0.9 : 0.8);
-    n.arch = len * 0.3;
-    n.halfBase = (share / 2) * 0.86 * width(n.base + (n.attach - n.base) * 0.3);
-    n.halfTip = (share / 2) * width(n.attach - 1);
+    n.attach = tip - (thumb ? 1.1 : 0.9);
+    n.halfBase = (share / 2) * 0.96 * width(n.base + (n.attach - n.base) * 0.45);
+    n.halfTip = (share / 2) * width(n.attach - 1.5);
     // The finger's own surface (no bed) under the plate's centre and at its edges.
     const bare = (p: V3) => this.bare(p[0], p[1], p[2]);
     n.u0 = n.base - 6;
@@ -551,12 +549,12 @@ export class HandShape {
         const above = plateLine(n, uu) - nailTable(n, n.ridge, uu) + NAIL_LIFT;
         // The lateral folds: a crest a hair above the plate's edge, just over it, falling away
         // broadly into the finger's side, which a flatter plate leaves lower than its edge.
-        const wall = Math.max(0.25, above + (1 - nailDome(n, uu)) * nailTable(n, n.drop, uu) + 0.08);
+        const wall = Math.max(0.25, above + (1 - n.dome) * nailTable(n, n.drop, uu) + 0.08);
         const sd = (Math.abs(m.across) - 0.99) * nailHalf(n, u);
         const root = cuticle(n, m.across);
         // Toward the free edge the lip draws back off the plate and dies away before the corners.
-        const lip = 0.9 - 0.6 * sstep(n.attach - 4, n.attach - 0.5, u);
-        const lat = (sd < 0 ? Math.exp(-((sd / lip) ** 2)) : 1 - sstep(0, n.digit === "thumb" ? 3.2 : 2.6, sd)) * sstep(root - 3, root, u) * (1 - sstep(n.attach - 1.8, n.attach + 0.1, u));
+        const lip = 0.9 - 0.7 * sstep(n.attach - 6, n.attach - 2, u);
+        const lat = (sd < 0 ? Math.exp(-((sd / lip) ** 2)) : 1 - sstep(0, n.digit === "thumb" ? 3.2 : 2.6, sd)) * sstep(root - 3, root, u) * (1 - sstep(n.attach - 3, n.attach - 0.3, u));
         if (m.fold <= 0 && lat <= 0) continue;
         const fold = NAIL_FOLD + Math.max(0, above - NAIL_LIFT);
         const r1 = m.fold * fold;
@@ -691,7 +689,7 @@ export function cuticle(n: NailFrame, across: number): number {
  * and how high the fold of skin over its root rises, mm. */
 export const NAIL_THICK = 0.42;
 export const NAIL_LIFT = 0.1;
-const NAIL_FOLD = 0.35;
+const NAIL_FOLD = 0.5;
 /** Spacing of a nail's surface tables along it, mm. */
 export const NAIL_STEP = 0.25;
 
@@ -702,11 +700,9 @@ export function nailTable(n: NailFrame, t: Float64Array, u: number): number {
   return t[i] + (t[i + 1] - t[i]) * (f - i);
 }
 
-/** The plate's half width at `u`, mm: widening from its base to its tip width over the first 80%,
- * quickly at first, so the sides curve out of the cuticle rather than running straight. */
+/** The plate's half width at `u`, mm: from its base width to its tip width over the first 70%. */
 export function nailHalf(n: NailFrame, u: number): number {
-  const t = Math.min(1, Math.max(0, (u - n.base) / (0.8 * (n.end - n.base))));
-  return n.halfBase + (n.halfTip - n.halfBase) * (1 - (1 - t) * (1 - t));
+  return n.halfBase + (n.halfTip - n.halfBase) * sstep(0, 0.7, (u - n.base) / (n.end - n.base));
 }
 
 /** Height of the plate's top above the nail frame's axis (mm along `w`) at `u` along it and `a` mm
@@ -715,14 +711,7 @@ export function nailHalf(n: NailFrame, u: number): number {
 export function plateTop(n: NailFrame, u: number, a: number): number {
   const uu = bedU(n, u);
   const q = a / nailHalf(n, uu);
-  const curl = 0.35 * Math.max(0, u - n.attach) ** 2;
-  return plateLine(n, u) + NAIL_LIFT - nailDome(n, uu) * nailTable(n, n.drop, uu) * q * q - curl;
-}
-
-/** How much of the finger's fall across the plate it follows at `u`: `dome` over the root, all of it
- * toward the free edge, where the fingertip rounds off and a flatter plate would stand proud. */
-export function nailDome(n: NailFrame, u: number): number {
-  return n.dome + (1 - n.dome) * sstep(n.base + 0.4 * (n.attach - n.base), n.attach, u);
+  return plateLine(n, u) + NAIL_LIFT - n.dome * nailTable(n, n.drop, uu) * q * q;
 }
 
 /** `u` held at the end of the bed, eased so the plate's arch never creases where it stops changing. */
@@ -745,7 +734,7 @@ export function nailMask(n: NailFrame, u: number, v: number): { inside: number; 
   const inside = edgeSide * edgeRoot * (1 - sstep(n.tip, n.tip + 1, u));
   // The proximal fold rolls over the plate's root: a long slope up from the knuckle, a short lip down.
   const c = root - 0.3;
-  const fold = Math.exp(-(((u - c) / (u < c ? 2.2 : 0.9)) ** 2)) * (1 - sstep(0.95, 1.4, ax));
+  const fold = Math.exp(-(((u - c) / (u < c ? 2.2 : 0.75)) ** 2)) * (1 - sstep(0.95, 1.4, ax));
   // The lateral folds' crest over each edge of the plate (the colour follows it).
   const sd = ax - 0.99;
   const side = Math.exp(-((sd / (sd < 0 ? 0.2 : 0.55)) ** 2)) * sstep(root - 1.5, root + 1.5, u) * (1 - sstep(n.attach - 1.5, n.attach + 0.5, u));
