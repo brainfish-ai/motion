@@ -9,9 +9,11 @@ import {
   mesh,
   softShadows,
   track,
-  type Instance,
   type Node,
 } from "@motion-sdk/scene";
+
+const MODEL = "/showcase/cpp-styles/449.glb";
+const part = (name: string) => ({ model: { src: MODEL, mesh: name } });
 
 /**
  * 449 — Editorial Halftone (Umbrella Walk)
@@ -21,414 +23,332 @@ import {
 
 const nodes: Record<string, Node> = {};
 
-// --- Soft Low-Contrast Aged-Ivory Classical Colonnade Steps (receding gently into paper!) ---
-for (let s = 0; s < 8; s++) {
+// --- Oblique Classical Colonnade Steps & Columns (subtle perspective angle, screened into newsprint!) ---
+nodes.bgArch = { transform: { position: [0.3, -2.05, -5.6], rotation: [0, 14, 0] } };
+for (let s = 0; s < 7; s++) {
   nodes[`step${s}`] = {
-    mesh: mesh({ box: { size: [22, 0.26, 0.72] } }, { material: s % 2 === 0 ? "marbleStep" : "marbleStepSoft", cast_shadows: false }),
-    transform: { position: [0.4, -2.1 + s * 0.28, -5.2 - s * 0.48] },
+    parent: "bgArch",
+    mesh: mesh({ box: { size: [26, 0.28, 0.8] } }, { material: s % 2 === 0 ? "marbleStep" : "marbleStepSoft", cast_shadows: false }),
+    transform: { position: [0, s * 0.3, -s * 0.52] },
   };
 }
-for (let c = 0; c < 4; c++) {
-  const x = -5.2 + c * 3.4;
+for (let c = 0; c < 5; c++) {
+  const x = -7.2 + c * 3.6;
   nodes[`col${c}`] = {
-    mesh: mesh({ cylinder: { radius: 0.76, height: 8.0, segments: 18 } }, { material: "marbleCol", cast_shadows: false }),
-    transform: { position: [x, 3.6, -9.0] },
+    parent: "bgArch",
+    mesh: mesh({ cylinder: { radius: 0.78, height: 8.6, segments: 16 } }, { material: "marbleCol", cast_shadows: false }),
+    transform: { position: [x, 5.2, -4.0] },
   };
 }
 
-// --- Root Rig for Father + Child Riding on Shoulders (shifts slightly leftward & turns 3/4 across 1.5 -> 4.5s!) ---
-nodes.duo = { transform: { position: [0.25, -2.08, 0.4], rotation: [0, 8, 0] } };
+// --- Father + Child Riding on Shoulders (baked 449.glb sculpted heads, coats, beret, Verlet scarf & scalloped umbrella!) ---
+nodes.duo = { transform: { position: [0.2, -2.1, 0.4], rotation: [0, 10, 0] } };
 
-// --- Broad Hunched Adult Father (~1.8x wider rounded navy-ink coat!) ---
-nodes.dadTorso = {
+// Broad hunched adult overcoat
+nodes.dadCoat = {
   parent: "duo",
-  mesh: mesh({ sphere: { radius: 1.48, segments: 18 } }, { material: "navyCoat" }),
-  transform: { position: [0, 0.22, 0], scale: [1.38, 1.12, 0.74] },
-};
-nodes.dadShoulderL = {
-  parent: "duo",
-  mesh: mesh({ sphere: { radius: 0.72, segments: 12 } }, { material: "navyCoat" }),
-  transform: { position: [-1.36, 0.88, 0.08], scale: [1.22, 0.88, 0.78] },
-};
-nodes.dadShoulderR = {
-  parent: "duo",
-  mesh: mesh({ sphere: { radius: 0.72, segments: 12 } }, { material: "navyCoat" }),
-  transform: { position: [1.36, 0.88, 0.08], scale: [1.22, 0.88, 0.78] },
+  mesh: mesh(part("adult_coat"), { material: "navyCoat" }),
+  transform: { position: [0, -0.35, 0], scale: [1.58, 0.96, 1.35] },
 };
 nodes.dadNeckRed = {
   parent: "duo",
-  mesh: mesh({ torus: { radius: 0.62, tube: 0.24 } }, { material: "spotVermilion" }),
-  transform: { position: [0, 1.38, 0.14], rotation: [8, 0, 0] },
+  mesh: mesh({ torus: { radius: 0.56, tube: 0.2 } }, { material: "spotVermilion" }),
+  transform: { position: [0, 1.56, 0.16], rotation: [8, 0, 0] },
 };
 
-// Wide continuous undulating vermilion scarf trailing to lower right!
+// Verlet-relaxed undulating vermilion scarf ribbon trailing to lower-right!
 nodes.scarfRoot = {
   parent: "duo",
-  transform: { position: [0.58, 1.24, -0.02] },
+  transform: { position: [0.46, 1.44, 0.04] },
 };
-for (let i = 0; i < 6; i++) {
-  const u = i / 5;
-  nodes[`scarf${i}`] = {
-    parent: "scarfRoot",
-    mesh: mesh({ capsule: { radius: 0.34 - u * 0.06, length: 0.72 } }, { material: "spotVermilion" }),
-    transform: {
-      position: [0.32 + i * 0.56, -0.22 + Math.sin(u * Math.PI * 1.8) * 0.38 - i * 0.09, -0.06 - i * 0.04],
-      rotation: [0, 0, 74 + Math.cos(u * Math.PI * 1.8) * 28],
-      scale: [1.0, 1.0, 0.28],
-    },
-  };
-}
+nodes.scarfMesh = {
+  parent: "scarfRoot",
+  mesh: mesh(part("scarf"), { material: "spotVermilion" }),
+  transform: { position: [0, 0, 0], scale: [1.85, 1.85, 1.85] },
+};
 
-// Sculpted father face (prominent nose, cheeks, glasses, swept hair & curled moustache)
-nodes.dadHead = { parent: "duo", transform: { position: [0.02, 2.02, 0.16] } };
+// Full bright ivory-cream sculpted adult face (prominent nose, cheekbones, hairline, curled moustache & spectacles!)
+nodes.dadHead = { parent: "duo", transform: { position: [0.02, 2.08, 0.34] } };
 nodes.dadSkull = {
   parent: "dadHead",
-  mesh: mesh({ sphere: { radius: 0.64, segments: 16 } }, { material: "paleSkin" }),
-  transform: { position: [0, 0, 0], scale: [0.96, 1.08, 0.9] },
-};
-nodes.dadNose = {
-  parent: "dadHead",
-  mesh: mesh({ capsule: { radius: 0.11, length: 0.26 } }, { material: "paleSkin" }),
-  transform: { position: [0.06, -0.02, 0.6], rotation: [76, 0, -10] },
+  mesh: mesh(part("adult_head"), { material: "paleSkin" }),
+  transform: { position: [0, 0, 0], scale: [1.55, 1.48, 1.45] },
 };
 nodes.dadHair = {
   parent: "dadHead",
-  mesh: mesh({ sphere: { radius: 0.62, segments: 14 } }, { material: "navyInk" }),
-  transform: { position: [-0.04, 0.44, -0.06], scale: [1.06, 0.56, 0.9] },
+  mesh: mesh({ sphere: { radius: 0.58, segments: 14 } }, { material: "navyInk" }),
+  transform: { position: [-0.04, 0.44, -0.06], scale: [1.05, 0.52, 0.92] },
 };
 for (const side of [-1, 1] as const) {
   const s = side < 0 ? "L" : "R";
   nodes[`dadStache_${s}`] = {
     parent: "dadHead",
-    mesh: mesh({ capsule: { radius: 0.11, length: 0.34 } }, { material: "navyInk" }),
-    transform: { position: [side * 0.22, -0.24, 0.58], rotation: [0, 0, 90 - side * 18] },
+    mesh: mesh({ capsule: { radius: 0.09, length: 0.32 } }, { material: "navyInk" }),
+    transform: { position: [side * 0.2, -0.22, 0.56], rotation: [0, 0, 90 - side * 16] },
   };
   nodes[`glass${s}`] = {
     parent: "dadHead",
-    mesh: mesh({ torus: { radius: 0.19, tube: 0.036 } }, { material: "navyInk" }),
-    transform: { position: [side * 0.23, 0.08, 0.58], rotation: [90, 0, 0] },
+    mesh: mesh({ torus: { radius: 0.17, tube: 0.032 } }, { material: "navyInk" }),
+    transform: { position: [side * 0.21, 0.08, 0.58], rotation: [90, 0, 0] },
   };
   nodes[`dadPupil${s}`] = {
     parent: "dadHead",
-    mesh: mesh({ sphere: { radius: 0.056, segments: 8 } }, { material: "navyInk" }),
-    transform: { position: [side * 0.23, 0.08, 0.56] },
+    mesh: mesh({ sphere: { radius: 0.048, segments: 8 } }, { material: "navyInk" }),
+    transform: { position: [side * 0.21, 0.08, 0.56] },
   };
-  // Dad's sculpted white gloved hands with fingers gripping child's legs
-  nodes[`dadHand${s}`] = {
+  // Adult bent arms gripping child's legs
+  nodes[`dadArm_${s}`] = {
     parent: "duo",
-    mesh: mesh({ rounded_box: { size: [0.64, 0.46, 0.34], radius: 0.14 } }, { material: "paleSkin" }),
-    transform: { position: [side * 1.18, 0.76, 0.92], rotation: [0, 0, side * -16] },
+    mesh: mesh(part("adult_arm"), { material: "navyCoat" }),
+    transform: { position: [side * 1.15, 1.56, 0.2], scale: [side * 1.25, 1.25, 1.25] },
   };
 }
 nodes.glassBridge = {
   parent: "dadHead",
-  mesh: mesh({ box: { size: [0.14, 0.04, 0.04] } }, { material: "navyInk" }),
+  mesh: mesh({ box: { size: [0.14, 0.036, 0.036] } }, { material: "navyInk" }),
   transform: { position: [0, 0.08, 0.58] },
 };
 
-// --- Child perched on father's shoulders (bright warm vermilion coat, asymmetric beret, hanging pigtails) ---
+// --- Child perched on father's shoulders (sculpted A-line coat, beret, pigtails & articulated face) ---
 nodes.kid = {
   parent: "duo",
-  transform: { position: [0, 2.22, 0.0] },
+  transform: { position: [0, 2.32, 0.08] },
 };
 nodes.kidCoat = {
   parent: "kid",
-  mesh: mesh({ cone: { radius: 0.86, height: 1.56, segments: 16 } }, { material: "spotVermilion" }),
-  transform: { position: [0, 0.58, 0], scale: [1.08, 1.0, 0.76] },
+  mesh: mesh(part("child_coat"), { material: "spotVermilion" }),
+  transform: { position: [0, -0.04, 0], scale: [1.32, 1.28, 1.24] },
 };
 nodes.kidCollar = {
   parent: "kid",
-  mesh: mesh({ torus: { radius: 0.44, tube: 0.14 } }, { material: "navyInk" }),
-  transform: { position: [0, 1.28, 0.04] },
+  mesh: mesh({ torus: { radius: 0.42, tube: 0.13 } }, { material: "navyInk" }),
+  transform: { position: [0, 1.32, 0.04] },
 };
 for (const side of [-1, 1] as const) {
   const s = side < 0 ? "L" : "R";
   nodes[`kidLeg${s}`] = {
     parent: "kid",
-    mesh: mesh({ capsule: { radius: 0.3, length: 1.02 } }, { material: "navyCoat" }),
-    transform: { position: [side * 0.94, -0.68, 0.28], rotation: [0, 0, side * 22] },
+    mesh: mesh({ capsule: { radius: 0.28, length: 0.98 } }, { material: "navyCoat" }),
+    transform: { position: [side * 0.9, -0.64, 0.3], rotation: [0, 0, side * 20] },
   };
 }
-// Left arm gripping umbrella handle
+// Left arm firmly gripping umbrella shaft
 nodes.kidArmL = {
   parent: "kid",
-  mesh: mesh({ capsule: { radius: 0.21, length: 0.98 } }, { material: "spotVermilion" }),
-  transform: { position: [-0.94, 0.96, 0.18], rotation: [0, 0, -54] },
+  mesh: mesh(part("adult_arm"), { material: "spotVermilion" }),
+  transform: { position: [-0.62, 1.18, 0.16], rotation: [0, 0, -56], scale: [0.95, 0.95, 0.95] },
 };
-nodes.kidHandL = {
-  parent: "kid",
-  mesh: mesh({ sphere: { radius: 0.18, segments: 10 } }, { material: "paleSkin" }),
-  transform: { position: [-1.28, 1.38, 0.3] },
-};
-// Right arm & pointing index finger (animates up & right at 4.5s!)
+// Right arm & pointing hand (animates out & upper-right at 4.5s!)
 nodes.kidArmRPivot = {
   parent: "kid",
-  transform: { position: [0.62, 1.0, 0.16], rotation: [0, 0, -52] },
+  transform: { position: [0.58, 1.06, 0.18], rotation: [0, 0, -48] },
 };
 nodes.kidArmR = {
   parent: "kidArmRPivot",
-  mesh: mesh({ capsule: { radius: 0.2, length: 1.05 } }, { material: "spotVermilion" }),
-  transform: { position: [0.54, 0, 0], rotation: [0, 0, 90] },
-};
-nodes.kidHandR = {
-  parent: "kidArmRPivot",
-  mesh: mesh({ sphere: { radius: 0.17, segments: 10 } }, { material: "paleSkin" }),
-  transform: { position: [1.14, 0, 0.04] },
-};
-nodes.kidPointFinger = {
-  parent: "kidArmRPivot",
-  mesh: mesh({ capsule: { radius: 0.055, length: 0.34 } }, { material: "paleSkin" }),
-  transform: { position: [1.38, 0.04, 0.06], rotation: [0, 0, 90] },
+  mesh: mesh(part("adult_arm"), { material: "spotVermilion" }),
+  transform: { position: [0, 0, 0], rotation: [0, 0, 72], scale: [-1.08, 1.08, 1.08] },
 };
 
-// Child head (animates turning right toward pointing target at 4.5s!)
-nodes.kidHead = { parent: "kid", transform: { position: [0, 1.82, 0.1] } };
+// Child head (sculpted ivory face, hanging pigtails & asymmetrically tilted beret)
+nodes.kidHead = { parent: "kid", transform: { position: [0, 1.88, 0.14] } };
 nodes.kidSkull = {
   parent: "kidHead",
-  mesh: mesh({ sphere: { radius: 0.52, segments: 14 } }, { material: "paleSkin" }),
-  transform: { position: [0, 0, 0], scale: [0.96, 1.02, 0.9] },
-};
-nodes.kidNose = {
-  parent: "kidHead",
-  mesh: mesh({ sphere: { radius: 0.085, segments: 8 } }, { material: "paleSkin" }),
-  transform: { position: [0.02, -0.02, 0.48] },
+  mesh: mesh(part("child_head"), { material: "paleSkin" }),
+  transform: { position: [0, 0, 0], scale: [1.46, 1.44, 1.4] },
 };
 nodes.kidBangs = {
   parent: "kidHead",
-  mesh: mesh({ sphere: { radius: 0.46, segments: 12 } }, { material: "navyInk" }),
-  transform: { position: [0, 0.28, 0.12], scale: [1.08, 0.44, 0.88] },
+  mesh: mesh({ sphere: { radius: 0.44, segments: 12 } }, { material: "navyInk" }),
+  transform: { position: [0, 0.28, 0.1], scale: [1.08, 0.42, 0.88] },
 };
 for (const side of [-1, 1] as const) {
   const s = side < 0 ? "L" : "R";
   nodes[`kidEye${s}`] = {
     parent: "kidHead",
-    mesh: mesh({ sphere: { radius: 0.058, segments: 8 } }, { material: "navyInk" }),
-    transform: { position: [side * 0.18, 0.06, 0.44] },
+    mesh: mesh({ sphere: { radius: 0.056, segments: 8 } }, { material: "navyInk" }),
+    transform: { position: [side * 0.17, 0.06, 0.46] },
   };
-  // Hanging curved pigtails (hanging DOWN, not pointing up!)
   nodes[`pigtail${s}`] = {
     parent: "kidHead",
-    mesh: mesh({ capsule: { radius: 0.15, length: 0.48 } }, { material: "navyInk" }),
-    transform: { position: [side * 0.56, -0.22, -0.06], rotation: [0, 0, side * 14] },
-  };
-  nodes[`tie${s}`] = {
-    parent: "kidHead",
-    mesh: mesh({ sphere: { radius: 0.085, segments: 8 } }, { material: "spotVermilion" }),
-    transform: { position: [side * 0.52, 0.04, 0.0] },
+    mesh: mesh({ capsule: { radius: 0.14, length: 0.46 } }, { material: "navyInk" }),
+    transform: { position: [side * 0.54, -0.22, -0.05], rotation: [0, 0, side * 14] },
   };
 }
 nodes.kidBeret = {
   parent: "kidHead",
-  mesh: mesh({ sphere: { radius: 0.62, segments: 14 } }, { material: "spotVermilion" }),
-  transform: { position: [-0.14, 0.5, 0.04], scale: [1.24, 0.36, 1.08], rotation: [0, 0, 16] },
-};
-nodes.kidBeretStem = {
-  parent: "kidHead",
-  mesh: mesh({ capsule: { radius: 0.04, length: 0.14 } }, { material: "navyInk" }),
-  transform: { position: [-0.16, 0.72, 0.04], rotation: [0, 0, 16] },
+  mesh: mesh(part("child_beret"), { material: "spotVermilion" }),
+  transform: { position: [-0.1, 0.44, 0.04], rotation: [0, 0, 14], scale: [1.45, 1.38, 1.4] },
 };
 
-// --- Domed Scalloped Navy-and-Ivory Printed Umbrella (Dramatic Foreground-to-Overhead Reveal!) ---
+// --- Thin 8-Panel Scalloped Ribbed Umbrella (baked 449.glb, deep coverage at 1.5s -> high lift at 4.5s!) ---
 nodes.umbrella = {
   parent: "kid",
-  transform: { position: [-1.24, 1.38, 0.48], rotation: [42, 0, 14] },
+  transform: { position: [-1.18, 0.35, 1.35], rotation: [38, 0, 16] },
 };
-nodes.umbShaft = {
+nodes.umbCanopy = {
   parent: "umbrella",
-  mesh: mesh({ cylinder: { radius: 0.05, height: 3.6, segments: 10 } }, { material: "navyInk" }),
-  transform: { position: [0, 1.35, 0] },
+  mesh: mesh(part("umbrella_canopy"), { material: "umbNavy" }),
+  transform: { position: [0, 1.55, 0], scale: [1.24, 1.18, 1.24] },
 };
-nodes.umbHook = {
+nodes.umbRibs = {
   parent: "umbrella",
-  mesh: mesh({ torus: { radius: 0.18, tube: 0.05 } }, { material: "navyInk" }),
-  transform: { position: [-0.16, -0.45, 0], rotation: [90, 0, 0] },
+  mesh: mesh(part("umbrella_ribs"), { material: "navyInk" }),
+  transform: { position: [0, 1.55, 0], scale: [1.24, 1.18, 1.24] },
 };
-// Deeply curved domed navy canopy punctured by bold cream diamond/polka halftone openings!
-nodes.umbDome = {
+nodes.umbHandle = {
   parent: "umbrella",
-  mesh: mesh({ sphere: { radius: 2.85, segments: 18 } }, { material: "umbNavy" }),
-  transform: { position: [0, 2.35, 0], scale: [1.08, 0.44, 1.08] },
-};
-nodes.umbTrimRim = {
-  parent: "umbrella",
-  mesh: mesh({ torus: { radius: 2.95, tube: 0.07 } }, { material: "navyInk" }),
-  transform: { position: [0, 2.22, 0] },
-};
-// Prominent ivory-cream printed halftone openings & curved radial ribs across the domed canopy!
-const umbOpenings: Instance[] = [];
-const umbRibs: Instance[] = [];
-for (let r = 0; r < 12; r++) {
-  const a = (r / 12) * Math.PI * 2;
-  umbRibs.push({
-    position: [Math.cos(a) * 1.48, 2.28, Math.sin(a) * 1.48],
-    rotation: [0, (-a * 180) / Math.PI, 90],
-    scale: [0.045, 3.0, 0.045],
-  });
-  for (let ring = 0; ring < 3; ring++) {
-    const rad = 0.8 + ring * 0.82;
-    const da = a + (ring % 2) * 0.26;
-    const yDomeTop = 2.35 + Math.cos((rad / 3.05) * Math.PI * 0.48) * 1.24;
-    const yDomeBot = 2.32 - Math.cos((rad / 3.05) * Math.PI * 0.48) * 1.16;
-    umbOpenings.push({
-      position: [Math.cos(da) * rad, yDomeTop, Math.sin(da) * rad],
-      rotation: [0, (-da * 180) / Math.PI, 45],
-      scale: [0.34, 0.22, 0.34],
-    });
-    umbOpenings.push({
-      position: [Math.cos(da) * rad, yDomeBot, Math.sin(da) * rad],
-      rotation: [0, (-da * 180) / Math.PI, 45],
-      scale: [0.34, 0.22, 0.34],
-    });
-  }
-}
-nodes.umbRibInst = {
-  parent: "umbrella",
-  mesh: mesh({ cylinder: { radius: 1, height: 1, segments: 6 } }, { material: "navyInk", instances: { list: umbRibs } }),
-};
-nodes.umbDotInst = {
-  parent: "umbrella",
-  mesh: mesh({ sphere: { radius: 1, segments: 6 } }, { material: "paperIvory", instances: { list: umbOpenings } }),
+  mesh: mesh(part("umbrella_handle"), { material: "navyInk" }),
+  transform: { position: [0, 0.72, 0], scale: [1.0, 1.12, 1.0] },
 };
 
 export default defineScene({
   camera: {
-    position: [0.0, 1.15, 9.2],
-    target: [-0.05, 0.95, 0],
-    fov: 39,
+    position: [-0.08, 1.05, 7.6],
+    target: [-0.04, 0.85, 0.1],
+    fov: 38,
   },
   environment: {
-    background: { solid: "#fbf6e8" },
+    background: { solid: "#f7f2e6" },
   },
   lighting: {
     rig: null,
-    shadows: softShadows({ lightSize: 2.2, softness: 1.5, strength: 0.74 }),
+    shadows: softShadows({ lightSize: 2.0, softness: 1.4, strength: 0.7 }),
     lights: {
-      amb: { ambient: { color: "#fbf6e8", intensity: 0.94 } },
+      amb: { ambient: { color: "#f6f0e2", intensity: 1.05 } },
       key: {
         directional: {
-          direction: [-0.4, -0.68, -0.6],
-          color: "#fffdf6",
-          intensity: 2.4,
+          direction: [-0.45, -0.68, -0.58],
+          color: "#fffbf0",
+          intensity: 2.35,
           cast_shadows: true,
         },
       },
       fill: {
         directional: {
-          direction: [0.6, -0.2, -0.55],
-          color: "#faf4e6",
-          intensity: 0.76,
+          direction: [0.58, -0.18, -0.58],
+          color: "#f2ece0",
+          intensity: 0.85,
         },
       },
     },
   },
   materials: {
-    marbleStep: { color: "#f6efe0", roughness: 0.96, unlit: true },
-    marbleStepSoft: { color: "#ece3d0", roughness: 0.96, unlit: true },
-    marbleCol: { color: "#faf4e6", roughness: 0.95, unlit: true },
-    paperIvory: { color: "#fbf6e8", roughness: 0.92, unlit: true },
+    marbleStep: { color: "#f0eadc", roughness: 0.98, unlit: true },
+    marbleStepSoft: { color: "#e8e1d2", roughness: 0.98, unlit: true },
+    marbleCol: { color: "#f4eee2", roughness: 0.98, unlit: true },
     paleSkin: {
-      ...cel({ color: "#faf4e6", thresholds: [0.36, 0.72], shadow_color: "#c8bfa8", softness: 0.05 }),
+      ...cel({ color: "#faf6ec", thresholds: [0.34, 0.72], shadow_color: "#c8c2b6", softness: 0.04 }),
+      roughness: 0.98,
     },
     navyCoat: {
-      ...cel({ color: "#1c2444", thresholds: [0.35, 0.7], shadow_color: "#0e1328", softness: 0.05 }),
+      ...cel({ color: "#323b52", thresholds: [0.32, 0.68], shadow_color: "#151a2c", softness: 0.04 }),
+      roughness: 0.98,
     },
+    // Lifted mid-slate umbrella albedo (#546078) so screen-space halftone dots visibly punch through the canopy!
     umbNavy: {
-      ...cel({ color: "#182242", thresholds: [0.32, 0.68], shadow_color: "#0d1228", softness: 0.05 }),
+      ...cel({ color: "#546078", thresholds: [0.3, 0.65], shadow_color: "#22293c", softness: 0.05 }),
+      roughness: 0.98,
     },
-    navyInk: { color: "#11162c", roughness: 0.88 },
+    navyInk: { color: "#141a2b", roughness: 0.98 },
+    // Vivid saturated vermilion (#E8382E) instead of dark oxblood!
     spotVermilion: {
-      ...cel({ color: "#ee3c2c", thresholds: [0.28, 0.68], shadow_color: "#c2241a", softness: 0.04 }),
-      emissive: "#e23222",
-      emissive_intensity: 0.24,
+      ...cel({ color: "#e8382e", emissive: "#b82018", emissiveIntensity: 0.18, thresholds: [0.28, 0.66], shadow_color: "#a81d18", softness: 0.04 }),
+      roughness: 0.94,
     },
   },
   nodes,
   post: {
-    exposure: 0.96,
+    exposure: 1.0,
     tone_mapping: "filmic",
-    ao: ambientOcclusion({ strength: 0.52, radius: 0.75, bias: 0.03, power: 1.3, contactShadows: 0.42, contactLength: 0.45 }),
+    ao: ambientOcclusion({ strength: 0.42, radius: 0.7, bias: 0.03, power: 1.25, contactShadows: 0.4, contactLength: 0.4 }),
     grade: colorGrade({
-      contrast: 1.14,
-      saturation: 1.14,
-      temperature: 0.06,
-      shadows: "#141a34",
-      highlights: "#fcf7ea",
+      contrast: 1.26,
+      saturation: 1.1,
+      temperature: 0.04,
+      shadows: "#111728",
+      highlights: "#f7f2e6",
       split: 0.14,
       lut: "newsprint",
-      lutStrength: 0.25,
+      lutStrength: 0.32,
     }),
     stylise: {
       ...inkLines({
+        strength: 0.85,
         mode: "silhouette",
-        width: 2.0,
-        color: "#12172e",
-        depthThreshold: 0.095,
+        width: 2.1,
+        color: "#111728",
+        depthThreshold: 0.09,
       }),
       ...halftone({
         mode: "light",
-        scale: 5.2,
+        scale: 4.5,
         angle: 35,
-        strength: 0.54,
-        dotColor: "#141a34",
+        strength: 0.95,
+        dotColor: "#111728",
       }),
-      paper: 0.14,
-      paper_scale: 1.8,
+      paper: 0.24,
+      paper_scale: 2.2,
     },
   },
   timeline: {
     duration: 6,
     loop: "loop",
     tracks: {
-      // Lateral leftward walk + developing 3/4 character view by 4.5s!
       duoMove: track("duo", "position", [
-        key(0, [0.42, -2.1, 0.4]),
-        key(1.5, [0.32, -2.02, 0.4], "ease_in_out_sine"),
-        key(3.0, [-0.08, -2.08, 0.42], "ease_in_out_sine"),
-        key(4.5, [-0.36, -2.02, 0.45], "ease_in_out_sine"),
-        key(6.0, [0.42, -2.1, 0.4], "ease_in_out_cubic"),
+        key(0, [0.35, -2.35, 0.4]),
+        key(1.5, [0.25, -2.28, 0.4], "ease_in_out_sine"),
+        key(3.0, [-0.06, -2.32, 0.42], "ease_in_out_sine"),
+        key(4.5, [-0.32, -2.28, 0.45], "ease_in_out_sine"),
+        key(6.0, [0.35, -2.35, 0.4], "ease_in_out_cubic"),
       ]),
       duoTurn: track("duo", "rotation", [
-        key(0, [0, 4, 0]),
-        key(1.5, [0, 8, 0], "ease_in_out_sine"),
-        key(3.0, [0, 16, 0], "ease_in_out_sine"),
+        key(0, [0, 0, 0]),
+        key(1.5, [0, 2, 0], "ease_in_out_sine"),
+        key(3.0, [0, 6, 0], "ease_in_out_sine"),
         key(4.5, [0, 24, 0], "ease_in_out_sine"),
-        key(6.0, [0, 4, 0], "ease_in_out_cubic"),
+        key(6.0, [0, 0, 0], "ease_in_out_cubic"),
       ]),
-      // Dramatic umbrella excursion: 1.5s upper-left foreground canopy -> 3.0s rising -> 4.5s high overhead exposing handle!
+      // Calibrated reveal: 1.5s leaves lower face/scarf/hands visible -> 3.0s retains overhead patterned canopy -> 4.5s lifted cleanly!
       umbPos: track("umbrella", "position", [
-        key(0, [-2.05, 0.65, 1.15]),
-        key(1.5, [-1.95, 0.72, 1.05], "ease_in_out_sine"),
-        key(3.0, [-1.22, 1.48, 0.45], "ease_in_out_cubic"),
-        key(4.5, [-1.26, 2.55, 0.22], "ease_out_cubic"),
-        key(6.0, [-2.05, 0.65, 1.15], "ease_in_out_cubic"),
+        key(0, [-1.05, 0.55, 1.15]),
+        key(1.5, [-1.08, 0.78, 1.05], "ease_in_out_sine"),
+        key(3.0, [-1.22, 1.25, 0.56], "ease_in_out_cubic"),
+        key(4.5, [-1.24, 2.05, 0.34], "ease_out_cubic"),
+        key(6.0, [-1.05, 0.55, 1.15], "ease_in_out_cubic"),
       ]),
       umbRot: track("umbrella", "rotation", [
-        key(0, [32, -8, 22]),
-        key(1.5, [28, -6, 20], "ease_in_out_sine"),
-        key(3.0, [10, 2, 16], "ease_in_out_cubic"),
-        key(4.5, [-4, 8, 12], "ease_out_cubic"),
-        key(6.0, [32, -8, 22], "ease_in_out_cubic"),
+        key(0, [34, -6, 16]),
+        key(1.5, [28, -4, 14], "ease_in_out_sine"),
+        key(3.0, [14, 2, 12], "ease_in_out_cubic"),
+        key(4.5, [-4, 8, 8], "ease_out_cubic"),
+        key(6.0, [34, -6, 16], "ease_in_out_cubic"),
       ]),
-      // Child turns head & points full arm + extended index finger upper-right at 4.5s!
       kidPoint: track("kidArmRPivot", "rotation", [
-        key(0, [0, 0, -54]),
-        key(1.5, [0, 0, -48], "ease_in_out_sine"),
-        key(3.0, [0, 0, -24], "ease_in_out_sine"),
-        key(4.5, [0, -14, 34], "ease_out_cubic"),
-        key(6.0, [0, 0, -54], "ease_in_out_cubic"),
+        key(0, [0, 0, -56]),
+        key(1.5, [0, 0, -50], "ease_in_out_sine"),
+        key(3.0, [0, 0, -28], "ease_in_out_sine"),
+        key(4.5, [0, -10, 62], "ease_out_cubic"),
+        key(6.0, [0, 0, -56], "ease_in_out_cubic"),
       ]),
       kidHeadTurn: track("kidHead", "rotation", [
         key(0, [0, 0, 0]),
         key(1.5, [0, -4, 0], "ease_in_out_sine"),
-        key(3.0, [0, 12, -2], "ease_in_out_sine"),
-        key(4.5, [-6, 32, -4], "ease_out_cubic"),
+        key(3.0, [0, 14, -2], "ease_in_out_sine"),
+        key(4.5, [-6, 36, -4], "ease_out_cubic"),
+        key(6.0, [0, 0, 0], "ease_in_out_cubic"),
+      ]),
+      dadHeadTurn: track("dadHead", "rotation", [
+        key(0, [0, 0, 0]),
+        key(1.5, [0, -4, 0], "ease_in_out_sine"),
+        key(3.0, [-4, 12, 0], "ease_in_out_sine"),
+        key(4.5, [-8, 26, -4], "ease_out_cubic"),
         key(6.0, [0, 0, 0], "ease_in_out_cubic"),
       ]),
       scarfWave: track("scarfRoot", "rotation", [
         key(0, [0, 0, -4]),
         key(1.5, [0, 0, 10], "ease_in_out_sine"),
-        key(3.0, [0, 0, -8], "ease_in_out_sine"),
-        key(4.5, [0, 0, 12], "ease_in_out_sine"),
+        key(3.0, [0, 0, -6], "ease_in_out_sine"),
+        key(4.5, [0, 0, 14], "ease_in_out_sine"),
         key(6.0, [0, 0, -4], "ease_in_out_sine"),
       ]),
     },
