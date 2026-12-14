@@ -86,7 +86,7 @@ export interface DigitHit {
 
 export interface NailFrame {
   digit: DigitName;
-  /** The nail's frame, mm: along the distal bone, centred on its cross-section and turned to its axes. */
+  /** Distal bone frame, mm. */
   a: V3;
   u: V3;
   v: V3;
@@ -99,19 +99,6 @@ export interface NailFrame {
   halfTip: number;
   /** The cuticle arches this far toward the tip at the sides, mm. */
   arch: number;
-  /** Where the plate leaves the skin (the free edge starts) and where it ends, at its centre, mm. */
-  attach: number;
-  tip: number;
-  /** The finger's own surface under the plate's centre line, and how far it falls by the plate's
-   * edges, mm, every `NAIL_STEP` along `u` from `u0`. */
-  ridge: Float64Array;
-  drop: Float64Array;
-  u0: number;
-  /** The plate's centre line: a gentle curve (`c0 + c1 u + c2 u^2`, mm) fitted to the ridge, so the
-   * plate runs smooth over the joint's bulge and the fingertip's fall instead of taking them up. */
-  curve: [number, number, number];
-  /** How much of the finger's fall across the plate follows: under 1 is a flatter arch. */
-  dome: number;
 }
 
 export interface ShapeOptions {
@@ -177,7 +164,7 @@ export class HandShape {
         const pinky = name === "pinky";
         this.pads.push({ c: pad(3.5, pinky ? -6.8 : -8.5), u: bone.u, v: bone.v, w: bone.w, r: [11.5, pinky ? 7.0 : 9.0, pinky ? 5.8 : 6.5] });
         // The metacarpal head: a rounded condyle that stands out of the back of the hand.
-        this.knuckles.push({ c: pad(-2.5, 3.4), u: bone.u, v: bone.v, w: bone.w, r: [7.6, pinky ? 6.8 : 8.0, 4.4] });
+        this.knuckles.push({ c: pad(-2.5, 3.4), u: bone.u, v: bone.v, w: bone.w, r: [7.0, pinky ? 6.4 : 7.4, 4.8] });
       }
       // The fingertip pulp: bulbous, a little off-centre and different on every finger.
       const last = dg.bones[dg.bones.length - 1];
@@ -190,7 +177,8 @@ export class HandShape {
       const L = last.length * 1000;
       const [across] = sectionAt(dg.sections, last.t0 + L);
       this.tips.push({ c: at(L * 0.72, asym, -palm * 0.32), u: last.u, v: last.v, w: last.w, r: [L * 0.62, across * 0.86, palm * 0.72] });
-      // The nail sits on the back of the distal phalanx (fitted to it once the whole shape is built).
+      // The nail sits on the back of the distal phalanx.
+      const [acrossBase] = sectionAt(dg.sections, last.t0 + L * 0.3);
       const thumb = name === "thumb";
       this.nails.push({
         digit: name,
@@ -200,16 +188,9 @@ export class HandShape {
         w: last.w,
         base: L * (thumb ? 0.2 : 0.24),
         end: L + dg.cap,
-        halfBase: 0,
-        halfTip: 0,
-        arch: thumb ? 4.3 : 3.8,
-        attach: 0,
-        tip: 0,
-        ridge: new Float64Array(0),
-        drop: new Float64Array(0),
-        u0: 0,
-        curve: [0, 0, 0],
-        dome: thumb ? 0.62 : 0.8,
+        halfBase: acrossBase * (thumb ? 0.6 : 0.62),
+        halfTip: across * (thumb ? 0.74 : 0.72),
+        arch: thumb ? 3.4 : 2.9,
       });
     });
 
@@ -279,7 +260,7 @@ export class HandShape {
     // (along, across).
     for (const d of ["index", "middle", "ring", "pinky"] as DigitName[]) {
       const [s, a] = handCoords(S[d].joints[1]);
-      this.lines.push(line([[s - 9, a], [s * 0.55, a * 0.55 + 4], [12, 6 + a * 0.18]], d === "pinky" ? 0.2 : 0.3, 4.8, "tendon"));
+      this.lines.push(line([[s - 9, a], [s * 0.55, a * 0.55 + 4], [12, 6 + a * 0.18]], d === "pinky" ? 0.28 : 0.42, 3.4, "tendon"));
     }
     const v = o.veins ?? 1;
     if (v > 0) {
@@ -292,130 +273,6 @@ export class HandShape {
       ];
       veins.forEach((pts, i) => this.lines.push(line(meander(pts, i), (i < 3 ? 0.4 : 0.26) * v, i < 3 ? 2.7 : 2.0, "vein")));
     }
-    this.nails.forEach((n) => this.fitNail(n));
-  }
-
-  /** Fits a nail to its fingertip: the frame moved to the centre of the distal phalanx's cross-section
-   * and turned to its axes (not the joint's), the plate as wide as a share of that section, its root
-   * far enough back for a long plate and its free edge just past the fingertip, and the finger's own
-   * surface along and across the plate, which the plate and its bed are built on. */
-  private fitNail(n: NailFrame): void {
-    const di = DIGITS.indexOf(n.digit);
-    const thumb = di === 0;
-    const own = (p: V3) => smin(this.digitOnly(di, p[0], p[1], p[2]), blob(this.tips[di], p[0], p[1], p[2]), 3);
-    const at = (u: number, v: number, w: number): V3 => [n.a[0] + n.u[0] * u + n.v[0] * v + n.w[0] * w, n.a[1] + n.u[1] * u + n.v[1] * v + n.w[1] * w, n.a[2] + n.u[2] * u + n.v[2] * v + n.w[2] * w];
-    // Out from the frame's axis at `u` along (cos, sin) of the (v, w) plane to the surface of `f`.
-    const reach = (f: (p: V3) => number, u: number, v0: number, cv: number, cw: number, far = 20): number => {
-      let lo = 0;
-      let hi = far;
-      for (let i = 0; i < 28; i++) {
-        const m = (lo + hi) / 2;
-        if (f(at(u, v0 + cv * m, cw * m)) < 0) lo = m;
-        else hi = m;
-      }
-      return lo;
-    };
-    const section = (u: number): [number, number][] => {
-      const pts: [number, number][] = [];
-      for (let k = 0; k < 64; k++) {
-        const t = (k / 64) * 2 * Math.PI;
-        const r = reach(own, u, 0, Math.cos(t), Math.sin(t));
-        pts.push([Math.cos(t) * r, Math.sin(t) * r]);
-      }
-      return pts;
-    };
-    // Centroid and principal axes of the section halfway along the plate.
-    const sec = section(n.base + (n.end - n.base) * 0.45);
-    let A = 0;
-    let cx = 0;
-    let cy = 0;
-    let ixx = 0;
-    let iyy = 0;
-    let ixy = 0;
-    for (let k = 0; k < sec.length; k++) {
-      const [x0, y0] = sec[k];
-      const [x1, y1] = sec[(k + 1) % sec.length];
-      const c = x0 * y1 - x1 * y0;
-      A += c / 2;
-      cx += ((x0 + x1) * c) / 6;
-      cy += ((y0 + y1) * c) / 6;
-      ixx += ((x0 * x0 + x0 * x1 + x1 * x1) * c) / 12;
-      iyy += ((y0 * y0 + y0 * y1 + y1 * y1) * c) / 12;
-      ixy += ((x0 * y1 + 2 * x0 * y0 + 2 * x1 * y1 + x1 * y0) * c) / 24;
-    }
-    cx /= A;
-    cy /= A;
-    const sxx = ixx - A * cx * cx;
-    const syy = iyy - A * cy * cy;
-    const sxy = ixy - A * cx * cy;
-    // The wide axis runs across the finger; never turn more than 30 degrees off the bone's.
-    const th = Math.max(-0.52, Math.min(0.52, 0.5 * Math.atan2(2 * sxy, sxx - syy)));
-    const c = Math.cos(th);
-    const s = Math.sin(th);
-    const v: V3 = [n.v[0] * c + n.w[0] * s, n.v[1] * c + n.w[1] * s, n.v[2] * c + n.w[2] * s];
-    const w: V3 = [n.w[0] * c - n.v[0] * s, n.w[1] * c - n.v[1] * s, n.w[2] * c - n.v[2] * s];
-    n.a = at(0, cx, cy);
-    n.v = v;
-    n.w = w;
-    // Widths across the new axis near the root and toward the tip.
-    const width = (u: number) => reach(own, u, 0, 1, 0) + reach(own, u, 0, -1, 0);
-    const share = thumb ? 0.86 : 0.74;
-    // The fingertip: as far along the bone as the flesh goes at the plate's centre.
-    let tip = n.end - 6;
-    for (let u = n.end - 6; u < n.end + 8; u += 0.1) {
-      let inside = false;
-      for (let ww = -4; ww <= 9 && !inside; ww += 0.5) inside = own(at(u, 0, ww)) < 0;
-      if (!inside) break;
-      tip = u;
-    }
-    // A longer plate: a fifth longer than the bone's share alone gave, from the fold to the free edge.
-    const len = 1.2 * (n.end - 1.2 - n.base);
-    n.tip = tip + 0.35;
-    n.base = n.tip - len;
-    n.end = tip;
-    n.attach = tip - (thumb ? 1.1 : 0.9);
-    n.halfBase = (share / 2) * 0.96 * width(n.base + (n.attach - n.base) * 0.45);
-    n.halfTip = (share / 2) * width(n.attach - 1.5);
-    // The finger's own surface (no bed) under the plate's centre and at its edges.
-    const bare = (p: V3) => this.bare(p[0], p[1], p[2]);
-    n.u0 = n.base - 6;
-    const count = Math.ceil((n.tip + 2 - n.u0) / NAIL_STEP) + 1;
-    n.ridge = new Float64Array(count);
-    n.drop = new Float64Array(count);
-    for (let i = 0; i < count; i++) {
-      const u = Math.min(n.u0 + i * NAIL_STEP, n.attach);
-      const h = reach(bare, u, 0, 0, 1);
-      const half = nailHalf(n, u);
-      const side = (reach(bare, u, -half, 0, 1) + reach(bare, u, half, 0, 1)) / 2;
-      n.ridge[i] = h;
-      n.drop[i] = Math.max(0, Math.min(3.5, h - side));
-    }
-    // Least squares over the bed, in u relative to the plate's middle; never curving up.
-    const um = (n.base + n.attach) / 2;
-    const S = [0, 0, 0, 0, 0];
-    const T = [0, 0, 0];
-    for (let u = n.base + 0.5; u <= n.attach; u += NAIL_STEP) {
-      const x = u - um;
-      const h = nailTable(n, n.ridge, u);
-      for (let k = 0; k < 5; k++) S[k] += x ** k;
-      for (let k = 0; k < 3; k++) T[k] += h * x ** k;
-    }
-    const det3 = (m: number[][]) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-    const M = [
-      [S[0], S[1], S[2]],
-      [S[1], S[2], S[3]],
-      [S[2], S[3], S[4]],
-    ];
-    const D = det3(M);
-    const col = (k: number) => det3(M.map((r, i) => r.map((x, j) => (j === k ? T[i] : x)))) / D;
-    let [c0, c1, c2] = [col(0), col(1), col(2)];
-    if (c2 > 0) {
-      c2 = 0;
-      c1 = (T[1] * S[0] - T[0] * S[1]) / (S[2] * S[0] - S[1] * S[1]);
-      c0 = (T[0] - c1 * S[1]) / S[0];
-    }
-    // Back to u from 0.
-    n.curve = [c0 - c1 * um + c2 * um * um, c1 - 2 * c2 * um, c2];
   }
 
   /** How much a point (mm) belongs to the thumb and its ball rather than the rest of the palm, 0..1. */
@@ -465,15 +322,14 @@ export class HandShape {
   }
 
   private eval(x: number, y: number, z: number, folds: boolean, bed = true): number {
-    if (bed) return this.nailBed(x, y, z, this.eval(x, y, z, false, false), folds);
     let palm = this.tube(this.meta[0], x, y, z);
     for (let i = 1; i < this.meta.length; i++) palm = smin(palm, this.tube(this.meta[i], x, y, z), 14);
     palm = smin(palm, blob(this.dorsum, x, y, z), 8);
-    palm = smin(palm, this.tube(this.wristTube, x, y, z), 18);
+    palm = smin(palm, this.tube(this.wristTube, x, y, z), 15);
     palm = smin(palm, blob(this.hypothenar, x, y, z), 13);
-    palm = smin(palm, blob(this.thenar, x, y, z), 16);
+    palm = smin(palm, blob(this.thenar, x, y, z), 14);
     for (const p of this.pads) palm = smin(palm, blob(p, x, y, z), 8);
-    for (const k of this.knuckles) palm = smin(palm, blob(k, x, y, z), 7.5);
+    for (const k of this.knuckles) palm = smin(palm, blob(k, x, y, z), 5.5);
     for (const w of this.webs) palm = smin(palm, blob(w, x, y, z), 5);
     palm = smin(palm, blob(this.thumbWeb, x, y, z), 8);
     palm = smax(palm, -blob(this.hollow, x, y, z), 20);
@@ -486,16 +342,15 @@ export class HandShape {
       else fingers = fingers === Infinity ? d : smin(fingers, d, 1);
     }
     let d = smin(palm, fingers, 6.5);
-    d = smin(d, thumb, 10);
+    d = smin(d, thumb, 8);
+    if (bed) d += this.nailBed(x, y, z, folds);
     return d - this.relief(x, y, z, d);
   }
 
   /** One digit alone, its bones blended across the joints (so its neighbours stay apart). */
   private digitOnly(di: number, x: number, y: number, z: number): number {
     let d = Infinity;
-    // The thumb's short, thick bones need a wider blend or its joint reads as a kink.
-    const k = di === 0 ? 2.6 : 1.2;
-    for (const s of this.segs) if (s.digit === di) d = d === Infinity ? this.tube(s, x, y, z) : smin(d, this.tube(s, x, y, z), k);
+    for (const s of this.segs) if (s.digit === di) d = d === Infinity ? this.tube(s, x, y, z) : smin(d, this.tube(s, x, y, z), 1.2);
     return d;
   }
 
@@ -517,53 +372,26 @@ export class HandShape {
     return ell3(over, vv, ww, rax, rv, rw);
   }
 
-  /** The skin `d` with each nail's bed and folds: under the plate the skin sinks to just below it, so
-   * the plate sits in it; a low wall of skin rises around the plate, rolling over its root (the cuticle)
-   * and along its sides, a little above the plate's edge so the edge tucks under it (mm). */
-  private nailBed(x: number, y: number, z: number, d: number, folds: boolean): number {
+  /** The nail bed sunk into the back of each fingertip, and the folds of skin around it (mm). */
+  private nailBed(x: number, y: number, z: number, folds: boolean): number {
+    let out = 0;
     for (const n of this.nails) {
       const qx = x - n.a[0];
       const qy = y - n.a[1];
       const qz = z - n.a[2];
       const u = qx * n.u[0] + qy * n.u[1] + qz * n.u[2];
-      if (u < n.base - 5 || u > n.tip + 2) continue;
+      if (u < n.base - 5 || u > n.end + 3) continue;
       const w = qx * n.w[0] + qy * n.w[1] + qz * n.w[2];
       if (w < 0) continue;
       const v = qx * n.v[0] + qy * n.v[1] + qz * n.v[2];
       const m = nailMask(n, u, v);
-      const up = sstep(0, 2, w);
-      // Past the bed the fingertip must stay under the plate a little beyond its edges too: the
-      // plate is flatter than the finger, whose sides would otherwise poke through its corners.
-      const cut = (1 - sstep(1, 1.35, Math.abs(m.across))) * sstep(n.attach - 1, n.attach, u) * (1 - sstep(n.tip, n.tip + 1, u));
-      if (m.inside > 0 || cut > 0) {
-        // Never higher than the plate's underside; where the finger already falls away (toward the
-        // free edge, and at the sides of the flatter plate) it keeps its own shape.
-        const bed = w - (plateTop(n, u, v) - NAIL_THICK - 0.03);
-        // Up to the free edge the bed hugs the plate; past it the finger falls away on its own.
-        const hug = 1 - sstep(n.attach - 1.2, n.attach + 0.2, u);
-        d += up * (m.inside * hug * (bed - d) + Math.max(m.inside * (1 - hug), cut) * (smax(d, bed, 0.3) - d));
-      }
-      if (folds) {
-        const uu = bedU(n, u);
-        // How far the plate's centre stands above the finger's own surface here.
-        const above = plateLine(n, uu) - nailTable(n, n.ridge, uu) + NAIL_LIFT;
-        // The lateral folds: a crest a hair above the plate's edge, just over it, falling away
-        // broadly into the finger's side, which a flatter plate leaves lower than its edge.
-        const wall = Math.max(0.25, above + (1 - n.dome) * nailTable(n, n.drop, uu) + 0.08);
-        const sd = (Math.abs(m.across) - 0.99) * nailHalf(n, u);
-        const root = cuticle(n, m.across);
-        // Toward the free edge the lip draws back off the plate and dies away before the corners.
-        const lip = 0.9 - 0.7 * sstep(n.attach - 6, n.attach - 2, u);
-        const lat = (sd < 0 ? Math.exp(-((sd / lip) ** 2)) : 1 - sstep(0, n.digit === "thumb" ? 3.2 : 2.6, sd)) * sstep(root - 3, root, u) * (1 - sstep(n.attach - 3, n.attach - 0.3, u));
-        if (m.fold <= 0 && lat <= 0) continue;
-        const fold = NAIL_FOLD + Math.max(0, above - NAIL_LIFT);
-        const r1 = m.fold * fold;
-        const r2 = lat * wall;
-        // Where the two meet at the corners they merge rather than stack.
-        d -= (r1 + r2 - (r1 * r2) / Math.max(fold, wall)) * up;
-      }
+      const up = sstep(0.5, 3.5, w);
+      // Sunk where the plate lies, raised in a soft fold over its root and along its sides.
+      out += NAIL_SINK * m.inside * up;
+      // Where the two folds meet at the corners they merge rather than stack.
+      if (folds) out -= 0.48 * (1 - (1 - m.fold) * (1 - m.side * 0.9)) * up;
     }
-    return d;
+    return out;
   }
 
   /** Tendons and veins standing out of the back of the hand (mm, outward). */
@@ -685,59 +513,24 @@ export function cuticle(n: NailFrame, across: number): number {
   return n.base + n.arch * (0.2 * a * a + 0.8 * (1 - Math.sqrt(1 - a * a)));
 }
 
-/** The nail plate's thickness, how far its top stands above the finger's own surface at its centre,
- * and how high the fold of skin over its root rises, mm. */
-export const NAIL_THICK = 0.42;
-export const NAIL_LIFT = 0.1;
-const NAIL_FOLD = 0.5;
-/** Spacing of a nail's surface tables along it, mm. */
-export const NAIL_STEP = 0.25;
-
-/** A nail's table (`ridge`, `drop`) at `u` mm along it. */
-export function nailTable(n: NailFrame, t: Float64Array, u: number): number {
-  const f = Math.max(0, Math.min(t.length - 1.001, (u - n.u0) / NAIL_STEP));
-  const i = Math.floor(f);
-  return t[i] + (t[i + 1] - t[i]) * (f - i);
-}
-
-/** The plate's half width at `u`, mm: from its base width to its tip width over the first 70%. */
-export function nailHalf(n: NailFrame, u: number): number {
-  return n.halfBase + (n.halfTip - n.halfBase) * sstep(0, 0.7, (u - n.base) / (n.end - n.base));
-}
-
-/** Height of the plate's top above the nail frame's axis (mm along `w`) at `u` along it and `a` mm
- * across: the finger's own centre line, a hair above it, arching down toward the edges by `dome` of
- * the finger's own fall; past the bed (`attach`) straight on with a slight droop. */
-export function plateTop(n: NailFrame, u: number, a: number): number {
-  const uu = bedU(n, u);
-  const q = a / nailHalf(n, uu);
-  return plateLine(n, u) + NAIL_LIFT - n.dome * nailTable(n, n.drop, uu) * q * q;
-}
-
-/** `u` held at the end of the bed, eased so the plate's arch never creases where it stops changing. */
-export function bedU(n: NailFrame, u: number): number {
-  return smin(u, n.attach, 1.5);
-}
-
-/** The plate's centre line above the frame's axis at `u`, mm. */
-export function plateLine(n: NailFrame, u: number): number {
-  return n.curve[0] + n.curve[1] * u + n.curve[2] * u * u;
-}
+/** How far the skin sinks under the nail plate, mm. */
+export const NAIL_SINK = 0.5;
 
 export function nailMask(n: NailFrame, u: number, v: number): { inside: number; fold: number; side: number; along: number; across: number } {
   const along = (u - n.base) / (n.end - n.base);
-  const across = v / nailHalf(n, u);
+  const half = n.halfBase + (n.halfTip - n.halfBase) * sstep(0, 0.7, along);
+  const across = v / half;
   const ax = Math.abs(across);
   const root = cuticle(n, across);
   const edgeSide = 1 - sstep(0.84, 1.02, ax);
   const edgeRoot = sstep(root - 0.45, root + 0.45, u);
-  const inside = edgeSide * edgeRoot * (1 - sstep(n.tip, n.tip + 1, u));
+  const inside = edgeSide * edgeRoot * (1 - sstep(n.end - 4.5, n.end - 1.5, u));
   // The proximal fold rolls over the plate's root: a long slope up from the knuckle, a short lip down.
   const c = root - 0.3;
   const fold = Math.exp(-(((u - c) / (u < c ? 2.2 : 0.75)) ** 2)) * (1 - sstep(0.95, 1.4, ax));
-  // The lateral folds' crest over each edge of the plate (the colour follows it).
-  const sd = ax - 0.99;
-  const side = Math.exp(-((sd / (sd < 0 ? 0.2 : 0.55)) ** 2)) * sstep(root - 1.5, root + 1.5, u) * (1 - sstep(n.attach - 1.5, n.attach + 0.5, u));
+  // The lateral folds: a rounded lip just over each edge of the plate, softer on the outside.
+  const sd = ax - 0.98;
+  const side = Math.exp(-((sd / (sd < 0 ? 0.13 : 0.3)) ** 2)) * sstep(root - 1.5, root + 1.5, u) * (1 - sstep(n.end - 4.2, n.end - 1.2, u));
   return { inside, fold, side, along, across };
 }
 
