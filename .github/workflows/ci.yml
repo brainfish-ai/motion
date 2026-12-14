@@ -588,7 +588,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor]
+        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-print, webgl-print]
     env:
       # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
       MOTION_TOOLS: ${{ github.workspace }}/.web-tools

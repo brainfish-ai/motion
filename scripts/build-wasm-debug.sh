@@ -18,7 +18,7 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 tools="${MOTION_TOOLS:-$target_dir/web-tools}"
 profile="${PROFILE:-wasm-release}"
 out="$root/packages/core/wasm"
-bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor}")
+bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor webgpu-print webgl-print}")
 read -r -a bundles <<<"${bundles[*]}"
 
 mkdir -p "$tools"
@@ -85,7 +85,9 @@ for bundle in "${bundles[@]}"; do
     webgl-physics) features=webgl,authoring,svg,stylise,physics ;;
     webgpu-outdoor) features=webgpu,authoring,svg,stylise,outdoor ;;
     webgl-outdoor) features=webgl,authoring,svg,stylise,outdoor ;;
-    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor)" >&2; exit 1 ;;
+    webgpu-print) features=webgpu,svg,print ;;
+    webgl-print) features=webgl,svg,print ;;
+    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-print | webgl-print)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
   cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \
@@ -106,7 +108,7 @@ for bundle in "${bundles[@]}"; do
     # -Oz repeated to a fixed point suits the player and the authoring
     # bundle; -Os repeated to a fixed point suits the larger WebGL2 bundle.
     level=(-Os --converge)
-    if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring || "$bundle" == webgpu-xr || "$bundle" == webgpu-splat || "$bundle" == webgpu-physics || "$bundle" == webgpu-outdoor ]]; then
+    if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring || "$bundle" == webgpu-xr || "$bundle" == webgpu-splat || "$bundle" == webgpu-physics || "$bundle" == webgpu-outdoor || "$bundle" == webgpu-print ]]; then
       level=(-Oz --converge)
     fi
     "$wasm_opt" "${level[@]}" -ocimfs 20 --reorder-functions-by-name --low-memory-unused --zero-filled-memory -g --strip-producers \

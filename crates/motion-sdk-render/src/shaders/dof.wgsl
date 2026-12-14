@@ -89,6 +89,7 @@ fn fs_dof(in: VsOut) -> Out {
     }
     var spread = own;
     let radius = dof.b.y;
+    // #if print
     let taps = select(24, 32, dof.b.w > 0.5);
     for (var i = 0; i < 32; i = i + 1) {
         if (i >= taps) { break; }
@@ -99,6 +100,16 @@ fn fs_dof(in: VsOut) -> Out {
         let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
         let ci = coc_at(pi, full);
         let nearer = ci.y < c0.y || dof.b.w > 0.5;
+    // #else
+    for (var i = 0; i < 24; i = i + 1) {
+        let fi = f32(i) + 0.5;
+        let r = sqrt(fi / 24.0) * radius;
+        let ang = fi * 2.39996323;
+        let uv = in.uv + vec2<f32>(cos(ang), sin(ang)) * r / full;
+        let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
+        let ci = coc_at(pi, full);
+        let nearer = ci.y < c0.y;
+    // #endif
         let coc = select(min(ci.x, c0.x), ci.x, nearer);
         let w = clamp(coc - r + 1.0, 0.0, 1.0);
         sum = sum + textureLoad(color_tex, pi, 0) * w;
