@@ -10,22 +10,19 @@ import {
   float,
   mix,
   mul,
-  position,
-  sin,
   swizzle,
-  time,
   uv,
   vec3,
 } from "../../../packages/shader/src/index.ts";
 import type { Material } from "@motion-sdk/scene";
 
-/** Backlit grass: tip colour mix, transmission, tip emissive, wind displace. */
-export function grassCustomMaterial(color = "#7a8a38"): Material {
+/**
+ * Backlit grass: tip colour mix + tip emissive via hooks.
+ * Wind displace stays on outdoor `mesh.wind` (same tip bend as BladeMaterial TSL)
+ * so we do not double-apply a UV displace on top of `wind_pos`.
+ */
+export function grassCustomMaterial(color: `#${string}` = "#7a8a38"): Material {
   const h = swizzle(uv(), "y");
-  const gust = add(
-    mul(time(), float(1.15)),
-    add(mul(swizzle(position(), "x"), float(0.17)), mul(swizzle(position(), "z"), float(0.13))),
-  );
   const compiled = compileMaterial({
     color: mix(
       vec3(0.17, 0.22, 0.08),
@@ -33,7 +30,6 @@ export function grassCustomMaterial(color = "#7a8a38"): Material {
       h,
     ),
     emissive: mul(vec3(0.55, 0.58, 0.4), add(mul(h, float(0.2)), float(0.04))),
-    displace: mul(vec3(1, 0, 0.45), mul(float(0.04), mul(mul(h, h), add(float(0.55), mul(float(0.45), sin(gust)))))),
   });
   return {
     color,

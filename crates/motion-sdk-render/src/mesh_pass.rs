@@ -1779,10 +1779,9 @@ impl MeshPass {
         }
         #[cfg(not(feature = "shader-graph"))]
         let changed = features != self.features;
-        #[cfg(feature = "shader-graph")]
-        #[cfg(not(feature = "outdoor"))]
+        #[cfg(all(feature = "shader-graph", not(feature = "outdoor")))]
         let graphs = self.graphs != self.graphs_built;
-        #[cfg(feature = "outdoor")]
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
         let graphs = self.graphs != self.graphs_built
             || self.displaces != self.displaces_built
             || self.customs != self.customs_built;
