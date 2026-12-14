@@ -142,7 +142,8 @@ function card(p: Poly, pos: V3, out: V3, size: number, next: () => number, droop
  */
 export function leafCrownMesh(look: TreeLook, seed: number, sparse = 1): Poly {
   const next = rng(seed);
-  const enlarge = 1 / Math.sqrt(Math.max(sparse, 0.15));
+  // Cap mid-LOD enlarge so sparse crowns don't become sky-streaking shards.
+  const enlarge = Math.min(1.15, 1 / Math.sqrt(Math.max(sparse, 0.25)));
   const H = 1;
   const crownBase = H * (1 - look.crown);
   const cards = poly();
@@ -158,7 +159,8 @@ export function leafCrownMesh(look: TreeLook, seed: number, sparse = 1): Poly {
         const out: V3 = [Math.cos(a), -0.15, Math.sin(a)];
         const r = reach * (0.45 + next() * 0.6);
         const p: V3 = [Math.cos(a) * r, y - r * 0.25, Math.sin(a) * r];
-        card(cards, p, out, (reach * 1.25 + 0.05) * enlarge, next, 0.6);
+        // Slightly smaller cards + soft UV cut = softer silhouettes than needles.
+        card(cards, p, out, (reach * 1.05 + 0.04) * enlarge, next, 0.55);
       }
     }
   } else {
@@ -179,7 +181,7 @@ export function leafCrownMesh(look: TreeLook, seed: number, sparse = 1): Poly {
         const d = norm([next() * 2 - 1, next() * 2 - 1, next() * 2 - 1]);
         const p = add(c, mul(d, r * Math.cbrt(next())));
         const out = norm([p[0] - crownC[0], p[1] - crownC[1], p[2] - crownC[2]]);
-        card(cards, p, out, (0.13 + next() * 0.06) * enlarge, next);
+        card(cards, p, out, (0.1 + next() * 0.05) * enlarge, next);
       }
     }
   }
@@ -219,13 +221,15 @@ function leafMatCards(color: Color): Material {
     roughness: 0.82,
     shading: "flat",
     double_sided: true,
-    transmission: 0.78,
-    alpha_cutoff: 0.14,
+    transmission: 0.82,
+    // Soft elliptical cut-out (leafTexture coverage). Higher cutoff + tighter
+    // ellipse round the silhouette; edge-on cards stay thinner without shards.
+    alpha_cutoff: 0.32,
     custom_shader: {
       alpha:
-        "opacity=smoothstep(0.08,0.5,1.0-length((cs_uv(in.uv)-vec2<f32>(0.5))*vec2<f32>(1.05,1.4))*2.0)*mix(0.7,1.0,fract(sin(dot(cs_uv(in.uv),vec2<f32>(127.1,311.7)))*43758.5453))",
+        "opacity=pow(clamp(1.0-length((cs_uv(in.uv)-vec2<f32>(0.5))*vec2<f32>(1.2,1.55))*2.05,0.0,1.0),1.55)",
       color:
-        "base=base*mix(vec3<f32>(0.72,0.76,0.55),vec3<f32>(1.1,1.04,0.9),smoothstep(0.12,0.88,cs_uv(in.uv).y))",
+        "base=base*mix(vec3<f32>(0.82,0.86,0.68),vec3<f32>(1.14,1.08,0.88),smoothstep(0.08,0.92,cs_uv(in.uv).y))",
       // Tip TX via material.transmission (matte thin path); avoid sg_t on fs_matte.
     },
   };
@@ -270,7 +274,8 @@ function layeredNodes(
           geometry: { cone: { radius: s.r, height: s.hh, segments: s.segs } },
           material: s.mat,
           cast_shadows: i === 0,
-          ...(o.wind ? { wind: true } : {}),
+          // No mesh.wind on crowns: outdoor wind is y² in local metres and
+          // turns leaf cards / skirts into sky-streaking shards.
           instances: scatter({ ...o, seed }, { sink: -h * s.sinkFrac, count, exclude: extraExclude }),
         },
       };
@@ -288,7 +293,6 @@ function layeredNodes(
           geometry: { sphere: { radius: b.r, segments: b.segs } },
           material: b.mat,
           cast_shadows: i === 0,
-          ...(o.wind ? { wind: true } : {}),
           instances: scatter({ ...o, seed }, { sink: -h * b.sinkFrac, count, exclude: extraExclude }),
         },
       };
@@ -352,7 +356,6 @@ export function treeStand(
             geometry: crownGeom,
             material: leaf,
             cast_shadows: true,
-            ...(o.wind ? { wind: true } : {}),
             instances: scatter({ ...o, seed }, { sink: -h * (look.kind === "conifer" ? 0.52 : 0.62) }),
           },
         },
@@ -404,7 +407,6 @@ export function treeStand(
         geometry: nearGeom,
         material: leaf,
         cast_shadows: true,
-        ...(o.wind ? { wind: true } : {}),
         instances: scatter({ ...o, seed }, { sink: -h * 0.02, count: nearCount, area: [nearR * 2.2, nearR * 2.2] }),
       },
     },
@@ -430,7 +432,6 @@ export function treeStand(
         geometry: midGeom,
         material: leafDry,
         cast_shadows: true,
-        ...(o.wind ? { wind: true } : {}),
         instances: scatter(
           { ...o, seed: seed + 1 },
           {

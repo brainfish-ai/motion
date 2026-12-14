@@ -52,12 +52,12 @@ export function grassCustomMaterial(color: `#${string}` = "#7a8a38"): Material {
   };
 }
 
-/** Soft elliptical leaf-card alpha with a little hash break-up (leafTexture stand-in). */
+/** Soft elliptical leaf-card alpha (leafTexture coverage stand-in). */
 function softLeafAlpha(): ShaderNode {
   return {
     type: "f32",
     emit: () =>
-      `smoothstep(0.08,0.5,1.0-length((cs_uv(in.uv)-vec2<f32>(0.5))*vec2<f32>(1.05,1.4))*2.0)*mix(0.7,1.0,fract(sin(dot(cs_uv(in.uv),vec2<f32>(127.1,311.7)))*43758.5453))`,
+      `pow(clamp(1.0-length((cs_uv(in.uv)-vec2<f32>(0.5))*vec2<f32>(1.1,1.45))*2.0,0.0,1.0),1.35)*mix(0.85,1.0,fract(sin(dot(cs_uv(in.uv),vec2<f32>(127.1,311.7)))*43758.5453))`,
   };
 }
 
@@ -110,14 +110,14 @@ export function waterCustomMaterial(): Material {
   };
 }
 
-/** Warm aerial lift as a live `post.passes` body (HDR → bloom → passes → composite). */
+/** Subtle warm lift as a live `post.passes` body (HDR → bloom → passes → composite). */
 export function valleyPostPasses(): NonNullable<PostFx["passes"]> {
   // Tint the sampled HDR (`color` is already loaded in custom_post.wgsl).
   return [
     {
       name: "valley-warm-haze",
       order: 10,
-      wgsl: "color=mix(color,vec3<f32>(1.04,0.98,0.9),0.12)",
+      wgsl: "color=mix(color,vec3<f32>(1.03,0.99,0.94),0.05)",
     },
   ];
 }

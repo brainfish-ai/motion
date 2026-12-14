@@ -580,7 +580,9 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
         // Keep `x` signed — looking down (x < 0) must not clamp to a tiny positive divisor.
         let factor = select(1.0 - 0.5 * x, (1.0 - exp(-x)) / x, abs(x) >= 1e-3);
         let at_eye = exp(clamp(-k * (frame.cam_pos.y - h), -2.2, 2.2));
-        let vden = max(frame.env.z * 8.5, 0.00155);
+        // Track fogDensity × 8.5 (world-taste valleyDensity). No hard floor —
+        // a floor kept the valley cream-blown when authors dialled density down.
+        let vden = frame.env.z * 8.5;
         valley_opt = vden * at_eye * dist * factor * smoothstep(20.0, 220.0, dist);
     }
     let depth = aerial + valley_opt;
@@ -589,7 +591,8 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     let sun = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
     let mu = max(dot(rd, sun), 0.0);
     var haze = frame.fog_color.rgb;
-    haze = haze + frame.sky[4].rgb * (pow(mu, 14.0) * 0.18 + pow(mu, 48.0) * 0.55) * frame.sky[3].w;
+    // Softer sun-in-haze so meadow/wide shots keep grass, bank and glitter readable.
+    haze = haze + frame.sky[4].rgb * (pow(mu, 18.0) * 0.08 + pow(mu, 64.0) * 0.28) * frame.sky[3].w;
     let fog_rgb = haze * (vec3<f32>(1.0) - T);
     return premul * T + fog_rgb * alpha;
     // #else
