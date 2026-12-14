@@ -1036,7 +1036,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         if (sk.on && la.w > 0.0) {
             let sh = select(1.0, shadow, i == shadow_light);
             let ra = li.color.rgb * la.w * block * light_scale;
-            let lit = (skin_diffuse(sk, sk_i, n, l, sh) + skin_thin_light(sk, sk_i, l, sh) + skin_back(sk, sk_i, l, v, sh) + skin_edge(sk, sk_i, l, v, sh)) * diffuse_color * (vec3<f32>(1.0) - f0 * spec_w) / PI;
+            let lit = (skin_diffuse(sk, sk_i, n, l, sh) + skin_thin_light(sk, sk_i, l, sh) + skin_back(sk, sk_i, l, v, sh)) * diffuse_color * (vec3<f32>(1.0) - f0 * spec_w) / PI;
             direct = direct + (lit + skin_through(sk, sk_i, l, v, diffuse_color)) * ra;
             spec_sum = spec_sum + skin_wet(sk, sk_i, n, v, l) * ra * sh;
         }
@@ -1140,7 +1140,6 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         spec_sum = spec_sum + skin_wet_env(sk, sk_i, n, v) * env_k * ao;
         color = color + skin_thin_env(sk, sk_i) * diffuse_color * env_k * ao;
         color = color - diffuse_color * irradiance * skin_ambient_loss(sk, sk_i);
-        color = color + diffuse_color * irradiance * (skin_warm_ao(sk, sk_i, ao) - vec3<f32>(1.0));
         // The mouth's inside, darker the deeper it goes.
         color = color * sk.occ;
         spec_sum = spec_sum * sk.occ;

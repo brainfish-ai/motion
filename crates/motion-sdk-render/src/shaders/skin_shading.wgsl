@@ -29,8 +29,7 @@ struct SkinExtra {
     i: vec4<f32>, // skin: cavity rim block, specular lost, ambient lost, shadow offset; eye: coat roughness, catchlight shape, light extent w, h; hair: roughness jitter, multiple scatter, root occlusion, root fade
     j: vec4<f32>, // skin: cavity map slot, zones map slot, cavity occlusion level, back scatter; eye: sclera scatter, radius, lash shade, lash width
     k: vec4<f32>, // skin: oil in the T-zone, nose tip, lower lids, teeth scatter; eye: sclera tint
-    l: vec4<f32>, // skin: mucosa roughness (0 none), mouth aperture, edge translucency, warm occlusion
-    m: vec4<f32>, // skin: micro strength, micro tiles per UV, crosshatch depth, crosshatch lines per UV
+    l: vec4<f32>, // skin: mucosa roughness (0 none), mouth aperture
 };
 
 struct SkinExtras {
@@ -60,7 +59,6 @@ struct Skin {
     zone: f32,
     back: f32,
     mucosa: f32,
-    thin: f32,
     ng: vec3<f32>,
     n: vec3<f32>,
 };
@@ -107,7 +105,6 @@ fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f
     s.zone = 1.0;
     s.back = 0.0;
     s.mucosa = 0.0;
-    s.thin = 1.0;
     s.ng = normal;
     s.n = normal;
     var curv = curv_est;
@@ -157,7 +154,6 @@ fn skin_in(mi: u32, uv: vec2<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, inst: f
     s.wet = max(s.lips, smoothstep(0.0, 0.08, inside)) * p.d.y;
     s.mucosa = select(0.0, smoothstep(0.0, 0.08, inside) * (1.0 - s.lips), x.l.x > 0.0);
     s.back = x.j.w * thin_mask;
-    s.thin = thin_mask;
     s.pore = s.pore * (1.0 - s.lips) * (1.0 - s.enamel) * (1.0 - smoothstep(0.0, 0.05, depth));
     let open = clamp(p.g.w, 0.0, 1.0);
     // Light gets in through the gap between the lips: everything inside
@@ -220,43 +216,6 @@ fn skin_detail(s0: Skin, mi: u32, n: vec3<f32>, normal: vec3<f32>, tangent: vec4
         slope = slope + g;
         let m2 = t.a * 2.0 * p.b.w * p.b.w * s.pore * s.pore;
         var_add = var_add + max(m2 - dot(g, g), 0.0);
-    }
-    let xm = skin_x(mi);
-    if (xm.m.x > 0.0 && s.pore > 0.0) {
-        // Filtered by the sharper axis of the pixel's footprint (at most
-        // 3:1 against the other): a footprint stretched toward the
-        // silhouette would otherwise blur the detail to a smooth patch.
-        let lx = length(duv_dx);
-        let ly = length(duv_dy);
-        let fp = max(min(lx, ly), max(lx, ly) / 3.0);
-        let gx = duv_dx * (fp / max(lx, 1e-12));
-        let gy = duv_dy * (fp / max(ly, 1e-12));
-        let k1 = xm.m.y;
-        let t1 = textureSampleGrad(skin_pores, tex_samp, uv * k1, gx * k1, gy * k1);
-        // The finer layer, turned 37 degrees and offset so the tiles never align.
-        let k2 = k1 * 2.7;
-        let rot = mat2x2<f32>(0.799, 0.602, -0.602, 0.799);
-        let t2 = textureSampleGrad(skin_pores, tex_samp, rot * uv * k2 + vec2<f32>(0.37, 0.71), rot * gx * k2, rot * gy * k2);
-        let amp = xm.m.x * s.pore;
-        let g1 = (t1.rg * 2.0 - 1.0) * amp;
-        let g2 = transpose(rot) * (t2.rg * 2.0 - 1.0) * amp * 0.6;
-        slope = slope + g1 + g2;
-        var_add = var_add + max(t1.a * 2.0 * amp * amp - dot(g1, g1), 0.0) + max(t2.a * 0.72 * amp * amp - dot(g2, g2), 0.0);
-        if (xm.m.z > 0.0) {
-            // Two families of shallow diagonal lines, gently wandering;
-            // finer than about two pixels they fade into roughness.
-            let f = xm.m.w;
-            let d1 = vec2<f32>(0.7071, 0.7071);
-            let d2 = vec2<f32>(0.7071, -0.7071);
-            let a1 = dot(uv, d1) * f;
-            let a2 = dot(uv, d2) * f;
-            let w1 = a1 + 0.35 * sin(a2 * 0.083 + 1.7);
-            let w2 = a2 + 0.35 * sin(a1 * 0.071 + 0.4);
-            let keep = 1.0 - smoothstep(0.25, 0.5, fp * f);
-            let ha = xm.m.z * 0.05 * s.pore;
-            slope = slope + (d1 * cos(w1 * 6.2832) + d2 * cos(w2 * 6.2832) * 0.8) * ha * keep;
-            var_add = var_add + (1.0 - keep) * ha * ha * 0.82;
-        }
     }
     if (s.lips > 0.0 && p.d.z > 0.0) {
         let dir = vec2<f32>(cos(p.e.y), sin(p.e.y));
@@ -394,33 +353,6 @@ fn skin_back(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, sh: f32) -> vec3<f32>
     let back = clamp((0.25 - dot(s.ng, l)) / 1.25, 0.0, 1.0);
     let fwd = pow(clamp(dot(v, -l), 0.0, 1.0), 3.0);
     return s.back * t * back * (0.5 + 1.5 * fwd) * mix(0.4, 1.0, sh) * mix(vec3<f32>(1.0), p.b.rgb, 0.5);
-}
-
-// `edge_translucency`: toward the silhouette of thin flesh (a finger's
-// sides, the webbing), light that entered elsewhere comes back out,
-// tinted by the flesh. Weakest from a light straight in front, which
-// lights that side directly. A multiplier of the albedo over pi.
-fn skin_edge(s: Skin, mi: u32, l: vec3<f32>, v: vec3<f32>, sh: f32) -> vec3<f32> {
-    let e = skin_x(mi).l.z;
-    if (!s.on || e <= 0.0) {
-        return vec3<f32>(0.0);
-    }
-    let p = skin_params(mi);
-    let rim = pow(1.0 - clamp(dot(s.ng, v), 0.0, 1.0), 2.0);
-    let side = clamp((0.7 - dot(s.ng, l)) / 1.7, 0.0, 1.0);
-    let t = exp(-s.thick / (SKIN_BACK_MFP * 3.0 * max(p.a.y, 0.1)));
-    return e * s.thin * rim * side * t * mix(0.5, 1.0, sh) * mix(vec3<f32>(1.0), p.b.rgb, 0.6);
-}
-
-// `warm_occlusion`: what the baked occlusion leaves of the ambient light,
-// per channel, as a multiplier of the plain (grey) occlusion `ao`.
-fn skin_warm_ao(s: Skin, mi: u32, ao: f32) -> vec3<f32> {
-    let w = skin_x(mi).l.w;
-    if (!s.on || w <= 0.0) {
-        return vec3<f32>(1.0);
-    }
-    let e = mix(vec3<f32>(1.0), vec3<f32>(0.55, 0.9, 1.2), w);
-    return pow(vec3<f32>(clamp(ao, 1e-3, 1.0)), e - vec3<f32>(1.0));
 }
 
 // Light through thin flesh and enamel edges, lit from behind.

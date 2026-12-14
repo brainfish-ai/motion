@@ -6601,16 +6601,6 @@ export interface SkinMaterial {
    */
   color?: Color;
   /**
-   * Light glowing through the edges of thin flesh (the sides of
-   * fingers, the webbing between them), 0..1: toward the silhouette,
-   * light that entered elsewhere comes out tinted by `color`. Follows
-   * `thickness` (and `shape` red).
-   *
-   * Range: min 0, max 1.
-   * @default 0
-   */
-  edge_translucency?: number;
-  /**
    * Weight of a second, sharper highlight (the skin's oil film) over the
    * broad one, 0..1 (0.15–0.3 is natural skin sheen).
    *
@@ -6647,12 +6637,6 @@ export interface SkinMaterial {
    * @default 1.12
    */
   matte?: number;
-  /**
-   * Fine texture over the whole skin, beyond `pores`: two scales of
-   * fine pores and a faint diagonal crosshatch, kept at every viewing
-   * angle instead of blurring flat toward the silhouette.
-   */
-  micro?: SkinMicro | null;
   /**
    * The inside of the mouth: teeth, gums and tongue (`regions` blue and
    * alpha).
@@ -6729,16 +6713,6 @@ export interface SkinMaterial {
    */
   translucency?: number;
   /**
-   * Warms the baked occlusion (`occlusion_map`), 0..1: red light keeps
-   * more of it than blue, as light bounced inside a crease passes
-   * through flesh, so creases and crevices shade warm instead of
-   * grey-brown.
-   *
-   * Range: min 0, max 1.
-   * @default 0
-   */
-  warm_occlusion?: number;
-  /**
    * Expression wrinkles that deepen with blend shapes.
    */
   wrinkles?: Wrinkles | null;
@@ -6747,45 +6721,6 @@ export interface SkinMaterial {
    * the rest of the face: the T-zone, the nose tip and the lower lids.
    */
   zones?: SkinZones | null;
-}
-
-/**
- * Fine skin texture (`skin.micro`): a layer of fine pores, a second one
- * finer still and turned against the first so no tiling lines up, and a
- * faint diagonal crosshatch of skin lines. Its filtering follows the
- * sharper axis of each pixel's footprint, so it stays as crisp toward the
- * silhouette as face on.
- */
-export interface SkinMicro {
-  /**
-   * Depth of the crosshatch, 0..1.
-   *
-   * Range: min 0, max 1.
-   * @default 0.3
-   */
-  hatch?: number;
-  /**
-   * Crosshatch lines per UV unit (in each direction).
-   *
-   * Range: min 10, max 10000.
-   * @default 900
-   */
-  hatch_scale?: number;
-  /**
-   * Tiles per UV unit of the coarser pore layer (each holds 32 by 32
-   * pores); the finer one is 2.7 times as dense.
-   *
-   * Range: min 1, max 1000.
-   * @default 40
-   */
-  scale?: number;
-  /**
-   * Depth, 0..2 (keep it low: 0.2–0.4 reads as skin, more as stucco).
-   *
-   * Range: min 0, max 2.
-   * @default 0.3
-   */
-  strength?: number;
 }
 
 /**

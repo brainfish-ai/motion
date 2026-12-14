@@ -124,7 +124,7 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 pub use shape::Shape;
 pub use shot::*;
 #[cfg(feature = "face")]
-pub use skin::{Cavity, Lips, Mouth, Pores, SkinMaterial, SkinMicro, SkinZones, Wrinkles};
+pub use skin::{Cavity, Lips, Mouth, Pores, SkinMaterial, SkinZones, Wrinkles};
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
 #[cfg(feature = "film")]
