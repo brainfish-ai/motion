@@ -902,12 +902,13 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0));
+    // Writable so outdoor custom_shader.alpha can reshape coverage before cut.
+    var opacity = clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0);
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
+    var emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
     var n = normalize(in.normal);
     if (!front) {
@@ -923,6 +924,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     /*CS_FRAG*/
     // #endif
     // #endif
+    opacity = cut(mat.tex.z, opacity);
     let o = matte(in, n, base, opacity, emissive, max(shading, 1.0));
     // Additive: premultiplied colour with zero coverage adds light.
     return vec4<f32>(o.rgb, o.a * coverage(mat.tex.z));
@@ -964,12 +966,13 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0));
+    // Writable so outdoor custom_shader.alpha can reshape coverage before cut.
+    var opacity = clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0);
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
+    var emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
     if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
         discard;
     }
@@ -1080,6 +1083,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*CS_FRAG*/
     // #endif
     // #endif
+    opacity = cut(mat.tex.z, opacity);
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
     let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);
@@ -1250,14 +1254,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         }
         spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
         // #if outdoor
-        // Dual-lobe sun glitter (world-taste): a hot needle plus a soft path.
-        // sky[3] points at the sun (Sky::direction), matching world-taste sunDir.
-        let sun_dir = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
-        let H = normalize(v + sun_dir);
-        let nh_g = max(dot(n, H), 0.0);
-        let glitter = pow(nh_g, 800.0) * 90.0 + pow(nh_g, 90.0) * 2.4;
-        let sun_vis = smoothstep(-0.02, 0.04, sun_dir.y);
-        spec_sum = spec_sum + frame.sky[4].rgb * max(frame.sky[3].w, 1.0) * glitter * sun_vis;
+        // Dual-lobe sun glitter (world-taste water.js) is ported to
+        // `custom_shader.emissive` via `@motion-sdk/shader` so TSL graphs
+        // can carry it. See examples/ts/world-taste/shaders.ts.
         // #endif
     }
     /*#endif*/

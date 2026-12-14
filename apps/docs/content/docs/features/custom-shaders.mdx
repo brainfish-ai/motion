@@ -74,7 +74,7 @@ post: {
 }
 ```
 
-Passes are validated with the same snippet linter as material hooks (`custom_post.wgsl` is the splice target). Runtime encoding into the bloom→composite chain is schema-ready on authoring / outdoor / WebGL; WebGL gets WGSL→GLSL through wgpu/naga automatically.
+Passes are validated with the same snippet linter as material hooks (`custom_post.wgsl` is the splice target). Runtime encoding runs on the HDR buffer **after bloom and before composite** on authoring / outdoor / WebGL; pipelines are cached by WGSL hash. WebGL gets WGSL→GLSL through wgpu/naga automatically.
 
 ## Validation and caching
 

@@ -36,3 +36,16 @@ fn glsl_rewrite_swaps_types() {
     assert!(g.contains("vec3("));
     assert!(g.contains("float"));
 }
+
+#[test]
+fn read_post_passes_sorts_by_order() {
+    use motion_sdk_spec::custom_shader::read_post_passes;
+    let passes = read_post_passes(&json!([
+        { "name": "b", "order": 20, "wgsl": "color=color*1.01" },
+        { "name": "a", "order": 5, "wgsl": "color=mix(color,vec3<f32>(1.0),0.1)" }
+    ]))
+    .unwrap();
+    assert_eq!(passes.len(), 2);
+    assert_eq!(passes[0].name, "a");
+    assert_eq!(passes[1].name, "b");
+}

@@ -8,6 +8,8 @@ use motion_sdk_spec::{
 };
 
 use crate::bloom::{BloomParams, BloomPass, BloomTargets};
+#[cfg(feature = "shader-graph")]
+use crate::custom_post::{CustomPostPassGpu, CustomPostTargets};
 use crate::dof::{DofParams, DofPass, DofTargets};
 use crate::gpu::{Gpu, RenderError};
 use crate::image::Image;
@@ -586,6 +588,8 @@ struct SizedState {
     #[cfg(feature = "stylise")]
     blit_group: Option<wgpu::BindGroup>,
     bloom: Option<BloomTargets>,
+    #[cfg(feature = "shader-graph")]
+    custom_post: Option<CustomPostTargets>,
     dof: Option<DofTargets>,
     composite_group: wgpu::BindGroup,
 }
@@ -616,6 +620,8 @@ pub struct Renderer {
     composite: CompositePass,
     meshes: MeshPass,
     bloom: BloomPass,
+    #[cfg(feature = "shader-graph")]
+    custom_post: CustomPostPassGpu,
     sprites: SpritePass,
     #[cfg(feature = "splat")]
     splats: crate::splat::SplatPass,
@@ -675,12 +681,21 @@ impl Renderer {
             s.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
             s
         };
+        #[cfg(feature = "shader-graph")]
+        let mut custom_post = CustomPostPassGpu::new(&gpu.device);
+        #[cfg(feature = "shader-graph")]
+        {
+            let passes = read_scene_post_passes(scene);
+            custom_post.ensure(&gpu.device, &passes);
+        }
         Self {
             output,
             sprites,
             #[cfg(feature = "splat")]
             splats,
             bloom: BloomPass::new(&gpu.device),
+            #[cfg(feature = "shader-graph")]
+            custom_post,
             evaluator,
             meshes,
             frame: FrameState::default(),
@@ -1081,6 +1096,11 @@ impl Renderer {
             self.settings.environment = scene.environment.clone();
             self.settings.post = scene.post.clone();
             self.sized = None;
+            #[cfg(feature = "shader-graph")]
+            {
+                let passes = read_scene_post_passes(scene);
+                self.custom_post.ensure(&self.gpu.device, &passes);
+            }
         }
         let d = changes.dirty;
         if d.intersects(Dirty::STRUCTURE | Dirty::ENVIRONMENT) {
@@ -1190,6 +1210,17 @@ impl Renderer {
             let bloom = (p.bloom > 0.0 || p.mist > 0.0)
                 .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, sw, sh));
             let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.out);
+            #[cfg(feature = "shader-graph")]
+            let custom_post = self
+                .custom_post
+                .targets(&self.gpu.device, &targets.hdr, sw, sh);
+            #[cfg(feature = "shader-graph")]
+            let hdr_for_composite = custom_post
+                .as_ref()
+                .map(|c| &c.out)
+                .unwrap_or(&targets.hdr);
+            #[cfg(not(feature = "shader-graph"))]
+            let hdr_for_composite = &targets.hdr;
             let dof = dof_on.then(|| {
                 let ms = samples > 1;
                 if self.dof.as_ref().is_none_or(|d| d.multisampled() != ms) {
@@ -1205,7 +1236,7 @@ impl Renderer {
             });
             let composite_group = self.composite.bind_group(
                 &self.gpu.device,
-                &targets.hdr,
+                hdr_for_composite,
                 bloom_view,
                 dof.as_ref(),
                 #[cfg(feature = "stylise")]
@@ -1224,6 +1255,8 @@ impl Renderer {
                 #[cfg(feature = "stylise")]
                 blit_group,
                 bloom,
+                #[cfg(feature = "shader-graph")]
+                custom_post,
                 dof,
                 composite_group,
             });
@@ -1789,6 +1822,10 @@ impl Renderer {
         if let Some(bloom) = &sized.bloom {
             self.bloom.encode(enc, bloom);
         }
+        #[cfg(feature = "shader-graph")]
+        if let Some(post) = &sized.custom_post {
+            self.custom_post.encode(enc, post);
+        }
         #[cfg(feature = "stylise")]
         let final_target = target;
         #[cfg(feature = "stylise")]
@@ -1888,4 +1925,20 @@ impl Renderer {
         self.encode();
         self.read_back()
     }
+}
+
+#[cfg(feature = "shader-graph")]
+fn read_scene_post_passes(scene: &Scene) -> Vec<motion_sdk_spec::custom_shader::CustomPostPass> {
+    let mut passes: Vec<_> = scene
+        .post
+        .passes
+        .iter()
+        .map(|p| motion_sdk_spec::custom_shader::CustomPostPass {
+            name: p.name.clone().unwrap_or_else(|| "pass".into()),
+            order: p.order,
+            wgsl: p.wgsl.clone(),
+        })
+        .collect();
+    passes.sort_by_key(|p| p.order);
+    passes
 }

@@ -128,6 +128,7 @@ fn cs_uv(uv: vec2<f32>) -> vec2<f32> { return uv; }
 fn cs_normal(n: vec3<f32>) -> vec3<f32> { return n; }
 fn cs_view(world: vec3<f32>) -> vec3<f32> { return normalize(frame.cam_pos.xyz - world); }
 fn cs_sun() -> vec3<f32> { return normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0)); }
+fn cs_sun_color() -> vec3<f32> { return frame.sky[4].rgb * max(frame.sky[3].w, 1.0); }
 fn cs_cam() -> vec3<f32> { return frame.cam_pos.xyz; }
 fn cs_instance(v: VsIn) -> u32 { return u32(v.params.y + 0.5); }
 "#;

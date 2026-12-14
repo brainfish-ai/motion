@@ -11,7 +11,7 @@ import { goldenHourValley, landMaterials } from "@motion-sdk/scene/kits";
 import { valleyCamera, valleyDuration, valleyShots } from "./world-taste/cameras.ts";
 import { lake, valleyGround, VALLEY } from "./world-taste/land.ts";
 import { valleyPlants } from "./world-taste/plants.ts";
-import { grassCustomMaterial, waterCustomMaterial } from "./world-taste/shaders.ts";
+import { grassCustomMaterial, valleyPostPasses, waterCustomMaterial } from "./world-taste/shaders.ts";
 import { skyPack } from "./world-taste/sky.ts";
 
 // TIME≈0.12 look: elev ~9°, warm sun, soft mist. Azimuth 14.3° ≈ 0.25 rad.
@@ -38,7 +38,7 @@ const scene = defineScene({
     shadows: { cascades: 4, distance: 1200, softness: 1.8, strength: 0.78 },
   },
   environment: sky.environment,
-  post: sky.post,
+  post: { ...sky.post, passes: valleyPostPasses() },
   materials: {
     ...land,
     soil: { color: "#6b7a35", roughness: 0.92 },

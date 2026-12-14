@@ -266,11 +266,17 @@ fn splice_custom(src: &str, displace: &str, custom_frag: &str) -> String {
     out = if custom_frag.is_empty() {
         out.replace("/*CS_FRAG*/", "")
     } else {
-        // Ensure emissive is writable for late fragment hooks.
-        let out = out.replace(
-            "let emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
-            "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
-        );
+        // Ensure emissive / opacity stay writable for late fragment hooks
+        // (sources already use `var`; keep the replace for older minified builds).
+        let out = out
+            .replace(
+                "let emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
+                "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
+            )
+            .replace(
+                "let opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.0,1.0);",
+                "var opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.0,1.0);",
+            );
         out.replace("/*CS_FRAG*/", custom_frag)
     };
     if !displace.is_empty() || !custom_frag.is_empty() {

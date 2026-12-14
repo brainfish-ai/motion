@@ -129,6 +129,10 @@ function card(p: Poly, pos: V3, out: V3, size: number, next: () => number, droop
   u = [u[0], u[1] - droop * size * 0.3, u[2]];
   const base = p.verts.length;
   p.verts.push(add(add(pos, mul(r, -1)), mul(u, -1)), add(add(pos, r), mul(u, -1)), add(add(pos, r), u), add(add(pos, mul(r, -1)), u));
+  // Per-card 0..1 UVs so custom_shader can soft-clip like world-taste leafTexture.
+  if (!p.uv) p.uv = [];
+  while (p.uv.length < base) p.uv.push([0, 0]);
+  p.uv.push([0, 0], [1, 0], [1, 1], [0, 1]);
   p.faces.push([base, base + 1, base + 2, base + 3]);
 }
 
@@ -203,9 +207,28 @@ function scatter(o: TreeStandOptions, extra: { sink?: number; count?: number; ar
   };
 }
 
-function leafMat(color: Color): Material {
-  // Transmission drives outdoor thin/rim lighting on matte foliage.
+/** Solid cone/sphere crowns (far LOD) — no UV soft-clip. */
+function leafMatSolid(color: Color): Material {
   return { color, roughness: 0.82, shading: "flat", double_sided: true, transmission: 0.72 };
+}
+
+/** Leaf-card crowns: soft UV alpha + tip lift (world-taste leafTexture stand-in). */
+function leafMatCards(color: Color): Material {
+  return {
+    color,
+    roughness: 0.82,
+    shading: "flat",
+    double_sided: true,
+    transmission: 0.78,
+    alpha_cutoff: 0.14,
+    custom_shader: {
+      alpha:
+        "opacity=smoothstep(0.08,0.5,1.0-length((cs_uv(in.uv)-vec2<f32>(0.5))*vec2<f32>(1.05,1.4))*2.0)*mix(0.7,1.0,fract(sin(dot(cs_uv(in.uv),vec2<f32>(127.1,311.7)))*43758.5453))",
+      color:
+        "base=base*mix(vec3<f32>(0.72,0.76,0.55),vec3<f32>(1.1,1.04,0.9),smoothstep(0.12,0.88,cs_uv(in.uv).y))",
+      transmission: "sg_t=mix(0.55,0.86,smoothstep(0.15,0.9,cs_uv(in.uv).y))",
+    },
+  };
 }
 
 function layeredNodes(
@@ -299,10 +322,12 @@ export function treeStand(
   const leaf = `${id}_leaf`;
   const leafDry = `${id}_leaf_dry`;
   const seed = o.seed ?? (o.species === "pine" ? 11 : o.species === "spruce" ? 13 : o.species === "birch" ? 17 : 19);
+  const cardish = detail === "cards";
+  const leafFn = cardish ? leafMatCards : leafMatSolid;
   const materials: Record<string, Material> = {
     [bark]: { preset: "gravel", color: look.bark, roughness: 0.95 },
-    [leaf]: leafMat(look.leaf),
-    [leafDry]: leafMat(look.leafDry),
+    [leaf]: leafFn(look.leaf),
+    [leafDry]: leafFn(look.leafDry),
   };
 
   if (detail === "simple") {
@@ -343,6 +368,12 @@ export function treeStand(
   }
 
   // LOD buckets: near cards, mid sparse cards, far solid layered.
+  // Far solids need opaque leaf mats (no UV soft-clip holes on cones/spheres).
+  const leafFar = `${id}_leaf_far`;
+  const leafDryFar = `${id}_leaf_dry_far`;
+  materials[leafFar] = leafMatSolid(look.leaf);
+  materials[leafDryFar] = leafMatSolid(look.leafDry);
+
   const nearR = o.lod.near ?? 250;
   const solidR = o.lod.solid ?? 550;
   const centers = o.lod.centers ?? [[0, 0]];
@@ -417,8 +448,8 @@ export function treeStand(
       look,
       h,
       crownH,
-      leaf,
-      leafDry,
+      leafFar,
+      leafDryFar,
       bark,
       seed + 2,
       farCount,

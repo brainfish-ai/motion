@@ -1,18 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  add,
   compileMaterial,
   compilePostPass,
+  dot,
   float,
+  max,
   mix,
   mul,
   noise,
+  normal,
+  normalize,
   position,
+  pow,
   sin,
+  smoothstep,
+  sunColor,
+  sunDir,
   swizzle,
   time,
   uv,
   vec3,
+  viewDir,
 } from "../src/index.ts";
 
 test("compileMaterial emits custom_shader slots", () => {
@@ -39,6 +49,18 @@ test("grass-like TSL port compiles", () => {
   assert.match(m.custom_shader.color!, /^base=/);
   assert.match(m.custom_shader.emissive!, /^emissive=/);
   assert.ok(m.custom_shader.displace?.includes("cs_time"));
+});
+
+test("dual-lobe water glitter node graph assigns emissive", () => {
+  const H = normalize(add(viewDir(), sunDir()));
+  const nh = max(dot(normal(), H), float(0));
+  const glitter = add(mul(pow(nh, float(900)), float(60)), mul(pow(nh, float(120)), float(1.2)));
+  const m = compileMaterial({
+    emissive: mul(sunColor(), mul(glitter, smoothstep(-0.02, 0.04, swizzle(sunDir(), "y")))),
+  });
+  assert.match(m.custom_shader.emissive!, /^emissive=/);
+  assert.ok(m.custom_shader.emissive?.includes("cs_sun_color"));
+  assert.ok(m.custom_shader.emissive?.includes("pow("));
 });
 
 test("compilePostPass assigns color", () => {

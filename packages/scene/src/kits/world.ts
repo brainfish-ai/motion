@@ -434,9 +434,9 @@ export function goldenHourValley(overrides: Partial<ArtDirection> = {}): ArtDire
     sun: "#ffc683",
     intensity: 5.4,
     fill: { sky: "#537aa9", ground: "#6b5a3a", intensity: 1.0 },
-    // world-taste TIME≈0.12 fogDensity; outdoor shader adds valley mist on top.
-    fog: { color: "#e9bd8c", density: 0.00022 },
-    exposure: 1.05,
+    // world-taste TIME≈0.12 fogDensity (~0.00020); outdoor adds valley mist on top.
+    fog: { color: "#e9bd8c", density: 0.0002 },
+    exposure: 1.06,
     ...overrides,
   };
 }

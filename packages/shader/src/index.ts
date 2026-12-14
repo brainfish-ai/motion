@@ -58,6 +58,8 @@ export const position = (): ShaderNode => atom("vec3", "cs_world(in.world_pos)")
 export const normal = (): ShaderNode => atom("vec3", "cs_normal(n)");
 export const viewDir = (): ShaderNode => atom("vec3", "cs_view(in.world_pos)");
 export const sunDir = (): ShaderNode => atom("vec3", "cs_sun()");
+/** Procedural sky sun colour × intensity (`frame.sky[4]`). */
+export const sunColor = (): ShaderNode => atom("vec3", "cs_sun_color()");
 export const cameraPos = (): ShaderNode => atom("vec3", "cs_cam()");
 
 export const add = (a: ShaderNode | number, b: ShaderNode | number): ShaderNode =>
